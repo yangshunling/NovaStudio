@@ -109,6 +109,14 @@
   --color-diff-del: var(--c-diff-del);
   --color-diff-del-bg: var(--c-diff-del-bg);
 
+  /* Git 状态色：固定语义，不随皮肤主色变化 */
+  --color-git-added: var(--c-git-added);
+  --color-git-modified: var(--c-git-modified);
+  --color-git-deleted: var(--c-git-deleted);
+  --color-git-renamed: var(--c-git-renamed);
+  --color-git-copied: var(--c-git-copied);
+  --color-git-conflicted: var(--c-git-conflicted);
+
   /* Agent 标识色：manifest.tone 选槽位，组件用 text-agent-x 与半透明底 bg-agent-x/15 */
   --color-agent-amber: var(--c-agent-amber);
   --color-agent-violet: var(--c-agent-violet);
@@ -338,9 +346,20 @@ body {
 /* xterm v6 的滚动区域由 ScrollableElement（.xterm-scrollable-element）负责并
    内联涂上主题背景色，但 .xterm-viewport 仍残留 xterm.css 里的 #000 背景，
    且绝对定位铺满整个终端 —— 字符区四周的留白会被它涂成黑边（浅色皮肤下一眼可见）。
-   这里让它跟随终端自身的背景色（--c-terminal-bg 由 TerminalView 写入，恒为纯黑）。 */
-.xterm .xterm-viewport {
-  background-color: var(--c-terminal-bg, #000000);
+
+   注意：xterm.css 属于终端懒加载 chunk，会比全局样式更晚加载；同特异性下
+   它的 #000 会覆盖这里的声明。因此用 .ui-terminal 祖先提升特异性，保证
+   无论加载顺序如何都由皮肤背景色胜出。 */
+.ui-terminal,
+.ui-terminal .xterm,
+.ui-terminal .xterm .xterm-viewport {
+  background-color: var(--c-terminal-bg, #0a0a0a);
+}
+
+/* 输入法候选浮层在浅色皮肤下也不该是一块黑底 */
+.ui-terminal .xterm .composition-view {
+  background-color: var(--c-terminal-bg, #0a0a0a);
+  color: var(--c-text);
 }
 
 /* 终端主体四周留白。padding 必须加在 .xterm 上：FitAddon 计算行列时只扣
@@ -783,7 +802,7 @@ body {
  *
  * 三个 token 都是可选的：未声明的皮肤等同于「没有这张纸」——
  * 背景透明、无投影、无内缩，与其此前的观感一致。
- * 因此需要层叠质感的皮肤（Nova · 昼 / 夜）在自己的 tokens.css 里声明即可。
+ * 因此需要层叠质感的皮肤（Nova · 素瓷 / 亚麻 / 青金 / 曜石）在自己的 tokens.css 里声明即可。
  * ============================================================================ */
 .ui-page {
   margin: var(--c-page-inset, 0);
@@ -866,7 +885,7 @@ select.ui-ring {
 }
 .ui-nav-item-active {
   background: var(--c-selection-bg);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 42%, transparent);
   color: var(--c-text);
 }
 .ui-nav-item-active > svg:first-child {
@@ -884,7 +903,7 @@ select.ui-ring {
  * 左侧竖条是唯一的强调色标记，不加发光。 */
 .ui-row-active {
   background: var(--c-selection-bg);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 40%, transparent);
 }
 .ui-row-rail {
   background: var(--c-accent);

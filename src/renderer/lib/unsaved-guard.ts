@@ -20,6 +20,8 @@ import { ipc } from "./ipc";
 interface Guard {
   label: string;
   dirty: boolean;
+  /** 切页是否会真正丢弃草稿；常驻挂载的视图为 false */
+  blocksNavigation: boolean;
   save?: () => Promise<boolean>;
 }
 
@@ -32,6 +34,12 @@ export interface UnsavedGuardOptions {
   dirty: boolean;
   /** 提供后，退出确认框会多一个「保存并退出」 */
   save?: () => Promise<boolean>;
+  /**
+   * 站内切页时是否拦截（默认 true）。
+   * 常驻挂载的视图（如工作流页）切走只隐藏、不卸载，草稿不会丢，
+   * 传 false 可避免每次点侧栏都弹「有未保存的修改」；关窗确认不受影响。
+   */
+  blocksNavigation?: boolean;
 }
 
 const guards = new Map<string, Guard>();
@@ -49,6 +57,7 @@ export function useUnsavedGuard({
   label,
   dirty,
   save,
+  blocksNavigation = true,
 }: UnsavedGuardOptions): void {
   const saveRef = useRef(save);
   saveRef.current = save;
@@ -57,6 +66,7 @@ export function useUnsavedGuard({
     guards.set(id, {
       label,
       dirty,
+      blocksNavigation,
       save: saveRef.current ? () => saveRef.current!() : undefined,
     });
     return () => {
@@ -64,7 +74,7 @@ export function useUnsavedGuard({
     };
     // label 的变化由下面的 effect 同步，不参与重登记
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, dirty]);
+  }, [id, dirty, blocksNavigation]);
 
   useEffect(() => {
     const guard = guards.get(id);
@@ -79,7 +89,10 @@ export function useUnsavedGuard({
  * 没有登记任何未保存内容时直接放行，不打扰正常切页。
  */
 export async function confirmLeaveUnsaved(): Promise<boolean> {
-  const dirty = [...guards.values()].filter((guard) => guard.dirty);
+  // 常驻视图切页只隐藏不卸载，草稿不会丢，问它反而每次都来打扰
+  const dirty = [...guards.values()].filter(
+    (guard) => guard.dirty && guard.blocksNavigation,
+  );
   if (dirty.length === 0) return true;
 
   const labels = dirty.map((guard) => guard.label).filter(Boolean);

@@ -8,8 +8,12 @@
  * - 置顶会话固定在最上方的「置顶」组；其余按「今天 / 昨天 / 本周 / 更早」
  *   分组。每个分组标题可点击折叠，状态记在 localStorage。
  * - 每行给出标题、时间、消息数与绑定项目，让列表本身就能回答「这是哪次对话」。
- * - 置顶 / 重命名 / 新建终端 / 删除收进 hover 出现的「…」菜单；
+ * - 置顶 / 重命名 / 分享 / 新建终端 / 多选 / 删除收进右键菜单；键盘可用
+ *   菜单键或 Shift+F10 打开。行内不再有常驻操作按钮，标题因此能铺满整行。
  *   运行中在时间位置显示旋转图标。
+ * - 多选：右键「多选」进入选择态，点击行（Shift 连选）勾选，表头提供
+ *   全选 / 批量删除 / 退出。批量删除复用单个删除的主进程流程，逐个中断
+ *   运行并清理 CLI 数据，失败项保留在列表里。
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -23,14 +27,15 @@ import { INLINE_INPUT_CLASS } from "../ui/Field";
 import {
   Check,
   ChevronRight,
+  ListChecks,
   MessageSquarePlus,
-  MoreHorizontal,
   PenLine,
   Pin,
   PinOff,
   Share2,
   SquareTerminal,
   Trash2,
+  X,
 } from "lucide-react";
 import { parseJsonSafe } from "@shared/json";
 import { useChatStore } from "../../stores/chat";
@@ -57,8 +62,8 @@ import {
   WEEKDAY_LABELS,
 } from "@shared/time";
 
-/** 会话操作菜单尺寸：用于贴近视口边缘时收拢位置（置顶 / 重命名 / 分享 / 终端 / 删除） */
-const MENU_HEIGHT = 200;
+/** 会话操作菜单尺寸：用于贴近视口边缘时收拢位置（置顶 / 重命名 / 分享 / 终端 / 多选 / 删除） */
+const MENU_HEIGHT = 232;
 
 /** 分组折叠状态：纯界面偏好，存 localStorage；不可用时退化为内存态 */
 const COLLAPSED_KEY = "nova-session-groups-collapsed";
@@ -168,6 +173,7 @@ export function SessionListPanel() {
   // 在每次流式 token 到达时重渲染
   const selectSession = useChatStore((s) => s.selectSession);
   const deleteSession = useChatStore((s) => s.deleteSession);
+  const deleteSessions = useChatStore((s) => s.deleteSessions);
   const renameSession = useChatStore((s) => s.renameSession);
   const pinSession = useChatStore((s) => s.pinSession);
   const newSession = useChatStore((s) => s.newSession);
@@ -198,6 +204,138 @@ export function SessionListPanel() {
       // localStorage 不可用时只保留内存态
     }
   }, [collapsedGroups]);
+
+  /**
+   * 多选态：null 表示普通浏览；Set 为空也仍是多选态（用户可能刚取消全选）。
+   * 用 null / Set 区分「是否处于选择模式」，比单独一个 boolean 少一处同步。
+   */
+  const [selection, setSelection] = useState<Set<string> | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  /** Shift 连选的锚点：上一次点过的行 */
+  const selectionAnchorRef = useRef<string | null>(null);
+  const selectionMode = selection !== null;
+  const allSelected =
+    sessions.length > 0 &&
+    selection !== null &&
+    selection.size === sessions.length;
+
+  /**
+   * 可见行的顺序（已折叠的分组不参与）。
+   * Shift 连选只在当前看得到的行之间展开，避免顺手选中折叠组里的会话。
+   */
+  const visibleOrder = useMemo(() => {
+    const ids: string[] = [];
+    for (const group of groups) {
+      if (collapsedGroups.has(group.id)) continue;
+      for (const item of group.items) ids.push(item.id);
+    }
+    return ids;
+  }, [groups, collapsedGroups]);
+
+  /** 外部删除（单删 / 其他入口）后，把已经不存在于列表里的 id 移出选择集 */
+  useEffect(() => {
+    setSelection((current) => {
+      if (!current) return current;
+      const alive = new Set(sessions.map((session) => session.id));
+      const next = new Set([...current].filter((id) => alive.has(id)));
+      return next.size === current.size ? current : next;
+    });
+  }, [sessions]);
+
+  /** Esc 退出多选；确认框打开着时交给它自己处理，避免一次按键关两层 */
+  useEffect(() => {
+    if (!selection) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (document.querySelector('[role="dialog"], [role="menu"]')) return;
+      setSelection(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selection]);
+
+  const startSelection = (sessionId: string) => {
+    setSelection((current) => {
+      const next = new Set(current ?? []);
+      next.add(sessionId);
+      return next;
+    });
+    selectionAnchorRef.current = sessionId;
+  };
+
+  const exitSelection = () => {
+    if (deleting) return;
+    selectionAnchorRef.current = null;
+    setSelection(null);
+  };
+
+  const toggleSelectAll = () => {
+    if (!selection || deleting) return;
+    setSelection(
+      allSelected ? new Set() : new Set(sessions.map((session) => session.id)),
+    );
+  };
+
+  const toggleSelected = (id: string, extend: boolean) => {
+    if (deleting) return;
+    setSelection((current) => {
+      if (!current) return current;
+      const next = new Set(current);
+
+      // Shift 连选：从锚点到当前行整段选中（不取消已选项）
+      if (extend && selectionAnchorRef.current) {
+        const from = visibleOrder.indexOf(selectionAnchorRef.current);
+        const to = visibleOrder.indexOf(id);
+        if (from >= 0 && to >= 0) {
+          for (let i = Math.min(from, to); i <= Math.max(from, to); i += 1) {
+            next.add(visibleOrder[i]);
+          }
+          selectionAnchorRef.current = id;
+          return next;
+        }
+      }
+
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      selectionAnchorRef.current = id;
+      return next;
+    });
+  };
+
+  /** 批量删除：确认后一次 IPC 删完；失败项保留选中状态，方便直接重试 */
+  const requestBatchDelete = async () => {
+    if (!selection || selection.size === 0 || deleting) return;
+    const ids = [...selection];
+    const count = ids.length;
+    const confirmed = await confirmDialog({
+      title: `删除 ${count} 个会话？`,
+      message: "此操作不可恢复。",
+      confirmLabel: "删除",
+      tone: "danger",
+    });
+    if (!confirmed) return;
+
+    setDeleting(true);
+    try {
+      const deleted = await deleteSessions(ids);
+      const deletedSet = new Set(deleted);
+      const remaining = ids.filter((id) => !deletedSet.has(id));
+      if (deleted.length > 0) {
+        toast.success(`已删除 ${deleted.length} 个会话`);
+      }
+      if (remaining.length > 0) {
+        toast.error(`${remaining.length} 个会话删除失败，请重试`, 6000);
+        setSelection(new Set(remaining));
+      } else {
+        selectionAnchorRef.current = null;
+        setSelection(null);
+      }
+    } catch (err) {
+      toast.error(toMessage(err), 6000);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const toggleGroup = (id: string) => {
     setCollapsedGroups((current) => {
@@ -249,15 +387,50 @@ export function SessionListPanel() {
 
   return (
     <ListPane
-      title="会话"
-      count={sessions.length}
+      title={selection ? `已选 ${selection.size} / ${sessions.length}` : "会话"}
+      count={selection ? undefined : sessions.length}
       action={
-        <IconButton
-          icon={<MessageSquarePlus className="h-4 w-4" />}
-          label="新建会话"
-          tone="muted"
-          onClick={startNewSession}
-        />
+        selection ? (
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={toggleSelectAll}
+              disabled={deleting}
+              className="rounded-md px-1.5 py-1 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {allSelected ? "取消全选" : "全选"}
+            </button>
+            <IconButton
+              icon={
+                deleting ? (
+                  <Spinner label="正在删除" className="h-4 w-4" />
+                ) : (
+                  <Trash2 className="h-4 w-4" />
+                )
+              }
+              label={`删除所选 ${selection.size} 个会话`}
+              tone="danger"
+              size="sm"
+              disabled={selection.size === 0 || deleting}
+              onClick={() => void requestBatchDelete()}
+            />
+            <IconButton
+              icon={<X className="h-4 w-4" />}
+              label="退出多选"
+              tone="muted"
+              size="sm"
+              disabled={deleting}
+              onClick={exitSelection}
+            />
+          </div>
+        ) : (
+          <IconButton
+            icon={<MessageSquarePlus className="h-4 w-4" />}
+            label="新建会话"
+            tone="muted"
+            onClick={startNewSession}
+          />
+        )
       }
     >
       {sessions.length === 0 && !sessionsLoaded ? (
@@ -310,6 +483,10 @@ export function SessionListPanel() {
                       permissionCount={
                         permissionCountBySession[session.id] ?? 0
                       }
+                      selectionMode={selectionMode}
+                      selected={selection?.has(session.id) ?? false}
+                      onToggleSelected={toggleSelected}
+                      onStartSelection={() => startSelection(session.id)}
                       onOpen={() => {
                         void selectSession(session.id);
                         // 点击会话即回到「对话」标签：否则文件预览 / 终端会盖住
@@ -317,7 +494,12 @@ export function SessionListPanel() {
                         activateCenterTab(null);
                         requestComposerFocus();
                       }}
-                      onDelete={() => deleteSession(session.id)}
+                      onDelete={() => {
+                        // 单删失败要明确告知，不能像批量删除那样静默保留
+                        void deleteSession(session.id).catch((err) =>
+                          toast.error(toMessage(err), 6000),
+                        );
+                      }}
                       onRename={(title) => renameSession(session.id, title)}
                       onShare={() => void shareSession(session)}
                       onTogglePin={() => togglePin(session)}
@@ -346,6 +528,10 @@ function SessionRow({
   isStreaming,
   queuedCount,
   permissionCount,
+  selectionMode,
+  selected,
+  onToggleSelected,
+  onStartSelection,
   onOpen,
   onDelete,
   onRename,
@@ -363,6 +549,13 @@ function SessionRow({
   queuedCount: number;
   /** 该会话待回答的工具授权询问数量 */
   permissionCount: number;
+  /** 是否处于多选态：行点击改为勾选，右键菜单收起 */
+  selectionMode: boolean;
+  selected: boolean;
+  /** extend 为 true 时按 Shift 连选 */
+  onToggleSelected: (id: string, extend: boolean) => void;
+  /** 从右键菜单进入多选，并把当前行作为第一个选中项 */
+  onStartSelection: () => void;
   onOpen: () => void;
   onDelete: () => void;
   onRename: (title: string) => void;
@@ -386,15 +579,10 @@ function SessionRow({
     setEditing(true);
   };
 
-  /** hover 出的「…」按按钮位置展开菜单 */
-  const openMenuAtButton = (event: React.MouseEvent<HTMLButtonElement>) => {
-    event.stopPropagation();
-    const rect = event.currentTarget.getBoundingClientRect();
+  /** 在视口坐标处打开菜单；坐标会被收拢到窗口内 */
+  const openMenuAt = (x: number, y: number) => {
     setMenu(
-      clampMenuPosition(rect.right - MENU_WIDTH, rect.bottom + 4, {
-        width: MENU_WIDTH,
-        height: MENU_HEIGHT,
-      }),
+      clampMenuPosition(x, y, { width: MENU_WIDTH, height: MENU_HEIGHT }),
     );
   };
 
@@ -457,99 +645,139 @@ function SessionRow({
     if (session.messageCount) meta.push(`${session.messageCount} 条`);
   }
 
+  const rowTone = selectionMode
+    ? selected
+      ? "bg-selected text-text"
+      : "text-text-secondary hover:bg-surface-hover hover:text-text"
+    : isActive
+      ? "ui-row-active text-text"
+      : "text-text-secondary hover:bg-surface-hover hover:text-text";
+
   return (
     <div
-      role="button"
+      role={selectionMode ? "checkbox" : "button"}
       tabIndex={0}
-      onClick={onOpen}
+      aria-checked={selectionMode ? selected : undefined}
+      aria-haspopup={selectionMode ? undefined : "menu"}
+      aria-expanded={selectionMode ? undefined : Boolean(menu)}
+      onClick={(event) => {
+        // portal 渲染的菜单也会沿 React 树冒泡到这里：菜单里的点击不算“打开会话”
+        if (!event.currentTarget.contains(event.target as Node)) return;
+        // 多选态：点击行即勾选；Shift 在可见行之间连选
+        if (selectionMode) {
+          onToggleSelected(session.id, event.shiftKey);
+          return;
+        }
+        onOpen();
+      }}
+      onContextMenu={(event) => {
+        // 菜单本体通过 portal 渲染，事件仍会沿 React 树冒泡到这里：忽略它
+        if (!event.currentTarget.contains(event.target as Node)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        // 多选态下不提供右键菜单：勾选与删除都在表头
+        if (selectionMode) return;
+        openMenuAt(event.clientX, event.clientY);
+      }}
       onKeyDown={(e) => {
+        // 只处理行自身获得焦点时的按键，避免菜单项 / 内部控件的按键被拦下
+        if (e.target !== e.currentTarget) return;
+        if (selectionMode) {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onToggleSelected(session.id, e.shiftKey);
+          }
+          return;
+        }
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           onOpen();
+          return;
+        }
+        // 键盘打开上下文菜单：菜单键或 Shift+F10，位置贴住行的右下角
+        if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+          e.preventDefault();
+          const rect = e.currentTarget.getBoundingClientRect();
+          openMenuAt(rect.right - MENU_WIDTH, rect.bottom + 4);
         }
       }}
-      className={`ui-cv-row ui-interactive group relative min-h-13 rounded-lg px-3 py-2 ${
-        isActive
-          ? "ui-row-active text-text"
-          : "text-text-secondary hover:bg-surface-hover hover:text-text"
-      }`}
+      className={`ui-cv-row ui-interactive relative flex min-h-13 items-center gap-2.5 rounded-lg px-3 py-2 ${rowTone}`}
     >
-      {/* 选中态：左侧细竖条，比整块变色更克制 */}
-      {isActive && (
-        <span
+      {/* 多选态用复选框替代选中竖条；浏览态保留左侧细竖条，比整块变色更克制 */}
+      {selectionMode ? (
+        <input
+          type="checkbox"
+          checked={selected}
+          readOnly
+          tabIndex={-1}
           aria-hidden
-          className="ui-row-rail absolute left-0 top-1/2 h-5 w-indicator -translate-y-1/2 rounded-full"
+          className="pointer-events-none h-3.5 w-3.5 shrink-0"
+          style={{ accentColor: "var(--c-accent)" }}
         />
+      ) : (
+        isActive && (
+          <span
+            aria-hidden
+            className="ui-row-rail absolute left-0 top-1/2 h-5 w-indicator -translate-y-1/2 rounded-full"
+          />
+        )
       )}
 
-      {/* 标题独占第一行，时间与元信息放到第二行 */}
-      <div
-        className={`min-w-0 truncate pr-7 ui-type-item leading-5 ${
-          isActive ? "font-medium" : ""
-        }`}
-      >
-        {session.title}
-      </div>
+      <div className="min-w-0 flex-1">
+        {/* 标题独占第一行并铺满整行宽度：行内没有常驻操作按钮，不需要预留右边距 */}
+        <div
+          className={`min-w-0 truncate ui-type-item leading-5 ${
+            isActive && !selectionMode ? "font-medium" : ""
+          }`}
+        >
+          {session.title}
+        </div>
 
-      <div className="mt-0.5 flex min-w-0 items-center gap-1.5 ui-type-sub text-text-muted">
-        {permissionCount > 0 && (
-          <span className="flex shrink-0 items-center gap-1.5 text-error">
-            <span className="h-1.5 w-1.5 rounded-full bg-error" />
-            等待授权
-          </span>
-        )}
-        {isStreaming && (
-          <span className="shrink-0 text-accent">
-            {permissionCount > 0 ? "· 执行中" : "执行中"}
-          </span>
-        )}
-        {queuedCount > 0 && (
-          <span className="flex min-w-0 items-center gap-1.5">
-            {(isStreaming || permissionCount > 0) && (
-              <span className="shrink-0 text-text-muted">·</span>
-            )}
-            <span className="shrink-0 text-accent">
-              {queuedCount} 条待发送
+        <div className="mt-0.5 flex min-w-0 items-center gap-1.5 ui-type-sub text-text-muted">
+          {permissionCount > 0 && (
+            <span className="flex shrink-0 items-center gap-1.5 text-error">
+              <span className="h-1.5 w-1.5 rounded-full bg-error" />
+              等待授权
             </span>
-          </span>
-        )}
-        {meta.map((item, index) => (
-          <span key={item} className="flex min-w-0 items-center gap-1.5">
-            {(index > 0 ||
-              isStreaming ||
-              queuedCount > 0 ||
-              permissionCount > 0) && (
-              <span className="shrink-0 text-text-muted">·</span>
-            )}
-            <span className="truncate">{item}</span>
-          </span>
-        ))}
-        <span className="ml-auto flex shrink-0 items-center tabular-nums transition-opacity group-hover:opacity-0">
-          {isStreaming ? (
-            <Spinner label="正在执行" className="h-3.5 w-3.5 text-accent" />
-          ) : (
-            sessionTimeLabel(session.updatedAt, group)
           )}
-        </span>
+          {isStreaming && (
+            <span className="flex shrink-0 items-center gap-1.5 text-accent">
+              {permissionCount > 0 && (
+                <span className="text-text-muted">·</span>
+              )}
+              <Spinner label="正在执行" className="h-3.5 w-3.5" />
+              执行中
+            </span>
+          )}
+          {queuedCount > 0 && (
+            <span className="flex min-w-0 items-center gap-1.5">
+              {(isStreaming || permissionCount > 0) && (
+                <span className="shrink-0 text-text-muted">·</span>
+              )}
+              <span className="shrink-0 text-accent">
+                {queuedCount} 条待发送
+              </span>
+            </span>
+          )}
+          {meta.map((item, index) => (
+            <span key={item} className="flex min-w-0 items-center gap-1.5">
+              {(index > 0 ||
+                isStreaming ||
+                queuedCount > 0 ||
+                permissionCount > 0) && (
+                <span className="shrink-0 text-text-muted">·</span>
+              )}
+              <span className="truncate">{item}</span>
+            </span>
+          ))}
+          <span className="ml-auto flex shrink-0 items-center tabular-nums">
+            {sessionTimeLabel(session.updatedAt, group)}
+          </span>
+        </div>
       </div>
 
-      {/* hover 时在行右侧出现「…」，点开重命名 / 删除菜单 */}
-      <button
-        type="button"
-        onClick={openMenuAtButton}
-        title="会话操作"
-        aria-label="会话操作"
-        className={`absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-text-muted transition-opacity hover:bg-surface-hover hover:text-text ${
-          menu
-            ? "pointer-events-auto opacity-100"
-            : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
-        }`}
-      >
-        <MoreHorizontal className="h-3.5 w-3.5" />
-      </button>
-
-      {/* 置顶 / 重命名 / 分享 / 终端 / 删除统一收进「…」菜单，保持列表清爽 */}
-      {menu && (
+      {/* 置顶 / 重命名 / 分享 / 终端 / 多选 / 删除统一收进右键菜单，保持列表清爽 */}
+      {!selectionMode && menu && (
         <MenuPanel x={menu.x} y={menu.y} menuRef={menuRef}>
           <MenuItem
             icon={session.pinnedAt ? PinOff : Pin}
@@ -577,6 +805,14 @@ function SessionRow({
             }}
           />
           <MenuSeparator />
+          <MenuItem
+            icon={ListChecks}
+            label="多选"
+            onClick={() => {
+              setMenu(null);
+              onStartSelection();
+            }}
+          />
           <MenuItem
             icon={Trash2}
             label="删除会话"

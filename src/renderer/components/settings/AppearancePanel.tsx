@@ -2,12 +2,12 @@
  * 外观设置：主题、字体与界面字号
  */
 
+import { useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { useTheme } from "../../hooks/useTheme";
-import {
-  FONT_PRESETS,
-  fontPresetPreview,
-} from "../../skins/typography";
+import { FONT_PRESETS, fontFamilyCss } from "../../skins/typography";
+import { ipc } from "../../lib/ipc";
+import { Combobox, type ComboboxOption } from "../ui/Combobox";
 import {
   OptionButton,
   SettingsCard,
@@ -98,60 +98,126 @@ function ThemeCard() {
   );
 }
 
+/** 主进程枚举系统字体的结果；null 表示仍在读取 */
+function useSystemFonts(): {
+  fonts: string[] | null;
+  failed: boolean;
+} {
+  const [fonts, setFonts] = useState<string[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void ipc
+      .listSystemFonts()
+      .then((list) => {
+        if (cancelled) return;
+        setFonts(list);
+        // 枚举失败返回空数组：界面回退到内置预设，并如实说明原因
+        setFailed(list.length === 0);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setFonts([]);
+        setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return { fonts, failed };
+}
+
 function FontCard() {
   const { fontFamily, setFontFamily } = useTheme();
-  // 已移除的预设（如老版本保存的「苹方」）按系统默认显示，避免没有任何选中项
-  const activeId = FONT_PRESETS.some((option) => option.id === fontFamily)
-    ? fontFamily
-    : "system";
+  const { fonts, failed } = useSystemFonts();
+
+  const options = useMemo<ComboboxOption[]>(() => {
+    // 内置选项：无法用单个系统字族名表达，始终排在系统字体之前
+    const list: ComboboxOption[] = [
+      { value: "", label: "系统默认" },
+      { value: "mono", label: "系统等宽" },
+    ];
+
+    if (fonts && fonts.length > 0) {
+      for (const family of fonts) {
+        list.push({ value: family, label: family });
+      }
+    } else if (fonts) {
+      // 枚举失败 / 平台不支持：退回内置预设，至少还能换字体
+      for (const preset of FONT_PRESETS) {
+        if (preset.id === "system" || preset.id === "mono") continue;
+        list.push({ value: preset.id, label: preset.label });
+      }
+    }
+
+    // 老版本保存的预设 id（如「微软雅黑」）不在系统字族里：
+    // 补一个当前项，避免下拉框显示空白
+    if (fontFamily && !list.some((option) => option.value === fontFamily)) {
+      const legacy = FONT_PRESETS.find((preset) => preset.id === fontFamily);
+      list.push({ value: fontFamily, label: legacy?.label ?? fontFamily });
+    }
+
+    return list;
+  }, [fonts, fontFamily]);
+
+  const hint =
+    fonts === null
+      ? "正在读取系统字体…"
+      : failed
+        ? "未能读取系统字体，已回退内置选项"
+        : `共 ${fonts.length} 款系统字体，输入名称可筛选`;
 
   return (
     <SettingsCard
       title="字体"
       description="使用系统已安装的字体，缺失时自动回退；代码、路径与终端仍使用系统等宽字体。"
     >
-      <div className="grid grid-cols-2 gap-2 p-4 sm:grid-cols-3">
-        {FONT_PRESETS.map((option) => {
-          const active = option.id === activeId;
-          return (
-            <button
-              key={option.id}
-              type="button"
-              onClick={() => setFontFamily(option.id)}
-              aria-pressed={active}
-              className={`rounded-lg border p-2.5 text-left transition-colors ${
-                active
-                  ? "border-accent bg-accent-soft"
-                  : "border-border hover:border-border-strong hover:bg-surface-hover"
-              }`}
-            >
-              {/* 预览直接用该字体的字体栈，选之前就能看出字形差异 */}
-              <span
-                className="block truncate ui-type-body text-text"
-                style={{ fontFamily: fontPresetPreview(option.id) }}
-              >
-                Aa 汉字 123
-              </span>
-              <span className="mt-1.5 flex items-center justify-between gap-2">
-                <span
-                  className={`ui-type-note ${
-                    active ? "text-accent" : "text-text-muted"
-                  }`}
-                >
-                  {option.label}
-                </span>
-                {active && <Check className="h-3.5 w-3.5 shrink-0 text-accent" />}
-              </span>
-            </button>
-          );
-        })}
+      <SettingsRow label="界面字体" hint={hint}>
+        <Combobox
+          value={fontFamily}
+          onChange={setFontFamily}
+          options={options}
+          freeText={false}
+          placeholder="系统默认"
+          aria-label="界面字体"
+          className="w-56"
+          minMenuWidth={240}
+          // 每个候选名用自身字体渲染，打开下拉就能看出字形差异
+          optionStyle={(option) => ({ fontFamily: fontFamilyCss(option.value) })}
+          inputStyle={{ fontFamily: fontFamilyCss(fontFamily) }}
+        />
+      </SettingsRow>
+      <div className="px-4 py-3">
+        <p className="ui-type-note text-text-muted">预览</p>
+        <p
+          className="mt-1 truncate ui-type-body text-text"
+          style={{ fontFamily: fontFamilyCss(fontFamily) }}
+        >
+          Aa 汉字 123 · 今天的界面就用这款字体
+        </p>
       </div>
     </SettingsCard>
   );
 }
 
 function FontSizeCard() {
-  const { fontSize, chatFontSize, setFontSize, setChatFontSize } = useTheme();
+  const {
+    fontSize,
+    chatFontSize,
+    terminalFontSize,
+    setFontSize,
+    setChatFontSize,
+    setTerminalFontSize,
+  } = useTheme();
+
+  // 旧版本终端字号可达 20：已保存的值保留在列表里，避免没有任何选中项
+  const terminalSizeOptions = (FONT_SIZE_OPTIONS as readonly number[]).includes(
+    terminalFontSize,
+  )
+    ? FONT_SIZE_OPTIONS
+    : [...FONT_SIZE_OPTIONS, terminalFontSize].sort((a, b) => a - b);
 
   return (
     <SettingsCard
@@ -184,13 +250,26 @@ function FontSizeCard() {
           ))}
         </div>
       </SettingsRow>
+      <SettingsRow label="终端" hint="终端固定使用系统等宽字体，字号独立于界面">
+        <div className="flex flex-wrap justify-end gap-1.5">
+          {terminalSizeOptions.map((size) => (
+            <OptionButton
+              key={size}
+              active={terminalFontSize === size}
+              onClick={() => setTerminalFontSize(size)}
+            >
+              {size}px
+            </OptionButton>
+          ))}
+        </div>
+      </SettingsRow>
     </SettingsCard>
   );
 }
 
 export function AppearancePanel() {
   return (
-    <SettingsPage title="外观" description="主题、字体与界面字号。">
+    <SettingsPage title="外观" description="主题、字体与文字大小。">
       <ThemeCard />
       <FontCard />
       <FontSizeCard />

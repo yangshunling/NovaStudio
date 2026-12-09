@@ -9,7 +9,7 @@
  */
 
 import type { SkinVariant } from "@shared/contracts/skin";
-import { DEFAULT_SKIN_ID } from "@shared/skin-default";
+import { DEFAULT_SKIN_ID, RETIRED_SKIN_IDS } from "@shared/skin-default";
 
 /** Vite 静态收集：每个皮肤目录导出自己的 variant */
 const modules = import.meta.glob<{ variant: SkinVariant }>("./*/index.ts", {
@@ -22,6 +22,17 @@ export const skins: readonly SkinVariant[] = Object.values(modules)
 
 if (skins.length === 0) {
   throw new Error("未加载到任何皮肤，请检查 src/renderer/skins/<id>/index.ts");
+}
+
+/*
+ * 退役 id 永久保留：首帧脚本会把它们映射到默认皮肤，若被新皮肤复用，
+ * 老用户的缓存会被解释成另一套皮肤。这里在启动时直接拦下，避免静默错配。
+ */
+const retired = skins.filter((skin) => RETIRED_SKIN_IDS.includes(skin.id));
+if (retired.length > 0) {
+  throw new Error(
+    `皮肤 id 已退役、禁止复用：${retired.map((skin) => skin.id).join(", ")}`,
+  );
 }
 
 /**

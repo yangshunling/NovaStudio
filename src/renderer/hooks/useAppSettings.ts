@@ -21,6 +21,7 @@ export type RuntimeSettings = Pick<
   | "automationConcurrency"
   | "automationPollIntervalSec"
   | "agentTimeoutMinutes"
+  | "desktopNotifications"
 >;
 
 interface AppSettingsState extends RuntimeSettings {
@@ -36,6 +37,7 @@ const DEFAULTS: RuntimeSettings = {
   automationConcurrency: DEFAULT_SETTINGS.automationConcurrency,
   automationPollIntervalSec: DEFAULT_SETTINGS.automationPollIntervalSec,
   agentTimeoutMinutes: DEFAULT_SETTINGS.agentTimeoutMinutes,
+  desktopNotifications: DEFAULT_SETTINGS.desktopNotifications,
 };
 
 export const useAppSettingsStore = create<AppSettingsState>((set, get) => ({
@@ -60,6 +62,8 @@ export const useAppSettingsStore = create<AppSettingsState>((set, get) => ({
           settings.agentTimeoutMinutes && settings.agentTimeoutMinutes > 0
             ? settings.agentTimeoutMinutes
             : DEFAULTS.agentTimeoutMinutes,
+        desktopNotifications:
+          settings.desktopNotifications ?? DEFAULTS.desktopNotifications,
         loaded: true,
       });
     } catch {

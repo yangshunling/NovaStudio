@@ -2,8 +2,9 @@
  * 系统终端标签
  *
  * xterm.js 负责终端渲染与键盘输入；真实 shell 运行在主进程 node-pty 中。
- * 终端固定纯黑，不随皮肤明暗切换 —— 它是界面里唯一的高对比工作台，
- * 与白色工区形成清晰边界。
+ * 终端配色跟随皮肤：背景 / 前景取皮肤的表面与正文色，光标 / 选区取强调色，
+ * ANSI 十六色按皮肤明暗换用 GitHub Dark / Light —— 浅色皮肤下终端也是浅底深字，
+ * 深色皮肤下与画布同族，不再是一块与皮肤割裂的纯黑区域。
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -76,6 +77,11 @@ export function TerminalView({
     setExited(null);
     setRuntime(null);
     const processId = `${tab.id}:${tab.generation}:${newId()}`;
+    // 换肤不会重建终端（见下方依赖说明），所以这里取挂载时的皮肤明暗；
+    // 之后的皮肤切换由专门的 effect 更新 options.theme。
+    const theme = terminalTheme(skin.appearance);
+    // 先写容器背景：.xterm-viewport 会继承它，避免首帧出现默认黑边
+    container.style.setProperty("--c-terminal-bg", theme.background);
     const term = new Terminal({
       cursorBlink: true,
       convertEol: false,
@@ -89,7 +95,7 @@ export function TerminalView({
       // 目的是给右侧滚动条 / 概览标尺留位。终端不需要它，压到 1px，
       // 字符区才能铺满容器宽度，不会只剩右边一条空白。
       overviewRuler: { width: 1 },
-      theme: terminalTheme(),
+      theme,
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
@@ -230,22 +236,26 @@ export function TerminalView({
 
   useEffect(() => {
     const term = terminalRef.current;
-    if (term) term.options.theme = terminalTheme();
+    if (!term) return;
+    const theme = terminalTheme(skin.appearance);
+    term.options.theme = theme;
     // 把终端背景色写到容器变量上：.xterm-viewport 残留 xterm.css 的 #000 背景，
     // 需要用同一变量覆盖，否则字符区四周留白会被涂成黑/灰边。
     containerRef.current?.style.setProperty(
       "--c-terminal-bg",
-      terminalBackground(),
+      theme.background,
     );
-  }, [skin.id]);
+  }, [skin.id, skin.appearance]);
 
   return (
     <main className="flex h-full min-h-0 flex-col overflow-hidden">
-      {/* 与其他中心区域标题栏保持同一高度（--c-layout-header） */}
+      {/* 与其他中心区域标题栏保持同一高度（--c-layout-header）。
+          页头沿用皮肤的强调色：终端配色本身跟随皮肤，图标与底边也应当
+          随手强调色变化，而不是所有皮肤共用一条青色底边。 */}
       <PageHeader
         icon={<SquareTerminal className="h-4 w-4" />}
         title={tab.name}
-        hue="teal"
+        hue="blue"
         subtitle={`${runtime?.shell ?? "shell"} · ${runtime?.cwd ?? tab.cwd}`}
         actions={
           exited !== null ? (
@@ -303,46 +313,75 @@ function WorkspaceToggleButton({
   );
 }
 
-function terminalBackground(): string {
-  // 终端固定纯黑（与夜间皮肤一致），屏幕上的高对比工作台：
-  // 不跟随皮肤的明暗，白色皮肤下也保持纯黑，避免浅色终端里
-  // 的大片空白与亮色 ANSI 文字互相干扰。
-  return "#000000";
-}
+/**
+ * ANSI 十六色与皮肤的代码高亮主题同族：
+ * 深色皮肤用 GitHub Dark，浅色皮肤用 GitHub Light。
+ * 只在这里按明暗分派，皮肤不需要为终端再声明一套 token。
+ */
+const ANSI_DARK = {
+  black: "#484f58",
+  red: "#ff7b72",
+  green: "#3fb950",
+  yellow: "#d29922",
+  blue: "#58a6ff",
+  magenta: "#bc8cff",
+  cyan: "#39c5cf",
+  white: "#b1bac4",
+  brightBlack: "#6e7681",
+  brightRed: "#ffa198",
+  brightGreen: "#56d364",
+  brightYellow: "#e3b341",
+  brightBlue: "#79c0ff",
+  brightMagenta: "#d2a8ff",
+  brightCyan: "#56d4dd",
+  brightWhite: "#f0f6fc",
+} as const;
 
-function terminalTheme() {
-  const background = terminalBackground();
-  // 前景固定在纯黑上的可读亮灰，不读 --c-text（白天皮肤是深灰文字，黑底上看不清）。
-  const foreground = "#e6edf3";
-  const accent = readCssValue("--c-accent", "#2f81f7");
-  const selection = "rgba(56, 139, 253, 0.25)";
+const ANSI_LIGHT = {
+  black: "#24292f",
+  red: "#cf222e",
+  green: "#116329",
+  yellow: "#7d4e00",
+  blue: "#0969da",
+  magenta: "#8250df",
+  cyan: "#1b7c83",
+  white: "#6e7781",
+  brightBlack: "#57606a",
+  brightRed: "#a40e26",
+  brightGreen: "#1a7f37",
+  brightYellow: "#633c01",
+  brightBlue: "#218bff",
+  brightMagenta: "#a475f9",
+  brightCyan: "#3192aa",
+  brightWhite: "#8c959f",
+} as const;
 
-  const dark = {
-    black: "#484f58",
-    red: "#ff7b72",
-    green: "#3fb950",
-    yellow: "#d29922",
-    blue: "#58a6ff",
-    magenta: "#bc8cff",
-    cyan: "#39c5cf",
-    white: "#b1bac4",
-    brightBlack: "#6e7681",
-    brightRed: "#ffa198",
-    brightGreen: "#56d364",
-    brightYellow: "#e3b341",
-    brightBlue: "#79c0ff",
-    brightMagenta: "#d2a8ff",
-    brightCyan: "#56d4dd",
-    brightWhite: "#f0f6fc",
-  };
+/**
+ * 终端配色跟随皮肤：
+ * - 背景取皮肤的纸面色（浅色皮肤是白 / 暖白，深色皮肤是带皮肤色偏的近黑）；
+ * - 前景与光标 / 选区都取皮肤 token，强调色变化时终端指针同步变化；
+ * - ANSI 十六色按皮肤明暗换用两套固定调色板。
+ *
+ * 注意：这里读的是 <html> 上的计算值，必须在 applyTheme 之后读取 ——
+ * 创建组件时皮肤已经贴好，换肤时由下面的 effect 重新计算。
+ */
+function terminalTheme(appearance: "light" | "dark") {
+  const dark = appearance === "dark";
+  const background = readCssValue(
+    "--c-surface",
+    dark ? "#0a0a0a" : "#ffffff",
+  );
 
   return {
     background,
-    foreground,
-    cursor: accent,
+    foreground: readCssValue("--c-text", dark ? "#e6edf3" : "#1f2328"),
+    cursor: readCssValue("--c-accent", "#2f81f7"),
     cursorAccent: background,
-    selectionBackground: selection,
-    ...dark,
+    selectionBackground: readCssValue(
+      "--c-selection-bg",
+      "rgba(56, 139, 253, 0.25)",
+    ),
+    ...(dark ? ANSI_DARK : ANSI_LIGHT),
   };
 }
 

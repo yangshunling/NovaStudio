@@ -51,6 +51,7 @@ export function handle<C extends IpcInvokeChannel>(channel: C, handler: Handler<
 | `agent:event` | `{ sessionId, event: AgentEvent }` | 聊天流式事件 | 16ms |
 | `agent:done` | `{ sessionId, exitCode, duration }` | 一轮聊天结束 | 立即 |
 | `agent:aborted` | `{ sessionId }` | 被中断的运行已真正收尾（不触发“完成”语义） | 立即 |
+| `session:title` | `{ sessionId, title }` | 首条消息后的后台标题总结完成 | 立即 |
 | `agent:permission:request` | `PermissionPromptView` | 工具授权询问（必须即时送达） | 立即 |
 | `agent:permission:resolved` | `PermissionPromptResolved` | 授权请求已失效（已回答 / 超时 / 中断） | 立即 |
 | `agents:detected` | `AgentInfo[]` | Agent 检测结果 | 立即 |
@@ -165,7 +166,7 @@ type SendAgentResult =
 | `terminal:resize` | `{ id, cols, rows }` | `boolean` |
 | `terminal:kill` | `{ id }` | `boolean` |
 
-### 3.5 会话（11）
+### 3.5 会话（12）
 
 | 通道 | 参数 | 返回 |
 |---|---|---|
@@ -174,6 +175,7 @@ type SendAgentResult =
 | `session:get` | `{ id, limit?, before?, beforeId? }` | `Session \| null` |
 | `session:rename` | `{ id, title }` | `boolean` |
 | `session:delete` | `{ id }` | `boolean` |
+| `session:deleteMany` | `{ ids: string[] }` | `{ deleted: string[]; failed: string[] }` |
 | `session:setEmployee` | `{ sessionId, employeeId: string \| null }` | `Session \| null` |
 | `session:setPermissionMode` | `{ sessionId, permissionMode }` | `Session \| null` |
 | `session:setModel` | `{ sessionId, model: string \| null }` | `Session \| null` |
@@ -182,6 +184,8 @@ type SendAgentResult =
 | `session:defaultCwd` | — | `string` |
 
 `session:get` 传 `limit` 时按页返回最近 N 条并给出 `hasMoreMessages`，更早消息用 `before` / `beforeId` 游标继续取。
+
+`session:deleteMany` 逐个复用单个删除的流程（中断运行 → 等待收尾 → 清理 CLI 数据 → 删索引行）；单个失败不阻断其余会话，调用方按 `deleted` / `failed` 精确更新界面。
 
 ### 3.6 对话框 / 设置 / 应用（5）
 

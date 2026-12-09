@@ -9,6 +9,7 @@ import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import { ipc } from "../../lib/ipc";
 import { Button } from "../ui/Button";
 import { Select } from "../ui/Select";
+import { Toggle } from "../ui/Toggle";
 import { SettingsCard, SettingsPage, SettingsRow } from "./SettingsLayout";
 
 function DefaultAgentRow() {
@@ -75,15 +76,38 @@ function DefaultCwdRow() {
   );
 }
 
+function DesktopNotificationsRow() {
+  const desktopNotifications = useAppSettingsStore(
+    (s) => s.desktopNotifications,
+  );
+  const update = useAppSettingsStore((s) => s.update);
+
+  return (
+    <SettingsRow
+      label="桌面通知"
+      hint="会话需要人工授权、或任务执行成功时，通过操作系统通知提醒；窗口在后台时也能收到。"
+    >
+      <Toggle
+        checked={desktopNotifications}
+        onChange={(checked) => void update({ desktopNotifications: checked })}
+        label="桌面通知"
+      />
+    </SettingsRow>
+  );
+}
+
 export function GeneralPanel() {
   return (
     <SettingsPage
       title="通用"
-      description="新建会话与任务使用的默认值，修改后立即生效。"
+      description="新建会话与任务的默认值、系统通知等全局选项，修改后立即生效。"
     >
       <SettingsCard>
         <DefaultAgentRow />
         <DefaultCwdRow />
+      </SettingsCard>
+      <SettingsCard title="通知">
+        <DesktopNotificationsRow />
       </SettingsCard>
     </SettingsPage>
   );

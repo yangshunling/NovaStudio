@@ -142,8 +142,7 @@ handle("window:setAppearance", ({ appearance }) => {
 | 分组 | 文件 | 控件 |
 |---|---|---|
 | 通用 | `GeneralPanel.tsx` | 默认 Agent、默认工作目录 |
-| 外观 | `AppearancePanel.tsx` | 皮肤、界面字体、界面字号、聊天字号 |
-| 终端 | `TerminalPanel.tsx` | 终端字号 |
+| 外观 | `AppearancePanel.tsx` | 皮肤、界面字体、界面字号、聊天字号、终端字号 |
 | 自动化 | `AutomationPanel.tsx` | 并发数 1–10、轮询间隔、单次超时 |
 | 关于与更新 | `AboutPanel.tsx` | 版本 / 运行时信息、检查 / 下载 / 安装 |
 

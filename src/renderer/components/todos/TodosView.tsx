@@ -429,7 +429,7 @@ export function TodosView() {
     <Page>
       <PageHeader
         title="待办事项"
-        hue="amber"
+        hue="blue"
         icon={<ListTodo className="h-4 w-4" />}
         count={pendingCount}
         countSuffix=" 件待办"
@@ -471,7 +471,7 @@ export function TodosView() {
                 <div className="relative flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                      <h2 className="ui-type-hero font-medium text-hue-amber">
+                      <h2 className="ui-type-hero font-medium text-accent">
                         {dateLabel}
                       </h2>
                       <span className="ui-type-sub text-text-muted">

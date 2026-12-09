@@ -551,6 +551,11 @@ export function WorkflowEditor({
     label: `工作流「${name.trim() || "未命名工作流"}」`,
     dirty,
     save: async () => Boolean(await persist()),
+    /*
+     * 工作流页常驻挂载（见 App.tsx），切走侧栏只隐藏、不卸载，
+     * 草稿与调试状态都还在，切页不需要确认；关窗仍会走协议提示。
+     */
+    blocksNavigation: false,
   });
 
   /** 重新进入编辑器时，如果该工作流还有活跃调试，直接把状态接回来 */

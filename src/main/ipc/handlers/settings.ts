@@ -11,6 +11,7 @@ import type { AppSettings } from "../../../shared/types";
 import { clamp } from "../../../shared/math";
 import * as db from "../../db/sqlite";
 import { handle } from "../register";
+import { listSystemFonts } from "../../system/fonts";
 
 /** 设置项编解码表 */
 const SETTING_CODECS: {
@@ -29,7 +30,11 @@ const SETTING_CODECS: {
   automationConcurrency: { encode: String, decode: (raw) => Number(raw) },
   automationPollIntervalSec: { encode: String, decode: (raw) => Number(raw) },
   agentTimeoutMinutes: { encode: String, decode: (raw) => Number(raw) },
+  desktopNotifications: { encode: String, decode: (raw) => raw !== "false" },
 };
+
+/** 布尔型设置：只接受真正的 boolean，避免 "1" / "yes" 这类模糊输入 */
+const BOOLEAN_KEYS = new Set<keyof AppSettings>(["desktopNotifications"]);
 
 /** 参与持久化的设置键，由编解码表推导 —— 不需要单独维护一份列表 */
 const SETTING_KEYS = Object.keys(SETTING_CODECS) as (keyof AppSettings)[];
@@ -60,6 +65,11 @@ function sanitizeSetting<K extends keyof AppSettings>(
     if (!Number.isFinite(numeric)) return undefined;
     const [min, max] = limits;
     return clamp(Math.round(numeric), min, max) as AppSettings[K];
+  }
+
+  if (BOOLEAN_KEYS.has(key)) {
+    if (typeof value !== "boolean") return undefined;
+    return value as AppSettings[K];
   }
 
   // 字符串型设置：空串是合法值（表示「未指定」），只做 trim；
@@ -109,6 +119,12 @@ export function registerSettingsHandlers(): void {
     for (const entry of entries) db.setSetting(entry.key, entry.value);
     return true;
   });
+
+  /**
+   * 系统已安装字体族：设置页的字体下拉用它代替固定预设。
+   * 首次调用会起子进程枚举并缓存，后续调用直接命中缓存。
+   */
+  handle("settings:fonts", () => listSystemFonts());
 
   /**
    * 原生窗口装饰跟随皮肤明暗。

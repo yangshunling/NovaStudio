@@ -249,7 +249,7 @@ export function TriggersView() {
     <Page>
       <PageHeader
         title="触发器"
-        hue="amber"
+        hue="blue"
         count={triggers.length}
         countSuffix=" 个"
         icon={<Zap className="h-4 w-4" />}
@@ -383,7 +383,7 @@ function TriggerCard({
   const enabled = trigger.enabled;
 
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-xl border border-border border-l-2 border-l-hue-amber/50 bg-surface-2/40 transition-[translate,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-shadow-sm)]">
+    <article className="group relative flex flex-col overflow-hidden rounded-xl border border-border border-l-2 border-l-accent/50 bg-surface-2/40 transition-[translate,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-shadow-sm)]">
       <div className="flex items-start gap-3 p-4">
         <span
           className={`grid h-8 w-8 shrink-0 place-items-center transition-colors ${
@@ -789,7 +789,7 @@ function EmptyTriggers() {
 
   return (
     <EmptyState
-      hue="amber"
+      hue="blue"
       icon={<Zap />}
       title="让工作流按时自己跑起来"
       description="设置每天几点、每周哪几天或每隔多久触发，再把工作流绑上去；到点后自动启动。"

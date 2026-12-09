@@ -794,29 +794,33 @@
 
 .ws-status[data-status="untracked"],
 .ws-status[data-status="added"] {
-  background: color-mix(in srgb, var(--c-success) 12%, transparent);
-  color: var(--c-success);
+  background: color-mix(in srgb, var(--c-git-added) 12%, transparent);
+  color: var(--c-git-added);
 }
 
 .ws-status[data-status="modified"] {
-  background: color-mix(in srgb, var(--c-agent-amber) 14%, transparent);
-  color: var(--c-agent-amber);
+  background: color-mix(in srgb, var(--c-git-modified) 14%, transparent);
+  color: var(--c-git-modified);
 }
 
-.ws-status[data-status="deleted"],
+.ws-status[data-status="deleted"] {
+  background: color-mix(in srgb, var(--c-git-deleted) 12%, transparent);
+  color: var(--c-git-deleted);
+}
+
 .ws-status[data-status="conflicted"] {
-  background: color-mix(in srgb, var(--c-error) 12%, transparent);
-  color: var(--c-error);
+  background: color-mix(in srgb, var(--c-git-conflicted) 12%, transparent);
+  color: var(--c-git-conflicted);
 }
 
 .ws-status[data-status="renamed"] {
-  background: color-mix(in srgb, var(--c-agent-sky) 14%, transparent);
-  color: var(--c-agent-sky);
+  background: color-mix(in srgb, var(--c-git-renamed) 14%, transparent);
+  color: var(--c-git-renamed);
 }
 
 .ws-status[data-status="copied"] {
-  background: color-mix(in srgb, var(--c-agent-teal) 14%, transparent);
-  color: var(--c-agent-teal);
+  background: color-mix(in srgb, var(--c-git-copied) 14%, transparent);
+  color: var(--c-git-copied);
 }
 
 /* ==========================================================================

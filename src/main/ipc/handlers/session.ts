@@ -240,6 +240,36 @@ export function registerSessionHandlers(service: AgentService): void {
   });
 
   /**
+   * 批量删除会话。
+   *
+   * 逐个复用单个删除的顺序：中断 → 等待收尾 → 清理 CLI 数据 → 删索引行。
+   * 某个会话清理失败（例如 CLI 文件已被占用）时跳过它继续删其余会话，
+   * 并把失败 id 返回给渲染层，避免一次失败让整批都停在半路。
+   */
+  handle("session:deleteMany", async ({ ids }) => {
+    // 去重并做上限保护：列表一次最多几百条，异常入参不应拖垮主进程
+    const unique = [...new Set(ids)]
+      .filter((id): id is string => typeof id === "string" && id.length > 0)
+      .slice(0, 500);
+    const deleted: string[] = [];
+    const failed: string[] = [];
+
+    for (const id of unique) {
+      try {
+        await service.releaseSession(id);
+        db.deleteSession(id);
+        await removeSessionRuntime(id);
+        deleted.push(id);
+      } catch (err) {
+        console.warn(`[session] 删除会话失败（${id}）：`, err);
+        failed.push(id);
+      }
+    }
+
+    return { deleted, failed };
+  });
+
+  /**
    * 切换会话当前使用的数字员工；null 表示不使用员工。
    *
    * 语义是「下一条消息由谁回答」：运行中也可以切，只落库、不物化。

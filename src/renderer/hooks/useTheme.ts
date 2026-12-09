@@ -13,9 +13,10 @@ import { create } from "zustand";
 import { ipc } from "../lib/ipc";
 import { DEFAULT_SETTINGS } from "@shared/types";
 import type { SkinVariant } from "@shared/contracts/skin";
+import { SKIN_ID_ALIASES } from "@shared/skin-default";
 import { defaultSkinId, getSkin, hasSkin, skins } from "../skins/registry";
 import { parseJsonSafe } from "@shared/json";
-import { fontPresetToken } from "../skins/typography";
+import { fontFamilyCss } from "../skins/typography";
 
 /** 启动缓存键（只缓存皮肤与字号，真值仍在主进程设置里） */
 const CACHE_KEY = "nova-skin";
@@ -90,12 +91,17 @@ function applyChatFontSize(px: number): void {
  * 与字号同理写在 <html> 内联样式上，优先级高于皮肤的 [data-theme]。
  * 系统默认清掉内联值，让皮肤自带的字体栈生效；代码/终端使用的
  * --c-font-mono 不受影响。
+ *
+ * 设置值有两种形态：老版本保存的内置预设 id（映射到 token），
+ * 以及系统字体族名（直接加引号拼上系统默认栈兜底）。
  */
-function applyFontFamily(id: string): void {
+function applyFontFamily(value: string): void {
   const root = document.documentElement;
-  const token = fontPresetToken(id);
-  if (token) root.style.setProperty("--c-font-sans", `var(${token})`);
-  else root.style.removeProperty("--c-font-sans");
+  if (!value || value === "system") {
+    root.style.removeProperty("--c-font-sans");
+    return;
+  }
+  root.style.setProperty("--c-font-sans", fontFamilyCss(value));
 }
 
 function writeCache(
@@ -121,6 +127,17 @@ function writeCache(
   }
 }
 
+/**
+ * 把设置 / 缓存里的皮肤 id 归一为已注册的当前 id：
+ * 先认当前 id，再查旧 id 迁移表，最后回退默认皮肤。
+ */
+function resolveSkinId(candidate: unknown): string {
+  const raw = typeof candidate === "string" ? candidate.trim() : "";
+  if (raw && hasSkin(raw)) return raw;
+  const alias = raw ? SKIN_ID_ALIASES[raw] : undefined;
+  return alias && hasSkin(alias) ? alias : defaultSkinId;
+}
+
 /** 读取启动缓存，非法值一律回退默认 */
 function readCache(): {
   currentTheme: string;
@@ -143,10 +160,7 @@ function readCache(): {
           ? parsed.fontSize
           : fallbackFontSize;
       return {
-        currentTheme:
-          typeof parsed.theme === "string" && hasSkin(parsed.theme)
-            ? parsed.theme
-            : defaultSkinId,
+        currentTheme: resolveSkinId(parsed.theme),
         fontSize,
         // 老缓存没有聊天字号：跟随全局，保证升级后观感不变
         chatFontSize:
@@ -181,12 +195,12 @@ export const useThemeStore = create<SkinState>((set, get) => ({
   /** 从主进程设置同步（应用启动后调用一次），以设置里的值为准 */
   load: async () => {
     const settings = await ipc.getSettings();
-    const theme =
-      settings.theme && hasSkin(settings.theme) ? settings.theme : defaultSkinId;
     /*
-     * 旧皮肤（如 classic-night）已移除：把设置里失效的 id 迁移到当前皮肤，
-     * 否则每次启动都会回退一次，设置页也会一直显示一个不存在的主题。
+     * 旧皮肤（classic-*）已移除，nova-nocturne / nova-paper 已更名：
+     * 统一走 SKIN_ID_ALIASES 迁移到当前 id，避免每次启动都回退，
+     * 也避免设置页一直显示一个不存在的主题。
      */
+    const theme = resolveSkinId(settings.theme);
     if (settings.theme && settings.theme !== theme) {
       void ipc.setSettings({ theme });
     }

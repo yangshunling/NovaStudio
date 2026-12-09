@@ -9,9 +9,31 @@
  * 运行时守卫见 scripts/verify-skin-tokens.mjs。
  */
 
-export const DEFAULT_SKIN_ID = "nova-nocturne";
+export const DEFAULT_SKIN_ID = "nova-lapis";
+
+/**
+ * 旧皮肤 id → 现 id 的迁移表。
+ *
+ * 只处理历史值：老设置与 localStorage 缓存里的 id，在读取时先查这张表。
+ * index.html 的首帧脚本里有一份等价硬编码（静态文件不能 import），
+ * 新增迁移时两处同步。
+ */
+export const SKIN_ID_ALIASES: Record<string, string> = {
+  "classic-night": "nova-lapis",
+  "nova-nocturne": "nova-lapis",
+  "classic-day": "nova-porcelain",
+  "nova-paper": "nova-porcelain",
+};
+
+/**
+ * 已退役的皮肤 id —— 永久保留，禁止复用。
+ *
+ * 只要一个 id 进入过用户设置或缓存，就不能再分配给新皮肤，否则旧值会被
+ * 错误解释。迁移目标见 SKIN_ID_ALIASES；注册表启动时会拦截复用。
+ */
+export const RETIRED_SKIN_IDS: readonly string[] = Object.keys(SKIN_ID_ALIASES);
 
 export const DEFAULT_SKIN_APPEARANCE = "dark" as const;
 
-export const DEFAULT_WINDOW_BACKGROUND = "#0a0c11";
+export const DEFAULT_WINDOW_BACKGROUND = "#05070c";
 export const LIGHT_WINDOW_BACKGROUND = "#edeff4";

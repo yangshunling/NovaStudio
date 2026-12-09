@@ -170,4 +170,14 @@
   --c-agent-teal: #0f8a78;
   --c-agent-rose: #dd4560;
   --c-agent-lime: #5d8410;
+
+  /* === Git 状态色：固定语义，不随皮肤主色变化 ===
+   * 文件树状态字母与 diff 统计用这一组，避免换强调色时改动 Git 语义。
+   * 这里是暗色皮肤的默认值；浅色皮肤在自己的 tokens.css 里覆盖为浅底可读版本。 */
+  --c-git-added: #4fc98a;
+  --c-git-modified: #d9a441;
+  --c-git-deleted: #f06a6a;
+  --c-git-renamed: #5fa8e8;
+  --c-git-copied: #4fbfa8;
+  --c-git-conflicted: #f06a6a;
 }

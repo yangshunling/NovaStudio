@@ -256,7 +256,7 @@ export function PromptsView() {
           {/* 左：提示词列表 */}
           <ListPane
             title="提示词"
-            hue="amber"
+            hue="blue"
             count={items.length}
             action={
               <IconButton
@@ -270,7 +270,7 @@ export function PromptsView() {
             {items.length === 0 ? (
               <EmptyState
                 size="compact"
-                hue="amber"
+                hue="blue"
                 title="还没有提示词"
                 description="把常用的提示词存进来，随用随取。"
               />
@@ -294,7 +294,7 @@ export function PromptsView() {
               <>
                 <PageHeader
                   title={creating ? "新建提示词" : selected!.title}
-                  hue="amber"
+                  hue="blue"
                   icon={<MessageSquareText className="h-4 w-4" />}
                   subtitle={
                     creating
@@ -349,10 +349,10 @@ export function PromptsView() {
                 {/* 正文占满剩余高度：页面本身不滚动，长文本在输入框内滚动 */}
                 <PageBody scroll={false}>
                   <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col">
-                    <div className="ui-card-material flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border border-l-2 border-l-hue-amber/50">
+                    <div className="ui-card-material flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border border-l-2 border-l-accent/50">
                       <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                         <div className="flex min-w-0 items-center gap-2">
-                          <MessageSquareText className="h-4 w-4 shrink-0 text-hue-amber" />
+                          <MessageSquareText className="h-4 w-4 shrink-0 text-accent" />
                           <div className="min-w-0">
                             <p className="ui-type-label text-text">提示词正文</p>
                             <p className="ui-type-sub text-text-muted">
@@ -423,7 +423,7 @@ export function PromptsView() {
 function EmptyPrompt() {
   return (
     <EmptyState
-      hue="amber"
+      hue="blue"
       icon={<MessageSquareText />}
       title="管理常用提示词"
       description="把反复使用的提示词集中存下来，需要时一键复制。"

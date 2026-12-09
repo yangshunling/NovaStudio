@@ -323,7 +323,31 @@ export interface GitStatusSummary {
 // 文件预览 — 工作区文件只读打开
 // ============================================================================
 
-export type FilePreviewKind = "text" | "markdown" | "image" | "pdf" | "binary";
+export type FilePreviewKind =
+  | "text"
+  | "markdown"
+  /** 可渲染的 HTML 文档：预览用沙箱 iframe，源码走代码高亮 */
+  | "html"
+  | "image"
+  | "pdf"
+  /** 音视频：由 nova-preview:// 流式读取，交给 <audio> / <video> 播放 */
+  | "audio"
+  | "video"
+  /** SVG：渲染与源码可切换，源码随预览一起返回 */
+  | "svg"
+  /** 字体：渲染层用 FontFace 加载后展示样张 */
+  | "font"
+  /** 字幕：按时间轴列出，可挂到同名视频上 */
+  | "subtitle"
+  /**
+   * Office 文档（Word / Excel / PPT）：交给独立查看器渲染。
+   * 主进程只返回类型与大小，不读取正文，避免把二进制当文本处理。
+   */
+  | "office"
+  | "binary";
+
+/** Office 文档的具体门类：决定查看器用哪条渲染链路 */
+export type OfficePreviewKind = "word" | "spreadsheet" | "presentation";
 
 export interface FilePreview {
   name: string;
@@ -331,11 +355,16 @@ export interface FilePreview {
   kind: FilePreviewKind;
   mimeType: string;
   size: number;
+  /** kind = office 时的具体门类 */
+  officeKind?: OfficePreviewKind;
   language?: string;
   content?: string;
-  dataUrl?: string;
   truncated?: boolean;
   note?: string;
+  /** 视频同目录下的字幕文件（相对项目根，`/` 分隔） */
+  subtitlePath?: string;
+  /** 字幕格式：vtt 可直接作为 <track>，srt 需要先转成 WebVTT */
+  subtitleKind?: "vtt" | "srt";
 }
 
 export type ReadFileResult =
@@ -1022,7 +1051,11 @@ export interface AppSettings {
   fontSize: number;
   /** 聊天记录区域的独立字号（px）；与全局字号解耦，便于单独调大 */
   chatFontSize: number;
-  /** 界面字体 id（见 renderer/skins/typography）；空字符串表示系统默认 */
+  /**
+   * 界面字体：系统已安装字族名（如 "Microsoft YaHei UI"），
+   * 或老版本保存的内置预设 id（见 renderer/skins/typography）；
+   * 空字符串表示系统默认。
+   */
   fontFamily: string;
   /** 终端字号（px）；终端字体固定使用系统等宽字体 */
   terminalFontSize: number;
@@ -1032,6 +1065,8 @@ export interface AppSettings {
   automationPollIntervalSec: number;
   /** 单次运行超时（分钟）：超过后中断并记为失败 */
   agentTimeoutMinutes: number;
+  /** 会话需要人工授权 / 任务执行成功时发送操作系统级通知 */
+  desktopNotifications: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -1045,6 +1080,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   automationConcurrency: 3,
   automationPollIntervalSec: 30,
   agentTimeoutMinutes: 30,
+  desktopNotifications: true,
 };
 
 // ============================================================================

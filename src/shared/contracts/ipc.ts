@@ -213,6 +213,15 @@ export interface IpcInvokeMap {
     result: FileEntry[];
   };
   /**
+   * 删除工作区内的单个文件或文件夹。
+   * 只接受项目内路径（越界 / 符号链接逃逸 / 工作区根目录一律拒绝），
+   * 实际删除走系统回收站，失败时抛错由渲染层提示。
+   */
+  "project:deleteFile": {
+    args: [{ projectId: string; relativePath: string }];
+    result: boolean;
+  };
+  /**
    * 声明当前需要监听的目录集合（相对路径，空串表示根目录）。
    * 传空数组等于关闭监听；多次调用以最后一次为准。
    */
@@ -381,6 +390,16 @@ export interface IpcInvokeMap {
    */
   "session:filePath": { args: [{ id: string }]; result: string | null };
   "session:delete": { args: [{ id: string }]; result: boolean };
+  /**
+   * 批量删除会话。
+   *
+   * 与单个删除语义一致：逐个先中断运行、清理 CLI 侧数据，再删索引行。
+   * 单个失败不阻断其余会话，调用方按返回的 id 列表精确更新界面。
+   */
+  "session:deleteMany": {
+    args: [{ ids: string[] }];
+    result: { deleted: string[]; failed: string[] };
+  };
   /** 置顶 / 取消置顶会话；不改变 updated_at，不影响时间分组 */
   /**
    * 切换会话当前使用的数字员工；null 表示不使用员工。
@@ -429,6 +448,11 @@ export interface IpcInvokeMap {
 
   "settings:get": { args: []; result: Partial<AppSettings> };
   "settings:set": { args: [Partial<AppSettings>]; result: boolean };
+  /**
+   * 系统已安装字体族（界面字体下拉用）。
+   * 枚举失败或平台不支持时返回空数组，渲染层回退到内置预设。
+   */
+  "settings:fonts": { args: []; result: string[] };
   /** 把当前皮肤的明暗同步给主进程，驱动原生标题栏 / 系统控件配色 */
   "window:setAppearance": {
     args: [{ appearance: "light" | "dark" }];
@@ -747,6 +771,8 @@ export interface IpcPushMap {
    * 与 agent:done 分开：中断不应触发“完成”语义，也不应自动消费暂存队列。
    */
   "agent:aborted": { sessionId: string };
+  /** 后台总结出的会话标题：首条消息后异步更新，列表就地改标题即可 */
+  "session:title": { sessionId: string; title: string };
   /** 工具执行前的授权询问；必须即时送达，不能参与批量聚合 */
   "agent:permission:request": PermissionPromptView;
   /** 请求已失效（已回答 / 超时 / 中断 / 窗口关闭等） */
