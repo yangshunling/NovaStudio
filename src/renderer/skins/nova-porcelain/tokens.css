@@ -1,8 +1,9 @@
 /**
  * Nova · 素瓷（nova-porcelain）
  *
- * 冷瓷纸本 + 深蓝。不是暖米色纸张，而是偏冷的瓷白；
- * 层次来自纸面浮起、发丝线与表面阶，不靠渐变与发光。
+ * 高亮釉面的纯白瓷 + 深蓝。主体是纯白纸面，
+ * 质感来自顶缘高光、斜向釉光、瓷胎颗粒与柔和接触影——
+ * 不是灰色纸，也不是蓝白，而是有一层高光的白瓷。
  *
  * 分层：字体栈、圆角刻度、布局尺寸来自 _base.css，
  * 本文件只声明这套皮肤独有的调色与质感。
@@ -11,28 +12,29 @@
 @import "../_base.css";
 
 [data-theme="nova-porcelain"] {
-  /* === 画布与表面：冷瓷灰画布，纯白纸面浮在上面 === */
-  --c-bg: #e0e5ec;
+  /* === 画布与表面：中性浅灰画布，纯白瓷面浮在上面 ===
+   * 主体是纯 #ffffff；画布只做极浅的中性灰，让白瓷有落点，不掺蓝。 */
+  --c-bg: #eef0f2;
   --c-surface: #ffffff;
-  --c-surface-2: #f2f5f9;
+  --c-surface-2: #f6f7f9;
   --c-surface-3: #ffffff;
-  --c-surface-hover: rgba(16, 20, 28, 0.05);
-  --c-surface-active: rgba(16, 20, 28, 0.09);
+  --c-surface-hover: rgba(16, 20, 24, 0.05);
+  --c-surface-active: rgba(16, 20, 24, 0.09);
 
   /* === 玻璃：顶栏 / 浮层使用实色，不做模糊 === */
   --c-glass-bg: #ffffff;
   --c-glass-filter: none;
-  --c-glass-strong-bg: #ffffff;
+  --c-glass-strong-bg: #f6f7f9;
   --c-glass-strong-filter: none;
 
   /* === 边框：低对比发丝线 === */
-  --c-border: #d3dae4;
-  --c-border-strong: #aab5c4;
+  --c-border: #dfe2e6;
+  --c-border-strong: #b7bdc5;
 
   /* === 文本 === */
-  --c-text: #111418;
-  --c-text-secondary: #4b5563;
-  --c-text-muted: #5f6978;
+  --c-text: #14171b;
+  --c-text-secondary: #4c545d;
+  --c-text-muted: #636d77;
 
   /* === 强调色：品牌深蓝（取自 logo 左半），白字对比约 7:1 === */
   --c-accent: #0f57b0;
@@ -54,38 +56,51 @@
   --c-diff-del: #c81e28;
   --c-diff-del-bg: #ffd2cf;
 
+  /* === Git 状态色：固定语义，不随皮肤主色变化 === */
+  --c-git-added: #166b30;
+  --c-git-modified: #8a5c00;
+  --c-git-deleted: #c41e2a;
+  --c-git-renamed: #0758b0;
+  --c-git-copied: #0a6a5e;
+  --c-git-conflicted: #c41e2a;
+
   /* === 用户气泡：全站唯一的暖色区 ===
-   * 冷瓷纸面上的一小块暖砂，与深色皮肤同一套「用户 = 暖色」的规则。 */
+   * 白瓷纸面上的一小块暖砂，与深色皮肤同一套「用户 = 暖色」的规则。 */
   --c-bubble-user: #fbe3b8;
   --c-bubble-user-text: #241804;
   --c-bubble-border: #e8c27b;
   --c-bubble-shadow: 0 1px 2px rgba(120, 78, 12, 0.10);
 
-  /* === 输入框：纯白纸面上的一张小纸，靠描边与轻投影成形 === */
+  /* === 输入框：纯白瓷面上的一口浅井，靠描边与内阴影成形 === */
   --c-input-bg: #ffffff;
-  --c-input-border: #d7dee8;
+  --c-input-border: #d9dde2;
   --c-input-border-focus: #0f57b0;
 
   /* === 滚动条 === */
   --c-scrollbar: rgba(30, 40, 60, 0.18);
   --c-scrollbar-hover: #0f57b0;
 
-  /* === 阴影：中性、小而软 === */
-  --c-shadow: 0 12px 32px rgba(16, 20, 28, 0.1),
-    0 2px 8px rgba(16, 20, 28, 0.05);
-  --c-shadow-sm: 0 1px 2px rgba(16, 20, 28, 0.05);
+  /* === 阴影：中性、小而软，像白瓷落在桌面上的接触影 === */
+  --c-shadow: 0 18px 44px rgba(24, 30, 38, 0.11),
+    0 4px 12px rgba(24, 30, 38, 0.05);
+  --c-shadow-sm: 0 1px 2px rgba(24, 30, 38, 0.05);
 
-  /* === 材质：去掉倒角高光，只保留中性浮起与凹陷 === */
-  --c-bevel-highlight: transparent;
-  --c-bevel-shadow: transparent;
-  --c-raised-shadow: 0 1px 2px rgba(16, 20, 28, 0.06),
-    0 6px 16px rgba(16, 20, 28, 0.05);
-  --c-inset-shadow: inset 0 1px 2px rgba(16, 20, 28, 0.05);
-  --c-glass-border: rgba(16, 20, 28, 0.08);
+  /* === 材质：高亮釉面的关键
+   * 顶缘一道纯白高光、底缘一道极淡中性影，叠在瓷胎颗粒与板面渐变上。 */
+  --c-bevel-highlight: rgba(255, 255, 255, 0.96);
+  --c-bevel-shadow: rgba(40, 48, 58, 0.05);
+  --c-raised-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 1px 2px rgba(24, 30, 38, 0.05), 0 10px 24px rgba(24, 30, 38, 0.05);
+  --c-inset-shadow: inset 0 1px 2px rgba(24, 30, 38, 0.07),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.9);
+  --c-glass-border: rgba(255, 255, 255, 0.75);
 
-  /* === 板材：实色表面，不做渐变 === */
-  --c-card-gradient: #ffffff;
-  --c-panel-gradient: #ffffff;
+  /* === 板材：纯白底 + 斜向釉光 + 极细瓷胎颗粒 ===
+   * 噪点直接烘进 SVG 的 opacity，避免再叠一层 DOM。 */
+  --c-card-gradient: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E"),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 34%),
+    linear-gradient(180deg, #ffffff 0%, #ffffff 58%, #f8fafc 100%);
+  --c-panel-gradient: linear-gradient(180deg, #fbfbfc 0%, #f3f5f7 100%);
   --c-sidebar-glow: none;
   --c-accent-glow: none;
 
@@ -94,50 +109,56 @@
   --c-sel-bottom: rgba(15, 87, 176, 0.17);
   --c-sel-border: rgba(15, 87, 176, 0.36);
 
-  /* === 主体纸面：纯白浮在冷瓷画布上，内缩 8px === */
-  --c-page-bg: #ffffff;
-  --c-page-shadow: inset 0 0 0 1px #d9e0e9, 0 12px 30px rgba(16, 20, 28, 0.10);
+  /* === 主体纸面：高亮纯白瓷面，左上角一层釉光，内缩 8px === */
+  --c-page-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.022'/%3E%3C/svg%3E"),
+    radial-gradient(140% 90% at 16% 0%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 58%),
+    linear-gradient(180deg, #ffffff 0%, #ffffff 62%, #f8fafc 100%);
+  --c-page-shadow: inset 0 0 0 1px #e2e5e9,
+    inset 0 1px 0 #ffffff, 0 18px 44px rgba(24, 30, 38, 0.1),
+    0 3px 10px rgba(24, 30, 38, 0.04);
   --c-page-inset: 8px;
 
   /* === 字体 === */
   --c-display-tracking: -0.01em;
 
-  /* === 主按钮：实色品牌蓝，白字，中性投影 === */
+  /* === 主按钮：实色品牌蓝，白字，顶缘釉光 + 接触影 === */
   --c-btn-primary-bg: #0f57b0;
   --c-btn-primary-border: #0f57b0;
   --c-btn-primary-text: #ffffff;
-  --c-btn-primary-shadow: 0 1px 2px rgba(16, 20, 28, 0.14);
+  --c-btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 1px 2px rgba(16, 20, 28, 0.16);
 
   /* === 次级按钮 === */
-  --c-btn-ghost-border: #d0d7e1;
-  --c-btn-ghost-text: #4b5563;
-  --c-btn-ghost-hover-text: #111418;
-  --c-btn-ghost-hover-border: #a2acbb;
-  --c-btn-ghost-hover-bg: rgba(16, 20, 28, 0.04);
+  --c-btn-ghost-border: #d8dce1;
+  --c-btn-ghost-text: #4c545d;
+  --c-btn-ghost-hover-text: #14171b;
+  --c-btn-ghost-hover-border: #a8b0b9;
+  --c-btn-ghost-hover-bg: rgba(16, 20, 24, 0.04);
 
-  /* === 圆形图标按钮 === */
-  --c-btn-round-bg: #ffffff;
-  --c-btn-round-border: #d8dee8;
-  --c-btn-round-text: #4b5563;
-  --c-btn-round-shadow: none;
-  --c-btn-round-hover-text: #111418;
-  --c-btn-round-hover-border: #b2bcc9;
+  /* === 圆形图标按钮：一小块上釉的瓷片 === */
+  --c-btn-round-bg: linear-gradient(180deg, #ffffff 0%, #f5f7f9 100%);
+  --c-btn-round-border: #d8dce1;
+  --c-btn-round-text: #4c545d;
+  --c-btn-round-shadow: inset 0 1px 0 #ffffff, 0 1px 2px rgba(24, 30, 38, 0.06);
+  --c-btn-round-hover-text: #14171b;
+  --c-btn-round-hover-border: #a8b0b9;
 
   /* === 描边芯片 === */
-  --c-ring-border: #d8dee8;
+  --c-ring-border: #d8dce1;
   --c-ring-shadow: none;
 
-  /* === 侧栏：冷瓷底，与画布同色但靠右侧发丝线分隔 === */
-  --c-sidebar-bg: #ecf0f5;
-  --c-sidebar-shadow: inset -1px 0 0 #d9e0e9;
-  --c-sidebar-texture: none;
+  /* === 侧栏：近白中性底 + 斜向釉光与瓷胎颗粒 === */
+  --c-sidebar-bg: linear-gradient(180deg, #fbfbfc 0%, #f2f4f6 100%);
+  --c-sidebar-shadow: inset -1px 0 0 #dfe2e6;
+  --c-sidebar-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E"),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 44%);
 
   /* === 列表侧栏 === */
-  --c-panel-bg: #ffffff;
+  --c-panel-bg: #fbfbfc;
 
   /* === 历史回放进度条 === */
   --c-progress-height: 2px;
-  --c-progress-track: #e3e7ee;
+  --c-progress-track: #e6e9ec;
   --c-progress-fill: #0f57b0;
   --c-progress-glow: none;
 
@@ -148,9 +169,9 @@
   --c-hue-moss: #566f10;
   --c-hue-sky: #135f96;
 
-  /* === 入口装饰：不再有弥散光与噪点 === */
+  /* === 入口装饰：保留极轻的瓷胎颗粒，不加弥散光 === */
   --c-entrance-glow: none;
-  --c-noise-opacity: 0;
+  --c-noise-opacity: 0.025;
   --c-brand-gradient: #0f57b0;
   /* 焦点环：一圈低透明度品牌蓝，不是外发光 */
   --c-glow: 0 0 0 3px rgba(15, 87, 176, 0.18);

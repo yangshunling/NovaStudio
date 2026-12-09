@@ -55,6 +55,13 @@ export const REQUIRED_TOKENS: readonly string[] = [
   "--c-diff-add-bg",
   "--c-diff-del",
   "--c-diff-del-bg",
+  // Git 状态色：固定语义，不随皮肤主色变化（暗色默认在 _base.css，浅色皮肤覆盖）
+  "--c-git-added",
+  "--c-git-modified",
+  "--c-git-deleted",
+  "--c-git-renamed",
+  "--c-git-copied",
+  "--c-git-conflicted",
   // Agent 标识色槽位（色值默认在 _base.css，皮肤可覆盖）
   "--c-agent-amber",
   "--c-agent-violet",

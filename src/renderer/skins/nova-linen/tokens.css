@@ -62,6 +62,14 @@
   --c-diff-del: #a8232c;
   --c-diff-del-bg: #f7ddd8;
 
+  /* === Git 状态色：固定语义，不随皮肤主色变化 === */
+  --c-git-added: #166b30;
+  --c-git-modified: #8a5c00;
+  --c-git-deleted: #c41e2a;
+  --c-git-renamed: #0758b0;
+  --c-git-copied: #0a6a5e;
+  --c-git-conflicted: #c41e2a;
+
   /* === 用户气泡：低饱和暖砂，全站唯一暖色区 === */
   --c-bubble-user: #e8dcc4;
   --c-bubble-user-text: #2a2114;

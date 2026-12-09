@@ -154,14 +154,17 @@ if (!target) return [];
 
 | 状态 | 标记 | 颜色 |
 |---|---|---|
-| untracked | U | success |
-| added | A | success |
-| modified | M | accent |
-| deleted | D | error |
-| renamed | R | agent-sky |
-| copied | C | agent-teal |
-| conflicted | ! | error |
+| untracked | U | git-added |
+| added | A | git-added |
+| modified | M | git-modified |
+| deleted | D | git-deleted |
+| renamed | R | git-renamed |
+| copied | C | git-copied |
+| conflicted | ! | git-conflicted |
 | changed | M | text-secondary |
+
+Git 状态色是独立的固定语义色（暗色 / 浅色各一套），不随皮肤强调色变化；
+强调色调整不会影响 M / A / D / R / C / ! 的辨识。
 
 ---
 

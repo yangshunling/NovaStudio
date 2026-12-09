@@ -82,38 +82,38 @@ interface DirectoryGitStatus {
 const GIT_STATUS_META: Record<GitStatusKind, GitStatusMeta> = {
   untracked: {
     label: "U",
-    textClass: "text-success",
-    badge: "text-success",
+    textClass: "text-git-added",
+    badge: "text-git-added",
   },
   added: {
     label: "A",
-    textClass: "text-success",
-    badge: "text-success",
+    textClass: "text-git-added",
+    badge: "text-git-added",
   },
   modified: {
     label: "M",
-    textClass: "text-accent",
-    badge: "text-accent",
+    textClass: "text-git-modified",
+    badge: "text-git-modified",
   },
   deleted: {
     label: "D",
-    textClass: "text-error",
-    badge: "text-error",
+    textClass: "text-git-deleted",
+    badge: "text-git-deleted",
   },
   renamed: {
     label: "R",
-    textClass: "text-text-muted",
-    badge: "text-text-muted",
+    textClass: "text-git-renamed",
+    badge: "text-git-renamed",
   },
   copied: {
     label: "C",
-    textClass: "text-text-muted",
-    badge: "text-text-muted",
+    textClass: "text-git-copied",
+    badge: "text-git-copied",
   },
   conflicted: {
     label: "!",
-    textClass: "text-error",
-    badge: "text-error",
+    textClass: "text-git-conflicted",
+    badge: "text-git-conflicted",
   },
   changed: {
     label: "M",
@@ -937,7 +937,7 @@ function TreeNode({
           {directoryStatus && (
             <span
               title={`${directoryStatus.count} 个文件有变更`}
-              className="shrink-0 ui-type-sub tabular-nums leading-4 text-agent-amber"
+              className="shrink-0 ui-type-sub tabular-nums leading-4 text-git-modified"
             >
               {directoryStatus.count}
             </span>
