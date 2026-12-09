@@ -11,6 +11,7 @@ import type { AppSettings } from "../../../shared/types";
 import { clamp } from "../../../shared/math";
 import * as db from "../../db/sqlite";
 import { handle } from "../register";
+import { listSystemFonts } from "../../system/fonts";
 
 /** 设置项编解码表 */
 const SETTING_CODECS: {
@@ -109,6 +110,12 @@ export function registerSettingsHandlers(): void {
     for (const entry of entries) db.setSetting(entry.key, entry.value);
     return true;
   });
+
+  /**
+   * 系统已安装字体族：设置页的字体下拉用它代替固定预设。
+   * 首次调用会起子进程枚举并缓存，后续调用直接命中缓存。
+   */
+  handle("settings:fonts", () => listSystemFonts());
 
   /**
    * 原生窗口装饰跟随皮肤明暗。

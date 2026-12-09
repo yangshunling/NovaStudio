@@ -1,0 +1,172 @@
+/**
+ * Nova · 亚麻（nova-linen）
+ *
+ * 暖灰亚麻纸面 + 藏青。不是冷瓷白，也不是米黄怀旧，
+ * 而是偏灰的亚麻织物色：低饱和、低刺激，适合长时间办公。
+ *
+ * 与其它皮肤完全独立：
+ * - 只 @import 共享的形状默认值（字体 / 圆角 / 布局 / 动效）；
+ * - 所有颜色、材质、语义、Agent 色都在本文件内声明；
+ * - 宿主组件、Tailwind 映射、注册表、高亮链路零改动。
+ *
+ * 设计取舍：
+ * - 画布是暖灰亚麻，纸面是暖白；层次靠明度差与发丝线，不靠渐变；
+ * - 强调色用深藏青，主操作是实色按钮 + 白字，商务场景里稳重且清晰；
+ * - 用户气泡用低饱和暖砂，延续「用户 = 暖色」的一致规则；
+ * - 分区色整体压暗、降饱和，页头身份可辨但不喧宾夺主。
+ */
+
+@import "../_base.css";
+
+[data-theme="nova-linen"] {
+  /* === 画布与表面：暖灰亚麻画布 + 暖白纸面 === */
+  --c-bg: #e6e1d8;
+  --c-surface: #faf8f4;
+  --c-surface-2: #f1ede6;
+  --c-surface-3: #fffdfa;
+  --c-surface-hover: rgba(60, 50, 35, 0.05);
+  --c-surface-active: rgba(60, 50, 35, 0.09);
+
+  /* === 玻璃：实色，不做模糊 === */
+  --c-glass-bg: #faf8f4;
+  --c-glass-filter: none;
+  --c-glass-strong-bg: #fffdfa;
+  --c-glass-strong-filter: none;
+
+  /* === 边框：暖灰发丝线 === */
+  --c-border: #d8d1c4;
+  --c-border-strong: #b3aa9a;
+
+  /* === 文本 === */
+  --c-text: #1c1a17;
+  --c-text-secondary: #4f4a43;
+  --c-text-muted: #665f56;
+
+  /* === 强调色：深藏青，白字对比约 8.9:1 === */
+  --c-accent: #23486f;
+  --c-accent-hover: #1a3a5c;
+  --c-accent-foreground: #ffffff;
+  --c-accent-soft: rgba(35, 72, 111, 0.1);
+  /* 选中底色比光晕更实，导航 / 列表里能一眼看出当前位置 */
+  --c-selection-bg: rgba(35, 72, 111, 0.16);
+
+  /* === 语义色：低饱和、偏印刷 === */
+  --c-thinking: #665f56;
+  --c-thinking-bg: rgba(244, 240, 233, 0.9);
+  --c-tool: #23486f;
+  --c-error: #a82a37;
+  --c-error-bg: rgba(168, 42, 55, 0.08);
+  --c-success: #1c6b47;
+  --c-diff-add: #0a6b34;
+  --c-diff-add-bg: #d8efdd;
+  --c-diff-del: #a8232c;
+  --c-diff-del-bg: #f7ddd8;
+
+  /* === 用户气泡：低饱和暖砂，全站唯一暖色区 === */
+  --c-bubble-user: #e8dcc4;
+  --c-bubble-user-text: #2a2114;
+  --c-bubble-border: #cdb894;
+  --c-bubble-shadow: 0 1px 2px rgba(90, 66, 28, 0.08);
+
+  /* === 输入框：暖白纸面上的一张小纸 === */
+  --c-input-bg: #fffdfa;
+  --c-input-border: #ddd6c9;
+  --c-input-border-focus: #23486f;
+
+  /* === 滚动条 === */
+  --c-scrollbar: rgba(60, 50, 35, 0.18);
+  --c-scrollbar-hover: #23486f;
+
+  /* === 阴影：中性、小而软 === */
+  --c-shadow: 0 12px 32px rgba(50, 40, 25, 0.1),
+    0 2px 8px rgba(50, 40, 25, 0.05);
+  --c-shadow-sm: 0 1px 2px rgba(50, 40, 25, 0.05);
+
+  /* === 材质：去掉倒角高光，只保留浮起与凹陷 === */
+  --c-bevel-highlight: transparent;
+  --c-bevel-shadow: transparent;
+  --c-raised-shadow: 0 1px 2px rgba(50, 40, 25, 0.06),
+    0 6px 16px rgba(50, 40, 25, 0.05);
+  --c-inset-shadow: inset 0 1px 2px rgba(50, 40, 25, 0.06);
+  --c-glass-border: rgba(50, 40, 25, 0.08);
+
+  /* === 板材：实色表面，不做渐变 === */
+  --c-card-gradient: #fffdfa;
+  --c-panel-gradient: #fbf9f5;
+  --c-sidebar-glow: none;
+  --c-accent-glow: none;
+
+  /* === 选中态：一层藏青，不加渐变 === */
+  --c-sel-top: rgba(35, 72, 111, 0.16);
+  --c-sel-bottom: rgba(35, 72, 111, 0.16);
+  --c-sel-border: rgba(35, 72, 111, 0.36);
+
+  /* === 主体纸面：暖白浮在亚麻画布上，内缩 8px === */
+  --c-page-bg: #faf8f4;
+  --c-page-shadow: inset 0 0 0 1px #dcd5c8, 0 12px 30px rgba(50, 40, 25, 0.1);
+  --c-page-inset: 8px;
+
+  /* === 字体：入口标题略收紧字距 === */
+  --c-display-tracking: -0.01em;
+
+  /* === 主按钮：实色藏青，白字 === */
+  --c-btn-primary-bg: #23486f;
+  --c-btn-primary-border: #23486f;
+  --c-btn-primary-text: #ffffff;
+  --c-btn-primary-shadow: 0 1px 2px rgba(50, 40, 25, 0.14);
+
+  /* === 次级按钮 === */
+  --c-btn-ghost-border: #d5cec1;
+  --c-btn-ghost-text: #4f4a43;
+  --c-btn-ghost-hover-text: #1c1a17;
+  --c-btn-ghost-hover-border: #aca394;
+  --c-btn-ghost-hover-bg: rgba(60, 50, 35, 0.05);
+
+  /* === 圆形图标按钮 === */
+  --c-btn-round-bg: #fffdfa;
+  --c-btn-round-border: #dcd5c8;
+  --c-btn-round-text: #4f4a43;
+  --c-btn-round-shadow: none;
+  --c-btn-round-hover-text: #1c1a17;
+  --c-btn-round-hover-border: #b8af9f;
+
+  /* === 描边芯片 === */
+  --c-ring-border: #dcd5c8;
+  --c-ring-shadow: none;
+
+  /* === 侧栏：比画布略亮，靠右侧发丝线分隔 === */
+  --c-sidebar-bg: #efebe3;
+  --c-sidebar-shadow: inset -1px 0 0 #dcd5c8;
+  --c-sidebar-texture: none;
+
+  /* === 列表侧栏 === */
+  --c-panel-bg: #fbf9f5;
+
+  /* === 历史回放进度条 === */
+  --c-progress-height: 2px;
+  --c-progress-track: #e6e0d5;
+  --c-progress-fill: #23486f;
+  --c-progress-glow: none;
+
+  /* === Agent 标识色：低饱和商务版本 === */
+  --c-agent-amber: #9a6214;
+  --c-agent-violet: #5f4b8b;
+  --c-agent-sky: #2f6288;
+  --c-agent-teal: #2a6b5f;
+  --c-agent-rose: #9c4055;
+  --c-agent-lime: #5d6e1f;
+
+  /* === 分区色：低饱和、暖底可读，只用于页面身份 === */
+  --c-hue-teal: #2b5f5a;
+  --c-hue-amber: #8a5a12;
+  --c-hue-rose: #97384c;
+  --c-hue-moss: #4f6318;
+  --c-hue-sky: #2a5578;
+
+  /* === 入口装饰：保持安静，不加光晕与噪点 === */
+  --c-entrance-glow: none;
+  --c-noise-opacity: 0;
+  --c-brand-gradient: #23486f;
+  /* 焦点环：一圈低透明度藏青 */
+  --c-glow: 0 0 0 3px rgba(35, 72, 111, 0.16);
+}

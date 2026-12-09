@@ -1051,7 +1051,11 @@ export interface AppSettings {
   fontSize: number;
   /** 聊天记录区域的独立字号（px）；与全局字号解耦，便于单独调大 */
   chatFontSize: number;
-  /** 界面字体 id（见 renderer/skins/typography）；空字符串表示系统默认 */
+  /**
+   * 界面字体：系统已安装字族名（如 "Microsoft YaHei UI"），
+   * 或老版本保存的内置预设 id（见 renderer/skins/typography）；
+   * 空字符串表示系统默认。
+   */
   fontFamily: string;
   /** 终端字号（px）；终端字体固定使用系统等宽字体 */
   terminalFontSize: number;

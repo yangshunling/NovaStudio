@@ -713,9 +713,11 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
 
               {/* 操作栏：左边是上下文，右边是仪表与发送。
                   分隔线与上下内容的间距对齐（正文尾部 ~9px / 按钮上方 8px），
-                  线条大致落在留白中间，而不是紧贴按钮。 */}
+                  线条大致落在留白中间，而不是紧贴按钮。
+                  窄窗口下左侧选择器在自己的区域内换行，而不是横向溢出：
+                  右侧「上下文 + 发送」始终保持在一行内，不会被压住。 */}
               <div className="ui-groove mt-0 flex items-center justify-between gap-3 pt-2">
-                <div className="flex min-w-0 items-center gap-0.5">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-0.5 gap-y-1">
                   {/* 工作目录：可选。绑定后 Agent 在该工作区目录运行 */}
                   <ProjectSelector />
                   {/* 数字员工：可选。选中后本次会话使用其提示词与能力 */}

@@ -22,20 +22,25 @@
         var theme = hasCache ? parsed.theme : "%NOVA_DEFAULT_SKIN%";
 
         /*
-         * 已移除的旧皮肤：把缓存里的 id 映射到现有皮肤，
+         * 已移除 / 已改名的旧皮肤：把缓存里的 id 映射到现有皮肤，
          * 否则首帧会带上一个没有任何 token 的 data-theme，闪一下未样式化内容。
+         * nova-nocturne → nova-lapis（Nova · 青金），
+         * nova-paper → nova-porcelain（Nova · 素瓷）。
+         * 名单与 shared/skin-default.ts 的 SKIN_ID_ALIASES 保持一致。
          */
-        var legacyNight = theme === "classic-night";
-        if (legacyNight) theme = "nova-nocturne";
-        if (theme === "classic-day") theme = "nova-paper";
+        var legacyDark = theme === "classic-night" || theme === "nova-nocturne";
+        var legacyLight = theme === "classic-day" || theme === "nova-paper";
+        if (legacyDark) theme = "%NOVA_DEFAULT_SKIN%";
+        if (legacyLight) theme = "nova-porcelain";
 
         var appearance =
           parsed && typeof parsed.appearance === "string"
             ? parsed.appearance
             : hasCache
-              ? legacyNight ||
+              ? legacyDark ||
                 theme.indexOf("night") >= 0 ||
-                theme.indexOf("nocturne") >= 0
+                theme.indexOf("nocturne") >= 0 ||
+                theme.indexOf("lapis") >= 0
                 ? "dark"
                 : "light"
               : "%NOVA_DEFAULT_APPEARANCE%";

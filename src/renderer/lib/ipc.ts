@@ -224,6 +224,8 @@ export const ipc = {
   // === 设置 ===
   getSettings: () => call("settings:get"),
   setSettings: (patch: Partial<AppSettings>) => call("settings:set", patch),
+  /** 系统已安装字体族；枚举失败时返回空数组 */
+  listSystemFonts: () => call("settings:fonts"),
   setWindowAppearance: (appearance: "light" | "dark") =>
     call("window:setAppearance", { appearance }),
 

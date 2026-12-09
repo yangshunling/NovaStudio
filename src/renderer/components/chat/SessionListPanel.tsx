@@ -516,8 +516,10 @@ function SessionRow({
           </span>
         )}
         {isStreaming && (
-          <span className="shrink-0 text-accent">
-            {permissionCount > 0 ? "· 执行中" : "执行中"}
+          <span className="flex shrink-0 items-center gap-1.5 text-accent">
+            {permissionCount > 0 && <span className="text-text-muted">·</span>}
+            <Spinner label="正在执行" className="h-3.5 w-3.5" />
+            执行中
           </span>
         )}
         {queuedCount > 0 && (
@@ -542,11 +544,7 @@ function SessionRow({
           </span>
         ))}
         <span className="ml-auto flex shrink-0 items-center tabular-nums">
-          {isStreaming ? (
-            <Spinner label="正在执行" className="h-3.5 w-3.5 text-accent" />
-          ) : (
-            sessionTimeLabel(session.updatedAt, group)
-          )}
+          {sessionTimeLabel(session.updatedAt, group)}
         </span>
       </div>
 

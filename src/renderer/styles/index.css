@@ -783,7 +783,7 @@ body {
  *
  * 三个 token 都是可选的：未声明的皮肤等同于「没有这张纸」——
  * 背景透明、无投影、无内缩，与其此前的观感一致。
- * 因此需要层叠质感的皮肤（Nova · 昼 / 夜）在自己的 tokens.css 里声明即可。
+ * 因此需要层叠质感的皮肤（Nova · 素瓷 / 亚麻 / 青金 / 曜石）在自己的 tokens.css 里声明即可。
  * ============================================================================ */
 .ui-page {
   margin: var(--c-page-inset, 0);
@@ -866,7 +866,7 @@ select.ui-ring {
 }
 .ui-nav-item-active {
   background: var(--c-selection-bg);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 42%, transparent);
   color: var(--c-text);
 }
 .ui-nav-item-active > svg:first-child {
@@ -884,7 +884,7 @@ select.ui-ring {
  * 左侧竖条是唯一的强调色标记，不加发光。 */
 .ui-row-active {
   background: var(--c-selection-bg);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 40%, transparent);
 }
 .ui-row-rail {
   background: var(--c-accent);

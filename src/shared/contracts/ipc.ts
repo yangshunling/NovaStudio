@@ -438,6 +438,11 @@ export interface IpcInvokeMap {
 
   "settings:get": { args: []; result: Partial<AppSettings> };
   "settings:set": { args: [Partial<AppSettings>]; result: boolean };
+  /**
+   * 系统已安装字体族（界面字体下拉用）。
+   * 枚举失败或平台不支持时返回空数组，渲染层回退到内置预设。
+   */
+  "settings:fonts": { args: []; result: string[] };
   /** 把当前皮肤的明暗同步给主进程，驱动原生标题栏 / 系统控件配色 */
   "window:setAppearance": {
     args: [{ appearance: "light" | "dark" }];

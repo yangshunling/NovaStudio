@@ -86,7 +86,7 @@ export function PageHeader({
         hueColor
           ? {
               borderBottomWidth: "2px",
-              borderBottomColor: `color-mix(in srgb, ${hueColor} 50%, transparent)`,
+              borderBottomColor: `color-mix(in srgb, ${hueColor} 72%, transparent)`,
             }
           : undefined
       }
@@ -99,7 +99,7 @@ export function PageHeader({
               hueColor
                 ? {
                     color: hueColor,
-                    backgroundColor: `color-mix(in srgb, ${hueColor} 16%, transparent)`,
+                    backgroundColor: `color-mix(in srgb, ${hueColor} 24%, transparent)`,
                   }
                 : undefined
             }

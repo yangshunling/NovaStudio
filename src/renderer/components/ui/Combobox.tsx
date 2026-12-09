@@ -7,7 +7,7 @@
  * - Enter 选中高亮项，Esc 关闭，方向和 Tab 键可正常操作。
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 import { FORM_INPUT_CLASS } from "./Field";
@@ -31,6 +31,15 @@ interface ComboboxProps {
   minMenuWidth?: number;
   /** 展开下拉时触发，可用于按最新条件刷新候选项 */
   onOpen?: () => void;
+  /**
+   * 是否允许输入任意值（默认 true，适配模型名这类自定义值）。
+   * 为 false 时输入只用于过滤，关闭后回显当前选中项，不会把半截关键字写回。
+   */
+  freeText?: boolean;
+  /** 候选项行内样式（字体选择器用来让每个名字用自身字体预览） */
+  optionStyle?: (option: ComboboxOption) => CSSProperties;
+  /** 输入框文字样式（跟随当前选中字体） */
+  inputStyle?: CSSProperties;
   "aria-label"?: string;
 }
 
@@ -42,6 +51,9 @@ export function Combobox({
   className = "",
   minMenuWidth = 180,
   onOpen,
+  freeText = true,
+  optionStyle,
+  inputStyle,
   "aria-label": ariaLabel,
 }: ComboboxProps) {
   const [open, setOpen] = useState(false);
@@ -66,6 +78,19 @@ export function Combobox({
       (option.label ?? option.value).toLowerCase().includes(keyword),
     );
   }, [options, query]);
+
+  /** 不可自由输入时，关闭状态回显已选项的名称 */
+  const selectedLabel = useMemo(
+    () => options.find((option) => option.value === value)?.label ?? value,
+    [options, value],
+  );
+  /*
+   * 只读下拉：展开时输入框留空作搜索框（当前选中项改由 placeholder 提示），
+   * 关闭后回显已选项。这样聚焦时不需要全选文字，也不会出现整段高亮。
+   */
+  const displayValue = freeText ? value : open ? (query ?? "") : selectedLabel;
+  const inputPlaceholder =
+    !freeText && open ? selectedLabel || placeholder : placeholder;
 
   const openMenu = (resetQuery = true) => {
     const wrapper = wrapperRef.current;
@@ -144,8 +169,9 @@ export function Combobox({
     <div ref={wrapperRef} className={`relative ${className}`}>
       <input
         ref={inputRef}
-        value={value}
-        placeholder={placeholder}
+        value={displayValue}
+        placeholder={inputPlaceholder}
+        style={inputStyle}
         spellCheck={false}
         autoComplete="off"
         role="combobox"
@@ -155,14 +181,21 @@ export function Combobox({
         aria-autocomplete="list"
         onChange={(event) => {
           const next = event.target.value;
-          onChange(next);
+          // 只读下拉：输入仅用于过滤，不把半截关键字写回设置
+          if (freeText) onChange(next);
           setQuery(next);
           setActiveIndex(0);
           // 输入后保持菜单展开，展示过滤结果
           if (!open) openMenu(false);
         }}
+        onFocus={() => {
+          // 只读下拉：聚焦即展开，输入框已清空，直接输入就是搜索关键字
+          if (freeText || open) return;
+          openMenu();
+        }}
         onClick={() => {
-          if (!open) openMenu();
+          if (open) return;
+          openMenu();
         }}
         onKeyDown={handleKeyDown}
         className={`${FORM_INPUT_CLASS} pr-8`}
@@ -201,7 +234,7 @@ export function Combobox({
           >
             {visibleOptions.length === 0 ? (
               <div className="px-2.5 py-2 ui-type-note text-text-muted">
-                无匹配项，可直接输入自定义值
+                {freeText ? "无匹配项，可直接输入自定义值" : "无匹配项"}
               </div>
             ) : (
               visibleOptions.map((option, index) => {
@@ -223,7 +256,12 @@ export function Combobox({
                           : "text-text-secondary hover:bg-surface-hover hover:text-text"
                     }`}
                   >
-                    <span className="min-w-0 flex-1 truncate">{display}</span>
+                    <span
+                      className="min-w-0 flex-1 truncate"
+                      style={optionStyle?.(option)}
+                    >
+                      {display}
+                    </span>
                     {selected && <Check className="h-3.5 w-3.5 shrink-0" />}
                   </button>
                 );

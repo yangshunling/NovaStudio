@@ -10,7 +10,6 @@ import {
   Info,
   Palette,
   SlidersHorizontal,
-  SquareTerminal,
   Workflow,
 } from "lucide-react";
 import { Modal, ModalHeader } from "../ui/Modal";
@@ -19,14 +18,12 @@ import { hasUpdateNotice, useUpdaterStore } from "../../stores/updater";
 import { loadAppSettings } from "../../hooks/useAppSettings";
 import { GeneralPanel } from "../settings/GeneralPanel";
 import { AppearancePanel } from "../settings/AppearancePanel";
-import { TerminalPanel } from "../settings/TerminalPanel";
 import { AutomationPanel } from "../settings/AutomationPanel";
 import { AboutPanel } from "../settings/AboutPanel";
 
 type SettingsSection =
   | "general"
   | "appearance"
-  | "terminal"
   | "automation"
   | "about";
 
@@ -38,7 +35,6 @@ const SETTINGS_SECTIONS: Array<{
 }> = [
   { id: "general", label: "通用", Icon: SlidersHorizontal },
   { id: "appearance", label: "外观", Icon: Palette },
-  { id: "terminal", label: "终端", Icon: SquareTerminal },
   { id: "automation", label: "自动化", Icon: Workflow },
   { id: "about", label: "关于与更新", Icon: Info },
 ];
@@ -120,7 +116,6 @@ export function SettingsModal() {
         <div className="flex-1 overflow-y-auto p-section">
           {section === "general" && <GeneralPanel />}
           {section === "appearance" && <AppearancePanel />}
-          {section === "terminal" && <TerminalPanel />}
           {section === "automation" && <AutomationPanel />}
           {section === "about" && <AboutPanel />}
         </div>
