@@ -212,6 +212,8 @@ export const ipc = {
   /** 取会话原始存储文件路径，供 `#` 引用交给 Agent 自己读取 */
   getSessionFilePath: (id: string) => call("session:filePath", { id }),
   deleteSession: (id: string) => call("session:delete", { id }),
+  /** 批量删除；返回实际删除与失败的会话 id，失败的保留在列表里 */
+  deleteSessions: (ids: string[]) => call("session:deleteMany", { ids }),
   setSessionPinned: (id: string, pinned: boolean) =>
     call("session:setPinned", { id, pinned }),
   setSessionProject: (sessionId: string, projectId: string | null) =>

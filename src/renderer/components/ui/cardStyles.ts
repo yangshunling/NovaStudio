@@ -21,11 +21,10 @@ export const CARD_SHELL =
   "ui-card-material group relative flex h-full min-h-32 min-w-0 flex-col items-stretch overflow-hidden rounded-xl border border-border p-card text-left transition-[translate,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-shadow-sm)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bg";
 
 /**
- * 图标容器的分区色槽位。
+ * 图标容器的色槽位。
  *
- * 一类资产固定一个低饱和色相：技能=苔绿、MCP=天蓝、工作区/知识库=青、
- * 提示词/触发器=琥珀、数字员工=玫红、工作流/Agent=品牌蓝。
- * 色相只出现在图标与关键读数上，不染卡片底色。
+ * 资产卡片的图标统一取品牌强调色（页面身份跟随皮肤）；
+ * 其余槽位保留给需要在同一页内区分类型的场景，色相只落在图标上，不染卡片底色。
  */
 const CARD_ICON_TONES = {
   accent: "text-accent",

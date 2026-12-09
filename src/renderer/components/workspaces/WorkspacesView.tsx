@@ -187,7 +187,7 @@ export function WorkspacesView() {
         {/* 左：工作区列表（与其他资产页共用 ListPane） */}
         <ListPane
           title="工作区"
-          hue="teal"
+          hue="blue"
           count={projects.length}
           action={
             <IconButton
@@ -268,7 +268,7 @@ function EmptyWorkspaces({
 }) {
   return (
     <EmptyState
-      hue="teal"
+      hue="blue"
       icon={<FolderKanban />}
       title="先登记一个工作区"
       description="工作区是一个本地根目录，可以是代码仓库、Excel 资料库或知识库目录。登记后可以浏览全部文件、预览内容，并进行 Git 操作。"

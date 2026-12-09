@@ -94,7 +94,7 @@ export function AutomationView() {
       <Page>
         <PageHeader
           title="自动化任务"
-          hue="amber"
+          hue="blue"
           count={tasks.length}
           countSuffix=" 个任务"
           icon={<ListChecks className="h-4 w-4" />}

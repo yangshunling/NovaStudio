@@ -86,7 +86,7 @@ export function EmployeesView() {
       {/* 顶栏：标题 / 搜索 / 新建 */}
       <PageHeader
         title="数字员工"
-        hue="sky"
+        hue="blue"
         count={employees.length}
         countSuffix=" 位"
         icon={<Users className="h-4 w-4" />}
@@ -185,7 +185,7 @@ function EmployeeCard({
           onOpen();
         }
       }}
-      className={`${CARD_SHELL} border-l-2 border-l-hue-sky/50 cursor-pointer`}
+      className={`${CARD_SHELL} border-l-2 border-l-accent/50 cursor-pointer`}
     >
       <div className="flex min-w-0 items-start gap-3">
         <EmployeeAvatar employee={employee} size={48} />
@@ -277,7 +277,7 @@ function UsageChip({
 function EmptyEmployees() {
   return (
     <EmptyState
-      hue="sky"
+      hue="blue"
       icon={<Users />}
       title="组建你的数字团队"
       description="每位数字员工都可以拥有独立的头像、职位、系统提示词、MCP 服务、技能与知识库。"

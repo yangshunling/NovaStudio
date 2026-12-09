@@ -30,7 +30,11 @@ const SETTING_CODECS: {
   automationConcurrency: { encode: String, decode: (raw) => Number(raw) },
   automationPollIntervalSec: { encode: String, decode: (raw) => Number(raw) },
   agentTimeoutMinutes: { encode: String, decode: (raw) => Number(raw) },
+  desktopNotifications: { encode: String, decode: (raw) => raw !== "false" },
 };
+
+/** 布尔型设置：只接受真正的 boolean，避免 "1" / "yes" 这类模糊输入 */
+const BOOLEAN_KEYS = new Set<keyof AppSettings>(["desktopNotifications"]);
 
 /** 参与持久化的设置键，由编解码表推导 —— 不需要单独维护一份列表 */
 const SETTING_KEYS = Object.keys(SETTING_CODECS) as (keyof AppSettings)[];
@@ -61,6 +65,11 @@ function sanitizeSetting<K extends keyof AppSettings>(
     if (!Number.isFinite(numeric)) return undefined;
     const [min, max] = limits;
     return clamp(Math.round(numeric), min, max) as AppSettings[K];
+  }
+
+  if (BOOLEAN_KEYS.has(key)) {
+    if (typeof value !== "boolean") return undefined;
+    return value as AppSettings[K];
   }
 
   // 字符串型设置：空串是合法值（表示「未指定」），只做 trim；

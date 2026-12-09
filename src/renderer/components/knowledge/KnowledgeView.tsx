@@ -357,7 +357,7 @@ export function KnowledgeView() {
             {/* 左：知识库列表 */}
             <ListPane
               title="知识库"
-              hue="teal"
+              hue="blue"
               count={bases.length}
               action={
                 <IconButton
@@ -390,7 +390,7 @@ export function KnowledgeView() {
             <div className="flex min-w-0 flex-1 flex-col">
               <PageHeader
                 title={selected?.name ?? "知识库"}
-                hue="teal"
+                hue="blue"
                 icon={<Library className="h-4 w-4" />}
                 subtitle={selected?.path}
                 badge={
@@ -821,7 +821,7 @@ function SearchResults({
     return (
       <EmptyState
         size="compact"
-        hue="teal"
+        hue="blue"
         icon={<Search />}
         title={`没有找到匹配「${query.trim()}」的内容`}
         description="只检索文本类文件的正文；二进制格式（PDF、Office、图片等）不建立全文索引。"
@@ -1313,7 +1313,7 @@ function FolderFormModal({
 function EmptyKnowledge({ onCreate }: { onCreate: () => void }) {
   return (
     <EmptyState
-      hue="teal"
+      hue="blue"
       icon={<Library />}
       title="建立第一个知识库"
       description="创建一个知识库，上传资料文件，然后在数字员工里勾选引用。工作流执行节点时，Agent 会把这些资料当作自己的能力。"

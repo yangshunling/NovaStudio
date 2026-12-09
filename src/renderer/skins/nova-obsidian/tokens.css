@@ -1,8 +1,8 @@
 /**
  * Nova · 曜石（nova-obsidian）
  *
- * 真正意义上的暗色：画布纯黑，表面是零色偏的暖灰石墨，
- * 唯一彩色是熔岩琥珀 —— 像黑曜石裂缝里的余烬。
+ * 真正意义上的暗色：画布纯黑，表面是带极轻暖调的石墨，
+ * 唯一品牌色是赤陶铜 —— 像黑曜石裂缝里的余温。
  *
  * 与 Nova · 青金 / 昼 完全独立：
  * - 只 @import 共享的形状默认值（字体 / 圆角 / 布局 / 动效）；
@@ -11,71 +11,72 @@
  *
  * 设计取舍：
  * - 画布 #000000，适配 OLED 与夜间长时间阅读；表面靠明度阶而非描边堆叠；
- * - 中性色不带蓝/紫偏移，避免和 Nova · 青金的冷蓝身份混淆；
- * - 强调色只出现一次（琥珀），用于主操作、选中态与运行状态；
- * - 用户气泡用更深的琥珀石墨，和界面同色系，不引入第二种彩色。
+ * - 中性色只带极轻暖调、不带蓝/紫偏移，避免和 Nova · 青金的冷蓝身份混淆；
+ * - 强调色只出现一次（赤陶铜），用于主操作、选中态与运行状态；
+ * - warning 独立为藏红花黄、error 独立为玫瑰红，避免与铜色同色相；
+ * - 用户气泡用更深的铜石墨，和界面同色系，不引入第二种暖色。
  */
 
 @import "../_base.css";
 
 [data-theme="nova-obsidian"] {
-  /* === 画布与表面：纯黑画布 + 暖灰石墨四阶 === */
+  /* === 画布与表面：纯黑画布 + 极轻暖调石墨四阶 === */
   --c-bg: #000000;
-  --c-surface: #0a0a0a;
-  --c-surface-2: #121212;
-  --c-surface-3: #1a1a1a;
+  --c-surface: #0b0a09;
+  --c-surface-2: #141210;
+  --c-surface-3: #1d1916;
   --c-surface-hover: rgba(255, 255, 255, 0.08);
   --c-surface-active: rgba(255, 255, 255, 0.14);
 
   /* === 玻璃：实色，不做模糊 === */
-  --c-glass-bg: #0a0a0a;
+  --c-glass-bg: #0b0a09;
   --c-glass-filter: none;
-  --c-glass-strong-bg: #121212;
+  --c-glass-strong-bg: #141210;
   --c-glass-strong-filter: none;
 
-  /* === 边框：中性灰发丝线，纯黑上也能分出结构 === */
-  --c-border: #282828;
-  --c-border-strong: #454545;
+  /* === 边框：暖石墨发丝线，纯黑上也能分出结构 === */
+  --c-border: #2b2622;
+  --c-border-strong: #4b423a;
 
-  /* === 文本 === */
-  --c-text: #f2f2f2;
-  --c-text-secondary: #a3a3a3;
-  --c-text-muted: #7d7d7d;
+  /* === 文本：暖白，避免纯中性白在纯黑上显得发灰 === */
+  --c-text: #f4f0ea;
+  --c-text-secondary: #b5ada2;
+  --c-text-muted: #8b8378;
 
-  /* === 强调色：熔岩琥珀（唯一彩色） === */
-  --c-accent: #f0a13c;
-  --c-accent-hover: #ffbf6b;
-  --c-accent-foreground: #140c02;
-  --c-accent-soft: rgba(240, 161, 60, 0.14);
+  /* === 强调色：赤陶铜（唯一品牌色） === */
+  --c-accent: #c9824f;
+  --c-accent-hover: #de9a63;
+  --c-accent-foreground: #1a0e06;
+  --c-accent-soft: rgba(201, 130, 79, 0.15);
   /* 选中底色比光晕更实：纯黑上也能一眼看到当前位置 */
-  --c-selection-bg: rgba(240, 161, 60, 0.2);
+  --c-selection-bg: rgba(201, 130, 79, 0.22);
 
-  /* === 语义色：与强调色拉开，避免和琥珀混淆 === */
-  --c-thinking: #a3a3a3;
-  --c-thinking-bg: rgba(18, 18, 18, 0.9);
-  --c-tool: #f0a13c;
-  --c-error: #ff6b6b;
-  --c-error-bg: rgba(255, 107, 107, 0.14);
-  --c-success: #46d39a;
+  /* === 语义色：warning / error 与铜色拉开色相，避免同色混淆 === */
+  --c-thinking: #b5ada2;
+  --c-thinking-bg: rgba(20, 18, 16, 0.9);
+  --c-tool: #c9824f;
+  --c-error: #f06a7e;
+  --c-error-bg: rgba(240, 106, 126, 0.15);
+  --c-success: #4fc99a;
   --c-diff-add: #7fe3a8;
   --c-diff-add-bg: rgba(46, 160, 67, 0.32);
   --c-diff-del: #ff9b94;
   --c-diff-del-bg: rgba(248, 81, 73, 0.32);
 
-  /* === 用户气泡：深琥珀石墨，与强调色同族但更安静 === */
-  --c-bubble-user: #2a1a0b;
-  --c-bubble-user-text: #f5e7d3;
-  --c-bubble-border: #6b4a1d;
+  /* === 用户气泡：深铜石墨，与强调色同族但更安静 === */
+  --c-bubble-user: #2b1a0f;
+  --c-bubble-user-text: #f6e8d6;
+  --c-bubble-border: #6b4a2d;
   --c-bubble-shadow: none;
 
-  /* === 输入框：纯黑上再压一层，聚焦时点亮琥珀 === */
-  --c-input-bg: #050505;
-  --c-input-border: #262626;
-  --c-input-border-focus: #f0a13c;
+  /* === 输入框：纯黑上再压一层，聚焦时点亮铜色 === */
+  --c-input-bg: #060504;
+  --c-input-border: #29231f;
+  --c-input-border-focus: #c9824f;
 
   /* === 滚动条 === */
   --c-scrollbar: rgba(200, 200, 200, 0.22);
-  --c-scrollbar-hover: #f0a13c;
+  --c-scrollbar-hover: #c9824f;
 
   /* === 阴影：纯黑画布上只做极轻浮起 === */
   --c-shadow: 0 20px 48px rgba(0, 0, 0, 0.85),
@@ -90,74 +91,74 @@
   --c-glass-border: rgba(255, 255, 255, 0.08);
 
   /* === 板材：实色表面，不做渐变 === */
-  --c-card-gradient: #121212;
-  --c-panel-gradient: #080808;
+  --c-card-gradient: #141210;
+  --c-panel-gradient: #090807;
   --c-sidebar-glow: none;
   --c-accent-glow: none;
 
-  /* === 选中态：一层琥珀底色，不加渐变 === */
-  --c-sel-top: rgba(240, 161, 60, 0.2);
-  --c-sel-bottom: rgba(240, 161, 60, 0.2);
-  --c-sel-border: rgba(240, 161, 60, 0.36);
+  /* === 选中态：一层铜色底色，不加渐变 === */
+  --c-sel-top: rgba(201, 130, 79, 0.22);
+  --c-sel-bottom: rgba(201, 130, 79, 0.22);
+  --c-sel-border: rgba(201, 130, 79, 0.4);
 
   /* === 主体纸面：从纯黑画布上浮起一层 === */
-  --c-page-bg: #060606;
-  --c-page-shadow: inset 0 0 0 1px #1f1f1f, 0 16px 44px rgba(0, 0, 0, 0.7);
+  --c-page-bg: #080706;
+  --c-page-shadow: inset 0 0 0 1px #221e1a, 0 16px 44px rgba(0, 0, 0, 0.7);
   --c-page-inset: 8px;
 
   /* === 字体：入口标题略收紧字距 === */
   --c-display-tracking: -0.01em;
 
-  /* === 主按钮：琥珀实色，近黑字 === */
-  --c-btn-primary-bg: #f0a13c;
-  --c-btn-primary-border: #f0a13c;
-  --c-btn-primary-text: #140c02;
+  /* === 主按钮：铜色实色，近黑字 === */
+  --c-btn-primary-bg: #c9824f;
+  --c-btn-primary-border: #c9824f;
+  --c-btn-primary-text: #1a0e06;
   --c-btn-primary-shadow: none;
 
   /* === 次级按钮 === */
-  --c-btn-ghost-border: #303030;
-  --c-btn-ghost-text: #a3a3a3;
-  --c-btn-ghost-hover-text: #f2f2f2;
-  --c-btn-ghost-hover-border: #525252;
+  --c-btn-ghost-border: #332d28;
+  --c-btn-ghost-text: #b5ada2;
+  --c-btn-ghost-hover-text: #f4f0ea;
+  --c-btn-ghost-hover-border: #564c44;
   --c-btn-ghost-hover-bg: rgba(255, 255, 255, 0.06);
 
   /* === 圆形图标按钮 === */
-  --c-btn-round-bg: #101010;
-  --c-btn-round-border: #262626;
-  --c-btn-round-text: #a3a3a3;
+  --c-btn-round-bg: #12100e;
+  --c-btn-round-border: #29231f;
+  --c-btn-round-text: #b5ada2;
   --c-btn-round-shadow: none;
-  --c-btn-round-hover-text: #f2f2f2;
-  --c-btn-round-hover-border: #525252;
+  --c-btn-round-hover-text: #f4f0ea;
+  --c-btn-round-hover-border: #564c44;
 
   /* === 描边芯片 === */
-  --c-ring-border: #262626;
+  --c-ring-border: #29231f;
   --c-ring-shadow: none;
 
   /* === 侧栏：纯黑，右侧发丝线 === */
   --c-sidebar-bg: #000000;
-  --c-sidebar-shadow: inset -1px 0 0 #1d1d1d;
+  --c-sidebar-shadow: inset -1px 0 0 #211d1a;
   --c-sidebar-texture: none;
 
   /* === 列表侧栏 === */
-  --c-panel-bg: #080808;
+  --c-panel-bg: #090807;
 
   /* === 历史回放进度条 === */
   --c-progress-height: 2px;
-  --c-progress-track: #1a1a1a;
-  --c-progress-fill: #f0a13c;
+  --c-progress-track: #1d1916;
+  --c-progress-fill: #c9824f;
   --c-progress-glow: none;
 
   /* === Agent 标识色：纯黑上提亮，保证各槽位可读 === */
-  --c-agent-amber: #e0a23c;
+  --c-agent-amber: #e2b84f;
   --c-agent-violet: #a98bff;
   --c-agent-sky: #5fb0e8;
   --c-agent-teal: #3fc4ab;
   --c-agent-rose: #ff7f98;
   --c-agent-lime: #a8c94a;
 
-  /* === 分区色：中性底上保留页面身份，但不抢琥珀主色 === */
+  /* === 分区色：中性底上保留页面身份，但不抢铜色主色 === */
   --c-hue-teal: #5bd6c1;
-  --c-hue-amber: #f0a13c;
+  --c-hue-amber: #e2b84f;
   --c-hue-rose: #ff8fa3;
   --c-hue-moss: #c9d96f;
   --c-hue-sky: #8fb8e6;
@@ -165,7 +166,7 @@
   /* === 入口装饰：保持纯净，不加光晕与噪点 === */
   --c-entrance-glow: none;
   --c-noise-opacity: 0;
-  --c-brand-gradient: #f0a13c;
-  /* 焦点环：一圈低透明度琥珀 */
-  --c-glow: 0 0 0 3px rgba(240, 161, 60, 0.22);
+  --c-brand-gradient: #c9824f;
+  /* 焦点环：一圈低透明度铜色 */
+  --c-glow: 0 0 0 3px rgba(201, 130, 79, 0.22);
 }

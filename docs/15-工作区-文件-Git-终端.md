@@ -504,7 +504,12 @@ xterm 默认把 `Ctrl+V` 当控制字符 `0x16` 发给 PTY，不会粘贴。这�
 
 #### 主题
 
-终端固定纯黑，不随皮肤明暗切换；`terminalTheme()` 定义颜色。
+终端配色跟随皮肤，`terminalTheme(appearance)` 负责取色：
+
+- 背景取 `--c-surface`、前景取 `--c-text`，浅色皮肤下即为浅底深字；
+- 光标取 `--c-accent`，选区取 `--c-selection-bg`；
+- ANSI 十六色按 `appearance` 选用 GitHub Dark / Light；
+- 换肤时只更新 `options.theme` 与 `--c-terminal-bg`，不重建终端、不重启 PTY。
 
 ### 6.4 终端标签布局
 

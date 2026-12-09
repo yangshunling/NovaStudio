@@ -1065,6 +1065,8 @@ export interface AppSettings {
   automationPollIntervalSec: number;
   /** 单次运行超时（分钟）：超过后中断并记为失败 */
   agentTimeoutMinutes: number;
+  /** 会话需要人工授权 / 任务执行成功时发送操作系统级通知 */
+  desktopNotifications: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -1078,6 +1080,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   automationConcurrency: 3,
   automationPollIntervalSec: 30,
   agentTimeoutMinutes: 30,
+  desktopNotifications: true,
 };
 
 // ============================================================================

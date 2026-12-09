@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Nova · 曜石 accent 方案预览</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #0d0d0d;
+    color: #e9e6e1;
+    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei UI",
+      "Microsoft YaHei", sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 1480px; margin: 0 auto; padding: 36px 24px 72px; }
+  .head { margin-bottom: 28px; }
+  .head h1 { margin: 0 0 6px; font-size: 20px; font-weight: 600; letter-spacing: 0.01em; }
+  .head p { margin: 0; color: #8f8b85; font-size: 12.5px; max-width: 760px; }
+  .head code {
+    font-family: ui-monospace, Consolas, monospace;
+    color: #b9b3aa; background: #171614; padding: 1px 5px; border-radius: 4px;
+  }
+
+  .strip {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+    margin: 22px 0 30px;
+  }
+  .swatch {
+    border: 1px solid #232323; border-radius: 10px; overflow: hidden;
+    background: #121212;
+  }
+  .swatch .color { height: 64px; }
+  .swatch .meta { padding: 9px 11px 10px; display: flex; justify-content: space-between; gap: 8px; }
+  .swatch .meta b { font-size: 12.5px; font-weight: 600; }
+  .swatch .meta span { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #8f8b85; }
+
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  @media (min-width: 1180px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 720px) { .grid, .strip { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--bg);
+    border: 1px solid #232323;
+    border-radius: 14px;
+    padding: 13px;
+    display: flex; flex-direction: column; gap: 11px;
+    min-width: 0;
+  }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 1px 2px 3px;
+  }
+  .panel-head .name { font-size: 12.5px; font-weight: 600; color: var(--text); }
+  .panel-head .tag {
+    font-size: 10.5px; color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+    background: var(--soft);
+    border-radius: 999px; padding: 1px 7px; white-space: nowrap;
+  }
+
+  .winbar { display: flex; align-items: center; gap: 7px; padding: 1px 2px 5px; }
+  .winbar .mark { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+  .winbar .brand { font-size: 12px; font-weight: 600; color: var(--text); letter-spacing: 0.02em; }
+  .winbar .spacer { flex: 1; }
+  .winbar .badge {
+    font-size: 10.5px; color: var(--muted);
+    border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px;
+  }
+
+  .row {
+    display: flex; align-items: flex-start; gap: 9px;
+    padding: 8px 9px; border-radius: 8px; position: relative;
+  }
+  .row + .row { margin-top: 2px; }
+  .row.selected { background: var(--sel); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent); }
+  .row .rail {
+    position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+    width: 2px; height: 18px; border-radius: 2px; background: var(--accent);
+  }
+  .row-title { font-size: 12.5px; color: var(--text); font-weight: 500; }
+  .row-title.dim { color: var(--sec); font-weight: 400; }
+  .row-meta { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+  .row-meta .accent { color: var(--accent); }
+
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field-label { font-size: 10.5px; color: var(--muted); }
+  .input {
+    border: 1px solid var(--inputBorder); background: var(--input);
+    color: var(--text); border-radius: 8px; padding: 8px 10px; font-size: 12px;
+  }
+  .input.focus { border-color: var(--inputFocus); box-shadow: 0 0 0 3px var(--soft); }
+  .input .placeholder { color: var(--muted); }
+
+  .actions { display: flex; gap: 7px; }
+  .btn {
+    border-radius: 8px; padding: 6px 13px; font-size: 12px; font-weight: 500;
+    border: 1px solid transparent; font-family: inherit; cursor: default;
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--onAccent); }
+  .btn.primary:hover { background: var(--accentHover); border-color: var(--accentHover); }
+  .btn.ghost {
+    background: transparent; border-color: var(--border2); color: var(--sec);
+  }
+
+  .bubble {
+    align-self: flex-end; max-width: 90%;
+    background: var(--bubble); color: var(--bubbleText);
+    border: 1px solid var(--bubbleBorder);
+    border-radius: 12px 12px 4px 12px; padding: 7px 10px; font-size: 12px;
+  }
+
+  .tool {
+    display: flex; align-items: center; gap: 8px;
+    border: 1px solid var(--border); background: var(--surface2);
+    border-radius: 8px; padding: 7px 9px; font-size: 11.5px; color: var(--sec);
+  }
+  .tool .tool-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
+  .tool b { color: var(--text); font-weight: 500; }
+  .tool .muted { color: var(--muted); }
+  .tool .ok { margin-left: auto; color: var(--success); font-size: 10.5px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip {
+    font-size: 10.5px; border-radius: 999px; padding: 2px 8px;
+    border: 1px solid transparent; white-space: nowrap;
+  }
+  .chip.running { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); background: var(--soft); }
+  .chip.success { color: var(--success); border-color: color-mix(in srgb, var(--success) 28%, transparent); background: color-mix(in srgb, var(--success) 12%, transparent); }
+  .chip.warning { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 30%, transparent); background: color-mix(in srgb, var(--warning) 12%, transparent); }
+  .chip.error { color: var(--error); border-color: color-mix(in srgb, var(--error) 30%, transparent); background: color-mix(in srgb, var(--error) 12%, transparent); }
+
+  .meter { height: 4px; border-radius: 999px; background: var(--surface3); overflow: hidden; }
+  .meter .fill { height: 100%; width: 62%; border-radius: inherit; background: var(--accent); }
+  .meter.over .fill { width: 78%; background: var(--warning); }
+
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }
+  .foot .label { font-size: 11.5px; color: var(--sec); }
+  .toggle {
+    width: 32px; height: 18px; border-radius: 999px; background: var(--accent);
+    padding: 2px; display: flex; justify-content: flex-end; flex: none;
+  }
+  .toggle i { width: 14px; height: 14px; border-radius: 50%; background: var(--onAccent); }
+
+  .legend { margin-top: 26px; color: #7c7872; font-size: 11.5px; line-height: 1.7; }
+  .legend b { color: #a9a49c; font-weight: 600; }
+  .legend code { font-family: ui-monospace, Consolas, monospace; color: #a9a49c; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="head">
+    <h1>Nova · 曜石（nova-obsidian）强调色方案</h1>
+    <p>
+      下面的面板用与产品一致的 token 关系模拟：纯黑画布、石墨表面、选中行、主按钮、输入框聚焦、用户气泡、工具卡、状态色与上下文仪表。
+      颜色仅用于对比方向，实际落地会写回 <code>src/renderer/skins/nova-obsidian/tokens.css</code>。
+    </p>
+  </header>
+
+  <div class="strip">
+    <div class="swatch">
+      <div class="color" style="background:#f0a13c"></div>
+      <div class="meta"><b>当前 · 熔岩琥珀</b><span>#F0A13C</span></div>
+    </div>
+    <div class="swatch">
+      <div class="color" style="background:#c9824f"></div>
+      <div class="meta"><b>A · 赤陶铜</b><span>#C9824F</span></div>
+    </div>
+    <div class="swatch">
+      <div class="color" style="background:#e0703f"></div>
+      <div class="meta"><b>B · 余烬橙</b><span>#E0703F</span></div>
+    </div>
+    <div class="swatch">
+      <div class="color" style="background:#d6b36a"></div>
+      <div class="meta"><b>C · 香槟金</b><span>#D6B36A</span></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- 当前 -->
+    <section class="panel" style="
+      --bg:#000000; --surface:#0a0a0a; --surface2:#121212; --surface3:#1a1a1a;
+      --border:#282828; --border2:#454545;
+      --text:#f2f2f2; --sec:#a3a3a3; --muted:#7d7d7d;
+      --accent:#f0a13c; --accentHover:#ffbf6b; --onAccent:#140c02;
+      --soft:rgba(240,161,60,.14); --sel:rgba(240,161,60,.20);
+      --success:#46d39a; --warning:#e0a23c; --error:#ff6b6b;
+      --bubble:#2a1a0b; --bubbleText:#f5e7d3; --bubbleBorder:#6b4a1d;
+      --input:#050505; --inputBorder:#262626; --inputFocus:#f0a13c;">
+      <div class="panel-head"><span class="name">当前 · 熔岩琥珀</span><span class="tag">#F0A13C</span></div>
+      <div class="winbar"><span class="mark"></span><span class="brand">Nova</span><span class="spacer"></span><span class="badge">会话</span></div>
+      <div>
+        <div class="row selected"><span class="rail"></span><div><div class="row-title">重构通知模块</div><div class="row-meta"><span class="accent">运行中</span> · 今天 14:32</div></div></div>
+        <div class="row"><div><div class="row-title dim">工作流评审</div><div class="row-meta">昨天 · 8 条</div></div></div>
+      </div>
+      <div class="field"><div class="field-label">发送消息</div><div class="input focus">把配色再收一收…</div></div>
+      <div class="actions"><button class="btn primary">发送</button><button class="btn ghost">停止</button></div>
+      <div class="bubble">帮我把这段配色再收一收</div>
+      <div class="tool"><span class="tool-dot"></span><div><b>Read</b> <span class="muted">tokens.css</span></div><span class="ok">完成</span></div>
+      <div class="chips"><span class="chip running">● 运行中</span><span class="chip success">✓ 已完成</span><span class="chip warning">! 待审核</span><span class="chip error">✕ 失败</span></div>
+      <div class="meter over"><div class="fill"></div></div>
+      <div class="foot"><span class="label">桌面通知</span><span class="toggle"><i></i></span></div>
+    </section>
+
+    <!-- A 赤陶铜 -->
+    <section class="panel" style="
+      --bg:#000000; --surface:#0b0a09; --surface2:#141210; --surface3:#1d1916;
+      --border:#2b2622; --border2:#4b423a;
+      --text:#f4f0ea; --sec:#b5ada2; --muted:#8b8378;
+      --accent:#c9824f; --accentHover:#de9a63; --onAccent:#1a0e06;
+      --soft:rgba(201,130,79,.15); --sel:rgba(201,130,79,.22);
+      --success:#4fc99a; --warning:#e2b84f; --error:#f06a7e;
+      --bubble:#2b1a0f; --bubbleText:#f6e8d6; --bubbleBorder:#6b4a2d;
+      --input:#060504; --inputBorder:#29231f; --inputFocus:#c9824f;">
+      <div class="panel-head"><span class="name">A · 赤陶铜（推荐）</span><span class="tag">#C9824F</span></div>
+      <div class="winbar"><span class="mark"></span><span class="brand">Nova</span><span class="spacer"></span><span class="badge">会话</span></div>
+      <div>
+        <div class="row selected"><span class="rail"></span><div><div class="row-title">重构通知模块</div><div class="row-meta"><span class="accent">运行中</span> · 今天 14:32</div></div></div>
+        <div class="row"><div><div class="row-title dim">工作流评审</div><div class="row-meta">昨天 · 8 条</div></div></div>
+      </div>
+      <div class="field"><div class="field-label">发送消息</div><div class="input focus">把配色再收一收…</div></div>
+      <div class="actions"><button class="btn primary">发送</button><button class="btn ghost">停止</button></div>
+      <div class="bubble">帮我把这段配色再收一收</div>
+      <div class="tool"><span class="tool-dot"></span><div><b>Read</b> <span class="muted">tokens.css</span></div><span class="ok">完成</span></div>
+      <div class="chips"><span class="chip running">● 运行中</span><span class="chip success">✓ 已完成</span><span class="chip warning">! 待审核</span><span class="chip error">✕ 失败</span></div>
+      <div class="meter over"><div class="fill"></div></div>
+      <div class="foot"><span class="label">桌面通知</span><span class="toggle"><i></i></span></div>
+    </section>
+
+    <!-- B 余烬橙 -->
+    <section class="panel" style="
+      --bg:#000000; --surface:#0a0a0a; --surface2:#121212; --surface3:#1a1a1a;
+      --border:#282828; --border2:#454545;
+      --text:#f2f2f2; --sec:#a3a3a3; --muted:#7d7d7d;
+      --accent:#e0703f; --accentHover:#f58a5c; --onAccent:#1a0a02;
+      --soft:rgba(224,112,63,.15); --sel:rgba(224,112,63,.22);
+      --success:#4fc99a; --warning:#e2b84f; --error:#f06a7e;
+      --bubble:#2b1a0f; --bubbleText:#f6e8d6; --bubbleBorder:#6b4a2d;
+      --input:#050505; --inputBorder:#262626; --inputFocus:#e0703f;">
+      <div class="panel-head"><span class="name">B · 余烬橙</span><span class="tag">#E0703F</span></div>
+      <div class="winbar"><span class="mark"></span><span class="brand">Nova</span><span class="spacer"></span><span class="badge">会话</span></div>
+      <div>
+        <div class="row selected"><span class="rail"></span><div><div class="row-title">重构通知模块</div><div class="row-meta"><span class="accent">运行中</span> · 今天 14:32</div></div></div>
+        <div class="row"><div><div class="row-title dim">工作流评审</div><div class="row-meta">昨天 · 8 条</div></div></div>
+      </div>
+      <div class="field"><div class="field-label">发送消息</div><div class="input focus">把配色再收一收…</div></div>
+      <div class="actions"><button class="btn primary">发送</button><button class="btn ghost">停止</button></div>
+      <div class="bubble">帮我把这段配色再收一收</div>
+      <div class="tool"><span class="tool-dot"></span><div><b>Read</b> <span class="muted">tokens.css</span></div><span class="ok">完成</span></div>
+      <div class="chips"><span class="chip running">● 运行中</span><span class="chip success">✓ 已完成</span><span class="chip warning">! 待审核</span><span class="chip error">✕ 失败</span></div>
+      <div class="meter over"><div class="fill"></div></div>
+      <div class="foot"><span class="label">桌面通知</span><span class="toggle"><i></i></span></div>
+    </section>
+
+    <!-- C 香槟金 -->
+    <section class="panel" style="
+      --bg:#0b0a09; --surface:#0e0d0b; --surface2:#141210; --surface3:#1d1916;
+      --border:#2b2622; --border2:#4b423a;
+      --text:#f4f0ea; --sec:#b5ada2; --muted:#8b8378;
+      --accent:#d6b36a; --accentHover:#e8c98c; --onAccent:#1a1408;
+      --soft:rgba(214,179,106,.15); --sel:rgba(214,179,106,.22);
+      --success:#4fc99a; --warning:#d9822b; --error:#f06a7e;
+      --bubble:#2b1a0f; --bubbleText:#f6e8d6; --bubbleBorder:#6b4a2d;
+      --input:#060504; --inputBorder:#29231f; --inputFocus:#d6b36a;">
+      <div class="panel-head"><span class="name">C · 香槟金</span><span class="tag">#D6B36A</span></div>
+      <div class="winbar"><span class="mark"></span><span class="brand">Nova</span><span class="spacer"></span><span class="badge">会话</span></div>
+      <div>
+        <div class="row selected"><span class="rail"></span><div><div class="row-title">重构通知模块</div><div class="row-meta"><span class="accent">运行中</span> · 今天 14:32</div></div></div>
+        <div class="row"><div><div class="row-title dim">工作流评审</div><div class="row-meta">昨天 · 8 条</div></div></div>
+      </div>
+      <div class="field"><div class="field-label">发送消息</div><div class="input focus">把配色再收一收…</div></div>
+      <div class="actions"><button class="btn primary">发送</button><button class="btn ghost">停止</button></div>
+      <div class="bubble">帮我把这段配色再收一收</div>
+      <div class="tool"><span class="tool-dot"></span><div><b>Read</b> <span class="muted">tokens.css</span></div><span class="ok">完成</span></div>
+      <div class="chips"><span class="chip running">● 运行中</span><span class="chip success">✓ 已完成</span><span class="chip warning">! 待审核</span><span class="chip error">✕ 失败</span></div>
+      <div class="meter over"><div class="fill"></div></div>
+      <div class="foot"><span class="label">桌面通知</span><span class="toggle"><i></i></span></div>
+    </section>
+  </div>
+
+  <p class="legend">
+    <b>重点看三处：</b>主按钮（大面积实色）、选中行（整行淡底 + 竖条）、状态色（运行中 / 已完成 / 待审核 / 失败）。
+    当前方案里「运行中」与「待审核」几乎同橙；A/B/C 都把 warning 拆成了藏红花黄，error 拆成了玫瑰红。
+    对比度：A 的 accent 黑底 6.79:1、按钮字 6.12:1、warning 11.2:1、error 7.07:1，均满足 AA。
+    <br/><br/>
+    这是静态近似页，不引用项目依赖；确认方向后我再改 <code>tokens.css</code> 并在真实应用里复核。
+  </p>
+</div>
+</body>
+</html>

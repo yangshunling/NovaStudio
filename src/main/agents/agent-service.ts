@@ -19,6 +19,7 @@ import type {
   Message,
   Session,
   SessionOptions,
+  SessionSource,
 } from "../../shared/types";
 import { DEFAULT_SETTINGS } from "../../shared/types";
 import { appendEvent } from "../../shared/agent-events";
@@ -232,6 +233,29 @@ function lastAssistantText(content: AgentEvent[]): string {
 export interface AgentServiceOptions {
   /** 当前是否有可用的渲染窗口；没有则立即拒绝授权，避免无人应答 */
   canAskUser?: () => boolean;
+  /**
+   * 授权询问已登记并推给渲染层。
+   * 装配层用它发送系统通知；本模块保持不感知 Electron。
+   */
+  onPermissionPrompt?: (view: PermissionPromptView) => void;
+  /**
+   * 授权询问已有结果（回答 / 超时 / 取消 / 运行结束）。
+   * 装配层用它关闭对应的系统通知，避免「已经处理完还在提示等待授权」。
+   */
+  onPermissionSettled?: (input: {
+    sessionId: string;
+    requestId: string;
+  }) => void;
+  /**
+   * 一次运行成功收尾（退出码 0 且未被用户中断）。
+   * 工作流节点不在本回调里汇报：整条工作流完成由运行器统一通知。
+   */
+  onRunSucceeded?: (info: {
+    sessionId: string;
+    source: Exclude<SessionSource, "workflow">;
+    title: string;
+    durationMs: number;
+  }) => void;
 }
 
 /** 授权询问等待上限：超过后自动拒绝，让模型继续收尾 */
@@ -280,6 +304,12 @@ export function createAgentService(
       ...(behavior ? { behavior } : {}),
     };
     emit("agent:permission:resolved", payload);
+    // 宿主动作（关闭系统通知等）：失败不能阻塞授权状态同步
+    try {
+      options.onPermissionSettled?.({ sessionId, requestId });
+    } catch (err) {
+      console.warn("[agent] 授权结束通知回调失败：", err);
+    }
   };
 
   /**
@@ -690,12 +720,19 @@ export function createAgentService(
               timer,
               expiresAt,
             });
-            emit("agent:permission:request", {
+            const view: PermissionPromptView = {
               ...request,
               sessionId,
               createdAt: Date.now(),
               expiresAt,
-            });
+            };
+            emit("agent:permission:request", view);
+            // 桌面通知等宿主动作：失败不能阻塞授权流程
+            try {
+              options.onPermissionPrompt?.(view);
+            } catch (err) {
+              console.warn("[agent] 授权通知回调失败：", err);
+            }
           },
           configDir: session.configDir ?? null,
           timeoutMs: resolveTimeoutMs(),
@@ -801,6 +838,25 @@ export function createAgentService(
             const previousKey = historyKey(session);
             if (previousKey) historyCache.delete(previousKey);
             db.updateAgentSessionId(sessionId, ref);
+          }
+        }
+
+        /*
+         * 成功收尾的系统通知。
+         * 标题可能在首条消息后由宿主改写，重新读一次再回调；
+         * 工作流节点由运行器按整条运行汇报，这里跳过避免逐节点刷屏。
+         */
+        const source = session.source ?? "chat";
+        if (!runSession.aborted && result.exitCode === 0 && source !== "workflow") {
+          try {
+            options.onRunSucceeded?.({
+              sessionId,
+              source,
+              title: db.getSession(sessionId)?.title ?? session.title,
+              durationMs: result.duration,
+            });
+          } catch (err) {
+            console.warn("[agent] 运行成功通知回调失败：", err);
           }
         }
 

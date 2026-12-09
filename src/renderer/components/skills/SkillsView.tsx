@@ -111,7 +111,7 @@ export function SkillsView() {
       {/* 顶栏 */}
       <PageHeader
         title="技能"
-        hue="moss"
+        hue="blue"
         count={skills.length}
         countSuffix=" 个"
         icon={<Sparkles className="h-4 w-4" />}
@@ -208,10 +208,10 @@ function SkillCard({
     <button
       type="button"
       onClick={onOpen}
-      className={`${CARD_SHELL} border-l-2 border-l-hue-moss/50`}
+      className={`${CARD_SHELL} border-l-2 border-l-accent/50`}
     >
       <div className="flex min-w-0 items-start gap-3">
-        <span className={cardIconTile("violet")}>
+        <span className={cardIconTile("accent")}>
           <Sparkles className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1 overflow-hidden">
@@ -836,7 +836,7 @@ function SkillFileTree({
 function EmptySkills() {
   return (
     <EmptyState
-      hue="moss"
+      hue="blue"
       icon={<Sparkles />}
       title="管理你的技能资产"
       description="把包含 SKILL.md 的技能文件夹导入 Claude 全局技能目录（~/.claude/skills），然后在数字员工中勾选绑定。"

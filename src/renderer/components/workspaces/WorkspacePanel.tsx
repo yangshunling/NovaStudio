@@ -698,7 +698,7 @@ export function WorkspacePanel({
         <PageHeader
           icon={<FolderTypeIcon open size={16} />}
           title={project?.name ?? "工作区"}
-          hue="teal"
+          hue="blue"
           subtitle={cwd || "尚未选择工作区"}
           actions={
             <IconButton

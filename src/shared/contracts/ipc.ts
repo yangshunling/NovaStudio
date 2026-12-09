@@ -390,6 +390,16 @@ export interface IpcInvokeMap {
    */
   "session:filePath": { args: [{ id: string }]; result: string | null };
   "session:delete": { args: [{ id: string }]; result: boolean };
+  /**
+   * 批量删除会话。
+   *
+   * 与单个删除语义一致：逐个先中断运行、清理 CLI 侧数据，再删索引行。
+   * 单个失败不阻断其余会话，调用方按返回的 id 列表精确更新界面。
+   */
+  "session:deleteMany": {
+    args: [{ ids: string[] }];
+    result: { deleted: string[]; failed: string[] };
+  };
   /** 置顶 / 取消置顶会话；不改变 updated_at，不影响时间分组 */
   /**
    * 切换会话当前使用的数字员工；null 表示不使用员工。

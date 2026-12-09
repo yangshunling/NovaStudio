@@ -139,7 +139,7 @@ export function McpView() {
       {/* 顶栏 */}
       <PageHeader
         title="MCP"
-        hue="sky"
+        hue="blue"
         count={servers.length}
         countSuffix=" 个服务"
         icon={<Server className="h-4 w-4" />}
@@ -254,10 +254,10 @@ function McpCard({
     <button
       type="button"
       onClick={onOpen}
-      className={`${CARD_SHELL} border-l-2 border-l-hue-sky/50`}
+      className={`${CARD_SHELL} border-l-2 border-l-accent/50`}
     >
       <div className="flex min-w-0 items-start gap-3">
-        <span className={cardIconTile("sky")}>
+        <span className={cardIconTile("accent")}>
           <Server className="h-5 w-5" />
         </span>
         {/* 命令 / 端点常常很长：容器必须 min-w-0 + overflow-hidden，
@@ -671,7 +671,7 @@ function ImportMcpModal({
 function EmptyMcp() {
   return (
     <EmptyState
-      hue="sky"
+      hue="blue"
       icon={<Server />}
       title="管理 MCP 服务"
       description="从 Claude 配置导入，或新建一个 stdio / HTTP 服务，然后在数字员工中勾选绑定。"

@@ -165,7 +165,7 @@ export function WorkspaceConsole({
         icon={<FolderKanban className="h-4 w-4" />}
         title={project.name}
         subtitle={project.cwd}
-        hue="teal"
+        hue="blue"
         actions={
           <>
             <IconButton

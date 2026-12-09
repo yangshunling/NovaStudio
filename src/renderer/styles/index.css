@@ -338,9 +338,10 @@ body {
 /* xterm v6 的滚动区域由 ScrollableElement（.xterm-scrollable-element）负责并
    内联涂上主题背景色，但 .xterm-viewport 仍残留 xterm.css 里的 #000 背景，
    且绝对定位铺满整个终端 —— 字符区四周的留白会被它涂成黑边（浅色皮肤下一眼可见）。
-   这里让它跟随终端自身的背景色（--c-terminal-bg 由 TerminalView 写入，恒为纯黑）。 */
+   这里让它跟随终端自身的背景色（--c-terminal-bg 由 TerminalView 写入，
+   随皮肤的表面色变化）。 */
 .xterm .xterm-viewport {
-  background-color: var(--c-terminal-bg, #000000);
+  background-color: var(--c-terminal-bg, #0a0a0a);
 }
 
 /* 终端主体四周留白。padding 必须加在 .xterm 上：FitAddon 计算行列时只扣

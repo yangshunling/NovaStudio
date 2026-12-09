@@ -47,6 +47,13 @@ import { registerAppHandlers } from "./handlers/app";
 import { registerUnsavedHandlers } from "./handlers/unsaved";
 import { appLifecycle } from "../lifecycle";
 import { shutdownUpgradeCommands } from "../agents/claude/upgrade";
+import {
+  dismissPermissionNotification,
+  notifyPermissionRequired,
+  notifyRunSucceeded,
+  notifyWorkflowApprovalRequired,
+  notifyWorkflowSucceeded,
+} from "../system/notifications";
 
 /** 自动化轮询器实例；由本层（装配层）持有其生命周期 */
 let scheduler: AutomationScheduler | null = null;
@@ -101,13 +108,55 @@ export function initIpcHandlers(window: BrowserWindow): void {
 
   const service = createAgentService(push, {
     canAskUser: () => getMainWindow() !== null,
+    // 授权询问：窗口在后台时通过系统通知把用户拉回来；前台由界面横幅承接
+    onPermissionPrompt: (view) => {
+      notifyPermissionRequired({
+        requestId: view.requestId,
+        sessionId: view.sessionId,
+        sessionTitle: db.getSession(view.sessionId)?.title ?? "",
+        toolName: view.displayName,
+        description: view.description,
+      });
+    },
+    // 询问已有结果：关掉对应通知，避免过期提示继续误导用户
+    onPermissionSettled: ({ sessionId, requestId }) => {
+      dismissPermissionNotification(sessionId, requestId);
+    },
+    // 聊天 / 自动化运行成功：工作流由下方运行事件统一汇报
+    onRunSucceeded: ({ source, title, durationMs }) => {
+      notifyRunSucceeded({ source, title, durationMs });
+    },
   });
   agentService = service;
 
   // 删除工作流 / 工作区前需要查询是否有活跃运行，因此运行器先于 handler 创建
   const runner = createWorkflowRunner({
     service,
-    emit: (event) => push("workflow:run:event", event),
+    emit: (event) => {
+      push("workflow:run:event", event);
+
+      /*
+       * 工作流的人机协同点：节点产出后等待审核、整条运行成功收尾。
+       * 通知放在事件出口而不是 runner 内部，runner 继续保持不感知 Electron。
+       */
+      if (event.type === "approval_required") {
+        const run = db.getWorkflowRun(event.runId);
+        notifyWorkflowApprovalRequired({
+          workflowName: run?.workflowName ?? "",
+          nodeName:
+            typeof event.payload.nodeName === "string"
+              ? event.payload.nodeName
+              : "",
+        });
+      } else if (
+        event.type === "run_finished" &&
+        event.payload.status === "succeeded"
+      ) {
+        notifyWorkflowSucceeded({
+          workflowName: db.getWorkflowRun(event.runId)?.workflowName ?? "",
+        });
+      }
+    },
     emitAgentEvent: (payload) => push("workflow:run:agentEvent", payload),
     flushEvents,
     // 触发器启动的运行结束后，把结果回写到触发器卡片

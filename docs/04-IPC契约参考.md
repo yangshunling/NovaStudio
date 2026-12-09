@@ -166,7 +166,7 @@ type SendAgentResult =
 | `terminal:resize` | `{ id, cols, rows }` | `boolean` |
 | `terminal:kill` | `{ id }` | `boolean` |
 
-### 3.5 会话（11）
+### 3.5 会话（12）
 
 | 通道 | 参数 | 返回 |
 |---|---|---|
@@ -175,6 +175,7 @@ type SendAgentResult =
 | `session:get` | `{ id, limit?, before?, beforeId? }` | `Session \| null` |
 | `session:rename` | `{ id, title }` | `boolean` |
 | `session:delete` | `{ id }` | `boolean` |
+| `session:deleteMany` | `{ ids: string[] }` | `{ deleted: string[]; failed: string[] }` |
 | `session:setEmployee` | `{ sessionId, employeeId: string \| null }` | `Session \| null` |
 | `session:setPermissionMode` | `{ sessionId, permissionMode }` | `Session \| null` |
 | `session:setModel` | `{ sessionId, model: string \| null }` | `Session \| null` |
@@ -183,6 +184,8 @@ type SendAgentResult =
 | `session:defaultCwd` | — | `string` |
 
 `session:get` 传 `limit` 时按页返回最近 N 条并给出 `hasMoreMessages`，更早消息用 `before` / `beforeId` 游标继续取。
+
+`session:deleteMany` 逐个复用单个删除的流程（中断运行 → 等待收尾 → 清理 CLI 数据 → 删索引行）；单个失败不阻断其余会话，调用方按 `deleted` / `failed` 精确更新界面。
 
 ### 3.6 对话框 / 设置 / 应用（5）
 
