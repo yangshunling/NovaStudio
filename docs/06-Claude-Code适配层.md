@@ -126,7 +126,7 @@ prompt 通过 stdin 传入，不在参数里。
     "prompt 通过 stdin 传入，不在命令行参数中（避免 Windows cmd.exe 截断换行）",
     "系统提示词写入临时文件后通过 --append-system-prompt-file 传入",
     "未显式选择模型时未传 --model：模型由本机 Claude settings.json 决定",
-    "未传 --permission-mode：权限由本机 Claude settings.json 决定",
+    "权限值无法映射时才未传 --permission-mode：退回本机 settings.json；能映射时传入会话级快照",
   ],
 }
 ```

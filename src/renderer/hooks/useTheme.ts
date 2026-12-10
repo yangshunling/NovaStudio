@@ -30,15 +30,12 @@ interface SkinState {
   chatFontSize: number;
   /** 界面字体 id；空字符串表示系统默认 */
   fontFamily: string;
-  /** 终端字号（px） */
-  terminalFontSize: number;
 
   load: () => Promise<void>;
   setTheme: (id: string) => void;
   setFontSize: (px: number) => void;
   setChatFontSize: (px: number) => void;
   setFontFamily: (id: string) => void;
-  setTerminalFontSize: (px: number) => void;
 }
 
 /** 换肤时临时挂在 <html> 上，关闭所有 transition（见 styles/index.css） */
@@ -190,7 +187,6 @@ export const useThemeStore = create<SkinState>((set, get) => ({
   fontSize: cached.fontSize,
   chatFontSize: cached.chatFontSize,
   fontFamily: cached.fontFamily,
-  terminalFontSize: DEFAULT_SETTINGS.terminalFontSize,
 
   /** 从主进程设置同步（应用启动后调用一次），以设置里的值为准 */
   load: async () => {
@@ -213,10 +209,6 @@ export const useThemeStore = create<SkinState>((set, get) => ({
       settings.chatFontSize && settings.chatFontSize > 0
         ? settings.chatFontSize
         : fontSize;
-    const terminalFontSize =
-      settings.terminalFontSize && settings.terminalFontSize > 0
-        ? settings.terminalFontSize
-        : DEFAULT_SETTINGS.terminalFontSize;
     const fontFamily =
       typeof settings.fontFamily === "string"
         ? settings.fontFamily
@@ -227,7 +219,6 @@ export const useThemeStore = create<SkinState>((set, get) => ({
       fontSize,
       chatFontSize,
       fontFamily,
-      terminalFontSize,
     });
     applyTheme(getSkin(theme));
     applyFontSize(fontSize);
@@ -271,12 +262,6 @@ export const useThemeStore = create<SkinState>((set, get) => ({
     );
     void ipc.setSettings({ fontFamily: id });
   },
-
-  setTerminalFontSize: (px) => {
-    if (!(px > 0)) return;
-    set({ terminalFontSize: px });
-    void ipc.setSettings({ terminalFontSize: px });
-  },
 }));
 
 // 首次渲染前应用缓存值，避免无主题变量的 FOUC
@@ -300,20 +285,16 @@ export function useTheme() {
   const setFontSize = useThemeStore((s) => s.setFontSize);
   const setChatFontSize = useThemeStore((s) => s.setChatFontSize);
   const setFontFamily = useThemeStore((s) => s.setFontFamily);
-  const terminalFontSize = useThemeStore((s) => s.terminalFontSize);
-  const setTerminalFontSize = useThemeStore((s) => s.setTerminalFontSize);
 
   return {
     currentTheme,
     fontSize,
     chatFontSize,
     fontFamily,
-    terminalFontSize,
     setTheme,
     setFontSize,
     setChatFontSize,
     setFontFamily,
-    setTerminalFontSize,
     skins,
   };
 }

@@ -27,7 +27,6 @@ export interface AppSettings {
   fontSize: number;
   chatFontSize: number;
   fontFamily: string;
-  terminalFontSize: number;
   automationConcurrency: number;
   automationPollIntervalSec: number;
   agentTimeoutMinutes: number;
@@ -41,7 +40,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   fontSize: 13,
   chatFontSize: 13,
   fontFamily: "",
-  terminalFontSize: 15,
   automationConcurrency: 3,
   automationPollIntervalSec: 30,
   agentTimeoutMinutes: 30,
@@ -70,7 +68,6 @@ const SETTING_CODECS: {
   fontSize: { encode: String, decode: raw => Number(raw) },
   chatFontSize: { encode: String, decode: raw => Number(raw) },
   fontFamily: { encode: String, decode: raw => raw },
-  terminalFontSize: { encode: String, decode: raw => Number(raw) },
   automationConcurrency: { encode: String, decode: raw => Number(raw) },
   automationPollIntervalSec: { encode: String, decode: raw => Number(raw) },
   agentTimeoutMinutes: { encode: String, decode: raw => Number(raw) },
@@ -92,7 +89,6 @@ IPC 是进程边界，不能假设调用方来自本项目界面。
 const INTEGER_LIMITS = {
   fontSize: [8, 64],
   chatFontSize: [8, 64],
-  terminalFontSize: [8, 64],
   automationConcurrency: [1, 10],
   automationPollIntervalSec: [5, 600],
   agentTimeoutMinutes: [1, 1440],
@@ -148,7 +144,7 @@ handle("window:setAppearance", ({ appearance }) => {
 | 分组 | 文件 | 控件 |
 |---|---|---|
 | 通用 | `GeneralPanel.tsx` | 默认 Agent、默认工作目录、桌面通知 |
-| 外观 | `AppearancePanel.tsx` | 皮肤、界面字体、界面字号、聊天字号、终端字号 |
+| 外观 | `AppearancePanel.tsx` | 皮肤、界面字体、界面字号、聊天字号 |
 | 自动化 | `AutomationPanel.tsx` | 并发数 1–10、轮询间隔、单次超时 |
 | 关于与更新 | `AboutPanel.tsx` | 版本 / 运行时信息、检查 / 下载 / 安装 |
 
@@ -170,7 +166,6 @@ handle("window:setAppearance", ({ appearance }) => {
 | `theme` | 启动时 `loadSkinSettings` |
 | `fontSize` | `applyFontSize` |
 | `chatFontSize` | `applyChatFontSize` |
-| `terminalFontSize` | `TerminalView` |
 | `automationConcurrency` | `scheduler.concurrencyLimit` |
 | `automationPollIntervalSec` | `scheduler.pollIntervalMs` |
 | `agentTimeoutMinutes` | `AgentService.resolveTimeoutMs` + `line-run` |

@@ -21,6 +21,19 @@
 /* === Tailwind === */
 @import "tailwindcss";
 
+/* === 品牌标语字体 ===
+ *
+ * Fraunces 的可变字体子集，只包含 "Work is Agentic" 用到的字母（9KB）。
+ * 只在 .ui-type-wordmark 上使用，不参与设置页的界面字体切换。
+ */
+@font-face {
+  font-family: "Nova Wordmark";
+  src: url("../assets/fonts/fraunces-brand.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* === 派生量表 ===
  *
  * 字号量表全部由基准字号派生，因此用户调整基准字号时整套 UI 等比缩放。
@@ -684,6 +697,13 @@ body {
   font-family: var(--c-font-sans);
   font-size: var(--c-font-size-display);
   font-weight: 600;
+}
+/* 侧栏品牌标语：品牌专用子集字体，固定不随界面字体切换 */
+.ui-type-wordmark {
+  font-family: var(--c-font-wordmark);
+  font-size: var(--c-font-size-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 /* 页面大字：与品牌同字号，但走系统默认字体 */
 .ui-type-hero {

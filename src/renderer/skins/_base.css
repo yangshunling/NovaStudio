@@ -22,14 +22,15 @@
 :where([data-theme]) {
   /* === 字体栈 ===
    *
-   * 不打包字体文件（离线优先、控制安装包体积），也不指定第三方字体：
-   * 全部界面文字使用系统默认字体，字形随各平台原生渲染。
+   * 除品牌标语子集外不打包字体文件（离线优先、控制安装包体积）：
+   * 界面文字使用系统默认字体，字形随各平台原生渲染。
    *
-   * 只有三个族，与排版角色一一对应：
-   *   sans    —— 全部界面文字（标题 / 正文 / 标签 / 辅助），system-ui
-   *   mono    —— 路径 / ID / 命令 / 代码，系统等宽字体
-   *   display —— 品牌专用的人文衬线，当前仅作保留字族（侧栏刊头已改用标语图）
-   * 除此之外任何标题或正文都不使用衬线；皮肤若想统一，覆盖 display 即可。
+   * 字体族与排版角色一一对应：
+   *   sans     —— 全部界面文字（标题 / 正文 / 标签 / 辅助），system-ui
+   *   mono     —— 路径 / ID / 命令 / 代码，系统等宽字体
+   *   display  —— 展示衬线，只给品牌 / 空会话入口使用
+   *   wordmark —— 侧栏标语「Work is Agentic」专用，随包携带的 9KB 字母子集
+   * 皮肤若想统一，覆盖 display / wordmark 即可。
    */
   --c-font-size: 13px;
   /* 系统默认字体单独成 token：设置页预览始终显示真正的系统字体，
@@ -40,11 +41,14 @@
   --c-font-sans: var(--c-font-preset-system);
   --c-font-mono:
     ui-monospace, "Cascadia Mono", Consolas, "Microsoft YaHei UI", monospace;
-  /* 品牌专用：只有 .ui-type-brand 引用（侧栏刊头已改用标语图，角色类保留）。
-   * 采用系统人文衬线（真斜体）；中文回退到宋体系，保持「刊头」气质。 */
+  /* 展示衬线：供 .ui-type-brand / .ui-type-entrance 使用（侧栏标语另走 wordmark）。
+   * 系统人文衬线；中文回退宋体系，保持「刊头」气质。 */
   --c-font-display:
     "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman",
     "Songti SC", "Noto Serif CJK SC", "SimSun", serif;
+  /* 品牌标语专用：Fraunces 的可变字体子集（只含 "Work is Agentic" 的字母），
+   * 固定使用，不跟随设置页的界面字体切换。 */
+  --c-font-wordmark: "Nova Wordmark", var(--c-font-preset-system);
 
   /* 设置页可选字体：只放字体栈，选项清单在 skins/typography.ts。
    * 切换时 --c-font-sans 引用这里的某个变量，因此改字体值只改本文件。 */

@@ -89,6 +89,7 @@ export const REQUIRED_TOKENS: readonly string[] = [
   "--c-font-sans",
   "--c-font-mono",
   "--c-font-display",
+  "--c-font-wordmark",
   "--c-display-tracking",
   // 圆角
   "--c-radius-sm",

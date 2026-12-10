@@ -203,21 +203,7 @@ function FontCard() {
 }
 
 function FontSizeCard() {
-  const {
-    fontSize,
-    chatFontSize,
-    terminalFontSize,
-    setFontSize,
-    setChatFontSize,
-    setTerminalFontSize,
-  } = useTheme();
-
-  // 旧版本终端字号可达 20：已保存的值保留在列表里，避免没有任何选中项
-  const terminalSizeOptions = (FONT_SIZE_OPTIONS as readonly number[]).includes(
-    terminalFontSize,
-  )
-    ? FONT_SIZE_OPTIONS
-    : [...FONT_SIZE_OPTIONS, terminalFontSize].sort((a, b) => a - b);
+  const { fontSize, chatFontSize, setFontSize, setChatFontSize } = useTheme();
 
   return (
     <SettingsCard
@@ -244,19 +230,6 @@ function FontSizeCard() {
               key={size}
               active={chatFontSize === size}
               onClick={() => setChatFontSize(size)}
-            >
-              {size}px
-            </OptionButton>
-          ))}
-        </div>
-      </SettingsRow>
-      <SettingsRow label="终端" hint="终端固定使用系统等宽字体，字号独立于界面">
-        <div className="flex flex-wrap justify-end gap-1.5">
-          {terminalSizeOptions.map((size) => (
-            <OptionButton
-              key={size}
-              active={terminalFontSize === size}
-              onClick={() => setTerminalFontSize(size)}
             >
               {size}px
             </OptionButton>
