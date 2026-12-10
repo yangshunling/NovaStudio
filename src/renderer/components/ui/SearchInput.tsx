@@ -13,6 +13,7 @@
  */
 
 import { Search, X } from "lucide-react";
+import { Tooltip } from "./Tooltip";
 
 interface SearchInputProps {
   value: string;
@@ -51,15 +52,16 @@ export function SearchInput({
         }`}
       />
       {value !== "" && (
-        <button
-          type="button"
-          onClick={() => onChange("")}
-          title="清除搜索"
-          aria-label="清除搜索"
-          className="shrink-0 rounded-full p-0.5 text-text-muted transition-colors hover:text-text"
-        >
-          <X className={md ? "h-3.5 w-3.5" : "h-3 w-3"} />
-        </button>
+        <Tooltip content="清除搜索">
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            aria-label="清除搜索"
+            className="shrink-0 rounded-full p-0.5 text-text-muted transition-colors hover:text-text"
+          >
+            <X className={md ? "h-3.5 w-3.5" : "h-3 w-3"} />
+          </button>
+        </Tooltip>
       )}
     </div>
   );

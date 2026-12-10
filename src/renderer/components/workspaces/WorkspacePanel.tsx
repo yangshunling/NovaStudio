@@ -20,6 +20,7 @@ import { useChatStore } from "../../stores/chat";
 import { useFileViewerStore } from "../../stores/fileViewer";
 import { useElementVisible } from "../../hooks/useElementVisible";
 import { useDismissableLayer } from "../../hooks/useDismissableLayer";
+import { useMenuState } from "../../hooks/useMenuState";
 import { useGitStatusRefresh } from "../../hooks/useGitStatusRefresh";
 import {
   readExpandedPaths,
@@ -865,12 +866,17 @@ function TreeNode({
   onDeleteFile: (entry: FileEntry) => void;
 }) {
   /** 右键菜单坐标（视口坐标）；null 表示关闭 */
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const {
+    menu,
+    closing: menuClosing,
+    openMenu,
+    closeMenu,
+  } = useMenuState<{ x: number; y: number }>();
   const menuRef = useRef<HTMLDivElement>(null);
-  useDismissableLayer(Boolean(menu), () => setMenu(null), [menuRef]);
+  useDismissableLayer(Boolean(menu), closeMenu, [menuRef]);
 
   const openMenuAt = (x: number, y: number) => {
-    setMenu(
+    openMenu(
       clampMenuPosition(x, y, {
         width: MENU_WIDTH,
         height: TREE_MENU_HEIGHT,
@@ -982,12 +988,17 @@ function TreeNode({
         冒泡回来，外层没有 onClick，不会误触「展开目录 / 打开文件」。
       */}
       {menu && (
-        <MenuPanel x={menu.x} y={menu.y} menuRef={menuRef}>
+        <MenuPanel
+          x={menu.x}
+          y={menu.y}
+          menuRef={menuRef}
+          closing={menuClosing}
+        >
           <MenuItem
             icon={AtSign}
             label="引用到输入框"
             onClick={() => {
-              setMenu(null);
+              closeMenu();
               onReferenceFile(entry);
             }}
           />
@@ -998,7 +1009,7 @@ function TreeNode({
             danger
             disabled={status === "deleted"}
             onClick={() => {
-              setMenu(null);
+              closeMenu();
               onDeleteFile(entry);
             }}
           />

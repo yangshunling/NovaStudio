@@ -32,7 +32,7 @@
    *   wordmark —— 侧栏标语「Work is Agentic」专用，随包携带的 9KB 字母子集
    * 皮肤若想统一，覆盖 display / wordmark 即可。
    */
-  --c-font-size: 13px;
+  --c-font-size: 12px;
   /* 系统默认字体单独成 token：设置页预览始终显示真正的系统字体，
    * 不会因为用户当前选了别的预设而被 --c-font-sans 的覆盖带偏。 */
   --c-font-preset-system:

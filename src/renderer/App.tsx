@@ -11,7 +11,7 @@
  * 自行从 useTheme / useSkin 取值。
  */
 
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { useChatStore } from "./stores/chat";
 import { useFileViewerStore } from "./stores/fileViewer";
 import { useTerminalStore } from "./stores/terminal";
@@ -19,6 +19,7 @@ import { useAutomationStore } from "./stores/automation";
 import { preloadAssets } from "./stores/assets";
 import { initUpdaterSync } from "./stores/updater";
 import { useAgentStream } from "./hooks/useAgentStream";
+import { useEverOpened } from "./hooks/useEverOpened";
 import { loadSkinSettings } from "./hooks/useTheme";
 import { Sidebar } from "./components/app/Sidebar";
 import { SessionsView } from "./components/chat/SessionsView";
@@ -125,18 +126,15 @@ export default function App() {
       null)
     : undefined;
 
-  /**
-   * 工作区页首次进入才挂载，之后常驻（切走只隐藏）。
-   * 避免应用启动时就去扫描所有工作区目录，又能在切换页面后
-   * 保留文件预览标签和 Git 提交草稿。
+  /*
+   * 三个「首次进入才挂载、之后常驻」的页面 / 弹窗：
+   * - 工作区：避免启动时扫描所有目录，切走时保留文件标签与 Git 草稿；
+   * - 工作流：避免启动时为从未打开的页面付 IPC，切走时保留画布与调试状态；
+   * - 设置：关闭时由 Modal 自己播退场，不能随 showSettings 直接卸载。
    */
-  const [workspacesMounted, setWorkspacesMounted] = useState(false);
-  /**
-   * 工作流页首次进入才挂载：WorkflowsView 会拉工作流 / 触发器绑定并订阅运行
-   * 事件，启动时没必要为从未打开过的页面付这两次 IPC。首次挂载后保持常驻，
-   * 画布草稿与调试状态在切换侧栏时不会丢。
-   */
-  const [workflowMounted, setWorkflowMounted] = useState(false);
+  const workspacesMounted = useEverOpened(viewMode === "workspaces");
+  const workflowMounted = useEverOpened(viewMode === "workflow");
+  const settingsMounted = useEverOpened(showSettings);
 
   useEffect(() => {
     // 更新状态全局常驻：侧栏红点不依赖关于页是否打开过
@@ -181,11 +179,6 @@ export default function App() {
     }, 2000);
     return () => clearTimeout(prewarmTimer);
   }, [detectAgents, loadProjects, loadSessions, loadTasks]);
-
-  useEffect(() => {
-    if (viewMode === "workspaces") setWorkspacesMounted(true);
-    if (viewMode === "workflow") setWorkflowMounted(true);
-  }, [viewMode]);
 
   return (
     <ErrorBoundary>
@@ -260,9 +253,9 @@ export default function App() {
           </div>
         )}
 
-        {showSettings && (
+        {settingsMounted && (
           <Suspense fallback={null}>
-            <SettingsModal />
+            <SettingsModal open={showSettings} />
           </Suspense>
         )}
         {/* 全局确认框：替代 window.confirm，避免原生对话框抢走键盘焦点 */}

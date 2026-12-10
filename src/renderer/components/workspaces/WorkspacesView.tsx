@@ -15,7 +15,8 @@ import { useFileViewerStore } from "../../stores/fileViewer";
 import { useTerminalStore } from "../../stores/terminal";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
-import { EmptyState, LoadingState } from "../ui/EmptyState";
+import { EmptyState } from "../ui/EmptyState";
+import { Skeleton, SkeletonHeader, SkeletonList } from "../ui/Skeleton";
 import { Page } from "../ui/Page";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
@@ -165,7 +166,18 @@ export function WorkspacesView() {
   if (!projectsLoaded) {
     return (
       <Page>
-        <LoadingState text="正在加载工作区" className="h-full" />
+        {/* 骨架与真实布局同构：左侧工作区列表 + 右侧控制台，避免加载完成时整体跳动 */}
+        <div className="ui-skeleton-delay flex min-h-0 flex-1">
+          <ListPane title="工作区" hue="blue">
+            <SkeletonList rows={7} label="正在加载工作区" />
+          </ListPane>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <SkeletonHeader />
+            <div className="min-h-0 flex-1 p-section">
+              <Skeleton className="h-full min-h-40 w-full rounded-xl" />
+            </div>
+          </div>
+        </div>
       </Page>
     );
   }

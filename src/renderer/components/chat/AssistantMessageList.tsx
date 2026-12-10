@@ -584,9 +584,32 @@ function ThreadEmpty({
   );
 }
 
+/** 新消息入场的判定窗口 */
+const FRESH_MESSAGE_MS = 1500;
+
+/**
+ * 只有「刚创建」的消息播一次入场。
+ * 在挂载时把结论固定下来（而不是每次渲染重新算时间）：
+ * 历史消息时间戳早已过去，不会在打开旧会话时集体上浮；
+ * 流式期间也不会因为跨过 1.5s 再触发一次重渲染。
+ */
+function useFreshMessage(): boolean {
+  const createdAt = useAuiState((s) => s.message.createdAt);
+  const [fresh] = useState(
+    () => Date.now() - createdAt.getTime() < FRESH_MESSAGE_MS,
+  );
+  return fresh;
+}
+
 function UserMessage() {
+  const fresh = useFreshMessage();
+
   return (
-    <MessagePrimitive.Root className="group/message relative mx-auto mb-4 flex max-w-[var(--c-layout-content)] flex-wrap justify-end last:mb-0">
+    <MessagePrimitive.Root
+      className={`group/message relative mx-auto mb-4 flex max-w-[var(--c-layout-content)] flex-wrap justify-end last:mb-0 ${
+        fresh ? "ui-msg-in" : ""
+      }`}
+    >
       <UserBubble>
         <MessagePrimitive.Parts components={USER_PART_COMPONENTS} />
       </UserBubble>
@@ -679,9 +702,14 @@ function AssistantMessage() {
    * 提示语会时隐时现。消息级状态在整个回复结束前一直为 running。
    */
   const running = useAuiState((s) => s.message.status?.type === "running");
+  const fresh = useFreshMessage();
 
   return (
-    <MessagePrimitive.Root className="group/message relative mx-auto mb-4 max-w-[var(--c-layout-content)] last:mb-0">
+    <MessagePrimitive.Root
+      className={`group/message relative mx-auto mb-4 max-w-[var(--c-layout-content)] last:mb-0 ${
+        fresh ? "ui-msg-in" : ""
+      }`}
+    >
       {employee ? (
         <EmployeeChatAvatar
           employee={employee}
@@ -800,7 +828,10 @@ function WorkingIndicator() {
       className="flex items-center gap-2 ui-type-sub text-text-muted"
       role="status"
     >
-      <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
+      <span
+        className="ui-breathe h-1.5 w-1.5 rounded-full bg-accent"
+        aria-hidden
+      />
       <span>正在运行</span>
       <span className="tabular-nums">{seconds}s</span>
     </div>

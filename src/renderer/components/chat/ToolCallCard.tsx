@@ -20,6 +20,7 @@ import type { FileChange } from "../../lib/tool-diff";
 import { formatJson, truncateText } from "../../lib/utils";
 import { imageSrc } from "../../lib/attachment";
 import { ToolDiffView } from "./ToolDiffView";
+import { Collapsible } from "../ui/Collapsible";
 import { Spinner } from "../ui/Spinner";
 
 const TOOL_ICONS: Record<ToolKind, typeof FileText> = {
@@ -171,11 +172,9 @@ export const ToolCallCard = memo(function ToolCallCard({
         </span>
       </button>
 
-      {!collapsed && (
-        /*
-         * 有 diff 时去掉内边距：让增删底色与行号铺满卡片宽度，
-         * 不再在四周留一圈「纸边」。其他输出仍保留常规内边距。
-         */
+      <Collapsible open={!collapsed}>
+        {/* 有 diff 时去掉内边距：让增删底色与行号铺满卡片宽度，
+            不再在四周留一圈「纸边」。其他输出仍保留常规内边距。 */}
         <div
           className={`ui-well border-t border-border ${
             changes.length > 0 ? "" : "space-y-2 p-3"
@@ -235,7 +234,7 @@ export const ToolCallCard = memo(function ToolCallCard({
             </div>
           )}
         </div>
-      )}
+      </Collapsible>
     </div>
   );
 });

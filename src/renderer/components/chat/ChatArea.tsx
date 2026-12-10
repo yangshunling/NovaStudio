@@ -9,7 +9,14 @@
  * - 助手正文为描边圆角卡片（外观由皮肤 token 决定）
  */
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type DragEvent as ReactDragEvent,
+} from "react";
 import {
   EMPTY_QUEUE,
   NEW_SESSION_DRAFT_KEY,
@@ -51,10 +58,13 @@ import { fileToInputImage } from "../../lib/image-attachment";
 import { newId } from "../../lib/utils";
 import type { InputImage } from "@shared/types";
 import { QuestionNav } from "./QuestionNav";
+import { ChatScrollOverlay } from "./ChatScrollOverlay";
+import { Collapsible } from "../ui/Collapsible";
 import { FileTypeIcon } from "../ui/FileTypeIcon";
 import { FolderTypeIcon } from "../ui/FolderTypeIcon";
 import { PageHeader } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
+import { Tooltip } from "../ui/Tooltip";
 import { toast } from "../../stores/toast";
 import { toMessage } from "../../lib/utils";
 import {
@@ -74,6 +84,11 @@ const MAX_PENDING_IMAGE_BASE64 = 28 * 1024 * 1024;
 /** 粗略估算 base64 对应的原始字节数，用于总量限制 */
 function base64Bytes(data: string): number {
   return Math.floor((data.length * 3) / 4);
+}
+
+/** 拖入内容里是否带文件；纯文本拖拽保持浏览器默认行为 */
+function isFileDrag(event: ReactDragEvent): boolean {
+  return event.dataTransfer.types.includes("Files");
 }
 
 /** 拖入路径是否位于工作区内；是则返回相对路径（统一用 /） */
@@ -176,6 +191,17 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
   /** 待发送图片：只存在于当前草稿，切换会话即清空 */
   const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
   const [imagesBusy, setImagesBusy] = useState(false);
+  /**
+   * 文件拖入输入区的高亮。
+   * dragenter / dragleave 会随子元素冒泡反复触发，用计数判断「真正离开」，
+   * 否则鼠标划过文字就会让高亮闪一下。
+   */
+  const [dragActive, setDragActive] = useState(false);
+  const dragDepth = useRef(0);
+  const resetDrag = useCallback(() => {
+    dragDepth.current = 0;
+    setDragActive(false);
+  }, []);
   /** 异步处理完成时读取最新的待发送列表，避免闭包拿到旧值 */
   const pendingImagesRef = useRef<PendingImage[]>([]);
   pendingImagesRef.current = pendingImages;
@@ -477,7 +503,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
         />
 
         {/* 消息区由 assistant-ui 运行时渲染，视觉仍由 Nova token 控制 */}
-        <div className="relative z-10 flex min-h-0 flex-1 overflow-hidden">
+        <div className="ui-chat-scroll-area relative z-10 flex min-h-0 flex-1 overflow-hidden">
           <div className="relative min-h-0 min-w-0 flex-1">
             <AssistantMessageList
               onSuggestion={(text) => {
@@ -492,18 +518,34 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
             否则消息区与下方输入框的左右边界会对不齐。
           */}
           <QuestionNav />
+          <ChatScrollOverlay sessionId={currentSessionId} />
         </div>
 
         {/* 输入区：一张书写纸 —— 正文在上，操作栏在下 */}
         <div className="ui-chat-gutter relative z-10 border-t border-border/60 bg-transparent py-3">
           <div className="mx-auto w-full max-w-[var(--c-layout-content)]">
             <div
-              className="ui-composer rounded-input border border-border/80 px-3 py-2"
+              className={`ui-composer relative rounded-input border px-3 py-2 transition-[border-color,box-shadow] ${
+                dragActive ? "border-accent/70" : "border-border/80"
+              }`}
+              onDragEnter={(e) => {
+                if (!isFileDrag(e)) return;
+                e.preventDefault();
+                dragDepth.current += 1;
+                setDragActive(true);
+              }}
               onDragOver={(e) => {
                 // 只接管文件拖拽，文本拖拽保持浏览器默认行为
-                if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+                if (isFileDrag(e)) e.preventDefault();
               }}
+              onDragLeave={(e) => {
+                if (!isFileDrag(e)) return;
+                dragDepth.current = Math.max(0, dragDepth.current - 1);
+                if (dragDepth.current === 0) setDragActive(false);
+              }}
+              onDragEnd={resetDrag}
               onDrop={(e) => {
+                resetDrag();
                 const files = Array.from(e.dataTransfer.files);
                 if (files.length === 0) return;
                 e.preventDefault();
@@ -518,10 +560,17 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                 if (others.length > 0) handleDroppedFiles(others);
               }}
             >
+              {dragActive && (
+                <div className="ui-composer-drop pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-input">
+                  <span className="rounded-full bg-surface px-2.5 py-1 ui-type-sub text-accent shadow-[var(--c-shadow-sm)]">
+                    松开以添加图片或文件
+                  </span>
+                </div>
+              )}
               {/* 工具授权：显示在输入框上方，不阻塞输入与其它操作 */}
               <PermissionPromptBanner />
               {/* 暂存区：本轮运行中继续发送的消息按序排在这里，结束后自动接力 */}
-              {queued.length > 0 && (
+              <Collapsible open={queued.length > 0}>
                 <div className="mb-2 overflow-hidden rounded-md border border-border/70 bg-surface-2/70">
                   <div className="flex items-center gap-2 border-b border-border/60 px-2.5 py-1.5">
                     <ListOrdered className="h-3.5 w-3.5 shrink-0 text-text-muted" />
@@ -534,9 +583,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                     <span className="flex min-w-0 items-center gap-1.5 ui-type-sub text-text-muted">
                       <span
                         className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                          isBusy
-                            ? "animate-pulse bg-accent"
-                            : "bg-text-muted"
+                          isBusy ? "ui-breathe bg-accent" : "bg-text-muted"
                         }`}
                       />
                       <span className="truncate">
@@ -594,7 +641,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                     })}
                   </ul>
                 </div>
-              )}
+              </Collapsible>
 
               {mention.references.length > 0 && (
                 <div className="mb-2 flex flex-wrap gap-1.5 px-1">
@@ -737,18 +784,20 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                     />
                   )}
                   <div className="relative" ref={helpRef}>
-                    <button
-                      type="button"
-                      onClick={() => setHelpOpen((value) => !value)}
-                      aria-label="输入快捷键说明"
-                      aria-expanded={helpOpen}
-                      title="输入快捷键说明"
-                      className={`rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text ${
-                        helpOpen ? "bg-surface-hover text-text" : ""
-                      }`}
-                    >
-                      <Keyboard className="h-3.5 w-3.5" />
-                    </button>
+                    {/* 帮助面板从按钮上方展开，打开时收起提示，避免两者重叠 */}
+                    <Tooltip content="输入快捷键说明" disabled={helpOpen}>
+                      <button
+                        type="button"
+                        onClick={() => setHelpOpen((value) => !value)}
+                        aria-label="输入快捷键说明"
+                        aria-expanded={helpOpen}
+                        className={`rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text ${
+                          helpOpen ? "bg-surface-hover text-text" : ""
+                        }`}
+                      >
+                        <Keyboard className="h-3.5 w-3.5" />
+                      </button>
+                    </Tooltip>
                     {helpOpen && (
                       <div className="absolute bottom-full left-0 z-50 mb-2 w-72 rounded-xl border border-border bg-surface p-3 shadow-[var(--c-shadow)]">
                         <p className="mb-2 ui-type-sub font-medium text-text-secondary">

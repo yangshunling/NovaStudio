@@ -19,6 +19,7 @@ import { useLoad } from "../../hooks/useLoad";
 import { useFilteredList } from "../../hooks/useFilteredList";
 import { clampMenuPosition } from "../../lib/popup";
 import { useDismissableLayer } from "../../hooks/useDismissableLayer";
+import { useMenuState } from "../../hooks/useMenuState";
 import { useChatStore } from "../../stores/chat";
 import { useEmployeesStore } from "../../stores/employees";
 import { toast } from "../../stores/toast";
@@ -172,15 +173,18 @@ export function WorkflowsView() {
   >(null);
 
   /** 右键菜单：工作流卡片使用，同一时间只开一个 */
-  const [contextMenu, setContextMenu] = useState<
-    { workflow: Workflow; x: number; y: number } | null
-  >(null);
+  const {
+    menu: contextMenu,
+    closing: contextMenuClosing,
+    openMenu: openContextMenu,
+    closeMenu: closeContextMenu,
+  } = useMenuState<{ workflow: Workflow; x: number; y: number }>();
   const contextMenuRef = useRef<HTMLDivElement>(null);
 
   // 右键菜单：外部点击 / Esc / 滚动 / 窗口缩放时关闭
   useDismissableLayer(
     Boolean(contextMenu),
-    () => setContextMenu(null),
+    closeContextMenu,
     [contextMenuRef],
   );
 
@@ -193,7 +197,7 @@ export function WorkflowsView() {
 
   const openWorkflowMenu = (workflow: Workflow, event: React.MouseEvent) => {
     event.preventDefault();
-    setContextMenu({
+    openContextMenu({
       workflow,
       ...menuPosition(event, WORKFLOW_MENU_HEIGHT),
     });
@@ -936,13 +940,14 @@ export function WorkflowsView() {
           x={contextMenu.x}
           y={contextMenu.y}
           menuRef={contextMenuRef}
+          closing={contextMenuClosing}
         >
           <MenuItem
             icon={SquarePen}
             label="编辑"
             onClick={() => {
               const workflow = contextMenu.workflow;
-              setContextMenu(null);
+              closeContextMenu();
               openEditor(workflow);
             }}
           />
@@ -951,7 +956,7 @@ export function WorkflowsView() {
             label="运行"
             onClick={() => {
               const workflow = contextMenu.workflow;
-              setContextMenu(null);
+              closeContextMenu();
               void debugWorkflow(workflow);
             }}
           />
@@ -960,7 +965,7 @@ export function WorkflowsView() {
             label="触发器"
             onClick={() => {
               const workflow = contextMenu.workflow;
-              setContextMenu(null);
+              closeContextMenu();
               void openTriggerDialog(workflow);
             }}
           />
@@ -969,7 +974,7 @@ export function WorkflowsView() {
             label="运行记录"
             onClick={() => {
               const workflow = contextMenu.workflow;
-              setContextMenu(null);
+              closeContextMenu();
               setHistoryScope({ workflowId: workflow.id });
             }}
           />
@@ -978,7 +983,7 @@ export function WorkflowsView() {
             label="重命名 / 说明"
             onClick={() => {
               const workflow = contextMenu.workflow;
-              setContextMenu(null);
+              closeContextMenu();
               openRename(workflow);
             }}
           />
@@ -987,7 +992,7 @@ export function WorkflowsView() {
             label="复制工作流"
             onClick={() => {
               const workflow = contextMenu.workflow;
-              setContextMenu(null);
+              closeContextMenu();
               void duplicateWorkflow(workflow);
             }}
           />
@@ -998,7 +1003,7 @@ export function WorkflowsView() {
             danger
             onClick={() => {
               const workflow = contextMenu.workflow;
-              setContextMenu(null);
+              closeContextMenu();
               void deleteWorkflow(workflow);
             }}
           />

@@ -11,6 +11,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { Brain, Check, ChevronRight } from "lucide-react";
 import { StreamingMarkdown } from "../ui/MarkdownRenderer";
+import { Collapsible } from "../ui/Collapsible";
 import { Spinner } from "../ui/Spinner";
 
 /** memo：已完成的思考块不应跟着正文的每个 token 重渲染 */
@@ -79,7 +80,7 @@ export const ThinkingCard = memo(function ThinkingCard({
         </span>
       </button>
 
-      {!collapsed && (
+      <Collapsible open={!collapsed}>
         <div
           ref={bodyRef}
           onScroll={handleBodyScroll}
@@ -87,7 +88,7 @@ export const ThinkingCard = memo(function ThinkingCard({
         >
           <StreamingMarkdown content={text} streaming={running} />
         </div>
-      )}
+      </Collapsible>
     </div>
   );
 });

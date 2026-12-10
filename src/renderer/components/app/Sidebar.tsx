@@ -20,6 +20,7 @@ import { hasUpdateNotice, useUpdaterStore } from "../../stores/updater";
 import { toast } from "../../stores/toast";
 import type { WorkflowRun } from "@shared/types";
 import { IconButton } from "../ui/IconButton";
+import { Tooltip } from "../ui/Tooltip";
 import {
   AlarmClock,
   Bot,
@@ -43,6 +44,18 @@ import {
 const FONT_BODY = "ui-type-item";
 /** 收起状态持久化键 */
 const COLLAPSED_KEY = "nova-sidebar-collapsed";
+
+/** 收起时文字 / 控件的过渡：统一属性与时长，避免多处漂移 */
+const COLLAPSE_TEXT =
+  "overflow-hidden text-ellipsis whitespace-nowrap transition-[max-width,opacity] duration-200";
+const COLLAPSE_CONTROL =
+  "overflow-hidden transition-[max-width,opacity] duration-200";
+const PAD_TRANSITION = "transition-[padding] duration-200";
+
+/** 收起 / 展开时可折叠内容的宽度上限与透明度 */
+function collapseState(collapsed: boolean, expandedMax: string): string {
+  return collapsed ? "max-w-0 opacity-0" : `${expandedMax} opacity-100`;
+}
 
 function readCollapsed(): boolean {
   try {
@@ -78,38 +91,49 @@ function SidebarItem({
 }: SidebarItemProps) {
   const accessibleLabel = hint ? `${label}，${hint}` : label;
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={collapsed ? accessibleLabel : undefined}
-      aria-label={accessibleLabel}
-      aria-current={active ? "page" : undefined}
-      className={`ui-nav-item relative flex h-9 w-full items-center rounded-lg ${FONT_BODY} transition-colors ${
-        collapsed ? "justify-center px-0" : "gap-2.5 px-2"
-      } ${
-        active
-          ? "ui-nav-item-active font-medium"
-          : "text-text-secondary hover:bg-surface-hover hover:text-text"
-      }`}
-    >
-      {icon}
-      {!collapsed && (
-        <span className="min-w-0 flex-1 truncate text-left">{label}</span>
-      )}
-      {!collapsed && trailing}
-      {collapsed && dot && (
+    /* 收起成图标栏后，名称只能靠提示：这里用自绘 Tooltip 取代原生 title */
+    <Tooltip content={accessibleLabel} disabled={!collapsed}>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={accessibleLabel}
+        aria-current={active ? "page" : undefined}
+        className={`ui-nav-item relative flex h-9 w-full items-center overflow-hidden rounded-lg ${FONT_BODY} ${
+          collapsed ? "gap-0 px-4" : "gap-2.5 px-2"
+        } ${
+          active
+            ? "ui-nav-item-active font-medium"
+            : "text-text-secondary hover:bg-surface-hover hover:text-text"
+        }`}
+      >
+        {icon}
+        {/* 标签常驻挂载：收起时用宽度 + 透明度过渡，避免文字瞬间消失、图标横跳 */}
         <span
-          aria-hidden
-          className={`absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full ${
-            dot === "accent"
-              ? "bg-accent"
-              : dot === "error"
-                ? "bg-error"
-                : "bg-text-muted"
-          }`}
-        />
-      )}
-    </button>
+          className={`min-w-0 flex-1 text-left ${COLLAPSE_TEXT} ${collapseState(collapsed, "max-w-full")}`}
+        >
+          {label}
+        </span>
+        {trailing && (
+          <span
+            className={`ml-auto shrink-0 ${COLLAPSE_CONTROL} ${collapseState(collapsed, "max-w-24")}`}
+          >
+            {trailing}
+          </span>
+        )}
+        {collapsed && dot && (
+          <span
+            aria-hidden
+            className={`absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full ${
+              dot === "accent"
+                ? "bg-accent"
+                : dot === "error"
+                  ? "bg-error"
+                  : "bg-text-muted"
+            }`}
+          />
+        )}
+      </button>
+    </Tooltip>
   );
 }
 
@@ -127,18 +151,25 @@ function SidebarGroup({
   collapsed,
   first = false,
 }: SidebarGroupProps) {
-  if (collapsed) {
-    return first ? (
-      <div className="h-2" />
-    ) : (
-      <div className="px-3 pt-3">
-        <div className="h-px bg-border" />
-      </div>
-    );
-  }
+  /*
+   * 分组标题不整块换 DOM：收起时标题本身用高度 + 透明度收起，
+   * 分组之间的分割线同时淡入。否则 4 组标题会在收起的瞬间一起塌掉，
+   * 宽度动画还没走完，列表已经整体上移了一截。
+   */
   return (
-    <div className="px-3 pb-2 pt-4">
-      <span className="ui-nav-group-label px-1 ui-type-sub font-medium text-text-muted">
+    <div
+      className={`px-3 ${PAD_TRANSITION} ${
+        collapsed ? (first ? "pt-2" : "pt-3") : "pb-2 pt-4"
+      }`}
+    >
+      {collapsed && !first && (
+        <div className="h-px bg-border" />
+      )}
+      <span
+        className={`ui-nav-group-label overflow-hidden px-1 ui-type-sub font-medium text-text-muted transition-[max-height,opacity] duration-200 ${
+          collapsed ? "max-h-0 opacity-0" : "max-h-6 opacity-100"
+        }`}
+      >
         <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${color}`} />
         {label}
       </span>
@@ -264,18 +295,18 @@ export function Sidebar() {
       {/* 头部：品牌标语 + 收起 / 展开按钮，按钮位置在两种状态下不变。 */}
       <div
         style={{ zIndex: 30 }}
-        className={`relative flex h-[var(--c-layout-header)] shrink-0 items-center overflow-hidden border-b border-border ${
-          collapsed ? "justify-center px-2" : "justify-between gap-2 px-4"
+        className={`relative flex h-[var(--c-layout-header)] shrink-0 items-center justify-between overflow-hidden border-b border-border transition-[padding,gap] duration-200 ${
+          collapsed ? "gap-0 px-[18px]" : "gap-2 px-4"
         }`}
       >
-        {!collapsed && (
-          <div className="min-w-0 truncate ui-type-wordmark leading-tight text-text-muted">
-            <span style={{ fontWeight: 400 }}>Work is</span>{" "}
-            <span className="text-accent" style={{ fontWeight: 700 }}>
-              Agentic
-            </span>
-          </div>
-        )}
+        <div
+          className={`min-w-0 ui-type-wordmark leading-tight text-text-muted ${COLLAPSE_TEXT} ${collapseState(collapsed, "max-w-full")}`}
+        >
+          <span style={{ fontWeight: 400 }}>Work is</span>{" "}
+          <span className="text-accent" style={{ fontWeight: 700 }}>
+            Agentic
+          </span>
+        </div>
         <IconButton
           icon={
             collapsed ? (
@@ -305,7 +336,9 @@ export function Sidebar() {
           collapsed={collapsed}
           first
         />
-        <div className={`space-y-0.5 pb-2 ${navPad}`}>
+        <div
+          className={`space-y-0.5 pb-2 ${PAD_TRANSITION} ${navPad}`}
+        >
           <SidebarItem
             icon={<MessageSquare className="h-4 w-4 shrink-0" />}
             label="会话管理"
@@ -323,10 +356,7 @@ export function Sidebar() {
             hint={pendingTodos > 0 ? `${pendingTodos} 件待办未完成` : undefined}
             trailing={
               pendingTodos > 0 ? (
-                <span
-                  title={`${pendingTodos} 件待办未完成`}
-                  className="ml-auto shrink-0 ui-type-sub tabular-nums text-accent"
-                >
+                <span className="ml-auto shrink-0 ui-type-sub tabular-nums text-accent">
                   {pendingTodos}
                 </span>
               ) : null
@@ -336,7 +366,9 @@ export function Sidebar() {
 
         {/* 工程分组 */}
         <SidebarGroup label="工程" color="bg-accent" collapsed={collapsed} />
-        <div className={`space-y-0.5 pb-2 ${navPad}`}>
+        <div
+          className={`space-y-0.5 pb-2 ${PAD_TRANSITION} ${navPad}`}
+        >
           <SidebarItem
             icon={<FolderKanban className="h-4 w-4 shrink-0" />}
             label="工作区"
@@ -361,11 +393,6 @@ export function Sidebar() {
             trailing={
               activeRuns.length > 0 ? (
                 <span
-                  title={
-                    awaitingCount > 0
-                      ? `${awaitingCount} 个运行等待审核`
-                      : `${activeRuns.length} 个工作流正在运行`
-                  }
                   className={`ml-auto shrink-0 ui-type-sub tabular-nums ${
                     awaitingCount > 0 ? "text-accent" : "text-text-muted"
                   }`}
@@ -402,7 +429,9 @@ export function Sidebar() {
 
         {/* 资产分组 */}
         <SidebarGroup label="资产" color="bg-hue-moss" collapsed={collapsed} />
-        <div className={`space-y-0.5 pb-2 ${navPad}`}>
+        <div
+          className={`space-y-0.5 pb-2 ${PAD_TRANSITION} ${navPad}`}
+        >
           <SidebarItem
             icon={<Plug className="h-4 w-4 shrink-0" />}
             label="MCP"
@@ -435,7 +464,9 @@ export function Sidebar() {
 
         {/* 运行时分组 */}
         <SidebarGroup label="运行时" color="bg-hue-sky" collapsed={collapsed} />
-        <div className={`space-y-0.5 pb-2 ${navPad}`}>
+        <div
+          className={`space-y-0.5 pb-2 ${PAD_TRANSITION} ${navPad}`}
+        >
           <SidebarItem
             icon={<Bot className="h-4 w-4 shrink-0" />}
             label="Agent 配置"
@@ -452,46 +483,52 @@ export function Sidebar() {
           collapsed ? "p-2" : "p-2.5"
         }`}
       >
-        <button
-          type="button"
-          onClick={() => setShowSettings(true)}
-          aria-expanded={showSettings}
-          aria-label={updateNotice ? "设置，有可用更新" : "设置"}
-          title={collapsed ? "设置" : undefined}
-          className={`ui-nav-item group relative flex h-9 w-full items-center rounded-lg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 ${
-            collapsed ? "justify-center px-0" : "gap-2.5 px-2 text-left"
-          } ${
-            showSettings
-              ? "ui-nav-item-active font-medium"
-              : "text-text-secondary hover:bg-surface-hover hover:text-text"
-          }`}
+        <Tooltip
+          content={updateNotice ? "设置，有可用更新" : "设置"}
+          disabled={!collapsed}
         >
-          <Settings className="h-4 w-4 shrink-0" />
-          {!collapsed && (
-            <span className="min-w-0 flex-1 truncate ui-type-item font-medium text-text">
+          <button
+            type="button"
+            onClick={() => setShowSettings(true)}
+            aria-expanded={showSettings}
+            aria-label={updateNotice ? "设置，有可用更新" : "设置"}
+            className={`ui-nav-item group relative flex h-9 w-full items-center overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+              collapsed ? "gap-0 px-4" : "gap-2.5 px-2 text-left"
+            } ${
+              showSettings
+                ? "ui-nav-item-active font-medium"
+                : "text-text-secondary hover:bg-surface-hover hover:text-text"
+            }`}
+          >
+            <Settings className="h-4 w-4 shrink-0" />
+            <span
+              className={`min-w-0 flex-1 ui-type-item font-medium text-text ${COLLAPSE_TEXT} ${collapseState(collapsed, "max-w-full")}`}
+            >
               设置
             </span>
-          )}
-          {!collapsed && updateNotice && (
+            {!collapsed && updateNotice && (
+              <span
+                role="img"
+                aria-label="有可用更新"
+                title="有可用更新"
+                className="h-1.5 w-1.5 shrink-0 rounded-full bg-error"
+              />
+            )}
             <span
-              role="img"
-              aria-label="有可用更新"
-              title="有可用更新"
-              className="h-1.5 w-1.5 shrink-0 rounded-full bg-error"
-            />
-          )}
-          {!collapsed && (
-            <ChevronRight className="h-4 w-4 shrink-0 text-text-muted transition-[translate] group-hover:translate-x-0.5" />
-          )}
-          {collapsed && updateNotice && (
-            <span
-              role="img"
-              aria-label="有可用更新"
-              title="有可用更新"
-              className="absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full bg-error"
-            />
-          )}
-        </button>
+              className={`flex shrink-0 items-center ${COLLAPSE_CONTROL} ${collapseState(collapsed, "max-w-4")}`}
+            >
+              <ChevronRight className="h-4 w-4 shrink-0 text-text-muted transition-[translate] group-hover:translate-x-0.5" />
+            </span>
+            {collapsed && updateNotice && (
+              <span
+                role="img"
+                aria-label="有可用更新"
+                title="有可用更新"
+                className="absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full bg-error"
+              />
+            )}
+          </button>
+        </Tooltip>
       </div>
     </aside>
   );

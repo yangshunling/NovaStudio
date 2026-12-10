@@ -75,10 +75,13 @@ const ALLOWED_ROLES = new Set([
   "display",
   "hero",
   "brand",
+  "wordmark",
   "entrance",
 ]);
 const ROLE_RE = /\bui-type-([a-z-]+)\b/g;
 const BRAND_ALLOWED = new Set(["components/app/Sidebar.tsx"]);
+/** 品牌标语字体：与 brand 同属侧栏刊头 */
+const WORDMARK_ALLOWED = new Set(["components/app/Sidebar.tsx"]);
 /** 入口主标题：全站唯一的大号展示衬线，只允许空会话入口使用 */
 const ENTRANCE_ALLOWED = new Set(["components/chat/AssistantMessageList.tsx"]);
 const DISPLAY_ROLE_ALLOWED = new Set(["components/ui/MarkdownRenderer.tsx"]);
@@ -241,6 +244,9 @@ for (const file of walk(RENDERER)) {
 
       if (name === "brand" && !BRAND_ALLOWED.has(rel)) {
         report(violations, rel, line, "ui-type-brand 只允许侧栏品牌");
+      }
+      if (name === "wordmark" && !WORDMARK_ALLOWED.has(rel)) {
+        report(violations, rel, line, "ui-type-wordmark 只允许侧栏标语");
       }
       if (name === "entrance" && !ENTRANCE_ALLOWED.has(rel)) {
         report(violations, rel, line, "ui-type-entrance 只允许空会话入口");

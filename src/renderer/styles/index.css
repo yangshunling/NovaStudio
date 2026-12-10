@@ -48,7 +48,7 @@
  */
 :root,
 .ui-chat-scale {
-  /* 派生字号（基准 13px 时依次为 10 / 11 / 12 / 13 / 14 / 15 / 16 / 18 / 20） */
+  /* 派生字号（基准 12px 时依次为 9 / 10 / 11 / 12 / 13 / 14 / 15 / 17 / 19） */
   --c-font-size-micro: calc(var(--c-font-size) - 3px);
   --c-font-size-caption: calc(var(--c-font-size) - 2px);
   --c-font-size-meta: calc(var(--c-font-size) - 1px);
@@ -397,7 +397,16 @@ body {
   transition:
     background-color var(--c-motion-fast) var(--c-ease-standard),
     color var(--c-motion-fast) var(--c-ease-standard),
-    border-color var(--c-motion-fast) var(--c-ease-standard);
+    border-color var(--c-motion-fast) var(--c-ease-standard),
+    box-shadow var(--c-motion-fast) var(--c-ease-standard);
+}
+
+/* 只做表面过渡、不带手型：用于外层容器本身不可点的整行结构 */
+.ui-surface-transition {
+  transition:
+    background-color var(--c-motion-fast) var(--c-ease-standard),
+    color var(--c-motion-fast) var(--c-ease-standard),
+    box-shadow var(--c-motion-fast) var(--c-ease-standard);
 }
 
 /* 按钮基座：尺寸 / 排布 / 圆角。颜色由 ui-btn-* 变体决定 */
@@ -892,6 +901,16 @@ select.ui-ring {
   background: var(--c-sidebar-glow, none);
 }
 
+/* 导航项：颜色变化快、展开收起慢；集中在这里，组件不再各写一份 */
+.ui-nav-item {
+  transition:
+    background-color var(--c-motion-fast) var(--c-ease-standard),
+    color var(--c-motion-fast) var(--c-ease-standard),
+    box-shadow var(--c-motion-fast) var(--c-ease-standard),
+    padding var(--c-motion-base) var(--c-ease-standard),
+    gap var(--c-motion-base) var(--c-ease-standard);
+}
+
 /* 导航项：图标与标签同一列，选中项只是一层淡淡的底色与发丝线 */
 .ui-nav-item > svg:first-child {
   width: 16px;
@@ -925,6 +944,23 @@ select.ui-ring {
   background: var(--c-selection-bg);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 40%, transparent);
 }
+
+/* 选中竖条常驻挂载，只过渡透明度与纵向缩放：出现 / 消失都不再是突变的色块 */
+.ui-row-rail,
+.ui-list-rail {
+  transform-origin: center;
+  opacity: 0;
+  scale: 1 0.5;
+  transition:
+    opacity var(--c-motion-base) var(--c-ease-standard),
+    scale var(--c-motion-base) var(--c-ease-standard);
+}
+.ui-row-active .ui-row-rail,
+.ui-list-active .ui-list-rail {
+  opacity: 1;
+  scale: 1 1;
+}
+
 .ui-row-rail {
   background: var(--c-accent);
 }
@@ -1116,6 +1152,11 @@ select.ui-ring {
   border-color: var(--c-input-border-focus);
   box-shadow: var(--c-glow, 0 0 0 3px var(--c-accent-soft)),
     var(--c-raised-shadow, var(--c-shadow-sm));
+}
+
+/* 文件拖到输入区上方：极淡强调色底 + 外框同步转强调色，不改变布局 */
+.ui-composer-drop {
+  background: color-mix(in srgb, var(--c-accent) 7%, transparent);
 }
 
 /* ============================================================================
@@ -1470,10 +1511,298 @@ select.ui-ring {
   }
 }
 
+.ui-dropdown-out {
+  transform-origin: bottom center;
+  animation: ui-dropdown-out 120ms var(--c-ease-standard) forwards;
+}
+
+@keyframes ui-dropdown-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ui-dropdown-in {
+  .ui-dropdown-in,
+  .ui-dropdown-out {
     animation: none;
   }
+}
+
+/* ============================================================================
+ * 悬浮提示
+ *
+ * 位置由 Tooltip 内联给出，这里只负责出现时的轻淡入：
+ * 只有透明度参与，避免 transform 与内联定位互相覆盖。
+ * ============================================================================ */
+.ui-tooltip {
+  animation: ui-tooltip-in var(--c-motion-fast) var(--c-ease-standard);
+}
+
+@keyframes ui-tooltip-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-tooltip {
+    animation: none;
+  }
+}
+
+/* ============================================================================
+ * 骨架屏
+ *
+ * 灰块用「文字色 + 低透明度」混出来，而不是固定的灰：
+ * 深色皮肤下是浅灰，浅色皮肤下是深灰，四套皮肤都保持在背景上看得见。
+ * 呼吸只改透明度，不放大缩小，避免一屏骨架一起「心跳」。
+ * ============================================================================ */
+.ui-skeleton {
+  background: color-mix(in srgb, var(--c-text-muted) 18%, transparent);
+  border-radius: var(--c-radius-md);
+  animation: ui-skeleton-pulse calc(var(--c-motion-loop) * 0.9) ease-in-out
+    infinite;
+}
+
+@keyframes ui-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-skeleton {
+    animation: none;
+    opacity: 0.75;
+  }
+}
+
+/* 延迟 160ms 才出现：本地 IPC 常在几十毫秒内返回，
+   直接铺灰块会让「还没来得及看清」的骨架闪一下。延迟期间保持透明，
+   数据先到就完全看不到骨架。 */
+.ui-skeleton-delay {
+  animation: ui-skeleton-appear 1ms linear 160ms both;
+}
+
+@keyframes ui-skeleton-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ============================================================================
+ * Toast 剩余时间条
+ *
+ * 时长由组件内联给出（每条 toast 的 duration 不同），这里只定义运动：
+ * 从左往右缩到 0。悬停暂停由 animation-play-state 控制，
+ * 与 stores/toast.ts 里的计时器同时暂停，两边不会各走各的。
+ * ============================================================================ */
+.ui-toast-progress {
+  transform-origin: left center;
+  animation-name: ui-toast-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes ui-toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* 减少动效时不画进度条：全局规则会把所有动画压到 0.01ms，
+   进度条会瞬间缩没，看起来像一条空槽。 */
+@media (prefers-reduced-motion: reduce) {
+  .ui-toast-progress {
+    display: none;
+  }
+}
+
+/* ============================================================================
+ * 折叠容器
+ *
+ * grid-template-rows 的 0fr → 1fr 是 height: auto 唯一可过渡的替代：
+ * 内容高度变化时仍能平滑展开 / 收起，且不依赖固定高度。
+ * ============================================================================ */
+.ui-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--c-motion-base) var(--c-ease-standard);
+}
+
+.ui-collapse[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.ui-collapse-body {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ============================================================================
+ * 退场
+ *
+ * 入场看「怎么出现」，退场看「怎么离开」。退场比入场更快、位移更小，
+ * 并且只让透明度与极小的 scale 参与，避免遮挡层拖泥带水。
+ * ============================================================================ */
+.ui-overlay-out {
+  animation: ui-fade-out 140ms var(--c-ease-standard) forwards;
+}
+
+.ui-modal-out {
+  animation: ui-modal-out 140ms var(--c-ease-standard) forwards;
+}
+
+.ui-drawer-out {
+  animation: ui-drawer-out 150ms var(--c-ease-standard) forwards;
+}
+
+/* 守卫取消关闭后淡回来：不重播滑入，避免「退出去又滑回来」 */
+.ui-drawer-restore {
+  animation: ui-fade-in 140ms var(--c-ease-standard);
+}
+
+.ui-toast-out {
+  animation: ui-toast-out 140ms var(--c-ease-standard) forwards;
+}
+
+@keyframes ui-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-modal-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.992);
+  }
+}
+
+@keyframes ui-drawer-out {
+  to {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+@keyframes ui-toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-overlay-out,
+  .ui-modal-out,
+  .ui-drawer-out,
+  .ui-toast-out {
+    animation: none;
+  }
+}
+
+/* ============================================================================
+ * 新消息落位
+ *
+ * 只给「刚创建的消息」挂一次，历史上屏 / 切换会话不播。
+ * 6px 的上浮足够让人看到「文字落在了这里」，又不会把阅读节奏拽走。
+ * ============================================================================ */
+.ui-msg-in {
+  animation: ui-msg-in 200ms var(--c-ease-standard) backwards;
+}
+
+@keyframes ui-msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-msg-in {
+    animation: none;
+  }
+}
+
+/* 运行状态灯：极慢的呼吸，用来表达「还在跑」而不抢正文 */
+.ui-breathe {
+  animation: ui-breathe calc(var(--c-motion-loop) * 1.4) ease-in-out infinite;
+}
+
+@keyframes ui-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-breathe {
+    animation: none;
+  }
+}
+
+/* ============================================================================
+ * 滚动边缘渐隐
+ *
+ * 消息区上下与纸面同色地淡出，避免内容在顶栏 / 输入区分界处被硬切。
+ * 颜色跟随 --c-page-bg（纸面），未声明纸面的皮肤退回表面色。
+ * ============================================================================ */
+.ui-scroll-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.ui-scroll-fade-top {
+  top: 0;
+  height: 20px;
+  background: linear-gradient(
+    to bottom,
+    var(--c-page-bg, var(--c-surface)) 0%,
+    transparent 100%
+  );
+  transition: opacity var(--c-motion-fast) var(--c-ease-standard);
+}
+
+.ui-scroll-fade-bottom {
+  bottom: 0;
+  height: 26px;
+  background: linear-gradient(
+    to top,
+    var(--c-page-bg, var(--c-surface)) 0%,
+    transparent 100%
+  );
+}
+
+/* 右侧已有问题导航时，回到底部让位给它的下箭头，避免两个入口 */
+.ui-chat-scroll-area:has([aria-label="问题导航"]) .ui-scroll-jump {
+  display: none;
 }
 
 /* ============================================================================

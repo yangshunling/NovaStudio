@@ -17,6 +17,7 @@ import { requestRevealMessage } from "../../lib/chat-events";
 import {
   findChatViewport,
   findMessageElement,
+  scrollChatToBottom,
   scrollToMessage,
 } from "../../lib/chat-scroll";
 
@@ -183,12 +184,7 @@ export function QuestionNav() {
     setActiveId(questions[0]?.id ?? null);
   };
 
-  /** 到底部：最新消息一定在挂载窗口内，直接滚到容器底部即可 */
-  const jumpToBottom = () => {
-    const viewport = findChatViewport();
-    if (!viewport) return;
-    viewport.scrollTo({ top: viewport.scrollHeight, behavior: "smooth" });
-  };
+  const jumpToBottom = () => scrollChatToBottom();
 
   return (
     <div

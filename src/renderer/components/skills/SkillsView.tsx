@@ -26,12 +26,8 @@ import {
 } from "../ui/Drawer";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
-import {
-  EmptyState,
-  ErrorState,
-  FilterEmpty,
-  LoadingState,
-} from "../ui/EmptyState";
+import { EmptyState, ErrorState, FilterEmpty } from "../ui/EmptyState";
+import { SkeletonCardGrid } from "../ui/Skeleton";
 import { Page, PageBody, PageHeader } from "../ui/Page";
 import { SearchInput } from "../ui/SearchInput";
 import {
@@ -151,7 +147,7 @@ export function SkillsView() {
       {/* 列表 */}
       <PageBody>
           {loading && skills.length === 0 ? (
-            <LoadingState text="正在扫描技能" />
+            <SkeletonCardGrid label="正在扫描技能" />
           ) : error && skills.length === 0 ? (
             <ErrorState message={error} onRetry={reload} />
           ) : skills.length === 0 ? (

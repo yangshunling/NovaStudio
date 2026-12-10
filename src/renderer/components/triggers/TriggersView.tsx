@@ -24,12 +24,8 @@ import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { formatHm, isSameDay, pad2 } from "@shared/time";
 import { useLoad } from "../../hooks/useLoad";
-import {
-  EmptyBlock,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-} from "../ui/EmptyState";
+import { EmptyBlock, EmptyState, ErrorState } from "../ui/EmptyState";
+import { SkeletonCardGrid } from "../ui/Skeleton";
 import { Page, PageBody, PageHeader } from "../ui/Page";
 import { CARD_DESCRIPTION, CARD_TITLE } from "../ui/cardStyles";
 import { OptionChips } from "../ui/OptionChips";
@@ -266,7 +262,7 @@ export function TriggersView() {
 
       <PageBody>
         {loading ? (
-          <LoadingState text="正在加载触发器" />
+          <SkeletonCardGrid label="正在加载触发器" />
         ) : error ? (
           <ErrorState message={error} onRetry={reload} />
         ) : triggers.length === 0 ? (

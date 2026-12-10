@@ -6,6 +6,7 @@
  */
 
 import type { ReactNode } from "react";
+import { Tooltip } from "./Tooltip";
 
 export interface SegmentedOption<T extends string> {
   id: T;
@@ -41,32 +42,33 @@ export function SegmentedTabs<T extends string>({
       {options.map((option) => {
         const active = option.id === value;
         return (
-          <button
-            key={option.id}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            title={option.title}
-            aria-label={option.title}
-            onClick={() => onChange(option.id)}
-            className={`flex items-center ${
-              compact
-                ? "gap-1 rounded-md px-2 py-1"
-                : "gap-1.5 rounded-lg px-3 py-1.5"
-            } ui-type-label transition-colors ${
-              active
-                ? "bg-surface text-text"
-                : "text-text-muted hover:text-text"
-            }`}
-          >
-            {option.icon}
-            {option.label}
-            {typeof option.count === "number" && (
-              <span className="ui-type-sub tabular-nums opacity-60">
-                {option.count}
-              </span>
-            )}
-          </button>
+          // 纯图标页签靠 title 兜底说明；没有 title 时 Tooltip 自动不包装
+          <Tooltip key={option.id} content={option.title}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-label={option.title}
+              onClick={() => onChange(option.id)}
+              className={`flex items-center ${
+                compact
+                  ? "gap-1 rounded-md px-2 py-1"
+                  : "gap-1.5 rounded-lg px-3 py-1.5"
+              } ui-type-label transition-colors ${
+                active
+                  ? "bg-surface text-text"
+                  : "text-text-muted hover:text-text"
+              }`}
+            >
+              {option.icon}
+              {option.label}
+              {typeof option.count === "number" && (
+                <span className="ui-type-sub tabular-nums opacity-60">
+                  {option.count}
+                </span>
+              )}
+            </button>
+          </Tooltip>
         );
       })}
     </div>
