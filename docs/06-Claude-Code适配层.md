@@ -65,8 +65,8 @@ claude -p --resume <session_id> \
 ### 2.4 不传的参数
 
 - **`--model` 仅在会话显式选择模型时传**：未选择时不传，模型由 `~/.claude/settings.json` 的 `ANTHROPIC_MODEL` / 别名决定。
-- **不传 `--permission-mode`**：权限由 `permissions.defaultMode` 决定，终端 claude、Nova 会话、工作流节点共用同一份配置。
-- **不传 `--no-session-persistence`**：人工审核「要求修改」需要在同一 CLI 会话里续聊。
+- **`--permission-mode` 能映射就传**：会话级快照优先于 `permissions.defaultMode`；只有 provider 无法识别的值才不传、退回本机配置。工作流与自动化固定传 `bypassPermissions`。
+- **会话运行不传 `--no-session-persistence`**：人工审核「要求修改」需要在同一 CLI 会话里续聊。一次性 `complete()` 生成（标题 / 提交信息 / 周报）会传该开关，避免留下临时会话。
 
 ### 2.5 prompt 走 stdin
 
@@ -79,8 +79,10 @@ stdin: opts.prompt
 ### 2.6 系统提示词走临时文件
 
 ```ts
-const systemPromptFile = writeSystemPromptFile(prompt);
-args.push("--append-system-prompt-file", systemPromptFile.path);
+const systemPromptFile = writeSystemPromptFile(opts.opts?.systemPrompt);
+if (systemPromptFile) {
+  args.push("--append-system-prompt-file", systemPromptFile.path);
+}
 ```
 
 临时目录：`os.tmpdir()/novastudio-system-<random>/system.md`，运行结束 `finally` 清理。
@@ -97,9 +99,12 @@ args.push("--append-system-prompt-file", systemPromptFile.path);
   "--verbose",
   "--include-partial-messages",
   ...(sessionRef ? ["--resume", sessionRef] : []),
+  ...(permissionMode ? ["--permission-mode", cliPermissionMode] : []),
   ...(model ? ["--model", model] : []),
+  ...(interactive ? ["--permission-prompt-tool", "stdio"] : []),
+  ...(streamInput ? ["--input-format", "stream-json"] : []),
   ...(systemPromptFile ? ["--append-system-prompt-file", path] : []),
-  ...extraArgs,   // 工作流的 --mcp-config / --strict-mcp-config
+  ...extraArgs,   // --mcp-config / --strict-mcp-config / --system-prompt-snapshot off 等
 ]
 ```
 
@@ -202,7 +207,8 @@ interface MessageBuffer {
 ```
 
 - `stream_event.message_start` → 清空 buffer；
-- `assistant` → 把本次块并入 buffer，然后发 `{ type: "message_end", blocks: [...buffer.blocks] }`；
+- `assistant` → 把本次块并入 buffer，只立即发送可展示的块（`tool_call`，以及尚无 delta 的 text / thinking）；**不在这里发 `message_end`**，避免 O(k²) 的整段重发；
+- `message_stop` / `result` → 用 `{ type: "message_end", blocks: [...buffer.blocks] }` 一次性收敛；
 - `appendEvent` 会把末尾累积块整段替换成这份全集，于是 delta 与完整块不重复，同一条消息里先到的块也不会被后到的块删掉。
 
 ### 4.3 工具回执是执行边界
@@ -351,12 +357,12 @@ const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 {"type":"attachment"|"queue-operation"|"atis-latch"|...}
 ```
 
-- 只渲染 `user` / `assistant`；
+- 渲染 `user` / `assistant`，以及 `system` 里的 `api_error` / `informational`（转成 error / warning 事件）；
 - `isSidechain: true` 的子代理对话跳过；
 - `user.content` 为字符串 → 用户输入；
-- `user.content` 为数组 → 工具回执，追加到上一条 assistant 消息；
-- `assistant.content` 经 `mapAssistantBlocks` 转事件；块为空（只剩不展示的工具）时不进消息流，避免空气泡；
-- 其他系统记录跳过。
+- `user.content` 为数组 → 先取数组里的真实正文 / 图片，再单独取 `tool_result` 追加到上一条 assistant 消息；
+- `assistant.content` 经 `mapAssistantBlocks` 转事件；没有可展示块（例如纯 image）时不进消息流，避免空气泡；
+- `attachment` / `queue-operation` / `atis-latch` 等其余系统记录跳过。
 
 ### 5.6 版本号
 
@@ -474,7 +480,7 @@ function formatModelEntry(entry) { ... }
 
 `saveClaudeSettings(draft)`：
 
-- 只改 `env` 与 `permissions.defaultMode`，保留 hooks / plugins / statusLine 等；
+- 主要改动 `env` 与 `permissions.defaultMode`，另会写入 / 删除 settings 顶层 `apiKeyHelper`；其余 hooks / plugins / statusLine 保留；
 - `apiKey` 语义：`undefined` 保持、`""` 清除、其他更新；
 - `authMode` 决定落点：
   - `api-key` → `ANTHROPIC_API_KEY`（x-api-key）
@@ -574,7 +580,7 @@ if (input.mode !== "workflow" || !input.employee) return {};
 └── mcp.json                 # 只包含员工选中的 MCP
 ```
 
-聊天会话的 home 在 `~/.novastudio/runtime/<sessionId>/employees/<employeeId>/`，与员工运行时共用同一套投影逻辑。
+聊天会话的 home 在 `~/.novastudio/runtime/<sessionId>/employees/<employeeId>/claude-home/`；未绑定员工时用 `~/.novastudio/runtime/<sessionId>/claude-home/`。两者与员工运行时共用同一套投影逻辑，并共享 `runtime/<sessionId>/projects/`。
 
 ### 9.3 同步规则
 
@@ -665,7 +671,7 @@ detect: () => probeVersion("claude")
 - [ ] prompt 走 stdin，系统提示词走临时文件。
 - [ ] 未显式选择模型时，不传 `--model`；未识别权限模式时，不传 `--permission-mode`。
 - [ ] stream-json 每行解析，session_id 可提取。
-- [ ] assistant 按 message.id 归组，`message_end` 发累积全集。
+- [ ] assistant 按 message.id 归组，仅在 `message_stop` / `result` 发累积全集。
 - [ ] tool_result 到达时清空累积，避免重复。
 - [ ] tool_use / tool_result 按 id 配对，result 补 name。
 - [ ] result 错误子类型上报为 error。

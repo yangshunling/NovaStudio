@@ -586,10 +586,17 @@ function ThreadEmpty({
 
 function UserMessage() {
   return (
-    <MessagePrimitive.Root className="relative mx-auto mb-4 flex max-w-[var(--c-layout-content)] justify-end last:mb-0">
+    <MessagePrimitive.Root className="group/message relative mx-auto mb-4 flex max-w-[var(--c-layout-content)] flex-wrap justify-end last:mb-0">
       <UserBubble>
         <MessagePrimitive.Parts components={USER_PART_COMPONENTS} />
       </UserBubble>
+      {/*
+       * 操作行独占第二行并右对齐，与气泡右缘对齐；按钮常驻占位、
+       * 只做透明度过渡，避免悬停时把下方消息整体推下去。
+       */}
+      <div className="mt-2 flex w-full justify-end">
+        <CopyMessageButton title="复制这条消息" />
+      </div>
       <NovaAvatar className="ui-chat-avatar-right" />
     </MessagePrimitive.Root>
   );
@@ -694,14 +701,14 @@ function AssistantMessage() {
         {/* 固定在整条回复末尾：不论是思考、工具调用还是正文流式，只要没结束就一直在 */}
         {running && <WorkingIndicator />}
         {/* 回复结束后才出现：流式复制到一半的文本没有意义 */}
-        {!running && <CopyAnswerButton />}
+        {!running && <CopyMessageButton title="复制整条回答" />}
       </div>
     </MessagePrimitive.Root>
   );
 }
 
 /**
- * 「复制整条回答」按钮。
+ * 「复制消息」按钮，助手回复与用户消息共用。
  *
  * 只聚合正文 part：思考过程与工具输出不属于用户想带走的那段文案，
  * 混进剪贴板反而要再手工删一遍。多段正文之间用空行连接，保持段落分隔。
@@ -709,7 +716,7 @@ function AssistantMessage() {
  * 按钮常驻占一行高度（只做透明度过渡），否则悬停时出现会把下面的消息
  * 整体推下去，阅读时视线跟着跳。
  */
-function CopyAnswerButton() {
+function CopyMessageButton({ title }: { title: string }) {
   const text = useAuiState((s) =>
     s.message.content
       .map((part) => (part.type === "text" ? part.text : ""))
@@ -745,9 +752,9 @@ function CopyAnswerButton() {
       <button
         type="button"
         onClick={copy}
-        title={copied ? "已复制" : "复制整条回答"}
-        aria-label={copied ? "已复制" : "复制整条回答"}
-        className="flex items-center gap-1 rounded-md px-1.5 py-1 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
+        title={copied ? "已复制" : title}
+        aria-label={copied ? "已复制" : title}
+        className="flex items-center gap-1.5 rounded-md border border-transparent px-2 py-1 ui-type-sub text-text-muted transition-colors hover:border-border/70 hover:bg-surface-hover hover:text-text"
       >
         {copied ? (
           <Check className="h-3.5 w-3.5 text-success" />

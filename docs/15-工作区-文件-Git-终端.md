@@ -6,7 +6,7 @@
 
 - 工作区（复用项目实体）的登记与删除；
 - 工作区文件树与懒加载；
-- 只读文件预览（文本 / Markdown / 图片 / PDF / 音视频 / 二进制）；
+- 只读文件预览（文本 / Markdown / HTML / SVG / 图片 / PDF / 音视频 / 字幕 / 字体 / Office / 二进制）；
 - Git 工作区状态；
 - 基于 node-pty 的系统终端；
 - 会话页的右侧文件面板与文件 / 终端标签。
@@ -72,7 +72,7 @@ if (runner.hasActiveRunInWorkspace(id)) {
   throw new Error("该工作区有运行中的工作流，请先终止运行");
 }
 
-await deleteWorkspaceData(id, { service, userDataDir });
+await deleteWorkspaceData(id, { service });
 ```
 
 `deleteWorkspaceData`（见 10）：
@@ -85,7 +85,7 @@ await deleteWorkspaceData(id, { service, userDataDir });
 
 ### 2.4 打开目录
 
-`project:reveal` → `shell.openPath(project.cwd)`。
+`project:reveal` → `revealPath`：先 `shell.openPath(project.cwd)`，失败再 `shell.showItemInFolder`。
 
 ---
 
@@ -184,8 +184,11 @@ type FilePreviewKind =
   | "svg"
   | "font"
   | "subtitle"
+  | "office"     // Word / Excel / PPT，交给独立查看器
   | "binary";
 ```
+
+Office 文档由 `OfficeViewer` 渲染：主进程只返回类型与大小，不读取正文；查看器页面跑在主进程 127.0.0.1 回环服务里，通过 postMessage 与宿主通信。
 
 `html`（`.html / .htm / .xhtml`）与 Markdown 一样提供「渲染 / 源码」切换；
 `svg` 同样支持切换，源码随预览一起返回。
@@ -195,7 +198,7 @@ type FilePreviewKind =
 | 常量 | 值 |
 |---|---|
 | `MAX_TEXT_BYTES` | 2MB |
-| `MAX_EMBED_BYTES` | 25MB（仅 Markdown 内嵌图片） |
+| `MAX_EMBED_BYTES` | 25MB（图片 / PDF 预览与 Markdown 内嵌图片共用；超限回退 `binary`，提示用系统程序打开） |
 
 ### 4.3 分支
 
@@ -556,7 +559,7 @@ interface FileTab {
 
 ### 7.3 终端标签
 
-终端标签可以内嵌 `FilePreview`，覆盖在终端上方；关闭后回到终端，PTY 仍在后台运行。
+文件标签与终端标签是并列的中心标签（`CenterTabs`），不是覆盖层；关闭文件标签后回到终端，PTY 仍在后台运行。
 
 ### 7.4 `FilePreview`
 
@@ -568,8 +571,11 @@ interface FileTab {
   `nova-preview://<projectId>/<相对路径>`（可切源码）；
 - `image`：`nova-preview://` 流式读取；
 - `pdf`：`nova-preview://` 读取后转 Blob URL 再交给 `<embed>`；
-- `binary`：大小与说明；
-- 顶部工具条：打开原文件 / 关闭 / 复制路径等。
+- `audio` / `video`：原生播放器；`subtitle`：按时间轴列出，可挂到同名视频；
+- `font`：`FontFace` 加载后按多字号展示样张；
+- `office`：独立查看器（Word / Excel / PPT）；
+- `binary`：大小与说明（未知二进制按前 32KB 十六进制查看）；
+- 顶部工具条：渲染 / 源码切换（Markdown / HTML / SVG）、重新读取、用系统默认程序打开、关闭。
 
 ---
 
@@ -584,7 +590,7 @@ interface FileTab {
 - Git 状态索引 + 目录汇总；
 - 已删除文件覆盖显示；
 - 点击文件 → `openFile` 或外部 `onOpenFile`；
-- 顶部刷新按钮重新拉 Git 状态与当前目录。
+- 顶部只有「在资源管理器中打开」；Git 状态由 `useGitStatusRefresh` 自动刷新，目录靠监听事件重拉，没有手动刷新按钮。
 
 ---
 
@@ -592,7 +598,8 @@ interface FileTab {
 
 | 功能 | 文件 |
 |---|---|
-| 项目 CRUD / 文件列表 | `src/main/ipc/handlers/project.ts` |
+| 项目 CRUD | `src/main/ipc/handlers/project.ts` |
+| 文件列表（`project:listFiles`） | `src/main/ipc/handlers/dialog.ts` |
 | 目录监听 | `src/main/files/watcher.ts` / `src/renderer/lib/file-watch.ts` |
 | 忽略规则 | `src/main/files/ignore.ts` |
 | 文件读取 / 预览 | `src/main/files/access.ts` |
@@ -603,6 +610,7 @@ interface FileTab {
 | 工作区页 | `components/workspaces/WorkspacesView.tsx` |
 | 文件面板 | `components/workspaces/WorkspacePanel.tsx` |
 | 终端组件 | `components/terminal/TerminalView.tsx` |
+| Office 查看器 | `src/renderer/viewer/main.ts`、`src/main/viewer/server.ts` |
 | 终端标签 | `components/chat/CenterTabs.tsx` / `CenterPane.tsx` |
 | 终端 store | `stores/terminal.ts` |
 | 文件标签 store | `stores/fileViewer.ts` |

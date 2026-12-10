@@ -24,12 +24,13 @@ export type IpcResult<C extends IpcInvokeChannel> = IpcInvokeMap[C]["result"];
 ### 1.2 preload 桥
 
 ```ts
-const api = { invoke, subscribe, getPathForFile };
+const api = { invoke, subscribe, viewerBaseUrl, getPathForFile };
 contextBridge.exposeInMainWorld("nova", api);
 ```
 
 - `invoke(channel, ...args)` → `ipcRenderer.invoke`；
 - `subscribe(channel, callback)` → `ipcRenderer.on`，返回取消订阅函数；
+- `viewerBaseUrl` → 主进程通过 `additionalArguments` 注入的 Office 查看器回环服务基址（开发模式为空串）；
 - `getPathForFile(file)` → `webUtils.getPathForFile`，用于拖入文件时取真实路径（Electron 32 起 `File.path` 已移除）。
 
 ### 1.3 主进程注册
@@ -55,7 +56,10 @@ export function handle<C extends IpcInvokeChannel>(channel: C, handler: Handler<
 | `agent:permission:request` | `PermissionPromptView` | 工具授权询问（必须即时送达） | 立即 |
 | `agent:permission:resolved` | `PermissionPromptResolved` | 授权请求已失效（已回答 / 超时 / 中断） | 立即 |
 | `agents:detected` | `AgentInfo[]` | Agent 检测结果 | 立即 |
+| `agent:install:progress` | `{ agentId, chunk }` | 安装过程文本（已去除控制序列） | 立即 |
 | `agent:upgrade:progress` | `{ agentId, chunk }` | 升级过程文本（已去除控制序列） | 立即 |
+| `app:unsaved:query` | `{ requestId }` | 关窗 / 退出前询问渲染层是否有未保存改动 | 立即 |
+| `app:unsaved:saveAll` | `{ requestId }` | 请求渲染层保存全部未保存改动 | 立即 |
 | `automation:updated` | `AutomationTask` | 任务状态变更 | 立即 |
 | `terminal:data` | `{ id, data }` | PTY 输出 | 立即 |
 | `terminal:exit` | `{ id, exitCode, signal? }` | PTY 退出 | 立即 |
@@ -88,9 +92,9 @@ const BATCH_WINDOWS = {
 
 ## 3. invoke 通道总表
 
-> 共 139 个 invoke 通道、17 个 push 通道。下表按业务域分组。参数列写对象形状；无参写 `—`。
+> 共 149 个 invoke 通道、21 个 push 通道。下表按业务域分组。参数列写对象形状；无参写 `—`。
 
-### 3.1 Agent（11）
+### 3.1 Agent（12）
 
 | 通道 | 参数 | 返回 |
 |---|---|---|
@@ -98,10 +102,11 @@ const BATCH_WINDOWS = {
 | `agent:openConfigDir` | `{ agentId }` | `boolean` |
 | `agent:settings:get` | `{ agentId }` | `AgentSettingsView` |
 | `agent:settings:save` | `{ draft: AgentSettingsDraft }` | `AgentSettingsView` |
-| `agent:models:list` | `{ agentId, baseUrl, apiKey, authMode?, customHeaders? }` | `AgentModelOption[]` |
+| `agent:models:list` | `{ agentId, baseUrl, apiKey, authMode?, customHeaders? }` | `AgentModelListResult` |
+| `agent:install:run` | `{ agentId }` | `AgentInstallResult` |
 | `agent:upgrade:check` | `{ agentId }` | `AgentUpgradeCheck` |
 | `agent:upgrade:run` | `{ agentId }` | `AgentUpgradeResult` |
-| `agent:send` | `{ sessionId, prompt, images?, employeeId? }` | `SendAgentResult` |
+| `agent:send` | `{ sessionId, prompt, display?, images?, references?, employeeId? }` | `SendAgentResult` |
 | `agent:abort` | `{ sessionId }` | `boolean` |
 | `agent:permission:respond` | `{ sessionId, requestId, decision }` | `PermissionRespondResult` |
 | `agent:permission:list` | — | `PermissionPromptView[]` |
@@ -110,11 +115,11 @@ const BATCH_WINDOWS = {
 
 ```ts
 type SendAgentResult =
-  | { ok: true; exitCode: number; duration: number }
+  | { ok: true; exitCode: number; duration: number; canceled?: boolean }
   | { ok: false; error: string };
 ```
 
-### 3.2 项目 / 工作区（7）
+### 3.2 项目 / 工作区（8）
 
 | 通道 | 参数 | 返回 |
 |---|---|---|
@@ -122,6 +127,7 @@ type SendAgentResult =
 | `project:create` | `{ name, cwd }` | `Project` |
 | `project:delete` | `{ id }` | `boolean` |
 | `project:listFiles` | `{ projectId, subPath? }` | `FileEntry[]` |
+| `project:deleteFile` | `{ projectId, relativePath }` | `boolean`（移入系统回收站） |
 | `workspace:watch` | `{ projectId, dirs: string[] }` | `void` |
 | `project:reveal` | `{ id }` | `boolean` |
 | `project:gitStatus` | `{ projectId }` | `GitStatusSummary` |
@@ -166,7 +172,7 @@ type SendAgentResult =
 | `terminal:resize` | `{ id, cols, rows }` | `boolean` |
 | `terminal:kill` | `{ id }` | `boolean` |
 
-### 3.5 会话（12）
+### 3.5 会话（14）
 
 | 通道 | 参数 | 返回 |
 |---|---|---|
@@ -174,6 +180,8 @@ type SendAgentResult =
 | `session:list` | — | `Session[]` |
 | `session:get` | `{ id, limit?, before?, beforeId? }` | `Session \| null` |
 | `session:rename` | `{ id, title }` | `boolean` |
+| `session:export` | `{ id }` | `string \| null`（导出 Markdown，取消返回 null） |
+| `session:filePath` | `{ id }` | `string \| null`（供 `#` 引用会话） |
 | `session:delete` | `{ id }` | `boolean` |
 | `session:deleteMany` | `{ ids: string[] }` | `{ deleted: string[]; failed: string[] }` |
 | `session:setEmployee` | `{ sessionId, employeeId: string \| null }` | `Session \| null` |
@@ -187,15 +195,19 @@ type SendAgentResult =
 
 `session:deleteMany` 逐个复用单个删除的流程（中断运行 → 等待收尾 → 清理 CLI 数据 → 删索引行）；单个失败不阻断其余会话，调用方按 `deleted` / `failed` 精确更新界面。
 
-### 3.6 对话框 / 设置 / 应用（5）
+### 3.6 对话框 / 设置 / 应用（9）
 
 | 通道 | 参数 | 返回 |
 |---|---|---|
 | `dialog:pickDirectory` | — | `string \| null` |
+| `dialog:pickFiles` | — | `string[] \| null`（引用工作区外文件，多选） |
 | `settings:get` | — | `Partial<AppSettings>` |
 | `settings:set` | `Partial<AppSettings>`（单个参数） | `boolean` |
+| `settings:fonts` | — | `string[]`（系统已安装字体族） |
 | `window:setAppearance` | `{ appearance: "light" \| "dark" }` | `boolean` |
 | `app:info` | — | `AppInfo` |
+| `app:unsaved:answer` | `{ requestId, entries: UnsavedEntry[] }` | `boolean` |
+| `app:unsaved:saveResult` | `{ requestId, ok, error: string \| null }` | `boolean` |
 
 ### 3.7 更新（4）
 
@@ -211,7 +223,7 @@ type SendAgentResult =
 | 通道 | 参数 | 返回 |
 |---|---|---|
 | `automation:list` | — | `AutomationTask[]` |
-| `automation:create` | `{ prompt, projectId, agentId }` | `AutomationTask` |
+| `automation:create` | `{ prompt, projectId, agentId, employeeId? }` | `AutomationTask` |
 | `automation:delete` | `{ id }` | `boolean` |
 | `automation:retry` | `{ id }` | `boolean` |
 | `automation:stop` | `{ id }` | `boolean` |
@@ -407,9 +419,9 @@ type McpWriteResult =
 
 少数场景失败不抛错，返回空值或 `false`：
 
-- `agent:abort`：没有运行中的会话返回 `false`；
+- `agent:abort`：没有运行中的会话返回 `false`；若该会话正处于准备阶段，会登记取消并返回 `true`；
 - `skills:listFiles`：技能目录不存在返回 `null`；
-- `project:reveal`：路径不存在返回 `false`。
+- `project:reveal`：只有项目记录不存在才返回 `false`；路径已不存在时会退到 `showItemInFolder`，仍返回 `true`。
 
 ---
 
@@ -457,6 +469,7 @@ ping: (text: string) => call("demo:ping", { text }),
 | settings | `src/main/ipc/handlers/settings.ts` |
 | dialog | `src/main/ipc/handlers/dialog.ts` |
 | app | `src/main/ipc/handlers/app.ts` |
+| unsaved | `src/main/ipc/handlers/unsaved.ts` |
 | updater | `src/main/ipc/handlers/updater.ts` |
 | automation | `src/main/ipc/handlers/automation.ts` |
 | employee | `src/main/ipc/handlers/employee.ts` |
@@ -476,8 +489,8 @@ ping: (text: string) => call("demo:ping", { text }),
 
 - [ ] `IpcInvokeMap` / `IpcPushMap` 是唯一通道定义，三处消费。
 - [ ] preload 只暴露 `invoke` / `subscribe`。
-- [ ] 139 个 invoke 通道全部注册，无遗漏、无重复。
-- [ ] 17 个 push 通道全部可订阅、可取消。
+- [ ] 149 个 invoke 通道全部注册，无遗漏、无重复。
+- [ ] 21 个 push 通道全部可订阅、可取消。
 - [ ] `agent:event` 与 `workflow:run:agentEvent` 走 16ms 聚合。
 - [ ] 状态事件前调用 `flushEvents()`。
 - [ ] handler 抛错能被渲染层捕获并提示。

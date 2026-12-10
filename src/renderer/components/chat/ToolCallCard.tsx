@@ -172,7 +172,15 @@ export const ToolCallCard = memo(function ToolCallCard({
       </button>
 
       {!collapsed && (
-        <div className="ui-well space-y-2 border-t border-border p-3">
+        /*
+         * 有 diff 时去掉内边距：让增删底色与行号铺满卡片宽度，
+         * 不再在四周留一圈「纸边」。其他输出仍保留常规内边距。
+         */
+        <div
+          className={`ui-well border-t border-border ${
+            changes.length > 0 ? "" : "space-y-2 p-3"
+          }`}
+        >
           {changes.length > 0 ? (
             <ToolDiffView changes={changes} />
           ) : (
@@ -188,7 +196,7 @@ export const ToolCallCard = memo(function ToolCallCard({
 
           {/* 有 diff 且成功时回执没有信息量；失败时错误信息必须保留 */}
           {done && result && (changes.length === 0 || failed) && (
-            <div>
+            <div className={changes.length > 0 ? "border-t border-border p-3" : ""}>
               <div className="mb-1 ui-type-sub font-medium text-text-muted">
                 {failed ? "错误" : "输出"}
               </div>
@@ -206,7 +214,7 @@ export const ToolCallCard = memo(function ToolCallCard({
 
           {/* 截图 / 图片类工具输出：base64 直接内联展示，避免再落文件 */}
           {resultImages && resultImages.length > 0 && (
-            <div>
+            <div className={changes.length > 0 ? "border-t border-border p-3" : ""}>
               <div className="mb-1 ui-type-sub font-medium text-text-muted">
                 图片
               </div>

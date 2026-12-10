@@ -473,24 +473,7 @@ export function useMention({
         detail: CATEGORY_META[key].description,
       }));
 
-      /*
-       * 工作区外文件也给一个首页入口，避免用户必须先进入「文件」分类。
-       * 放在末尾：默认高亮仍是「文件」，`#` + Enter 不会误开系统文件框。
-       */
-      const externalHit =
-        !keyword ||
-        "引用外部文件".includes(keyword) ||
-        "外部文件".includes(keyword) ||
-        "本机".includes(keyword);
-      if (externalHit) {
-        categories.push({
-          key: "action:pick-external-files",
-          category: "file",
-          name: "引用外部文件",
-          detail: "从本机选择，可多选",
-          action: "pick-external-files",
-        });
-      }
+      // 外部文件入口不在类型层：进入「文件」分类后，它排在列表最上方
       return categories;
     }
 
@@ -507,8 +490,9 @@ export function useMention({
           promptText: `@${item.relativePath}`,
         }));
         /*
-         * 工作区外文件只在文件分类根层提供入口：进入子目录后仍然专注于
-         * 当前工作区，避免「下钻」和「跳到本机其它位置」两种导航混在一起。
+         * 工作区外文件只在文件分类根层提供入口，并放在最上方：
+         * 进入子目录后仍然专注于当前工作区，避免「下钻」和「跳到本机其它位置」
+         * 两种导航混在一起。
          */
         if (!parsed.subPath) {
           list.unshift({
@@ -655,7 +639,13 @@ export function useMention({
 
   // ---- items 变化时重置 hover ----
   useEffect(() => {
-    setHoverIdx(0);
+    /*
+     * 动作行（引用外部文件）只是入口，不是可引用条目。
+     * 默认高亮跳过它：`#` → 文件 → Enter 选中第一条真实文件，
+     * 不会误开系统文件框；需要时 ↑ 仍可移回动作行。
+     */
+    const firstSelectable = entries.findIndex((entry) => !entry.action);
+    setHoverIdx(firstSelectable >= 0 ? firstSelectable : 0);
   }, [entries]);
 
   // ---- hover 项滚入视口 ----

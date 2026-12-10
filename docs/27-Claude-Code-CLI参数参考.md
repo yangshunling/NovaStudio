@@ -1,6 +1,6 @@
 # 27 Claude Code CLI 参数参考
 
-> 适用版本：Claude Code **2.1.325**
+> 适用版本：Claude Code **2.1.325**（采集时；本机当前为 2.1.337，源码注释记录为 2.1.316，使用前先对齐 `claude --version`）
 > 采集方式：本机 `claude --help`、各子命令 `--help` 逐条实测（2026-11-14），并探测了帮助里未列出的隐藏参数。
 > Claude Code 迭代较快，参数会增删。排查问题前先跑一次 `claude --help` 对齐，本文与本地输出不一致时以本地为准。
 
@@ -53,7 +53,7 @@ claude [options] [command] [prompt]
 
 | 参数 | 取值 | 说明 |
 |---|---|---|
-| `--model <model>` | 别名（`fable` / `opus` / `sonnet`）或完整模型名 | 本次会话使用的模型，覆盖配置 |
+| `--model <model>` | 别名（`fable` / `opus` / `sonnet` / `haiku`）或完整模型名 | 本次会话使用的模型，覆盖配置 |
 | `--fallback-model <model>` | 单个或逗号分隔的多个模型 | 主模型过载 / 不可用时按顺序自动降级。每个用户回合开始时重试主模型 |
 | `--effort <level>` | `low` `medium` `high` `xhigh` `max` | 本次会话的推理强度。档位越高越慢越贵 |
 | `--autocompact <auto\|tokens>` | `auto` 或 `100k`–`1M` | 自动压缩窗口大小 |
@@ -391,7 +391,7 @@ claude --mcp-config ./.mcp.ci.json --strict-mcp-config \
 | 多轮上下文 | `--resume <session_id>` |
 | 会话级权限快照 | `--permission-mode <mode>` |
 | 工具授权询问 | `--permission-prompt-tool stdio`（隐藏参数） |
-| 受限工具集 | `--tools` / `--allowedTools` / `--disallowedTools` |
+| 受限工具集 | CLI 支持 `--tools` / `--allowedTools` / `--disallowedTools`；Nova 适配层目前只用 `--tools ""`（一次性生成时禁用工具） |
 | 员工级 MCP | `--mcp-config` + `--strict-mcp-config` |
 
 ---

@@ -58,6 +58,10 @@ export interface AgentProvider {
 
   complete?(opts: CompleteOptions): Promise<string>;
 
+  install?(onProgress?: (chunk: string) => void): Promise<AgentInstallResult>;
+
+  sessionFilePath?(ref: string, ctx: SessionContext): string | null;
+
   normalizeSessionRef(rawId: string, ctx: SessionContext): string;
 
   historyVersion(ref: string, ctx: SessionContext): Promise<string | null>;
@@ -79,6 +83,8 @@ export interface AgentProvider {
 | `prepareRun` | 工作流节点的员工运行时准备（同步常驻目录，不做 attempt 级临时投影） |
 | `prepareChatRun` | 聊天会话的运行时 home（多员工共享同一份会话数据） |
 | `complete` | 一次性文本生成（提交信息、标题、周报等） |
+| `install` | 一键安装 Agent；缺省时设置页只展示手动安装命令 |
+| `sessionFilePath` | CLI 侧会话文件的绝对路径（`#` 引用会话）；缺省时不提供该引用 |
 
 ### 2.2 `AgentManifest` / 能力声明
 
@@ -110,7 +116,7 @@ export interface AgentManifest {
 
 - `resume=false`：后续运行不按已存引用恢复，每次都是新会话（本轮仍可能记录 `agentSessionId`，但不会用于 `--resume`）。
 - `sessionCleanup=false`：删除会话时不调用 `deleteSession`。
-- `skills=false` / `mcp=false`：工作流运行前给出告警并忽略相应绑定（聊天侧的资产投影当前不检查这两个位）。
+- `skills=false` / `mcp=false`：工作流运行前只推送告警，不剥离员工绑定；带能力的 provider 仍会收到完整员工配置并在投影时自行忽略（当前 Claude 两项均为 true，该分支不会触发）。
 
 Claude 的 manifest：
 
@@ -134,6 +140,7 @@ export interface RunOptions {
   cwd: string;
   mode?: "chat" | "workflow";
   sessionRef: string | null;
+  model?: string;                    // 本轮模型覆盖（完整 ID）
   opts?: SessionOptions;             // 宿主内部注入，如 { systemPrompt }
   timeoutMs?: number;
   env?: Record<string, string>;      // 追加环境变量
@@ -206,7 +213,7 @@ export interface AgentInvocationInfo {
 
 ### 2.7 聊天运行时与一次性生成
 
-聊天与工作流的环境形态不同：聊天需要一份可跨员工复用的 home（`projects` 始终指向同一目录，`--resume` 才能贯穿所有员工），工作流节点则复用员工级共享运行时。宿主只分配路径，provider 决定目录布局。
+聊天与工作流的环境形态不同：聊天按员工各用一份 home（`runtime/<sessionId>/claude-home` 或 `runtime/<sessionId>/employees/<employeeId>/claude-home`），但共享同一个 `projects/` 目录，`--resume` 才能贯穿所有员工；工作流节点则复用员工级常驻运行时。宿主只分配路径，provider 决定目录布局。
 
 ```ts
 export interface ChatRuntimePaths {
@@ -539,14 +546,15 @@ const handleLine = (raw) => {
 export type AgentEvent =
   | { type: "thinking"; content: string }
   | { type: "text"; content: string }
-  | ({ type: "image" } & InputImage)   // 只出现在用户消息；data 为无前缀 base64
+  | ({ type: "reference" } & DisplayReference) // 用户消息里的引用标签
+  | ({ type: "image" } & ImagePayload)   // 只出现在用户消息；data? 为无前缀 base64，ref? 为落盘附件
   | { type: "thinking_delta"; delta: string }
   | { type: "text_delta"; delta: string }
   | { type: "tool_call"; callId?: string; name: string; input: unknown;
       kind: ToolKind; target: string; lineStarts?: number[] }
   | { type: "tool_result"; callId?: string; name: string; output: string;
       isError?: boolean; images?: ToolResultImage[] }
-  | { type: "error"; message: string }
+  | { type: "error"; message: string; fatal?: boolean }
   | { type: "warning"; message: string }
   | { type: "usage"; inputTokens: number; outputTokens: number;
       cacheCreationInputTokens: number; cacheReadInputTokens: number;
@@ -618,7 +626,7 @@ export interface AgentService {
 }
 ```
 
-`RunOutcome` 除 `ok` / `exitCode` / `duration` / `aborted` / `error` 外，还带 `userMessageId`、`assistantMessageId`、`assistantText`（本轮权威正文，供工作流归属产物）与 `resumeFailed`。
+`RunOutcome` 除 `ok` / `exitCode` / `duration` / `aborted` / `canceled` / `error` 外，还带 `userMessageId`、`assistantMessageId`、`assistantText`（本轮权威正文，供工作流归属产物）与 `resumeFailed`。
 
 ### 7.2 内部状态
 
@@ -687,7 +695,7 @@ params.onUserMessage?.(userMsg.id);
 
 即使运行失败，用户也能看到原始指令。工作流用 `onUserMessage` 立即记录本轮起点。
 
-用户消息内容先放图片（`image` 事件），再放非空正文；`contextPrompt`（带「@回答者」前缀）只送入 CLI 上下文，不落库、不显示。
+用户消息内容依次放引用（`reference` 事件）、图片（`image` 事件），最后放非空正文；`contextPrompt`（带「@回答者」前缀）只送入 CLI 上下文，不落库、不显示。
 
 ### 7.5 assistant 消息落库
 
@@ -742,7 +750,7 @@ getSessionWithHistory(sessionId) {
 ```
 
 - 优先 DB（含工具调用细节）；
-- DB 无数据时回退 provider 从 CLI 侧回放（仅文本 + 工具回执）；
+- DB 无数据时回退 provider 从 CLI 侧回放（文本、`tool_call` 与工具回执都会重建）；
 - 旧消息的 `tool_call` 缺 `lineStarts` 时，按 `callId` 从 provider 回放结果补全（只补缺失，不覆盖已有值）。
 
 **分页**：`getSessionPage()` 用 `db.readSessionMessagesPage()` 只解析最近 N 条（1–500），返回 `hasMoreMessages`；`beforeTimestamp` / `beforeMessageId` 作为游标继续向前取。本地已有消息但当前页为空时不再回放 CLI 历史。

@@ -133,16 +133,13 @@ export function Sidebar() {
 
   return (
     <aside className="ui-sidebar relative flex h-full w-[var(--c-layout-sidebar)] flex-col border-r-0">
-      {/* 头部：产品名 + 标语，不放图标。 */}
+      {/* 头部：只保留品牌标语，不放图标。 */}
       <div
         style={{ zIndex: 30 }}
         className="relative flex h-[var(--c-layout-header)] shrink-0 items-center overflow-hidden border-b border-border px-4"
       >
-        <div className="min-w-0">
-          <div className="ui-type-heading leading-none text-text">Nova</div>
-          <div className="mt-1 ui-type-sub leading-none text-text-muted">
-            Work is <span className="text-accent">Agentic</span>
-          </div>
+        <div className="min-w-0 truncate ui-type-display leading-none text-text-muted">
+          Work is <span className="text-accent">Agentic</span>
         </div>
       </div>
 

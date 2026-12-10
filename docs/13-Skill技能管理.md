@@ -389,7 +389,7 @@ return {
   - 文件树；
   - 文件内容预览 / 编辑 / 保存；
   - 打开目录。
-- 导入：选择目录 / 文件；
+- 导入：界面只提供「导入技能 SKILL」目录导入（选中父目录可批量导入其下的技能）；单文件导入保留在 `skills:import` IPC 层，未在界面暴露；
 - 删除：二次确认。
 
 `components/asset/EditorUi.tsx` / `AssetUi.tsx` 提供通用编辑布局。

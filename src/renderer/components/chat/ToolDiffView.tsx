@@ -40,14 +40,14 @@ export function ToolDiffView({ changes }: { changes: FileChange[] }) {
   const showPath = new Set(changes.map((change) => change.path)).size > 1;
 
   return (
-    <div className="w-full space-y-1">
+    <div className="w-full">
       {changes.map((change, index) => (
         <div
           key={`${change.path}-${index}`}
-          className="overflow-hidden border border-border bg-surface"
+          className={index > 0 ? "border-t border-border" : ""}
         >
           {showPath && (
-            <div className="min-w-0 truncate border-b border-border px-2 py-1 font-mono text-micro text-text-muted">
+            <div className="min-w-0 truncate border-b border-border px-3 py-1.5 font-mono text-micro text-text-muted">
               {change.path || "变更"}
             </div>
           )}
@@ -102,7 +102,7 @@ function DiffRow({
   const lineNo = line.type === "del" ? line.oldLine : line.newLine;
 
   return (
-    <div className={`flex ${ROW_CLASS[line.type]}`}>
+    <div className={`flex pl-3 ${ROW_CLASS[line.type]}`}>
       {numbered && (
         <span
           className="shrink-0 select-none pr-2 text-right tabular-nums text-text-muted/70"
