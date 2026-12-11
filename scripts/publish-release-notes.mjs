@@ -111,7 +111,8 @@ const notes = resolveNotesFile();
 const body = typeof notes === "string" ? readFileSync(notes, "utf8").trim() : notes.inline;
 if (!body) fail(`发布说明为空：${typeof notes === "string" ? notes : "CHANGELOG.md"}`);
 
-const name = `${pkg.build?.productName || pkg.name} ${version}`;
+// Release 标题只展示版本号，不带产品名（electron-builder 建 Release 时默认带产品名）。
+const name = version;
 const { owner, repo } = resolveRepo();
 
 if (dryRun) {
