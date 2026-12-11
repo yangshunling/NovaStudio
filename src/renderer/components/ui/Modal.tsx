@@ -21,6 +21,7 @@ import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { isTopOverlay, popOverlay, pushOverlay } from "./overlayStack";
 import { useFocusTrap } from "./useFocusTrap";
+import { usePresence } from "../../hooks/usePresence";
 
 /** ModalHeader 把标题 id 登记给最近的 Modal，供 aria-labelledby 使用 */
 const ModalTitleContext = createContext<((id: string) => void) | null>(null);
@@ -59,6 +60,10 @@ export function Modal({
   const layerRef = useRef({});
   const [titleId, setTitleId] = useState<string | null>(null);
   const handleRequestClose = requestClose ?? onClose;
+  // open=false 后保留 140ms 播退场，避免弹窗「啪」地消失
+  const keptMounted = usePresence(open, 140);
+  const mounted = open || keptMounted;
+  const closing = !open && keptMounted;
 
   // 入栈 / 出栈，保证 Esc 只关最顶层
   useEffect(() => {
@@ -101,14 +106,21 @@ export function Modal({
     };
   }, [open]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center"
+      className={`fixed inset-0 z-50 flex items-center justify-center ${
+        closing ? "pointer-events-none" : ""
+      }`}
       onClick={handleRequestClose}
+      aria-hidden={closing || undefined}
     >
-      <div className="ui-overlay-in absolute inset-0 bg-bg/60 backdrop-blur-sm" />
+      <div
+        className={`${
+          closing ? "ui-overlay-out" : "ui-overlay-in"
+        } absolute inset-0 bg-bg/60 backdrop-blur-sm`}
+      />
       <div
         ref={panelRef}
         role="dialog"
@@ -116,7 +128,9 @@ export function Modal({
         aria-label={ariaLabel}
         aria-labelledby={ariaLabel ? undefined : titleId ?? undefined}
         tabIndex={-1}
-        className={`ui-modal-in ui-panel-material ui-ring relative flex max-h-[calc(100vh-48px)] flex-col overflow-y-auto rounded-2xl outline-none ${widthClass} ${className}`}
+        className={`${
+          closing ? "ui-modal-out" : "ui-modal-in"
+        } ui-panel-material ui-ring relative flex max-h-[calc(100vh-48px)] flex-col overflow-y-auto rounded-2xl outline-none ${widthClass} ${className}`}
         style={size}
         onClick={(e) => e.stopPropagation()}
       >

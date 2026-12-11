@@ -142,9 +142,8 @@
   --c-ring-border: #dcd5c8;
   --c-ring-shadow: none;
 
-  /* === 侧栏：比画布略亮，靠右侧发丝线分隔 === */
+  /* === 侧栏：比画布略亮 === */
   --c-sidebar-bg: #efebe3;
-  --c-sidebar-shadow: inset -1px 0 0 #dcd5c8;
   --c-sidebar-texture: none;
 
   /* === 列表侧栏 === */

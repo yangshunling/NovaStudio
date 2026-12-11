@@ -164,7 +164,7 @@ export function TodoRow({
               />
             )}
             <span
-              className={`min-w-0 break-words ui-type-item leading-6 ${
+              className={`min-w-0 break-words ui-type-item ${
                 todo.done
                   ? "text-text-muted line-through decoration-text-muted/50"
                   : "font-medium text-text"
@@ -190,7 +190,7 @@ export function TodoRow({
         </div>
 
         {todo.note && (
-          <p className="mt-1 line-clamp-1 ui-type-note leading-relaxed text-text-muted">
+          <p className="mt-1 line-clamp-1 ui-type-note text-text-muted">
             {todo.note}
           </p>
         )}

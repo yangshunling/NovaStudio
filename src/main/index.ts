@@ -39,6 +39,7 @@ import { onActivityChanged } from "./lifecycle/activity";
 import { installWindowCloseGuard } from "./lifecycle/unsaved";
 import { installQuitHandler } from "./lifecycle/quit";
 import { errorMessage } from "../shared/error";
+import { push } from "./ipc/push";
 import {
   DEFAULT_WINDOW_BACKGROUND,
   LIGHT_WINDOW_BACKGROUND,
@@ -72,6 +73,9 @@ protocol.registerSchemesAsPrivileged([
     privileges: { ...PRIVILEGED_SCHEME_PRIVILEGES },
   },
 ]);
+
+/** Windows 使用自绘标题栏；macOS 保留 hiddenInset 的原生交通灯 */
+const IS_WINDOWS = process.platform === "win32";
 
 let mainWindow: BrowserWindow | null = null;
 /** 知识库外部变更的后台索引同步（搜索路径不再扫盘） */
@@ -161,7 +165,14 @@ function createWindow(): BrowserWindow {
     backgroundColor: initialWindowBackground(),
     icon: iconPath,
     autoHideMenuBar: true,
-    titleBarStyle: "hiddenInset",
+    /*
+     * 窗口外壳：
+     * - Windows：hidden 去掉系统标题栏，由渲染层的 WindowTitleBar 自绘
+     *   品牌、工作区、会话标题与窗口按钮；窗口阴影 / 圆角 / 缩放边框
+     *   仍由系统提供。
+     * - macOS：hiddenInset 保留左上角原生交通灯。
+     */
+    titleBarStyle: IS_WINDOWS ? "hidden" : "hiddenInset",
     webPreferences: {
       preload: preloadPath,
       // 安全：渲染进程不开启 Node.js 集成
@@ -180,6 +191,13 @@ function createWindow(): BrowserWindow {
   });
 
   mainWindow = win;
+
+  /*
+   * 最大化状态变化：双击拖拽区、Win+↑、贴边分屏都会触发。
+   * 渲染层自绘的最大化按钮图标靠这条推送保持同步。
+   */
+  win.on("maximize", () => push("window:maximized", { maximized: true }));
+  win.on("unmaximize", () => push("window:maximized", { maximized: false }));
 
   /*
    * 未保存改动的关窗确认：渲染层只登记「哪里没保存」，主进程负责询问与决定。

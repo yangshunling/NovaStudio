@@ -38,6 +38,8 @@ interface NovaBridge {
   getPathForFile: (file: File) => string;
   /** Office 查看器的回环静态服务基址；开发模式为空串 */
   viewerBaseUrl: string;
+  /** 当前运行平台（win32 / darwin / linux） */
+  platform: string;
 }
 
 const bridge = (window as unknown as { nova: NovaBridge }).nova;
@@ -46,6 +48,9 @@ const bridge = (window as unknown as { nova: NovaBridge }).nova;
 export function getViewerBaseUrl(): string {
   return bridge.viewerBaseUrl;
 }
+
+/** 当前运行平台：Windows 需要渲染自绘标题栏 */
+export const platform = bridge.platform;
 
 /** 唯一的类型收敛点：调用方拿到的类型由通道契约决定 */
 function call<C extends IpcInvokeChannel>(
@@ -230,6 +235,15 @@ export const ipc = {
   listSystemFonts: () => call("settings:fonts"),
   setWindowAppearance: (appearance: "light" | "dark") =>
     call("window:setAppearance", { appearance }),
+
+  // === 窗口控制（Windows 自绘标题栏） ===
+  minimizeWindow: () => call("window:minimize"),
+  toggleMaximizeWindow: () => call("window:toggleMaximize"),
+  closeWindow: () => call("window:close"),
+  getWindowState: () => call("window:state"),
+  /** 最大化状态推送：双击拖拽区 / Win+↑ / 贴边分屏都会触发 */
+  onWindowMaximized: (callback: (payload: { maximized: boolean }) => void) =>
+    on("window:maximized", callback),
 
   // === 应用信息 / 更新 ===
   getAppInfo: () => call("app:info"),

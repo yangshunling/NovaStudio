@@ -8,6 +8,8 @@
  * 约定：
  * - 同时最多保留 MAX_TOASTS 条，新提醒插在最上面
  * - duration <= 0 表示不自动消失（需要用户手动关闭）
+ * - 悬停 / 聚焦时暂停倒计时（pause），离开后按剩余时间续跑（resume）：
+ *   正在读的提醒不应该在鼠标底下消失。剩余时间同时驱动进度条。
  */
 
 import { create } from "zustand";
@@ -24,30 +26,79 @@ export interface ToastItem {
   id: string;
   message: string;
   tone: ToastTone;
+  /** 自动消失时长（毫秒）；0 表示常驻。进度条按它计算总宽 */
+  duration: number;
+  /** 倒计时暂停中（鼠标悬停 / 键盘聚焦） */
+  paused?: boolean;
+  /** 正在播退场：保留 140ms 再移除，保证「离开」也有动画 */
+  closing?: boolean;
 }
 
 interface ToastState {
   toasts: ToastItem[];
   show: (message: string, options?: ToastOptions) => string;
   dismiss: (id: string) => void;
+  /** 暂停某条提醒的倒计时（悬停 / 聚焦进入） */
+  pause: (id: string) => void;
+  /** 按剩余时间续跑（悬停 / 聚焦离开） */
+  resume: (id: string) => void;
 }
 
 const MAX_TOASTS = 4;
 const DEFAULT_DURATION = 2400;
 
-/** 每个 toast 的自动关闭定时器，手动关闭时要一并清理 */
+/** 自动关闭 / 退场移除的定时器，手动关闭时要一并清理 */
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
+/** 自动关闭的截止时刻；暂停时据此算出剩余时间 */
+const deadlines = new Map<string, number>();
+/** 暂停时剩下的毫秒数 */
+const remaining = new Map<string, number>();
+/** 处于暂停态的 id（与 item.paused 同步，便于定时器逻辑判断） */
+const paused = new Set<string>();
+
+function stopTimer(id: string) {
+  const timer = timers.get(id);
+  if (timer !== undefined) {
+    clearTimeout(timer);
+    timers.delete(id);
+  }
+  deadlines.delete(id);
+}
+
+/** 只登记自动关闭；退场移除的定时器由 dismiss 自己管理 */
+function armAutoDismiss(id: string, ms: number, fire: () => void) {
+  deadlines.set(id, Date.now() + ms);
+  remaining.set(id, ms);
+  timers.set(
+    id,
+    setTimeout(() => {
+      timers.delete(id);
+      deadlines.delete(id);
+      remaining.delete(id);
+      paused.delete(id);
+      fire();
+    }, ms),
+  );
+}
+
+/** 丢弃一条提醒时，把它的所有计时状态一起清掉 */
+function forget(id: string) {
+  stopTimer(id);
+  remaining.delete(id);
+  paused.delete(id);
+}
 
 export const useToastStore = create<ToastState>((set, get) => ({
   toasts: [],
 
   show: (message, options) => {
     const id = crypto.randomUUID();
-    const duration = options?.duration ?? DEFAULT_DURATION;
+    const duration = Math.max(0, options?.duration ?? DEFAULT_DURATION);
     const item: ToastItem = {
       id,
       message,
       tone: options?.tone ?? "info",
+      duration,
     };
 
     set((state) => ({
@@ -55,22 +106,76 @@ export const useToastStore = create<ToastState>((set, get) => ({
       toasts: [item, ...state.toasts].slice(0, MAX_TOASTS),
     }));
 
+    // 被挤出列表的提醒不再需要计时，否则会在列表外继续倒数
+    const alive = new Set(get().toasts.map((toast) => toast.id));
+    for (const existing of [...timers.keys()]) {
+      if (!alive.has(existing)) forget(existing);
+    }
+
     if (duration > 0) {
-      timers.set(
-        id,
-        setTimeout(() => get().dismiss(id), duration),
-      );
+      armAutoDismiss(id, duration, () => get().dismiss(id));
     }
     return id;
   },
 
   dismiss: (id) => {
-    const timer = timers.get(id);
-    if (timer) clearTimeout(timer);
-    timers.delete(id);
+    const existing = get().toasts.find((item) => item.id === id);
+    if (!existing || existing.closing) return;
+
+    stopTimer(id);
+    remaining.delete(id);
+    paused.delete(id);
+
+    // 先标记退场，140ms 后再真正移除；时长与 .ui-toast-out 一致
     set((state) => ({
-      toasts: state.toasts.filter((item) => item.id !== id),
+      toasts: state.toasts.map((item) =>
+        item.id === id ? { ...item, closing: true } : item,
+      ),
     }));
+
+    const removal = setTimeout(() => {
+      timers.delete(id);
+      set((state) => ({
+        toasts: state.toasts.filter((item) => item.id !== id),
+      }));
+    }, 140);
+    timers.set(id, removal);
+  },
+
+  pause: (id) => {
+    // 只处理「还在自动倒计时」的提醒：常驻条与正在退场的条没有可暂停的计时
+    if (!deadlines.has(id) || paused.has(id)) return;
+    const deadline = deadlines.get(id);
+    if (deadline === undefined) return;
+
+    const left = Math.max(0, deadline - Date.now());
+    stopTimer(id);
+    remaining.set(id, left);
+    paused.add(id);
+
+    set((state) => ({
+      toasts: state.toasts.map((item) =>
+        item.id === id ? { ...item, paused: true } : item,
+      ),
+    }));
+  },
+
+  resume: (id) => {
+    if (!paused.delete(id)) return;
+    const left = remaining.get(id) ?? 0;
+
+    set((state) => ({
+      toasts: state.toasts.map((item) =>
+        item.id === id ? { ...item, paused: false } : item,
+      ),
+    }));
+
+    // 暂停期间已经到期（例如在后台停留很久）：立刻收起，不再续命
+    if (left <= 0) {
+      get().dismiss(id);
+      return;
+    }
+    armAutoDismiss(id, left, () => get().dismiss(id));
   },
 }));
 

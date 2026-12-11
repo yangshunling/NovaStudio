@@ -148,7 +148,7 @@ export function AssetBindTab<TAsset, TBinding extends { enabled: boolean }>({
 
   return (
     <div className="space-y-3">
-      <p className="ui-type-body leading-relaxed text-text-muted">{intro}</p>
+      <p className="ui-type-body text-text-muted">{intro}</p>
 
       {error && (
         <div className="rounded-lg border border-error/40 bg-error-bg p-3 ui-type-note text-error">

@@ -21,6 +21,19 @@
 /* === Tailwind === */
 @import "tailwindcss";
 
+/* === 品牌标语字体 ===
+ *
+ * Fraunces 的可变字体子集，只包含 "Work is Agentic" 用到的字母（9KB）。
+ * 只在 .ui-type-wordmark 上使用，不参与设置页的界面字体切换。
+ */
+@font-face {
+  font-family: "Nova Wordmark";
+  src: url("../assets/fonts/fraunces-brand.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* === 派生量表 ===
  *
  * 字号量表全部由基准字号派生，因此用户调整基准字号时整套 UI 等比缩放。
@@ -35,7 +48,7 @@
  */
 :root,
 .ui-chat-scale {
-  /* 派生字号（基准 13px 时依次为 10 / 11 / 12 / 13 / 14 / 15 / 16 / 18 / 20） */
+  /* 派生字号（基准 12px 时依次为 9 / 10 / 11 / 12 / 13 / 14 / 15 / 17 / 19） */
   --c-font-size-micro: calc(var(--c-font-size) - 3px);
   --c-font-size-caption: calc(var(--c-font-size) - 2px);
   --c-font-size-meta: calc(var(--c-font-size) - 1px);
@@ -384,7 +397,16 @@ body {
   transition:
     background-color var(--c-motion-fast) var(--c-ease-standard),
     color var(--c-motion-fast) var(--c-ease-standard),
-    border-color var(--c-motion-fast) var(--c-ease-standard);
+    border-color var(--c-motion-fast) var(--c-ease-standard),
+    box-shadow var(--c-motion-fast) var(--c-ease-standard);
+}
+
+/* 只做表面过渡、不带手型：用于外层容器本身不可点的整行结构 */
+.ui-surface-transition {
+  transition:
+    background-color var(--c-motion-fast) var(--c-ease-standard),
+    color var(--c-motion-fast) var(--c-ease-standard),
+    box-shadow var(--c-motion-fast) var(--c-ease-standard);
 }
 
 /* 按钮基座：尺寸 / 排布 / 圆角。颜色由 ui-btn-* 变体决定 */
@@ -581,6 +603,12 @@ body {
   contain-intrinsic-size: auto 44px;
 }
 
+/* 文件树行高是 --c-size-control-sm（28px）；
+ * 沿用默认 44px 占位会让滚动条比实际内容长一截 */
+.ui-tree-row.ui-cv-row {
+  contain-intrinsic-size: auto var(--c-size-control-sm);
+}
+
 /* 助手正文气泡 */
 .ui-bubble {
   border-radius: var(--c-radius-bubble);
@@ -616,10 +644,10 @@ body {
 /* ============================================================================
  * 排版角色
  *
- * 组件只选角色，不直接拼「字号 + 字族」。角色是排版的单一入口：
- * 换字号 / 换字族只改这里，不必逐页改类名。
- * 行高与字重仍由工具类决定（prose 固定 1.65，label 固定 500），
- * 这样迁移角色时不会意外改变既有排版节奏。
+ * 组件只选角色，不直接拼「字号 + 行高 + 字族」。角色是排版的单一入口：
+ * 换字号 / 行高 / 字族只改这里，不必逐页改类名。
+ * 行高随角色携带（见下方 @layer components 的行高分配，label 仍固定 500），
+ * 徽标 / 紧凑条等确实需要固定行高的场景，再用 leading-* 工具类显式覆盖。
  *
  * 字族约定：所有界面文字使用系统默认 sans（继承即可），
  * 正文档位（body/item/note/label/sub/micro）只声明字号；
@@ -639,7 +667,7 @@ body {
 .ui-type-prose {
   font-family: var(--c-font-sans);
   font-size: var(--c-font-size-body-lg);
-  line-height: 1.65;
+  line-height: var(--c-leading-prose);
 }
 .ui-type-body {
   font-size: var(--c-font-size-body);
@@ -685,6 +713,13 @@ body {
   font-size: var(--c-font-size-display);
   font-weight: 600;
 }
+/* 侧栏品牌标语：品牌专用子集字体，固定不随界面字体切换 */
+.ui-type-wordmark {
+  font-family: var(--c-font-wordmark);
+  font-size: var(--c-font-size-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
 /* 页面大字：与品牌同字号，但走系统默认字体 */
 .ui-type-hero {
   font-family: var(--c-font-sans);
@@ -703,6 +738,102 @@ body {
   font-weight: 400;
   line-height: 1.1;
   letter-spacing: -0.02em;
+}
+
+/* 行高随角色携带。放在 components 层而不是与本文件其它规则同为未分层：
+ * utilities 层的 leading-* 仍可覆盖，供徽标 / 紧凑条保留固定行高。 */
+@layer components {
+  .ui-type-body,
+  .ui-type-item {
+    line-height: var(--c-leading-body);
+  }
+  .ui-type-note,
+  .ui-type-label,
+  .ui-type-sub {
+    line-height: var(--c-leading-caption);
+  }
+  .ui-type-code,
+  .ui-type-code-sm {
+    line-height: var(--c-leading-body);
+  }
+  .ui-type-micro {
+    line-height: var(--c-leading-micro);
+  }
+  .ui-type-title,
+  .ui-type-heading,
+  .ui-type-display,
+  .ui-type-hero,
+  .ui-type-wordmark,
+  .ui-type-brand {
+    line-height: var(--c-leading-title);
+  }
+}
+
+/* ============================================================================
+ * Windows 自绘标题栏（品牌条）
+ *
+ * 只承担品牌与窗口控制：左侧项目图标 + 紧贴其后的标语，右侧窗口按钮。
+ * 材质与页面卡片同源：微抬高的表面 + 顶部 1px 高光 + 底边发丝线；
+ * 整条是拖拽区，按钮等可交互元素显式恢复 no-drag。
+ * 窗口按钮由应用自己绘制，因此不需要给系统覆盖层预留安全区。
+ * ============================================================================ */
+.ui-titlebar {
+  -webkit-app-region: drag;
+  user-select: none;
+  /* 深度来自表面阶：比页面底色高一阶的表面 + 底边发丝线，不用渐变和内高光 */
+  background: var(--c-surface);
+}
+
+.ui-titlebar :where(button, a, input, select, textarea, [role="button"]) {
+  -webkit-app-region: no-drag;
+}
+
+/* 品牌标语：紧贴项目图标，wordmark 衬线只在这里出现一次，不加装饰线。
+ * 行高给到 1.2 并保持 overflow 可见：衬线的上下墨迹不能被行盒裁掉。 */
+.ui-titlebar-slogan-text {
+  font-family: var(--c-font-wordmark);
+  font-size: var(--c-font-size-body-lg);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  color: var(--c-text-secondary);
+}
+
+/* 窗口按钮：悬浮胶囊，不占满整条高度，避免像系统默认的整高色块 */
+.ui-titlebar-controls {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  gap: 2px;
+  padding-right: 8px;
+}
+
+.ui-window-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 28px;
+  border-radius: var(--c-radius-lg);
+  color: var(--c-text-secondary);
+  transition:
+    background-color var(--c-motion-fast) var(--c-ease-standard),
+    color var(--c-motion-fast) var(--c-ease-standard);
+}
+
+.ui-window-btn:hover {
+  background: var(--c-surface-hover);
+  color: var(--c-text);
+}
+
+.ui-window-btn:active {
+  background: var(--c-surface-active);
+}
+
+.ui-window-btn--close:hover,
+.ui-window-btn--close:active {
+  background: var(--c-window-close);
+  color: var(--c-window-close-foreground);
 }
 
 /* ============================================================================
@@ -778,7 +909,6 @@ body {
 .ui-sidebar {
   color: var(--c-text);
   background: var(--c-sidebar-bg);
-  box-shadow: var(--c-sidebar-shadow);
 }
 
 /* 侧栏纹理（如纺织质感对角线）。纯色皮肤把 --c-sidebar-texture 设为 none 即可 */
@@ -872,53 +1002,156 @@ select.ui-ring {
   background: var(--c-sidebar-glow, none);
 }
 
-/* 导航项：图标与标签同一列，选中项只是一层淡淡的底色与发丝线 */
-.ui-nav-item > svg:first-child {
+/* 导航项：颜色变化快、展开收起慢；集中在这里，组件不再各写一份。
+ * 选中态由「材质底色 + 左侧竖脉 + 强调色图标」三件事组成，
+ * 刻意不描边框，避免在窄侧栏里形成一圈抢眼的方框。 */
+.ui-nav-item {
+  transition:
+    background-color var(--c-motion-fast) var(--c-ease-standard),
+    color var(--c-motion-fast) var(--c-ease-standard),
+    box-shadow var(--c-motion-fast) var(--c-ease-standard),
+    padding var(--c-motion-base) var(--c-ease-standard),
+    gap var(--c-motion-base) var(--c-ease-standard);
+}
+
+/* 导航图标：保持与之前一致 —— 图标本身不随选中改变形状，
+ * 只是颜色从弱化文字过渡到强调色，不再额外加底座。 */
+.ui-nav-item > svg {
   width: 16px;
   height: 16px;
   flex: none;
   color: var(--c-text-muted);
   transition: color var(--c-motion-fast) var(--c-ease-standard);
 }
-.ui-nav-item:hover > svg:first-child {
+.ui-nav-item:hover > svg {
   color: var(--c-text-secondary);
 }
 .ui-nav-item-active {
-  background: var(--c-selection-bg);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 42%, transparent);
+  background: linear-gradient(
+    180deg,
+    var(--c-sel-top),
+    var(--c-sel-bottom)
+  );
+  box-shadow: inset 0 1px 0 var(--c-bevel-highlight, transparent);
   color: var(--c-text);
 }
-.ui-nav-item-active > svg:first-child {
+.ui-nav-item-active > svg {
   color: var(--c-accent);
 }
 
-/* 分组标题：文本 + 一个分区色小点，承担导航里的色相记忆 */
+/* 选中竖脉：导航里唯一的强调色标记。
+ * 与列表行的左侧竖条同一语言，但导航项更窄、更安静：
+ * 2px 宽、16px 高，只过渡透明度与纵向缩放，不画外发光。 */
+.ui-nav-rail {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 2px;
+  height: 16px;
+  margin-top: -8px;
+  border-radius: var(--c-radius-full);
+  background: var(--c-accent);
+  opacity: 0;
+  transform: scaleY(0.35);
+  pointer-events: none;
+  transition:
+    opacity var(--c-motion-fast) var(--c-ease-standard),
+    transform var(--c-motion-base) var(--c-ease-standard);
+}
+.ui-nav-item-active .ui-nav-rail {
+  opacity: 1;
+  transform: scaleY(1);
+}
+
+/* 分组标题：文本 + 一个分区色小点，承担导航里的色相记忆；
+ * 右侧发丝线把标题的节奏延伸到内容边缘，分组之间不必再靠大间距硬分。 */
 .ui-nav-group-label {
   display: flex;
   align-items: center;
   gap: 8px;
+  /* 分组名比正文再松一点字距，和紧凑的导航文字拉开呼吸 */
+  letter-spacing: 0.02em;
+}
+.ui-nav-group-rule {
+  flex: 1;
+  min-width: 12px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    var(--c-border),
+    color-mix(in srgb, var(--c-border) 20%, transparent)
+  );
 }
 
-/* 会话行选中态：与侧栏同一层淡底色，落在列表托盘上同样清楚。
- * 左侧竖条是唯一的强调色标记，不加发光。 */
-.ui-row-active {
-  background: var(--c-selection-bg);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 40%, transparent);
+/* 数量胶囊：侧栏导航与会话分组共用。只回答「有多少 / 是否待审」，
+ * 不参与分组色相；高度固定，数字变化时行内不跳动。 */
+.ui-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--c-radius-full);
+  background: color-mix(in srgb, var(--c-text) 6%, transparent);
+  color: var(--c-text-muted);
+  font-size: var(--c-font-size-caption);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
+.ui-count-badge[data-tone="accent"] {
+  background: color-mix(in srgb, var(--c-accent) 16%, transparent);
+  color: var(--c-accent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--c-accent) 22%, transparent);
+}
+
+/* 侧栏收起 / 展开时导航项会改 padding 与 gap；尊重系统的减少动态效果设置 */
+@media (prefers-reduced-motion: reduce) {
+  .ui-nav-item,
+  .ui-nav-rail {
+    transition: none;
+  }
+}
+
+/* 选中态：会话行与资产列表行共用同一套视觉 ——
+ * 皮肤校准的选中叠层 + 顶部内高光，不再描一圈边框。
+ *
+ * 列表行本身已有左侧竖条作为强调色标记，再叠 1px 内描边会让选中行
+ * 看起来像一个输入框；去掉描边后，选中只靠「底色 + 竖条」表达，
+ * 与侧栏导航保持一致。会话列表与知识库 / 提示词 / 工作流 / 工作区
+ * 必须共用这一条规则，不要再各写一份。 */
+.ui-row-active,
+.ui-list-active {
+  background: linear-gradient(
+    180deg,
+    var(--c-sel-top),
+    var(--c-sel-bottom)
+  );
+  box-shadow: inset 0 1px 0 var(--c-bevel-highlight, transparent);
+}
+
+/* 选中竖条常驻挂载，只过渡透明度与纵向缩放：出现 / 消失都不再是突变的色块 */
+.ui-row-rail,
+.ui-list-rail {
+  transform-origin: center;
+  opacity: 0;
+  scale: 1 0.5;
+  transition:
+    opacity var(--c-motion-base) var(--c-ease-standard),
+    scale var(--c-motion-base) var(--c-ease-standard);
+}
+.ui-row-active .ui-row-rail,
+.ui-list-active .ui-list-rail {
+  opacity: 1;
+  scale: 1 1;
+}
+
 .ui-row-rail {
   background: var(--c-accent);
 }
 
-/* 列表选中态：跟随页面分区色（ListPane 上注入 --list-hue） */
-.ui-list-active {
-  background: color-mix(
-    in srgb,
-    var(--list-hue, var(--c-accent)) 10%,
-    transparent
-  );
-  box-shadow: inset 0 0 0 1px
-    color-mix(in srgb, var(--list-hue, var(--c-accent)) 22%, transparent);
-}
 .ui-list-rail {
   background: var(--list-hue, var(--c-accent));
 }
@@ -931,12 +1164,22 @@ select.ui-ring {
   box-shadow: none;
 }
 
+/* 停靠面板页头：页面级 56px 在 240–320px 宽的右栏里过重，
+ * 收到 44px，只保留「名称 + 路径」两行；
+ * 分区色底边与页头图标只属于页面，停靠栏不再占用这道强调色。 */
+.ui-header-bar-compact {
+  height: calc(var(--c-layout-header) - 12px);
+  padding-inline: var(--c-space-inset);
+}
+
 /* 输入区内部的工具条分隔：一条平线 */
 .ui-groove {
   border-top: 1px solid var(--c-border);
 }
 
-/* 列表分组标题：不拉渐隐线，靠间距分组 */
+/* 列表分组标题：不加任何分隔线。
+ * 分组靠箭头（可折叠）+ 名称 + 数量胶囊表达，间距本身就是分隔；
+ * 再画一条横线只会把列表切碎。 */
 .ui-group-seam::after {
   content: none;
 }
@@ -1096,6 +1339,11 @@ select.ui-ring {
   border-color: var(--c-input-border-focus);
   box-shadow: var(--c-glow, 0 0 0 3px var(--c-accent-soft)),
     var(--c-raised-shadow, var(--c-shadow-sm));
+}
+
+/* 文件拖到输入区上方：极淡强调色底 + 外框同步转强调色，不改变布局 */
+.ui-composer-drop {
+  background: color-mix(in srgb, var(--c-accent) 7%, transparent);
 }
 
 /* ============================================================================
@@ -1276,7 +1524,8 @@ select.ui-ring {
  * ============================================================================ */
 .nova-markdown {
   font-size: var(--c-font-size-body-lg);
-  line-height: 1.65;
+  /* 与 ui-type-prose 同源：正文行高由皮肤 token 决定，随字号缩放 */
+  line-height: var(--c-leading-prose);
 }
 
 /* 首尾块外边距归零。
@@ -1450,10 +1699,298 @@ select.ui-ring {
   }
 }
 
+.ui-dropdown-out {
+  transform-origin: bottom center;
+  animation: ui-dropdown-out 120ms var(--c-ease-standard) forwards;
+}
+
+@keyframes ui-dropdown-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ui-dropdown-in {
+  .ui-dropdown-in,
+  .ui-dropdown-out {
     animation: none;
   }
+}
+
+/* ============================================================================
+ * 悬浮提示
+ *
+ * 位置由 Tooltip 内联给出，这里只负责出现时的轻淡入：
+ * 只有透明度参与，避免 transform 与内联定位互相覆盖。
+ * ============================================================================ */
+.ui-tooltip {
+  animation: ui-tooltip-in var(--c-motion-fast) var(--c-ease-standard);
+}
+
+@keyframes ui-tooltip-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-tooltip {
+    animation: none;
+  }
+}
+
+/* ============================================================================
+ * 骨架屏
+ *
+ * 灰块用「文字色 + 低透明度」混出来，而不是固定的灰：
+ * 深色皮肤下是浅灰，浅色皮肤下是深灰，四套皮肤都保持在背景上看得见。
+ * 呼吸只改透明度，不放大缩小，避免一屏骨架一起「心跳」。
+ * ============================================================================ */
+.ui-skeleton {
+  background: color-mix(in srgb, var(--c-text-muted) 18%, transparent);
+  border-radius: var(--c-radius-md);
+  animation: ui-skeleton-pulse calc(var(--c-motion-loop) * 0.9) ease-in-out
+    infinite;
+}
+
+@keyframes ui-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-skeleton {
+    animation: none;
+    opacity: 0.75;
+  }
+}
+
+/* 延迟 160ms 才出现：本地 IPC 常在几十毫秒内返回，
+   直接铺灰块会让「还没来得及看清」的骨架闪一下。延迟期间保持透明，
+   数据先到就完全看不到骨架。 */
+.ui-skeleton-delay {
+  animation: ui-skeleton-appear 1ms linear 160ms both;
+}
+
+@keyframes ui-skeleton-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ============================================================================
+ * Toast 剩余时间条
+ *
+ * 时长由组件内联给出（每条 toast 的 duration 不同），这里只定义运动：
+ * 从左往右缩到 0。悬停暂停由 animation-play-state 控制，
+ * 与 stores/toast.ts 里的计时器同时暂停，两边不会各走各的。
+ * ============================================================================ */
+.ui-toast-progress {
+  transform-origin: left center;
+  animation-name: ui-toast-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes ui-toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* 减少动效时不画进度条：全局规则会把所有动画压到 0.01ms，
+   进度条会瞬间缩没，看起来像一条空槽。 */
+@media (prefers-reduced-motion: reduce) {
+  .ui-toast-progress {
+    display: none;
+  }
+}
+
+/* ============================================================================
+ * 折叠容器
+ *
+ * grid-template-rows 的 0fr → 1fr 是 height: auto 唯一可过渡的替代：
+ * 内容高度变化时仍能平滑展开 / 收起，且不依赖固定高度。
+ * ============================================================================ */
+.ui-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--c-motion-base) var(--c-ease-standard);
+}
+
+.ui-collapse[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.ui-collapse-body {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ============================================================================
+ * 退场
+ *
+ * 入场看「怎么出现」，退场看「怎么离开」。退场比入场更快、位移更小，
+ * 并且只让透明度与极小的 scale 参与，避免遮挡层拖泥带水。
+ * ============================================================================ */
+.ui-overlay-out {
+  animation: ui-fade-out 140ms var(--c-ease-standard) forwards;
+}
+
+.ui-modal-out {
+  animation: ui-modal-out 140ms var(--c-ease-standard) forwards;
+}
+
+.ui-drawer-out {
+  animation: ui-drawer-out 150ms var(--c-ease-standard) forwards;
+}
+
+/* 守卫取消关闭后淡回来：不重播滑入，避免「退出去又滑回来」 */
+.ui-drawer-restore {
+  animation: ui-fade-in 140ms var(--c-ease-standard);
+}
+
+.ui-toast-out {
+  animation: ui-toast-out 140ms var(--c-ease-standard) forwards;
+}
+
+@keyframes ui-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-modal-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.992);
+  }
+}
+
+@keyframes ui-drawer-out {
+  to {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+@keyframes ui-toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-overlay-out,
+  .ui-modal-out,
+  .ui-drawer-out,
+  .ui-toast-out {
+    animation: none;
+  }
+}
+
+/* ============================================================================
+ * 新消息落位
+ *
+ * 只给「刚创建的消息」挂一次，历史上屏 / 切换会话不播。
+ * 6px 的上浮足够让人看到「文字落在了这里」，又不会把阅读节奏拽走。
+ * ============================================================================ */
+.ui-msg-in {
+  animation: ui-msg-in 200ms var(--c-ease-standard) backwards;
+}
+
+@keyframes ui-msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-msg-in {
+    animation: none;
+  }
+}
+
+/* 运行状态灯：极慢的呼吸，用来表达「还在跑」而不抢正文 */
+.ui-breathe {
+  animation: ui-breathe calc(var(--c-motion-loop) * 1.4) ease-in-out infinite;
+}
+
+@keyframes ui-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-breathe {
+    animation: none;
+  }
+}
+
+/* ============================================================================
+ * 滚动边缘渐隐
+ *
+ * 消息区上下与纸面同色地淡出，避免内容在顶栏 / 输入区分界处被硬切。
+ * 颜色跟随 --c-page-bg（纸面），未声明纸面的皮肤退回表面色。
+ * ============================================================================ */
+.ui-scroll-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.ui-scroll-fade-top {
+  top: 0;
+  height: 20px;
+  background: linear-gradient(
+    to bottom,
+    var(--c-page-bg, var(--c-surface)) 0%,
+    transparent 100%
+  );
+  transition: opacity var(--c-motion-fast) var(--c-ease-standard);
+}
+
+.ui-scroll-fade-bottom {
+  bottom: 0;
+  height: 26px;
+  background: linear-gradient(
+    to top,
+    var(--c-page-bg, var(--c-surface)) 0%,
+    transparent 100%
+  );
+}
+
+/* 右侧已有问题导航时，回到底部让位给它的下箭头，避免两个入口 */
+.ui-chat-scroll-area:has([aria-label="问题导航"]) .ui-scroll-jump {
+  display: none;
 }
 
 /* ============================================================================

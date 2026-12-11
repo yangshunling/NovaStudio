@@ -1,10 +1,10 @@
 /**
  * Nova · 青金（nova-lapis）
  *
- * 青金石意象：深蓝近黑的底 + 电光青蓝结构 + 金色矿脉（用户输入）。
+ * 青金石意象：深蓝近黑的底 + 金色矿脉（强调色）。
  * 层次来自三阶表面与发丝线，不做渐变、噪点与发光；
- * 强调色只留给主操作与运行状态，暖色只留给用户自己的话 ——
- * 冷蓝工作台里，用户的消息是唯一的暖色块。
+ * 金色只用于主操作、选中态与运行状态；用户气泡用更深的青铜，
+ * 与金色同族但不抢主色；冷蓝继续承担结构、标识与分区身份。
  *
  * 分层：字体栈、圆角刻度、布局尺寸来自 _base.css，
  * 本文件只声明这套皮肤独有的调色与质感。
@@ -36,42 +36,45 @@
   --c-text-secondary: #b4bfd1;
   --c-text-muted: #8b97ab;
 
-  /* === 强调色：电光青蓝，冷得明确，和暖色气泡形成对撞 === */
-  --c-accent: #35b6ff;
-  --c-accent-hover: #6fd0ff;
-  --c-accent-foreground: #04121c;
-  --c-accent-soft: rgba(53, 182, 255, 0.18);
+  /* === 强调色：金色矿脉，深蓝底上的黄铁矿 === */
+  --c-accent: #e3b341;
+  --c-accent-hover: #f0c96e;
+  --c-accent-foreground: #1a1206;
+  --c-accent-soft: rgba(227, 179, 65, 0.18);
   /* 选中底色比光晕实得多：导航 / 列表的当前位置一眼可见 */
-  --c-selection-bg: rgba(53, 182, 255, 0.26);
+  --c-selection-bg: rgba(227, 179, 65, 0.26);
 
-  /* === 语义色 === */
+  /* === 语义色 ===
+   * warning 借用 agent-amber；金色主色下改成橙色，避免与 accent 撞色；
+   * error 同时从暖红转向玫瑰红，和 warning 拉开。 */
   --c-thinking: #b4bfd1;
   --c-thinking-bg: rgba(22, 28, 38, 0.9);
-  --c-tool: #35b6ff;
-  --c-error: #ff6b6b;
-  --c-error-bg: rgba(255, 107, 107, 0.16);
+  --c-tool: #e3b341;
+  --c-agent-amber: #e0782e;
+  --c-error: #f06a7e;
+  --c-error-bg: rgba(240, 106, 126, 0.16);
   --c-success: #46d39a;
   --c-diff-add: #7fe3a8;
   --c-diff-add-bg: rgba(46, 160, 67, 0.32);
   --c-diff-del: #ff9b94;
   --c-diff-del-bg: rgba(248, 81, 73, 0.32);
 
-  /* === 用户气泡：全站唯一的暖色区 ===
-   * 饱和琥珀 + 近黑文字，与冷蓝界面形成互补；
+  /* === 用户气泡：深青铜，与金色同族但更安静 ===
+   * 不再使用饱和琥珀，避免和主色金抢视线；
    * 只出现在「用户说的话」上，不扩散到其它组件。 */
-  --c-bubble-user: #e8a33c;
-  --c-bubble-user-text: #1a1206;
-  --c-bubble-border: #f6cf82;
+  --c-bubble-user: #2e2110;
+  --c-bubble-user-text: #f6e8c8;
+  --c-bubble-border: #6b532a;
   --c-bubble-shadow: none;
 
-  /* === 输入框：比纸面再深一档，聚焦时画一圈电光青蓝 === */
+  /* === 输入框：比纸面再深一档，聚焦时画一圈金色 === */
   --c-input-bg: #090d14;
   --c-input-border: #2b3547;
-  --c-input-border-focus: #35b6ff;
+  --c-input-border-focus: #e3b341;
 
   /* === 滚动条 === */
   --c-scrollbar: rgba(180, 191, 209, 0.25);
-  --c-scrollbar-hover: #35b6ff;
+  --c-scrollbar-hover: #e3b341;
 
   /* === 阴影：暗色只做轻微浮起，深度由表面阶承担 === */
   --c-shadow: 0 20px 52px rgba(0, 0, 0, 0.6),
@@ -91,10 +94,10 @@
   --c-sidebar-glow: none;
   --c-accent-glow: none;
 
-  /* === 选中态：更实的一层电光青蓝，不加渐变 === */
-  --c-sel-top: rgba(53, 182, 255, 0.26);
-  --c-sel-bottom: rgba(53, 182, 255, 0.26);
-  --c-sel-border: rgba(53, 182, 255, 0.45);
+  /* === 选中态：更实的一层金色，不加渐变 === */
+  --c-sel-top: rgba(227, 179, 65, 0.26);
+  --c-sel-bottom: rgba(227, 179, 65, 0.26);
+  --c-sel-border: rgba(227, 179, 65, 0.45);
 
   /* === 主体纸面：浮在近黑画布上一层 === */
   --c-page-bg: #0c1017;
@@ -104,10 +107,10 @@
   /* === 字体：入口标题略收紧字距 === */
   --c-display-tracking: -0.01em;
 
-  /* === 主按钮：电光青蓝，深色字 === */
-  --c-btn-primary-bg: #35b6ff;
-  --c-btn-primary-border: #35b6ff;
-  --c-btn-primary-text: #04121c;
+  /* === 主按钮：金色，深色字 === */
+  --c-btn-primary-bg: #e3b341;
+  --c-btn-primary-border: #e3b341;
+  --c-btn-primary-text: #1a1206;
   --c-btn-primary-shadow: none;
 
   /* === 次级按钮 === */
@@ -129,9 +132,8 @@
   --c-ring-border: #2b3547;
   --c-ring-shadow: none;
 
-  /* === 侧栏：比画布更深一档，右侧发丝线 === */
+  /* === 侧栏：比画布更深一档 === */
   --c-sidebar-bg: #070b11;
-  --c-sidebar-shadow: inset -1px 0 0 #1c2431;
   --c-sidebar-texture: none;
 
   /* === 列表侧栏 === */
@@ -140,12 +142,12 @@
   /* === 历史回放进度条 === */
   --c-progress-height: 2px;
   --c-progress-track: #202836;
-  --c-progress-fill: #35b6ff;
+  --c-progress-fill: #e3b341;
   --c-progress-glow: none;
 
   /* === 分区色：暗底提亮版本，饱和度抬高，页头身份更清楚 === */
   --c-hue-teal: #2fd6bd;
-  --c-hue-amber: #ffb340;
+  --c-hue-amber: #f2913a;
   --c-hue-rose: #ff6f8e;
   --c-hue-moss: #c3d95c;
   --c-hue-sky: #6cc0ff;
@@ -153,7 +155,7 @@
   /* === 入口装饰：不再有弥散光与噪点 === */
   --c-entrance-glow: none;
   --c-noise-opacity: 0;
-  --c-brand-gradient: #35b6ff;
-  /* 焦点环：一圈低透明度电光青蓝，不是外发光 */
-  --c-glow: 0 0 0 3px rgba(53, 182, 255, 0.28);
+  --c-brand-gradient: #e3b341;
+  /* 焦点环：一圈低透明度金色，不是外发光 */
+  --c-glow: 0 0 0 3px rgba(227, 179, 65, 0.28);
 }

@@ -38,12 +38,8 @@ import { Field, TextArea, FORM_INPUT_CLASS as INPUT_CLASS } from "../ui/Field";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
-import {
-  EmptyState,
-  ErrorState,
-  FilterEmpty,
-  LoadingState,
-} from "../ui/EmptyState";
+import { EmptyState, ErrorState, FilterEmpty } from "../ui/EmptyState";
+import { SkeletonCardGrid } from "../ui/Skeleton";
 import { Page, PageBody, PageHeader } from "../ui/Page";
 import { SearchInput } from "../ui/SearchInput";
 import {
@@ -178,7 +174,7 @@ export function McpView() {
       {/* 列表 */}
       <PageBody>
           {loading && servers.length === 0 ? (
-            <LoadingState text="正在扫描 MCP 配置" />
+            <SkeletonCardGrid label="正在扫描 MCP 配置" />
           ) : error && servers.length === 0 ? (
             <ErrorState message={error} onRetry={reload} />
           ) : servers.length === 0 ? (
@@ -470,7 +466,7 @@ function McpDrawer({
             >
               <div className="flex items-start gap-2">
                 <AlertTriangle className={`mt-0.5 h-4 w-4 shrink-0 ${server.valid ? "text-agent-amber" : "text-error"}`} />
-                <ul className="space-y-0.5 ui-type-body leading-relaxed text-text-secondary">
+                <ul className="space-y-0.5 ui-type-body text-text-secondary">
                   {server.problems.map((problem) => (
                     <li key={problem}>{problem}</li>
                   ))}

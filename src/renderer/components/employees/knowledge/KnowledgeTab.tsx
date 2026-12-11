@@ -59,7 +59,7 @@ export function KnowledgeTab({
           </AssetBindName>
           <p
             title={asset.path}
-            className="mt-0.5 line-clamp-2 ui-type-body leading-relaxed text-text-muted"
+            className="mt-0.5 line-clamp-2 ui-type-body text-text-muted"
           >
             {asset.description || "暂无简介"}
           </p>
@@ -67,7 +67,7 @@ export function KnowledgeTab({
       )}
       renderAssetNote={(asset) =>
         asset.documentCount === 0 ? (
-          <p className="mt-1.5 ui-type-note leading-relaxed text-text-muted">
+          <p className="mt-1.5 ui-type-note text-text-muted">
             这个知识库还没有文档，运行时会自动跳过。
           </p>
         ) : null
@@ -83,7 +83,7 @@ export function KnowledgeTab({
         </>
       )}
       renderOrphanNote={() => (
-        <p className="mt-1.5 ui-type-note leading-relaxed text-error">
+        <p className="mt-1.5 ui-type-note text-error">
           知识库已不存在（可能已被删除）。请移除后从知识库列表重新选择。
         </p>
       )}

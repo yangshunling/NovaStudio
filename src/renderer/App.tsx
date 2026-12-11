@@ -11,7 +11,7 @@
  * 自行从 useTheme / useSkin 取值。
  */
 
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { useChatStore } from "./stores/chat";
 import { useFileViewerStore } from "./stores/fileViewer";
 import { useTerminalStore } from "./stores/terminal";
@@ -19,8 +19,11 @@ import { useAutomationStore } from "./stores/automation";
 import { preloadAssets } from "./stores/assets";
 import { initUpdaterSync } from "./stores/updater";
 import { useAgentStream } from "./hooks/useAgentStream";
+import { useEverOpened } from "./hooks/useEverOpened";
 import { loadSkinSettings } from "./hooks/useTheme";
+import { platform } from "./lib/ipc";
 import { Sidebar } from "./components/app/Sidebar";
+import { WindowTitleBar } from "./components/app/WindowTitleBar";
 import { SessionsView } from "./components/chat/SessionsView";
 import { WorkspacePanel } from "./components/workspaces/WorkspacePanel";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
@@ -29,6 +32,9 @@ import { ConfirmDialog } from "./components/ui/ConfirmDialog";
 import { Spinner } from "./components/ui/Spinner";
 import { validateSkins } from "./skins/validate";
 import { toast } from "./stores/toast";
+
+/** Windows 需要自绘窗口外壳；macOS 保留 hiddenInset 的原生交通灯 */
+const IS_WINDOWS = platform === "win32";
 
 /*
  * 非首屏页面按需加载：它们本来就在 viewMode 切换时才挂载，改成 lazy 只改变
@@ -125,18 +131,15 @@ export default function App() {
       null)
     : undefined;
 
-  /**
-   * 工作区页首次进入才挂载，之后常驻（切走只隐藏）。
-   * 避免应用启动时就去扫描所有工作区目录，又能在切换页面后
-   * 保留文件预览标签和 Git 提交草稿。
+  /*
+   * 三个「首次进入才挂载、之后常驻」的页面 / 弹窗：
+   * - 工作区：避免启动时扫描所有目录，切走时保留文件标签与 Git 草稿；
+   * - 工作流：避免启动时为从未打开的页面付 IPC，切走时保留画布与调试状态；
+   * - 设置：关闭时由 Modal 自己播退场，不能随 showSettings 直接卸载。
    */
-  const [workspacesMounted, setWorkspacesMounted] = useState(false);
-  /**
-   * 工作流页首次进入才挂载：WorkflowsView 会拉工作流 / 触发器绑定并订阅运行
-   * 事件，启动时没必要为从未打开过的页面付这两次 IPC。首次挂载后保持常驻，
-   * 画布草稿与调试状态在切换侧栏时不会丢。
-   */
-  const [workflowMounted, setWorkflowMounted] = useState(false);
+  const workspacesMounted = useEverOpened(viewMode === "workspaces");
+  const workflowMounted = useEverOpened(viewMode === "workflow");
+  const settingsMounted = useEverOpened(showSettings);
 
   useEffect(() => {
     // 更新状态全局常驻：侧栏红点不依赖关于页是否打开过
@@ -182,93 +185,93 @@ export default function App() {
     return () => clearTimeout(prewarmTimer);
   }, [detectAgents, loadProjects, loadSessions, loadTasks]);
 
-  useEffect(() => {
-    if (viewMode === "workspaces") setWorkspacesMounted(true);
-    if (viewMode === "workflow") setWorkflowMounted(true);
-  }, [viewMode]);
-
   return (
     <ErrorBoundary>
-      <div className="flex h-screen w-screen overflow-hidden bg-bg text-text">
-        <Sidebar />
-        <Suspense fallback={<ViewFallback />}>
-          {viewMode === "todos" ? (
-            <TodosView />
-          ) : viewMode === "automation" ? (
-            <AutomationView />
-          ) : viewMode === "employees" ? (
-            <EmployeesView />
-          ) : viewMode === "skills" ? (
-            <SkillsView />
-          ) : viewMode === "mcp" ? (
-            <McpView />
-          ) : viewMode === "prompts" ? (
-            <PromptsView />
-          ) : viewMode === "knowledge" ? (
-            <KnowledgeView />
-          ) : viewMode === "triggers" ? (
-            <TriggersView />
-          ) : viewMode === "agents" ? (
-            <AgentsView />
-          ) : null}
-        </Suspense>
+      <div className="flex h-screen w-screen flex-col overflow-hidden bg-bg text-text">
+        {/* Windows 自绘窗口外壳；macOS 继续使用原生交通灯 */}
+        {IS_WINDOWS && <WindowTitleBar />}
 
-        {/*
-          会话页常驻挂载：切换侧栏菜单时只隐藏、不卸载。
-          否则 ChatArea 的输入草稿、@ 引用与滚动位置等局部状态会随卸载丢失。
-          终端标签也挂在这里，因此切换侧栏页面不会重启 PTY。
-        */}
-        <div
-          className={
-            viewMode === "chat"
-              ? "relative flex min-w-0 flex-1 overflow-hidden"
-              : "hidden"
-          }
-        >
-          <SessionsView />
-          {showWorkspace && (
-            /*
-             * 窄窗口下工作区改为覆盖层：否则 1024 宽时侧栏 + 会话列表 +
-             * 工作区会把对话正文压到 300px 左右，输入区几乎不可用。
-             */
-            <div className="ui-workspace-dock flex shrink-0 max-[1400px]:absolute max-[1400px]:inset-y-0 max-[1400px]:right-0 max-[1400px]:z-40 max-[1400px]:shadow-[var(--c-shadow)]">
-              <WorkspacePanel project={workspacePanelProject} />
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          <Sidebar brandInTitleBar={IS_WINDOWS} />
+          <Suspense fallback={<ViewFallback />}>
+            {viewMode === "todos" ? (
+              <TodosView />
+            ) : viewMode === "automation" ? (
+              <AutomationView />
+            ) : viewMode === "employees" ? (
+              <EmployeesView />
+            ) : viewMode === "skills" ? (
+              <SkillsView />
+            ) : viewMode === "mcp" ? (
+              <McpView />
+            ) : viewMode === "prompts" ? (
+              <PromptsView />
+            ) : viewMode === "knowledge" ? (
+              <KnowledgeView />
+            ) : viewMode === "triggers" ? (
+              <TriggersView />
+            ) : viewMode === "agents" ? (
+              <AgentsView />
+            ) : null}
+          </Suspense>
+
+          {/*
+            会话页常驻挂载：切换侧栏菜单时只隐藏、不卸载。
+            否则 ChatArea 的输入草稿、@ 引用与滚动位置等局部状态会随卸载丢失。
+            终端标签也挂在这里，因此切换侧栏页面不会重启 PTY。
+          */}
+          <div
+            className={
+              viewMode === "chat"
+                ? "relative flex min-w-0 flex-1 overflow-hidden"
+                : "hidden"
+            }
+          >
+            <SessionsView />
+            {showWorkspace && (
+              /*
+               * 窄窗口下工作区改为覆盖层：否则 1024 宽时侧栏 + 会话列表 +
+               * 工作区会把对话正文压到 300px 左右，输入区几乎不可用。
+               */
+              <div className="ui-workspace-dock flex shrink-0 max-[1400px]:absolute max-[1400px]:inset-y-0 max-[1400px]:right-0 max-[1400px]:z-40 max-[1400px]:shadow-[var(--c-shadow)]">
+                <WorkspacePanel project={workspacePanelProject} />
+              </div>
+            )}
+          </div>
+          {/*
+            工作流页常驻挂载：编辑器的画布草稿、未保存状态、调试面板都是
+            组件内部状态。切到别的侧栏再回来不应该把它们清空。
+          */}
+          {workflowMounted && (
+            <div className={viewMode === "workflow" ? "contents" : "hidden"}>
+              <Suspense fallback={null}>
+                <WorkflowsView />
+              </Suspense>
             </div>
           )}
+
+          {/*
+            工作区页常驻挂载：文件预览标签、Git 提交草稿、选中的工作区
+            都是组件内部状态。切到终端 / 会话再回来不应该被清空。
+          */}
+          {workspacesMounted && (
+            <div className={viewMode === "workspaces" ? "contents" : "hidden"}>
+              <Suspense fallback={null}>
+                <WorkspacesView />
+              </Suspense>
+            </div>
+          )}
+
+          {settingsMounted && (
+            <Suspense fallback={null}>
+              <SettingsModal open={showSettings} />
+            </Suspense>
+          )}
+          {/* 全局确认框：替代 window.confirm，避免原生对话框抢走键盘焦点 */}
+          <ConfirmDialog />
+          {/* 全局提醒：顶部居中，所有页面共用同一套 */}
+          <ToastViewport />
         </div>
-        {/*
-          工作流页常驻挂载：编辑器的画布草稿、未保存状态、调试面板都是
-          组件内部状态。切到别的侧栏再回来不应该把它们清空。
-        */}
-        {workflowMounted && (
-          <div className={viewMode === "workflow" ? "contents" : "hidden"}>
-            <Suspense fallback={null}>
-              <WorkflowsView />
-            </Suspense>
-          </div>
-        )}
-
-        {/*
-          工作区页常驻挂载：文件预览标签、Git 提交草稿、选中的工作区
-          都是组件内部状态。切到终端 / 会话再回来不应该被清空。
-        */}
-        {workspacesMounted && (
-          <div className={viewMode === "workspaces" ? "contents" : "hidden"}>
-            <Suspense fallback={null}>
-              <WorkspacesView />
-            </Suspense>
-          </div>
-        )}
-
-        {showSettings && (
-          <Suspense fallback={null}>
-            <SettingsModal />
-          </Suspense>
-        )}
-        {/* 全局确认框：替代 window.confirm，避免原生对话框抢走键盘焦点 */}
-        <ConfirmDialog />
-        {/* 全局提醒：顶部居中，所有页面共用同一套 */}
-        <ToastViewport />
       </div>
     </ErrorBoundary>
   );

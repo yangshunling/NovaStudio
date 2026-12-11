@@ -54,7 +54,7 @@ export interface McpServerAsset {
 }
 ```
 
-编辑表单：
+编辑表单结构（仅旧版内联 MCP 迁移与 `mcp:create/update` 兼容接口使用；当前主界面只编辑原始 JSON）：
 
 ```ts
 export interface McpServerDraft {
@@ -80,12 +80,12 @@ export interface McpServerDraft {
 ```ts
 function parseServerObject(raw, fallbackName): ParsedServer {
   const value = raw ?? {};
-  const url = toText(value.url);
+  const url = asString(value.url);
   return {
-    name: toText(value.name) || fallbackName,
-    description: toText(value.description),
+    name: asString(value.name) || fallbackName,
+    description: asString(value.description),
     transport: normalizeTransport(value.transport ?? value.type, url),
-    command: toText(value.command),
+    command: asString(value.command),
     args: toStringArray(value.args),
     env: toRecord(value.env ?? value.environment),
     url,

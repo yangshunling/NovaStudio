@@ -11,7 +11,10 @@ export function StreamingIndicator() {
       className="flex items-center gap-2 px-1 ui-type-item text-text-muted"
       role="status"
     >
-      <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
+      <span
+        className="ui-breathe h-1.5 w-1.5 rounded-full bg-accent"
+        aria-hidden
+      />
       <span>正在运行</span>
     </div>
   );

@@ -26,12 +26,8 @@ import {
 } from "../ui/Drawer";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
-import {
-  EmptyState,
-  ErrorState,
-  FilterEmpty,
-  LoadingState,
-} from "../ui/EmptyState";
+import { EmptyState, ErrorState, FilterEmpty } from "../ui/EmptyState";
+import { SkeletonCardGrid } from "../ui/Skeleton";
 import { Page, PageBody, PageHeader } from "../ui/Page";
 import { SearchInput } from "../ui/SearchInput";
 import {
@@ -151,7 +147,7 @@ export function SkillsView() {
       {/* 列表 */}
       <PageBody>
           {loading && skills.length === 0 ? (
-            <LoadingState text="正在扫描技能" />
+            <SkeletonCardGrid label="正在扫描技能" />
           ) : error && skills.length === 0 ? (
             <ErrorState message={error} onRetry={reload} />
           ) : skills.length === 0 ? (
@@ -542,7 +538,7 @@ function SkillDrawer({
                     skill.valid ? "text-agent-amber" : "text-error"
                   }`}
                 />
-                <ul className="space-y-0.5 ui-type-body leading-relaxed text-text-secondary">
+                <ul className="space-y-0.5 ui-type-body text-text-secondary">
                   {skill.problems.map((problem) => (
                     <li key={problem}>{problem}</li>
                   ))}
@@ -584,7 +580,7 @@ function SkillDrawer({
                   正在读取目录
                 </div>
               ) : filesError ? (
-                <div className="px-2 py-3 ui-type-note leading-relaxed text-error">
+                <div className="px-2 py-3 ui-type-note text-error">
                   <p>读取目录失败：{filesError}</p>
                   <button
                     type="button"

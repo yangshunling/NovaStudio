@@ -10,12 +10,8 @@ import { useEffect, useState } from "react";
 import { Library, Plug, Plus, Sparkles, Users } from "lucide-react";
 import { useEmployeesStore } from "../../stores/employees";
 import { useFilteredList } from "../../hooks/useFilteredList";
-import {
-  EmptyState,
-  ErrorState,
-  FilterEmpty,
-  LoadingState,
-} from "../ui/EmptyState";
+import { EmptyState, ErrorState, FilterEmpty } from "../ui/EmptyState";
+import { SkeletonCardGrid } from "../ui/Skeleton";
 import { Page, PageBody, PageHeader } from "../ui/Page";
 import { Button } from "../ui/Button";
 import { SearchInput } from "../ui/SearchInput";
@@ -112,7 +108,7 @@ export function EmployeesView() {
       {/* 画廊 */}
       <PageBody>
           {loading ? (
-            <LoadingState text="正在加载数字员工" />
+            <SkeletonCardGrid label="正在加载数字员工" />
           ) : error ? (
             <ErrorState message={error} onRetry={() => void load(true)} />
           ) : employees.length === 0 ? (

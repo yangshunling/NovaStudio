@@ -26,6 +26,7 @@ export function MenuPanel({
   y,
   width = MENU_WIDTH,
   menuRef,
+  closing = false,
   children,
   className = "",
 }: {
@@ -33,6 +34,8 @@ export function MenuPanel({
   y: number;
   width?: number;
   menuRef?: RefObject<HTMLDivElement>;
+  /** 正在退场：继续挂载并播关闭动画，同时降到弹层之下 */
+  closing?: boolean;
   children: ReactNode;
   className?: string;
 }) {
@@ -77,9 +80,12 @@ export function MenuPanel({
       }}
       role="menu"
       aria-orientation="vertical"
+      aria-hidden={closing || undefined}
       onKeyDown={handleKeyDown}
       style={{ top: y, left: x, width }}
-      className={`ui-dropdown-in ui-glass-strong ui-ring ui-depth fixed z-[60] rounded-xl p-1.5 ${className}`.trim()}
+      className={`${
+        closing ? "ui-dropdown-out pointer-events-none z-40" : "ui-dropdown-in z-[60]"
+      } ui-glass-strong ui-ring ui-depth fixed rounded-xl p-1.5 ${className}`.trim()}
     >
       {children}
     </div>,

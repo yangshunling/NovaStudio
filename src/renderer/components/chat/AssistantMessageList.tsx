@@ -516,7 +516,7 @@ function ThreadEmpty({
           <h1 className="ui-type-hero font-medium text-text">
             从一个任务开始
           </h1>
-          <p className="mt-2 max-w-[56ch] ui-type-body leading-relaxed text-text-secondary">
+          <p className="mt-2 max-w-[56ch] ui-type-body text-text-secondary">
             {project
               ? `在「${project.name}」中开始工作。描述任务，需要读写文件时 Agent 会在该目录里执行。`
               : "描述任务；在输入框旁绑定工作区后，Agent 才能读写本地文件。"}
@@ -584,12 +584,42 @@ function ThreadEmpty({
   );
 }
 
+/** 新消息入场的判定窗口 */
+const FRESH_MESSAGE_MS = 1500;
+
+/**
+ * 只有「刚创建」的消息播一次入场。
+ * 在挂载时把结论固定下来（而不是每次渲染重新算时间）：
+ * 历史消息时间戳早已过去，不会在打开旧会话时集体上浮；
+ * 流式期间也不会因为跨过 1.5s 再触发一次重渲染。
+ */
+function useFreshMessage(): boolean {
+  const createdAt = useAuiState((s) => s.message.createdAt);
+  const [fresh] = useState(
+    () => Date.now() - createdAt.getTime() < FRESH_MESSAGE_MS,
+  );
+  return fresh;
+}
+
 function UserMessage() {
+  const fresh = useFreshMessage();
+
   return (
-    <MessagePrimitive.Root className="relative mx-auto mb-4 flex max-w-[var(--c-layout-content)] justify-end last:mb-0">
+    <MessagePrimitive.Root
+      className={`group/message relative mx-auto mb-4 flex max-w-[var(--c-layout-content)] flex-wrap justify-end last:mb-0 ${
+        fresh ? "ui-msg-in" : ""
+      }`}
+    >
       <UserBubble>
         <MessagePrimitive.Parts components={USER_PART_COMPONENTS} />
       </UserBubble>
+      {/*
+       * 操作行独占第二行并右对齐，与气泡右缘对齐；按钮常驻占位、
+       * 只做透明度过渡，避免悬停时把下方消息整体推下去。
+       */}
+      <div className="mt-2 flex w-full justify-end">
+        <CopyMessageButton title="复制这条消息" />
+      </div>
       <NovaAvatar className="ui-chat-avatar-right" />
     </MessagePrimitive.Root>
   );
@@ -633,7 +663,7 @@ function SystemMessage() {
   return (
     <MessagePrimitive.Root className="mx-auto mb-4 flex max-w-[var(--c-layout-content)] items-center gap-3 last:mb-0">
       <span aria-hidden className="h-px min-w-4 flex-1 bg-border/80" />
-      <div className="min-w-0 shrink-0 px-1 text-center ui-type-sub leading-relaxed text-text-muted">
+      <div className="min-w-0 shrink-0 px-1 text-center ui-type-sub text-text-muted">
         <MessagePrimitive.Parts components={SYSTEM_PART_COMPONENTS} />
       </div>
       <span aria-hidden className="h-px min-w-4 flex-1 bg-border/80" />
@@ -672,9 +702,14 @@ function AssistantMessage() {
    * 提示语会时隐时现。消息级状态在整个回复结束前一直为 running。
    */
   const running = useAuiState((s) => s.message.status?.type === "running");
+  const fresh = useFreshMessage();
 
   return (
-    <MessagePrimitive.Root className="group/message relative mx-auto mb-4 max-w-[var(--c-layout-content)] last:mb-0">
+    <MessagePrimitive.Root
+      className={`group/message relative mx-auto mb-4 max-w-[var(--c-layout-content)] last:mb-0 ${
+        fresh ? "ui-msg-in" : ""
+      }`}
+    >
       {employee ? (
         <EmployeeChatAvatar
           employee={employee}
@@ -694,14 +729,14 @@ function AssistantMessage() {
         {/* 固定在整条回复末尾：不论是思考、工具调用还是正文流式，只要没结束就一直在 */}
         {running && <WorkingIndicator />}
         {/* 回复结束后才出现：流式复制到一半的文本没有意义 */}
-        {!running && <CopyAnswerButton />}
+        {!running && <CopyMessageButton title="复制整条回答" />}
       </div>
     </MessagePrimitive.Root>
   );
 }
 
 /**
- * 「复制整条回答」按钮。
+ * 「复制消息」按钮，助手回复与用户消息共用。
  *
  * 只聚合正文 part：思考过程与工具输出不属于用户想带走的那段文案，
  * 混进剪贴板反而要再手工删一遍。多段正文之间用空行连接，保持段落分隔。
@@ -709,7 +744,7 @@ function AssistantMessage() {
  * 按钮常驻占一行高度（只做透明度过渡），否则悬停时出现会把下面的消息
  * 整体推下去，阅读时视线跟着跳。
  */
-function CopyAnswerButton() {
+function CopyMessageButton({ title }: { title: string }) {
   const text = useAuiState((s) =>
     s.message.content
       .map((part) => (part.type === "text" ? part.text : ""))
@@ -745,9 +780,9 @@ function CopyAnswerButton() {
       <button
         type="button"
         onClick={copy}
-        title={copied ? "已复制" : "复制整条回答"}
-        aria-label={copied ? "已复制" : "复制整条回答"}
-        className="flex items-center gap-1 rounded-md px-1.5 py-1 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
+        title={copied ? "已复制" : title}
+        aria-label={copied ? "已复制" : title}
+        className="flex items-center gap-1.5 rounded-md border border-transparent px-2 py-1 ui-type-sub text-text-muted transition-colors hover:border-border/70 hover:bg-surface-hover hover:text-text"
       >
         {copied ? (
           <Check className="h-3.5 w-3.5 text-success" />
@@ -793,7 +828,10 @@ function WorkingIndicator() {
       className="flex items-center gap-2 ui-type-sub text-text-muted"
       role="status"
     >
-      <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
+      <span
+        className="ui-breathe h-1.5 w-1.5 rounded-full bg-accent"
+        aria-hidden
+      />
       <span>正在运行</span>
       <span className="tabular-nums">{seconds}s</span>
     </div>

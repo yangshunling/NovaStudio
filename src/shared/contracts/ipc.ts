@@ -458,6 +458,15 @@ export interface IpcInvokeMap {
     args: [{ appearance: "light" | "dark" }];
     result: boolean;
   };
+  /*
+   * 窗口控制：Windows 使用自绘标题栏，最小化 / 最大化 / 关闭由渲染层按钮
+   * 通过这里转给主进程。关闭走 win.close()，仍然会触发主进程的未保存确认。
+   */
+  "window:minimize": { args: []; result: boolean };
+  "window:toggleMaximize": { args: []; result: { maximized: boolean } };
+  "window:close": { args: []; result: boolean };
+  /** 初始窗口状态：渲染层挂载时用来画对最大化按钮图标 */
+  "window:state": { args: []; result: { maximized: boolean } };
 
   /** 应用与运行环境信息（关于页） */
   "app:info": { args: []; result: AppInfo };
@@ -809,6 +818,8 @@ export interface IpcPushMap {
   "report:chunk": { requestId: string; chunk: string };
   /** 更新状态变更（检查结果 / 下载进度 / 下载完成 / 错误） */
   "updater:changed": UpdaterState;
+  /** 窗口最大化状态变化（双击拖拽区、Win+↑、贴边分屏都会触发） */
+  "window:maximized": { maximized: boolean };
 }
 
 export type IpcInvokeChannel = keyof IpcInvokeMap;

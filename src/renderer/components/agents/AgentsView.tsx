@@ -625,9 +625,12 @@ export function AgentsView() {
       <div className="flex min-h-0 flex-1">
           <ListPane title="Agent" hue="blue" count={agents.length}>
             {agents.length === 0 ? (
-              <p className="px-1 py-3 ui-type-sub leading-relaxed text-text-muted">
-                尚未检测到 Claude Code。请先安装 Claude Code。
-              </p>
+              <EmptyState
+                size="compact"
+                icon={<Terminal />}
+                title="尚未检测到 Claude Code"
+                description="安装后点击「检测 Agent」，这里会显示可配置的 Agent。"
+              />
             ) : (
               agents.map((agent) => (
                 <ListItem
@@ -856,7 +859,7 @@ export function AgentsView() {
                             </Field>
                           ))}
                         </div>
-                        <p className="ui-type-sub leading-relaxed text-text-muted">
+                        <p className="ui-type-sub text-text-muted">
                           模型名写入 <code className="font-mono">_MODEL_NAME</code>；
                           上下文会追加到 <code className="font-mono">_MODEL</code>，
                           例如 <code className="font-mono">deepseek-flash[1M]</code>。
@@ -901,7 +904,7 @@ export function AgentsView() {
                         <FolderOpen className="h-3.5 w-3.5 shrink-0" />
                         <span
                           title={settings.settingsPath}
-                          className="min-w-0 flex-1 break-all ui-type-code-sm leading-relaxed"
+                          className="min-w-0 flex-1 break-all ui-type-code-sm"
                         >
                           {settings.settingsPath}
                         </span>
@@ -919,7 +922,7 @@ export function AgentsView() {
                           <span className="text-accent">打开所在目录</span>
                         </button>
                       </div>
-                      <p className="mt-2 ui-type-sub leading-relaxed text-text-muted">
+                      <p className="mt-2 ui-type-sub text-text-muted">
                         {settings.exists
                           ? "修改会直接写回该文件；Claude CLI 与 Nova 共用同一份配置。"
                           : "配置文件尚未创建，保存后会自动生成。"}
@@ -955,7 +958,7 @@ export function AgentsView() {
                           />
                         </div>
 
-                        <p className="ui-type-sub leading-relaxed text-text-muted">
+                        <p className="ui-type-sub text-text-muted">
                           {upgrade.statusText}
                         </p>
 
@@ -993,7 +996,7 @@ export function AgentsView() {
                         </div>
 
                         {(upgrade.upgrading || upgrade.log) && (
-                          <pre className="max-h-52 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-border bg-input-bg px-3 py-2 ui-type-code leading-relaxed text-text-secondary">
+                          <pre className="max-h-52 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-border bg-input-bg px-3 py-2 ui-type-code text-text-secondary">
                             {upgrade.log || "正在升级…"}
                           </pre>
                         )}
@@ -1145,7 +1148,7 @@ function SectionCard({
           <div className="min-w-0">
             <h2 className="ui-type-body font-medium text-text">{title}</h2>
             {description && (
-              <p className="mt-0.5 ui-type-note leading-relaxed text-text-muted">
+              <p className="mt-0.5 ui-type-note text-text-muted">
                 {description}
               </p>
             )}
@@ -1210,7 +1213,7 @@ function AgentInstallView({
             </span>
           </div>
 
-          <p className="mt-2 max-w-lg ui-type-body leading-relaxed text-text-secondary">
+          <p className="mt-2 max-w-lg ui-type-body text-text-secondary">
             Nova 通过本机 {agent.displayName} 命令行运行。安装并检测通过后，
             才会显示连接、模型与权限等配置。
           </p>
@@ -1278,7 +1281,7 @@ function AgentInstallView({
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-error" />
             <div className="min-w-0">
               <p className="ui-type-note font-medium text-error">安装未完成</p>
-              <p className="mt-0.5 ui-type-sub leading-relaxed text-text-secondary">
+              <p className="mt-0.5 ui-type-sub text-text-secondary">
                 {install.error}
               </p>
             </div>
@@ -1298,7 +1301,7 @@ function AgentInstallView({
                 </span>
               )}
             </div>
-            <pre className="max-h-52 overflow-auto whitespace-pre-wrap break-all px-3 py-2.5 ui-type-code leading-relaxed text-text-secondary">
+            <pre className="max-h-52 overflow-auto whitespace-pre-wrap break-all px-3 py-2.5 ui-type-code text-text-secondary">
               {install.log || "正在准备安装…"}
             </pre>
           </div>
@@ -1323,7 +1326,7 @@ function AgentInstallView({
                 复制
               </button>
             </div>
-            <p className="mt-2 ui-type-sub leading-relaxed text-text-muted">
+            <p className="mt-2 ui-type-sub text-text-muted">
               在终端执行后点击「重新检测」；若仍检测不到，请重启 Nova
               以刷新 PATH。
             </p>
@@ -1335,7 +1338,7 @@ function AgentInstallView({
         )}
       </section>
 
-      <p className="mt-3 text-center ui-type-sub leading-relaxed text-text-muted">
+      <p className="mt-3 text-center ui-type-sub text-text-muted">
         安装需要联网。公司网络受限时，可展开「手动执行安装命令」在终端完成。
       </p>
     </div>
@@ -1378,7 +1381,7 @@ function InstallStep({
       </span>
       <div className="min-w-0">
         <div className="ui-type-note font-medium text-text">{title}</div>
-        <div className="mt-0.5 ui-type-sub leading-relaxed text-text-muted">
+        <div className="mt-0.5 ui-type-sub text-text-muted">
           {description}
         </div>
       </div>

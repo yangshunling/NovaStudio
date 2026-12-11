@@ -44,6 +44,7 @@ import { registerPromptHandlers } from "./handlers/prompt";
 import { registerGitHandlers } from "./handlers/git";
 import { registerUpdaterHandlers } from "./handlers/updater";
 import { registerAppHandlers } from "./handlers/app";
+import { registerWindowHandlers } from "./handlers/window";
 import { registerUnsavedHandlers } from "./handlers/unsaved";
 import { appLifecycle } from "../lifecycle";
 import { shutdownUpgradeCommands } from "../agents/claude/upgrade";
@@ -203,6 +204,7 @@ export function initIpcHandlers(window: BrowserWindow): void {
   registerGitHandlers();
   registerUpdaterHandlers();
   registerAppHandlers();
+  registerWindowHandlers();
   registerUnsavedHandlers();
 
   // 调度器先于 handler 创建：停止任务的 handler 需要拿到调度器实例

@@ -200,7 +200,12 @@ export function WorkflowRunHistoryView({
 
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           {error ? (
-            <ErrorState message={error} size="compact" />
+            <ErrorState
+              message={error}
+              size="compact"
+              title="无法读取运行记录"
+              onRetry={() => void load()}
+            />
           ) : loading ? (
             <LoadingState text="正在读取运行记录" size="compact" />
           ) : runs.length === 0 ? (

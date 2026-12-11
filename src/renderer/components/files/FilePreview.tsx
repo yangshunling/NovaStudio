@@ -524,11 +524,11 @@ function CodePreview({ code, language }: { code: string; language: string }) {
     <div className="h-full overflow-auto p-4">
       {highlighted ? (
         <pre
-          className="min-h-full whitespace-pre ui-type-code leading-relaxed"
+          className="min-h-full whitespace-pre ui-type-code"
           dangerouslySetInnerHTML={{ __html: highlighted }}
         />
       ) : (
-        <pre className="min-h-full whitespace-pre ui-type-code leading-relaxed text-text-secondary">
+        <pre className="min-h-full whitespace-pre ui-type-code text-text-secondary">
           <code>{code}</code>
         </pre>
       )}

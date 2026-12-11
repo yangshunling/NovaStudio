@@ -125,7 +125,7 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
 
       {/* 任务元信息 */}
       <div className="shrink-0 border-b border-border px-section py-card">
-          <p className="mb-2.5 ui-type-item leading-relaxed text-text">{task.prompt}</p>
+          <p className="mb-2.5 ui-type-item text-text">{task.prompt}</p>
           <div className="flex flex-wrap items-center gap-2 ui-type-sub">
             {project && (
               <span className="inline-flex items-center gap-1.5 rounded-md border border-border px-1.5 py-0.5 text-text-muted">

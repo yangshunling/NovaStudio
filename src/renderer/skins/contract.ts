@@ -86,9 +86,16 @@ export const REQUIRED_TOKENS: readonly string[] = [
   "--c-shadow-sm",
   // 字体
   "--c-font-size",
+  // 行高量表：微字 / 辅助 / 正文 / 长文 / 标题
+  "--c-leading-micro",
+  "--c-leading-caption",
+  "--c-leading-body",
+  "--c-leading-prose",
+  "--c-leading-title",
   "--c-font-sans",
   "--c-font-mono",
   "--c-font-display",
+  "--c-font-wordmark",
   "--c-display-tracking",
   // 圆角
   "--c-radius-sm",
@@ -109,6 +116,10 @@ export const REQUIRED_TOKENS: readonly string[] = [
   "--c-layout-workspace",
   "--c-layout-drawer",
   "--c-layout-header",
+  "--c-layout-titlebar",
+  // Windows 窗口关闭键的悬停色（固定语义色，不随皮肤强调色变化）
+  "--c-window-close",
+  "--c-window-close-foreground",
   "--c-layout-content",
   "--c-layout-modal-w",
   "--c-layout-modal-h",
@@ -161,7 +172,6 @@ export const REQUIRED_TOKENS: readonly string[] = [
   "--c-ring-shadow",
   // 侧栏
   "--c-sidebar-bg",
-  "--c-sidebar-shadow",
   "--c-sidebar-texture",
   // 进度条
   "--c-progress-height",

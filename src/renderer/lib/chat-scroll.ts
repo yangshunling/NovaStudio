@@ -44,6 +44,12 @@ export function findChatViewport(): HTMLElement | null {
   return document.getElementById(CHAT_VIEWPORT_ID);
 }
 
+/** 滚到会话最底部（最新消息一定在窗口内，直接滚容器即可） */
+export function scrollChatToBottom(behavior: ScrollBehavior = "smooth"): void {
+  const viewport = findChatViewport();
+  viewport?.scrollTo({ top: viewport.scrollHeight, behavior });
+}
+
 export function findMessageElement(
   viewport: HTMLElement,
   id: string,

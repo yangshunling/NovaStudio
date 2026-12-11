@@ -22,16 +22,25 @@
 :where([data-theme]) {
   /* === 字体栈 ===
    *
-   * 不打包字体文件（离线优先、控制安装包体积），也不指定第三方字体：
-   * 全部界面文字使用系统默认字体，字形随各平台原生渲染。
+   * 除品牌标语子集外不打包字体文件（离线优先、控制安装包体积）：
+   * 界面文字使用系统默认字体，字形随各平台原生渲染。
    *
-   * 只有三个族，与排版角色一一对应：
-   *   sans    —— 全部界面文字（标题 / 正文 / 标签 / 辅助），system-ui
-   *   mono    —— 路径 / ID / 命令 / 代码，系统等宽字体
-   *   display —— 品牌专用的人文衬线，当前仅作保留字族（侧栏刊头已改用标语图）
-   * 除此之外任何标题或正文都不使用衬线；皮肤若想统一，覆盖 display 即可。
+   * 字体族与排版角色一一对应：
+   *   sans     —— 全部界面文字（标题 / 正文 / 标签 / 辅助），system-ui
+   *   mono     —— 路径 / ID / 命令 / 代码，系统等宽字体
+   *   display  —— 展示衬线，只给品牌 / 空会话入口使用
+   *   wordmark —— 侧栏标语「Work is Agentic」专用，随包携带的 9KB 字母子集
+   * 皮肤若想统一，覆盖 display / wordmark 即可。
    */
-  --c-font-size: 13px;
+  --c-font-size: 12px;
+  /* 行高量表：无单位，随字号等比缩放。
+   * 组件只通过排版角色继承行高，不再散写 leading-*；
+   * 徽标 / 紧凑条等确实需要固定行高的场景，才用工具类显式覆盖。 */
+  --c-leading-micro: 1.35;
+  --c-leading-caption: 1.45;
+  --c-leading-body: 1.55;
+  --c-leading-prose: 1.7;
+  --c-leading-title: 1.25;
   /* 系统默认字体单独成 token：设置页预览始终显示真正的系统字体，
    * 不会因为用户当前选了别的预设而被 --c-font-sans 的覆盖带偏。 */
   --c-font-preset-system:
@@ -40,11 +49,14 @@
   --c-font-sans: var(--c-font-preset-system);
   --c-font-mono:
     ui-monospace, "Cascadia Mono", Consolas, "Microsoft YaHei UI", monospace;
-  /* 品牌专用：只有 .ui-type-brand 引用（侧栏刊头已改用标语图，角色类保留）。
-   * 采用系统人文衬线（真斜体）；中文回退到宋体系，保持「刊头」气质。 */
+  /* 展示衬线：供 .ui-type-brand / .ui-type-entrance 使用（侧栏标语另走 wordmark）。
+   * 系统人文衬线；中文回退宋体系，保持「刊头」气质。 */
   --c-font-display:
     "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman",
     "Songti SC", "Noto Serif CJK SC", "SimSun", serif;
+  /* 品牌标语专用：Fraunces 的可变字体子集（只含 "Work is Agentic" 的字母），
+   * 固定使用，不跟随设置页的界面字体切换。 */
+  --c-font-wordmark: "Nova Wordmark", var(--c-font-preset-system);
 
   /* 设置页可选字体：只放字体栈，选项清单在 skins/typography.ts。
    * 切换时 --c-font-sans 引用这里的某个变量，因此改字体值只改本文件。 */
@@ -100,6 +112,13 @@
   --c-layout-workspace: clamp(240px, 28vw, 320px);
   --c-layout-drawer: 560px;
   --c-layout-header: 56px;
+  /* Windows 自绘标题栏高度：只装品牌与窗口控制，不承担页面级操作。
+   * 40px 在桌面应用的常规高度上留出一点呼吸感，13px 标语与 28px 窗口按钮
+   * 都有均匀的上下留白 */
+  --c-layout-titlebar: 40px;
+  /* 窗口关闭键的悬停色：Windows 语义色，独立于皮肤强调色 */
+  --c-window-close: #c42b1c;
+  --c-window-close-foreground: #ffffff;
   --c-layout-content: 896px;
   --c-layout-modal-w: 80vw;
   --c-layout-modal-h: 80vh;

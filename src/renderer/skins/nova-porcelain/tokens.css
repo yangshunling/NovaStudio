@@ -149,7 +149,6 @@
 
   /* === 侧栏：近白中性底 + 斜向釉光与瓷胎颗粒 === */
   --c-sidebar-bg: linear-gradient(180deg, #fbfbfc 0%, #f2f4f6 100%);
-  --c-sidebar-shadow: inset -1px 0 0 #dfe2e6;
   --c-sidebar-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E"),
     linear-gradient(135deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 44%);
 

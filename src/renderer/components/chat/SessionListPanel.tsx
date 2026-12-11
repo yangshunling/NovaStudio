@@ -49,8 +49,10 @@ import { toMessage } from "../../lib/utils";
 import { requestComposerFocus } from "../../lib/chat-events";
 import { clampMenuPosition } from "../../lib/popup";
 import { useDismissableLayer } from "../../hooks/useDismissableLayer";
+import { useMenuState } from "../../hooks/useMenuState";
 import { EmptyState } from "../ui/EmptyState";
 import { IconButton } from "../ui/IconButton";
+import { Collapsible } from "../ui/Collapsible";
 import { ListPane } from "../ui/ListPane";
 import { Spinner } from "../ui/Spinner";
 import type { Session } from "@shared/types";
@@ -427,7 +429,7 @@ export function SessionListPanel() {
           <IconButton
             icon={<MessageSquarePlus className="h-4 w-4" />}
             label="新建会话"
-            tone="muted"
+            tone="accent"
             onClick={startNewSession}
           />
         )
@@ -460,12 +462,12 @@ export function SessionListPanel() {
                   }`}
                 />
                 <span className="ui-type-sub font-medium">{group.label}</span>
-                <span className="ui-type-sub tabular-nums text-text-muted">
-                  {group.items.length}
-                </span>
+                <span className="ui-count-badge">{group.items.length}</span>
               </button>
-              {!collapsed && (
-                <div className="ui-stagger space-y-0.5">
+              <Collapsible open={!collapsed}>
+                {/* 展开动画由 Collapsible 的高度过渡承担；不再叠 stagger，
+                    否则每次展开都要等最长 280ms 的逐行延迟，列表会先空后满 */}
+                <div className="space-y-1">
 
                   {group.items.map((session) => (
                     <SessionRow
@@ -507,7 +509,7 @@ export function SessionListPanel() {
                     />
                   ))}
                 </div>
-              )}
+              </Collapsible>
             </div>
           );
         })
@@ -570,24 +572,29 @@ function SessionRow({
   const [editTitle, setEditTitle] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   /** 菜单坐标（视口坐标）；null 表示关闭 */
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const {
+    menu,
+    closing: menuClosing,
+    openMenu,
+    closeMenu,
+  } = useMenuState<{ x: number; y: number }>();
   const menuRef = useRef<HTMLDivElement>(null);
 
   const startEdit = () => {
-    setMenu(null);
+    closeMenu();
     setEditTitle(session.title);
     setEditing(true);
   };
 
   /** 在视口坐标处打开菜单；坐标会被收拢到窗口内 */
   const openMenuAt = (x: number, y: number) => {
-    setMenu(
+    openMenu(
       clampMenuPosition(x, y, { width: MENU_WIDTH, height: MENU_HEIGHT }),
     );
   };
 
   const requestDelete = async () => {
-    setMenu(null);
+    closeMenu();
     const confirmed = await confirmDialog({
       title: `删除会话「${session.title}」？`,
       message: "此操作不可恢复。",
@@ -598,7 +605,7 @@ function SessionRow({
   };
 
   // 菜单：外部点击 / Esc / 滚动 / 窗口缩放时关闭
-  useDismissableLayer(Boolean(menu), () => setMenu(null), [menuRef]);
+  useDismissableLayer(Boolean(menu), closeMenu, [menuRef]);
   const submitEdit = () => {
     const t = editTitle.trim();
     if (t && t !== session.title) onRename(t);
@@ -715,18 +722,16 @@ function SessionRow({
           style={{ accentColor: "var(--c-accent)" }}
         />
       ) : (
-        isActive && (
-          <span
-            aria-hidden
-            className="ui-row-rail absolute left-0 top-1/2 h-5 w-indicator -translate-y-1/2 rounded-full"
-          />
-        )
+        <span
+          aria-hidden
+          className="ui-row-rail absolute left-0 top-1/2 h-5 w-indicator -translate-y-1/2 rounded-full"
+        />
       )}
 
       <div className="min-w-0 flex-1">
         {/* 标题独占第一行并铺满整行宽度：行内没有常驻操作按钮，不需要预留右边距 */}
         <div
-          className={`min-w-0 truncate ui-type-item leading-5 ${
+          className={`min-w-0 truncate ui-type-item ${
             isActive && !selectionMode ? "font-medium" : ""
           }`}
         >
@@ -778,12 +783,17 @@ function SessionRow({
 
       {/* 置顶 / 重命名 / 分享 / 终端 / 多选 / 删除统一收进右键菜单，保持列表清爽 */}
       {!selectionMode && menu && (
-        <MenuPanel x={menu.x} y={menu.y} menuRef={menuRef}>
+        <MenuPanel
+          x={menu.x}
+          y={menu.y}
+          menuRef={menuRef}
+          closing={menuClosing}
+        >
           <MenuItem
             icon={session.pinnedAt ? PinOff : Pin}
             label={session.pinnedAt ? "取消置顶" : "置顶"}
             onClick={() => {
-              setMenu(null);
+              closeMenu();
               onTogglePin();
             }}
           />
@@ -792,7 +802,7 @@ function SessionRow({
             icon={Share2}
             label="分享会话"
             onClick={() => {
-              setMenu(null);
+              closeMenu();
               onShare();
             }}
           />
@@ -800,7 +810,7 @@ function SessionRow({
             icon={SquareTerminal}
             label="新建终端"
             onClick={() => {
-              setMenu(null);
+              closeMenu();
               onNewTerminal();
             }}
           />
@@ -809,7 +819,7 @@ function SessionRow({
             icon={ListChecks}
             label="多选"
             onClick={() => {
-              setMenu(null);
+              closeMenu();
               onStartSelection();
             }}
           />

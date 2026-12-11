@@ -26,22 +26,24 @@ export interface AppSettings {
   theme: string;
   fontSize: number;
   chatFontSize: number;
-  terminalFontSize: number;
+  fontFamily: string;
   automationConcurrency: number;
   automationPollIntervalSec: number;
   agentTimeoutMinutes: number;
+  desktopNotifications: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   defaultAgent: "",
   defaultCwd: "",
   theme: "",
-  fontSize: 13,
-  chatFontSize: 13,
-  terminalFontSize: 15,
+  fontSize: 12,
+  chatFontSize: 12,
+  fontFamily: "",
   automationConcurrency: 3,
   automationPollIntervalSec: 30,
   agentTimeoutMinutes: 30,
+  desktopNotifications: true,
 };
 ```
 
@@ -65,10 +67,11 @@ const SETTING_CODECS: {
   theme: { encode: String, decode: raw => raw },
   fontSize: { encode: String, decode: raw => Number(raw) },
   chatFontSize: { encode: String, decode: raw => Number(raw) },
-  terminalFontSize: { encode: String, decode: raw => Number(raw) },
+  fontFamily: { encode: String, decode: raw => raw },
   automationConcurrency: { encode: String, decode: raw => Number(raw) },
   automationPollIntervalSec: { encode: String, decode: raw => Number(raw) },
   agentTimeoutMinutes: { encode: String, decode: raw => Number(raw) },
+  desktopNotifications: { encode: String, decode: raw => raw !== "false" },
 };
 
 const SETTING_KEYS = Object.keys(SETTING_CODECS) as (keyof AppSettings)[];
@@ -86,7 +89,6 @@ IPC 是进程边界，不能假设调用方来自本项目界面。
 const INTEGER_LIMITS = {
   fontSize: [8, 64],
   chatFontSize: [8, 64],
-  terminalFontSize: [8, 64],
   automationConcurrency: [1, 10],
   automationPollIntervalSec: [5, 600],
   agentTimeoutMinutes: [1, 1440],
@@ -131,7 +133,20 @@ handle("window:setAppearance", ({ appearance }) => {
 });
 ```
 
-渲染层每次应用皮肤都会把 `appearance` 同步过来，Windows 标题栏 / 系统控件即时切换。
+渲染层每次应用皮肤都会把 `appearance` 同步过来，驱动系统控件配色。
+Windows 标题栏由应用自绘，颜色直接来自皮肤 token，不经过这里。
+
+窗口控制（Windows 自绘标题栏）：
+
+```ts
+handle("window:minimize", () => { getMainWindow()?.minimize(); return true; });
+handle("window:toggleMaximize", () => { /* maximize / unmaximize */ });
+handle("window:close", () => { getMainWindow()?.close(); return true; });
+handle("window:state", () => ({ maximized: getMainWindow()?.isMaximized() ?? false }));
+```
+
+关闭走 `win.close()`，仍会触发主进程的未保存改动确认；最大化 / 还原状态
+通过 `window:maximized` 推送给渲染层，双击拖拽区、Win+↑、贴边分屏都会触发。
 
 ---
 
@@ -141,8 +156,8 @@ handle("window:setAppearance", ({ appearance }) => {
 
 | 分组 | 文件 | 控件 |
 |---|---|---|
-| 通用 | `GeneralPanel.tsx` | 默认 Agent、默认工作目录 |
-| 外观 | `AppearancePanel.tsx` | 皮肤、界面字体、界面字号、聊天字号、终端字号 |
+| 通用 | `GeneralPanel.tsx` | 默认 Agent、默认工作目录、桌面通知 |
+| 外观 | `AppearancePanel.tsx` | 皮肤、界面字体、界面字号、聊天字号 |
 | 自动化 | `AutomationPanel.tsx` | 并发数 1–10、轮询间隔、单次超时 |
 | 关于与更新 | `AboutPanel.tsx` | 版本 / 运行时信息、检查 / 下载 / 安装 |
 
@@ -164,7 +179,6 @@ handle("window:setAppearance", ({ appearance }) => {
 | `theme` | 启动时 `loadSkinSettings` |
 | `fontSize` | `applyFontSize` |
 | `chatFontSize` | `applyChatFontSize` |
-| `terminalFontSize` | `TerminalView` |
 | `automationConcurrency` | `scheduler.concurrencyLimit` |
 | `automationPollIntervalSec` | `scheduler.pollIntervalMs` |
 | `agentTimeoutMinutes` | `AgentService.resolveTimeoutMs` + `line-run` |
@@ -179,8 +193,7 @@ Nova 不维护自己的 Agent 接入配置：
 
 - 登录、模型、权限全部复用 `~/.claude`；
 - 「Agent 配置」页直接编辑 `~/.claude/settings.json`；
-- 修改后自动保存（500ms 防抖）写回，只改 `env` 与 `permissions.defaultMode`，
-  保留 hooks / plugins / statusLine 等；
+- 修改后自动保存（500ms 防抖）写回，主要改 `env` 与 `permissions.defaultMode`，另会写 / 删顶层 `apiKeyHelper`；其余 hooks / plugins / statusLine 保留；
 - 旧版 `~/.novastudio/agent-connections` 会在启动时迁移并归档。
 
 ---
@@ -229,7 +242,10 @@ Nova 不维护自己的 Agent 接入配置：
 
 ```ts
 function normalizePermissionMode(value) {
-  if (!value?.trim()) return "default";
+  // 未配置时回退到全局默认（bypassPermissions），不是字符串 "default"
+  if (typeof value !== "string" || !value.trim()) {
+    return DEFAULT_PERMISSION_MODE;
+  }
   const trimmed = value.trim();
   return trimmed === "manual" ? "default" : trimmed; // settings 里叫 default，命令行叫 manual
 }
@@ -335,13 +351,13 @@ Claude 检测：`claude --version`，10 秒超时。
 - [ ] `window:setAppearance` 驱动 `nativeTheme`。
 - [ ] 字号修改立即生效并持久化。
 - [ ] Agent 配置直接读写 `~/.claude/settings.json`。
-- [ ] 只改 `env` 与 `permissions.defaultMode`，保留其他键。
+- [ ] 主要改 `env` 与 `permissions.defaultMode`（另含顶层 `apiKeyHelper`），保留其他键。
 - [ ] 原子写入；无法解析时拒绝写入。
 - [ ] 模型 ID 的 `[context]` 正确拆分 / 拼接。
 - [ ] 鉴权方式与 CLI 请求头一致。
 - [ ] 模型列表兼容对象 / 字符串数组。
 - [ ] 旧版 Agent 连接 / MCP / Skill 迁移幂等。
 - [ ] 检测并行，失败视为未安装。
-- [ ] 设置弹框为通用 / 外观 / 终端 / 自动化 / 关于五个独立面板。
+- [ ] 设置弹框为通用 / 外观 / 自动化 / 关于与更新四个独立面板。
 - [ ] 皮肤切换位于外观面板，侧栏不再提供昼夜按钮。
 - [ ] Agent 升级检查 / 执行可用，进度实时展示。

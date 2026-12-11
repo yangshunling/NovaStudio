@@ -9,11 +9,7 @@
  * - 中键：直接关闭当前标签
  */
 
-import {
-  useRef,
-  useState,
-  type MouseEvent as ReactMouseEvent,
-} from "react";
+import { useRef, type MouseEvent as ReactMouseEvent } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -26,8 +22,10 @@ import {
 import { useFileViewerStore } from "../../stores/fileViewer";
 import { useTerminalStore } from "../../stores/terminal";
 import { FileTypeIcon } from "../ui/FileTypeIcon";
+import { Tooltip } from "../ui/Tooltip";
 import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import { useDismissableLayer } from "../../hooks/useDismissableLayer";
+import { useMenuState } from "../../hooks/useMenuState";
 import { clampMenuPosition } from "../../lib/popup";
 import { confirmDialog } from "../../stores/confirm";
 
@@ -42,11 +40,14 @@ export function CenterTabs() {
   const terminals = useTerminalStore((s) => s.terminals);
   const closeTerminals = useTerminalStore((s) => s.closeMany);
 
-  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(
-    null,
-  );
+  const {
+    menu,
+    closing: menuClosing,
+    openMenu: showMenu,
+    closeMenu,
+  } = useMenuState<{ id: string; x: number; y: number }>();
   const menuRef = useRef<HTMLDivElement>(null);
-  useDismissableLayer(Boolean(menu), () => setMenu(null), [menuRef]);
+  useDismissableLayer(Boolean(menu), closeMenu, [menuRef]);
 
   if (tabs.length === 0 && terminals.length === 0) return null;
 
@@ -107,7 +108,7 @@ export function CenterTabs() {
 
   const openMenu = (event: ReactMouseEvent, id: string) => {
     event.preventDefault();
-    setMenu({
+    showMenu({
       id,
       ...clampMenuPosition(event.clientX, event.clientY, {
         width: MENU_WIDTH,
@@ -173,24 +174,26 @@ export function CenterTabs() {
               className={tabClass(active)}
               {...tabHandlers(tab.id)}
             >
-              <button
-                type="button"
-                onClick={() => activateTab(tab.id)}
-                title={tab.relativePath}
-                className="flex min-w-0 flex-1 items-center gap-1.5 px-2 text-left"
-              >
-                <FileTypeIcon name={tab.name} size={14} />
-                <span className="truncate ui-type-note">{tab.name}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => closeOne(tab.id)}
-                title={`关闭 ${tab.name}`}
-                aria-label={`关闭 ${tab.name}`}
-                className={closeButtonClass}
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
+              <Tooltip content={tab.relativePath}>
+                <button
+                  type="button"
+                  onClick={() => activateTab(tab.id)}
+                  className="flex min-w-0 flex-1 items-center gap-1.5 px-2 text-left"
+                >
+                  <FileTypeIcon name={tab.name} size={14} />
+                  <span className="truncate ui-type-note">{tab.name}</span>
+                </button>
+              </Tooltip>
+              <Tooltip content={`关闭 ${tab.name}`}>
+                <button
+                  type="button"
+                  onClick={() => closeOne(tab.id)}
+                  aria-label={`关闭 ${tab.name}`}
+                  className={closeButtonClass}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </Tooltip>
             </div>
           );
         })}
@@ -203,37 +206,44 @@ export function CenterTabs() {
               className={tabClass(active)}
               {...tabHandlers(tab.id)}
             >
-              <button
-                type="button"
-                onClick={() => activateTab(tab.id)}
-                title={`${tab.name} · ${tab.cwd}`}
-                className="flex min-w-0 flex-1 items-center gap-1.5 px-2 text-left"
-              >
-                <SquareTerminal className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate ui-type-note">{tab.name}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => closeOne(tab.id)}
-                title={`关闭 ${tab.name}`}
-                aria-label={`关闭 ${tab.name}`}
-                className={closeButtonClass}
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
+              <Tooltip content={`${tab.name} · ${tab.cwd}`}>
+                <button
+                  type="button"
+                  onClick={() => activateTab(tab.id)}
+                  className="flex min-w-0 flex-1 items-center gap-1.5 px-2 text-left"
+                >
+                  <SquareTerminal className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate ui-type-note">{tab.name}</span>
+                </button>
+              </Tooltip>
+              <Tooltip content={`关闭 ${tab.name}`}>
+                <button
+                  type="button"
+                  onClick={() => closeOne(tab.id)}
+                  aria-label={`关闭 ${tab.name}`}
+                  className={closeButtonClass}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </Tooltip>
             </div>
           );
         })}
       </div>
 
       {menu && menuIndex >= 0 && (
-        <MenuPanel x={menu.x} y={menu.y} menuRef={menuRef}>
+        <MenuPanel
+          x={menu.x}
+          y={menu.y}
+          menuRef={menuRef}
+          closing={menuClosing}
+        >
           <MenuItem
             icon={X}
             label="关闭"
             onClick={() => {
               closeOne(menu.id);
-              setMenu(null);
+              closeMenu();
             }}
           />
           <MenuItem
@@ -245,7 +255,7 @@ export function CenterTabs() {
                 .filter((tab) => tab.id !== menu.id)
                 .map((tab) => tab.id);
               void closeIds(new Set(others), menu.id);
-              setMenu(null);
+              closeMenu();
             }}
           />
           <MenuSeparator />
@@ -257,7 +267,7 @@ export function CenterTabs() {
               void closeIds(
                 new Set(allTabs.slice(0, menuIndex).map((tab) => tab.id)),
               );
-              setMenu(null);
+              closeMenu();
             }}
           />
           <MenuItem
@@ -268,7 +278,7 @@ export function CenterTabs() {
               void closeIds(
                 new Set(allTabs.slice(menuIndex + 1).map((tab) => tab.id)),
               );
-              setMenu(null);
+              closeMenu();
             }}
           />
           <MenuSeparator />
@@ -278,7 +288,7 @@ export function CenterTabs() {
             danger
             onClick={() => {
               void closeIds(new Set(allTabs.map((tab) => tab.id)));
-              setMenu(null);
+              closeMenu();
             }}
           />
         </MenuPanel>

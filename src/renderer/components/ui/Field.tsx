@@ -15,7 +15,7 @@ import type {
 /**
  * 输入框外观：按「宽度」与「密度」组合。
  *
- * - form：页面表单，13px + 设计 token 内边距；
+ * - form：页面表单，12px + 设计 token 内边距；
  * - compact：工作流编辑器等紧凑面板，14px + 固定内边距。
  *
  * 宽度单独控制，避免再出现「先拼 w-full 再用正则删掉」的写法。
@@ -102,7 +102,7 @@ export function Field({
       </div>
       {control}
       {hint && (
-        <p className="mt-1 shrink-0 ui-type-note leading-relaxed text-text-muted">
+        <p className="mt-1 shrink-0 ui-type-note text-text-muted">
           {hint}
         </p>
       )}

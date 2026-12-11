@@ -61,7 +61,7 @@ export function TaskCard({
           className="mt-1.5"
         />
         <p
-          className="line-clamp-2 min-w-0 flex-1 ui-type-item leading-snug text-text"
+          className="line-clamp-2 min-w-0 flex-1 ui-type-item text-text"
           title={task.prompt}
         >
           {task.prompt}

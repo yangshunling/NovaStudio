@@ -78,7 +78,7 @@ export function SettingsRow({
       <div className="min-w-0 flex-1">
         <p className="ui-type-body text-text">{label}</p>
         {hint && (
-          <p className="mt-0.5 ui-type-note leading-relaxed text-text-muted">
+          <p className="mt-0.5 ui-type-note text-text-muted">
             {hint}
           </p>
         )}

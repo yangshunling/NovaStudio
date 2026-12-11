@@ -19,6 +19,7 @@ import { ipc } from "../../lib/ipc";
 import { formatBytes, isSameText, normalizeNewlines, toMessage } from "../../lib/utils";
 import { clampMenuPosition } from "../../lib/popup";
 import { useDismissableLayer } from "../../hooks/useDismissableLayer";
+import { useMenuState } from "../../hooks/useMenuState";
 import {
   useAssetCatalog,
   useKnowledgeBasesStore,
@@ -33,12 +34,12 @@ import { Page, PageBody, PageHeader, PageToolbar } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
 import { SearchInput } from "../ui/SearchInput";
 import { ListItem, ListPane } from "../ui/ListPane";
+import { EmptyBlock, EmptyState, ErrorState } from "../ui/EmptyState";
 import {
-  EmptyBlock,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-} from "../ui/EmptyState";
+  Skeleton,
+  SkeletonHeader,
+  SkeletonList,
+} from "../ui/Skeleton";
 import { FileTypeIcon } from "../ui/FileTypeIcon";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Button } from "../ui/Button";
@@ -122,11 +123,16 @@ export function KnowledgeView() {
   };
 
   /** 知识库右键菜单：同一时间只开一个 */
-  const [contextMenu, setContextMenu] = useState<{
+  const {
+    menu: contextMenu,
+    closing: contextMenuClosing,
+    openMenu: openContextMenu,
+    closeMenu: closeContextMenu,
+  } = useMenuState<{
     asset: KnowledgeBaseAsset;
     x: number;
     y: number;
-  } | null>(null);
+  }>();
   const contextMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -212,7 +218,7 @@ export function KnowledgeView() {
   // 右键菜单：外部点击 / Esc / 滚动 / 窗口缩放时关闭
   useDismissableLayer(
     Boolean(contextMenu),
-    () => setContextMenu(null),
+    closeContextMenu,
     [contextMenuRef],
   );
 
@@ -248,7 +254,7 @@ export function KnowledgeView() {
   ) => {
     event.preventDefault();
     selectBase(asset.id);
-    setContextMenu({
+    openContextMenu({
       asset,
       ...clampMenuPosition(event.clientX, event.clientY, {
         width: MENU_WIDTH,
@@ -339,7 +345,7 @@ export function KnowledgeView() {
   };
 
   const openFolder = async (asset: KnowledgeBaseAsset) => {
-    setContextMenu(null);
+    closeContextMenu();
     const ok = await ipc.revealKnowledgeBase(asset.id);
     if (!ok) toast.error("无法打开知识库目录");
   };
@@ -347,7 +353,18 @@ export function KnowledgeView() {
   return (
     <Page>
         {loading && bases.length === 0 ? (
-          <LoadingState text="正在扫描知识库" className="h-full" />
+          /* 骨架屏与真实布局同构：左侧知识库列表 + 右侧文档区，数据到达时只换内容 */
+          <div className="ui-skeleton-delay flex min-h-0 flex-1">
+            <ListPane title="知识库" hue="blue">
+              <SkeletonList rows={6} label="正在扫描知识库" />
+            </ListPane>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <SkeletonHeader />
+              <div className="min-h-0 flex-1 p-section">
+                <Skeleton className="h-full min-h-40 w-full rounded-xl" />
+              </div>
+            </div>
+          </div>
         ) : error && bases.length === 0 ? (
           <ErrorState message={error} onRetry={reload} />
         ) : bases.length === 0 ? (
@@ -699,6 +716,7 @@ export function KnowledgeView() {
           x={contextMenu.x}
           y={contextMenu.y}
           menuRef={contextMenuRef}
+          closing={contextMenuClosing}
         >
           <MenuItem
             icon={FolderOpen}
@@ -710,7 +728,7 @@ export function KnowledgeView() {
             label="重命名 / 编辑简介"
             onClick={() => {
               const asset = contextMenu.asset;
-              setContextMenu(null);
+              closeContextMenu();
               selectBase(asset.id);
               setEditOpen(true);
             }}
@@ -722,7 +740,7 @@ export function KnowledgeView() {
             danger
             onClick={() => {
               const asset = contextMenu.asset;
-              setContextMenu(null);
+              closeContextMenu();
               void handleDeleteBase(asset);
             }}
           />
@@ -868,7 +886,7 @@ function SearchResults({
                 {hit.relativePath}
               </span>
             </div>
-            <p className="mt-1 line-clamp-2 ui-type-body leading-relaxed text-text-secondary">
+            <p className="mt-1 line-clamp-2 ui-type-body text-text-secondary">
               <HighlightedSnippet text={hit.snippet} />
             </p>
           </div>
@@ -1200,7 +1218,7 @@ function KnowledgeFormModal({
             onChange={(event) => setDescription(event.target.value)}
             rows={3}
             placeholder="一句话说明这个知识库收录什么资料"
-            className="resize-y leading-relaxed"
+            className="resize-y"
           />
         </Field>
       </div>

@@ -305,7 +305,7 @@ const MARKDOWN_COMPONENTS: Components = {
   ),
 
   p: ({ children, node }) => (
-    <p className={`mb-2 leading-relaxed${alignClass(node)}`}>{children}</p>
+    <p className={`mb-2${alignClass(node)}`}>{children}</p>
   ),
 
   ul: ({ children }) => <ul className="mb-2 ml-4 list-disc space-y-1">{children}</ul>,

@@ -96,19 +96,17 @@ export function ListItem({
 }: ListItemProps) {
   return (
     <div
-      className={`ui-cv-row relative flex w-full items-center rounded-lg transition-colors ${
+      className={`ui-cv-row ui-surface-transition relative flex w-full items-center rounded-lg ${
         active
           ? "ui-list-active text-text"
           : "text-text-secondary hover:bg-surface-hover hover:text-text"
       }`}
     >
-      {/* 选中态：左侧细竖条，与会话列表保持一致 */}
-      {active && (
-        <span
-          aria-hidden
-          className="ui-list-rail absolute left-0 top-1/2 h-5 w-indicator -translate-y-1/2 rounded-full"
-        />
-      )}
+      {/* 选中态：左侧细竖条，与会话列表保持一致。常驻挂载，只做透明度 / 缩放过渡 */}
+      <span
+        aria-hidden
+        className="ui-list-rail absolute left-0 top-1/2 h-5 w-indicator -translate-y-1/2 rounded-full"
+      />
 
       <button
         type="button"
@@ -131,7 +129,7 @@ export function ListItem({
 
         <span className="min-w-0 flex-1">
           <span
-            className={`block truncate ui-type-item leading-5 ${
+            className={`block truncate ui-type-item ${
               active ? "font-medium" : ""
             }`}
           >

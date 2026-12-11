@@ -39,7 +39,7 @@ const SETTINGS_SECTIONS: Array<{
   { id: "about", label: "关于与更新", Icon: Info },
 ];
 
-export function SettingsModal() {
+export function SettingsModal({ open = true }: { open?: boolean }) {
   const setShowSettings = useChatStore((s) => s.setShowSettings);
   const updateNotice = useUpdaterStore((s) => hasUpdateNotice(s.state));
   const [section, setSection] = useState<SettingsSection>("general");
@@ -50,9 +50,9 @@ export function SettingsModal() {
   }, []);
 
   return (
-    // 由 App.tsx 的 showSettings 条件渲染控制挂载，因此此处 open 恒为 true
+    // App 负责在首次打开后保持挂载，open 变化时 Modal 自己播完退场
     <Modal
-      open={true}
+      open={open}
       onClose={() => setShowSettings(false)}
       size={{
         width: "var(--c-layout-modal-w)",

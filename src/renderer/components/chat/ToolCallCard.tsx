@@ -20,6 +20,7 @@ import type { FileChange } from "../../lib/tool-diff";
 import { formatJson, truncateText } from "../../lib/utils";
 import { imageSrc } from "../../lib/attachment";
 import { ToolDiffView } from "./ToolDiffView";
+import { Collapsible } from "../ui/Collapsible";
 import { Spinner } from "../ui/Spinner";
 
 const TOOL_ICONS: Record<ToolKind, typeof FileText> = {
@@ -171,8 +172,14 @@ export const ToolCallCard = memo(function ToolCallCard({
         </span>
       </button>
 
-      {!collapsed && (
-        <div className="ui-well space-y-2 border-t border-border p-3">
+      <Collapsible open={!collapsed}>
+        {/* 有 diff 时去掉内边距：让增删底色与行号铺满卡片宽度，
+            不再在四周留一圈「纸边」。其他输出仍保留常规内边距。 */}
+        <div
+          className={`ui-well border-t border-border ${
+            changes.length > 0 ? "" : "space-y-2 p-3"
+          }`}
+        >
           {changes.length > 0 ? (
             <ToolDiffView changes={changes} />
           ) : (
@@ -180,7 +187,7 @@ export const ToolCallCard = memo(function ToolCallCard({
               <div className="mb-1 ui-type-sub font-medium text-text-muted">
                 输入
               </div>
-              <pre className="max-h-40 overflow-auto rounded-lg border border-border bg-surface-2/50 px-3 py-2 ui-type-code-sm leading-relaxed text-text-secondary">
+              <pre className="max-h-40 overflow-auto rounded-lg border border-border bg-surface-2/50 px-3 py-2 ui-type-code-sm text-text-secondary">
                 {truncateText(argsText ?? formatJson(args), 500)}
               </pre>
             </div>
@@ -188,12 +195,12 @@ export const ToolCallCard = memo(function ToolCallCard({
 
           {/* 有 diff 且成功时回执没有信息量；失败时错误信息必须保留 */}
           {done && result && (changes.length === 0 || failed) && (
-            <div>
+            <div className={changes.length > 0 ? "border-t border-border p-3" : ""}>
               <div className="mb-1 ui-type-sub font-medium text-text-muted">
                 {failed ? "错误" : "输出"}
               </div>
               <pre
-                className={`max-h-48 overflow-auto rounded-lg border px-3 py-2 ui-type-code-sm leading-relaxed ${
+                className={`max-h-48 overflow-auto rounded-lg border px-3 py-2 ui-type-code-sm ${
                   failed
                     ? "border-error/30 bg-error-bg text-error"
                     : "border-border bg-surface-2/50 text-text-muted"
@@ -206,7 +213,7 @@ export const ToolCallCard = memo(function ToolCallCard({
 
           {/* 截图 / 图片类工具输出：base64 直接内联展示，避免再落文件 */}
           {resultImages && resultImages.length > 0 && (
-            <div>
+            <div className={changes.length > 0 ? "border-t border-border p-3" : ""}>
               <div className="mb-1 ui-type-sub font-medium text-text-muted">
                 图片
               </div>
@@ -227,7 +234,7 @@ export const ToolCallCard = memo(function ToolCallCard({
             </div>
           )}
         </div>
-      )}
+      </Collapsible>
     </div>
   );
 });

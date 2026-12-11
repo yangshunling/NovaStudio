@@ -3,9 +3,13 @@
  *
  * 项目与会话列表已迁到「会话管理」页面（SessionListPanel），
  * 这里只保留全局功能入口；新建会话在会话列表右上角。
+ *
+ * 支持收起为图标模式：小窗口下把侧栏压到 64px，只保留图标。
+ * 分组标题改为分割线，数量徽标改为小圆点，名称通过 hover title 提示。
  */
 
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useChatStore } from "../../stores/chat";
 import { ipc } from "../../lib/ipc";
 import {
@@ -15,6 +19,8 @@ import {
 import { hasUpdateNotice, useUpdaterStore } from "../../stores/updater";
 import { toast } from "../../stores/toast";
 import type { WorkflowRun } from "@shared/types";
+import { IconButton } from "../ui/IconButton";
+import { Tooltip } from "../ui/Tooltip";
 import {
   AlarmClock,
   Bot,
@@ -24,6 +30,8 @@ import {
   ListTodo,
   MessageSquare,
   MessageSquareText,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plug,
   Settings,
   Sparkles,
@@ -34,13 +42,177 @@ import {
 
 /** 导航项字号 */
 const FONT_BODY = "ui-type-item";
+/** 收起状态持久化键 */
+const COLLAPSED_KEY = "nova-sidebar-collapsed";
 
-export function Sidebar() {
+/** 收起时文字 / 控件的过渡：统一属性与时长，避免多处漂移 */
+const COLLAPSE_TEXT =
+  "overflow-hidden text-ellipsis whitespace-nowrap transition-[max-width,opacity] duration-200";
+const COLLAPSE_CONTROL =
+  "overflow-hidden transition-[max-width,opacity] duration-200";
+const PAD_TRANSITION = "transition-[padding] duration-200";
+
+/** 收起 / 展开时可折叠内容的宽度上限与透明度 */
+function collapseState(collapsed: boolean, expandedMax: string): string {
+  return collapsed ? "max-w-0 opacity-0" : `${expandedMax} opacity-100`;
+}
+
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+interface SidebarItemProps {
+  icon: ReactNode;
+  label: string;
+  collapsed: boolean;
+  active?: boolean;
+  onClick: () => void;
+  /** 展开时尾部内容（数量 / 运行状态） */
+  trailing?: ReactNode;
+  /** 收起时尾部的替代圆点；没有则不显示 */
+  dot?: "accent" | "muted" | "error";
+  /** 收起时 title / aria-label 里补充的说明 */
+  hint?: string;
+}
+
+function SidebarItem({
+  icon,
+  label,
+  collapsed,
+  active = false,
+  onClick,
+  trailing,
+  dot,
+  hint,
+}: SidebarItemProps) {
+  const accessibleLabel = hint ? `${label}，${hint}` : label;
+  return (
+    /* 收起成图标栏后，名称只能靠提示：这里用自绘 Tooltip 取代原生 title */
+    <Tooltip
+      content={accessibleLabel}
+      disabled={!collapsed}
+      side={collapsed ? "right" : "top"}
+    >
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={accessibleLabel}
+        aria-current={active ? "page" : undefined}
+        className={`ui-nav-item relative flex h-9 w-full items-center overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${FONT_BODY} ${
+          collapsed ? "gap-0 px-4" : "gap-2.5 px-2"
+        } ${
+          active
+            ? "ui-nav-item-active font-medium"
+            : "text-text-secondary hover:bg-surface-hover hover:text-text"
+        }`}
+      >
+        {/* 选中竖脉：常驻挂载，只过渡透明度与纵向缩放 */}
+        <span aria-hidden className="ui-nav-rail" />
+        {icon}
+        {/* 标签常驻挂载：收起时用宽度 + 透明度过渡，避免文字瞬间消失、图标横跳 */}
+        <span
+          className={`min-w-0 flex-1 text-left ${COLLAPSE_TEXT} ${collapseState(collapsed, "max-w-full")}`}
+        >
+          {label}
+        </span>
+        {trailing && (
+          <span
+            className={`ml-auto shrink-0 ${COLLAPSE_CONTROL} ${collapseState(collapsed, "max-w-24")}`}
+          >
+            {trailing}
+          </span>
+        )}
+        {collapsed && dot && (
+          <span
+            aria-hidden
+            className={`absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full ${
+              dot === "accent"
+                ? "bg-accent"
+                : dot === "error"
+                  ? "bg-error"
+                  : "bg-text-muted"
+            }`}
+          />
+        )}
+      </button>
+    </Tooltip>
+  );
+}
+
+interface SidebarGroupProps {
+  label: string;
+  color: string;
+  collapsed: boolean;
+  /** 第一组紧贴头部，不再额外画分割线 */
+  first?: boolean;
+}
+
+function SidebarGroup({
+  label,
+  color,
+  collapsed,
+  first = false,
+}: SidebarGroupProps) {
+  /*
+   * 分组标题不整块换 DOM：收起时标题本身用高度 + 透明度收起，
+   * 分组之间的分割线同时淡入。否则 4 组标题会在收起的瞬间一起塌掉，
+   * 宽度动画还没走完，列表已经整体上移了一截。
+   */
+  return (
+    <div
+      className={`px-3 ${PAD_TRANSITION} ${
+        collapsed
+          ? "pt-3"
+          : first
+            ? /* 第一组上方没有上一组的内容，单独补足与组间一致的 24px 呼吸 */
+              "pb-2 pt-6"
+            : "pb-2 pt-4"
+      }`}
+    >
+      {collapsed && !first && (
+        <div className="mx-auto h-px w-8 bg-border" />
+      )}
+      <span
+        className={`ui-nav-group-label overflow-hidden px-1 ui-type-sub font-medium text-text-muted transition-[max-height,opacity] duration-200 ${
+          collapsed ? "max-h-0 opacity-0" : "max-h-6 opacity-100"
+        }`}
+      >
+        <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${color}`} />
+        {label}
+        {/* 分组发丝线：把标题的节奏延伸到边缘，收起时随标题一起隐藏 */}
+        <span aria-hidden className="ui-nav-group-rule" />
+      </span>
+    </div>
+  );
+}
+
+export function Sidebar({
+  /** Windows 的状态栏已展示品牌标语，侧栏头部只保留收起按钮，避免重复 */
+  brandInTitleBar = false,
+}: {
+  brandInTitleBar?: boolean;
+}) {
   const viewMode = useChatStore((s) => s.viewMode);
   const setViewMode = useChatStore((s) => s.setViewMode);
   const setShowSettings = useChatStore((s) => s.setShowSettings);
   const showSettings = useChatStore((s) => s.showSettings);
   const updateNotice = useUpdaterStore((s) => hasUpdateNotice(s.state));
+
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+
+  const toggleCollapsed = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      localStorage.setItem(COLLAPSED_KEY, next ? "1" : "0");
+    } catch {
+      // localStorage 不可用时仅本次生效
+    }
+  };
 
   /*
    * 全局活跃运行提示。
@@ -124,216 +296,283 @@ export function Sidebar() {
     (run) => run.status === "awaiting_approval",
   ).length;
 
-  const itemClass = (active: boolean) =>
-    `ui-nav-item relative flex h-9 w-full items-center gap-2.5 rounded-lg px-2 ${FONT_BODY} transition-colors ${
-      active
-        ? "ui-nav-item-active font-medium"
-        : "text-text-secondary hover:bg-surface-hover hover:text-text"
-    }`;
+  const navPad = collapsed ? "px-2" : "px-2.5";
+  const runHint =
+    activeRuns.length === 0
+      ? undefined
+      : awaitingCount > 0
+        ? `${awaitingCount} 个运行等待审核`
+        : `${activeRuns.length} 个工作流正在运行`;
 
   return (
-    <aside className="ui-sidebar relative flex h-full w-[var(--c-layout-sidebar)] flex-col border-r-0">
-      {/* 头部：产品名 + 标语，不放图标。 */}
-      <div
-        style={{ zIndex: 30 }}
-        className="relative flex h-[var(--c-layout-header)] shrink-0 items-center overflow-hidden border-b border-border px-4"
-      >
-        <div className="min-w-0">
-          <div className="ui-type-heading leading-none text-text">Nova</div>
-          <div className="mt-1 ui-type-sub leading-none text-text-muted">
-            Work is <span className="text-accent">Agentic</span>
+    <aside
+      className={`ui-sidebar relative flex h-full shrink-0 flex-col border-r-0 transition-[width] duration-200 ${
+        collapsed ? "w-16" : "w-[var(--c-layout-sidebar)]"
+      }`}
+    >
+      {/*
+        头部：品牌标语 + 收起 / 展开按钮。
+        Windows 的状态栏已经承载品牌，这一整行不再渲染，把高度让给导航区；
+        收起 / 展开按钮移到下方设置入口旁（见底部）。
+      */}
+      {!brandInTitleBar && (
+        <div
+          style={{ zIndex: 30 }}
+          className={`relative flex h-[var(--c-layout-header)] shrink-0 items-center justify-between overflow-hidden border-b border-border transition-[padding,gap] duration-200 ${
+            collapsed ? "gap-0 px-[18px]" : "gap-2 px-4"
+          }`}
+        >
+          <div
+            className={`min-w-0 ui-type-wordmark text-text-muted ${COLLAPSE_TEXT} ${collapseState(collapsed, "max-w-full")}`}
+          >
+            <span style={{ fontWeight: 400 }}>Work is</span>{" "}
+            <span className="text-accent" style={{ fontWeight: 700 }}>
+              Agentic
+            </span>
           </div>
+          <IconButton
+            icon={
+              collapsed ? (
+                <PanelLeftOpen className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
+              )
+            }
+            label={collapsed ? "展开侧栏" : "收起侧栏"}
+            size="xs"
+            tone="muted"
+            aria-expanded={!collapsed}
+            onClick={toggleCollapsed}
+          />
+        </div>
+      )}
+
+      {/* 导航区：窗口较矮时可滚动，保证底部设置入口始终可见 */}
+      <div
+        className={`min-h-0 flex-1 overflow-y-auto ${
+          collapsed ? "ui-scroll-hidden" : ""
+        }`}
+      >
+        {/* 个人分组 */}
+        <SidebarGroup
+          label="个人"
+          color="bg-hue-amber"
+          collapsed={collapsed}
+          first
+        />
+        <div
+          className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
+        >
+          <SidebarItem
+            icon={<MessageSquare className="h-4 w-4 shrink-0" />}
+            label="会话管理"
+            collapsed={collapsed}
+            active={viewMode === "chat"}
+            onClick={() => setViewMode("chat")}
+          />
+          <SidebarItem
+            icon={<ListTodo className="h-4 w-4 shrink-0" />}
+            label="待办事项"
+            collapsed={collapsed}
+            active={viewMode === "todos"}
+            onClick={() => setViewMode("todos")}
+            dot={pendingTodos > 0 ? "accent" : undefined}
+            hint={pendingTodos > 0 ? `${pendingTodos} 件待办未完成` : undefined}
+            trailing={
+              pendingTodos > 0 ? (
+                <span className="ui-count-badge" data-tone="accent">
+                  {pendingTodos}
+                </span>
+              ) : null
+            }
+          />
+        </div>
+
+        {/* 工程分组 */}
+        <SidebarGroup label="工程" color="bg-accent" collapsed={collapsed} />
+        <div
+          className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
+        >
+          <SidebarItem
+            icon={<FolderKanban className="h-4 w-4 shrink-0" />}
+            label="工作区"
+            collapsed={collapsed}
+            active={viewMode === "workspaces"}
+            onClick={() => setViewMode("workspaces")}
+          />
+          <SidebarItem
+            icon={<Waypoints className="h-4 w-4 shrink-0" />}
+            label="工作流"
+            collapsed={collapsed}
+            active={viewMode === "workflow"}
+            onClick={() => setViewMode("workflow")}
+            dot={
+              activeRuns.length > 0
+                ? awaitingCount > 0
+                  ? "accent"
+                  : "muted"
+                : undefined
+            }
+            hint={runHint}
+            trailing={
+              activeRuns.length > 0 ? (
+                <span
+                  className="ui-count-badge"
+                  data-tone={awaitingCount > 0 ? "accent" : "muted"}
+                >
+                  {awaitingCount > 0
+                    ? `${awaitingCount} 待审`
+                    : `${activeRuns.length} 运行`}
+                </span>
+              ) : null
+            }
+          />
+          <SidebarItem
+            icon={<AlarmClock className="h-4 w-4 shrink-0" />}
+            label="触发器"
+            collapsed={collapsed}
+            active={viewMode === "triggers"}
+            onClick={() => setViewMode("triggers")}
+          />
+          <SidebarItem
+            icon={<Workflow className="h-4 w-4 shrink-0" />}
+            label="自动化任务"
+            collapsed={collapsed}
+            active={viewMode === "automation"}
+            onClick={() => setViewMode("automation")}
+          />
+          <SidebarItem
+            icon={<Users className="h-4 w-4 shrink-0" />}
+            label="数字员工"
+            collapsed={collapsed}
+            active={viewMode === "employees"}
+            onClick={() => setViewMode("employees")}
+          />
+        </div>
+
+        {/* 资产分组 */}
+        <SidebarGroup label="资产" color="bg-hue-moss" collapsed={collapsed} />
+        <div
+          className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
+        >
+          <SidebarItem
+            icon={<Plug className="h-4 w-4 shrink-0" />}
+            label="MCP"
+            collapsed={collapsed}
+            active={viewMode === "mcp"}
+            onClick={() => setViewMode("mcp")}
+          />
+          <SidebarItem
+            icon={<Sparkles className="h-4 w-4 shrink-0" />}
+            label="SKILL"
+            collapsed={collapsed}
+            active={viewMode === "skills"}
+            onClick={() => setViewMode("skills")}
+          />
+          <SidebarItem
+            icon={<MessageSquareText className="h-4 w-4 shrink-0" />}
+            label="提示词"
+            collapsed={collapsed}
+            active={viewMode === "prompts"}
+            onClick={() => setViewMode("prompts")}
+          />
+          <SidebarItem
+            icon={<Library className="h-4 w-4 shrink-0" />}
+            label="知识库"
+            collapsed={collapsed}
+            active={viewMode === "knowledge"}
+            onClick={() => setViewMode("knowledge")}
+          />
+        </div>
+
+        {/* 运行时分组 */}
+        <SidebarGroup label="运行时" color="bg-hue-sky" collapsed={collapsed} />
+        <div
+          className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
+        >
+          <SidebarItem
+            icon={<Bot className="h-4 w-4 shrink-0" />}
+            label="Agent 配置"
+            collapsed={collapsed}
+            active={viewMode === "agents"}
+            onClick={() => setViewMode("agents")}
+          />
         </div>
       </div>
 
-      {/* 导航区：窗口较矮时可滚动，保证底部设置入口始终可见 */}
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {/* 个人分组 */}
-        <div className="px-3 pb-2 pt-4">
-        <span className="ui-nav-group-label px-1 ui-type-sub font-medium text-text-muted">
-          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-hue-amber" />
-          个人
-        </span>
-      </div>
-      <div className="space-y-0.5 px-2.5 pb-2">
-        <button
-          type="button"
-          onClick={() => setViewMode("chat")}
-          className={itemClass(viewMode === "chat")}
-        >
-          <MessageSquare className="h-4 w-4 shrink-0" />
-          会话管理
-        </button>
-        <button
-          type="button"
-          onClick={() => setViewMode("todos")}
-          className={itemClass(viewMode === "todos")}
-        >
-          <ListTodo className="h-4 w-4 shrink-0" />
-          待办事项
-          {pendingTodos > 0 && (
-            <span
-              title={`${pendingTodos} 件待办未完成`}
-              className="ml-auto shrink-0 ui-type-sub tabular-nums text-accent"
-            >
-              {pendingTodos}
-            </span>
-          )}
-        </button>
-      </div>
-
-      {/* 工程分组 */}
-      <div className="px-3 pb-2 pt-6">
-        <span className="ui-nav-group-label px-1 ui-type-sub font-medium text-text-muted">
-          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
-          工程
-        </span>
-      </div>
-      <div className="space-y-0.5 px-2.5 pb-2">
-        <button
-          type="button"
-          onClick={() => setViewMode("workspaces")}
-          className={itemClass(viewMode === "workspaces")}
-        >
-          <FolderKanban className="h-4 w-4 shrink-0" />
-          工作区
-        </button>
-        <button
-          type="button"
-          onClick={() => setViewMode("workflow")}
-          className={itemClass(viewMode === "workflow")}
-        >
-          <Waypoints className="h-4 w-4 shrink-0" />
-          工作流
-          {activeRuns.length > 0 && (
-            <span
-              title={
-                awaitingCount > 0
-                  ? `${awaitingCount} 个运行等待审核`
-                  : `${activeRuns.length} 个工作流正在运行`
-              }
-              className={`ml-auto shrink-0 ui-type-sub tabular-nums ${
-                awaitingCount > 0 ? "text-accent" : "text-text-muted"
+      {/* 底部：设置入口；Windows 上收起 / 展开按钮也放在这里，避免再占顶部一行 */}
+      <div
+        className={`relative flex shrink-0 gap-1 border-t border-border ${
+          collapsed ? "flex-col-reverse items-center p-2" : "items-center p-2.5"
+        }`}
+      >
+        <div className={collapsed ? "w-full" : "min-w-0 flex-1"}>
+          <Tooltip
+            content={updateNotice ? "设置，有可用更新" : "设置"}
+            disabled={!collapsed}
+            side={collapsed ? "right" : "top"}
+          >
+            <button
+              type="button"
+              onClick={() => setShowSettings(true)}
+              aria-expanded={showSettings}
+              aria-label={updateNotice ? "设置，有可用更新" : "设置"}
+              className={`ui-nav-item group relative flex h-9 w-full items-center overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                collapsed ? "gap-0 px-4" : "gap-2.5 px-2 text-left"
+              } ${
+                showSettings
+                  ? "ui-nav-item-active font-medium"
+                  : "text-text-secondary hover:bg-surface-hover hover:text-text"
               }`}
             >
-              {awaitingCount > 0 ? `${awaitingCount} 待审` : `${activeRuns.length} 运行`}
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={() => setViewMode("triggers")}
-          className={itemClass(viewMode === "triggers")}
-        >
-          <AlarmClock className="h-4 w-4 shrink-0" />
-          触发器
-        </button>
-        <button
-          type="button"
-          onClick={() => setViewMode("automation")}
-          className={itemClass(viewMode === "automation")}
-        >
-          <Workflow className="h-4 w-4 shrink-0" />
-          自动化任务
-        </button>
-        <button
-          type="button"
-          onClick={() => setViewMode("employees")}
-          className={itemClass(viewMode === "employees")}
-        >
-          <Users className="h-4 w-4 shrink-0" />
-          数字员工
-        </button>
-      </div>
+              <span aria-hidden className="ui-nav-rail" />
+              <Settings className="h-4 w-4 shrink-0" />
+              <span
+                className={`min-w-0 flex-1 ui-type-item font-medium text-text ${COLLAPSE_TEXT} ${collapseState(collapsed, "max-w-full")}`}
+              >
+                设置
+              </span>
+              {!collapsed && updateNotice && (
+                <span
+                  role="img"
+                  aria-label="有可用更新"
+                  title="有可用更新"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-error"
+                />
+              )}
+              <span
+                className={`flex shrink-0 items-center ${COLLAPSE_CONTROL} ${collapseState(collapsed, "max-w-4")}`}
+              >
+                <ChevronRight className="h-4 w-4 shrink-0 text-text-muted transition-[translate] group-hover:translate-x-0.5" />
+              </span>
+              {collapsed && updateNotice && (
+                <span
+                  role="img"
+                  aria-label="有可用更新"
+                  title="有可用更新"
+                  className="absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full bg-error"
+                />
+              )}
+            </button>
+          </Tooltip>
+        </div>
 
-      {/* 资产分组 */}
-      <div className="px-3 pb-2 pt-6">
-        <span className="ui-nav-group-label px-1 ui-type-sub font-medium text-text-muted">
-          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-hue-moss" />
-          资产
-        </span>
-      </div>
-      <div className="space-y-0.5 px-2.5 pb-2">
-        <button
-          type="button"
-          onClick={() => setViewMode("mcp")}
-          className={itemClass(viewMode === "mcp")}
-        >
-          <Plug className="h-4 w-4 shrink-0" />
-          MCP
-        </button>
-        <button
-          type="button"
-          onClick={() => setViewMode("skills")}
-          className={itemClass(viewMode === "skills")}
-        >
-          <Sparkles className="h-4 w-4 shrink-0" />
-          SKILL
-        </button>
-        <button
-          type="button"
-          onClick={() => setViewMode("prompts")}
-          className={itemClass(viewMode === "prompts")}
-        >
-          <MessageSquareText className="h-4 w-4 shrink-0" />
-          提示词
-        </button>
-        <button
-          type="button"
-          onClick={() => setViewMode("knowledge")}
-          className={itemClass(viewMode === "knowledge")}
-        >
-          <Library className="h-4 w-4 shrink-0" />
-          知识库
-        </button>
-      </div>
-
-      {/* 运行时分组 */}
-      <div className="px-3 pb-2 pt-6">
-        <span className="ui-nav-group-label px-1 ui-type-sub font-medium text-text-muted">
-          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-hue-sky" />
-          运行时
-        </span>
-      </div>
-      <div className="space-y-0.5 px-2.5 pb-2">
-        <button
-          type="button"
-          onClick={() => setViewMode("agents")}
-          className={itemClass(viewMode === "agents")}
-        >
-          <Bot className="h-4 w-4 shrink-0" />
-          Agent 配置
-        </button>
-      </div>
-
-      </div>
-
-      {/* 底部：设置入口 */}
-      <div className="relative shrink-0 border-t border-border p-2.5">
-        <button
-          type="button"
-          onClick={() => setShowSettings(true)}
-          aria-expanded={showSettings}
-          className={`ui-nav-item group flex h-9 w-full items-center gap-2.5 rounded-lg px-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 ${
-            showSettings
-              ? "ui-nav-item-active font-medium"
-              : "text-text-secondary hover:bg-surface-hover hover:text-text"
-          }`}
-        >
-          <Settings className="h-4 w-4 shrink-0" />
-          <span className="min-w-0 flex-1 truncate ui-type-item font-medium text-text">
-            设置
-          </span>
-          {updateNotice && (
-            <span
-              role="img"
-              aria-label="有可用更新"
-              title="有可用更新"
-              className="h-1.5 w-1.5 shrink-0 rounded-full bg-error"
-            />
-          )}
-          <ChevronRight className="h-4 w-4 shrink-0 text-text-muted transition-[translate] group-hover:translate-x-0.5" />
-        </button>
+        {brandInTitleBar && (
+          <IconButton
+            icon={
+              collapsed ? (
+                <PanelLeftOpen className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
+              )
+            }
+            label={collapsed ? "展开侧栏" : "收起侧栏"}
+            size="xs"
+            tone="muted"
+            aria-expanded={!collapsed}
+            onClick={toggleCollapsed}
+          />
+        )}
       </div>
     </aside>
   );

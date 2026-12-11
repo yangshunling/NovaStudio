@@ -7,6 +7,7 @@
 
 import { forwardRef } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { Tooltip } from "./Tooltip";
 
 export type IconButtonSize = "xs" | "sm" | "md" | "icon";
 
@@ -34,7 +35,7 @@ const BASE_CLASS =
 interface IconButtonProps
   extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
   icon: ReactNode;
-  /** 可读名称，同时作为 title / aria-label；调用方也可显式覆盖 */
+  /** 可读名称：同时作为 aria-label 与悬浮提示文字；调用方也可显式覆盖 */
   label: string;
   size?: IconButtonSize;
   tone?: IconButtonTone;
@@ -54,16 +55,22 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
     ref,
   ) {
     return (
-      <button
-        ref={ref}
-        type={type}
-        title={label}
-        aria-label={label}
-        {...rest}
-        className={`${BASE_CLASS} ${SIZE_CLASS[size]} ${TONE_CLASS[tone]} ${className}`.trim()}
-      >
-        {icon}
-      </button>
+      /*
+       * 悬浮提示统一由 Tooltip 提供：不再写原生 title，
+       * 否则会出现「系统灰框 + 自绘气泡」两层提示。
+       * 气泡文字与 aria-label 相同，Tooltip 会自动跳过 aria-describedby。
+       */
+      <Tooltip content={label}>
+        <button
+          ref={ref}
+          type={type}
+          aria-label={label}
+          {...rest}
+          className={`${BASE_CLASS} ${SIZE_CLASS[size]} ${TONE_CLASS[tone]} ${className}`.trim()}
+        >
+          {icon}
+        </button>
+      </Tooltip>
     );
   },
 );

@@ -11,7 +11,6 @@ import { useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import {
-  PanelRightClose,
   PanelRightOpen,
   RotateCcw,
   SquareTerminal,
@@ -20,8 +19,7 @@ import "@xterm/xterm/css/xterm.css";
 import { useTerminalStore, type TerminalSession } from "../../stores/terminal";
 import { ipc } from "../../lib/ipc";
 import { newId } from "../../lib/utils";
-import { clamp } from "@shared/math";
-import { useSkin, useThemeStore } from "../../hooks/useTheme";
+import { useSkin } from "../../hooks/useTheme";
 import { Button } from "../ui/Button";
 import { PageHeader } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
@@ -35,12 +33,8 @@ import { IconButton } from "../ui/IconButton";
 const SYSTEM_MONO_FONT =
   'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
 
-/** 字号限制在可读范围，避免用户输入 0 或过大值 */
-function clampTerminalFontSize(size: number): number {
-  const px = Math.round(size);
-  if (!Number.isFinite(px) || px <= 0) return 15;
-  return clamp(px, 8, 40);
-}
+/** 终端字号固定，不跟随界面字号设置，保证各平台列宽与行高一致 */
+const TERMINAL_FONT_SIZE = 15;
 
 export function TerminalView({
   tab,
@@ -57,15 +51,12 @@ export function TerminalView({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
-  /** 供字体设置变化时重新适配尺寸 */
-  const fitRef = useRef<(() => void) | null>(null);
   const [runtime, setRuntime] = useState<{
     id: string;
     shell: string;
     cwd: string;
   } | null>(null);
   const skin = useSkin();
-  const terminalFontSize = useThemeStore((s) => s.terminalFontSize);
   /** PTY 退出后置为退出码，用于在顶栏给出「重新启动」入口 */
   const [exited, setExited] = useState<number | null>(null);
   const restart = useTerminalStore((s) => s.restart);
@@ -85,10 +76,10 @@ export function TerminalView({
     const term = new Terminal({
       cursorBlink: true,
       convertEol: false,
-      // 字号只在创建时取一次；后续修改由下面的 effect 更新 options，
-      // 不重建组件（否则会重启 PTY、丢掉正在运行的 claude 会话）。
+      // 字体与字号都固定：不跟随界面设置，换肤/改字号也不重建组件，
+      // 避免重启 PTY、丢掉正在运行的 claude 会话。
       fontFamily: SYSTEM_MONO_FONT,
-      fontSize: clampTerminalFontSize(terminalFontSize),
+      fontSize: TERMINAL_FONT_SIZE,
       lineHeight: 1.25,
       scrollback: 10000,
       // FitAddon 会从可用宽度里扣掉 overviewRuler.width（未设置时默认 14px），
@@ -188,7 +179,6 @@ export function TerminalView({
     });
     observer.observe(container);
     requestAnimationFrame(fitTerminal);
-    fitRef.current = fitTerminal;
 
     void ipc
       .createTerminal(processId, tab.cwd, term.cols, term.rows)
@@ -219,20 +209,11 @@ export function TerminalView({
       inputSub.dispose();
       term.dispose();
       terminalRef.current = null;
-      fitRef.current = null;
       void ipc.killTerminal(processId);
     };
-    // 字体不放进依赖：改字体不应销毁并重建 PTY。
+    // 字体与字号固定，不放进依赖；改字号不应销毁并重建 PTY。
     // generation 变化表示用户点了「重新启动」，需要重开一个 PTY。
   }, [tab.cwd, tab.id, tab.generation]);
-
-  // 字号修改：更新 xterm 选项后重新量字并适配行列
-  useEffect(() => {
-    const term = terminalRef.current;
-    if (!term) return;
-    term.options.fontSize = clampTerminalFontSize(terminalFontSize);
-    requestAnimationFrame(() => fitRef.current?.());
-  }, [terminalFontSize]);
 
   useEffect(() => {
     const term = terminalRef.current;
@@ -272,11 +253,9 @@ export function TerminalView({
                 重新启动
               </Button>
             </>
-          ) : onToggleWorkspace ? (
-            <WorkspaceToggleButton
-              showWorkspace={Boolean(showWorkspace)}
-              onToggle={onToggleWorkspace}
-            />
+          ) : onToggleWorkspace && !showWorkspace ? (
+            /* 面板打开时由面板自身的关闭按钮收起，这里只保留「重新打开」入口 */
+            <WorkspaceToggleButton onToggle={onToggleWorkspace} />
           ) : undefined
         }
       />
@@ -288,26 +267,12 @@ export function TerminalView({
 }
 
 /** 顶栏右侧的工作区文件面板开关：与对话页 ChatArea 顶栏同一套交互 */
-function WorkspaceToggleButton({
-  showWorkspace,
-  onToggle,
-}: {
-  showWorkspace: boolean;
-  onToggle: () => void;
-}) {
+function WorkspaceToggleButton({ onToggle }: { onToggle: () => void }) {
   return (
     <IconButton
-      icon={
-        showWorkspace ? (
-          <PanelRightClose className="h-4 w-4" />
-        ) : (
-          <PanelRightOpen className="h-4 w-4" />
-        )
-      }
-      label={showWorkspace ? "隐藏工作区文件" : "显示工作区文件"}
+      icon={<PanelRightOpen className="h-4 w-4" />}
+      label="显示工作区文件"
       size="icon"
-      aria-pressed={showWorkspace}
-      className={showWorkspace ? "text-accent" : ""}
       onClick={onToggle}
     />
   );

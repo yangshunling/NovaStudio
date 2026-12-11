@@ -328,12 +328,12 @@ export function EmployeeSelector() {
             {query.trim() &&
               visibleRows.filter((row) => row.kind !== "manage").length ===
                 0 && (
-                <div className="px-2.5 py-2 ui-type-note leading-relaxed text-text-muted">
+                <div className="px-2.5 py-2 ui-type-note text-text-muted">
                   没有匹配的数字员工
                 </div>
               )}
             {!query.trim() && enabledEmployees.length === 0 && (
-              <div className="px-2.5 py-2 ui-type-note leading-relaxed text-text-muted">
+              <div className="px-2.5 py-2 ui-type-note text-text-muted">
                 {employees.length === 0
                   ? "还没有数字员工，先到「数字员工」页面创建。"
                   : "没有已启用的数字员工，请先在「数字员工」页面启用。"}
