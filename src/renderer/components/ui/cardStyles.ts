@@ -35,7 +35,7 @@ const CARD_ICON_TONES = {
   rose: "text-hue-rose",
 } as const;
 
-export type CardIconTone = keyof typeof CARD_ICON_TONES;
+type CardIconTone = keyof typeof CARD_ICON_TONES;
 
 /** 卡片左上角的图标容器，统一 16px 单色（分区色） */
 export function cardIconTile(tone: CardIconTone = "accent"): string {

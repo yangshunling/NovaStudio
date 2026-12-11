@@ -56,7 +56,7 @@ import {
 import { Spinner } from "../ui/Spinner";
 import { WorkspaceEmptyState as GitEmptyState } from "./workspaceUi";
 
-export interface GitTabProps {
+interface GitTabProps {
   project: Project;
   status: GitStatusDetail | null;
   branches: GitBranchInfo[];

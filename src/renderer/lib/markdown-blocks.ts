@@ -19,7 +19,7 @@
  * 空行本身被丢弃：块间距由渲染组件的 margin 负责，与整段渲染一致。
  */
 
-export interface MarkdownBlocks {
+interface MarkdownBlocks {
   /** 已写完、可以长期复用的块 */
   stable: string[];
   /** 仍在增长的最后一块 */

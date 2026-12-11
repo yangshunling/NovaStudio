@@ -74,6 +74,5 @@ const api = {
   },
 };
 
-export type NovaBridge = typeof api;
 
 contextBridge.exposeInMainWorld("nova", api);

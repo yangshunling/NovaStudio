@@ -18,7 +18,7 @@ import {
 /** 标题总结是小任务，失败就保留临时标题，不能让请求长期挂着 */
 const TITLE_TIMEOUT_MS = 30_000;
 
-export interface GenerateSessionTitleInput {
+interface GenerateSessionTitleInput {
   sessionId: string;
   /** 首条问题的展示正文；为空（纯图片 / 仅引用）时跳过模型 */
   question: string;

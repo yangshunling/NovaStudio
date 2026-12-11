@@ -272,7 +272,7 @@ let mcpCache: { at: number; items: McpServerAsset[] } | null = null;
 let mcpInFlight: Promise<McpServerAsset[]> | null = null;
 const MCP_CACHE_TTL_MS = 3000;
 
-export function invalidateMcpCache(): void {
+function invalidateMcpCache(): void {
   mcpCache = null;
 }
 

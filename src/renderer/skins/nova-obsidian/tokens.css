@@ -58,9 +58,6 @@
   --c-selection-bg: rgba(91, 141, 239, 0.24);
 
   /* === 语义色：暖色只服务 warning / error，与冷色主色拉开 === */
-  --c-thinking: #a3a3a3;
-  --c-thinking-bg: rgba(18, 18, 18, 0.9);
-  --c-tool: #5b8def;
   --c-error: #f06a7e;
   --c-error-bg: rgba(240, 106, 126, 0.15);
   --c-success: #46d39a;
@@ -68,6 +65,13 @@
   --c-diff-add-bg: rgba(46, 160, 67, 0.32);
   --c-diff-del: #ff9b94;
   --c-diff-del-bg: rgba(248, 81, 73, 0.32);
+
+  /* === 图表：用量统计系列色 === */
+  --c-chart-cache-read: #5b8def;
+  --c-chart-input: #2fae9a;
+  --c-chart-cache-write: #bd8f26;
+  --c-chart-output: #e06280;
+  --c-chart-ink: #0b0e14;
 
   /* === 用户气泡：深蓝石墨，与强调色同族但更安静 === */
   --c-bubble-user: #0e1a33;
@@ -96,19 +100,16 @@
   --c-bevel-shadow: transparent;
   --c-raised-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
   --c-inset-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.75);
-  --c-glass-border: rgba(255, 255, 255, 0.08);
 
   /* === 板材：实色表面，不做渐变 ===
    * 导航 / 列表 / 纸面统一为纯黑；只有卡片抬到 #121212。 */
   --c-card-gradient: #121212;
   --c-panel-gradient: #000000;
   --c-sidebar-glow: none;
-  --c-accent-glow: none;
 
   /* === 选中态：一层蓝色底色，不加渐变 === */
   --c-sel-top: rgba(91, 141, 239, 0.24);
   --c-sel-bottom: rgba(91, 141, 239, 0.24);
-  --c-sel-border: rgba(91, 141, 239, 0.42);
 
   /* === 主体纸面：与导航 / 列表同为纯黑 === */
   --c-page-bg: #000000;
@@ -171,10 +172,6 @@
   --c-hue-moss: #c9d96f;
   --c-hue-sky: #6fd8ee;
 
-  /* === 入口装饰：保持纯净，不加光晕与噪点 === */
-  --c-entrance-glow: none;
-  --c-noise-opacity: 0;
-  --c-brand-gradient: #5b8def;
   /* 焦点环：一圈低透明度蓝色 */
   --c-glow: 0 0 0 3px rgba(91, 141, 239, 0.24);
 }

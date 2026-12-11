@@ -11,7 +11,7 @@
 
 import type { DigitalEmployee, WorkflowGraph, WorkflowNode } from "./types";
 
-export interface ValidatedGraph {
+interface ValidatedGraph {
   /** 执行节点（不含开始 / 结束），已按拓扑序排列 */
   order: WorkflowNode[];
   /** nodeId → 直接前驱 nodeId 列表（仅执行节点） */

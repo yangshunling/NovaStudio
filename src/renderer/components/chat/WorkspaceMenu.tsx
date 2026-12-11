@@ -14,9 +14,8 @@ import { Check, Folder, FolderCog, FolderMinus, Search } from "lucide-react";
 import type { Project } from "@shared/types";
 import { ipc } from "../../lib/ipc";
 import { shortPath } from "../../lib/utils";
-import { useChatStore } from "../../stores/chat";
 
-export interface WorkspaceMenuItem {
+interface WorkspaceMenuItem {
   key: string;
   kind: "default" | "project" | "manage";
   /** 工作区 id；默认项 / 管理项为 null */
@@ -95,11 +94,6 @@ export function buildWorkspaceItems({
   });
 
   return items;
-}
-
-/** 打开「工作区」页面；两条入口的「管理工作区…」都走这里 */
-export function openWorkspaceManager(): void {
-  useChatStore.getState().setViewMode("workspaces");
 }
 
 /** 行图标：解绑 / 工作区 / 管理 */

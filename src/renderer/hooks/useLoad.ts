@@ -17,7 +17,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { toMessage } from "../lib/utils";
 
-export interface LoadState<T> {
+interface LoadState<T> {
   data: T;
   loading: boolean;
   error: string | null;

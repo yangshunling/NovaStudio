@@ -49,11 +49,6 @@
   --c-font-sans: var(--c-font-preset-system);
   --c-font-mono:
     ui-monospace, "Cascadia Mono", Consolas, "Microsoft YaHei UI", monospace;
-  /* 展示衬线：供 .ui-type-brand / .ui-type-entrance 使用（侧栏标语另走 wordmark）。
-   * 系统人文衬线；中文回退宋体系，保持「刊头」气质。 */
-  --c-font-display:
-    "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman",
-    "Songti SC", "Noto Serif CJK SC", "SimSun", serif;
   /* 品牌标语专用：Fraunces 的可变字体子集（只含 "Work is Agentic" 的字母），
    * 固定使用，不跟随设置页的界面字体切换。 */
   --c-font-wordmark: "Nova Wordmark", var(--c-font-preset-system);
@@ -89,9 +84,8 @@
   --c-radius-xl: 12px;
   --c-radius-2xl: 12px;
 
-  /* 语义别名：输入框跟随 lg，气泡跟随 2xl，按钮单独留一个口子 */
+  /* 语义别名：输入框跟随 lg，按钮单独留一个口子 */
   --c-radius-input: var(--c-radius-lg);
-  --c-radius-bubble: var(--c-radius-2xl);
   --c-btn-radius: var(--c-radius-lg);
 
   /* 形状类圆角：头像、状态点、开关、徽标、端口等真正的圆形/胶囊 */
@@ -113,9 +107,8 @@
   --c-layout-drawer: 560px;
   --c-layout-header: 56px;
   /* Windows 自绘标题栏高度：只装品牌与窗口控制，不承担页面级操作。
-   * 40px 在桌面应用的常规高度上留出一点呼吸感，13px 标语与 28px 窗口按钮
-   * 都有均匀的上下留白 */
-  --c-layout-titlebar: 40px;
+   * 48px 留出更从容的上下留白，14px 标语与 32px 窗口按钮居中排布 */
+  --c-layout-titlebar: 48px;
   /* 窗口关闭键的悬停色：Windows 语义色，独立于皮肤强调色 */
   --c-window-close: #c42b1c;
   --c-window-close-foreground: #ffffff;
@@ -133,7 +126,6 @@
   --c-space-inset: 12px; /* 控件 / 输入框内边距 */
   --c-space-card: 16px; /* 卡片 / 面板内边距 */
   --c-space-section: 20px; /* 区块之间的间距 */
-  --c-space-field: 12px; /* 表单项之间的间距 */
 
   /* === 控件尺寸 ===
    *
@@ -162,8 +154,7 @@
    */
   --c-motion-fast: 140ms;
   --c-motion-base: 200ms;
-  --c-motion-slow: 620ms;
-  --c-motion-loop: 2s; /* 循环动效的周期（流光、不确定进度） */
+  --c-motion-loop: 2s; /* 循环动效的周期（不确定进度） */
   --c-ease-standard: cubic-bezier(0.22, 0.78, 0.2, 1);
 
   /* === 分区色兜底 ===

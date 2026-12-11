@@ -25,27 +25,6 @@ export function Skeleton({
   return <div aria-hidden style={style} className={`ui-skeleton ${className}`.trim()} />;
 }
 
-/** 多行文本占位：最后一行短一截，读起来像一段真实文字 */
-export function SkeletonText({
-  lines = 2,
-  className = "",
-}: {
-  lines?: number;
-  className?: string;
-}) {
-  return (
-    <div aria-hidden className={`space-y-1.5 ${className}`.trim()}>
-      {Array.from({ length: lines }, (_, index) => (
-        <Skeleton
-          key={index}
-          className="h-2 rounded-full"
-          style={{ width: index === lines - 1 ? "62%" : "100%" }}
-        />
-      ))}
-    </div>
-  );
-}
-
 /**
  * 列表占位：与 ListItem 同高同排布（图标 + 标题 + 副标题）。
  *

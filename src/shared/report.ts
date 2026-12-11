@@ -37,7 +37,7 @@ export interface ReportRange {
   end: number;
 }
 
-export interface ReportEntry {
+interface ReportEntry {
   section: string;
   title: string;
   note: string;
@@ -45,7 +45,7 @@ export interface ReportEntry {
   dueAt: number | null;
 }
 
-export interface ReportBundle {
+interface ReportBundle {
   entries: ReportEntry[];
   done: ReportEntry[];
   pending: ReportEntry[];
@@ -70,7 +70,7 @@ export const DEFAULT_REPORT_OPTIONS: WeeklyReportOptions = {
 };
 
 /** 周报标签：历史导入的周报统一带这个标签，分组时跳过它 */
-export const REPORT_TAG = "周报";
+const REPORT_TAG = "周报";
 
 // ============================================================================
 // 周期
@@ -121,7 +121,7 @@ export function resolveReportRange(
  * 优先取第一个非「周报」标签：历史导入的周报形如 ["周报", "AIGC"]，
  * 日常待办形如 ["工作", "测试"]，两种来源都能落到有意义的板块上。
  */
-export function reportSection(todo: TodoItem): string {
+function reportSection(todo: TodoItem): string {
   const tag = todo.tags.find(
     (item) => item.toLowerCase() !== REPORT_TAG.toLowerCase(),
   );

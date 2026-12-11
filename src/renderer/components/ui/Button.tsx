@@ -13,14 +13,14 @@ import { forwardRef } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Spinner } from "./Spinner";
 
-export type ButtonVariant =
+type ButtonVariant =
   | "primary"
   | "ghost"
   | "danger"
   | "dangerSoft"
   | "dangerLink";
 /** md=36px/body，sm=32px/meta，xs=28px/meta */
-export type ButtonSize = "md" | "sm" | "xs";
+type ButtonSize = "md" | "sm" | "xs";
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
   primary: "ui-btn-primary",
@@ -30,7 +30,7 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
   dangerLink: "ui-btn-danger-link",
 };
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   /** 提交中：显示转圈并禁用 */

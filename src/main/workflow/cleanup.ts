@@ -22,7 +22,7 @@ import * as db from "../db/sqlite";
 import { removeSessionRuntime } from "../sessions/runtime";
 import type { Workflow } from "../../shared/types";
 
-export interface CleanupDeps {
+interface CleanupDeps {
   service: AgentService;
 }
 

@@ -12,7 +12,7 @@
 
 export type SubtitleFormat = "srt" | "vtt" | "ass" | "ssa";
 
-export interface SubtitleCue {
+interface SubtitleCue {
   startMs: number;
   endMs: number;
   /** 已去掉样式标签、保留原始换行的文本 */

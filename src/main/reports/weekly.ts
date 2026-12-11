@@ -23,7 +23,7 @@ import {
 /** 周报通常比提交信息长，但仍要防止无限等待 */
 const GENERATE_TIMEOUT_MS = 120_000;
 
-export interface GenerateWeeklyReportInput {
+interface GenerateWeeklyReportInput {
   range: ReportRange;
   options: WeeklyReportOptions;
   /** 增量输出，供渲染层实时预览 */

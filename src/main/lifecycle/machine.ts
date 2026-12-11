@@ -16,9 +16,9 @@
 import { errorMessage } from "../../shared/error";
 
 /** 应用阶段：只有 ready 才能正常服务；disposing 之后不再接受新工作 */
-export type AppPhase = "starting" | "ready" | "disposing" | "disposed";
+type AppPhase = "starting" | "ready" | "disposing" | "disposed";
 
-export interface ShutdownStep {
+interface ShutdownStep {
   /** 日志与排障用的步骤名，例如 "agents" / "database" */
   name: string;
   /** 数值小的先执行；数据库必须排在最后 */
@@ -32,7 +32,7 @@ export interface ShutdownStep {
 /** 单步默认上限：短于全局看门狗，保证日志能指出是哪一步慢 */
 const DEFAULT_STEP_TIMEOUT_MS = 6_000;
 
-export interface AppLifecycle {
+interface AppLifecycle {
   readonly phase: AppPhase;
   isStarting(): boolean;
   isReady(): boolean;

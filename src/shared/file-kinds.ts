@@ -118,7 +118,7 @@ const TEXT_EXTENSIONS = new Set([
 ]);
 
 /** 取小写扩展名；没有扩展名或只有前导点时返回空串 */
-export function extensionOf(fileName: string): string {
+function extensionOf(fileName: string): string {
   const index = fileName.lastIndexOf(".");
   if (index <= 0 || index === fileName.length - 1) return "";
   return fileName.slice(index + 1).toLowerCase();

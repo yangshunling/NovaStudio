@@ -45,9 +45,6 @@
   --c-selection-bg: rgba(15, 87, 176, 0.17);
 
   /* === 语义色 === */
-  --c-thinking: #5f6978;
-  --c-thinking-bg: rgba(246, 247, 249, 0.9);
-  --c-tool: #0f57b0;
   --c-error: #c92a38;
   --c-error-bg: rgba(201, 42, 56, 0.08);
   --c-success: #177a52;
@@ -63,6 +60,13 @@
   --c-git-renamed: #0758b0;
   --c-git-copied: #0a6a5e;
   --c-git-conflicted: #c41e2a;
+
+  /* === 图表：用量统计系列色 === */
+  --c-chart-cache-read: #0f57b0;
+  --c-chart-input: #c2570a;
+  --c-chart-cache-write: #6a3fb5;
+  --c-chart-output: #008573;
+  --c-chart-ink: #ffffff;
 
   /* === 用户气泡：全站唯一的暖色区 ===
    * 白瓷纸面上的一小块暖砂，与深色皮肤同一套「用户 = 暖色」的规则。 */
@@ -93,7 +97,6 @@
     0 1px 2px rgba(24, 30, 38, 0.05), 0 10px 24px rgba(24, 30, 38, 0.05);
   --c-inset-shadow: inset 0 1px 2px rgba(24, 30, 38, 0.07),
     inset 0 -1px 0 rgba(255, 255, 255, 0.9);
-  --c-glass-border: rgba(255, 255, 255, 0.75);
 
   /* === 板材：纯白底 + 斜向釉光 + 极细瓷胎颗粒 ===
    * 噪点直接烘进 SVG 的 opacity，避免再叠一层 DOM。 */
@@ -102,12 +105,10 @@
     linear-gradient(180deg, #ffffff 0%, #ffffff 58%, #f8fafc 100%);
   --c-panel-gradient: linear-gradient(180deg, #fbfbfc 0%, #f3f5f7 100%);
   --c-sidebar-glow: none;
-  --c-accent-glow: none;
 
   /* === 选中态：一层淡淡的品牌蓝，不加渐变 === */
   --c-sel-top: rgba(15, 87, 176, 0.17);
   --c-sel-bottom: rgba(15, 87, 176, 0.17);
-  --c-sel-border: rgba(15, 87, 176, 0.36);
 
   /* === 主体纸面：高亮纯白瓷面，左上角一层釉光，内缩 8px === */
   --c-page-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.022'/%3E%3C/svg%3E"),
@@ -168,10 +169,6 @@
   --c-hue-moss: #566f10;
   --c-hue-sky: #135f96;
 
-  /* === 入口装饰：保留极轻的瓷胎颗粒，不加弥散光 === */
-  --c-entrance-glow: none;
-  --c-noise-opacity: 0.025;
-  --c-brand-gradient: #0f57b0;
   /* 焦点环：一圈低透明度品牌蓝，不是外发光 */
   --c-glow: 0 0 0 3px rgba(15, 87, 176, 0.18);
 }

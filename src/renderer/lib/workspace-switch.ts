@@ -15,18 +15,18 @@ import { toast } from "../stores/toast";
 import { errorMessage } from "@shared/error";
 
 /** 运行中切换被拒时给用户看的原因 */
-export const WORKSPACE_RUNNING_HINT =
+const WORKSPACE_RUNNING_HINT =
   "当前会话正在运行，请等本轮结束后再切换工作区";
 
 /** 当前会话是否因为正在运行而禁止切换工作区 */
-export function isWorkspaceSwitchBlocked(): boolean {
+function isWorkspaceSwitchBlocked(): boolean {
   const state = useChatStore.getState();
   const sessionId = state.currentSessionId;
   return !!sessionId && !!state.streamingBySession[sessionId];
 }
 
 /** 当前会话是否已有对话上下文（切换目录会丢失它们） */
-export function hasWorkspaceContext(): boolean {
+function hasWorkspaceContext(): boolean {
   const state = useChatStore.getState();
   const sessionId = state.currentSessionId;
   if (!sessionId) return false;
@@ -45,7 +45,7 @@ export function hasWorkspaceContext(): boolean {
  * - cancelled：用户取消确认
  * - blocked：运行中或切换失败
  */
-export type WorkspaceSwitchResult =
+type WorkspaceSwitchResult =
   | "switched"
   | "unchanged"
   | "cancelled"

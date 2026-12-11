@@ -51,11 +51,6 @@ const MIME_TYPES: Record<string, string> = {
 let server: Server | null = null;
 let baseUrl = "";
 
-/** 查看器页面基址（`http://127.0.0.1:<port>/<token>`）；未启动时为空串 */
-export function getViewerBaseUrl(): string {
-  return baseUrl;
-}
-
 function contentTypeFor(filePath: string): string {
   const extension = extname(filePath).slice(1).toLowerCase();
   return MIME_TYPES[extension] ?? "application/octet-stream";

@@ -82,6 +82,12 @@ import type {
   GitOperationResult,
   GitStatusDetail,
 } from "../git";
+import type {
+  UsageFacets,
+  UsageQuery,
+  UsageRange,
+  UsageSummary,
+} from "../usage";
 
 /**
  * 「仍有聊天会话绑定该员工」的错误提示前缀。
@@ -116,7 +122,7 @@ export type SendAgentResult =
  * 渲染进程 → 主进程（invoke）通道表。
  * args 为元组，与 ipcRenderer.invoke(channel, ...args) 一一对应。
  */
-export interface IpcInvokeMap {
+interface IpcInvokeMap {
   /** 检测本机已安装的 Agent，并附带本机配置路径 */
   "agent:detect": { args: []; result: AgentInfo[] };
   /** 在文件管理器中打开某个 Agent 的本机配置目录 */
@@ -543,10 +549,6 @@ export interface IpcInvokeMap {
     args: [{ draft: McpServerDraft }];
     result: McpWriteResult;
   };
-  "mcp:update": {
-    args: [{ id: string; draft: McpServerDraft }];
-    result: McpWriteResult;
-  };
   /** 按原始 JSON 保存服务定义（详情页直接编辑 mcpServers[name]） */
   "mcp:saveDefinition": {
     args: [{ id: string | null; name: string; definition: string }];
@@ -765,6 +767,17 @@ export interface IpcInvokeMap {
     result: PromptItem | null;
   };
   "prompts:delete": { args: [{ id: string }]; result: boolean };
+
+  /**
+   * 用量统计：区间总量 / 时间桶 / 来源 / 员工 / 模型分布。
+   * 账本由 Agent 运行结束自动写入，页面只读聚合结果。
+   */
+  "usage:summary": { args: [UsageQuery]; result: UsageSummary };
+  /** 筛选下拉的选项（只按时间范围统计，不受当前筛选影响） */
+  "usage:facets": {
+    args: [{ range: UsageRange }];
+    result: UsageFacets;
+  };
 }
 
 /** 主进程 → 渲染进程（push）通道表。事件均带 sessionId，供多会话并发路由。 */
@@ -812,6 +825,8 @@ export interface IpcPushMap {
   "triggers:updated": WorkflowTrigger;
   /** 待办增删改后推送未完成数量，供侧栏角标实时更新 */
   "todos:changed": { pending: number };
+  /** 新一轮用量入账；统计页据此就地刷新 */
+  "usage:changed": { at: number };
   /** 已监听目录内有文件变化：dirs 为相对路径，空串表示根目录 */
   "workspace:changed": { projectId: string; dirs: string[] };
   /** 周报生成过程中的增量文本 */

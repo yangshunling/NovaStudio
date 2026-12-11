@@ -224,7 +224,7 @@ function overlayDeletedEntries(
   });
 }
 
-export interface WorkspacePanelProps {
+interface WorkspacePanelProps {
   /**
    * 要展示的工作区。对话标签不传，取当前会话绑定的工作区；
    * 终端标签由外层传入终端所属的工作区。

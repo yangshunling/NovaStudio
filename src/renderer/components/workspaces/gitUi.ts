@@ -6,7 +6,7 @@ import type { GitStatusKind } from "@shared/types";
 import type { GitFileStatus, GitStatusDetail } from "@shared/git";
 import { GIT_STATUS_LABELS, GIT_STATUS_TEXT } from "@shared/git";
 
-export interface GitStatusMeta {
+interface GitStatusMeta {
   label: string;
   text: string;
   badge: string;

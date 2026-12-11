@@ -12,7 +12,7 @@ import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
 
-export interface AgentUpgradeState {
+interface AgentUpgradeState {
   /** 最近一次检查结果；未检查 / 检查失败时为 null */
   check: AgentUpgradeCheck | null;
   checking: boolean;

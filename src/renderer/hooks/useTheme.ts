@@ -182,7 +182,7 @@ function readCache(): {
 
 const cached = readCache();
 
-export const useThemeStore = create<SkinState>((set, get) => ({
+const useThemeStore = create<SkinState>((set, get) => ({
   currentTheme: cached.currentTheme,
   fontSize: cached.fontSize,
   chatFontSize: cached.chatFontSize,

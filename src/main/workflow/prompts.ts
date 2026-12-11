@@ -14,7 +14,7 @@ import { BASE_CHAT_NAME } from "../agents/chat-identity";
 import * as db from "../db/sqlite";
 
 /** 构建提示词所需的最小运行快照，避免依赖 runner 内部类型 */
-export interface WorkflowPromptRun {
+interface WorkflowPromptRun {
   id: string;
   /** nodeId → 直接前驱 nodeId */
   predecessors: Map<string, string[]>;

@@ -14,7 +14,7 @@ import type { EmployeeKnowledge } from "../../shared/types";
 /** 提示词里每个知识库最多列出的文件数，超出部分让 Agent 自行浏览目录 */
 const MAX_PROMPT_FILES = 80;
 
-export interface ResolvedKnowledgeBase {
+interface ResolvedKnowledgeBase {
   id: string;
   name: string;
   path: string;
@@ -22,7 +22,7 @@ export interface ResolvedKnowledgeBase {
   fileCount: number;
 }
 
-export interface ResolvedKnowledge {
+interface ResolvedKnowledge {
   /** 本次实际注入的知识库 */
   bases: ResolvedKnowledgeBase[];
   /** 追加到系统提示词的段落；没有可用知识库时为空串 */

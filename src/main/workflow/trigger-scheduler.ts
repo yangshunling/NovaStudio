@@ -31,7 +31,7 @@ export interface TriggerScheduler {
   stop(): void;
 }
 
-export interface TriggerSchedulerDeps {
+interface TriggerSchedulerDeps {
   runner: WorkflowRunner;
   /** 状态变化推送给渲染进程；窗口未就绪时由 push 层静默丢弃 */
   emit: (trigger: WorkflowTrigger) => void;

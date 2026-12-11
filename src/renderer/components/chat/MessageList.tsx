@@ -18,7 +18,6 @@
 import { useMemo } from "react";
 import { Bug, AlertTriangle } from "lucide-react";
 import { MarkdownRenderer } from "../ui/MarkdownRenderer";
-import { StreamingIndicator } from "../ui/StreamingIndicator";
 import { UserBubble } from "../ui/UserBubble";
 import { isToolResultError, firstText } from "../../lib/utils";
 import { imageSrc } from "../../lib/attachment";
@@ -230,6 +229,3 @@ export function MessageGroup({ events, isUser }: { events: AgentEvent[]; isUser:
     </div>
   );
 }
-
-/** 流式加载指示器 */
-export { StreamingIndicator };

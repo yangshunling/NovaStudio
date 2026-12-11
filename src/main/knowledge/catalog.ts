@@ -40,7 +40,7 @@ import { errorMessage } from "../../shared/error";
 import { parseJsonSafe } from "../../shared/json";
 
 /** Nova 知识库根目录 */
-export const KNOWLEDGE_ROOT = join(DATA_DIR, "knowledge");
+const KNOWLEDGE_ROOT = join(DATA_DIR, "knowledge");
 
 /** 知识库元信息文件名（UI 不展示） */
 const META_FILE = ".kb.json";

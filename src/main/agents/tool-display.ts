@@ -12,7 +12,7 @@
 import type { ToolKind } from "../../shared/types";
 import { TOOL_TARGET_KEYS, readStringField } from "../../shared/tool-input";
 
-export interface ToolDisplay {
+interface ToolDisplay {
   /** 展示分类，宿主据此选图标与配色 */
   kind: ToolKind;
   /** 操作对象原文（路径 / 命令 / 模式串）；是否缩短交给展示层 */

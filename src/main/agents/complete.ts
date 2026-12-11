@@ -11,7 +11,7 @@ import { getProvider, listProviders } from "./registry";
 import * as db from "../db/sqlite";
 
 /** 已确认具备一次性生成能力的 provider */
-export type CompletionProvider = AgentProvider & {
+type CompletionProvider = AgentProvider & {
   complete: NonNullable<AgentProvider["complete"]>;
 };
 

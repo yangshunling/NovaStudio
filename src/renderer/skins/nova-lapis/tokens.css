@@ -47,9 +47,6 @@
   /* === 语义色 ===
    * warning 借用 agent-amber；金色主色下改成橙色，避免与 accent 撞色；
    * error 同时从暖红转向玫瑰红，和 warning 拉开。 */
-  --c-thinking: #b4bfd1;
-  --c-thinking-bg: rgba(22, 28, 38, 0.9);
-  --c-tool: #e3b341;
   --c-agent-amber: #e0782e;
   --c-error: #f06a7e;
   --c-error-bg: rgba(240, 106, 126, 0.16);
@@ -58,6 +55,15 @@
   --c-diff-add-bg: rgba(46, 160, 67, 0.32);
   --c-diff-del: #ff9b94;
   --c-diff-del-bg: rgba(248, 81, 73, 0.32);
+
+  /* === 图表：用量统计系列色 ===
+   * 缓存读取 / 输入 / 缓存写入 / 输出 固定顺序，换算皮肤不改变语义。
+   * 已按卡片表面做过色盲分离度、明度带与对比度校验。 */
+  --c-chart-cache-read: #bf932f;
+  --c-chart-input: #4a9fdc;
+  --c-chart-cache-write: #8f9c2e;
+  --c-chart-output: #d95a78;
+  --c-chart-ink: #0b0f16;
 
   /* === 用户气泡：深青铜，与金色同族但更安静 ===
    * 不再使用饱和琥珀，避免和主色金抢视线；
@@ -86,18 +92,15 @@
   --c-bevel-shadow: transparent;
   --c-raised-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
   --c-inset-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
-  --c-glass-border: rgba(255, 255, 255, 0.1);
 
   /* === 板材：实色表面，不做渐变 === */
   --c-card-gradient: #141a24;
   --c-panel-gradient: #0b0f16;
   --c-sidebar-glow: none;
-  --c-accent-glow: none;
 
   /* === 选中态：更实的一层金色，不加渐变 === */
   --c-sel-top: rgba(227, 179, 65, 0.26);
   --c-sel-bottom: rgba(227, 179, 65, 0.26);
-  --c-sel-border: rgba(227, 179, 65, 0.45);
 
   /* === 主体纸面：浮在近黑画布上一层 === */
   --c-page-bg: #0c1017;
@@ -152,10 +155,6 @@
   --c-hue-moss: #c3d95c;
   --c-hue-sky: #6cc0ff;
 
-  /* === 入口装饰：不再有弥散光与噪点 === */
-  --c-entrance-glow: none;
-  --c-noise-opacity: 0;
-  --c-brand-gradient: #e3b341;
   /* 焦点环：一圈低透明度金色，不是外发光 */
   --c-glow: 0 0 0 3px rgba(227, 179, 65, 0.28);
 }

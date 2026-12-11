@@ -287,7 +287,7 @@ let skillsCache: { at: number; items: SkillAsset[] } | null = null;
 let skillsInFlight: Promise<SkillAsset[]> | null = null;
 const SKILLS_CACHE_TTL_MS = 3000;
 
-export function invalidateSkillsCache(): void {
+function invalidateSkillsCache(): void {
   skillsCache = null;
 }
 

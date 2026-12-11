@@ -47,7 +47,7 @@ export function installQuitHandler(): void {
  *
  * 幂等：清理开始后重复调用共享同一次流程；用户取消后允许下次重新发起。
  */
-export function requestQuit(reason: string): Promise<void> {
+function requestQuit(reason: string): Promise<void> {
   if (quitInFlight) return quitInFlight;
 
   const run = async (): Promise<void> => {

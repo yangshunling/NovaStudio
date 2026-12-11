@@ -37,7 +37,7 @@ const ABORT_FALLBACK_MS = 1500;
  */
 const STDERR_TAIL_LIMIT = 4000;
 
-export interface LineRunConfig {
+interface LineRunConfig {
   /** 完整命令行，第 0 项为可执行文件，由 provider 自行拼装 */
   args: string[];
   /** 工作目录，调用方保证已存在 */

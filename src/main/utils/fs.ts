@@ -42,7 +42,7 @@ export function purgeStaleTempDirs(prefix: string): void {
   }
 }
 
-export interface TextFileSnapshot {
+interface TextFileSnapshot {
   /** 文本内容（行尾统一为 \n）；二进制文件为空串 */
   content: string;
   size: number;

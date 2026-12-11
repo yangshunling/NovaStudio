@@ -11,7 +11,7 @@ export function estimateMenuHeight(optionCount: number): number {
   return Math.min(optionCount * 36 + 12, 320);
 }
 
-export interface PopupPlacement {
+interface PopupPlacement {
   left: number;
   top: number;
   width: number;

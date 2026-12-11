@@ -27,3 +27,4 @@ export * from "./repositories/settings";
 export * from "./repositories/automation";
 export * from "./repositories/todos";
 export * from "./repositories/prompts";
+export * from "./repositories/usage";

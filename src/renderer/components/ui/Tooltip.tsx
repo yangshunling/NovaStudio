@@ -45,7 +45,7 @@ import type {
 import { createPortal } from "react-dom";
 import { clamp } from "@shared/math";
 
-export type TooltipSide = "top" | "bottom" | "left" | "right";
+type TooltipSide = "top" | "bottom" | "left" | "right";
 
 /** 悬停多久后出现：短于系统 title，长于「误划过去」 */
 const SHOW_DELAY = 400;

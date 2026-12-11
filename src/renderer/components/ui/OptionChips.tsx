@@ -28,7 +28,7 @@
 
 import type { ReactNode } from "react";
 
-export interface ChipItem {
+interface ChipItem {
   id: string | number;
   label: ReactNode;
   /** chip 右上角的小计数，不传则不显示 */
@@ -61,7 +61,7 @@ interface MultiModeProps extends BaseProps {
   onToggle: (id: ChipId) => void;
 }
 
-export type OptionChipsProps = SingleModeProps | MultiModeProps;
+type OptionChipsProps = SingleModeProps | MultiModeProps;
 
 const CHIPS_CONTAINER = "flex flex-wrap items-center gap-1.5";
 

@@ -301,7 +301,7 @@ export function readSessionMessages(sessionId: string): Message[] | null {
   return messages.length > 0 ? messages : null;
 }
 
-export interface SessionMessagePage {
+interface SessionMessagePage {
   messages: Message[];
   hasMore: boolean;
 }

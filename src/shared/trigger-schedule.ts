@@ -27,7 +27,7 @@ const WEEKDAY_ORDER = TRIGGER_WEEKDAYS.map((item) => item.value);
 const MINUTE_MS = 60_000;
 
 /** 是否是合法的 HH:mm */
-export function isValidTriggerTime(value: unknown): value is string {
+function isValidTriggerTime(value: unknown): value is string {
   return typeof value === "string" && TIME_PATTERN.test(value);
 }
 

@@ -159,6 +159,11 @@ export type AgentEvent =
       scope?: "context";
       /** 上下文窗口上限（来自 CLI 的 modelUsage.contextWindow） */
       contextWindow?: number;
+      /**
+       * 本轮主要使用的模型（来自 CLI 的 modelUsage key）。
+       * 同一轮可能用到多个模型（例如主模型 + 标题小模型），取 token 最多的那个。
+       */
+      model?: string;
       /** 本轮费用（美元）；CLI 未报告时为空 */
       costUsd?: number;
       /** 本轮耗时（毫秒）；CLI 未报告时为空 */
@@ -166,9 +171,6 @@ export type AgentEvent =
     }
   | { type: "done" }
   | { type: "message_end"; blocks: AgentEvent[] };
-
-/** 事件类型枚举，用于 UI 路由 */
-export type AgentEventType = AgentEvent["type"];
 
 // ============================================================================
 // 项目 / 会话模型
@@ -591,7 +593,7 @@ export interface KnowledgeUploadResult {
 }
 
 /** 全文检索命中的一条文档 */
-export interface KnowledgeSearchHit {
+interface KnowledgeSearchHit {
   kbId: string;
   kbName: string;
   relativePath: string;
@@ -981,7 +983,7 @@ export type WorkflowNodeAttemptKind = "initial" | "retry" | "revise";
  * 人工要求修改会复用同一个 Nova 会话，因此同一 attempt 下可能有多个 round；
  * messages 只包含本轮产生的消息，避免把整条会话重复展示。
  */
-export interface WorkflowNodeAttemptDetail {
+interface WorkflowNodeAttemptDetail {
   /** 执行尝试序号，从 1 开始 */
   attempt: number;
   /** 该尝试内的轮次，从 1 开始；round > 1 表示人工要求修改 */
@@ -1015,7 +1017,7 @@ export interface WorkflowNodeLiveTranscript {
  * mcp.json 含环境变量，不对外暴露。
  */
 /** 节点运行过程中值得展示的告警 / 重试 / 审批事件 */
-export interface WorkflowNodeNotice {
+interface WorkflowNodeNotice {
   type: string;
   /** info / warning / error */
   level: string;
@@ -1090,7 +1092,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
  * 主进程是唯一状态源：electron-updater 的事件在这里归一成状态快照，
  * 再通过 `updater:changed` 推送；渲染进程只负责展示与触发动作。
  */
-export type UpdaterPhase =
+type UpdaterPhase =
   | "idle"
   | "checking"
   | "up-to-date"

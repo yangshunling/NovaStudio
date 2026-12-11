@@ -46,7 +46,7 @@ export function listTodos(): TodoItem[] {
   return rows.map(rowToTodo);
 }
 
-export function getTodo(id: string): TodoItem | null {
+function getTodo(id: string): TodoItem | null {
   const row = prepare("SELECT * FROM todos WHERE id = ?").get(id) as any;
   return row ? rowToTodo(row) : null;
 }

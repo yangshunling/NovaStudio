@@ -350,7 +350,7 @@ const MARKDOWN_COMPONENTS: Components = {
 /** remark 插件表：同样保持引用稳定 */
 const REMARK_PLUGINS = [remarkGfm];
 
-export interface MarkdownRendererProps {
+interface MarkdownRendererProps {
   content: string;
   /** 项目文件预览时传入，用于解析 Markdown 中的本地相对路径图片 */
   projectId?: string;

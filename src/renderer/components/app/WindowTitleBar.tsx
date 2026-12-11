@@ -54,52 +54,52 @@ export function WindowTitleBar() {
           alt=""
           aria-hidden
           draggable={false}
-          className="h-3.5 w-3.5 shrink-0 select-none object-contain"
+          className="h-4 w-4 shrink-0 select-none object-contain"
         />
         <span className="ui-titlebar-slogan-text">
-          Work is{" "}
-          <span className="text-accent" style={{ fontWeight: 700 }}>
-            Agentic
-          </span>
+          Work is <span className="ui-titlebar-slogan-accent">Agentic</span>
         </span>
       </div>
 
-      <div className="ui-titlebar-controls">
-        <button
-          type="button"
-          className="ui-window-btn"
-          title="最小化"
-          aria-label="最小化"
-          onClick={() => void ipc.minimizeWindow()}
-        >
-          <Minus className="h-3.5 w-3.5" strokeWidth={1.5} />
-        </button>
-        <button
-          type="button"
-          className="ui-window-btn"
-          title={maximized ? "还原" : "最大化"}
-          aria-label={maximized ? "还原" : "最大化"}
-          onClick={() => {
-            void ipc.toggleMaximizeWindow().then((state) => {
-              setMaximized(state.maximized);
-            });
-          }}
-        >
-          {maximized ? (
-            <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
-          ) : (
-            <Square className="h-3.5 w-3.5" strokeWidth={1.5} />
-          )}
-        </button>
-        <button
-          type="button"
-          className="ui-window-btn ui-window-btn--close"
-          title="关闭"
-          aria-label="关闭"
-          onClick={() => void ipc.closeWindow()}
-        >
-          <X className="h-3.5 w-3.5" strokeWidth={1.5} />
-        </button>
+      {/* 右簇：窗口控制 */}
+      <div className="ui-titlebar-side">
+        <div className="ui-titlebar-controls">
+          <button
+            type="button"
+            className="ui-window-btn"
+            title="最小化"
+            aria-label="最小化"
+            onClick={() => void ipc.minimizeWindow()}
+          >
+            <Minus className="h-3.5 w-3.5" strokeWidth={1.5} />
+          </button>
+          <button
+            type="button"
+            className="ui-window-btn"
+            title={maximized ? "还原" : "最大化"}
+            aria-label={maximized ? "还原" : "最大化"}
+            onClick={() => {
+              void ipc.toggleMaximizeWindow().then((state) => {
+                setMaximized(state.maximized);
+              });
+            }}
+          >
+            {maximized ? (
+              <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
+            ) : (
+              <Square className="h-3.5 w-3.5" strokeWidth={1.5} />
+            )}
+          </button>
+          <button
+            type="button"
+            className="ui-window-btn ui-window-btn--close"
+            title="关闭"
+            aria-label="关闭"
+            onClick={() => void ipc.closeWindow()}
+          >
+            <X className="h-3.5 w-3.5" strokeWidth={1.5} />
+          </button>
+        </div>
       </div>
     </header>
   );

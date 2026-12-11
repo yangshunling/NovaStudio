@@ -124,6 +124,38 @@ export function initDatabase(): void {
     CREATE INDEX IF NOT EXISTS idx_messages_session_time
       ON messages (session_id, timestamp);
 
+    -- 用量账本：每次 Agent 运行结束追加一行（一轮 = 一行）。
+    -- 只记录 result 行的整轮汇总；scope="context" 的快照不进入这里。
+    -- 会话删除后账本保留，统计页仍能看到历史消耗。
+    CREATE TABLE IF NOT EXISTS usage_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id TEXT,
+      project_id TEXT,
+      -- chat / workflow / automation
+      source TEXT NOT NULL,
+      employee_id TEXT,
+      agent_id TEXT,
+      model TEXT,
+      input_tokens INTEGER NOT NULL DEFAULT 0,
+      cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+      cache_write_tokens INTEGER NOT NULL DEFAULT 0,
+      output_tokens INTEGER NOT NULL DEFAULT 0,
+      cost_usd REAL NOT NULL DEFAULT 0,
+      -- 1 表示 CLI 没有回报 cost，这一行是按模型价目估算的
+      cost_estimated INTEGER NOT NULL DEFAULT 0,
+      duration_ms INTEGER,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_usage_events_created
+      ON usage_events (created_at);
+    CREATE INDEX IF NOT EXISTS idx_usage_events_source_created
+      ON usage_events (source, created_at);
+    CREATE INDEX IF NOT EXISTS idx_usage_events_employee_created
+      ON usage_events (employee_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_usage_events_model_created
+      ON usage_events (model, created_at);
+
     CREATE TABLE IF NOT EXISTS settings (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL

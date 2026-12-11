@@ -34,12 +34,12 @@ import { useFocusTrap } from "./useFocusTrap";
 const DrawerDismissContext = createContext<(() => void) | null>(null);
 
 /** 抽屉内的取消 / 关闭按钮可用它拿到带退场的关闭函数 */
-export function useDrawerDismiss(): (() => void) | null {
+function useDrawerDismiss(): (() => void) | null {
   return useContext(DrawerDismissContext);
 }
 
 /** 抽屉宽度档位：sm=默认 token / md=680 / lg=760 */
-export type DrawerWidth = "sm" | "md" | "lg";
+type DrawerWidth = "sm" | "md" | "lg";
 
 const DRAWER_WIDTHS: Record<DrawerWidth, string> = {
   sm: "w-[var(--c-layout-drawer)]",

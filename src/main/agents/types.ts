@@ -120,7 +120,7 @@ export type AgentControlMessage =
   | { type: "permission_cancel"; requestId: string };
 
 /** Provider 的本机配置位置（只读展示，Nova 不修改） */
-export interface AgentConfigLocation {
+interface AgentConfigLocation {
   configPath: string | null;
   configExists: boolean;
   configNote?: string;
@@ -231,7 +231,7 @@ export interface RunSession {
 }
 
 /** 会话引用上下文：引用语义由 provider 解释，宿主只负责原样传回 */
-export interface SessionContext {
+interface SessionContext {
   cwd: string;
   configDir?: string | null;
 }

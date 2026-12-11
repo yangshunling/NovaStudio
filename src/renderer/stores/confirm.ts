@@ -15,9 +15,9 @@
 
 import { create } from "zustand";
 
-export type ConfirmTone = "default" | "danger";
+type ConfirmTone = "default" | "danger";
 
-export interface ConfirmOptions {
+interface ConfirmOptions {
   /** 标题，一句话说明要做什么 */
   title: string;
   /** 补充说明，支持 \n 换行 */

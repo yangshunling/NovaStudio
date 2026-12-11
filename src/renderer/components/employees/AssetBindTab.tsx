@@ -14,7 +14,7 @@ import { Toggle } from "../ui/Toggle";
 import { Spinner } from "../ui/Spinner";
 import { BindAction, EmptyTab } from "./BindUi";
 
-export type BindChipTone = "muted" | "warn" | "error" | "success";
+type BindChipTone = "muted" | "warn" | "error" | "success";
 
 const CHIP_TONE_CLASS: Record<BindChipTone, string> = {
   muted: "text-text-muted",

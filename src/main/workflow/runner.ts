@@ -217,7 +217,7 @@ export interface WorkflowRunner {
   shutdown(): void;
 }
 
-export interface WorkflowRunnerDeps {
+interface WorkflowRunnerDeps {
   service: AgentService;
   emit: (event: WorkflowRunEvent) => void;
   /**

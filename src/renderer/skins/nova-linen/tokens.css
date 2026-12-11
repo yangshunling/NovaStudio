@@ -51,9 +51,6 @@
   --c-selection-bg: rgba(35, 72, 111, 0.16);
 
   /* === 语义色：低饱和、偏印刷 === */
-  --c-thinking: #665f56;
-  --c-thinking-bg: rgba(244, 240, 233, 0.9);
-  --c-tool: #23486f;
   --c-error: #a82a37;
   --c-error-bg: rgba(168, 42, 55, 0.08);
   --c-success: #1c6b47;
@@ -69,6 +66,13 @@
   --c-git-renamed: #0758b0;
   --c-git-copied: #0a6a5e;
   --c-git-conflicted: #c41e2a;
+
+  /* === 图表：用量统计系列色 === */
+  --c-chart-cache-read: #1f5f9e;
+  --c-chart-input: #a05a06;
+  --c-chart-cache-write: #6a3fb5;
+  --c-chart-output: #97384c;
+  --c-chart-ink: #ffffff;
 
   /* === 用户气泡：低饱和暖砂，全站唯一暖色区 === */
   --c-bubble-user: #e8dcc4;
@@ -96,18 +100,15 @@
   --c-raised-shadow: 0 1px 2px rgba(50, 40, 25, 0.06),
     0 6px 16px rgba(50, 40, 25, 0.05);
   --c-inset-shadow: inset 0 1px 2px rgba(50, 40, 25, 0.06);
-  --c-glass-border: rgba(50, 40, 25, 0.08);
 
   /* === 板材：实色表面，不做渐变 === */
   --c-card-gradient: #fffdfa;
   --c-panel-gradient: #fbf9f5;
   --c-sidebar-glow: none;
-  --c-accent-glow: none;
 
   /* === 选中态：一层藏青，不加渐变 === */
   --c-sel-top: rgba(35, 72, 111, 0.16);
   --c-sel-bottom: rgba(35, 72, 111, 0.16);
-  --c-sel-border: rgba(35, 72, 111, 0.36);
 
   /* === 主体纸面：暖白浮在亚麻画布上，内缩 8px === */
   --c-page-bg: #faf8f4;
@@ -170,10 +171,6 @@
   --c-hue-moss: #4f6318;
   --c-hue-sky: #2a5578;
 
-  /* === 入口装饰：保持安静，不加光晕与噪点 === */
-  --c-entrance-glow: none;
-  --c-noise-opacity: 0;
-  --c-brand-gradient: #23486f;
   /* 焦点环：一圈低透明度藏青 */
   --c-glow: 0 0 0 3px rgba(35, 72, 111, 0.16);
 }

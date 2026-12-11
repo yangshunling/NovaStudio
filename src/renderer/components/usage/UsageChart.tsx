@@ -1,0 +1,393 @@
+/**
+ * 用量统计图表
+ *
+ * 手写 SVG，不引入图表库：
+ * - 堆叠柱按缓存读取 → 输入 → 缓存写入 → 输出排列，段间留 2px 表面缝；
+ * - 柱体顶部 4px 圆角、基线方角；
+ * - hover / 键盘聚焦共用同一份明细，表格视图是无障碍等价物。
+ *
+ * 颜色全部来自 --c-chart-*，换肤不改组件。
+ */
+
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { UsageBucket, UsageGranularity } from "@shared/usage";
+import { formatInt, formatMoney, formatTokens } from "./usageFormat";
+
+type SeriesKey = "cacheRead" | "input" | "cacheWrite" | "output";
+
+export const USAGE_SERIES: ReadonlyArray<{
+  key: SeriesKey;
+  name: string;
+  color: string;
+}> = [
+  { key: "cacheRead", name: "缓存读取", color: "var(--c-chart-cache-read)" },
+  { key: "input", name: "输入", color: "var(--c-chart-input)" },
+  { key: "cacheWrite", name: "缓存写入", color: "var(--c-chart-cache-write)" },
+  { key: "output", name: "输出", color: "var(--c-chart-output)" },
+];
+
+const CHART_HEIGHT = 240;
+const MARGIN = { left: 52, right: 8, top: 14, bottom: 28 };
+const GAP = 2;
+
+function niceStep(raw: number): number {
+  const p = Math.pow(10, Math.floor(Math.log10(Math.max(1, raw))));
+  const f = raw / p;
+  const n = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;
+  return n * p;
+}
+
+function topRoundedPath(x: number, y: number, w: number, h: number, r: number): string {
+  const rr = Math.max(0, Math.min(r, h, w / 2));
+  return (
+    `M${x} ${y + h}` +
+    ` L${x} ${y + rr}` +
+    ` Q${x} ${y} ${x + rr} ${y}` +
+    ` L${x + w - rr} ${y}` +
+    ` Q${x + w} ${y} ${x + w} ${y + rr}` +
+    ` L${x + w} ${y + h} Z`
+  );
+}
+
+/** 图例：两个及以上系列必须有可读的标识，不依赖颜色记忆 */
+export function UsageLegend() {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+      {USAGE_SERIES.map((series) => (
+        <span key={series.key} className="flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="h-0.5 w-2.5 rounded-full"
+            style={{ background: series.color }}
+          />
+          <span className="ui-type-note text-text-muted">{series.name}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+interface UsageChartProps {
+  buckets: UsageBucket[];
+  granularity: UsageGranularity;
+  onSelect: (bucket: UsageBucket) => void;
+}
+
+export function UsageChart({ buckets, granularity, onSelect }: UsageChartProps) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(720);
+  const [tipIndex, setTipIndex] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const apply = () => {
+      const next = Math.max(320, Math.floor(host.clientWidth || 720));
+      setWidth(next);
+    };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    setTipIndex(null);
+  }, [buckets]);
+
+  const plotW = width - MARGIN.left - MARGIN.right;
+  const plotH = CHART_HEIGHT - MARGIN.top - MARGIN.bottom;
+  const y0 = MARGIN.top + plotH;
+  const count = Math.max(1, buckets.length);
+  const slot = plotW / count;
+  const barW = Math.min(24, Math.max(4, slot * 0.58));
+
+  const maxTotal = Math.max(1, ...buckets.map((bucket) => bucket.tokens.total));
+  const step = niceStep(maxTotal / 4);
+  const yMax = Math.max(step, Math.ceil(maxTotal / step) * step);
+  const ticks: number[] = [];
+  for (let value = 0; value <= yMax + step * 0.001; value += step) {
+    ticks.push(value);
+  }
+
+  const labelEvery = Math.max(1, Math.ceil(count / 8));
+  const labelIdx: number[] = [];
+  for (let i = 0; i < count; i += labelEvery) labelIdx.push(i);
+  const lastIdx = count - 1;
+  if (labelIdx[labelIdx.length - 1] !== lastIdx) {
+    if (lastIdx - labelIdx[labelIdx.length - 1] < labelEvery / 2) {
+      labelIdx[labelIdx.length - 1] = lastIdx;
+    } else {
+      labelIdx.push(lastIdx);
+    }
+  }
+
+  const tipBucket = tipIndex === null ? null : buckets[tipIndex];
+  const tipX =
+    tipIndex === null
+      ? 0
+      : MARGIN.left + slot * tipIndex + slot / 2;
+  const tipLeft = Math.min(Math.max(tipX - 96, 8), Math.max(8, width - 192));
+
+  return (
+    <div ref={hostRef} className="relative mt-1">
+      <svg
+        width={width}
+        height={CHART_HEIGHT}
+        viewBox={`0 0 ${width} ${CHART_HEIGHT}`}
+        role="img"
+        aria-label={`${granularity === "hour" ? "每小时" : granularity === "week" ? "每周" : "每日"} token 消耗，共 ${buckets.length} 个数据点，最高 ${formatTokens(maxTotal)}`}
+        className="block w-full"
+      >
+        {ticks.map((tick) => {
+          const y = y0 - (tick / yMax) * plotH;
+          return (
+            <g key={tick}>
+              {tick > 0 && (
+                <line
+                  x1={MARGIN.left}
+                  x2={width - MARGIN.right}
+                  y1={y}
+                  y2={y}
+                  stroke="var(--c-border)"
+                  strokeWidth={1}
+                  shapeRendering="crispEdges"
+                />
+              )}
+              <text
+                x={MARGIN.left - 8}
+                y={y + 3.5}
+                textAnchor="end"
+                fill="var(--c-text-muted)"
+                fontSize={11}
+                fontFamily="var(--c-font-sans)"
+                style={{ fontVariantNumeric: "tabular-nums" }}
+              >
+                {tick === 0 ? "0" : formatTokens(tick)}
+              </text>
+            </g>
+          );
+        })}
+
+        <line
+          x1={MARGIN.left}
+          x2={width - MARGIN.right}
+          y1={y0}
+          y2={y0}
+          stroke="var(--c-border-strong)"
+          strokeWidth={1}
+          shapeRendering="crispEdges"
+        />
+
+        {labelIdx.map((index) => {
+          const bucket = buckets[index];
+          if (!bucket) return null;
+          return (
+            <text
+              key={`label-${bucket.key}`}
+              x={MARGIN.left + slot * index + slot / 2}
+              y={CHART_HEIGHT - 8}
+              textAnchor="middle"
+              fill="var(--c-text-muted)"
+              fontSize={11}
+              fontFamily="var(--c-font-sans)"
+            >
+              {bucket.label}
+            </text>
+          );
+        })}
+
+        {buckets.map((bucket, index) => {
+          const x = MARGIN.left + slot * index + (slot - barW) / 2;
+          let cursor = y0;
+          let topKey: SeriesKey | null = null;
+          for (const series of USAGE_SERIES) {
+            if (bucket.tokens[series.key] >= 0.4) topKey = series.key;
+          }
+          const dimmed = tipIndex !== null && tipIndex !== index;
+          return (
+            <g
+              key={bucket.key}
+              style={{
+                opacity: dimmed ? 0.35 : 1,
+                transition:
+                  "opacity var(--c-motion-fast) var(--c-ease-standard)",
+              }}
+            >
+              <g
+                className="usage-bar-col"
+                style={{ animationDelay: `${Math.min(index * 16, 300)}ms` }}
+              >
+                {USAGE_SERIES.map((series) => {
+                  const value = bucket.tokens[series.key] || 0;
+                  const height = (value / yMax) * plotH;
+                  if (height < 0.4) return null;
+                  const top = cursor - height;
+                  const common = {
+                    fill: series.color,
+                    pointerEvents: "none" as const,
+                  };
+                  cursor = top - GAP;
+                  return topKey === series.key ? (
+                    <path
+                      key={series.key}
+                      d={topRoundedPath(x, top, barW, height, 4)}
+                      {...common}
+                    />
+                  ) : (
+                    <rect
+                      key={series.key}
+                      x={x}
+                      y={top}
+                      width={barW}
+                      height={height}
+                      {...common}
+                    />
+                  );
+                })}
+              </g>
+            </g>
+          );
+        })}
+
+        {tipIndex !== null && tipBucket && (
+          <line
+            x1={tipX}
+            x2={tipX}
+            y1={MARGIN.top}
+            y2={y0}
+            stroke="var(--c-border-strong)"
+            strokeWidth={1}
+            pointerEvents="none"
+            shapeRendering="crispEdges"
+          />
+        )}
+
+        {buckets.map((bucket, index) => (
+          <rect
+            key={`hit-${bucket.key}`}
+            x={MARGIN.left + slot * index}
+            y={MARGIN.top}
+            width={slot}
+            height={plotH}
+            fill="transparent"
+            tabIndex={0}
+            role="button"
+            aria-label={`${bucket.title}，${formatTokens(bucket.tokens.total)} tokens，${formatMoney(bucket.costUsd)}`}
+            className="outline-none focus-visible:stroke-accent"
+            onPointerEnter={() => setTipIndex(index)}
+            onPointerMove={() => setTipIndex(index)}
+            onPointerLeave={() => setTipIndex(null)}
+            onFocus={() => setTipIndex(index)}
+            onBlur={() => setTipIndex(null)}
+            onClick={() => onSelect(bucket)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onSelect(bucket);
+              }
+            }}
+          />
+        ))}
+      </svg>
+
+      {tipBucket && (
+        <div
+          className="pointer-events-none absolute z-20 w-[184px] rounded-lg border border-border bg-surface p-2.5 shadow-[var(--c-shadow)]"
+          style={{ left: tipLeft, top: 8 }}
+          role="status"
+        >
+          <div className="ui-type-note text-text-muted">{tipBucket.title}</div>
+          <div className="mt-1 flex items-baseline gap-1">
+            <span className="ui-type-heading font-semibold tabular-nums text-text">
+              {formatTokens(tipBucket.tokens.total)}
+            </span>
+            <span className="ui-type-note text-text-muted">tokens</span>
+          </div>
+          <div className="mt-1.5 flex flex-col gap-1">
+            {USAGE_SERIES.map((series) => (
+              <div
+                key={series.key}
+                className="grid grid-cols-[12px_minmax(0,1fr)_auto] items-center gap-1.5"
+              >
+                <span
+                  aria-hidden
+                  className="h-0.5 w-2.5 rounded-full"
+                  style={{ background: series.color }}
+                />
+                <span className="ui-type-note text-text-muted">
+                  {series.name}
+                </span>
+                <span className="ui-type-note tabular-nums text-text">
+                  {formatTokens(tipBucket.tokens[series.key])}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-1.5 flex items-center justify-between border-t border-border pt-1.5 ui-type-note text-text-muted">
+            <span>{formatMoney(tipBucket.costUsd)}</span>
+            <span>{formatInt(tipBucket.turns)} 轮</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 图表的表格等价物：每个值都能不 hover 读到 */
+export function UsageChartTable({ buckets }: { buckets: UsageBucket[] }) {
+  return (
+    <div className="mt-3 h-[240px] overflow-auto rounded-lg border border-border">
+      <table className="w-full border-separate border-spacing-0">
+        <thead className="sticky top-0 z-10">
+          <tr className="bg-surface-2">
+            <th className="border-b border-border px-2.5 py-2 text-left ui-type-note font-medium text-text-muted">
+              时间
+            </th>
+            {USAGE_SERIES.map((series) => (
+              <th
+                key={series.key}
+                className="border-b border-border px-2.5 py-2 text-right ui-type-note font-medium text-text-muted"
+              >
+                {series.name}
+              </th>
+            ))}
+            <th className="border-b border-border px-2.5 py-2 text-right ui-type-note font-medium text-text-muted">
+              合计
+            </th>
+            <th className="border-b border-border px-2.5 py-2 text-right ui-type-note font-medium text-text-muted">
+              费用
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {buckets.map((bucket) => (
+            <tr key={bucket.key} className="hover:bg-surface-hover">
+              <td
+                className="border-b border-border/60 px-2.5 py-1.5 ui-type-note text-text-secondary"
+                title={bucket.title}
+              >
+                {bucket.label}
+              </td>
+              {USAGE_SERIES.map((series) => (
+                <td
+                  key={series.key}
+                  className="border-b border-border/60 px-2.5 py-1.5 text-right ui-type-note tabular-nums text-text"
+                >
+                  {formatTokens(bucket.tokens[series.key])}
+                </td>
+              ))}
+              <td className="border-b border-border/60 px-2.5 py-1.5 text-right ui-type-note tabular-nums text-text">
+                {formatTokens(bucket.tokens.total)}
+              </td>
+              <td className="border-b border-border/60 px-2.5 py-1.5 text-right ui-type-note tabular-nums text-text-secondary">
+                {formatMoney(bucket.costUsd)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+

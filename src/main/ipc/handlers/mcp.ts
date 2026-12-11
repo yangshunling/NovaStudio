@@ -21,8 +21,6 @@ export function registerMcpHandlers(): void {
 
   handle("mcp:create", ({ draft }) => saveMcpServer(null, draft));
 
-  handle("mcp:update", ({ id, draft }) => saveMcpServer(id, draft));
-
   handle("mcp:saveDefinition", ({ id, name, definition }) =>
     saveMcpDefinition(id, name, definition),
   );

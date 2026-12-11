@@ -6,7 +6,7 @@
  */
 
 /** 忽略的目录名（常见依赖 / 构建产物 / 编辑器目录） */
-export const IGNORED_DIR_NAMES = new Set([
+const IGNORED_DIR_NAMES = new Set([
   "node_modules",
   ".git",
   "dist",
@@ -30,7 +30,7 @@ export const IGNORED_DIR_NAMES = new Set([
 ]);
 
 /** 忽略的文件前缀 */
-export const IGNORED_FILE_PREFIXES = [".DS_Store"];
+const IGNORED_FILE_PREFIXES = [".DS_Store"];
 
 /** 该名字是否不需要出现在文件树里 */
 export function isIgnoredName(name: string): boolean {

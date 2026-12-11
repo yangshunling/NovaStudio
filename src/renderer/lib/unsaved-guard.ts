@@ -25,7 +25,7 @@ interface Guard {
   save?: () => Promise<boolean>;
 }
 
-export interface UnsavedGuardOptions {
+interface UnsavedGuardOptions {
   /** 稳定标识；卸载时据此移除 */
   id: string;
   /** 展示给用户的名称，例如「工作流「客户回访」」 */

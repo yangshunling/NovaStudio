@@ -40,7 +40,7 @@ export function listPrompts(): PromptItem[] {
   return rows.map(rowToPrompt);
 }
 
-export function getPrompt(id: string): PromptItem | null {
+function getPrompt(id: string): PromptItem | null {
   const row = prepare("SELECT * FROM prompts WHERE id = ?").get(id) as any;
   return row ? rowToPrompt(row) : null;
 }
