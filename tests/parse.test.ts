@@ -287,6 +287,7 @@ test("result 行解析出本轮 token 用量与上下文窗口", () => {
     cacheCreationInputTokens: 60,
     cacheReadInputTokens: 7890,
     contextWindow: 200_000,
+    model: "claude-sonnet-4-5",
     costUsd: 0.0123,
     durationMs: 4567,
   });

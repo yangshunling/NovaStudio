@@ -76,7 +76,7 @@ function parseModels(payload: unknown): AgentModelOption[] {
  * 解析 `ANTHROPIC_CUSTOM_HEADERS`：每行一个 `Name: Value`。
  * 与 Claude Code 的格式保持一致；空行与 # 注释行忽略。
  */
-export function parseCustomHeaders(raw: string): Record<string, string> {
+function parseCustomHeaders(raw: string): Record<string, string> {
   const headers: Record<string, string> = {};
   for (const line of raw.split(/\r?\n/)) {
     const trimmed = line.trim();

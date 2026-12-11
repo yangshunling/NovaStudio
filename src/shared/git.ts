@@ -23,7 +23,7 @@ export interface GitFileStatus {
 }
 
 /** 进行中的多步 Git 操作 */
-export type GitOperationKind =
+type GitOperationKind =
   | "merge"
   | "rebase"
   | "cherry-pick"

@@ -56,6 +56,11 @@ const AgentsView = lazy(() =>
     default: m.AgentsView,
   })),
 );
+const UsageView = lazy(() =>
+  import("./components/usage/UsageView").then((m) => ({
+    default: m.UsageView,
+  })),
+);
 const SkillsView = lazy(() =>
   import("./components/skills/SkillsView").then((m) => ({
     default: m.SkillsView,
@@ -212,6 +217,8 @@ export default function App() {
               <TriggersView />
             ) : viewMode === "agents" ? (
               <AgentsView />
+            ) : viewMode === "usage" ? (
+              <UsageView />
             ) : null}
           </Suspense>
 

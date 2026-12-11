@@ -18,7 +18,7 @@
  *
  * 只声明「宿主会据此改变行为」的能力。
  */
-export interface AgentCapabilities {
+interface AgentCapabilities {
   /**
    * 是否支持恢复历史会话（多轮）。
    * false 时宿主不持久化会话引用，每次调用都作为新会话发起。

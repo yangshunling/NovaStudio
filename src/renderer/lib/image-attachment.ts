@@ -12,7 +12,7 @@
 import type { InputImage } from "@shared/types";
 
 /** file input 的 accept 属性 */
-export const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp,image/gif";
+const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp,image/gif";
 
 const SUPPORTED_TYPES = new Set(IMAGE_ACCEPT.split(","));
 /** 长边上限：再大模型也会缩放，纯属浪费带宽与 token */
@@ -20,7 +20,7 @@ const MAX_EDGE = 1568;
 /** 编码后原始字节上限：base64 后约 4.7MB，留出接口 5MB 的余量 */
 const MAX_RAW_BYTES = 3.5 * 1024 * 1024;
 
-export function isSupportedImage(file: File): boolean {
+function isSupportedImage(file: File): boolean {
   return SUPPORTED_TYPES.has(file.type);
 }
 

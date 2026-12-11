@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import type { WorkflowNodeRunStatus, WorkflowRunStatus } from "@shared/types";
 
-export interface WorkflowStatusMeta {
+interface WorkflowStatusMeta {
   label: string;
   /** 语义色类名（文字 / 图标） */
   className: string;

@@ -18,7 +18,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { Modal, ModalHeader } from "./Modal";
 
 /** 对话框宽度档位：sm=表单确认 / md=普通表单 / lg=复杂表单 / xl=全屏内容 */
-export type DialogWidth = "sm" | "md" | "lg" | "xl";
+type DialogWidth = "sm" | "md" | "lg" | "xl";
 
 const DIALOG_WIDTHS: Record<DialogWidth, string> = {
   sm: "w-[440px] max-w-[90vw]",

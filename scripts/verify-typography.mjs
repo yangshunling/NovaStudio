@@ -7,7 +7,7 @@
  *   3. 字号只能来自派生量表（micro / caption / meta / body / body-lg / title / heading / display / hero）
  *   4. hero / display / micro 只允许在白名单文件出现
  *   5. 废弃类（ui-serif）与已删除 token（--c-font-serif / --c-serif-tracking）不得出现；
- *      展示衬线只允许 .ui-type-brand，禁止 font-display 工具类
+ *      禁止 font-display 工具类
  *   6. 单个组件文件的字号档位 > 4 时告警（提示收敛成排版角色）
  *
  * 默认 warn 模式：只打印，不阻断。加 --strict 后违规退出码为 1，用于构建 / CI。
@@ -30,8 +30,6 @@ const SIZE_NAMES = [
   "body",
   "title",
   "heading",
-  "display",
-  "hero",
 ];
 
 const SIZE_RE = new RegExp(`\\btext-(${SIZE_NAMES.join("|")})(?![-\\w])`, "g");
@@ -39,20 +37,16 @@ const DEFAULT_SIZE_RE =
   /\btext-(?:xs|sm|base|lg|xl|2xl|3xl|4xl|5xl|6xl|7xl|8xl|9xl)(?![-\w])/g;
 const ARBITRARY_SIZE_RE = /\btext-\[[^\]]*(?:px|rem|em)[^\]]*\]/g;
 const DEPRECATED_CLASS_RE = /\bui-serif\b/g;
-// 只匹配工具类用法；排除 --c-font-display 这类 token 名
+// 只匹配工具类用法；排除 --c-font-sans 这类 token 名
 const DISPLAY_UTILITY_RE = /(?<![\w-])font-display\b/g;
 const REMOVED_TOKEN_RE = /--c-font-serif\b|--c-serif-tracking\b/g;
 
 /** 高影响档位只允许出现在这些文件（相对 src/renderer，统一用 / 分隔） */
-const HERO_ALLOWED = new Set([
-  "components/app/Sidebar.tsx",
-  "components/todos/TodosView.tsx",
-]);
+
 const HERO_ROLE_ALLOWED = new Set([
   "components/todos/TodosView.tsx",
   "components/chat/AssistantMessageList.tsx",
 ]);
-const DISPLAY_ALLOWED = new Set(["components/ui/MarkdownRenderer.tsx"]);
 const MICRO_ALLOWED = new Set([
   "components/chat/ToolCallCard.tsx",
   "components/chat/ToolDiffView.tsx",
@@ -74,19 +68,15 @@ const ALLOWED_ROLES = new Set([
   "heading",
   "display",
   "hero",
-  "brand",
   "wordmark",
-  "entrance",
 ]);
 const ROLE_RE = /\bui-type-([a-z-]+)\b/g;
-const BRAND_ALLOWED = new Set(["components/app/Sidebar.tsx"]);
 /** 品牌标语字体：侧栏刊头，以及 Windows 状态栏的居中标语 */
 const WORDMARK_ALLOWED = new Set([
   "components/app/Sidebar.tsx",
   "components/app/WindowTitleBar.tsx",
 ]);
 /** 入口主标题：全站唯一的大号展示衬线，只允许空会话入口使用 */
-const ENTRANCE_ALLOWED = new Set(["components/chat/AssistantMessageList.tsx"]);
 const DISPLAY_ROLE_ALLOWED = new Set([
   "components/ui/MarkdownRenderer.tsx",
   // 提示词编辑器：文档标题是页面级大标题，与正文共用同一个阅读面
@@ -156,7 +146,7 @@ for (const file of walk(RENDERER)) {
       violations,
       rel,
       line,
-      `使用了已删除的 token ${match[0]}（展示衬线只允许 .ui-type-brand）`,
+      `使用了已删除的 token ${match[0]}`,
     );
   }
 
@@ -201,7 +191,7 @@ for (const file of walk(RENDERER)) {
         violations,
         rel,
         line,
-        "font-display 已移除：展示衬线只允许侧栏品牌角色 ui-type-brand",
+        "font-display 已移除：界面字体只使用系统默认 sans",
       );
     }
 
@@ -210,22 +200,6 @@ for (const file of walk(RENDERER)) {
       steps.add(name);
       sizeCounts.set(name, (sizeCounts.get(name) ?? 0) + 1);
 
-      if (name === "hero" && !HERO_ALLOWED.has(rel)) {
-        report(
-          violations,
-          rel,
-          line,
-          "text-hero 只允许品牌区（Sidebar / TodosView 大字）",
-        );
-      }
-      if (name === "display" && !DISPLAY_ALLOWED.has(rel)) {
-        report(
-          violations,
-          rel,
-          line,
-          "text-display 只允许 Markdown h1",
-        );
-      }
       if (name === "micro" && !MICRO_ALLOWED.has(rel)) {
         report(
           violations,
@@ -249,14 +223,8 @@ for (const file of walk(RENDERER)) {
       }
       roleCounts.set(name, (roleCounts.get(name) ?? 0) + 1);
 
-      if (name === "brand" && !BRAND_ALLOWED.has(rel)) {
-        report(violations, rel, line, "ui-type-brand 只允许侧栏品牌");
-      }
       if (name === "wordmark" && !WORDMARK_ALLOWED.has(rel)) {
         report(violations, rel, line, "ui-type-wordmark 只允许侧栏标语");
-      }
-      if (name === "entrance" && !ENTRANCE_ALLOWED.has(rel)) {
-        report(violations, rel, line, "ui-type-entrance 只允许空会话入口");
       }
       if (name === "hero" && !HERO_ROLE_ALLOWED.has(rel)) {
         report(violations, rel, line, "ui-type-hero 只允许待办页日期大字");

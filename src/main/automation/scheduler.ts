@@ -33,7 +33,7 @@ import * as db from "../db/sqlite";
  * 窗口单测。flushEvents 单独给一份，是因为任务结束前必须把批量聚合的
  * 流式事件冲掉，否则「完成」会先于最后几条事件到达渲染层。
  */
-export interface SchedulerTransport {
+interface SchedulerTransport {
   emit: Emit;
   flushEvents: () => void;
 }

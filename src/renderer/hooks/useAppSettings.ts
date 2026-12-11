@@ -15,7 +15,7 @@ import { toast } from "../stores/toast";
 import { DEFAULT_SETTINGS, type AppSettings } from "@shared/types";
 
 /** 本 store 负责的设置项；视觉类设置不在此列 */
-export type RuntimeSettings = Pick<
+type RuntimeSettings = Pick<
   AppSettings,
   | "defaultCwd"
   | "automationConcurrency"

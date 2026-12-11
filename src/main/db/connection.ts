@@ -36,7 +36,7 @@ export function prepare(sql: string): Database.Statement {
 }
 
 /** 数据库关闭后旧 statement 指向已关闭的连接，统一失效 */
-export function clearStmtCache(): void {
+function clearStmtCache(): void {
   stmtCache.clear();
 }
 

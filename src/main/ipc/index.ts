@@ -41,6 +41,7 @@ import { registerTriggerHandlers } from "./handlers/trigger";
 import { registerTodoHandlers } from "./handlers/todo";
 import { registerReportHandlers } from "./handlers/report";
 import { registerPromptHandlers } from "./handlers/prompt";
+import { registerUsageHandlers } from "./handlers/usage";
 import { registerGitHandlers } from "./handlers/git";
 import { registerUpdaterHandlers } from "./handlers/updater";
 import { registerAppHandlers } from "./handlers/app";
@@ -201,6 +202,7 @@ export function initIpcHandlers(window: BrowserWindow): void {
   registerTodoHandlers();
   registerReportHandlers();
   registerPromptHandlers();
+  registerUsageHandlers();
   registerGitHandlers();
   registerUpdaterHandlers();
   registerAppHandlers();
@@ -249,19 +251,19 @@ export function hasActiveBackgroundWork(): boolean {
 }
 
 /** 停止后台任务（应用退出时调用，避免遗留定时器） */
-export function stopAutomation(): void {
+function stopAutomation(): void {
   scheduler?.stop();
   scheduler = null;
 }
 
 /** 中断所有运行中的工作流（进程即将退出，不能留下“假装还在跑”的状态） */
-export function stopWorkflows(): void {
+function stopWorkflows(): void {
   workflowRunner?.shutdown();
   workflowRunner = null;
 }
 
 /** 停止触发器轮询（应用退出时调用） */
-export function stopTriggers(): void {
+function stopTriggers(): void {
   triggerScheduler?.stop();
   triggerScheduler = null;
 }
@@ -270,7 +272,7 @@ export function stopTriggers(): void {
  * 中断聊天 / 自动化等所有运行中的 Agent 会话（应用退出时调用）。
  * 返回 Promise：调用方必须在关库前 await，保证消息落库完成。
  */
-export async function stopAgents(): Promise<void> {
+async function stopAgents(): Promise<void> {
   const service = agentService;
   agentService = null;
   if (service) await service.shutdown();

@@ -16,13 +16,13 @@ import { create } from "zustand";
 
 export type ToastTone = "success" | "error" | "info";
 
-export interface ToastOptions {
+interface ToastOptions {
   tone?: ToastTone;
   /** 自动消失时间（毫秒）；<= 0 表示常驻 */
   duration?: number;
 }
 
-export interface ToastItem {
+interface ToastItem {
   id: string;
   message: string;
   tone: ToastTone;

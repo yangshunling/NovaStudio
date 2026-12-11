@@ -19,12 +19,12 @@ import type {
 import { claudeSkillsDir, readClaudeMcpServers } from "../agents/claude/config";
 
 /** `claude-global:<key>` / `library:<key>` → `<key>` */
-export function stripAssetOrigin(value: string): string {
+function stripAssetOrigin(value: string): string {
   const index = value.indexOf(":");
   return index >= 0 ? value.slice(index + 1) : value;
 }
 
-export interface ResolvedSkill {
+interface ResolvedSkill {
   /** 引用键（assetId / 历史 source 的目录名） */
   key: string;
   /** 投影到员工 home 时的目录名 */
@@ -74,7 +74,7 @@ export function resolveEmployeeSkills(
   return result;
 }
 
-export interface ResolvedMcpServer {
+interface ResolvedMcpServer {
   key: string;
   name: string;
   /** 定义缺失时为 null，由调用方决定是否警告 */
@@ -127,14 +127,4 @@ export function resolveEmployeeMcpServers(
   }
 
   return result;
-}
-
-/** 员工引用的全部技能 / MCP 键（供调试与运行产物展示） */
-export function employeeAssetKeys(
-  employee: Pick<DigitalEmployee, "skills" | "mcpServers">,
-): { skills: string[]; mcpServers: string[] } {
-  return {
-    skills: resolveEmployeeSkills(employee).map((item) => item.targetKey),
-    mcpServers: resolveEmployeeMcpServers(employee).map((item) => item.key),
-  };
 }

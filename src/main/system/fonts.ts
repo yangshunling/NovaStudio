@@ -34,7 +34,7 @@ function toFamilyList(stdout: string): string[] {
 }
 
 /** 去重 + 按本地化顺序排序（保证下拉列表稳定、便于查找） */
-export function dedupeAndSort(names: readonly string[]): string[] {
+function dedupeAndSort(names: readonly string[]): string[] {
   const seen = new Set<string>();
   for (const name of names) {
     const trimmed = name.trim();

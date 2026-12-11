@@ -64,7 +64,7 @@ import { Spinner } from "../ui/Spinner";
 // 类型与常量
 // ============================================================================
 
-export type MentionCategory =
+type MentionCategory =
   | "file"
   | "session"
   | "employee"
@@ -74,7 +74,7 @@ export type MentionCategory =
   | "knowledge";
 
 /** 触发字符：@ 选员工，# 引用内容 */
-export type MentionTrigger = "@" | "#";
+type MentionTrigger = "@" | "#";
 
 /**
  * 发送时会转成提示词的引用（提示词正文直接插入，不走标签）。
@@ -93,7 +93,7 @@ export interface MentionReference {
 }
 
 /** 弹窗里的一行：类型行或具体条目 */
-export interface MentionEntry {
+interface MentionEntry {
   key: string;
   category: MentionCategory;
   name: string;

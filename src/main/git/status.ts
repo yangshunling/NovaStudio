@@ -73,7 +73,7 @@ function runGit(cwd: string, args: string[]) {
   });
 }
 
-export function parseGitStatus(
+function parseGitStatus(
   raw: string,
   projectPrefix = "",
 ): GitStatusSummary {

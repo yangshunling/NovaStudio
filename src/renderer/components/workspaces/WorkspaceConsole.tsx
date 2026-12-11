@@ -27,7 +27,7 @@ import { changeCount } from "./gitUi";
 
 export type WorkspaceTab = "files" | "git";
 
-export interface WorkspaceConsoleProps {
+interface WorkspaceConsoleProps {
   project: Project;
   tab: WorkspaceTab;
   onTabChange: (tab: WorkspaceTab) => void;

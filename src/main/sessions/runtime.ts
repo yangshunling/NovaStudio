@@ -39,7 +39,7 @@ export function sessionRuntimeDir(sessionId: string): string {
 }
 
 /** 会话共享的 CLI projects 目录 */
-export function sessionProjectsDir(sessionId: string): string {
+function sessionProjectsDir(sessionId: string): string {
   return join(sessionRuntimeDir(sessionId), "projects");
 }
 
@@ -57,7 +57,7 @@ function providerFor(agentId: string): AgentProvider {
   return provider;
 }
 
-export interface SessionChatPreparation {
+interface SessionChatPreparation {
   /**
    * 本轮使用的 CLI 配置目录。
    * provider 不需要会话级运行时时为 null（沿用 CLI 默认配置）。

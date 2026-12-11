@@ -154,7 +154,7 @@ function quoteForCmd(arg: string): string {
 }
 
 /** 拼装命令行：含空白或 shell 元字符的参数加引号，内嵌双引号转义 */
-export function toCommandLine(args: string[]): string {
+function toCommandLine(args: string[]): string {
   return args.map(quoteForCmd).join(" ");
 }
 

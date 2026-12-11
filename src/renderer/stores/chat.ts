@@ -34,7 +34,7 @@ import type {
 } from "@shared/types";
 
 /** 主视图标识：state 与 setter 共用，避免联合类型各写一份 */
-export type ViewMode =
+type ViewMode =
   | "chat"
   | "todos"
   | "automation"
@@ -46,7 +46,8 @@ export type ViewMode =
   | "prompts"
   | "knowledge"
   | "workspaces"
-  | "agents";
+  | "agents"
+  | "usage";
 
 /** 尚未创建会话时的草稿桶 key；UUID 会话 id 不会与之冲突 */
 export const NEW_SESSION_DRAFT_KEY = "__new__";
@@ -57,7 +58,7 @@ export const NEW_SESSION_DRAFT_KEY = "__new__";
  * 运行中用户继续发送时不再被丢弃，而是按顺序排在这里；本轮结束后
  * 自动取出队首发送。中断（停止）后队列会暂停，由用户决定是否继续。
  */
-export interface QueuedMessage {
+interface QueuedMessage {
   id: string;
   /** 实际发给 Agent 的完整提示词（可能含 @ 引用说明） */
   prompt: string;

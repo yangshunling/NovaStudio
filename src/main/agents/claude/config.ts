@@ -76,7 +76,7 @@ export function claudeUserConfigPath(): string {
     : join(homedir(), ".claude.json");
 }
 
-export interface ClaudeUserConfig {
+interface ClaudeUserConfig {
   mcpServers?: Record<string, unknown>;
   [key: string]: unknown;
 }
@@ -90,7 +90,7 @@ function readJsonObject(path: string): ClaudeUserConfig | null {
 }
 
 /** 读取 `~/.claude.json`；文件不存在或格式错误时返回 null */
-export function readClaudeUserConfig(): ClaudeUserConfig | null {
+function readClaudeUserConfig(): ClaudeUserConfig | null {
   return readJsonObject(claudeUserConfigPath());
 }
 

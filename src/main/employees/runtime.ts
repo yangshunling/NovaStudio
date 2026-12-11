@@ -63,7 +63,7 @@ function assertEmployeeId(employeeId: string): void {
 }
 
 /** 员工运行时根目录：~/.novastudio/runtime/<employeeId>/ */
-export function employeeRuntimeDir(employeeId: string): string {
+function employeeRuntimeDir(employeeId: string): string {
   assertEmployeeId(employeeId);
   return join(RUNTIME_ROOT, employeeId);
 }
@@ -127,13 +127,13 @@ async function migrateLegacyRuntime(employeeId: string): Promise<void> {
 // ============================================================================
 
 /** 员工引用投影到某个 home 的结果 */
-export interface EmployeeAssetProjection {
+interface EmployeeAssetProjection {
   warnings: string[];
   injected: { mcpServers: string[]; skills: string[] };
 }
 
 /** 运行时准备结果 */
-export interface EmployeeRuntimeSync {
+interface EmployeeRuntimeSync {
   employeeId: string;
   configDir: string;
   mcpConfigPath: string;

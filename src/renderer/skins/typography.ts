@@ -15,7 +15,7 @@
  *   3. 本文件加一行 id / label / token。
  */
 
-export interface FontPreset {
+interface FontPreset {
   id: string;
   label: string;
   /**
@@ -39,7 +39,7 @@ export const FONT_PRESETS: readonly FontPreset[] = [
 ];
 
 /** 字体名进入 CSS 字符串前转义反斜杠、双引号与换行 */
-export function escapeFontFamily(name: string): string {
+function escapeFontFamily(name: string): string {
   return name
     .replace(/\\/g, "\\\\")
     .replace(/"/g, '\\"')

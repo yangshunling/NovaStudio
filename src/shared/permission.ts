@@ -6,7 +6,7 @@
  * description 会同时显示在下拉菜单与会话工具栏的提示里，保持单行可读。
  */
 
-export interface PermissionModeOption {
+interface PermissionModeOption {
   value: string;
   label: string;
   description: string;

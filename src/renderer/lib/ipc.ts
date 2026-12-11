@@ -29,6 +29,7 @@ import type {
   WorkflowDraft,
   WorkflowTriggerDraft,
 } from "@shared/types";
+import type { UsageQuery, UsageRange } from "@shared/usage";
 
 /** preload 暴露的桥（运行时结构，类型在下面统一收敛） */
 interface NovaBridge {
@@ -276,8 +277,6 @@ export const ipc = {
   // === MCP 资产 ===
   listMcpServers: () => call("mcp:list"),
   createMcpServer: (draft: McpServerDraft) => call("mcp:create", { draft }),
-  updateMcpServer: (id: string, draft: McpServerDraft) =>
-    call("mcp:update", { id, draft }),
   saveMcpDefinition: (id: string | null, name: string, definition: string) =>
     call("mcp:saveDefinition", { id, name, definition }),
   deleteMcpServer: (id: string) => call("mcp:delete", { id }),
@@ -421,6 +420,10 @@ export const ipc = {
     call("prompts:update", { id, draft }),
   deletePrompt: (id: string) => call("prompts:delete", { id }),
 
+  // === 用量统计 ===
+  getUsageSummary: (query: UsageQuery) => call("usage:summary", query),
+  getUsageFacets: (range: UsageRange) => call("usage:facets", { range }),
+
   // === 主进程推送订阅（返回取消订阅函数） ===
   on: {
     unsavedQuery: (cb: (payload: IpcPushMap["app:unsaved:query"]) => void) =>
@@ -465,6 +468,8 @@ export const ipc = {
       on("triggers:updated", cb),
     todosChanged: (cb: (payload: IpcPushMap["todos:changed"]) => void) =>
       on("todos:changed", cb),
+    usageChanged: (cb: (payload: IpcPushMap["usage:changed"]) => void) =>
+      on("usage:changed", cb),
     reportChunk: (cb: (payload: IpcPushMap["report:chunk"]) => void) =>
       on("report:chunk", cb),
     updaterChanged: (cb: (payload: IpcPushMap["updater:changed"]) => void) =>

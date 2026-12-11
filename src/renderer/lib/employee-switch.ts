@@ -27,11 +27,11 @@ export const DEFAULT_ASSISTANT = {
 } as const;
 
 /** 运行中切换时给用户看的说明：本轮不会变，下一轮生效 */
-export const EMPLOYEE_DEFERRED_HINT =
+const EMPLOYEE_DEFERRED_HINT =
   "已切换回答者，本轮运行结束后生效";
 
 /** 当前会话是否正在运行（仅用于给「下一轮生效」的提示） */
-export function isSessionStreaming(): boolean {
+function isSessionStreaming(): boolean {
   const state = useChatStore.getState();
   const sessionId = state.currentSessionId;
   return !!sessionId && !!state.streamingBySession[sessionId];

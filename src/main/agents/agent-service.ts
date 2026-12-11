@@ -61,7 +61,7 @@ function resolveTimeoutMs(): number {
   return Math.max(1, Math.round(minutes)) * 60_000;
 }
 
-export interface RunParams {
+interface RunParams {
   sessionId: string;
   prompt: string;
   /**
@@ -230,7 +230,7 @@ function lastAssistantText(content: AgentEvent[]): string {
 }
 
 /** 服务运行选项（IPC 层注入，便于脱离窗口测试） */
-export interface AgentServiceOptions {
+interface AgentServiceOptions {
   /** 当前是否有可用的渲染窗口；没有则立即拒绝授权，避免无人应答 */
   canAskUser?: () => boolean;
   /**
@@ -651,6 +651,16 @@ export function createAgentService(
 
       // 累积 assistant 消息的事件流（镜像渲染进程的 appendEvent 逻辑）
       let assistantContent: AgentEvent[] = [];
+      /**
+       * 本轮的整轮 token 汇总（result 行的 usage，scope 缺省）。
+       * 只取最后一次：CLI 正常只有一条；错误 / 中断路径若也上报，以最后一条为准。
+       * scope="context" 的快照不参与账本，避免把单次调用当成整轮重复累计。
+       */
+      const usageRef: {
+        current: Extract<AgentEvent, { type: "usage" }> | null;
+      } = { current: null };
+      /** provider 回报的墙钟耗时；usage 事件没带 durationMs 时兜底 */
+      let runDurationMs = 0;
 
       let runSession: RunSession;
       // provider.start 返回前不会收到控制帧；用 ref 让回调能拿到句柄
@@ -741,6 +751,9 @@ export function createAgentService(
             if (event.type !== "done") {
               assistantContent = appendEvent(assistantContent, event);
             }
+            if (event.type === "usage" && event.scope !== "context") {
+              usageRef.current = event;
+            }
             // 工作流会话不出现在聊天界面，事件只交给引擎；
             // 否则渲染层的 messagesBySession 会持续堆积永远不会展示的数据。
             if (session.source !== "workflow") {
@@ -767,6 +780,7 @@ export function createAgentService(
 
       try {
         const result = await runSession.done;
+        runDurationMs = result.duration;
 
         /*
          * 恢复失败自愈：--resume 指向的 CLI 会话已经不存在（文件被删、
@@ -871,6 +885,43 @@ export function createAgentService(
           resumeFailed,
         };
       } finally {
+        /*
+         * 用量入账：失败 / 中断的轮次也可能已经产生 token，只要 CLI 回报了
+         * 整轮汇总就记一笔。统计页面通过 usage:changed 就地刷新。
+         * 账本写入失败不能影响运行收尾（消息落库 / 引用更新更重要）。
+         */
+        const finalUsage = usageRef.current;
+        if (finalUsage) {
+          const at = Date.now();
+          try {
+            db.recordUsageEvent({
+              sessionId,
+              projectId: session.projectId,
+              source: session.source ?? "chat",
+              employeeId: params.employeeId ?? session.employeeId ?? null,
+              agentId: session.agentId,
+              model: finalUsage.model ?? model ?? session.model ?? null,
+              tokens: {
+                input: finalUsage.inputTokens,
+                cacheRead: finalUsage.cacheReadInputTokens,
+                cacheWrite: finalUsage.cacheCreationInputTokens,
+                output: finalUsage.outputTokens,
+                total:
+                  finalUsage.inputTokens +
+                  finalUsage.cacheReadInputTokens +
+                  finalUsage.cacheCreationInputTokens +
+                  finalUsage.outputTokens,
+              },
+              costUsd: finalUsage.costUsd ?? null,
+              durationMs: finalUsage.durationMs ?? runDurationMs,
+              createdAt: at,
+            });
+            emit("usage:changed", { at });
+          } catch (err) {
+            console.warn("[usage] 记录用量失败：", err);
+          }
+        }
+
         // 运行结束（正常 / 失败 / 中断）后不应再有待授权询问
         clearSessionPermissions(sessionId, "run-ended");
         runRef.current = null;

@@ -9,7 +9,7 @@ import { forwardRef } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Tooltip } from "./Tooltip";
 
-export type IconButtonSize = "xs" | "sm" | "md" | "icon";
+type IconButtonSize = "xs" | "sm" | "md" | "icon";
 
 const SIZE_CLASS: Record<IconButtonSize, string> = {
   xs: "h-7 w-7",
@@ -19,7 +19,7 @@ const SIZE_CLASS: Record<IconButtonSize, string> = {
   icon: "size-icon-btn",
 };
 
-export type IconButtonTone = "default" | "muted" | "accent" | "danger";
+type IconButtonTone = "default" | "muted" | "accent" | "danger";
 
 const TONE_CLASS: Record<IconButtonTone, string> = {
   /** 继承 .ui-btn-round 的默认文字色 */

@@ -31,7 +31,7 @@ const TOOL_ICONS: Record<ToolKind, typeof FileText> = {
   other: Wrench,
 };
 
-export interface ToolCallCardProps {
+interface ToolCallCardProps {
   toolName: string;
   /** 展示对象：文件路径 / 命令 / 检索词 */
   target: string;

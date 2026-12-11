@@ -14,7 +14,7 @@
  * 超时只是「没人确认」，不是「人工驳回」：运行按中断收尾并保留产物，
  * 用户回来后可以继续执行；否则一个被遗忘的审批会把工作区永久锁住。
  */
-export const APPROVAL_TIMEOUT_MS = 30 * 60 * 1000;
+const APPROVAL_TIMEOUT_MS = 30 * 60 * 1000;
 
 export interface ApprovalDecision {
   /**
@@ -27,7 +27,7 @@ export interface ApprovalDecision {
   note: string;
 }
 
-export interface ApprovalSlot {
+interface ApprovalSlot {
   resolve: (decision: ApprovalDecision) => void;
   timer: NodeJS.Timeout;
 }
@@ -35,7 +35,7 @@ export interface ApprovalSlot {
 /** nodeRunId → 等待中的审批 */
 export type ApprovalMap = Map<string, ApprovalSlot>;
 
-export interface ApprovalGate {
+interface ApprovalGate {
   /** 等待某个节点的审核结果；超时返回 timeout，不抛错 */
   wait(approvals: ApprovalMap, runId: string, nodeRunId: string): Promise<ApprovalDecision>;
   /** 用户点击通过 / 驳回 / 要求修改；未命中返回 false */

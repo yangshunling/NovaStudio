@@ -285,6 +285,38 @@ function readContextWindow(obj: Record<string, unknown>): number | undefined {
   return undefined;
 }
 
+/**
+ * result 行的 modelUsage → 本轮主要模型。
+ *
+ * 同一轮可能同时出现主模型与标题 / 摘要小模型；按 token 总量取最大的
+ * 那个，账本里的「模型」维度才不会把标题模型当成主模型。
+ */
+function readPrimaryModel(obj: Record<string, unknown>): string | undefined {
+  const modelUsage = obj.modelUsage;
+  if (modelUsage && typeof modelUsage === "object" && !Array.isArray(modelUsage)) {
+    let best: { name: string; tokens: number } | null = null;
+    for (const [name, value] of Object.entries(
+      modelUsage as Record<string, unknown>,
+    )) {
+      if (!name || !value || typeof value !== "object") continue;
+      const record = value as Record<string, unknown>;
+      const tokens =
+        countTokens(record.inputTokens ?? record.input_tokens) +
+        countTokens(record.outputTokens ?? record.output_tokens) +
+        countTokens(
+          record.cacheReadInputTokens ?? record.cache_read_input_tokens,
+        ) +
+        countTokens(
+          record.cacheCreationInputTokens ?? record.cache_creation_input_tokens,
+        );
+      if (!best || tokens > best.tokens) best = { name, tokens };
+    }
+    if (best) return best.name;
+  }
+  const model = obj.model;
+  return typeof model === "string" && model.trim() ? model.trim() : undefined;
+}
+
 function mapResultUsage(obj: Record<string, unknown>): AgentEvent | null {
   const usage = obj.usage;
   if (!usage || typeof usage !== "object") return null;
@@ -306,6 +338,7 @@ function mapResultUsage(obj: Record<string, unknown>): AgentEvent | null {
   const cost = obj.total_cost_usd;
   const duration = obj.duration_ms;
   const contextWindow = readContextWindow(obj);
+  const model = readPrimaryModel(obj);
   return {
     type: "usage",
     inputTokens,
@@ -313,6 +346,7 @@ function mapResultUsage(obj: Record<string, unknown>): AgentEvent | null {
     cacheCreationInputTokens,
     cacheReadInputTokens,
     ...(contextWindow ? { contextWindow } : {}),
+    ...(model ? { model } : {}),
     costUsd:
       typeof cost === "number" && Number.isFinite(cost) && cost >= 0
         ? cost
@@ -348,6 +382,10 @@ function mapContextUsage(message: {
     return null;
   }
 
+  const model =
+    typeof message?.model === "string" && message.model.trim()
+      ? message.model.trim()
+      : undefined;
   return {
     type: "usage",
     scope: "context",
@@ -355,6 +393,7 @@ function mapContextUsage(message: {
     outputTokens,
     cacheCreationInputTokens,
     cacheReadInputTokens,
+    ...(model ? { model } : {}),
   };
 }
 
@@ -363,7 +402,7 @@ function mapContextUsage(message: {
  * Claude 的 assistant 事件按 content block 逐条到达、每条只带一个块，
  * 所以要按消息归组：message_start 开一条新消息，随后每条 assistant 追加自己的块。
  */
-export interface MessageBuffer {
+interface MessageBuffer {
   /** 本条 assistant 消息的 message.id（同一消息的各块共用它） */
   id: string | null;
   /** 本条消息已收到的全部块（不展示的工具已剔除） */
@@ -374,7 +413,7 @@ export interface MessageBuffer {
 }
 
 /** 一条命令行解出的会话 id + 事件；用一次 JSON.parse 同时得到两者 */
-export interface DecodedStreamLine {
+interface DecodedStreamLine {
   sessionId: string | null;
   event: AgentEvent | AgentEvent[] | null;
   /** 控制通道消息（权限询问 / 取消）；不进入对话事件流 */
@@ -384,7 +423,7 @@ export interface DecodedStreamLine {
 }
 
 /** 单行解码器：返回「会话 id + 事件」（流式热路径，一次 parse 出两者） */
-export type StreamDecoder = (line: string) => DecodedStreamLine | null;
+type StreamDecoder = (line: string) => DecodedStreamLine | null;
 
 /**
  * 事件版解码器（传统形态）：只返回事件。
@@ -483,7 +522,7 @@ function decodeControlObject(
  * 把一行 JSON 解码为「会话 id + 事件」。
  * 事件分发逻辑与 decode 共用 decodeObject，行为完全一致。
  */
-export function decodeStreamLine(
+function decodeStreamLine(
   line: string,
   names: CallNames,
   buffer: MessageBuffer,
@@ -512,7 +551,7 @@ export function decodeStreamLine(
 }
 
 /** 把一行 JSON 解码为事件 */
-export function decode(
+function decode(
   line: string,
   names: CallNames,
   buffer: MessageBuffer,

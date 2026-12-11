@@ -15,7 +15,7 @@ export interface FileTab {
   name: string;
 }
 
-export type CenterTab = FileTab;
+type CenterTab = FileTab;
 
 interface FileViewerState {
   tabs: CenterTab[];

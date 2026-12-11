@@ -7,7 +7,7 @@
  * - 这里只显式引入常用语言 + 皮肤声明的主题，产物里不再出现其余语言的
  *   语法文件，JS 总量和首屏解析成本都显著下降。
  *
- * 对外 API（getHighlighter / highlightCodeSync / isHighlighterReady）保持不变，
+ * 对外 API（getHighlighter / highlightCodeSync）保持不变，
  * 调用方无需改动。
  */
 
@@ -150,11 +150,6 @@ export function highlightCodeSync(
   } catch {
     return null;
   }
-}
-
-/** 是否已初始化完成 */
-export function isHighlighterReady(): boolean {
-  return highlighter !== null;
 }
 
 /**

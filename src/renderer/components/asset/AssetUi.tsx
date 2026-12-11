@@ -8,7 +8,7 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
-export const TAG_TONE_CLASS = {
+const TAG_TONE_CLASS = {
   neutral: "text-text-muted",
   error: "text-error",
   warning: "text-agent-amber",

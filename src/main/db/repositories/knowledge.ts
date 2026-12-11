@@ -11,13 +11,13 @@ import { isKnowledgeFtsReady } from "../fts-state";
 // 知识库全文索引
 // ============================================================================
 
-export interface KnowledgeIndexMeta {
+interface KnowledgeIndexMeta {
   relativePath: string;
   size: number;
   updatedAt: number;
 }
 
-export interface KnowledgeSearchRow {
+interface KnowledgeSearchRow {
   kbId: string;
   relativePath: string;
   snippet: string;

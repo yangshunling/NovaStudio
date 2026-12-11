@@ -57,7 +57,7 @@ function stripDataUrl(data: string): string {
  * 把一张图片写入会话附件目录，返回可落库的 ref。
  * 内容哈希命名天然去重；同一张图重复发送不会重复占盘。
  */
-export async function saveImage(
+async function saveImage(
   sessionId: string,
   image: { mediaType: string; data: string },
 ): Promise<string> {

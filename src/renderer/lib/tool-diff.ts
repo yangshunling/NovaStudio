@@ -191,7 +191,7 @@ function readString(record: Record<string, unknown>, keys: readonly string[]): s
 // diff
 // ============================================================================
 
-export function buildFileChange(
+function buildFileChange(
   path: string,
   oldText: string,
   newText: string,

@@ -17,10 +17,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Folder } from "lucide-react";
 import { useChatStore } from "../../stores/chat";
 import { switchWorkspace } from "../../lib/workspace-switch";
-import {
-  OPEN_WORKSPACE_MENU_EVENT,
-  requestComposerFocus,
-} from "../../lib/chat-events";
+import { requestComposerFocus } from "../../lib/chat-events";
 import {
   buildWorkspaceItems,
   useWorkspaceDefaultCwd,
@@ -103,26 +100,6 @@ export function ProjectSelector() {
   // 键盘监听只注册一次，但每次渲染都要拿到最新的 activate（项目列表可能变化）
   const activateRef = useRef(activate);
   activateRef.current = activate;
-
-  /**
-   * 新建会话时自动展开选择器：先选工作区，再开始输入。
-   *
-   * 打开动作延到下一帧，等 newSession 的渲染提交完成，
-   * 这样 openMenu 读到的是「未绑定工作区」的新列表。
-   * 焦点落在触发器上而不是输入框：菜单的 ↑↓ / Enter 是文档级监听，
-   * 焦点在 textarea 时回车会被当成「选中菜单项」。选完 / 按 Esc 后
-   * 再交还输入框（见 choose 与键盘监听里的 Escape）。
-   */
-  const openMenuRef = useRef(openMenu);
-  openMenuRef.current = openMenu;
-  useEffect(() => {
-    const onRequest = () => {
-      requestAnimationFrame(() => openMenuRef.current());
-    };
-    window.addEventListener(OPEN_WORKSPACE_MENU_EVENT, onRequest);
-    return () =>
-      window.removeEventListener(OPEN_WORKSPACE_MENU_EVENT, onRequest);
-  }, []);
 
   // 展开时：外部点击关闭；↑↓ / Enter / Esc 键盘导航
   useEffect(() => {

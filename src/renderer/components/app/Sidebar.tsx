@@ -24,6 +24,7 @@ import { Tooltip } from "../ui/Tooltip";
 import {
   AlarmClock,
   Bot,
+  ChartNoAxesCombined,
   ChevronRight,
   Library,
   FolderKanban,
@@ -492,10 +493,17 @@ export function Sidebar({
         >
           <SidebarItem
             icon={<Bot className="h-4 w-4 shrink-0" />}
-            label="Agent 配置"
+            label="Agent配置"
             collapsed={collapsed}
             active={viewMode === "agents"}
             onClick={() => setViewMode("agents")}
+          />
+          <SidebarItem
+            icon={<ChartNoAxesCombined className="h-4 w-4 shrink-0" />}
+            label="用量统计"
+            collapsed={collapsed}
+            active={viewMode === "usage"}
+            onClick={() => setViewMode("usage")}
           />
         </div>
       </div>

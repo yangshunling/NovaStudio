@@ -58,8 +58,6 @@
   --c-font-size-heading: calc(var(--c-font-size) + 3px);
   --c-font-size-display: calc(var(--c-font-size) + 5px);
   --c-font-size-hero: calc(var(--c-font-size) + 7px);
-  /* 入口主标题：全站唯一一次大字排版，随基准字号等比缩放 */
-  --c-font-size-entrance: calc(var(--c-font-size) + 19px);
 }
 
 /* 聊天记录区域：字号与全局解耦。
@@ -111,9 +109,6 @@
   --color-selected: var(--c-selection-bg);
 
   /* 语义色 */
-  --color-thinking: var(--c-thinking);
-  --color-thinking-bg: var(--c-thinking-bg);
-  --color-tool: var(--c-tool);
   --color-error: var(--c-error);
   --color-error-bg: var(--c-error-bg);
   --color-success: var(--c-success);
@@ -148,14 +143,9 @@
   --color-input-border: var(--c-input-border);
   --color-input-border-focus: var(--c-input-border-focus);
 
-  /* 滚动条 */
-  --color-scrollbar: var(--c-scrollbar);
-  --color-scrollbar-hover: var(--c-scrollbar-hover);
-
   /* 字体族 */
   --font-sans: var(--c-font-sans);
   --font-mono: var(--c-font-mono);
-  /* 不暴露 font-display 工具类：展示衬线只允许由 .ui-type-brand 使用 */
 
   /* 字号量表：text-micro / text-caption / text-meta / text-body / ... */
   --text-micro: var(--c-font-size-micro);
@@ -165,8 +155,6 @@
   --text-body-lg: var(--c-font-size-body-lg);
   --text-title: var(--c-font-size-title);
   --text-heading: var(--c-font-size-heading);
-  --text-display: var(--c-font-size-display);
-  --text-hero: var(--c-font-size-hero);
 
   /* 圆角：与 Tailwind 的 rounded-* 刻度一一对应，因此组件可直接用工具类 */
   --radius-sm: var(--c-radius-sm);
@@ -187,14 +175,10 @@
   --spacing-inset: var(--c-space-inset);
   --spacing-card: var(--c-space-card);
   --spacing-section: var(--c-space-section);
-  --spacing-field: var(--c-space-field);
   --spacing-avatar: var(--c-size-avatar);
   --spacing-icon-btn: var(--c-size-icon-btn);
-  /* 高频结构尺寸：h-control / size-icon-sm / max-w-toolbar 等工具类 */
-  --spacing-control: var(--c-size-control);
+  /* 高频结构尺寸：h-control-sm / size-icon-sm 等工具类 */
   --spacing-control-sm: var(--c-size-control-sm);
-  --spacing-chip-x: var(--c-size-chip-x);
-  --spacing-chip-gap: var(--c-size-chip-gap);
   --spacing-icon-sm: var(--c-size-icon-sm);
   --spacing-icon-xs: var(--c-size-icon-xs);
   --spacing-badge: var(--c-size-badge);
@@ -202,7 +186,6 @@
   --spacing-dropdown: var(--c-size-dropdown);
   --spacing-dropdown-wide: var(--c-size-dropdown-wide);
   --spacing-side-panel: var(--c-size-side-panel);
-  --container-toolbar: var(--c-size-toolbar-max);
 
   /* 交互过渡的默认节奏：组件只声明过渡属性（transition-colors 等），
    * 时长与缓动由皮肤统一决定 —— 「整套动效可调」的单一入口。
@@ -609,13 +592,6 @@ body {
   contain-intrinsic-size: auto var(--c-size-control-sm);
 }
 
-/* 助手正文气泡 */
-.ui-bubble {
-  border-radius: var(--c-radius-bubble);
-  border: 1px solid var(--c-bubble-border);
-  box-shadow: var(--c-bubble-shadow);
-}
-
 /* 聊天区左右头像槽
  *
  * 消息区与输入框共用同一内边距与内容最大宽度，因此两者左右边缘严格对齐；
@@ -651,9 +627,7 @@ body {
  *
  * 字族约定：所有界面文字使用系统默认 sans（继承即可），
  * 正文档位（body/item/note/label/sub/micro）只声明字号；
- * prose / code / title / heading / display / hero / brand 显式声明字族。
- * **展示衬线（--c-font-display）只属于 brand**，角色保留给侧栏刊头
- * （刊头当前使用标语图，不再渲染文字）；
+ * prose / code / title / heading / display / hero 显式声明字族。
  * 标题、正文、Markdown 一律走系统默认字体。
  *
  * 本文件未分层，角色类会覆盖 Tailwind utilities 层的同名字号工具类，
@@ -725,21 +699,6 @@ body {
   font-family: var(--c-font-sans);
   font-size: var(--c-font-size-hero);
 }
-/* 唯一使用展示衬线的角色：品牌刊头（保留给需要衬线的品牌时刻） */
-.ui-type-brand {
-  font-family: var(--c-font-display);
-  font-size: var(--c-font-size-hero);
-}
-/* 入口主标题：全站唯一的大号展示衬线。字号由 --c-font-size-entrance 派生，
- * 中文回退宋体系，英文保持 Palatino / Georgia 的人文衬线气质。 */
-.ui-type-entrance {
-  font-family: var(--c-font-display);
-  font-size: var(--c-font-size-entrance);
-  font-weight: 400;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-}
-
 /* 行高随角色携带。放在 components 层而不是与本文件其它规则同为未分层：
  * utilities 层的 leading-* 仍可覆盖，供徽标 / 紧凑条保留固定行高。 */
 @layer components {
@@ -763,8 +722,7 @@ body {
   .ui-type-heading,
   .ui-type-display,
   .ui-type-hero,
-  .ui-type-wordmark,
-  .ui-type-brand {
+  .ui-type-wordmark {
     line-height: var(--c-leading-title);
   }
 }
@@ -792,12 +750,28 @@ body {
  * 行高给到 1.2 并保持 overflow 可见：衬线的上下墨迹不能被行盒裁掉。 */
 .ui-titlebar-slogan-text {
   font-family: var(--c-font-wordmark);
-  font-size: var(--c-font-size-body-lg);
-  font-weight: 500;
+  font-size: var(--c-font-size-heading);
+  font-weight: 600;
+  font-optical-sizing: none;
   line-height: 1.2;
   letter-spacing: 0.03em;
   white-space: nowrap;
-  color: var(--c-text-secondary);
+  /* 状态栏是品牌露出位：用正文级白度，不再用弱化色压暗 */
+  color: var(--c-text);
+}
+
+/* 标语里的「Agentic」：比常规强调色再亮一档，读起来有被点亮的感觉 */
+.ui-titlebar-slogan-accent {
+  font-weight: 700;
+  color: var(--c-accent-hover);
+}
+
+/* 状态栏右簇：窗口按钮居中排列 */
+.ui-titlebar-side {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  gap: 12px;
 }
 
 /* 窗口按钮：悬浮胶囊，不占满整条高度，避免像系统默认的整高色块 */
@@ -813,7 +787,7 @@ body {
   display: grid;
   place-items: center;
   width: 44px;
-  height: 28px;
+  height: 32px;
   border-radius: var(--c-radius-lg);
   color: var(--c-text-secondary);
   transition:
@@ -1212,122 +1186,6 @@ select.ui-ring {
   }
 }
 
-/* ============================================================================
- * 入口（新会话空态）
- *
- * 入口是整套界面唯一允许「大声说话」的地方：
- * 一处弥散光、一层极轻噪点、一次入场编排，其余区域保持安静。
- * 全部由可选 token 驱动，经典皮肤未声明时等同于不启用。
- * ============================================================================ */
-.ui-entrance {
-  isolation: isolate;
-}
-
-/* 噪点：消除大面积纯色的塑料感，强度由 --c-noise-opacity 控制 */
-.ui-entrance::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: var(--c-noise-opacity, 0);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
-/* 顶部弥散光：只在入口出现，滚动离开即消失 */
-.ui-entrance-glow {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: var(--c-entrance-glow, none);
-}
-
-/* 入场编排：一次性的上浮 + 淡入，索引决定先后 */
-.ui-entrance-stack > * {
-  animation: entrance-rise var(--c-motion-slow) var(--c-ease-standard) both;
-}
-.ui-entrance-stack > *:nth-child(1) {
-  animation-delay: 0ms;
-}
-.ui-entrance-stack > *:nth-child(2) {
-  animation-delay: 70ms;
-}
-.ui-entrance-stack > *:nth-child(3) {
-  animation-delay: 140ms;
-}
-.ui-entrance-stack > *:nth-child(4) {
-  animation-delay: 210ms;
-}
-.ui-entrance-stack > *:nth-child(5) {
-  animation-delay: 280ms;
-}
-.ui-entrance-stack > *:nth-child(6) {
-  animation-delay: 330ms;
-}
-
-@keyframes entrance-rise {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* 品牌标记：抬起的方形底座，承载 logo */
-.ui-brand-mark {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: var(--c-radius-xl);
-  background: var(--c-card-gradient, var(--c-surface-3, var(--c-surface-2)));
-  box-shadow: var(--c-raised-shadow, var(--c-shadow-sm));
-}
-
-/* 品牌光谱细线：全站唯一的渐变元素，只出现在入口标题下 */
-.ui-spectral-rule {
-  width: 56px;
-  height: 1px;
-  border-radius: var(--c-radius-full);
-  background: var(--c-brand-gradient, var(--c-accent));
-  opacity: 0.9;
-}
-
-/* 起手式：细分隔线行，替代营销页式的胶囊标签 */
-.ui-starter {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 8px;
-  border-top: 1px solid var(--c-border);
-  font-size: var(--c-font-size-body);
-  color: var(--c-text-secondary);
-  text-align: left;
-  transition: color var(--c-motion-fast) var(--c-ease-standard),
-    background-color var(--c-motion-fast) var(--c-ease-standard);
-}
-.ui-starter:hover {
-  color: var(--c-text);
-  background: var(--c-surface-hover);
-}
-.ui-starter-icon {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-  color: var(--c-text-muted);
-  transition: color var(--c-motion-fast) var(--c-ease-standard);
-}
-.ui-starter:hover .ui-starter-icon {
-  color: var(--c-text);
-}
-
 /* 输入区：抬起的书写纸，聚焦时画一圈柔和光谱环 */
 .ui-composer {
   background: var(--c-card-gradient, var(--c-input-bg));
@@ -1382,52 +1240,6 @@ select.ui-ring {
 }
 
 /* ============================================================================
- * 流光动画（流式状态指示器）
- * ============================================================================ */
-.shimmer {
-  /* 整句只由两种颜色构成：
-     1) 文字本体 —— 正文色（深色皮肤近似纯白，浅色皮肤自动转深）；
-     2) 流光 —— 一种亮蓝（直接取强调色，不再压暗）。
-     渐变用 oklab 插值：正文色与强调色在中间过渡时不会经过发闷的脏色，
-     蓝色像「经过」文字，而不是贴上去的一条色带。 */
-  --shimmer-text: var(--c-text);
-  --shimmer-color: var(--c-accent);
-  background-image: linear-gradient(
-    90deg in oklab,
-    var(--shimmer-text) 0%,
-    var(--shimmer-text) 34%,
-    var(--shimmer-color) 50%,
-    var(--shimmer-text) 66%,
-    var(--shimmer-text) 100%
-  );
-  /* 200% = 一块 tile 正好两倍容器宽；位移取整块（3 个 tile）后，
-     循环首尾相位完全相同，接缝处不会「跳一下」；渐变两端同色，
-     横向拼接也看不出接缝。 */
-  background-size: 200% 100%;
-  background-repeat: repeat-x;
-  animation: shimmer calc(var(--c-motion-loop) * 1.5) linear infinite;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-/* 「正在工作」文案：略快于默认循环，但仍是平缓的匀速划过（约 2.6s / 周期） */
-.shimmer-fast {
-  animation-duration: calc(var(--c-motion-loop) * 1.3);
-}
-
-@keyframes shimmer {
-  /* 100% → -500% 的位移量正好等于 3 个 tile（6 倍容器宽），
-     是整块平移，所以循环首尾无缝、匀速，不会出现回跳。 */
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: -500% 0;
-  }
-}
-
-/* ============================================================================
  * 待办统计：最近 7 天柱状图
  *
  * 进入时从底部生长一次（每根柱子由内联 animation-delay 错开）；
@@ -1450,6 +1262,31 @@ select.ui-ring {
 
 @media (prefers-reduced-motion: reduce) {
   .todo-bar {
+    animation: none;
+  }
+}
+
+/* 用量统计柱体：入场时从基线生长一次，减少动效时直接显示终态 */
+.usage-bar-col {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: usage-bar-grow calc(var(--c-motion-base) * 2.6)
+    var(--c-ease-standard) both;
+}
+
+@keyframes usage-bar-grow {
+  from {
+    transform: scaleY(0.02);
+    opacity: 0.35;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .usage-bar-col {
     animation: none;
   }
 }
@@ -2327,9 +2164,4 @@ select.ui-ring {
 .wf-node-chip[data-state="skipped"],
 .wf-node-chip[data-state="canceled"] {
   color: var(--c-text-muted);
-}
-
-/* details 展开时旋转箭头 */
-details[open] > summary .details-chevron {
-  transform: rotate(180deg);
 }

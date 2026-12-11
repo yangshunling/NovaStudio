@@ -24,7 +24,7 @@ import type {
   SkillAsset,
 } from "@shared/types";
 
-export interface AssetListState<T> {
+interface AssetListState<T> {
   items: T[];
   loading: boolean;
   error: string | null;

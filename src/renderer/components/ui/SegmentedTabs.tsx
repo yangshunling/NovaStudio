@@ -8,7 +8,7 @@
 import type { ReactNode } from "react";
 import { Tooltip } from "./Tooltip";
 
-export interface SegmentedOption<T extends string> {
+interface SegmentedOption<T extends string> {
   id: T;
   label: ReactNode;
   icon?: ReactNode;

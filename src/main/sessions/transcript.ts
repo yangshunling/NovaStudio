@@ -18,7 +18,7 @@ import type { AgentEvent, Message, Session } from "../../shared/types";
 const MAX_BLOCK_CHARS = 20_000;
 const FENCE = "````";
 
-export interface TranscriptOptions {
+interface TranscriptOptions {
   /** Agent 展示名；未知时回退到 id */
   agentName: string;
   /** 消息里出现的员工 id → 名称 */

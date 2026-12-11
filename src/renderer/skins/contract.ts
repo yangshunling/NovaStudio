@@ -44,12 +44,16 @@ export const REQUIRED_TOKENS: readonly string[] = [
   // 否则在纯黑/纯白底上几乎看不出哪一项被选中
   "--c-selection-bg",
   // 语义
-  "--c-thinking",
-  "--c-thinking-bg",
-  "--c-tool",
   "--c-error",
   "--c-error-bg",
   "--c-success",
+  // 图表：用量统计的四个系列色 + 填充块内文字色。
+  // 顺序固定为 缓存读取 / 输入 / 缓存写入 / 输出，换肤不改变语义。
+  "--c-chart-cache-read",
+  "--c-chart-input",
+  "--c-chart-cache-write",
+  "--c-chart-output",
+  "--c-chart-ink",
   // 代码 diff：与 success / error 分开，允许更鲜明的高亮（正文采用对比更强的色）
   "--c-diff-add",
   "--c-diff-add-bg",
@@ -94,7 +98,6 @@ export const REQUIRED_TOKENS: readonly string[] = [
   "--c-leading-title",
   "--c-font-sans",
   "--c-font-mono",
-  "--c-font-display",
   "--c-font-wordmark",
   "--c-display-tracking",
   // 圆角
@@ -103,7 +106,6 @@ export const REQUIRED_TOKENS: readonly string[] = [
   "--c-radius-lg",
   "--c-radius-xl",
   "--c-radius-2xl",
-  "--c-radius-bubble",
   "--c-radius-input",
   // 形状类圆角（圆形 / 胶囊），与刻度分开
   "--c-radius-full",
@@ -128,7 +130,6 @@ export const REQUIRED_TOKENS: readonly string[] = [
   "--c-space-inset",
   "--c-space-card",
   "--c-space-section",
-  "--c-space-field",
   // 控件尺寸
   "--c-size-avatar",
   "--c-size-icon-btn",
@@ -148,7 +149,6 @@ export const REQUIRED_TOKENS: readonly string[] = [
   // 动效
   "--c-motion-fast",
   "--c-motion-base",
-  "--c-motion-slow",
   "--c-motion-loop",
   "--c-ease-standard",
   // 按钮
@@ -193,28 +193,20 @@ export const OPTIONAL_TOKENS: readonly string[] = [
   "--c-panel-bg",
   // 第三阶表面：浮层 / 输入框 / 抬起卡片（新皮肤使用，旧皮肤未声明时走兜底）
   "--c-surface-3",
-  // 品牌光谱：只用于品牌标记 / 入口标题线 / 生成态
-  "--c-brand-gradient",
   // 焦点光晕：输入区与品牌时刻的柔和外环
   "--c-glow",
-  // 入口装饰：顶部弥散光与噪点强度
-  "--c-entrance-glow",
-  "--c-noise-opacity",
-  // 材质：倒角高光 / 倒角暗边 / 浮起阴影 / 凹陷阴影 / 玻璃描边
+  // 材质：倒角高光 / 倒角暗边 / 浮起阴影 / 凹陷阴影
   "--c-bevel-highlight",
   "--c-bevel-shadow",
   "--c-raised-shadow",
   "--c-inset-shadow",
-  "--c-glass-border",
-  // 板材：侧栏环境光 / 卡片渐变 / 列表托盘渐变 / 强调色光晕
+  // 板材：侧栏环境光 / 卡片渐变 / 列表托盘渐变
   "--c-sidebar-glow",
   "--c-card-gradient",
   "--c-panel-gradient",
-  "--c-accent-glow",
   // 选中态：半透明强调色叠层。深色皮肤需要更高的不透明度才看得清
   "--c-sel-top",
   "--c-sel-bottom",
-  "--c-sel-border",
   // 分区色：页面身份用的低饱和色相，只落在页头图标 / 卡片图标 / 关键读数上
   "--c-hue-teal",
   "--c-hue-amber",
@@ -247,6 +239,4 @@ export const DERIVED_TOKENS: readonly string[] = [
   "--c-font-size-heading",
   "--c-font-size-display",
   "--c-font-size-hero",
-  // 入口主标题：唯一一次「大声说话」的展示字号
-  "--c-font-size-entrance",
 ];

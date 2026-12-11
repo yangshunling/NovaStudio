@@ -34,7 +34,7 @@ export interface FilesRequest {
   relativePath?: string;
 }
 
-export interface FilesTabProps {
+interface FilesTabProps {
   project: Project;
   git: GitStatusDetail | null;
   request: FilesRequest | null;
