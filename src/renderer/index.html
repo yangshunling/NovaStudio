@@ -30,7 +30,8 @@
          */
         var legacyDark = theme === "classic-night" || theme === "nova-nocturne";
         var legacyLight = theme === "classic-day" || theme === "nova-paper";
-        if (legacyDark) theme = "%NOVA_DEFAULT_SKIN%";
+        /* 旧 id 的迁移目标是固定的（见 SKIN_ID_ALIASES），不能跟随默认皮肤变化 */
+        if (legacyDark) theme = "nova-lapis";
         if (legacyLight) theme = "nova-porcelain";
 
         var appearance =
@@ -40,7 +41,8 @@
               ? legacyDark ||
                 theme.indexOf("night") >= 0 ||
                 theme.indexOf("nocturne") >= 0 ||
-                theme.indexOf("lapis") >= 0
+                theme.indexOf("lapis") >= 0 ||
+                theme.indexOf("obsidian") >= 0
                 ? "dark"
                 : "light"
               : "%NOVA_DEFAULT_APPEARANCE%";

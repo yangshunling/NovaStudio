@@ -172,7 +172,6 @@ export const REQUIRED_TOKENS: readonly string[] = [
   "--c-ring-shadow",
   // 侧栏
   "--c-sidebar-bg",
-  "--c-sidebar-shadow",
   "--c-sidebar-texture",
   // 进度条
   "--c-progress-height",

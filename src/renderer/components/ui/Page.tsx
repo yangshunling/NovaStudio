@@ -58,12 +58,19 @@ interface PageHeaderProps {
   badge?: ReactNode;
   /** 标题左侧图标（页面级 / 双栏右侧面板） */
   icon?: ReactNode;
+  /** 图标之前的自定义节点（如停靠面板的关闭按钮），不加图标底座 */
+  leading?: ReactNode;
   /** 标题下方副标题（工作区路径等），统一等宽小字 */
   subtitle?: ReactNode;
   /** 标题栏右侧操作区（搜索/刷新/新建） */
   actions?: ReactNode;
   /** 标题栏额外类名 */
   className?: string;
+  /**
+   * 停靠面板的紧凑页头：高度收到 44px，去掉分区色底边。
+   * 页面级页头仍使用 56px，分区的 2px 底边只属于页面。
+   */
+  compact?: boolean;
 }
 
 export function PageHeader({
@@ -73,17 +80,29 @@ export function PageHeader({
   countSuffix,
   badge,
   icon,
+  leading,
   subtitle,
   actions,
   className = "",
+  compact = false,
 }: PageHeaderProps) {
   const hueColor = hue ? PAGE_HUE_VAR[hue] : undefined;
+  const iconStyle = hueColor
+    ? {
+        color: hueColor,
+        backgroundColor: `color-mix(in srgb, ${hueColor} 24%, transparent)`,
+      }
+    : undefined;
 
   return (
     <header
-      className={`ui-glass ui-header-bar relative z-10 flex h-[var(--c-layout-header)] shrink-0 items-center justify-between gap-3 border-b border-border px-card ${className}`.trim()}
+      className={`ui-glass ui-header-bar relative z-10 flex shrink-0 items-center justify-between gap-3 border-b border-border ${
+        compact
+          ? "ui-header-bar-compact"
+          : "h-[var(--c-layout-header)] px-card"
+      } ${className}`.trim()}
       style={
-        hueColor
+        hueColor && !compact
           ? {
               borderBottomWidth: "2px",
               borderBottomColor: `color-mix(in srgb, ${hueColor} 72%, transparent)`,
@@ -92,24 +111,19 @@ export function PageHeader({
       }
     >
       <div className="flex min-w-0 items-center gap-2.5">
+        {leading}
         {icon && (
-          <span
-            className="ui-header-icon shrink-0"
-            style={
-              hueColor
-                ? {
-                    color: hueColor,
-                    backgroundColor: `color-mix(in srgb, ${hueColor} 24%, transparent)`,
-                  }
-                : undefined
-            }
-          >
+          <span className="ui-header-icon shrink-0" style={iconStyle}>
             {icon}
           </span>
         )}
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="ui-type-title truncate text-text">
+            <span
+              className={`${
+                compact ? "ui-type-item font-medium" : "ui-type-title"
+              } truncate text-text`}
+            >
               {title}
             </span>
             {badge ??

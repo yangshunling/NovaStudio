@@ -603,6 +603,12 @@ body {
   contain-intrinsic-size: auto 44px;
 }
 
+/* 文件树行高是 --c-size-control-sm（28px）；
+ * 沿用默认 44px 占位会让滚动条比实际内容长一截 */
+.ui-tree-row.ui-cv-row {
+  contain-intrinsic-size: auto var(--c-size-control-sm);
+}
+
 /* 助手正文气泡 */
 .ui-bubble {
   border-radius: var(--c-radius-bubble);
@@ -787,6 +793,7 @@ body {
 .ui-titlebar-slogan-text {
   font-family: var(--c-font-wordmark);
   font-size: var(--c-font-size-body-lg);
+  font-weight: 500;
   line-height: 1.2;
   letter-spacing: 0.03em;
   white-space: nowrap;
@@ -902,7 +909,6 @@ body {
 .ui-sidebar {
   color: var(--c-text);
   background: var(--c-sidebar-bg);
-  box-shadow: var(--c-sidebar-shadow);
 }
 
 /* 侧栏纹理（如纺织质感对角线）。纯色皮肤把 --c-sidebar-texture 设为 none 即可 */
@@ -1077,9 +1083,9 @@ select.ui-ring {
   );
 }
 
-/* 导航徽标：数量胶囊。只回答「有多少 / 是否待审」，
+/* 数量胶囊：侧栏导航与会话分组共用。只回答「有多少 / 是否待审」，
  * 不参与分组色相；高度固定，数字变化时行内不跳动。 */
-.ui-nav-badge {
+.ui-count-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1094,7 +1100,7 @@ select.ui-ring {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.ui-nav-badge[data-tone="accent"] {
+.ui-count-badge[data-tone="accent"] {
   background: color-mix(in srgb, var(--c-accent) 16%, transparent);
   color: var(--c-accent);
   box-shadow: inset 0 0 0 1px
@@ -1109,29 +1115,21 @@ select.ui-ring {
   }
 }
 
-/* 选中态：会话行与资产列表行共用同一套视觉 —— 一层选中底色 + 1px 内描边。
+/* 选中态：会话行与资产列表行共用同一套视觉 ——
+ * 皮肤校准的选中叠层 + 顶部内高光，不再描一圈边框。
  *
- * 列表页通过 ListPane 注入 --list-hue 跟随页面身份色；会话行没有该变量，
- * 回落到品牌强调色。会话列表与知识库 / 提示词 / 工作流 / 工作区等页面
- * 必须共用这一条规则，不要再各写一份，否则两边的选中亮度会再次跑偏。
- * 左侧竖条是唯一的强调色标记，不加发光。 */
+ * 列表行本身已有左侧竖条作为强调色标记，再叠 1px 内描边会让选中行
+ * 看起来像一个输入框；去掉描边后，选中只靠「底色 + 竖条」表达，
+ * 与侧栏导航保持一致。会话列表与知识库 / 提示词 / 工作流 / 工作区
+ * 必须共用这一条规则，不要再各写一份。 */
 .ui-row-active,
 .ui-list-active {
-  background: var(--c-selection-bg);
-  box-shadow: inset 0 0 0 1px
-    color-mix(in srgb, var(--list-hue, var(--c-accent)) 40%, transparent);
-}
-
-/* 选中行要完整画出描边。
- *
- * 列表行用 .ui-cv-row 的 content-visibility 做廉价虚拟化，它同时带来
- * paint containment：行高落到小数像素时（系统字体 / 字号设置不同，
- * 行高不再是整数），底部那 1px inset 描边会被裁掉，看起来就是选中行
- * 的下边框缺了一截。选中行同一时刻最多一条，单独关掉它的虚拟化即可，
- * 不影响其余行的离屏优化。 */
-.ui-cv-row.ui-row-active,
-.ui-cv-row.ui-list-active {
-  content-visibility: visible;
+  background: linear-gradient(
+    180deg,
+    var(--c-sel-top),
+    var(--c-sel-bottom)
+  );
+  box-shadow: inset 0 1px 0 var(--c-bevel-highlight, transparent);
 }
 
 /* 选中竖条常驻挂载，只过渡透明度与纵向缩放：出现 / 消失都不再是突变的色块 */
@@ -1166,12 +1164,22 @@ select.ui-ring {
   box-shadow: none;
 }
 
+/* 停靠面板页头：页面级 56px 在 240–320px 宽的右栏里过重，
+ * 收到 44px，只保留「名称 + 路径」两行；
+ * 分区色底边与页头图标只属于页面，停靠栏不再占用这道强调色。 */
+.ui-header-bar-compact {
+  height: calc(var(--c-layout-header) - 12px);
+  padding-inline: var(--c-space-inset);
+}
+
 /* 输入区内部的工具条分隔：一条平线 */
 .ui-groove {
   border-top: 1px solid var(--c-border);
 }
 
-/* 列表分组标题：不拉渐隐线，靠间距分组 */
+/* 列表分组标题：不加任何分隔线。
+ * 分组靠箭头（可折叠）+ 名称 + 数量胶囊表达，间距本身就是分隔；
+ * 再画一条横线只会把列表切碎。 */
 .ui-group-seam::after {
   content: none;
 }

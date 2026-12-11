@@ -13,6 +13,7 @@ import {
   MessageSquare,
   MessageSquareText,
   Plus,
+  Save,
 } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
@@ -21,7 +22,7 @@ import { useChatStore } from "../../stores/chat";
 import { useFileViewerStore } from "../../stores/fileViewer";
 import { confirmDialog } from "../../stores/confirm";
 import { ListItem, ListPane } from "../ui/ListPane";
-import { Page, PageBody, PageHeader } from "../ui/Page";
+import { Page, PageBody } from "../ui/Page";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import {
@@ -29,7 +30,6 @@ import {
   ErrorState,
   LoadingState,
 } from "../ui/EmptyState";
-import { Field, TextArea, TextInput } from "../ui/Field";
 import { ConfirmDeleteButton } from "../ui/ConfirmDeleteButton";
 import { formatAssetTime } from "../asset/AssetUi";
 import type { PromptDraft, PromptItem } from "@shared/types";
@@ -105,6 +105,17 @@ export function PromptsView() {
 
   const canSave =
     dirty && !saving && form.title.trim() !== "" && form.content.trim() !== "";
+  /** 标题与正文都非空才能落库；底栏直接说明还缺哪一项 */
+  const emptyHint =
+    form.title.trim() === "" && form.content.trim() === ""
+      ? "填写标题和正文后即可保存"
+      : form.title.trim() === ""
+        ? "标题不能为空"
+        : form.content.trim() === ""
+          ? "正文不能为空"
+          : null;
+  /** 文档元信息里的行数：空正文按 0 行显示 */
+  const lineCount = form.content === "" ? 0 : form.content.split("\n").length;
 
   /** 切换条目前确认，避免未保存正文被静默替换 */
   const confirmDiscard = async (): Promise<boolean> => {
@@ -272,7 +283,6 @@ export function PromptsView() {
                 size="compact"
                 hue="blue"
                 title="还没有提示词"
-                description="把常用的提示词存进来，随用随取。"
               />
             ) : (
               items.map((item) => (
@@ -292,126 +302,128 @@ export function PromptsView() {
           <div className="flex min-w-0 flex-1 flex-col">
             {creating || selected ? (
               <>
-                <PageHeader
-                  title={creating ? "新建提示词" : selected!.title}
-                  hue="blue"
-                  icon={<MessageSquareText className="h-4 w-4" />}
-                  subtitle={
-                    creating
-                      ? "保存后出现在左侧列表中"
-                      : selected
-                        ? `更新于 ${formatAssetTime(selected.updatedAt)}`
-                        : undefined
-                  }
-                  actions={
-                    <>
-                      <Button
-                        onClick={() => {
-                          if (!form.content.trim()) return;
-                          // 中心区可能停在文件 / 终端标签上：先切回对话，用户才看得到插入结果
-                          useFileViewerStore.getState().activateTab(null);
-                          usePromptInChat(form.content);
-                          toast.success("已插入会话输入框");
-                        }}
-                        disabled={!form.content.trim()}
-                        icon={<MessageSquare className="h-4 w-4" />}
-                      >
-                        在对话中使用
-                      </Button>
+                {/*
+                  顶栏只承担状态与操作，不再重复文档标题：
+                  标题就是下面纸面的第一行，和正文在同一个阅读面上。
+                */}
+                <div className="flex h-[var(--c-layout-header)] shrink-0 items-center justify-between gap-3 border-b border-border px-card">
+                  <div className="flex min-w-0 items-center gap-2 ui-type-sub text-text-muted">
+                    <span
+                      aria-hidden
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                        emptyHint || dirty ? "bg-accent" : "bg-text-muted/30"
+                      }`}
+                    />
+                    <span className="truncate">
+                      {emptyHint ?? (dirty ? "未保存的修改" : "已保存")}
+                    </span>
+                  </div>
 
-                      <Button
-                        onClick={() => void copyContent()}
-                        disabled={!form.content.trim()}
-                        icon={<ClipboardCopy className="h-4 w-4" />}
-                      >
-                        复制正文
-                      </Button>
+                  <div className="flex min-w-0 shrink-0 items-center gap-2">
+                    {/* 复制与删除是低频率动作：只留图标，悬停给名称 */}
+                    <IconButton
+                      icon={<ClipboardCopy className="h-4 w-4" />}
+                      label="复制正文"
+                      tone="muted"
+                      disabled={!form.content.trim()}
+                      onClick={() => void copyContent()}
+                    />
 
-                      {!creating && selected && (
-                        <ConfirmDeleteButton
-                          onConfirm={() => void remove()}
-                          title="删除提示词"
-                        />
-                      )}
+                    {!creating && selected && (
+                      <ConfirmDeleteButton
+                        onConfirm={() => void remove()}
+                        title="删除提示词"
+                      />
+                    )}
 
-                      <Button
-                        variant="primary"
-                        onClick={() => void save()}
-                        loading={saving}
-                        disabled={!canSave}
-                      >
-                        保存
-                      </Button>
-                    </>
-                  }
-                />
+                    <Button
+                      onClick={() => {
+                        if (!form.content.trim()) return;
+                        // 中心区可能停在文件 / 终端标签上：先切回对话，用户才看得到插入结果
+                        useFileViewerStore.getState().activateTab(null);
+                        usePromptInChat(form.content);
+                        toast.success("已插入会话输入框");
+                      }}
+                      disabled={!form.content.trim()}
+                      icon={<MessageSquare className="h-4 w-4" />}
+                    >
+                      在对话中使用
+                    </Button>
 
-                {/* 正文占满剩余高度：页面本身不滚动，长文本在输入框内滚动 */}
+                    <Button
+                      variant="primary"
+                      onClick={() => void save()}
+                      loading={saving}
+                      disabled={!canSave}
+                      icon={<Save className="h-4 w-4" />}
+                    >
+                      保存
+                    </Button>
+                  </div>
+                </div>
+
+                {/*
+                  文档区：标题与正文在同一个阅读面上。
+                  标题用 display 字号做真正的文档标题，元信息跟在下面，
+                  一条发丝线分开标题与正文；不再使用表单标签和输入框外观。
+                */}
                 <PageBody scroll={false}>
-                  <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col">
-                    <div className="ui-card-material flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border border-l-2 border-l-accent/50">
-                      <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <MessageSquareText className="h-4 w-4 shrink-0 text-accent" />
-                          <div className="min-w-0">
-                            <p className="ui-type-label text-text">提示词正文</p>
-                            <p className="ui-type-sub text-text-muted">
-                              保存后可在会话输入框里直接插入
-                            </p>
-                          </div>
-                        </div>
-                        <span className="shrink-0 ui-type-sub tabular-nums text-text-muted">
-                          {form.content.length} 字符
-                        </span>
-                      </div>
+                  <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col pb-2 pt-4">
+                    <input
+                      value={form.title}
+                      maxLength={120}
+                      aria-label="提示词标题"
+                      placeholder="未命名提示词"
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          title: event.target.value,
+                        }))
+                      }
+                      className="w-full shrink-0 border-0 bg-transparent p-0 ui-type-display tracking-tight text-text outline-none placeholder:text-text-muted/50"
+                    />
 
-                      <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
-                        <Field label="标题" required className="shrink-0">
-                          <TextInput
-                            value={form.title}
-                            maxLength={120}
-                            onChange={(event) =>
-                              setForm((current) => ({
-                                ...current,
-                                title: event.target.value,
-                              }))
-                            }
-                            placeholder="例如：代码评审助手"
-                          />
-                        </Field>
-
-                        <Field
-                          label="正文"
-                          required
-                          className="flex min-h-0 flex-1 flex-col"
-                        >
-                          <TextArea
-                            value={form.content}
-                            onChange={(event) =>
-                              setForm((current) => ({
-                                ...current,
-                                content: event.target.value,
-                              }))
-                            }
-                            spellCheck={false}
-                            placeholder="在这里写下提示词内容"
-                            className="min-h-0 flex-1 resize-none"
-                          />
-                        </Field>
-
-                        <div className="flex shrink-0 items-center justify-between ui-type-sub text-text-muted">
-                          <span>
-                            {dirty ? "有未保存的修改" : "已与本地记录同步"}
-                          </span>
-                          <span>Ctrl / ⌘ + S 保存</span>
-                        </div>
-                      </div>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 ui-type-sub text-text-muted">
+                      <span>
+                        {creating
+                          ? "尚未保存"
+                          : `更新于 ${formatAssetTime(selected!.updatedAt)}`}
+                      </span>
+                      <span aria-hidden className="text-text-muted/40">
+                        ·
+                      </span>
+                      <span className="tabular-nums">
+                        {form.content.length} 字符
+                      </span>
+                      <span aria-hidden className="text-text-muted/40">
+                        ·
+                      </span>
+                      <span className="tabular-nums">{lineCount} 行</span>
+                      <span className="ml-auto hidden text-text-muted/50 sm:inline">
+                        Ctrl / ⌘ + S 保存
+                      </span>
                     </div>
+
+                    <div aria-hidden className="mt-4 h-px shrink-0 bg-border" />
+
+                    <textarea
+                      value={form.content}
+                      aria-label="提示词正文"
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          content: event.target.value,
+                        }))
+                      }
+                      spellCheck={false}
+                      placeholder="在这里写下提示词内容"
+                      className="mt-4 min-h-0 w-full flex-1 resize-none border-0 bg-transparent p-0 ui-type-prose text-text outline-none placeholder:text-text-muted/50"
+                    />
                   </div>
                 </PageBody>
               </>
             ) : (
-              <EmptyPrompt />
+              <EmptyPrompt onCreate={() => void startCreate()} />
             )}
           </div>
         </div>
@@ -420,13 +432,22 @@ export function PromptsView() {
   );
 }
 
-function EmptyPrompt() {
+function EmptyPrompt({ onCreate }: { onCreate: () => void }) {
   return (
     <EmptyState
       hue="blue"
       icon={<MessageSquareText />}
       title="管理常用提示词"
-      description="把反复使用的提示词集中存下来，需要时一键复制。"
+      description="把反复使用的提示词集中存下来，需要时复制或直接插入对话。"
+      action={
+        <Button
+          variant="primary"
+          onClick={onCreate}
+          icon={<Plus className="h-4 w-4" />}
+        >
+          新建提示词
+        </Button>
+      }
     />
   );
 }

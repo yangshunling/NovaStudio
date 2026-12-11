@@ -380,7 +380,7 @@ export function Sidebar({
             hint={pendingTodos > 0 ? `${pendingTodos} 件待办未完成` : undefined}
             trailing={
               pendingTodos > 0 ? (
-                <span className="ui-nav-badge" data-tone="accent">
+                <span className="ui-count-badge" data-tone="accent">
                   {pendingTodos}
                 </span>
               ) : null
@@ -417,7 +417,7 @@ export function Sidebar({
             trailing={
               activeRuns.length > 0 ? (
                 <span
-                  className="ui-nav-badge"
+                  className="ui-count-badge"
                   data-tone={awaitingCount > 0 ? "accent" : "muted"}
                 >
                   {awaitingCount > 0

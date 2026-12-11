@@ -87,7 +87,11 @@ const WORDMARK_ALLOWED = new Set([
 ]);
 /** 入口主标题：全站唯一的大号展示衬线，只允许空会话入口使用 */
 const ENTRANCE_ALLOWED = new Set(["components/chat/AssistantMessageList.tsx"]);
-const DISPLAY_ROLE_ALLOWED = new Set(["components/ui/MarkdownRenderer.tsx"]);
+const DISPLAY_ROLE_ALLOWED = new Set([
+  "components/ui/MarkdownRenderer.tsx",
+  // 提示词编辑器：文档标题是页面级大标题，与正文共用同一个阅读面
+  "components/prompts/PromptsView.tsx",
+]);
 
 /** 单文件允许的字号档位上限：正文 / 标签 / 辅助 / 标题 */
 const MAX_STEPS_PER_FILE = 4;

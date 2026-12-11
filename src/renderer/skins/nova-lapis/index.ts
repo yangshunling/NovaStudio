@@ -13,6 +13,5 @@ export const variant: SkinVariant = {
   description: "青金石深蓝、金色矿脉、冷青结构",
   appearance: "dark",
   codeTheme: "github-dark",
-  // 排序最靠前 = 默认皮肤
-  order: 1,
+  order: 2,
 };

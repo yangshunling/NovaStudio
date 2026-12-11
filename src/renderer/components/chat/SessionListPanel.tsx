@@ -429,7 +429,7 @@ export function SessionListPanel() {
           <IconButton
             icon={<MessageSquarePlus className="h-4 w-4" />}
             label="新建会话"
-            tone="muted"
+            tone="accent"
             onClick={startNewSession}
           />
         )
@@ -462,14 +462,12 @@ export function SessionListPanel() {
                   }`}
                 />
                 <span className="ui-type-sub font-medium">{group.label}</span>
-                <span className="ui-type-sub tabular-nums text-text-muted">
-                  {group.items.length}
-                </span>
+                <span className="ui-count-badge">{group.items.length}</span>
               </button>
               <Collapsible open={!collapsed}>
                 {/* 展开动画由 Collapsible 的高度过渡承担；不再叠 stagger，
                     否则每次展开都要等最长 280ms 的逐行延迟，列表会先空后满 */}
-                <div className="space-y-0.5">
+                <div className="space-y-1">
 
                   {group.items.map((session) => (
                     <SessionRow

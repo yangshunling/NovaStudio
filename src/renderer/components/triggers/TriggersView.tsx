@@ -11,7 +11,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   AlarmClock,
-  Clock,
   Pencil,
   Play,
   Plus,
@@ -27,12 +26,20 @@ import { useLoad } from "../../hooks/useLoad";
 import { EmptyBlock, EmptyState, ErrorState } from "../ui/EmptyState";
 import { SkeletonCardGrid } from "../ui/Skeleton";
 import { Page, PageBody, PageHeader } from "../ui/Page";
-import { CARD_DESCRIPTION, CARD_TITLE } from "../ui/cardStyles";
+import {
+  CARD_DESCRIPTION,
+  CARD_FOOTER,
+  CARD_SHELL,
+  CARD_TITLE,
+  cardIconTile,
+} from "../ui/cardStyles";
 import { OptionChips } from "../ui/OptionChips";
+import { Pill } from "../ui/Pill";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 import { Field, TextArea, TextInput } from "../ui/Field";
 import { Toggle } from "../ui/Toggle";
 import {
@@ -379,17 +386,18 @@ function TriggerCard({
   const enabled = trigger.enabled;
 
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-xl border border-border border-l-2 border-l-accent/50 bg-surface-2/40 transition-[translate,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-shadow-sm)]">
-      <div className="flex items-start gap-3 p-4">
+    <article className={`${CARD_SHELL} border-l-2 border-l-accent/50`}>
+      {/* 头部：与其它资产卡片同构 —— 图标底座 + 标题 + 右上角开关 */}
+      <div className="flex min-w-0 items-start gap-3">
         <span
-          className={`grid h-8 w-8 shrink-0 place-items-center transition-colors ${
-            enabled ? "text-accent" : "text-text-muted"
+          className={`${cardIconTile("accent")} ${
+            enabled ? "" : "opacity-45"
           }`}
         >
-          <Zap className="h-4 w-4" />
+          <Zap className="h-5 w-5" />
         </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1 overflow-hidden">
+          <div className="flex min-w-0 items-start justify-between gap-2">
             <h3
               className={`${CARD_TITLE} ${
                 enabled ? "text-text" : "text-text-secondary"
@@ -404,40 +412,60 @@ function TriggerCard({
               label={`启用触发器 ${trigger.title}`}
             />
           </div>
-          <p className={`mt-1 ${CARD_DESCRIPTION}`}>
-            {trigger.description || "暂无说明"}
-          </p>
         </div>
       </div>
 
-      {/* 调度信息：规则 + 下次执行 + 状态 */}
-      <div className="mx-4 rounded-lg border border-border bg-surface/60 p-3">
+      <p className={`mt-2.5 ${CARD_DESCRIPTION}`}>
+        {trigger.description || "暂无说明"}
+      </p>
+
+      {/*
+        调度槽：触发器的核心读数不是「规则」，而是「下次什么时候跑」。
+        规则做标签，时间做成这张卡里唯一的一级读数；凹陷材质与卡片抬起区分。
+      */}
+      <div className="ui-well mt-3 rounded-lg px-3 py-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="flex min-w-0 items-center gap-1.5 ui-type-label text-text-secondary">
+          <span className="flex min-w-0 items-center gap-1.5 ui-type-sub text-text-muted">
             <AlarmClock className="h-3.5 w-3.5 shrink-0 text-accent" />
             <span className="truncate">
               {describeTriggerSchedule(trigger.schedule)}
             </span>
           </span>
           <span
-            className={`shrink-0 ui-type-sub ${
+            className={`inline-flex shrink-0 items-center gap-1.5 ui-type-sub ${
               enabled ? "text-accent" : "text-text-muted"
             }`}
           >
+            <span
+              aria-hidden
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                enabled ? "bg-accent" : "bg-text-muted/30"
+              }`}
+            />
             {enabled ? "启用中" : "已停用"}
           </span>
         </div>
-        <div className="mt-2 flex items-center gap-1.5 ui-type-sub text-text-muted">
-          <Clock className="h-3 w-3 shrink-0" />
-          {enabled
-            ? `下次执行 ${formatFireTime(trigger.nextFireAt) ?? "待计算"}`
-            : "停用期间不会触发"}
+        <div className="mt-1.5 flex min-w-0 items-baseline gap-2">
+          <span className="shrink-0 ui-type-sub text-text-muted">
+            下次执行
+          </span>
+          <span
+            className={`min-w-0 truncate ${
+              enabled
+                ? "ui-type-title tabular-nums text-text"
+                : "ui-type-body text-text-muted"
+            }`}
+          >
+            {enabled
+              ? formatFireTime(trigger.nextFireAt) ?? "待计算"
+              : "停用期间不会触发"}
+          </span>
         </div>
       </div>
 
       {trigger.lastError && (
         <p
-          className="mx-4 mt-2 line-clamp-2 break-words rounded-lg bg-error-bg px-2.5 py-1.5 ui-type-note text-error"
+          className="mt-2 line-clamp-2 break-words rounded-md bg-error-bg/60 px-2 py-1 ui-type-note text-error"
           title={trigger.lastError}
         >
           最近一次触发失败：{trigger.lastError}
@@ -445,18 +473,19 @@ function TriggerCard({
       )}
 
       {/* 已绑定的工作流：直接显示在卡片上，不用点开绑定弹窗才能确认 */}
-      <div className="mt-3 flex min-w-0 flex-wrap items-center gap-1.5 px-4">
+      <div className="mt-3 flex min-w-0 flex-wrap items-center gap-1.5">
         <WorkflowIcon className="h-3.5 w-3.5 shrink-0 text-text-muted" />
         {workflowNames.length > 0 ? (
           <>
             {workflowNames.slice(0, 3).map((name) => (
-              <span
+              <Pill
                 key={name}
-                className="max-w-[140px] truncate rounded-md border border-border px-1.5 py-0.5 ui-type-sub text-text-secondary"
+                variant="neutral"
+                maxWidth="max-w-[140px]"
                 title={name}
               >
                 {name}
-              </span>
+              </Pill>
             ))}
             {workflowNames.length > 3 && (
               <span className="ui-type-sub text-text-muted">
@@ -469,40 +498,36 @@ function TriggerCard({
         )}
       </div>
 
-      <div className="mt-auto px-4 pb-4 pt-3">
-        <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
-          <span className="min-w-0 truncate ui-type-sub text-text-muted">
-            {trigger.lastFiredAt !== null
-              ? `上次触发 ${formatFireTime(trigger.lastFiredAt)}`
-              : "从未触发"}
-          </span>
-          <div className="flex shrink-0 items-center gap-1">
-            <Button
-              size="xs"
-              onClick={onBind}
-              title="绑定工作流"
-              icon={<WorkflowIcon className="h-3.5 w-3.5" />}
-            >
-              绑定
-            </Button>
-            <Button
-              size="xs"
-              onClick={onEdit}
-              title="编辑触发器"
-              icon={<Pencil className="h-3.5 w-3.5" />}
-            >
-              编辑
-            </Button>
-            <Button
-              size="xs"
-              variant="dangerLink"
-              onClick={onDelete}
-              title="删除触发器"
-              icon={<Trash2 className="h-3.5 w-3.5" />}
-            >
-              删除
-            </Button>
-          </div>
+      <div className={CARD_FOOTER}>
+        <span className="min-w-0 truncate">
+          {trigger.lastFiredAt !== null
+            ? `上次触发 ${formatFireTime(trigger.lastFiredAt)}`
+            : "从未触发"}
+        </span>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            size="xs"
+            onClick={onBind}
+            title="绑定工作流"
+            icon={<WorkflowIcon className="h-3.5 w-3.5" />}
+          >
+            绑定
+          </Button>
+          <Button
+            size="xs"
+            onClick={onEdit}
+            title="编辑触发器"
+            icon={<Pencil className="h-3.5 w-3.5" />}
+          >
+            编辑
+          </Button>
+          <IconButton
+            size="xs"
+            tone="danger"
+            icon={<Trash2 className="h-3.5 w-3.5" />}
+            label="删除触发器"
+            onClick={onDelete}
+          />
         </div>
       </div>
     </article>

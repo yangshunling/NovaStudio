@@ -15,5 +15,6 @@ export const variant: SkinVariant = {
   description: "纯黑 OLED、零色偏石墨、蓝色",
   appearance: "dark",
   codeTheme: "github-dark",
-  order: 2,
+  // 排序最靠前 = 默认皮肤
+  order: 1,
 };

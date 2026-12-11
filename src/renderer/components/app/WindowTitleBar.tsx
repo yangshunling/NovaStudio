@@ -58,7 +58,7 @@ export function WindowTitleBar() {
         />
         <span className="ui-titlebar-slogan-text">
           Work is{" "}
-          <span className="text-accent" style={{ fontWeight: 600 }}>
+          <span className="text-accent" style={{ fontWeight: 700 }}>
             Agentic
           </span>
         </span>

@@ -11,7 +11,6 @@ import { useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import {
-  PanelRightClose,
   PanelRightOpen,
   RotateCcw,
   SquareTerminal,
@@ -254,11 +253,9 @@ export function TerminalView({
                 重新启动
               </Button>
             </>
-          ) : onToggleWorkspace ? (
-            <WorkspaceToggleButton
-              showWorkspace={Boolean(showWorkspace)}
-              onToggle={onToggleWorkspace}
-            />
+          ) : onToggleWorkspace && !showWorkspace ? (
+            /* 面板打开时由面板自身的关闭按钮收起，这里只保留「重新打开」入口 */
+            <WorkspaceToggleButton onToggle={onToggleWorkspace} />
           ) : undefined
         }
       />
@@ -270,26 +267,12 @@ export function TerminalView({
 }
 
 /** 顶栏右侧的工作区文件面板开关：与对话页 ChatArea 顶栏同一套交互 */
-function WorkspaceToggleButton({
-  showWorkspace,
-  onToggle,
-}: {
-  showWorkspace: boolean;
-  onToggle: () => void;
-}) {
+function WorkspaceToggleButton({ onToggle }: { onToggle: () => void }) {
   return (
     <IconButton
-      icon={
-        showWorkspace ? (
-          <PanelRightClose className="h-4 w-4" />
-        ) : (
-          <PanelRightOpen className="h-4 w-4" />
-        )
-      }
-      label={showWorkspace ? "隐藏工作区文件" : "显示工作区文件"}
+      icon={<PanelRightOpen className="h-4 w-4" />}
+      label="显示工作区文件"
       size="icon"
-      aria-pressed={showWorkspace}
-      className={showWorkspace ? "text-accent" : ""}
       onClick={onToggle}
     />
   );

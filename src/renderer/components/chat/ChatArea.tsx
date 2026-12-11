@@ -29,7 +29,6 @@ import {
   Square,
   MessageSquare,
   MessagesSquare,
-  PanelRightClose,
   PanelRightOpen,
   Sparkles,
   Wrench,
@@ -485,20 +484,15 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
           icon={<MessageSquare className="h-4 w-4" />}
           subtitle={currentProject?.cwd}
           actions={
-            <IconButton
-              icon={
-                showWorkspace ? (
-                  <PanelRightClose className="h-4 w-4" />
-                ) : (
-                  <PanelRightOpen className="h-4 w-4" />
-                )
-              }
-              label={showWorkspace ? "隐藏工作区文件" : "显示工作区文件"}
-              size="icon"
-              aria-pressed={showWorkspace}
-              className={showWorkspace ? "text-accent" : ""}
-              onClick={() => setShowWorkspace(!showWorkspace)}
-            />
+            /* 面板打开时由面板自身的关闭按钮收起，这里只保留「重新打开」入口 */
+            !showWorkspace && (
+              <IconButton
+                icon={<PanelRightOpen className="h-4 w-4" />}
+                label="显示工作区文件"
+                size="icon"
+                onClick={() => setShowWorkspace(true)}
+              />
+            )
           }
         />
 

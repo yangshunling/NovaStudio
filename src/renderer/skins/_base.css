@@ -113,8 +113,9 @@
   --c-layout-drawer: 560px;
   --c-layout-header: 56px;
   /* Windows 自绘标题栏高度：只装品牌与窗口控制，不承担页面级操作。
-   * 36px 与桌面应用的习惯高度一致，也给 13px 标语留出合适的上下留白 */
-  --c-layout-titlebar: 36px;
+   * 40px 在桌面应用的常规高度上留出一点呼吸感，13px 标语与 28px 窗口按钮
+   * 都有均匀的上下留白 */
+  --c-layout-titlebar: 40px;
   /* 窗口关闭键的悬停色：Windows 语义色，独立于皮肤强调色 */
   --c-window-close: #c42b1c;
   --c-window-close-foreground: #ffffff;

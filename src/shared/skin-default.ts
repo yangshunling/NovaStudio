@@ -9,7 +9,7 @@
  * 运行时守卫见 scripts/verify-skin-tokens.mjs。
  */
 
-export const DEFAULT_SKIN_ID = "nova-lapis";
+export const DEFAULT_SKIN_ID = "nova-obsidian";
 
 /**
  * 旧皮肤 id → 现 id 的迁移表。
@@ -35,5 +35,5 @@ export const RETIRED_SKIN_IDS: readonly string[] = Object.keys(SKIN_ID_ALIASES);
 
 export const DEFAULT_SKIN_APPEARANCE = "dark" as const;
 
-export const DEFAULT_WINDOW_BACKGROUND = "#05070c";
+export const DEFAULT_WINDOW_BACKGROUND = "#0b0e14";
 export const LIGHT_WINDOW_BACKGROUND = "#edeff4";

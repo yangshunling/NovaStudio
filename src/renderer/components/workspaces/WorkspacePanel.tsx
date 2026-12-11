@@ -6,7 +6,13 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AtSign, ChevronRight, FolderOpen, Trash2 } from "lucide-react";
+import {
+  AtSign,
+  ChevronRight,
+  FolderOpen,
+  PanelRightClose,
+  Trash2,
+} from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
@@ -34,7 +40,8 @@ import {
 import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import { FileTypeIcon } from "../ui/FileTypeIcon";
 import { FolderTypeIcon } from "../ui/FolderTypeIcon";
-import { PageHeader, PageToolbar } from "../ui/Page";
+import { EmptyState } from "../ui/EmptyState";
+import { PageHeader } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
 import type {
   FileEntry,
@@ -52,6 +59,17 @@ const MAX_WORKSPACE_WIDTH = 560;
 
 function clampWidth(width: number): number {
   return clamp(width, MIN_WORKSPACE_WIDTH, MAX_WORKSPACE_WIDTH);
+}
+
+/**
+ * 头部路径只保留尾部：`E:/Project/Personal/NovaStudio` → `E:/…/Personal/NovaStudio`。
+ * 窄栏里目录名的尾部才是有辨识度的信息；完整路径放在 title 里。
+ */
+function compactWorkspacePath(path: string): string {
+  const parts = path.replace(/\\/g, "/").split("/").filter(Boolean);
+  if (parts.length <= 3) return path;
+  const root = /^[A-Za-z]:$/.test(parts[0]) ? `${parts[0]}/…` : "…";
+  return `${root}/${parts.slice(-2).join("/")}`;
 }
 
 /** 文件树右键菜单尺寸：引用 + 分割线 + 删除 */
@@ -220,6 +238,7 @@ export function WorkspacePanel({
   const storeProject = useChatStore(
     (s) => s.projects.find((p) => p.id === s.currentProjectId) ?? null,
   );
+  const setShowWorkspace = useChatStore((s) => s.setShowWorkspace);
   const project = projectProp === undefined ? storeProject : projectProp;
   const openFile = useFileViewerStore((s) => s.openFile);
   const activeTabId = useFileViewerStore((s) => s.activeTabId);
@@ -592,7 +611,6 @@ export function WorkspacePanel({
     () => overlayDeletedEntries(rootItems, "", deletedPaths),
     [rootItems, deletedPaths],
   );
-  const gitChangeCount = gitStatus?.available ? gitStatus.files.length : 0;
 
   const stopResize = () => {
     if (resizeFrameRef.current !== null) {
@@ -697,14 +715,26 @@ export function WorkspacePanel({
         className="ui-glass flex h-full w-[var(--c-layout-workspace)] shrink-0 flex-col"
       >
         <PageHeader
-          icon={<FolderTypeIcon open size={16} />}
+          compact
+          leading={
+            <IconButton
+              icon={<PanelRightClose className="h-4 w-4" />}
+              label="隐藏工作区文件"
+              size="sm"
+              onClick={() => setShowWorkspace(false)}
+            />
+          }
           title={project?.name ?? "工作区"}
-          hue="blue"
-          subtitle={cwd || "尚未选择工作区"}
+          subtitle={
+            <span title={cwd || undefined}>
+              {cwd ? compactWorkspacePath(cwd) : "尚未选择工作区"}
+            </span>
+          }
           actions={
             <IconButton
               icon={<FolderOpen className="h-4 w-4" />}
               label="在资源管理器中打开"
+              size="sm"
               tone="muted"
               disabled={!project}
               onClick={() => void openInExplorer()}
@@ -712,31 +742,35 @@ export function WorkspacePanel({
           }
         />
 
-        <PageToolbar className="justify-between">
-          <span className="shrink-0 ui-type-sub font-medium text-text-muted">
-            工作区文件
-          </span>
-          <span className="ui-type-code-sm text-text-muted">
-            {gitChangeCount > 0
-              ? `${gitChangeCount} 变更`
-              : rootItems.length > 0
-                ? `${rootItems.length} 项`
-                : ""}
-          </span>
-        </PageToolbar>
-
         <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
           {!hasWorkspace ? (
-            <PanelEmpty icon={<FolderTypeIcon size={28} />} text="选择工作区后查看文件" />
+            <EmptyState
+              size="compact"
+              hue="blue"
+              icon={<FolderTypeIcon size={16} />}
+              title="尚未选择工作区"
+              description="选择工作区后在这里查看文件"
+            />
           ) : isLoadingRoot ? (
-            <PanelEmpty
-              icon={<Spinner className="h-6 w-6" />}
-              text="正在读取工作区"
+            <EmptyState
+              size="compact"
+              icon={<Spinner className="h-4 w-4" />}
+              title="正在读取工作区"
             />
           ) : error ? (
-            <PanelEmpty icon={<FolderTypeIcon size={28} />} text="无法读取工作区文件" />
+            <EmptyState
+              size="compact"
+              hue="blue"
+              icon={<FolderTypeIcon size={16} />}
+              title="无法读取工作区文件"
+            />
           ) : displayRootItems.length === 0 ? (
-            <PanelEmpty icon={<FolderTypeIcon open size={28} />} text="工作区为空" />
+            <EmptyState
+              size="compact"
+              hue="blue"
+              icon={<FolderTypeIcon open size={16} />}
+              title="工作区为空"
+            />
           ) : (
             <TreeNodes
               entries={displayRootItems}
@@ -764,15 +798,6 @@ export function WorkspacePanel({
         </div>
       </aside>
     </>
-  );
-}
-
-function PanelEmpty({ icon, text }: { icon: React.ReactNode; text: string }) {
-  return (
-    <div className="flex h-48 flex-col items-center justify-center gap-2 text-center text-text-muted">
-      <span className="opacity-40">{icon}</span>
-      <span className="px-6 ui-type-note">{text}</span>
-    </div>
   );
 }
 
@@ -916,25 +941,36 @@ function TreeNode({
   const directoryStatus = entry.isDirectory
     ? directoryStatusByPath.get(entry.relativePath)
     : null;
+  const directoryMeta = directoryStatus
+    ? GIT_STATUS_META[directoryStatus.status]
+    : null;
   const fileTabId = `${projectId}:${entry.relativePath}`;
   const isActiveFile = !entry.isDirectory && activeTabId === fileTabId;
+  /*
+   * 树行与变更行共用同一套几何：
+   * 6px 起始内边距 + 14px 展开槽 + 16px 图标，目录与文件图标始终对齐；
+   * 每层缩进 12px，窄栏里深层目录也不会把文件名挤没。
+   */
   const rowClass =
-    "ui-cv-row flex h-control-sm w-full items-center gap-1.5 rounded-sm pr-1.5 text-left ui-type-body transition-colors";
+    "ui-cv-row ui-tree-row relative flex h-control-sm w-full items-center gap-1.5 rounded-md pr-1.5 text-left ui-type-body transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
 
   return (
     <div>
       {entry.isDirectory ? (
         <button
           type="button"
+          aria-expanded={expanded}
           onClick={() => onToggleDirectory(entry)}
           onContextMenu={handleContextMenu}
           onKeyDown={handleMenuKey}
           title={entry.relativePath}
-          className={`${rowClass} text-text-secondary hover:bg-surface-hover hover:text-text`}
-          style={{ paddingLeft: 8 + depth * 14 }}
+          className={`${rowClass} ${
+            expanded ? "text-text" : "text-text-secondary"
+          } hover:bg-surface-hover hover:text-text`}
+          style={{ paddingLeft: 6 + depth * 12 }}
         >
           <ChevronRight
-            className={`h-3.5 w-3.5 shrink-0 text-text-muted transition-transform ${
+            className={`h-3.5 w-3.5 shrink-0 text-text-muted transition-transform duration-150 ${
               expanded ? "rotate-90" : ""
             }`}
           />
@@ -943,7 +979,9 @@ function TreeNode({
           {directoryStatus && (
             <span
               title={`${directoryStatus.count} 个文件有变更`}
-              className="shrink-0 ui-type-sub tabular-nums leading-4 text-git-modified"
+              className={`shrink-0 ui-type-sub tabular-nums leading-4 ${
+                directoryMeta?.textClass ?? "text-text-muted"
+              }`}
             >
               {directoryStatus.count}
             </span>
@@ -959,19 +997,30 @@ function TreeNode({
           onKeyDown={handleMenuKey}
           title={entry.relativePath}
           className={`${rowClass} ${
-            statusMeta?.textClass ?? "text-text-secondary"
-          } ${
-            status === "deleted"
-              ? "cursor-not-allowed opacity-70"
-              : "hover:bg-surface-hover hover:text-text"
-          } ${isActiveFile ? "bg-surface-active" : ""}`}
-          style={{ paddingLeft: 30 + depth * 14 }}
+            isActiveFile
+              ? "ui-row-active text-text"
+              : status === "deleted"
+                ? "cursor-not-allowed text-text-muted"
+                : "text-text-secondary hover:bg-surface-hover hover:text-text"
+          }`}
+          style={{ paddingLeft: 6 + depth * 12 }}
         >
-          <FileTypeIcon
-            name={entry.name}
-            toneClassName={statusMeta?.textClass}
-          />
-          <span className="min-w-0 flex-1 truncate">{entry.name}</span>
+          {isActiveFile && (
+            <span
+              aria-hidden
+              className="ui-row-rail absolute left-0 top-1/2 h-4 w-indicator -translate-y-1/2 rounded-full"
+            />
+          )}
+          {/* 与目录的展开箭头同宽：文件图标和文件夹图标落在同一条竖线上 */}
+          <span aria-hidden className="w-3.5 shrink-0" />
+          <FileTypeIcon name={entry.name} />
+          <span
+            className={`min-w-0 flex-1 truncate ${
+              status === "deleted" ? "line-through" : ""
+            }`}
+          >
+            {entry.name}
+          </span>
           {statusMeta && (
             <span
               title={status}
