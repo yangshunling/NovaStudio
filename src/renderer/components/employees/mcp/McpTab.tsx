@@ -145,7 +145,7 @@ export function McpTab({
       renderAssetNote={(asset) => {
         const problems = asset.valid ? [] : asset.problems;
         return problems.length > 0 ? (
-          <p className="mt-1.5 ui-type-note leading-relaxed text-error">
+          <p className="mt-1.5 ui-type-note text-error">
             {problems.join("；")}
           </p>
         ) : null;
@@ -186,12 +186,12 @@ export function McpTab({
         return (
           <>
             {missing && (
-              <p className="mt-1.5 ui-type-note leading-relaxed text-error">
+              <p className="mt-1.5 ui-type-note text-error">
                 MCP 资产已不存在（可能从未入库或已被删除）。请移除后从 MCP 库重新选择。
               </p>
             )}
             {legacy && (
-              <p className="mt-1.5 ui-type-note leading-relaxed text-text-muted">
+              <p className="mt-1.5 ui-type-note text-text-muted">
                 旧版内联配置：运行时仍可注入，建议点击右侧按钮迁移到 MCP 库，
                 以便统一管理密钥与来源。
               </p>

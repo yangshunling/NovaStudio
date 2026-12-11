@@ -5,11 +5,22 @@
  * 不做内容统计概览：页面只回答「这个目录里有哪些文件」和「Git 现在什么状态」。
  */
 
-import { useEffect, useState } from "react";
-import { Folder, FolderKanban, FolderPlus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  Folder,
+  FolderKanban,
+  FolderOpen,
+  FolderPlus,
+  SquareTerminal,
+  Trash2,
+} from "lucide-react";
 import type { Project } from "@shared/types";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
+import { clampMenuPosition } from "../../lib/popup";
+import { useDismissableLayer } from "../../hooks/useDismissableLayer";
+import { useMenuState } from "../../hooks/useMenuState";
+import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import { useChatStore } from "../../stores/chat";
 import { useFileViewerStore } from "../../stores/fileViewer";
 import { useTerminalStore } from "../../stores/terminal";
@@ -39,6 +50,9 @@ function samePath(a: string, b: string): boolean {
   return normalize(a) === normalize(b);
 }
 
+/** 工作区右键菜单尺寸：打开终端 / 打开工作区 / 分割线 / 删除工作区 */
+const WORKSPACE_MENU_HEIGHT = 132;
+
 export function WorkspacesView() {
   const projects = useChatStore((s) => s.projects);
   const projectsLoaded = useChatStore((s) => s.projectsLoaded);
@@ -54,6 +68,22 @@ export function WorkspacesView() {
   >({});
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  /** 工作区右键菜单：同一时间只开一个 */
+  const {
+    menu: contextMenu,
+    closing: contextMenuClosing,
+    openMenu: openContextMenu,
+    closeMenu: closeContextMenu,
+  } = useMenuState<{ project: Project; x: number; y: number }>();
+  const contextMenuRef = useRef<HTMLDivElement>(null);
+
+  // 右键菜单：外部点击 / Esc / 滚动 / 窗口缩放时关闭
+  useDismissableLayer(
+    Boolean(contextMenu),
+    closeContextMenu,
+    [contextMenuRef],
+  );
 
   useEffect(() => {
     if (projectsLoaded) return;
@@ -159,6 +189,19 @@ export function WorkspacesView() {
     useChatStore.getState().setViewMode("chat");
   };
 
+  /** 打开工作区右键菜单，并顺带选中被右键的工作区 */
+  const openWorkspaceMenu = (project: Project, event: React.MouseEvent) => {
+    event.preventDefault();
+    setSelectedId(project.id);
+    openContextMenu({
+      project,
+      ...clampMenuPosition(event.clientX, event.clientY, {
+        width: MENU_WIDTH,
+        height: WORKSPACE_MENU_HEIGHT,
+      }),
+    });
+  };
+
   // ==========================================================================
   // 渲染
   // ==========================================================================
@@ -233,6 +276,7 @@ export function WorkspacesView() {
               monoSubtitle
               titleAttr={project.cwd}
               onClick={() => setSelectedId(project.id)}
+              onContextMenu={(event) => openWorkspaceMenu(project, event)}
             />
           ))}
         </ListPane>
@@ -250,9 +294,6 @@ export function WorkspacesView() {
                   [selectedProject.id]: tab,
                 }))
               }
-              onOpenFolder={() => void openFolder(selectedProject)}
-              onOpenTerminal={() => openTerminal(selectedProject)}
-              onDelete={() => void removeWorkspace(selectedProject)}
             />
           ) : (
             <WorkspaceEmptyState
@@ -263,6 +304,47 @@ export function WorkspacesView() {
           )}
         </div>
       </div>
+
+      {/* 工作区右键菜单：与会话列表同一套样式 */}
+      {contextMenu && (
+        <MenuPanel
+          x={contextMenu.x}
+          y={contextMenu.y}
+          menuRef={contextMenuRef}
+          closing={contextMenuClosing}
+        >
+          <MenuItem
+            icon={SquareTerminal}
+            label="打开终端"
+            onClick={() => {
+              const project = contextMenu.project;
+              closeContextMenu();
+              openTerminal(project);
+            }}
+          />
+          <MenuItem
+            icon={FolderOpen}
+            label="打开工作区"
+            onClick={() => {
+              const project = contextMenu.project;
+              closeContextMenu();
+              void openFolder(project);
+            }}
+          />
+          <MenuSeparator />
+          <MenuItem
+            icon={Trash2}
+            label="删除工作区"
+            danger
+            disabled={Boolean(deletingId)}
+            onClick={() => {
+              const project = contextMenu.project;
+              closeContextMenu();
+              void removeWorkspace(project);
+            }}
+          />
+        </MenuPanel>
+      )}
     </Page>
   );
 }

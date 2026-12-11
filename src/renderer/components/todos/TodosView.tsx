@@ -487,7 +487,7 @@ export function TodosView() {
                         </button>
                       )}
                     </div>
-                    <p className="mt-2 max-w-md ui-type-body leading-relaxed text-text-secondary">
+                    <p className="mt-2 max-w-md ui-type-body text-text-secondary">
                       {summary}
                     </p>
                   </div>

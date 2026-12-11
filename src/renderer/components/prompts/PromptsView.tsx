@@ -395,7 +395,7 @@ export function PromptsView() {
                             }
                             spellCheck={false}
                             placeholder="在这里写下提示词内容"
-                            className="min-h-0 flex-1 resize-none leading-relaxed"
+                            className="min-h-0 flex-1 resize-none"
                           />
                         </Field>
 

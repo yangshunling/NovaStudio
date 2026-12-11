@@ -369,7 +369,7 @@ function ProfileTab({
               </button>
             )}
           </div>
-          <p className="mt-1.5 ui-type-sub leading-relaxed text-text-muted">
+          <p className="mt-1.5 ui-type-sub text-text-muted">
             建议使用正方形图片，上传后会自动裁剪为 256×256。
           </p>
         </div>
@@ -406,7 +406,7 @@ function ProfileTab({
           placeholder={
             "例如：\n你是一名资深产品分析师。\n- 先澄清目标，再给出结论\n- 输出结构化、可执行的分析"
           }
-          className={`${INPUT_CLASS} min-h-[240px] resize-y ui-type-code leading-relaxed`}
+          className={`${INPUT_CLASS} min-h-[240px] resize-y ui-type-code`}
         />
       </Field>
       <div className="-mt-2 text-right ui-type-sub text-text-muted">

@@ -84,7 +84,7 @@ export const ThinkingCard = memo(function ThinkingCard({
         <div
           ref={bodyRef}
           onScroll={handleBodyScroll}
-          className="ui-well max-h-60 overflow-auto border-t border-border p-3 ui-type-note leading-relaxed text-text-secondary"
+          className="ui-well max-h-60 overflow-auto border-t border-border p-3 ui-type-note text-text-secondary"
         >
           <StreamingMarkdown content={text} streaming={running} />
         </div>

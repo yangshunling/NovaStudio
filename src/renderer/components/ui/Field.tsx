@@ -102,7 +102,7 @@ export function Field({
       </div>
       {control}
       {hint && (
-        <p className="mt-1 shrink-0 ui-type-note leading-relaxed text-text-muted">
+        <p className="mt-1 shrink-0 ui-type-note text-text-muted">
           {hint}
         </p>
       )}

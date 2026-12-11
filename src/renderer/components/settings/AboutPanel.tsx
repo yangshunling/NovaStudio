@@ -185,7 +185,7 @@ function UpdateCard() {
               </Button>
             )}
           </Row>
-          <p className="px-4 py-2.5 ui-type-note leading-relaxed text-error">
+          <p className="px-4 py-2.5 ui-type-note text-error">
             {message ?? "检查更新失败。"}
           </p>
         </>

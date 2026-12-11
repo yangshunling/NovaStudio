@@ -886,7 +886,7 @@ function SearchResults({
                 {hit.relativePath}
               </span>
             </div>
-            <p className="mt-1 line-clamp-2 ui-type-body leading-relaxed text-text-secondary">
+            <p className="mt-1 line-clamp-2 ui-type-body text-text-secondary">
               <HighlightedSnippet text={hit.snippet} />
             </p>
           </div>
@@ -1218,7 +1218,7 @@ function KnowledgeFormModal({
             onChange={(event) => setDescription(event.target.value)}
             rows={3}
             placeholder="一句话说明这个知识库收录什么资料"
-            className="resize-y leading-relaxed"
+            className="resize-y"
           />
         </Field>
       </div>

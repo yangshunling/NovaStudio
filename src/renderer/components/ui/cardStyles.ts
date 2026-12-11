@@ -47,7 +47,7 @@ export const CARD_TITLE = "ui-type-title truncate text-text";
 
 /** 卡片说明：两行截断，颜色统一为 muted */
 export const CARD_DESCRIPTION =
-  "line-clamp-2 ui-type-body leading-relaxed text-text-muted";
+  "line-clamp-2 ui-type-body text-text-muted";
 
 /**
  * 卡片底栏：六类资产卡片（员工 / 技能 / MCP / 工作流 / 工作区 / 触发器）

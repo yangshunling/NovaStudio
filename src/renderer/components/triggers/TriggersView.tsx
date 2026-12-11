@@ -437,7 +437,7 @@ function TriggerCard({
 
       {trigger.lastError && (
         <p
-          className="mx-4 mt-2 line-clamp-2 break-words rounded-lg bg-error-bg px-2.5 py-1.5 ui-type-note leading-relaxed text-error"
+          className="mx-4 mt-2 line-clamp-2 break-words rounded-lg bg-error-bg px-2.5 py-1.5 ui-type-note text-error"
           title={trigger.lastError}
         >
           最近一次触发失败：{trigger.lastError}
@@ -800,7 +800,7 @@ function EmptyTriggers() {
               <Icon className="h-4 w-4" />
             </span>
             <p className="mt-2 ui-type-label text-text">{title}</p>
-            <p className="mt-0.5 ui-type-sub leading-relaxed text-text-muted">
+            <p className="mt-0.5 ui-type-sub text-text-muted">
               {description}
             </p>
           </div>

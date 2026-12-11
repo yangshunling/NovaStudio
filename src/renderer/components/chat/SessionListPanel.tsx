@@ -733,7 +733,7 @@ function SessionRow({
       <div className="min-w-0 flex-1">
         {/* 标题独占第一行并铺满整行宽度：行内没有常驻操作按钮，不需要预留右边距 */}
         <div
-          className={`min-w-0 truncate ui-type-item leading-5 ${
+          className={`min-w-0 truncate ui-type-item ${
             isActive && !selectionMode ? "font-medium" : ""
           }`}
         >

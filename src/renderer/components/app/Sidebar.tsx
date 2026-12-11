@@ -92,13 +92,17 @@ function SidebarItem({
   const accessibleLabel = hint ? `${label}，${hint}` : label;
   return (
     /* 收起成图标栏后，名称只能靠提示：这里用自绘 Tooltip 取代原生 title */
-    <Tooltip content={accessibleLabel} disabled={!collapsed}>
+    <Tooltip
+      content={accessibleLabel}
+      disabled={!collapsed}
+      side={collapsed ? "right" : "top"}
+    >
       <button
         type="button"
         onClick={onClick}
         aria-label={accessibleLabel}
         aria-current={active ? "page" : undefined}
-        className={`ui-nav-item relative flex h-9 w-full items-center overflow-hidden rounded-lg ${FONT_BODY} ${
+        className={`ui-nav-item relative flex h-9 w-full items-center overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${FONT_BODY} ${
           collapsed ? "gap-0 px-4" : "gap-2.5 px-2"
         } ${
           active
@@ -106,6 +110,8 @@ function SidebarItem({
             : "text-text-secondary hover:bg-surface-hover hover:text-text"
         }`}
       >
+        {/* 选中竖脉：常驻挂载，只过渡透明度与纵向缩放 */}
+        <span aria-hidden className="ui-nav-rail" />
         {icon}
         {/* 标签常驻挂载：收起时用宽度 + 透明度过渡，避免文字瞬间消失、图标横跳 */}
         <span
@@ -159,11 +165,16 @@ function SidebarGroup({
   return (
     <div
       className={`px-3 ${PAD_TRANSITION} ${
-        collapsed ? (first ? "pt-2" : "pt-3") : "pb-2 pt-4"
+        collapsed
+          ? "pt-3"
+          : first
+            ? /* 第一组上方没有上一组的内容，单独补足与组间一致的 24px 呼吸 */
+              "pb-2 pt-6"
+            : "pb-2 pt-4"
       }`}
     >
       {collapsed && !first && (
-        <div className="h-px bg-border" />
+        <div className="mx-auto h-px w-8 bg-border" />
       )}
       <span
         className={`ui-nav-group-label overflow-hidden px-1 ui-type-sub font-medium text-text-muted transition-[max-height,opacity] duration-200 ${
@@ -172,12 +183,19 @@ function SidebarGroup({
       >
         <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${color}`} />
         {label}
+        {/* 分组发丝线：把标题的节奏延伸到边缘，收起时随标题一起隐藏 */}
+        <span aria-hidden className="ui-nav-group-rule" />
       </span>
     </div>
   );
 }
 
-export function Sidebar() {
+export function Sidebar({
+  /** Windows 的状态栏已展示品牌标语，侧栏头部只保留收起按钮，避免重复 */
+  brandInTitleBar = false,
+}: {
+  brandInTitleBar?: boolean;
+}) {
   const viewMode = useChatStore((s) => s.viewMode);
   const setViewMode = useChatStore((s) => s.setViewMode);
   const setShowSettings = useChatStore((s) => s.setShowSettings);
@@ -292,36 +310,42 @@ export function Sidebar() {
         collapsed ? "w-16" : "w-[var(--c-layout-sidebar)]"
       }`}
     >
-      {/* 头部：品牌标语 + 收起 / 展开按钮，按钮位置在两种状态下不变。 */}
-      <div
-        style={{ zIndex: 30 }}
-        className={`relative flex h-[var(--c-layout-header)] shrink-0 items-center justify-between overflow-hidden border-b border-border transition-[padding,gap] duration-200 ${
-          collapsed ? "gap-0 px-[18px]" : "gap-2 px-4"
-        }`}
-      >
+      {/*
+        头部：品牌标语 + 收起 / 展开按钮。
+        Windows 的状态栏已经承载品牌，这一整行不再渲染，把高度让给导航区；
+        收起 / 展开按钮移到下方设置入口旁（见底部）。
+      */}
+      {!brandInTitleBar && (
         <div
-          className={`min-w-0 ui-type-wordmark leading-tight text-text-muted ${COLLAPSE_TEXT} ${collapseState(collapsed, "max-w-full")}`}
+          style={{ zIndex: 30 }}
+          className={`relative flex h-[var(--c-layout-header)] shrink-0 items-center justify-between overflow-hidden border-b border-border transition-[padding,gap] duration-200 ${
+            collapsed ? "gap-0 px-[18px]" : "gap-2 px-4"
+          }`}
         >
-          <span style={{ fontWeight: 400 }}>Work is</span>{" "}
-          <span className="text-accent" style={{ fontWeight: 700 }}>
-            Agentic
-          </span>
+          <div
+            className={`min-w-0 ui-type-wordmark text-text-muted ${COLLAPSE_TEXT} ${collapseState(collapsed, "max-w-full")}`}
+          >
+            <span style={{ fontWeight: 400 }}>Work is</span>{" "}
+            <span className="text-accent" style={{ fontWeight: 700 }}>
+              Agentic
+            </span>
+          </div>
+          <IconButton
+            icon={
+              collapsed ? (
+                <PanelLeftOpen className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
+              )
+            }
+            label={collapsed ? "展开侧栏" : "收起侧栏"}
+            size="xs"
+            tone="muted"
+            aria-expanded={!collapsed}
+            onClick={toggleCollapsed}
+          />
         </div>
-        <IconButton
-          icon={
-            collapsed ? (
-              <PanelLeftOpen className="h-4 w-4" />
-            ) : (
-              <PanelLeftClose className="h-4 w-4" />
-            )
-          }
-          label={collapsed ? "展开侧栏" : "收起侧栏"}
-          size="xs"
-          tone="muted"
-          aria-expanded={!collapsed}
-          onClick={toggleCollapsed}
-        />
-      </div>
+      )}
 
       {/* 导航区：窗口较矮时可滚动，保证底部设置入口始终可见 */}
       <div
@@ -337,7 +361,7 @@ export function Sidebar() {
           first
         />
         <div
-          className={`space-y-0.5 pb-2 ${PAD_TRANSITION} ${navPad}`}
+          className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
         >
           <SidebarItem
             icon={<MessageSquare className="h-4 w-4 shrink-0" />}
@@ -356,7 +380,7 @@ export function Sidebar() {
             hint={pendingTodos > 0 ? `${pendingTodos} 件待办未完成` : undefined}
             trailing={
               pendingTodos > 0 ? (
-                <span className="ml-auto shrink-0 ui-type-sub tabular-nums text-accent">
+                <span className="ui-nav-badge" data-tone="accent">
                   {pendingTodos}
                 </span>
               ) : null
@@ -367,7 +391,7 @@ export function Sidebar() {
         {/* 工程分组 */}
         <SidebarGroup label="工程" color="bg-accent" collapsed={collapsed} />
         <div
-          className={`space-y-0.5 pb-2 ${PAD_TRANSITION} ${navPad}`}
+          className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
         >
           <SidebarItem
             icon={<FolderKanban className="h-4 w-4 shrink-0" />}
@@ -393,9 +417,8 @@ export function Sidebar() {
             trailing={
               activeRuns.length > 0 ? (
                 <span
-                  className={`ml-auto shrink-0 ui-type-sub tabular-nums ${
-                    awaitingCount > 0 ? "text-accent" : "text-text-muted"
-                  }`}
+                  className="ui-nav-badge"
+                  data-tone={awaitingCount > 0 ? "accent" : "muted"}
                 >
                   {awaitingCount > 0
                     ? `${awaitingCount} 待审`
@@ -430,7 +453,7 @@ export function Sidebar() {
         {/* 资产分组 */}
         <SidebarGroup label="资产" color="bg-hue-moss" collapsed={collapsed} />
         <div
-          className={`space-y-0.5 pb-2 ${PAD_TRANSITION} ${navPad}`}
+          className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
         >
           <SidebarItem
             icon={<Plug className="h-4 w-4 shrink-0" />}
@@ -465,7 +488,7 @@ export function Sidebar() {
         {/* 运行时分组 */}
         <SidebarGroup label="运行时" color="bg-hue-sky" collapsed={collapsed} />
         <div
-          className={`space-y-0.5 pb-2 ${PAD_TRANSITION} ${navPad}`}
+          className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
         >
           <SidebarItem
             icon={<Bot className="h-4 w-4 shrink-0" />}
@@ -477,58 +500,79 @@ export function Sidebar() {
         </div>
       </div>
 
-      {/* 底部：设置入口 */}
+      {/* 底部：设置入口；Windows 上收起 / 展开按钮也放在这里，避免再占顶部一行 */}
       <div
-        className={`relative shrink-0 border-t border-border ${
-          collapsed ? "p-2" : "p-2.5"
+        className={`relative flex shrink-0 gap-1 border-t border-border ${
+          collapsed ? "flex-col-reverse items-center p-2" : "items-center p-2.5"
         }`}
       >
-        <Tooltip
-          content={updateNotice ? "设置，有可用更新" : "设置"}
-          disabled={!collapsed}
-        >
-          <button
-            type="button"
-            onClick={() => setShowSettings(true)}
-            aria-expanded={showSettings}
-            aria-label={updateNotice ? "设置，有可用更新" : "设置"}
-            className={`ui-nav-item group relative flex h-9 w-full items-center overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
-              collapsed ? "gap-0 px-4" : "gap-2.5 px-2 text-left"
-            } ${
-              showSettings
-                ? "ui-nav-item-active font-medium"
-                : "text-text-secondary hover:bg-surface-hover hover:text-text"
-            }`}
+        <div className={collapsed ? "w-full" : "min-w-0 flex-1"}>
+          <Tooltip
+            content={updateNotice ? "设置，有可用更新" : "设置"}
+            disabled={!collapsed}
+            side={collapsed ? "right" : "top"}
           >
-            <Settings className="h-4 w-4 shrink-0" />
-            <span
-              className={`min-w-0 flex-1 ui-type-item font-medium text-text ${COLLAPSE_TEXT} ${collapseState(collapsed, "max-w-full")}`}
+            <button
+              type="button"
+              onClick={() => setShowSettings(true)}
+              aria-expanded={showSettings}
+              aria-label={updateNotice ? "设置，有可用更新" : "设置"}
+              className={`ui-nav-item group relative flex h-9 w-full items-center overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                collapsed ? "gap-0 px-4" : "gap-2.5 px-2 text-left"
+              } ${
+                showSettings
+                  ? "ui-nav-item-active font-medium"
+                  : "text-text-secondary hover:bg-surface-hover hover:text-text"
+              }`}
             >
-              设置
-            </span>
-            {!collapsed && updateNotice && (
+              <span aria-hidden className="ui-nav-rail" />
+              <Settings className="h-4 w-4 shrink-0" />
               <span
-                role="img"
-                aria-label="有可用更新"
-                title="有可用更新"
-                className="h-1.5 w-1.5 shrink-0 rounded-full bg-error"
-              />
-            )}
-            <span
-              className={`flex shrink-0 items-center ${COLLAPSE_CONTROL} ${collapseState(collapsed, "max-w-4")}`}
-            >
-              <ChevronRight className="h-4 w-4 shrink-0 text-text-muted transition-[translate] group-hover:translate-x-0.5" />
-            </span>
-            {collapsed && updateNotice && (
+                className={`min-w-0 flex-1 ui-type-item font-medium text-text ${COLLAPSE_TEXT} ${collapseState(collapsed, "max-w-full")}`}
+              >
+                设置
+              </span>
+              {!collapsed && updateNotice && (
+                <span
+                  role="img"
+                  aria-label="有可用更新"
+                  title="有可用更新"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-error"
+                />
+              )}
               <span
-                role="img"
-                aria-label="有可用更新"
-                title="有可用更新"
-                className="absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full bg-error"
-              />
-            )}
-          </button>
-        </Tooltip>
+                className={`flex shrink-0 items-center ${COLLAPSE_CONTROL} ${collapseState(collapsed, "max-w-4")}`}
+              >
+                <ChevronRight className="h-4 w-4 shrink-0 text-text-muted transition-[translate] group-hover:translate-x-0.5" />
+              </span>
+              {collapsed && updateNotice && (
+                <span
+                  role="img"
+                  aria-label="有可用更新"
+                  title="有可用更新"
+                  className="absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full bg-error"
+                />
+              )}
+            </button>
+          </Tooltip>
+        </div>
+
+        {brandInTitleBar && (
+          <IconButton
+            icon={
+              collapsed ? (
+                <PanelLeftOpen className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
+              )
+            }
+            label={collapsed ? "展开侧栏" : "收起侧栏"}
+            size="xs"
+            tone="muted"
+            aria-expanded={!collapsed}
+            onClick={toggleCollapsed}
+          />
+        )}
       </div>
     </aside>
   );

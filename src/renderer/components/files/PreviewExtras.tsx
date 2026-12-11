@@ -293,7 +293,7 @@ export function HexPreview({ url, size }: { url: string; size: number }) {
         </span>
       </div>
 
-      <pre className="min-w-max px-4 py-3 ui-type-code leading-relaxed">
+      <pre className="min-w-max px-4 py-3 ui-type-code">
         {rows.map((row) => (
           <div key={row.offset} className="flex gap-4">
             <span className="select-none text-text-muted/70">{row.offset}</span>

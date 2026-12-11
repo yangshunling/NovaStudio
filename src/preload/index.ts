@@ -54,6 +54,14 @@ const api = {
    */
   viewerBaseUrl: readArgument("nova-viewer-base"),
   /**
+   * 当前运行平台。
+   *
+   * 窗口外壳按平台分流：Windows 渲染自绘标题栏，macOS 继续使用
+   * hiddenInset 的原生交通灯。preload 与主进程同平台，直接读
+   * process.platform，不必为此单开一条 IPC。
+   */
+  platform: process.platform,
+  /**
    * 取拖入文件的真实路径（Electron 32 起 File.path 已移除）。
    * 渲染层只能通过这里拿路径，不能直接访问 Node API。
    */

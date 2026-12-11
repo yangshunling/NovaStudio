@@ -623,7 +623,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                           </span>
                           <span
                             title={label}
-                            className="line-clamp-2 min-w-0 flex-1 whitespace-pre-wrap ui-type-note leading-relaxed text-text-secondary"
+                            className="line-clamp-2 min-w-0 flex-1 whitespace-pre-wrap ui-type-note text-text-secondary"
                           >
                             {label}
                           </span>
@@ -730,12 +730,12 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                   }}
                   placeholder=""
                   rows={1}
-                  className="max-h-48 min-h-[36px] w-full resize-none bg-transparent px-1.5 py-1 ui-type-item leading-relaxed text-text placeholder-text-muted outline-none"
+                  className="max-h-48 min-h-[36px] w-full resize-none bg-transparent px-1.5 py-1 ui-type-item text-text placeholder-text-muted outline-none"
                 />
                 {input.length === 0 && (
                   <span
                     aria-hidden
-                    className="pointer-events-none absolute inset-x-0 top-0 select-none truncate px-1.5 py-1 ui-type-item leading-relaxed text-text-muted"
+                    className="pointer-events-none absolute inset-x-0 top-0 select-none truncate px-1.5 py-1 ui-type-item text-text-muted"
                   >
                     {placeholder}
                   </span>

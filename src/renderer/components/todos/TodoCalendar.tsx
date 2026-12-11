@@ -191,7 +191,7 @@ export function TodoCalendar({
         })}
       </div>
 
-      <p className="mt-3 border-t border-border pt-3 ui-type-sub leading-relaxed text-text-muted">
+      <p className="mt-3 border-t border-border pt-3 ui-type-sub text-text-muted">
         圆点表示当天有截止任务；点日期可只看当天。
       </p>
     </section>

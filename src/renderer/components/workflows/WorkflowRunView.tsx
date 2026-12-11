@@ -673,7 +673,7 @@ export function WorkflowRunView({
                       驳回会立即终止本次运行，且不能重试。
                     </p>
                     {awaitingNode.outputSummary && (
-                      <pre className="mt-3 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg bg-surface/60 p-3 ui-type-body leading-relaxed text-text">
+                      <pre className="mt-3 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg bg-surface/60 p-3 ui-type-body text-text">
                         {awaitingNode.outputSummary}
                       </pre>
                     )}
@@ -925,7 +925,7 @@ function NodeDetailPanel({
 
         {node.decision && (
           <p
-            className={`mt-2 rounded-lg px-2.5 py-2 ui-type-note leading-relaxed ${
+            className={`mt-2 rounded-lg px-2.5 py-2 ui-type-note ${
               node.decision === "approved"
                 ? "bg-success/10 text-success"
                 : "bg-error-bg text-error"
@@ -938,7 +938,7 @@ function NodeDetailPanel({
         )}
 
         {node.error && (
-          <p className="mt-2 rounded-lg bg-error-bg px-2.5 py-2 ui-type-note leading-relaxed text-error">
+          <p className="mt-2 rounded-lg bg-error-bg px-2.5 py-2 ui-type-note text-error">
             {node.error}
           </p>
         )}
@@ -1100,7 +1100,7 @@ function NodeDetailPanel({
           {notices.map((notice, index) => (
             <div
               key={`${notice.type}-${index}`}
-              className={`rounded-xl border px-3 py-2.5 ui-type-note leading-relaxed ${
+              className={`rounded-xl border px-3 py-2.5 ui-type-note ${
                 notice.level === "error"
                   ? "border-error/30 bg-error-bg text-error"
                   : notice.level === "warning"
@@ -1125,7 +1125,7 @@ function NodeDetailPanel({
           ))}
         </div>
       ) : (
-        <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-surface-2/50 p-4 ui-type-note leading-relaxed text-text-secondary">
+        <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-surface-2/50 p-4 ui-type-note text-text-secondary">
           {detail?.execution || "（没有执行信息）"}
         </pre>
       )}
@@ -1136,7 +1136,7 @@ function NodeDetailPanel({
         title={preview ? `预览 · ${preview.path}` : "预览"}
         width="xl"
       >
-        <pre className="max-h-[65vh] overflow-auto whitespace-pre-wrap rounded-lg bg-surface-2/40 p-3 ui-type-code leading-relaxed text-text-secondary">
+        <pre className="max-h-[65vh] overflow-auto whitespace-pre-wrap rounded-lg bg-surface-2/40 p-3 ui-type-code text-text-secondary">
           {preview?.content}
         </pre>
       </Dialog>

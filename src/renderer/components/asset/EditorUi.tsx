@@ -81,7 +81,7 @@ export function CodeTextarea({
       readOnly={readOnly}
       spellCheck={false}
       placeholder={placeholder}
-      className={`ui-ring w-full flex-1 resize-none rounded-lg border border-input-border bg-input-bg p-inset font-mono text-body-lg leading-relaxed text-text outline-none ${minHeightClass} ${
+      className={`ui-ring w-full flex-1 resize-none rounded-lg border border-input-border bg-input-bg p-inset font-mono text-body-lg text-text outline-none ${minHeightClass} ${
         readOnly ? "opacity-80" : "focus:border-input-border-focus"
       }`}
     />

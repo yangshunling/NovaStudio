@@ -133,7 +133,20 @@ handle("window:setAppearance", ({ appearance }) => {
 });
 ```
 
-渲染层每次应用皮肤都会把 `appearance` 同步过来，Windows 标题栏 / 系统控件即时切换。
+渲染层每次应用皮肤都会把 `appearance` 同步过来，驱动系统控件配色。
+Windows 标题栏由应用自绘，颜色直接来自皮肤 token，不经过这里。
+
+窗口控制（Windows 自绘标题栏）：
+
+```ts
+handle("window:minimize", () => { getMainWindow()?.minimize(); return true; });
+handle("window:toggleMaximize", () => { /* maximize / unmaximize */ });
+handle("window:close", () => { getMainWindow()?.close(); return true; });
+handle("window:state", () => ({ maximized: getMainWindow()?.isMaximized() ?? false }));
+```
+
+关闭走 `win.close()`，仍会触发主进程的未保存改动确认；最大化 / 还原状态
+通过 `window:maximized` 推送给渲染层，双击拖拽区、Win+↑、贴边分屏都会触发。
 
 ---
 

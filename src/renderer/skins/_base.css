@@ -33,6 +33,14 @@
    * 皮肤若想统一，覆盖 display / wordmark 即可。
    */
   --c-font-size: 12px;
+  /* 行高量表：无单位，随字号等比缩放。
+   * 组件只通过排版角色继承行高，不再散写 leading-*；
+   * 徽标 / 紧凑条等确实需要固定行高的场景，才用工具类显式覆盖。 */
+  --c-leading-micro: 1.35;
+  --c-leading-caption: 1.45;
+  --c-leading-body: 1.55;
+  --c-leading-prose: 1.7;
+  --c-leading-title: 1.25;
   /* 系统默认字体单独成 token：设置页预览始终显示真正的系统字体，
    * 不会因为用户当前选了别的预设而被 --c-font-sans 的覆盖带偏。 */
   --c-font-preset-system:
@@ -104,6 +112,12 @@
   --c-layout-workspace: clamp(240px, 28vw, 320px);
   --c-layout-drawer: 560px;
   --c-layout-header: 56px;
+  /* Windows 自绘标题栏高度：只装品牌与窗口控制，不承担页面级操作。
+   * 36px 与桌面应用的习惯高度一致，也给 13px 标语留出合适的上下留白 */
+  --c-layout-titlebar: 36px;
+  /* 窗口关闭键的悬停色：Windows 语义色，独立于皮肤强调色 */
+  --c-window-close: #c42b1c;
+  --c-window-close-foreground: #ffffff;
   --c-layout-content: 896px;
   --c-layout-modal-w: 80vw;
   --c-layout-modal-h: 80vh;

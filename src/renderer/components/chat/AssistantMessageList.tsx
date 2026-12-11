@@ -516,7 +516,7 @@ function ThreadEmpty({
           <h1 className="ui-type-hero font-medium text-text">
             从一个任务开始
           </h1>
-          <p className="mt-2 max-w-[56ch] ui-type-body leading-relaxed text-text-secondary">
+          <p className="mt-2 max-w-[56ch] ui-type-body text-text-secondary">
             {project
               ? `在「${project.name}」中开始工作。描述任务，需要读写文件时 Agent 会在该目录里执行。`
               : "描述任务；在输入框旁绑定工作区后，Agent 才能读写本地文件。"}
@@ -663,7 +663,7 @@ function SystemMessage() {
   return (
     <MessagePrimitive.Root className="mx-auto mb-4 flex max-w-[var(--c-layout-content)] items-center gap-3 last:mb-0">
       <span aria-hidden className="h-px min-w-4 flex-1 bg-border/80" />
-      <div className="min-w-0 shrink-0 px-1 text-center ui-type-sub leading-relaxed text-text-muted">
+      <div className="min-w-0 shrink-0 px-1 text-center ui-type-sub text-text-muted">
         <MessagePrimitive.Parts components={SYSTEM_PART_COMPONENTS} />
       </div>
       <span aria-hidden className="h-px min-w-4 flex-1 bg-border/80" />

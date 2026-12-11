@@ -80,8 +80,11 @@ const ALLOWED_ROLES = new Set([
 ]);
 const ROLE_RE = /\bui-type-([a-z-]+)\b/g;
 const BRAND_ALLOWED = new Set(["components/app/Sidebar.tsx"]);
-/** 品牌标语字体：与 brand 同属侧栏刊头 */
-const WORDMARK_ALLOWED = new Set(["components/app/Sidebar.tsx"]);
+/** 品牌标语字体：侧栏刊头，以及 Windows 状态栏的居中标语 */
+const WORDMARK_ALLOWED = new Set([
+  "components/app/Sidebar.tsx",
+  "components/app/WindowTitleBar.tsx",
+]);
 /** 入口主标题：全站唯一的大号展示衬线，只允许空会话入口使用 */
 const ENTRANCE_ALLOWED = new Set(["components/chat/AssistantMessageList.tsx"]);
 const DISPLAY_ROLE_ALLOWED = new Set(["components/ui/MarkdownRenderer.tsx"]);

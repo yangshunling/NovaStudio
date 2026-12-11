@@ -466,7 +466,7 @@ function McpDrawer({
             >
               <div className="flex items-start gap-2">
                 <AlertTriangle className={`mt-0.5 h-4 w-4 shrink-0 ${server.valid ? "text-agent-amber" : "text-error"}`} />
-                <ul className="space-y-0.5 ui-type-body leading-relaxed text-text-secondary">
+                <ul className="space-y-0.5 ui-type-body text-text-secondary">
                   {server.problems.map((problem) => (
                     <li key={problem}>{problem}</li>
                   ))}

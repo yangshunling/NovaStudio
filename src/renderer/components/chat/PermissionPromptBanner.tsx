@@ -113,12 +113,12 @@ export function PermissionPromptBanner() {
       {(view.decisionReason || showInput) && (
         <div className="mt-1.5 pl-5">
           {view.decisionReason && (
-            <p className="ui-type-sub leading-relaxed text-text-muted">
+            <p className="ui-type-sub text-text-muted">
               {view.decisionReason}
             </p>
           )}
           {showInput && inputText && (
-            <pre className="mt-1.5 max-h-40 overflow-auto rounded-md border border-border/70 bg-input-bg p-2 ui-type-code-sm leading-relaxed text-text-secondary">
+            <pre className="mt-1.5 max-h-40 overflow-auto rounded-md border border-border/70 bg-input-bg p-2 ui-type-code-sm text-text-secondary">
               {inputText}
             </pre>
           )}

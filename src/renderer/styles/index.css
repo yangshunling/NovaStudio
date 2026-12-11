@@ -638,10 +638,10 @@ body {
 /* ============================================================================
  * 排版角色
  *
- * 组件只选角色，不直接拼「字号 + 字族」。角色是排版的单一入口：
- * 换字号 / 换字族只改这里，不必逐页改类名。
- * 行高与字重仍由工具类决定（prose 固定 1.65，label 固定 500），
- * 这样迁移角色时不会意外改变既有排版节奏。
+ * 组件只选角色，不直接拼「字号 + 行高 + 字族」。角色是排版的单一入口：
+ * 换字号 / 行高 / 字族只改这里，不必逐页改类名。
+ * 行高随角色携带（见下方 @layer components 的行高分配，label 仍固定 500），
+ * 徽标 / 紧凑条等确实需要固定行高的场景，再用 leading-* 工具类显式覆盖。
  *
  * 字族约定：所有界面文字使用系统默认 sans（继承即可），
  * 正文档位（body/item/note/label/sub/micro）只声明字号；
@@ -661,7 +661,7 @@ body {
 .ui-type-prose {
   font-family: var(--c-font-sans);
   font-size: var(--c-font-size-body-lg);
-  line-height: 1.65;
+  line-height: var(--c-leading-prose);
 }
 .ui-type-body {
   font-size: var(--c-font-size-body);
@@ -732,6 +732,101 @@ body {
   font-weight: 400;
   line-height: 1.1;
   letter-spacing: -0.02em;
+}
+
+/* 行高随角色携带。放在 components 层而不是与本文件其它规则同为未分层：
+ * utilities 层的 leading-* 仍可覆盖，供徽标 / 紧凑条保留固定行高。 */
+@layer components {
+  .ui-type-body,
+  .ui-type-item {
+    line-height: var(--c-leading-body);
+  }
+  .ui-type-note,
+  .ui-type-label,
+  .ui-type-sub {
+    line-height: var(--c-leading-caption);
+  }
+  .ui-type-code,
+  .ui-type-code-sm {
+    line-height: var(--c-leading-body);
+  }
+  .ui-type-micro {
+    line-height: var(--c-leading-micro);
+  }
+  .ui-type-title,
+  .ui-type-heading,
+  .ui-type-display,
+  .ui-type-hero,
+  .ui-type-wordmark,
+  .ui-type-brand {
+    line-height: var(--c-leading-title);
+  }
+}
+
+/* ============================================================================
+ * Windows 自绘标题栏（品牌条）
+ *
+ * 只承担品牌与窗口控制：左侧项目图标 + 紧贴其后的标语，右侧窗口按钮。
+ * 材质与页面卡片同源：微抬高的表面 + 顶部 1px 高光 + 底边发丝线；
+ * 整条是拖拽区，按钮等可交互元素显式恢复 no-drag。
+ * 窗口按钮由应用自己绘制，因此不需要给系统覆盖层预留安全区。
+ * ============================================================================ */
+.ui-titlebar {
+  -webkit-app-region: drag;
+  user-select: none;
+  /* 深度来自表面阶：比页面底色高一阶的表面 + 底边发丝线，不用渐变和内高光 */
+  background: var(--c-surface);
+}
+
+.ui-titlebar :where(button, a, input, select, textarea, [role="button"]) {
+  -webkit-app-region: no-drag;
+}
+
+/* 品牌标语：紧贴项目图标，wordmark 衬线只在这里出现一次，不加装饰线。
+ * 行高给到 1.2 并保持 overflow 可见：衬线的上下墨迹不能被行盒裁掉。 */
+.ui-titlebar-slogan-text {
+  font-family: var(--c-font-wordmark);
+  font-size: var(--c-font-size-body-lg);
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  color: var(--c-text-secondary);
+}
+
+/* 窗口按钮：悬浮胶囊，不占满整条高度，避免像系统默认的整高色块 */
+.ui-titlebar-controls {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  gap: 2px;
+  padding-right: 8px;
+}
+
+.ui-window-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 28px;
+  border-radius: var(--c-radius-lg);
+  color: var(--c-text-secondary);
+  transition:
+    background-color var(--c-motion-fast) var(--c-ease-standard),
+    color var(--c-motion-fast) var(--c-ease-standard);
+}
+
+.ui-window-btn:hover {
+  background: var(--c-surface-hover);
+  color: var(--c-text);
+}
+
+.ui-window-btn:active {
+  background: var(--c-surface-active);
+}
+
+.ui-window-btn--close:hover,
+.ui-window-btn--close:active {
+  background: var(--c-window-close);
+  color: var(--c-window-close-foreground);
 }
 
 /* ============================================================================
@@ -901,7 +996,9 @@ select.ui-ring {
   background: var(--c-sidebar-glow, none);
 }
 
-/* 导航项：颜色变化快、展开收起慢；集中在这里，组件不再各写一份 */
+/* 导航项：颜色变化快、展开收起慢；集中在这里，组件不再各写一份。
+ * 选中态由「材质底色 + 左侧竖脉 + 强调色图标」三件事组成，
+ * 刻意不描边框，避免在窄侧栏里形成一圈抢眼的方框。 */
 .ui-nav-item {
   transition:
     background-color var(--c-motion-fast) var(--c-ease-standard),
@@ -911,38 +1008,130 @@ select.ui-ring {
     gap var(--c-motion-base) var(--c-ease-standard);
 }
 
-/* 导航项：图标与标签同一列，选中项只是一层淡淡的底色与发丝线 */
-.ui-nav-item > svg:first-child {
+/* 导航图标：保持与之前一致 —— 图标本身不随选中改变形状，
+ * 只是颜色从弱化文字过渡到强调色，不再额外加底座。 */
+.ui-nav-item > svg {
   width: 16px;
   height: 16px;
   flex: none;
   color: var(--c-text-muted);
   transition: color var(--c-motion-fast) var(--c-ease-standard);
 }
-.ui-nav-item:hover > svg:first-child {
+.ui-nav-item:hover > svg {
   color: var(--c-text-secondary);
 }
 .ui-nav-item-active {
-  background: var(--c-selection-bg);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 42%, transparent);
+  background: linear-gradient(
+    180deg,
+    var(--c-sel-top),
+    var(--c-sel-bottom)
+  );
+  box-shadow: inset 0 1px 0 var(--c-bevel-highlight, transparent);
   color: var(--c-text);
 }
-.ui-nav-item-active > svg:first-child {
+.ui-nav-item-active > svg {
   color: var(--c-accent);
 }
 
-/* 分组标题：文本 + 一个分区色小点，承担导航里的色相记忆 */
+/* 选中竖脉：导航里唯一的强调色标记。
+ * 与列表行的左侧竖条同一语言，但导航项更窄、更安静：
+ * 2px 宽、16px 高，只过渡透明度与纵向缩放，不画外发光。 */
+.ui-nav-rail {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 2px;
+  height: 16px;
+  margin-top: -8px;
+  border-radius: var(--c-radius-full);
+  background: var(--c-accent);
+  opacity: 0;
+  transform: scaleY(0.35);
+  pointer-events: none;
+  transition:
+    opacity var(--c-motion-fast) var(--c-ease-standard),
+    transform var(--c-motion-base) var(--c-ease-standard);
+}
+.ui-nav-item-active .ui-nav-rail {
+  opacity: 1;
+  transform: scaleY(1);
+}
+
+/* 分组标题：文本 + 一个分区色小点，承担导航里的色相记忆；
+ * 右侧发丝线把标题的节奏延伸到内容边缘，分组之间不必再靠大间距硬分。 */
 .ui-nav-group-label {
   display: flex;
   align-items: center;
   gap: 8px;
+  /* 分组名比正文再松一点字距，和紧凑的导航文字拉开呼吸 */
+  letter-spacing: 0.02em;
+}
+.ui-nav-group-rule {
+  flex: 1;
+  min-width: 12px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    var(--c-border),
+    color-mix(in srgb, var(--c-border) 20%, transparent)
+  );
 }
 
-/* 会话行选中态：与侧栏同一层淡底色，落在列表托盘上同样清楚。
+/* 导航徽标：数量胶囊。只回答「有多少 / 是否待审」，
+ * 不参与分组色相；高度固定，数字变化时行内不跳动。 */
+.ui-nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--c-radius-full);
+  background: color-mix(in srgb, var(--c-text) 6%, transparent);
+  color: var(--c-text-muted);
+  font-size: var(--c-font-size-caption);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ui-nav-badge[data-tone="accent"] {
+  background: color-mix(in srgb, var(--c-accent) 16%, transparent);
+  color: var(--c-accent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--c-accent) 22%, transparent);
+}
+
+/* 侧栏收起 / 展开时导航项会改 padding 与 gap；尊重系统的减少动态效果设置 */
+@media (prefers-reduced-motion: reduce) {
+  .ui-nav-item,
+  .ui-nav-rail {
+    transition: none;
+  }
+}
+
+/* 选中态：会话行与资产列表行共用同一套视觉 —— 一层选中底色 + 1px 内描边。
+ *
+ * 列表页通过 ListPane 注入 --list-hue 跟随页面身份色；会话行没有该变量，
+ * 回落到品牌强调色。会话列表与知识库 / 提示词 / 工作流 / 工作区等页面
+ * 必须共用这一条规则，不要再各写一份，否则两边的选中亮度会再次跑偏。
  * 左侧竖条是唯一的强调色标记，不加发光。 */
-.ui-row-active {
+.ui-row-active,
+.ui-list-active {
   background: var(--c-selection-bg);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 40%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--list-hue, var(--c-accent)) 40%, transparent);
+}
+
+/* 选中行要完整画出描边。
+ *
+ * 列表行用 .ui-cv-row 的 content-visibility 做廉价虚拟化，它同时带来
+ * paint containment：行高落到小数像素时（系统字体 / 字号设置不同，
+ * 行高不再是整数），底部那 1px inset 描边会被裁掉，看起来就是选中行
+ * 的下边框缺了一截。选中行同一时刻最多一条，单独关掉它的虚拟化即可，
+ * 不影响其余行的离屏优化。 */
+.ui-cv-row.ui-row-active,
+.ui-cv-row.ui-list-active {
+  content-visibility: visible;
 }
 
 /* 选中竖条常驻挂载，只过渡透明度与纵向缩放：出现 / 消失都不再是突变的色块 */
@@ -965,16 +1154,6 @@ select.ui-ring {
   background: var(--c-accent);
 }
 
-/* 列表选中态：跟随页面分区色（ListPane 上注入 --list-hue） */
-.ui-list-active {
-  background: color-mix(
-    in srgb,
-    var(--list-hue, var(--c-accent)) 10%,
-    transparent
-  );
-  box-shadow: inset 0 0 0 1px
-    color-mix(in srgb, var(--list-hue, var(--c-accent)) 22%, transparent);
-}
 .ui-list-rail {
   background: var(--list-hue, var(--c-accent));
 }
@@ -1337,7 +1516,8 @@ select.ui-ring {
  * ============================================================================ */
 .nova-markdown {
   font-size: var(--c-font-size-body-lg);
-  line-height: 1.65;
+  /* 与 ui-type-prose 同源：正文行高由皮肤 token 决定，随字号缩放 */
+  line-height: var(--c-leading-prose);
 }
 
 /* 首尾块外边距归零。

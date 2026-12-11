@@ -538,7 +538,7 @@ function SkillDrawer({
                     skill.valid ? "text-agent-amber" : "text-error"
                   }`}
                 />
-                <ul className="space-y-0.5 ui-type-body leading-relaxed text-text-secondary">
+                <ul className="space-y-0.5 ui-type-body text-text-secondary">
                   {skill.problems.map((problem) => (
                     <li key={problem}>{problem}</li>
                   ))}
@@ -580,7 +580,7 @@ function SkillDrawer({
                   正在读取目录
                 </div>
               ) : filesError ? (
-                <div className="px-2 py-3 ui-type-note leading-relaxed text-error">
+                <div className="px-2 py-3 ui-type-note text-error">
                   <p>读取目录失败：{filesError}</p>
                   <button
                     type="button"

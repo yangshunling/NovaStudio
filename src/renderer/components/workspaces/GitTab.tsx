@@ -1371,7 +1371,7 @@ export function GitTab({
         title="切换分支"
         width="sm"
       >
-        <p className="ui-type-note leading-relaxed text-text-secondary">
+        <p className="ui-type-note text-text-secondary">
           当前有 <strong className="text-text">{changes}</strong>{" "}
           个未提交变更。直接切换会把变更带到新分支；如果与目标分支冲突，
           Git 会拒绝切换。
@@ -2331,7 +2331,7 @@ const CommitTextarea = memo(
         }}
         placeholder="描述这次变更…"
         rows={1}
-        className="max-h-48 min-h-[40px] w-full resize-none bg-transparent px-1.5 py-1 ui-type-item leading-relaxed text-text placeholder-text-muted outline-none"
+        className="max-h-48 min-h-[40px] w-full resize-none bg-transparent px-1.5 py-1 ui-type-item text-text placeholder-text-muted outline-none"
       />
     );
   }),

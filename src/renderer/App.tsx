@@ -21,7 +21,9 @@ import { initUpdaterSync } from "./stores/updater";
 import { useAgentStream } from "./hooks/useAgentStream";
 import { useEverOpened } from "./hooks/useEverOpened";
 import { loadSkinSettings } from "./hooks/useTheme";
+import { platform } from "./lib/ipc";
 import { Sidebar } from "./components/app/Sidebar";
+import { WindowTitleBar } from "./components/app/WindowTitleBar";
 import { SessionsView } from "./components/chat/SessionsView";
 import { WorkspacePanel } from "./components/workspaces/WorkspacePanel";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
@@ -30,6 +32,9 @@ import { ConfirmDialog } from "./components/ui/ConfirmDialog";
 import { Spinner } from "./components/ui/Spinner";
 import { validateSkins } from "./skins/validate";
 import { toast } from "./stores/toast";
+
+/** Windows 需要自绘窗口外壳；macOS 保留 hiddenInset 的原生交通灯 */
+const IS_WINDOWS = platform === "win32";
 
 /*
  * 非首屏页面按需加载：它们本来就在 viewMode 切换时才挂载，改成 lazy 只改变
@@ -182,86 +187,91 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <div className="flex h-screen w-screen overflow-hidden bg-bg text-text">
-        <Sidebar />
-        <Suspense fallback={<ViewFallback />}>
-          {viewMode === "todos" ? (
-            <TodosView />
-          ) : viewMode === "automation" ? (
-            <AutomationView />
-          ) : viewMode === "employees" ? (
-            <EmployeesView />
-          ) : viewMode === "skills" ? (
-            <SkillsView />
-          ) : viewMode === "mcp" ? (
-            <McpView />
-          ) : viewMode === "prompts" ? (
-            <PromptsView />
-          ) : viewMode === "knowledge" ? (
-            <KnowledgeView />
-          ) : viewMode === "triggers" ? (
-            <TriggersView />
-          ) : viewMode === "agents" ? (
-            <AgentsView />
-          ) : null}
-        </Suspense>
+      <div className="flex h-screen w-screen flex-col overflow-hidden bg-bg text-text">
+        {/* Windows 自绘窗口外壳；macOS 继续使用原生交通灯 */}
+        {IS_WINDOWS && <WindowTitleBar />}
 
-        {/*
-          会话页常驻挂载：切换侧栏菜单时只隐藏、不卸载。
-          否则 ChatArea 的输入草稿、@ 引用与滚动位置等局部状态会随卸载丢失。
-          终端标签也挂在这里，因此切换侧栏页面不会重启 PTY。
-        */}
-        <div
-          className={
-            viewMode === "chat"
-              ? "relative flex min-w-0 flex-1 overflow-hidden"
-              : "hidden"
-          }
-        >
-          <SessionsView />
-          {showWorkspace && (
-            /*
-             * 窄窗口下工作区改为覆盖层：否则 1024 宽时侧栏 + 会话列表 +
-             * 工作区会把对话正文压到 300px 左右，输入区几乎不可用。
-             */
-            <div className="ui-workspace-dock flex shrink-0 max-[1400px]:absolute max-[1400px]:inset-y-0 max-[1400px]:right-0 max-[1400px]:z-40 max-[1400px]:shadow-[var(--c-shadow)]">
-              <WorkspacePanel project={workspacePanelProject} />
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          <Sidebar brandInTitleBar={IS_WINDOWS} />
+          <Suspense fallback={<ViewFallback />}>
+            {viewMode === "todos" ? (
+              <TodosView />
+            ) : viewMode === "automation" ? (
+              <AutomationView />
+            ) : viewMode === "employees" ? (
+              <EmployeesView />
+            ) : viewMode === "skills" ? (
+              <SkillsView />
+            ) : viewMode === "mcp" ? (
+              <McpView />
+            ) : viewMode === "prompts" ? (
+              <PromptsView />
+            ) : viewMode === "knowledge" ? (
+              <KnowledgeView />
+            ) : viewMode === "triggers" ? (
+              <TriggersView />
+            ) : viewMode === "agents" ? (
+              <AgentsView />
+            ) : null}
+          </Suspense>
+
+          {/*
+            会话页常驻挂载：切换侧栏菜单时只隐藏、不卸载。
+            否则 ChatArea 的输入草稿、@ 引用与滚动位置等局部状态会随卸载丢失。
+            终端标签也挂在这里，因此切换侧栏页面不会重启 PTY。
+          */}
+          <div
+            className={
+              viewMode === "chat"
+                ? "relative flex min-w-0 flex-1 overflow-hidden"
+                : "hidden"
+            }
+          >
+            <SessionsView />
+            {showWorkspace && (
+              /*
+               * 窄窗口下工作区改为覆盖层：否则 1024 宽时侧栏 + 会话列表 +
+               * 工作区会把对话正文压到 300px 左右，输入区几乎不可用。
+               */
+              <div className="ui-workspace-dock flex shrink-0 max-[1400px]:absolute max-[1400px]:inset-y-0 max-[1400px]:right-0 max-[1400px]:z-40 max-[1400px]:shadow-[var(--c-shadow)]">
+                <WorkspacePanel project={workspacePanelProject} />
+              </div>
+            )}
+          </div>
+          {/*
+            工作流页常驻挂载：编辑器的画布草稿、未保存状态、调试面板都是
+            组件内部状态。切到别的侧栏再回来不应该把它们清空。
+          */}
+          {workflowMounted && (
+            <div className={viewMode === "workflow" ? "contents" : "hidden"}>
+              <Suspense fallback={null}>
+                <WorkflowsView />
+              </Suspense>
             </div>
           )}
+
+          {/*
+            工作区页常驻挂载：文件预览标签、Git 提交草稿、选中的工作区
+            都是组件内部状态。切到终端 / 会话再回来不应该被清空。
+          */}
+          {workspacesMounted && (
+            <div className={viewMode === "workspaces" ? "contents" : "hidden"}>
+              <Suspense fallback={null}>
+                <WorkspacesView />
+              </Suspense>
+            </div>
+          )}
+
+          {settingsMounted && (
+            <Suspense fallback={null}>
+              <SettingsModal open={showSettings} />
+            </Suspense>
+          )}
+          {/* 全局确认框：替代 window.confirm，避免原生对话框抢走键盘焦点 */}
+          <ConfirmDialog />
+          {/* 全局提醒：顶部居中，所有页面共用同一套 */}
+          <ToastViewport />
         </div>
-        {/*
-          工作流页常驻挂载：编辑器的画布草稿、未保存状态、调试面板都是
-          组件内部状态。切到别的侧栏再回来不应该把它们清空。
-        */}
-        {workflowMounted && (
-          <div className={viewMode === "workflow" ? "contents" : "hidden"}>
-            <Suspense fallback={null}>
-              <WorkflowsView />
-            </Suspense>
-          </div>
-        )}
-
-        {/*
-          工作区页常驻挂载：文件预览标签、Git 提交草稿、选中的工作区
-          都是组件内部状态。切到终端 / 会话再回来不应该被清空。
-        */}
-        {workspacesMounted && (
-          <div className={viewMode === "workspaces" ? "contents" : "hidden"}>
-            <Suspense fallback={null}>
-              <WorkspacesView />
-            </Suspense>
-          </div>
-        )}
-
-        {settingsMounted && (
-          <Suspense fallback={null}>
-            <SettingsModal open={showSettings} />
-          </Suspense>
-        )}
-        {/* 全局确认框：替代 window.confirm，避免原生对话框抢走键盘焦点 */}
-        <ConfirmDialog />
-        {/* 全局提醒：顶部居中，所有页面共用同一套 */}
-        <ToastViewport />
       </div>
     </ErrorBoundary>
   );

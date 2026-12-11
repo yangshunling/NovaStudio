@@ -75,7 +75,7 @@ export function SkillsTab({
       renderAssetNote={(asset) => {
         const problems = asset.valid ? [] : asset.problems;
         return problems.length > 0 ? (
-          <p className="mt-1.5 ui-type-note leading-relaxed text-error">
+          <p className="mt-1.5 ui-type-note text-error">
             {problems.join("；")}
           </p>
         ) : null;
@@ -115,18 +115,18 @@ export function SkillsTab({
         return (
           <>
             {missing && (
-              <p className="mt-1.5 ui-type-note leading-relaxed text-error">
+              <p className="mt-1.5 ui-type-note text-error">
                 技能资产已不存在（可能从未入库或已被删除）。请移除后从技能库重新选择。
               </p>
             )}
             {legacy && (
-              <p className="mt-1.5 ui-type-note leading-relaxed text-text-muted">
+              <p className="mt-1.5 ui-type-note text-text-muted">
                 旧版路径技能：运行时仍按原路径注入，建议移除后从技能库重新绑定，
                 以便统一管理与校验。
               </p>
             )}
             {problems.length > 0 && (
-              <p className="mt-1.5 ui-type-note leading-relaxed text-error">
+              <p className="mt-1.5 ui-type-note text-error">
                 {problems.join("；")}
               </p>
             )}

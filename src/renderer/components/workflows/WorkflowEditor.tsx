@@ -988,7 +988,7 @@ export function WorkflowEditor({
               </div>
               <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
                 {employees.length === 0 ? (
-                  <p className="px-1.5 py-2 ui-type-note leading-relaxed text-text-muted">
+                  <p className="px-1.5 py-2 ui-type-note text-text-muted">
                     还没有数字员工。先到左侧「数字员工」创建，再回来点击加入工作流。
                   </p>
                 ) : (
@@ -1233,7 +1233,7 @@ function NodeInspector({
               </p>
             )}
             {!node.config.employeeId && (
-              <p className="mt-2 ui-type-note leading-relaxed text-text-muted">
+              <p className="mt-2 ui-type-note text-text-muted">
                 不绑定数字员工，由通用助手按 Agent 全局配置执行。
               </p>
             )}
@@ -1248,9 +1248,9 @@ function NodeInspector({
               }
               rows={6}
               placeholder="输入该节点要执行的任务…"
-              className={`${INPUT_CLASS} resize-none cursor-text leading-relaxed`}
+              className={`${INPUT_CLASS} resize-none cursor-text`}
             />
-            <p className="mt-2 ui-type-note leading-relaxed text-text-muted">
+            <p className="mt-2 ui-type-note text-text-muted">
               节点执行时会把任务详情交给所选执行人（通用助手或数字员工）。例如：基于上一步结论，梳理需要修改的文件。
             </p>
           </div>
@@ -1265,7 +1265,7 @@ function NodeInspector({
                 onPatch(node.id, {}, { failureStrategy: value })
               }
             />
-            <p className="mt-2 ui-type-note leading-relaxed text-text-muted">
+            <p className="mt-2 ui-type-note text-text-muted">
               {
                 FAILURE_OPTIONS.find(
                   (item) => item.value === node.config.failureStrategy,
@@ -1311,7 +1311,7 @@ function NodeInspector({
               options={REVIEW_OPTIONS}
               onChange={(value) => onPatch(node.id, {}, { reviewMode: value })}
             />
-            <p className="mt-2 ui-type-note leading-relaxed text-text-muted">
+            <p className="mt-2 ui-type-note text-text-muted">
               {
                 REVIEW_OPTIONS.find(
                   (item) => item.value === node.config.reviewMode,
@@ -1350,7 +1350,7 @@ function NodeInspector({
           </div>
         </>
       ) : (
-        <p className="mt-4 rounded-lg bg-surface-hover/60 px-3 py-2.5 ui-type-note leading-relaxed text-text-muted">
+        <p className="mt-4 rounded-lg bg-surface-hover/60 px-3 py-2.5 ui-type-note text-text-muted">
           该节点只标示流程起止，不参与执行。
         </p>
       )}
@@ -1460,7 +1460,7 @@ function ValidationBanner({
       </button>
 
       {expanded && (
-        <ul className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-9 ui-type-note leading-relaxed">
+        <ul className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-9 ui-type-note">
           {issues.map((issue, index) => (
             <li key={`issue-${index}`} className="text-error">
               {issue}

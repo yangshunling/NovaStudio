@@ -129,7 +129,7 @@ export function ListItem({
 
         <span className="min-w-0 flex-1">
           <span
-            className={`block truncate ui-type-item leading-5 ${
+            className={`block truncate ui-type-item ${
               active ? "font-medium" : ""
             }`}
           >

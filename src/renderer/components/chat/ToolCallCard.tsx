@@ -187,7 +187,7 @@ export const ToolCallCard = memo(function ToolCallCard({
               <div className="mb-1 ui-type-sub font-medium text-text-muted">
                 输入
               </div>
-              <pre className="max-h-40 overflow-auto rounded-lg border border-border bg-surface-2/50 px-3 py-2 ui-type-code-sm leading-relaxed text-text-secondary">
+              <pre className="max-h-40 overflow-auto rounded-lg border border-border bg-surface-2/50 px-3 py-2 ui-type-code-sm text-text-secondary">
                 {truncateText(argsText ?? formatJson(args), 500)}
               </pre>
             </div>
@@ -200,7 +200,7 @@ export const ToolCallCard = memo(function ToolCallCard({
                 {failed ? "错误" : "输出"}
               </div>
               <pre
-                className={`max-h-48 overflow-auto rounded-lg border px-3 py-2 ui-type-code-sm leading-relaxed ${
+                className={`max-h-48 overflow-auto rounded-lg border px-3 py-2 ui-type-code-sm ${
                   failed
                     ? "border-error/30 bg-error-bg text-error"
                     : "border-border bg-surface-2/50 text-text-muted"

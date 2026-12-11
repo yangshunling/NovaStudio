@@ -1,19 +1,14 @@
 /**
  * 工作区控制台
  *
- * 右侧工作台：头部（工作区名 / 动作） + 两个 Tab：文件 / Git。
+ * 右侧工作台：头部（工作区名 / 路径） + 两个 Tab：文件 / Git。
+ * 打开终端、打开目录、删除工作区不放在头部，统一收进左侧列表的右键菜单。
  * 分支信息只出现在 Git Tab 内（顶栏选择器），头部不再重复展示。
  * 两个 Tab 常驻挂载，切换不丢文件预览标签和 Git 提交草稿。
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  FolderKanban,
-  FolderOpen,
-  SquareTerminal,
-  Trash2,
-} from "lucide-react";
+import { AlertTriangle, FolderKanban } from "lucide-react";
 import type { Project } from "@shared/types";
 import type {
   GitBranchInfo,
@@ -22,7 +17,6 @@ import type {
 } from "@shared/git";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
-import { IconButton } from "../ui/IconButton";
 import { PageHeader } from "../ui/Page";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
 import { useElementVisible } from "../../hooks/useElementVisible";
@@ -37,18 +31,12 @@ export interface WorkspaceConsoleProps {
   project: Project;
   tab: WorkspaceTab;
   onTabChange: (tab: WorkspaceTab) => void;
-  onOpenFolder: () => void;
-  onOpenTerminal: () => void;
-  onDelete: () => void;
 }
 
 export function WorkspaceConsole({
   project,
   tab,
   onTabChange,
-  onOpenFolder,
-  onOpenTerminal,
-  onDelete,
 }: WorkspaceConsoleProps) {
   const [git, setGit] = useState<GitStatusDetail | null>(null);
   const [gitLoading, setGitLoading] = useState(true);
@@ -166,28 +154,6 @@ export function WorkspaceConsole({
         title={project.name}
         subtitle={project.cwd}
         hue="blue"
-        actions={
-          <>
-            <IconButton
-              icon={<SquareTerminal className="h-4 w-4" />}
-              label="在此工作区打开终端"
-              tone="muted"
-              onClick={onOpenTerminal}
-            />
-            <IconButton
-              icon={<FolderOpen className="h-4 w-4" />}
-              label="在文件管理器中打开"
-              tone="muted"
-              onClick={onOpenFolder}
-            />
-            <IconButton
-              icon={<Trash2 className="h-4 w-4" />}
-              label="删除工作区"
-              tone="danger"
-              onClick={onDelete}
-            />
-          </>
-        }
       />
 
       {/* Tab 栏 */}
