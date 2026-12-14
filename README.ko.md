@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <sub><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <b>한국어</b> · <a href="README.ja.md">日本語</a></sub>
+  <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <b>한국어</b> · <a href="README.ja.md">日本語</a>
 </p>
 
 <h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>Windows 버전 다운로드</ins></a></h3>
@@ -17,7 +17,7 @@
 <p align="center"><sub>v0.9.0 얼리 액세스 · macOS / Linux 설치 패키지는 아직 제공하지 않습니다</sub></p>
 
 <p align="center">
-  <a href="resources/preview/封面.png"><img src="resources/preview/封面.png" alt="Nova Studio 브랜드 커버: 창 하나로 AI 디지털 팀 전체를 관리" width="960" /></a>
+  <a href="resources/preview/封面.png"><img src="resources/preview/封面.png" alt="Nova Studio 브랜드 커버: 창 하나로 AI 디지털 팀 전체를 관리" width="100%" /></a>
 </p>
 
 <p align="center">

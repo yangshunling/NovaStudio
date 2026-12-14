@@ -3,9 +3,10 @@
  *
  * 左侧：本次运行的全部节点，点击切换。
  * 右侧：选中节点的状态 + 完整对话过程（不再展示结果、输入、诊断与事件日志）。
+ * 最右：本次运行工作区的文件树，带 Git 变更标记，始终展示不可收起。
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle, ArrowLeft, Check, FileText, FolderOpen, PauseCircle, Pencil, RotateCw, Square, X } from "lucide-react";
 import { ipc } from "../../lib/ipc";
@@ -20,8 +21,11 @@ import { Button } from "../ui/Button";
 import { Elapsed } from "../ui/Elapsed";
 import { Dialog } from "../ui/Dialog";
 import { EmptyState, LoadingState } from "../ui/EmptyState";
+import { Modal } from "../ui/Modal";
 import { Page } from "../ui/Page";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
+import { WorkspacePanel } from "../workspaces/WorkspacePanel";
+import { useChatStore } from "../../stores/chat";
 import {
   ACTIVE_RUN_STATUSES,
   NODE_STATUS,
@@ -29,6 +33,7 @@ import {
 } from "../../lib/workflow/status";
 import type {
   AgentEvent,
+  FileEntry,
   WorkflowNodeLiveTranscript,
   WorkflowNodeRun,
   WorkflowNodeRunDetail,
@@ -37,6 +42,16 @@ import type {
 } from "@shared/types";
 import { errorMessage } from "@shared/error";
 import { Spinner } from "../ui/Spinner";
+
+/*
+ * 文件预览会引入 Shiki / Office / PDF 等重资源，只有真正点开文件时才需要。
+ * 懒加载后不进入工作流页的首屏依赖图。
+ */
+const FilePreview = lazy(() =>
+  import("../files/FilePreview").then((module) => ({
+    default: module.FilePreview,
+  })),
+);
 
 // ============================================================================
 // 实时对话缓冲
@@ -176,6 +191,9 @@ export function WorkflowRunView({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [approvalNotes, setApprovalNotes] = useState<Record<string, string>>({});
+  /** 文件树里点开的文件，用内置弹窗预览（运行详情没有文件标签栏） */
+  const [previewFile, setPreviewFile] = useState<FileEntry | null>(null);
+  const projects = useChatStore((s) => s.projects);
 
   const [selectedNodeRunId, setSelectedNodeRunId] = useState<string | null>(null);
   const [nodeDetail, setNodeDetail] = useState<WorkflowNodeRunDetail | null>(null);
@@ -234,6 +252,13 @@ export function WorkflowRunView({
   }, [detail?.run.status, detail?.run.error]);
 
   const nodes = detail?.nodes ?? [];
+
+  /** 本次运行绑定的工作区：文件树只读这个目录，不跟随会话当前工作区 */
+  const workspaceProject = useMemo(
+    () =>
+      projects.find((project) => project.id === detail?.run.workspaceId) ?? null,
+    [projects, detail?.run.workspaceId],
+  );
 
   // 默认选中第一个节点；节点消失时回退
   useEffect(() => {
@@ -561,19 +586,6 @@ export function WorkflowRunView({
             </span>
           )}
 
-          <Button
-            variant="ghost"
-            size="sm"
-            className="shrink-0"
-            icon={<FolderOpen className="h-4 w-4" />}
-            onClick={async () => {
-              const ok = await ipc.openWorkflowArtifacts(runId);
-              if (!ok) toast.error("无法打开产物目录");
-            }}
-          >
-            产物
-          </Button>
-
           {active && (
             <Button
               variant="dangerSoft"
@@ -615,7 +627,7 @@ export function WorkflowRunView({
           </div>
         )}
 
-        <div className="flex min-h-0 flex-1">
+        <div className="relative flex min-h-0 flex-1">
           {/* 左：节点列表 */}
           <aside className="flex w-[300px] shrink-0 flex-col border-r border-border bg-[var(--c-panel-bg)]">
             <div className="flex items-center justify-between px-4 pb-2 pt-4">
@@ -754,7 +766,54 @@ export function WorkflowRunView({
               )}
             </div>
           </div>
+
+          {/*
+            右：本次运行工作区的文件树。
+            执行期间节点会不断改文件，文件树带 Git 状态标记（M / U / D…），
+            节点结束与文件变化都会触发刷新。这里不给收起入口：执行过程中
+            文件变化是必须可见的信息。窄窗口下改为覆盖层，
+            避免三栏把节点详情压得过窄。
+          */}
+          <div className="flex shrink-0 max-[1400px]:absolute max-[1400px]:inset-y-0 max-[1400px]:right-0 max-[1400px]:z-40 max-[1400px]:shadow-[var(--c-shadow)]">
+            <WorkspacePanel
+              project={workspaceProject}
+              activePath={previewFile?.relativePath ?? null}
+              allowReference={false}
+              closable={false}
+              liveRefresh={active}
+              onOpenFile={(entry) => setPreviewFile(entry)}
+            />
+          </div>
         </div>
+
+        <Modal
+          open={previewFile !== null}
+          onClose={() => setPreviewFile(null)}
+          widthClass="w-[min(1100px,94vw)]"
+          className="h-[80vh]"
+          ariaLabel={previewFile ? `预览 ${previewFile.name}` : "文件预览"}
+        >
+          {previewFile && workspaceProject && (
+            <Suspense
+              fallback={
+                <div className="flex h-full items-center justify-center">
+                  <Spinner className="h-5 w-5" />
+                </div>
+              }
+            >
+              <FilePreview
+                tab={{
+                  kind: "file",
+                  id: `${workspaceProject.id}:${previewFile.relativePath}`,
+                  projectId: workspaceProject.id,
+                  relativePath: previewFile.relativePath,
+                  name: previewFile.name,
+                }}
+                onClose={() => setPreviewFile(null)}
+              />
+            </Suspense>
+          )}
+        </Modal>
     </Page>
   );
 }

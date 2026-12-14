@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <sub><a href="README.md">English</a> · <b>简体中文</b> · <a href="README.ko.md">한국어</a> · <a href="README.ja.md">日本語</a></sub>
+  <a href="README.md">English</a> · <b>简体中文</b> · <a href="README.ko.md">한국어</a> · <a href="README.ja.md">日本語</a>
 </p>
 
 <h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>下载 Windows 版</ins></a></h3>
@@ -17,7 +17,7 @@
 <p align="center"><sub>v0.9.0 抢先体验 · 暂不提供 macOS / Linux 安装包</sub></p>
 
 <p align="center">
-  <a href="resources/preview/封面.png"><img src="resources/preview/封面.png" alt="Nova Studio 品牌封面：一个窗口，管理你的整个 AI 数字团队" width="960" /></a>
+  <a href="resources/preview/封面.png"><img src="resources/preview/封面.png" alt="Nova Studio 品牌封面：一个窗口，管理你的整个 AI 数字团队" width="100%" /></a>
 </p>
 
 <p align="center">
