@@ -20,6 +20,8 @@ interface WorkflowPromptRun {
   predecessors: Map<string, string[]>;
   /** 完整计划顺序：用于把 nodeId 映射回节点名 */
   order: WorkflowNode[];
+  /** 本次运行的输入；同一套工作流靠它处理不同实例 */
+  input?: string | null;
 }
 
 /**
@@ -61,6 +63,12 @@ export function buildPrompt(
     node.config.taskDetail.trim() ||
       `请完成节点「${node.name}」分配给你的任务。`,
   );
+
+  // 运行输入放在上游产物之前：它是本次实例的原始诉求，所有节点都要看到
+  const input = active.input?.trim();
+  if (input) {
+    parts.push(`## 本次运行输入\n\n${input}`);
+  }
 
   const upstreamIds = active.predecessors.get(node.id) ?? [];
   if (upstreamIds.length > 0) {

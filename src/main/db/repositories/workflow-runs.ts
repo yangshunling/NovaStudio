@@ -92,6 +92,8 @@ function rowToWorkflowRun(row: any): WorkflowRun {
     status: row.status as WorkflowRunStatus,
     source: (row.source ?? "manual") as WorkflowRun["source"],
     triggerId: row.trigger_id ?? null,
+    label: row.label ?? null,
+    input: row.input ?? null,
     error: row.error ?? null,
     createdAt: row.created_at,
     startedAt: row.started_at ?? null,
@@ -138,14 +140,16 @@ export function createWorkflowRun(input: {
   status: WorkflowRunStatus;
   source?: WorkflowRun["source"];
   triggerId?: string | null;
+  label?: string | null;
+  input?: string | null;
   createdAt: number;
 }): WorkflowRun {
   prepare(
     `INSERT INTO workflow_runs (
       id, workflow_id, workspace_id, workflow_name, workspace_path,
-      graph_json, artifact_dir, status, source, trigger_id, error,
+      graph_json, artifact_dir, status, source, trigger_id, label, input, error,
       created_at, started_at, finished_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL)`,
   ).run(
     input.id,
     input.workflowId,
@@ -157,6 +161,8 @@ export function createWorkflowRun(input: {
     input.status,
     input.source ?? "manual",
     input.triggerId ?? null,
+    input.label ?? null,
+    input.input ?? null,
     input.createdAt,
   );
   return getWorkflowRun(input.id)!;
@@ -176,7 +182,7 @@ export function getWorkflowRun(id: string): WorkflowRun | null {
  * 详情页走 getWorkflowRun 再解析完整图。
  */
 const RUN_SUMMARY_COLUMNS =
-  "id, workflow_id, workspace_id, workflow_name, workspace_path, artifact_dir, status, source, trigger_id, error, created_at, started_at, finished_at";
+  "id, workflow_id, workspace_id, workflow_name, workspace_path, artifact_dir, status, source, trigger_id, label, input, error, created_at, started_at, finished_at";
 
 function rowToWorkflowRunSummary(row: any): WorkflowRun {
   return {
@@ -190,6 +196,8 @@ function rowToWorkflowRunSummary(row: any): WorkflowRun {
     status: row.status as WorkflowRunStatus,
     source: (row.source ?? "manual") as WorkflowRun["source"],
     triggerId: row.trigger_id ?? null,
+    label: row.label ?? null,
+    input: row.input ?? null,
     error: row.error ?? null,
     createdAt: row.created_at,
     startedAt: row.started_at ?? null,

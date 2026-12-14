@@ -256,6 +256,8 @@ export function initDatabase(): void {
       status TEXT NOT NULL,
       source TEXT NOT NULL DEFAULT 'manual',
       trigger_id TEXT,
+      label TEXT,
+      input TEXT,
       error TEXT,
       created_at INTEGER NOT NULL,
       started_at INTEGER,
@@ -368,6 +370,9 @@ export function initDatabase(): void {
   ensureColumn(conn, "messages", "employee_id", "TEXT");
   // 自动化任务可指定执行任务的数字员工（旧库补列，历史任务保持通用助手）
   ensureColumn(conn, "automation_tasks", "employee_id", "TEXT");
+  // 运行实例标识与输入：同一套工作流可多次运行，列表靠 label 区分实例
+  ensureColumn(conn, "workflow_runs", "label", "TEXT");
+  ensureColumn(conn, "workflow_runs", "input", "TEXT");
   // 短词检索只扫前 8KB 摘要，避免对整篇正文做 LIKE
   ensureColumn(conn, "knowledge_documents", "content_excerpt", "TEXT NOT NULL DEFAULT ''");
   conn

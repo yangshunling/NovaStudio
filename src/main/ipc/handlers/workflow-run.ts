@@ -66,7 +66,9 @@ export function registerWorkflowRunHandlers(
   service: AgentService,
   runner: WorkflowRunner,
 ): void {
-  handle("workflow:run:start", ({ workflowId }) => runner.start(workflowId));
+  handle("workflow:run:start", ({ workflowId, label, input }) =>
+    runner.start(workflowId, { label, input }),
+  );
 
   handle("workflow:run:get", ({ runId }) => {
     const run = db.getWorkflowRun(runId);

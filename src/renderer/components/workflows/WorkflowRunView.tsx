@@ -552,7 +552,8 @@ export function WorkflowRunView({
               {run.workflowName}
             </p>
             <p className="truncate ui-type-code-sm text-text-muted">
-              运行 #{run.id.slice(0, 8)} ·{" "}
+              运行 #{run.id.slice(0, 8)}
+              {run.label ? ` · ${run.label}` : ""} ·{" "}
               {run.source === "trigger"
                 ? `触发器${run.triggerId ? ` ${run.triggerId.slice(0, 8)}` : ""}`
                 : "手动"}{" "}
@@ -616,6 +617,18 @@ export function WorkflowRunView({
               </Button>
             )}
         </header>
+
+        {run.input && (
+          <div className="flex items-start gap-2 border-b border-border bg-surface-hover/40 px-4 py-2 ui-type-note text-text-secondary">
+            <span className="shrink-0 font-medium">运行输入</span>
+            <span
+              className="line-clamp-3 min-w-0 flex-1 whitespace-pre-wrap break-words"
+              title={run.input}
+            >
+              {run.input}
+            </span>
+          </div>
+        )}
 
         {rejectedNode && (
           <div className="flex items-start gap-2 border-b border-border bg-agent-amber/10 px-4 py-2.5 ui-type-note text-text-secondary">

@@ -8,15 +8,20 @@
  *   不补跑关闭期间错过的时刻 —— 否则开机瞬间可能突然连跑好几次。
  * - 先推进下次触发时间、再启动工作流：即使启动过程抛错，也不会在同一分钟
  *   被重复触发。
- * - 运行器限制「同一工作区同时只能有一条工作流在跑」。被占用的工作流进入
+ * - 运行器按「每个工作流的实例数 / 全局实例数」限制并发；没有名额时进入
  *   待启动队列，等下一个轮询周期重试；超过 30 分钟仍未空出则放弃本次触发。
- * - 单个工作流自身已在运行时，直接跳过本次触发，不排队补跑。
+ * - 单个工作流自身已在运行时，直接跳过本次触发，不排队补跑（定时任务不
+ *   需要同一时刻再叠一个相同实例）。
  */
 
 import * as db from "../db/sqlite";
 import { nextTriggerFireAt } from "../../shared/trigger-schedule";
 import type { WorkflowTrigger } from "../../shared/types";
-import { WorkspaceBusyError, type WorkflowRunner } from "./runner";
+import {
+  RunCapacityError,
+  WorkflowBusyError,
+  type WorkflowRunner,
+} from "./runner";
 import { errorMessage } from "../../shared/error";
 
 /** 扫描周期（毫秒） */
@@ -123,16 +128,17 @@ export function createTriggerScheduler(
       } catch (err) {
         const message = errorMessage(err);
         // 用错误类型判断，不依赖文案：文案调整不应改变排队语义
-        const workspaceBusy = err instanceof WorkspaceBusyError;
+        const noCapacity =
+          err instanceof WorkflowBusyError || err instanceof RunCapacityError;
 
-        if (workspaceBusy) {
+        if (noCapacity) {
           item.attempts += 1;
           if (item.attempts < MAX_BUSY_RETRIES) continue;
           console.error(
-            `[trigger] 工作流 ${workflowId} 等待工作区空闲超时，本次触发已放弃`,
+            `[trigger] 工作流 ${workflowId} 等待运行名额超时，本次触发已放弃`,
           );
           const updated = db.updateWorkflowTriggerRuntime(item.triggerId, {
-            lastError: `等待工作区空闲超时（${Math.round(
+            lastError: `等待运行名额超时（${Math.round(
               (MAX_BUSY_RETRIES * 15_000) / 60_000,
             )} 分钟）：${message}`,
           });

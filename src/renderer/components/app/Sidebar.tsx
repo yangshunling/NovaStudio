@@ -248,8 +248,22 @@ export function Sidebar({
           const hasNew = [...awaiting].some(
             (id) => !knownAwaiting.current!.has(id),
           );
+          const firstAwaiting = runs.find(
+            (run) =>
+              run.status === "awaiting_approval" &&
+              !knownAwaiting.current!.has(run.id),
+          );
           knownAwaiting.current = awaiting;
-          if (hasNew) toast.info("有工作流节点等待审核");
+          if (hasNew) {
+            // 多个实例可能同时待审核，提示里带上实例标识，避免分不清是谁
+            toast.info(
+              firstAwaiting
+                ? `「${firstAwaiting.workflowName}」${
+                    firstAwaiting.label ? ` · ${firstAwaiting.label}` : ""
+                  } 等待审核`
+                : "有工作流节点等待审核",
+            );
+          }
         }
       } catch {
         // 状态刷新失败不能静默：用户会以为没有运行中的工作流
@@ -302,8 +316,8 @@ export function Sidebar({
     activeRuns.length === 0
       ? undefined
       : awaitingCount > 0
-        ? `${awaitingCount} 个运行等待审核`
-        : `${activeRuns.length} 个工作流正在运行`;
+        ? `${awaitingCount} 个实例等待审核`
+        : `${activeRuns.length} 个实例正在运行`;
 
   return (
     <aside

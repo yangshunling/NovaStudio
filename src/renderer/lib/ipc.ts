@@ -329,8 +329,15 @@ export const ipc = {
   deleteWorkflow: (id: string) => call("workflows:delete", { id }),
 
   // === 工作流运行 ===
-  startWorkflowRun: (workflowId: string) =>
-    call("workflow:run:start", { workflowId }),
+  startWorkflowRun: (
+    workflowId: string,
+    options?: { label?: string; input?: string },
+  ) =>
+    call("workflow:run:start", {
+      workflowId,
+      label: options?.label,
+      input: options?.input,
+    }),
   getWorkflowRun: (runId: string) => call("workflow:run:get", { runId }),
   listWorkflowRuns: (workflowId: string) =>
     call("workflow:run:list", { workflowId }),

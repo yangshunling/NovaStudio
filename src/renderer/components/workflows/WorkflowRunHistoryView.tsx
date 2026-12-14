@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Circle,
   RefreshCw,
+  Square,
 } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { toast } from "../../stores/toast";
@@ -127,8 +128,39 @@ export function WorkflowRunHistoryView({
     if (busyRunId) return;
     setBusyRunId(run.id);
     try {
-      const next = await ipc.startWorkflowRun(run.workflowId);
+      // 重跑沿用上一次的输入；标识加后缀，避免列表里出现两条同名实例
+      const next = await ipc.startWorkflowRun(run.workflowId, {
+        label: run.label ? `${run.label}（重跑）` : undefined,
+        input: run.input ?? undefined,
+      });
       onOpenRun(next.id, next.workflowId);
+    } catch (err) {
+      toast.error(errorMessage(err), 5000);
+    } finally {
+      setBusyRunId(null);
+    }
+  };
+
+  /** 终止一条正在运行的实例；已产生的产物保留，之后可以继续运行 */
+  const stopRun = async (run: WorkflowRun) => {
+    if (busyRunId) return;
+    const confirmed = await confirmDialog({
+      title: `终止运行「${run.label || `#${run.id.slice(0, 8)}`}」？`,
+      message:
+        "正在执行的节点会被中断，已产生的产物会保留；之后可以从失败节点继续运行。",
+      confirmLabel: "终止",
+      tone: "danger",
+    });
+    if (!confirmed) return;
+
+    setBusyRunId(run.id);
+    try {
+      // false：运行已经结束（可能刚被别处处理），提示刷新而不是静默成功
+      const handled = await ipc.cancelWorkflowRun(run.id);
+      // cancel 只代表终止请求已受理；真正结束会由 run_finished 事件刷新这一行
+      if (handled) toast.info("正在终止运行…");
+      else toast.error("该运行已结束，无需终止", 4000);
+      await load();
     } catch (err) {
       toast.error(errorMessage(err), 5000);
     } finally {
@@ -290,6 +322,14 @@ export function WorkflowRunHistoryView({
                         <span className="min-w-0 truncate ui-type-body font-medium text-text">
                           {run.workflowName}
                         </span>
+                        {run.label && (
+                          <span
+                            className="min-w-0 max-w-60 truncate ui-type-note text-text-secondary"
+                            title={run.label}
+                          >
+                            {run.label}
+                          </span>
+                        )}
                         <span
                           className={`shrink-0 ui-type-sub ${
                             run.source === "trigger"
@@ -328,6 +368,14 @@ export function WorkflowRunHistoryView({
                           运行 ID：{run.id}
                         </span>
                       </div>
+                      {run.input && (
+                        <p
+                          className="mt-1 line-clamp-2 whitespace-pre-wrap break-words ui-type-sub text-text-secondary"
+                          title={run.input}
+                        >
+                          输入：{run.input}
+                        </p>
+                      )}
                       {run.error && (
                         <p
                           className="mt-1 truncate ui-type-sub text-error"
@@ -339,18 +387,35 @@ export function WorkflowRunHistoryView({
                     </div>
 
                     <span className="flex w-44 shrink-0 items-center justify-end gap-1 pt-0.5">
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        className="rounded-full"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          void rerun(run);
-                        }}
-                        disabled={active || busyRunId !== null}
-                      >
-                        重跑
-                      </Button>
+                      {active ? (
+                        <Button
+                          variant="dangerSoft"
+                          size="xs"
+                          className="rounded-full"
+                          icon={<Square className="h-3 w-3" />}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void stopRun(run);
+                          }}
+                          disabled={busyRunId !== null}
+                          title="终止本次运行，已产生的产物会保留"
+                        >
+                          终止
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          className="rounded-full"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void rerun(run);
+                          }}
+                          disabled={busyRunId !== null}
+                        >
+                          重跑
+                        </Button>
+                      )}
                       <button
                         type="button"
                         onClick={(event) => {
@@ -358,6 +423,9 @@ export function WorkflowRunHistoryView({
                           void removeRun(run);
                         }}
                         disabled={active || busyRunId !== null}
+                        title={
+                          active ? "运行中不能删除，请先终止" : "删除运行记录"
+                        }
                         className="flex h-7 items-center rounded-md px-2 ui-type-label text-error transition-colors hover:bg-error-bg disabled:opacity-40"
                       >
                         删除

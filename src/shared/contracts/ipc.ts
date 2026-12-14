@@ -638,7 +638,18 @@ interface IpcInvokeMap {
   "workflows:delete": { args: [{ id: string }]; result: boolean };
 
   /** 工作流运行：启动 / 详情 / 历史 / 取消 / 人工审核 / 打开产物目录 */
-  "workflow:run:start": { args: [{ workflowId: string }]; result: WorkflowRun };
+  "workflow:run:start": {
+    args: [
+      {
+        workflowId: string;
+        /** 实例标识；不传时主进程按来源与时间生成 */
+        label?: string;
+        /** 本次运行的输入，注入节点提示词 */
+        input?: string;
+      },
+    ];
+    result: WorkflowRun;
+  };
   "workflow:run:get": {
     args: [{ runId: string }];
     result: WorkflowRunDetail | null;

@@ -23,10 +23,8 @@ import {
   AlertTriangle,
   ArrowLeft,
   Bot,
-  Bug,
   CircleStop,
   Flag,
-  History,
   Info,
   LayoutGrid,
   Play,
@@ -54,7 +52,6 @@ import { Button } from "../ui/Button";
 import { Page } from "../ui/Page";
 import { Select } from "../ui/Select";
 import { WorkflowCanvas, WF_NODE_W } from "./WorkflowCanvas";
-import { WorkflowDebugPanel } from "./WorkflowDebugPanel";
 import { defaultNodeConfig } from "./defaults";
 import {
   GraphValidationError,
@@ -67,11 +64,8 @@ import type {
   WorkflowEdge,
   WorkflowFailureStrategy,
   WorkflowNode,
-  WorkflowNodeRunStatus,
   WorkflowNodeType,
   WorkflowReviewMode,
-  WorkflowRunDetail,
-  WorkflowRunStatus,
 } from "@shared/types";
 import { clamp } from "@shared/math";
 import { errorMessage } from "@shared/error";
@@ -172,12 +166,6 @@ interface WorkflowEditorProps {
   onBack: () => void;
   /** 保存后只更新列表、不退出编辑器 */
   onDraftSaved: (workflow: Workflow) => void;
-  /** 打开该工作流的运行记录列表 */
-  onOpenHistory: () => void;
-  /** 打开本次运行详情（调试面板里的入口） */
-  onOpenRunDetail?: (runId: string) => void;
-  /** 从卡片直接点「调试」时，带着已启动的 runId 进入编辑器 */
-  initialDebugRunId?: string | null;
 }
 
 export function WorkflowEditor({
@@ -186,15 +174,10 @@ export function WorkflowEditor({
   employees,
   onBack,
   onDraftSaved,
-  onOpenHistory,
-  onOpenRunDetail,
-  initialDebugRunId = null,
 }: WorkflowEditorProps) {
   const [name, setName] = useState(workflow.name);
   /** 工作区归属可在编辑器里修改（主要服务「未归属」的历史工作流） */
   const [workspaceId, setWorkspaceId] = useState(workflow.workspaceId);
-  const workspace =
-    workspaces.find((item) => item.id === workspaceId) ?? null;
   const [nodes, setNodes] = useState<WorkflowNode[]>(workflow.graph.nodes);
   const [edges, setEdges] = useState<WorkflowEdge[]>(workflow.graph.edges);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -212,21 +195,6 @@ export function WorkflowEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fitRequest, setFitRequest] = useState(0);
-
-  /** 调试：直接在当前画布上展示状态，不跳转运行详情页 */
-  const [debugRunId, setDebugRunId] = useState<string | null>(
-    initialDebugRunId,
-  );
-  const [debugDetail, setDebugDetail] = useState<WorkflowRunDetail | null>(null);
-  const [debugBusy, setDebugBusy] = useState(false);
-  /** 启动请求在途：防止双击触发两次 start（主进程会以“工作区忙”拒绝第二次） */
-  const startingDebugRef = useRef(false);
-  const previousDebugStatus = useRef<WorkflowRunStatus | null>(null);
-
-  // 卡片上点「调试」时，run 已经在父级启动；这里接上它的实时状态
-  useEffect(() => {
-    if (initialDebugRunId) setDebugRunId(initialDebugRunId);
-  }, [initialDebugRunId]);
 
   // 名称输入框按实际文字宽度伸缩，让「未保存」徽标紧贴名称
   const nameMeasureRef = useRef<HTMLSpanElement>(null);
@@ -248,7 +216,7 @@ export function WorkflowEditor({
   );
 
   /*
-   * 与主进程共用同一套图校验：保存前就能看到问题，而不是等到点调试
+   * 与主进程共用同一套图校验：保存前就能看到问题，而不是等启动运行时
    * 才收到一条会被很快关掉的 toast。
    */
   const validation = useMemo(() => {
@@ -268,8 +236,6 @@ export function WorkflowEditor({
       };
     }
   }, [nodes, edges, employees]);
-
-  const canDebug = validation.issues.length === 0;
 
   /** 校验信息里带节点名的，直接标到画布节点上 */
   const nodeIssues = useMemo(() => {
@@ -553,195 +519,10 @@ export function WorkflowEditor({
     save: async () => Boolean(await persist()),
     /*
      * 工作流页常驻挂载（见 App.tsx），切走侧栏只隐藏、不卸载，
-     * 草稿与调试状态都还在，切页不需要确认；关窗仍会走协议提示。
+     * 草稿还在，切页不需要确认；关窗仍会走协议提示。
      */
     blocksNavigation: false,
   });
-
-  /** 重新进入编辑器时，如果该工作流还有活跃调试，直接把状态接回来 */
-  useEffect(() => {
-    let alive = true;
-    void (async () => {
-      try {
-        const runs = await ipc.listWorkflowRuns(workflow.id);
-        const active = runs.find(
-          (run) =>
-            run.status === "running" ||
-            run.status === "awaiting_approval",
-        );
-        if (alive && active) setDebugRunId(active.id);
-      } catch (err) {
-        // 读取失败不影响继续编辑，但要让用户知道没有自动接回调试
-        console.warn("[workflow] 活跃运行恢复失败：", err);
-        if (alive) toast.error("未能恢复调试状态，可稍后重新运行", 5000);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [workflow.id]);
-
-  // 调试事件 → 拉取最新运行详情（事件可能密集，做一次 80ms 合并）
-  useEffect(() => {
-    if (!debugRunId) return;
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let errorReported = false;
-
-    const load = async () => {
-      try {
-        const next = await ipc.getWorkflowRun(debugRunId);
-        if (!alive) return;
-        setDebugDetail(next);
-        errorReported = false;
-        // 运行被删除后不能一直停在“调试中”
-        if (!next) setDebugRunId(null);
-      } catch (err) {
-        // 单次读取失败不打断调试，但持续失败要让用户知道状态已过期
-        console.warn("[workflow] 调试状态刷新失败：", err);
-        if (alive && !errorReported) {
-          errorReported = true;
-          toast.error("调试状态刷新失败，正在显示上次结果", 5000);
-        }
-      }
-    };
-
-    void load();
-    const off = ipc.on.workflowRunEvent((event) => {
-      if (event.runId !== debugRunId) return;
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => void load(), 80);
-    });
-
-    return () => {
-      alive = false;
-      if (timer) clearTimeout(timer);
-      off();
-    };
-  }, [debugRunId]);
-
-  // 调试结束提示
-  useEffect(() => {
-    const status = debugDetail?.run.status;
-    if (!status) return;
-    const previous = previousDebugStatus.current;
-    previousDebugStatus.current = status;
-    if (!previous || previous === status) return;
-
-    if (status === "succeeded") toast.success("调试完成");
-    else if (status === "failed")
-      toast.error(debugDetail?.run.error || "调试失败", 5000);
-    else if (status === "canceled") toast.info("调试已取消");
-    else if (status === "interrupted")
-      toast.error(debugDetail?.run.error || "调试被中断", 5000);
-  }, [debugDetail?.run.status, debugDetail?.run.error]);
-
-  const nodeStates = useMemo(() => {
-    const map: Record<string, WorkflowNodeRunStatus> = {};
-    debugDetail?.nodes.forEach((node) => {
-      map[node.nodeId] = node.status;
-    });
-    return map;
-  }, [debugDetail]);
-
-  const debugActive =
-    debugRunId !== null &&
-    (debugDetail
-      ? debugDetail.run.status === "running" ||
-        debugDetail.run.status === "awaiting_approval"
-      : true);
-
-  /** 调试：留在当前画布，实时显示节点状态 */
-  const startDebug = async () => {
-    if (!workspace) {
-      toast.error("工作流未指定工作区，无法调试");
-      return;
-    }
-    if (saving || debugActive || startingDebugRef.current) return;
-    startingDebugRef.current = true;
-
-    try {
-      // 调试读取数据库里的最新版本：有改动先保存，但不退出编辑器
-      if (dirty) {
-        const updated = await persist();
-        if (!updated) return;
-        onDraftSaved(updated);
-      }
-
-      const run = await ipc.startWorkflowRun(workflow.id);
-      previousDebugStatus.current = null;
-      setDebugDetail(null);
-      setDebugRunId(run.id);
-    } catch (err) {
-      const message = errorMessage(err);
-      setError(message);
-      toast.error(message, 6000);
-    } finally {
-      startingDebugRef.current = false;
-    }
-  };
-
-  const decideDebug = async (
-    nodeRunId: string,
-    action: "approve" | "reject" | "revise",
-    note: string,
-  ) => {
-    if (!debugRunId || debugBusy) return;
-
-    setDebugBusy(true);
-    try {
-      const handled = await ipc.approveWorkflowNode(
-        debugRunId,
-        nodeRunId,
-        action,
-        note.trim() || undefined,
-      );
-      // 返回 false 说明这条审批已失效（运行结束或被别处处理），必须告诉用户
-      if (!handled) {
-        toast.error("该审核已失效：运行可能已结束或在别处处理过", 5000);
-      }
-    } catch (err) {
-      toast.error(errorMessage(err));
-    } finally {
-      setDebugBusy(false);
-    }
-  };
-
-  const cancelDebug = async () => {
-    if (!debugRunId || debugBusy) return;
-    setDebugBusy(true);
-    try {
-      await ipc.cancelWorkflowRun(debugRunId);
-    } catch (err) {
-      toast.error(errorMessage(err));
-    } finally {
-      setDebugBusy(false);
-    }
-  };
-
-  const openDebugArtifacts = async () => {
-    if (!debugRunId) return;
-    const ok = await ipc.openWorkflowArtifacts(debugRunId);
-    if (!ok) toast.error("无法打开产物目录");
-  };
-
-  /** 打开本次运行的完整详情；有未保存改动先落库，避免切页丢失 */
-  const openRunDetail = async () => {
-    if (!debugRunId) return;
-    if (dirty) {
-      const updated = await persist();
-      if (!updated) return;
-      onDraftSaved(updated);
-    }
-    onOpenRunDetail?.(debugRunId);
-  };
-
-  const closeDebug = () => {
-    setDebugRunId(null);
-    setDebugDetail(null);
-    setDebugBusy(false);
-    previousDebugStatus.current = null;
-  };
 
   const back = async () => {
     if (dirty) {
@@ -755,16 +536,6 @@ export function WorkflowEditor({
       if (!confirmed) return;
     }
     onBack();
-  };
-
-  /** 打开运行记录前先落库，避免切换页面丢失画布修改 */
-  const openHistory = async () => {
-    if (dirty) {
-      const updated = await persist();
-      if (!updated) return;
-      onDraftSaved(updated);
-    }
-    onOpenHistory();
   };
 
   // Ctrl/Cmd + S 保存；Ctrl/Cmd + Z 撤销；Ctrl/Cmd + Shift + Z / Y 重做
@@ -850,7 +621,7 @@ export function WorkflowEditor({
                 setWorkspaceId(next);
                 setDirty(true);
               }}
-              title="工作区决定运行目录与产物位置；切换后对下一次运行生效"
+              title="工作区决定产物目录；切换后保存即生效"
               className="ui-ring h-8 shrink-0 rounded-lg bg-input-bg px-2.5 ui-type-note text-text transition-colors focus:border-input-border-focus"
               options={[
                 { value: "", label: "未归属 · 选择工作区…" },
@@ -873,17 +644,6 @@ export function WorkflowEditor({
               {error}
             </span>
           )}
-
-          <Button
-            variant="ghost"
-            size="sm"
-            className="shrink-0 rounded-full"
-            icon={<History className="h-4 w-4" />}
-            onClick={() => void openHistory()}
-            title="查看这个工作流的历史运行"
-          >
-            运行记录
-          </Button>
 
           <Button
             variant="ghost"
@@ -928,24 +688,6 @@ export function WorkflowEditor({
             保存
           </Button>
 
-          <Button
-            variant="primary"
-            size="sm"
-            className="shrink-0 rounded-full"
-            loading={debugActive}
-            icon={<Bug className="h-4 w-4" />}
-            onClick={() => void startDebug()}
-            disabled={saving || !workspace || !canDebug}
-            title={
-              !canDebug
-                ? `先修复 ${validation.issues.length} 个问题再调试`
-                : workspace
-                  ? `在当前工作流中调试（产物写入 ${workspace.cwd} 下的 .novastudio）`
-                  : "工作流未指定工作区，无法调试"
-            }
-          >
-            {debugActive ? "调试中" : "调试"}
-          </Button>
         </header>
 
         <div className="relative flex min-h-0 flex-1">
@@ -1017,26 +759,12 @@ export function WorkflowEditor({
             </div>
           </aside>
 
-          {/* 右侧：调试状态栏 + 画布 + 节点配置浮层 */}
+          {/* 右侧：画布 + 节点配置浮层 */}
           <div className="relative flex min-w-0 flex-1 flex-col">
             <ValidationBanner
               issues={validation.issues}
               warnings={validation.warnings}
             />
-
-            {debugDetail && (
-              <WorkflowDebugPanel
-                detail={debugDetail}
-                busy={debugBusy}
-                onApprove={(nodeRunId, action, note) =>
-                  void decideDebug(nodeRunId, action, note)
-                }
-                onCancel={() => void cancelDebug()}
-                onOpenArtifacts={() => void openDebugArtifacts()}
-                onOpenRun={() => void openRunDetail()}
-                onClose={closeDebug}
-              />
-            )}
 
             <div className="relative min-h-0 flex-1">
               <WorkflowCanvas
@@ -1059,7 +787,6 @@ export function WorkflowEditor({
                   }
                 }}
                 fitRequest={fitRequest}
-                nodeStates={nodeStates}
                 nodeIssues={nodeIssues}
               />
 
@@ -1448,7 +1175,7 @@ function ValidationBanner({
           }`}
         >
           {hasErrors
-            ? `有 ${issues.length} 个问题会阻止调试`
+            ? `有 ${issues.length} 个问题需要修复`
             : `有 ${warnings.length} 条配置提示`}
           {hasErrors && warnings.length > 0
             ? `，另有 ${warnings.length} 条提示`

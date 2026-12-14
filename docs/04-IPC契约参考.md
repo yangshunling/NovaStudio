@@ -296,7 +296,7 @@ type SendAgentResult =
 
 | 通道 | 参数 | 返回 |
 |---|---|---|
-| `workflow:run:start` | `{ workflowId }` | `WorkflowRun` |
+| `workflow:run:start` | `{ workflowId, label?, input? }` | `WorkflowRun` |
 | `workflow:run:get` | `{ runId }` | `WorkflowRunDetail \| null` |
 | `workflow:run:list` | `{ workflowId }` | `WorkflowRun[]` |
 | `workflow:run:listByWorkspace` | `{ workspaceId }` | `WorkflowRun[]` |
