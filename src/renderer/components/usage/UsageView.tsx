@@ -65,6 +65,7 @@ import {
   formatTokens,
   type UsageColorKind,
 } from "./usageFormat";
+import { buildUsageWorkbook } from "./usageWorkbook";
 
 const CARD =
   "min-w-0 rounded-xl border border-border bg-surface-2 p-card";
@@ -239,7 +240,7 @@ function HeatmapCard({
       <div>
         <h2 className="ui-type-title text-text">时段分布</h2>
         <p className="mt-0.5 ui-type-note text-text-muted">
-          星期 × 24 小时的 token 密度
+          星期 × 24 小时（00–23 时）的 token 密度
         </p>
       </div>
       <div className="mt-4 flex flex-col gap-1" role="img"
@@ -274,13 +275,13 @@ function HeatmapCard({
         ))}
         <div className="flex items-center gap-2">
           <span className="w-5 shrink-0" aria-hidden />
-          <div className="grid min-w-0 flex-1 grid-cols-24">
+          <div className="grid min-w-0 flex-1 grid-cols-24 gap-0.5">
             {Array.from({ length: 24 }, (_, hour) => (
               <span
                 key={hour}
                 className="text-center ui-type-micro tabular-nums text-text-muted"
               >
-                {hour % 6 === 0 ? hour : ""}
+                {String(hour).padStart(2, "0")}
               </span>
             ))}
           </div>
@@ -648,47 +649,8 @@ export function UsageView() {
     return options;
   }, [facets.models, model]);
 
-  const exportCsv = useCallback(() => {
+  const exportExcel = useCallback(() => {
     if (!summary) return;
-    const rows: Array<Array<string | number>> = [
-      [
-        "时间",
-        "缓存读取",
-        "输入",
-        "缓存写入",
-        "输出",
-        "合计",
-        "费用USD",
-        "轮次",
-        "会话",
-      ],
-    ];
-    for (const bucket of summary.buckets) {
-      rows.push([
-        bucket.title,
-        bucket.tokens.cacheRead,
-        bucket.tokens.input,
-        bucket.tokens.cacheWrite,
-        bucket.tokens.output,
-        bucket.tokens.total,
-        bucket.costUsd.toFixed(4),
-        Math.round(bucket.turns),
-        Math.round(bucket.sessions),
-      ]);
-    }
-    const csv =
-      "\uFEFF" +
-      rows
-        .map((row) =>
-          row
-            .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
-            .join(","),
-        )
-        .join("\r\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
     /* 文件名带上筛选上下文：不同筛选导出的文件不会互相覆盖语义 */
     const filterTags = [
       source !== FILTER_ALL ? usageSourceLabel(source) : null,
@@ -703,15 +665,31 @@ export function UsageView() {
       .filter(Boolean)
       .join("-")
       .replace(/[\\/:*?"<>|]/g, "-");
+    const buffer = buildUsageWorkbook({
+      buckets: summary.buckets,
+      meta: {
+        rangeLabel: shownRangeLabel,
+        filters: filterTags,
+        generatedAt: Date.now(),
+      },
+    });
+    const blob = new Blob([buffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
     anchor.download = `nova-usage-${shownRange}${
       filterTags ? `-${filterTags}` : ""
-    }-${new Date().toISOString().slice(0, 10)}.csv`;
+    }-${new Date().toISOString().slice(0, 10)}.xlsx`;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1200);
     toast.info(
-      `已导出${shownRangeLabel}${filterTags ? `（${filterTags}）` : ""}用量明细`,
+      `已导出${shownRangeLabel}${
+        filterTags ? `（${filterTags}）` : ""
+      }用量明细（Excel）`,
     );
   }, [
     summary,
@@ -804,10 +782,10 @@ export function UsageView() {
               variant="primary"
               size="sm"
               icon={<Download className="h-4 w-4" />}
-              onClick={exportCsv}
+              onClick={exportExcel}
               disabled={!summary || summary.totals.turns === 0}
             >
-              导出 CSV
+              导出 Excel
             </Button>
           </>
         }

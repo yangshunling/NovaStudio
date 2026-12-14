@@ -1,0 +1,200 @@
+<h1 align="center">
+  <a href="https://github.com/yangshunling/NovaStudio"><img src="resources/logo.png" alt="Nova Studio" width="40" valign="middle" /></a> Nova Studio
+</h1>
+
+<p align="center">
+  <a href="https://github.com/yangshunling/NovaStudio/releases"><img src="https://img.shields.io/github/v/release/yangshunling/NovaStudio?style=flat&amp;label=version&amp;color=2EA44F" alt="最新バージョン" /></a>
+  <img src="https://img.shields.io/badge/platform-Windows-0078D4?style=flat&amp;logo=windows&amp;logoColor=white" alt="プラットフォーム: Windows" />
+  <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="ライセンス: MIT" />
+</p>
+
+<p align="center">
+  <sub><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ko.md">한국어</a> · <b>日本語</b></sub>
+</p>
+
+<h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>Windows 版をダウンロード</ins></a></h3>
+
+<p align="center"><sub>v0.9.0 アーリーアクセス · macOS / Linux 用インストーラーはまだ提供していません</sub></p>
+
+<p align="center">
+  <a href="resources/preview/封面.png"><img src="resources/preview/封面.png" alt="Nova Studio ブランドカバー：ひとつのウィンドウで AI デジタルチーム全体を管理" width="960" /></a>
+</p>
+
+<p align="center">
+  <strong>ローカルファーストの AI デジタルチーム・ワークベンチ。</strong><br>
+  一度きりの会話を、再利用できる役割、オーケストレーションできるワークフロー、追跡できる成果物へと蓄積します。
+</p>
+
+<p align="center">
+  <a href="#session">セッションワークスペース</a> · <a href="#workflow">ワークフロー</a> · <a href="#employees">デジタル社員</a> · <a href="#assets">アセット</a> · <a href="#workspace">ワークスペース</a> · <a href="#automation">自動化タスク</a> · <a href="#local-first">ローカルファースト</a> · <a href="#quick-start">クイックスタート</a> · <a href="#docs">ドキュメント</a>
+</p>
+
+---
+
+<a name="session"></a>
+
+## 01 · セッションワークスペース
+
+複数セッションを並列実行し、履歴はそのまま保存され、再起動後も再生できます。
+
+<p align="center"><a href="resources/preview/Nova夜.png"><img src="resources/preview/Nova夜.png" alt="セッションワークスペース：左にセッション一覧、中央に会話とツール呼び出し、右にファイルツリーと Git" width="100%"></a></p>
+
+<p align="center"><sub>並列セッション · 思考プロセスとツール呼び出しを展開可能 · 右側にファイルツリー、Git、ターミナル</sub></p>
+
+- 思考プロセス、ツール呼び出し、回答をストリーミング表示します。
+- Markdown、表、コードハイライトに対応します。
+- セッション単位の権限モードとツール承認に対応します。
+- 画像の貼り付け、ドラッグ、選択に対応します。
+
+<a name="workflow"></a>
+
+## 02 · ワークフロー
+
+ノードはデジタル社員を参照し、接続線が順序を決めます。分岐は並列実行され、合流点でまとまり、各ステップの結果と成果物は保存されます。
+
+<p align="center"><a href="resources/preview/工作流.png"><img src="resources/preview/工作流.png" alt="ワークフローキャンバス：要件明確化、アーキテクチャ方針、フロントエンド/バックエンドの並列実装、コードレビュー、回帰テスト" width="100%"></a></p>
+
+<p align="center"><sub>要件明確化 → アーキテクチャ方針 → フロントエンド / バックエンド並列実装 → コードレビュー → 回帰テスト → 終了</sub></p>
+
+- ビジュアルキャンバス：ドラッグ、ズーム、自動レイアウト、元に戻す/やり直し。
+- 並列分岐、合流、失敗処理に対応します。
+- 人手レビューのゲートに対応し、修正後に続行できます。
+- キャンバス内デバッグと、実行記録・成果物の追跡に対応します。
+
+<a name="employees"></a>
+
+## 03 · デジタル社員
+
+ペルソナ、責務、利用可能な能力を一度定義すれば、どこでも再利用できます。
+
+<p align="center"><a href="resources/preview/数字员工.png"><img src="resources/preview/数字员工.png" alt="デジタル社員カード：アバター、役職、責務、紐づけた MCP、Skill、ナレッジベース" width="100%"></a></p>
+
+<p align="center"><sub>アーキテクト · プロダクトマネージャー · 要件アナリスト · フロントエンド / バックエンドエンジニア · テストエンジニア · データアナリスト · コードレビュアー</sub></p>
+
+- セッションで `@` を使い、そのターンの回答者を指定します。
+- ワークフローのノードはデジタル社員を直接参照するため、重複設定はありません。
+- 社員に MCP、Skill、ナレッジベースを紐づけ、ワンクリックで有効化・無効化できます。
+
+<a name="assets"></a>
+
+## 04 · アセット
+
+Skill、MCP、ナレッジベース、プロンプトを再利用可能なアセットとして蓄積し、必要に応じてデジタル社員に紐づけます。
+
+<p align="center"><a href="resources/preview/MCP.png"><img src="resources/preview/MCP.png" alt="MCP サービスカード：transport、アドレス、説明、サービスを参照している社員数" width="100%"></a></p>
+
+<p align="center"><sub>MCP · stdio / HTTP / SSE を一元管理</sub></p>
+
+- MCP：stdio / HTTP / SSE の 3 種類のサービスを一箇所で管理します。
+- Skill：グローバルスキルの作成・編集・削除。
+- ナレッジベース：Markdown 資料をディレクトリ別に管理し、必要に応じて検索してコンテキストに注入します。
+- プロンプト：よく使う指示を保存し、入力欄で `#` から参照します。
+
+<a name="workspace"></a>
+
+## 05 · ワークスペース
+
+Nova を離れることなく、右側にファイルツリー、Git ステータス、ターミナルを常駐させます。
+
+<p align="center"><a href="resources/preview/工作区.png"><img src="resources/preview/工作区.png" alt="ワークスペース：変更一覧、diff、ブランチ、コミット" width="100%"></a></p>
+
+<p align="center"><sub>変更一覧 · diff · ブランチとコミットを同じコンソールで</sub></p>
+
+- ファイルツリーは常駐し、必要に応じて展開、プレビューは読み取り専用です。
+- 変更一覧、diff、ブランチ切り替え、コミットを同じコンソールで行えます。
+- ターミナルは会話と並んで表示され、Nova を離れる必要はありません。
+
+<a name="automation"></a>
+
+## 06 · 自動化タスクとトリガー
+
+自然言語のタスクとスケジュールされたワークフローがひとつの自動化レイヤーを共有します。タスクは自動実行され、トリガーは時間ルールに従ってワークフローを開始します。
+
+<p align="center"><a href="resources/preview/触发器.png"><img src="resources/preview/触发器.png" alt="トリガーカード：毎日・毎週・間隔のルール、次回実行時刻、紐づけたワークフロー" width="100%"></a></p>
+
+<p align="center"><sub>毎日 / 毎週 / 間隔トリガー · 次回実行がひと目でわかる · 1 つのトリガーに複数のワークフローを紐づけ</sub></p>
+
+- ボード形式のタスク管理で、状態がひと目でわかります。
+- 各タスクの実行詳細を確認できます。
+- トリガーは毎日・毎週・間隔のルールに対応し、いつでも有効化・無効化できます。
+
+<a name="local-first"></a>
+
+## ローカルファースト
+
+あなたのコード、資料、会話履歴は Nova のクラウドサービスには保存されません。すべての状態はあなた自身のマシンに残ります。
+
+Nova のクラウドアカウント、モデルホスティング、ナレッジベースのベクトル化、複数人コラボレーション、権限システムは行いません——単一マシン、単一ユーザー、ローカルファースト。
+
+<a name="quick-start"></a>
+
+## クイックスタート
+
+### インストールして使う
+
+1. **Nova Studio をインストール** — [Releases](https://github.com/yangshunling/NovaStudio/releases) から Windows インストーラーをダウンロードするか、下記の手順でソースから実行します。
+2. **Nova Studio を起動** — ローカルの Claude Code を自動検出します。
+3. **Claude Code をインストール** — 未検出の場合は、ワンクリックインストールをクリックします。
+4. **セッションを開始** — すぐに会話を始め、ファイルアクセスが必要になったらワークスペースを紐づけます。
+5. **社員を作成** — ペルソナと責務を入力し、MCP、Skill、ナレッジベースを選択します。
+6. **ワークフローを組む** — キャンバスにノードをドラッグし、並列とレビューを設定して「デバッグ」をクリックします。
+
+### ソースから実行
+
+Node.js 20+、npm 9+ が必要です。パッケージングスクリプトは現在 Windows のみを対象としています。
+
+```bash
+npm install           # 依存関係をインストール
+npm run dev           # 開発モード：ホットリロードウィンドウ
+npm run build         # out/ へビルド
+npm run package:win   # Windows インストーラーを release/ へパッケージ
+```
+
+<a name="docs"></a>
+
+## ドキュメント
+
+製品の位置づけ、アーキテクチャの意思決定、実装の詳細を網羅する 28 本のエンジニアリングドキュメントです。
+
+| グループ | ドキュメント |
+|---|---|
+| 製品とアーキテクチャ | [製品ポジショニングと機能全景](docs/00-产品定位与功能全景.md) · [技術スタックとプロジェクト構成](docs/01-技术栈与工程结构.md) · [システムアーキテクチャと主要な意思決定](docs/02-系统架构与关键决策.md) · [データモデルとデータベース](docs/03-数据模型与数据库.md) · [IPC 契約リファレンス](docs/04-IPC契约参考.md) |
+| ランタイム | [Agent ランタイム抽象](docs/05-Agent运行时抽象.md) · [Claude Code アダプター層](docs/06-Claude-Code适配层.md) · [セッションとチャットのサブシステム](docs/07-会话与聊天子系统.md) · [Claude Code CLI パラメータリファレンス](docs/27-Claude-Code-CLI参数参考.md) |
+| ワークフロー | [グラフモデルと検証](docs/08-工作流-图模型与校验.md) · [スケジューリングと実行](docs/09-工作流-调度与执行.md) · [レビュー、再開、成果物](docs/10-工作流-审核续跑与产物.md) |
+| 能力アセット | [デジタル社員と能力バインディング](docs/11-数字员工与能力绑定.md) · [MCP サービス管理](docs/12-MCP服务管理.md) · [Skill スキル管理](docs/13-Skill技能管理.md) · [ナレッジベースと全文検索](docs/14-知识库与全文检索.md) · [タスクセンターとトリガー](docs/16-任务中心与触发器.md) |
+| 個人の仕事 | [ToDo、プロンプト、週報](docs/26-待办提示词与周报.md) |
+| ワークスペースと UI | [ワークスペース：ファイル、Git、ターミナル](docs/15-工作区-文件-Git-终端.md) · [フロントエンドアーキテクチャと状態管理](docs/17-前端架构与状态管理.md) · [ページとインタラクション仕様](docs/18-页面与交互规格.md) · [デザインシステムとスキン](docs/19-设计系统与皮肤.md) · [設定と Agent 構成](docs/20-设置与Agent配置.md) · [ワークスペースのデザイン言語](docs/25-工作区设计语言.md) |
+| エンジニアリング保証 | [セキュリティとデータ分離](docs/21-安全与数据隔离.md) · [ビルド、パッケージ、リリース、更新](docs/22-构建打包发布与更新.md) · [テストと品質保証](docs/23-测试与质量保障.md) · [複製実装ガイド](docs/24-复刻实施指南.md) |
+
+## ロードマップ
+
+### 完了
+
+- [x] Claude Code の統合セッションワークベンチ
+- [x] デジタル社員：ペルソナ、MCP、Skill、ナレッジベース
+- [x] ワークフローのビジュアル編集、並列分岐、人手レビュー
+- [x] キャンバス内デバッグ、実行記録、成果物の追跡
+- [x] MCP、Skill、ナレッジベース、プロンプトの一元管理
+- [x] トリガーと自然言語タスクセンター
+- [x] ワークスペースのファイル、Git、ターミナル
+- [x] 中断からの復旧とチェックポイントからの再開
+- [x] ナレッジベース文書のオンライン編集
+
+### 次に
+
+- [ ] 社員の記憶
+- [ ] AI チーム
+- [ ] インテリジェント組織
+
+## コミュニティとサポート
+
+- **WeChat**：QR コードをスキャンして作者の WeChat を追加し、問題の報告や使用感の共有をお願いします。
+
+  <img src="resources/preview/wechat-qr.png" alt="作者の WeChat QR コード" width="160" />
+
+- **フィードバックとアイデア**：使用中に問題が発生した、または機能の提案がありますか？[Issue を送信](https://github.com/yangshunling/NovaStudio/issues)をお待ちしています。
+- **応援**：このリポジトリに [Star](https://github.com/yangshunling/NovaStudio) を付け、今後のアップデートをフォローしてください。
+
+## ライセンス
+
+Nova Studio は自由かつオープンソースのソフトウェアで、[MIT ライセンス](LICENSE) に従います。
