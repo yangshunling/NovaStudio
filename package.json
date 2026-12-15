@@ -107,7 +107,7 @@
         "zip"
       ],
       "category": "public.app-category.developer-tools",
-      "artifactName": "${productName}-${version}-${arch}.${ext}"
+      "artifactName": "${productName}-${version}-mac-${arch}.${ext}"
     },
     "linux": {
       "target": [
@@ -116,12 +116,12 @@
       ],
       "category": "Development",
       "icon": "resources/logo.png",
-      "artifactName": "${productName}-${version}-${arch}.${ext}"
+      "artifactName": "${productName}-${version}-linux-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "NovaStudio-Setup-${version}-${arch}.exe",
+      "artifactName": "NovaStudio-Setup-${version}-win-${arch}.exe",
       "include": "build/installer.nsh"
     }
   }
