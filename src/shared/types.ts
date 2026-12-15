@@ -373,6 +373,9 @@ export type ReadFileResult =
   | { ok: true; file: FilePreview }
   | { ok: false; error: string };
 
+/** 保存项目内文本文件：失败时返回可直接展示的错误文案 */
+export type WriteFileResult = { ok: true } | { ok: false; error: string };
+
 /** Markdown 内嵌图片：按所在文档目录解析后转成 data URL，供渲染进程展示 */
 export type ReadEmbeddedImageResult =
   | { ok: true; dataUrl: string; mimeType: string }

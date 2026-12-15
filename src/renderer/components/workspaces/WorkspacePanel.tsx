@@ -17,6 +17,7 @@ import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
+import { confirmDiscardFileChanges } from "../../lib/file-dirty";
 import {
   clearWatchSource,
   setWatchSource,
@@ -275,9 +276,17 @@ export function WorkspacePanel({
   /** 对话当前绑定的工作区：面板跟随终端时可能与展示的工作区不同 */
   const chatProjectId = storeProject?.id ?? "";
 
-  const handleOpenFile = (entry: FileEntry, owner: Project) => {
+  const handleOpenFile = async (entry: FileEntry, owner: Project) => {
     if (onOpenFile) {
       onOpenFile(entry, owner);
+      return;
+    }
+    const id = `${owner.id}:${entry.relativePath}`;
+    if (
+      activeTabId &&
+      activeTabId !== id &&
+      !(await confirmDiscardFileChanges([activeTabId]))
+    ) {
       return;
     }
     openFile(owner.id, entry.relativePath, entry.name);
@@ -832,7 +841,7 @@ export function WorkspacePanel({
               activePath={activePath}
               allowReference={allowReference}
               onOpenFile={(entry) => {
-                if (project) handleOpenFile(entry, project);
+                if (project) void handleOpenFile(entry, project);
               }}
               onToggleDirectory={toggleDirectory}
               onReferenceFile={(entry) => {

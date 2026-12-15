@@ -548,6 +548,21 @@ function uniqueFileName(
   return candidate;
 }
 
+/** 同名文件夹加 (2)、(3)……仅在对方是文件时使用；文件夹之间按合并处理 */
+function uniqueDirectoryName(
+  originalName: string,
+  used: Set<string>,
+): string {
+  let candidate = originalName;
+  let index = 2;
+  while (used.has(candidate.toLowerCase())) {
+    candidate = `${originalName} (${index})`;
+    index += 1;
+  }
+  used.add(candidate.toLowerCase());
+  return candidate;
+}
+
 async function indexDocument(
   asset: KnowledgeBaseAsset,
   document: KnowledgeDocument,
@@ -574,6 +589,229 @@ async function indexDocument(
   }
 }
 
+/** 一次上传的累积结果；文件与文件夹两种入口共用 */
+interface ImportStats {
+  uploaded: KnowledgeDocument[];
+  warnings: string[];
+  unindexed: number;
+  /** 新建的目录数：上传空文件夹也算成功，只是没有文件 */
+  createdDirs: number;
+}
+
+/**
+ * 复制单个文件到目标目录。
+ *
+ * 同名文件自动加序号，绝不覆盖用户已有资料；单个文件失败只写 warning，
+ * 不中断整批上传。文本类文件复制后立即写全文索引。
+ */
+async function copyFileIntoKnowledge(options: {
+  asset: KnowledgeBaseAsset;
+  source: string;
+  targetDir: string;
+  used: Set<string>;
+  stats: ImportStats;
+}): Promise<void> {
+  const { asset, source, targetDir, used, stats } = options;
+  const sourceName = basename(source);
+
+  try {
+    const info = await stat(source);
+    if (!info.isFile()) {
+      stats.warnings.push(`${sourceName}：不是文件`);
+      return;
+    }
+    if (info.size > MAX_FILE_BYTES) {
+      stats.warnings.push(`${sourceName}：超过 100MB 上限`);
+      return;
+    }
+
+    const targetName = uniqueFileName(sourceName, used);
+    if (targetName !== sourceName) {
+      stats.warnings.push(`${sourceName}：存在同名文件，已保存为 ${targetName}`);
+    }
+
+    const target = join(targetDir, targetName);
+    await copyFile(source, target);
+
+    const copied = await stat(target);
+    const document: KnowledgeDocument = {
+      name: targetName,
+      relativePath: toPosix(relative(asset.path, target)),
+      isDirectory: false,
+      size: copied.size,
+      updatedAt: copied.mtimeMs,
+      indexed: isTextFile(targetName) && copied.size <= INDEX_MAX_BYTES,
+    };
+    stats.uploaded.push(document);
+    if (!isTextFile(targetName)) stats.unindexed += 1;
+    await indexDocument(asset, document);
+  } catch (err) {
+    stats.warnings.push(`${sourceName}：${errorMessage(err)}`);
+  }
+}
+
+/**
+ * 递归复制一个目录到知识库内，保留相对层级。
+ *
+ * - 同名文件夹合并（再次上传同一份资料不会产生重复目录）；
+ * - 同名文件仍按序号改名，不覆盖已有文件；
+ * - 跳过隐藏项与符号链接，与知识库扫描口径一致；
+ * - 深度 / 文件数超过知识库扫描上限时停止并写 warning，避免异常目录拖垮主进程。
+ */
+async function copyDirectoryIntoKnowledge(options: {
+  asset: KnowledgeBaseAsset;
+  sourceDir: string;
+  targetDir: string;
+  stats: ImportStats;
+  depth: number;
+  label: string;
+}): Promise<void> {
+  const { asset, sourceDir, targetDir, stats, depth, label } = options;
+
+  if (depth > MAX_SCAN_DEPTH) {
+    stats.warnings.push(`${label}：目录层级超过 ${MAX_SCAN_DEPTH} 层，更深的内容已跳过`);
+    return;
+  }
+
+  let entries;
+  try {
+    entries = await readdir(sourceDir, { withFileTypes: true });
+  } catch (err) {
+    stats.warnings.push(`${label}：${errorMessage(err)}`);
+    return;
+  }
+
+  const used = new Set(
+    (await readdir(targetDir)).map((name) => name.toLowerCase()),
+  );
+
+  for (const entry of entries) {
+    if (stats.uploaded.length >= MAX_SCAN_FILES) {
+      stats.warnings.push(
+        `本次上传达到 ${MAX_SCAN_FILES} 个文件上限，其余文件未复制`,
+      );
+      return;
+    }
+    // 与 scanDocuments 一致：隐藏项与符号链接不进入知识库
+    if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
+
+    const source = join(sourceDir, entry.name);
+
+    if (entry.isDirectory()) {
+      const existing = join(targetDir, entry.name);
+      const existingInfo = await stat(existing).catch(() => null);
+      let targetName = entry.name;
+      let created = false;
+      if (existingInfo?.isDirectory()) {
+        // 同名目录合并，递归内容继续按同名规则处理
+      } else if (existingInfo) {
+        targetName = uniqueDirectoryName(entry.name, used);
+        created = true;
+        stats.warnings.push(
+          `${entry.name}：同名项不是文件夹，目录已保存为 ${targetName}`,
+        );
+      } else {
+        used.add(entry.name.toLowerCase());
+        created = true;
+      }
+
+      const childTarget = join(targetDir, targetName);
+      try {
+        await mkdir(childTarget, { recursive: true });
+        if (created) stats.createdDirs += 1;
+        await copyDirectoryIntoKnowledge({
+          asset,
+          sourceDir: source,
+          targetDir: childTarget,
+          stats,
+          depth: depth + 1,
+          label: entry.name,
+        });
+      } catch (err) {
+        stats.warnings.push(`${entry.name}：${errorMessage(err)}`);
+      }
+      continue;
+    }
+
+    if (entry.isFile()) {
+      await copyFileIntoKnowledge({ asset, source, targetDir, used, stats });
+    }
+  }
+}
+
+/** 上传入口的公共前置校验：知识库存在、父目录在库内且可读 */
+async function prepareImport(
+  id: string,
+  parentPath: string,
+): Promise<
+  | { ok: true; asset: KnowledgeBaseAsset; parent: string; used: Set<string> }
+  | { ok: false; result: KnowledgeUploadResult }
+> {
+  const asset = await getKnowledgeBase(id);
+  if (!asset) {
+    return {
+      ok: false,
+      result: {
+        ok: false,
+        uploaded: [],
+        warnings: [],
+        error: "知识库不存在，可能已被删除",
+      },
+    };
+  }
+
+  const parent = resolveRelative(asset.path, parentPath);
+  if (!parent || !(await isInsideReal(asset.path, parent))) {
+    return {
+      ok: false,
+      result: {
+        ok: false,
+        uploaded: [],
+        warnings: [],
+        error: "目标文件夹不在知识库内",
+      },
+    };
+  }
+
+  try {
+    const used = new Set(
+      (await readdir(parent)).map((name) => name.toLowerCase()),
+    );
+    return { ok: true, asset, parent, used };
+  } catch {
+    return {
+      ok: false,
+      result: {
+        ok: false,
+        uploaded: [],
+        warnings: [],
+        error: "目标文件夹不存在",
+      },
+    };
+  }
+}
+
+/** 汇总结果：至少一个成功才 ok；部分失败通过 warnings 返回 */
+function finishImport(stats: ImportStats, emptyError: string): KnowledgeUploadResult {
+  if (stats.unindexed > 0) {
+    stats.warnings.push(
+      `${stats.unindexed} 个文件已保存，但不是文本格式，未建立全文检索（仍可打开与供 Agent 读取）`,
+    );
+  }
+
+  if (stats.uploaded.length === 0 && stats.createdDirs === 0) {
+    return {
+      ok: false,
+      uploaded: stats.uploaded,
+      warnings: stats.warnings,
+      error: stats.warnings.join("；") || emptyError,
+    };
+  }
+
+  invalidateKnowledgeBaseCache();
+  return { ok: true, uploaded: stats.uploaded, warnings: stats.warnings };
+}
+
 /**
  * 把若干外部文件复制进知识库的当前文件夹。
  * 接受任意格式；同名自动改名；部分失败时通过 warnings 返回。
@@ -584,86 +822,117 @@ export async function importKnowledgeFiles(
   parentPath: string,
   filePaths: string[],
 ): Promise<KnowledgeUploadResult> {
-  const asset = await getKnowledgeBase(id);
-  if (!asset) {
-    return { ok: false, uploaded: [], warnings: [], error: "知识库不存在，可能已被删除" };
-  }
+  const prepared = await prepareImport(id, parentPath);
+  if (!prepared.ok) return prepared.result;
 
-  const parent = resolveRelative(asset.path, parentPath);
-  if (!parent || !(await isInsideReal(asset.path, parent))) {
-    return { ok: false, uploaded: [], warnings: [], error: "目标文件夹不在知识库内" };
-  }
-
-  let existingNames: string[] = [];
-  try {
-    existingNames = (await readdir(parent)).map((name) => name.toLowerCase());
-  } catch {
-    return { ok: false, uploaded: [], warnings: [], error: "目标文件夹不存在" };
-  }
-  const used = new Set(existingNames);
-
-  const uploaded: KnowledgeDocument[] = [];
-  const warnings: string[] = [];
-  let unindexed = 0;
-
+  const stats: ImportStats = {
+    uploaded: [],
+    warnings: [],
+    unindexed: 0,
+    createdDirs: 0,
+  };
   for (const source of filePaths) {
-    const sourceName = basename(source);
+    if (stats.uploaded.length >= MAX_SCAN_FILES) {
+      stats.warnings.push(
+        `本次上传达到 ${MAX_SCAN_FILES} 个文件上限，其余文件未复制`,
+      );
+      break;
+    }
+    await copyFileIntoKnowledge({
+      asset: prepared.asset,
+      source,
+      targetDir: prepared.parent,
+      used: prepared.used,
+      stats,
+    });
+  }
+
+  return finishImport(stats, "没有可上传的文件");
+}
+
+/**
+ * 把若干外部文件夹递归复制进知识库的当前文件夹，保留目录结构。
+ *
+ * 目标位置会创建与被选文件夹同名的子目录；同名目录合并，同名文件加序号。
+ * 返回结构与文件上传一致，调用方可以复用同一套提示。
+ */
+export async function importKnowledgeFolders(
+  id: string,
+  parentPath: string,
+  folderPaths: string[],
+): Promise<KnowledgeUploadResult> {
+  const prepared = await prepareImport(id, parentPath);
+  if (!prepared.ok) return prepared.result;
+
+  const stats: ImportStats = {
+    uploaded: [],
+    warnings: [],
+    unindexed: 0,
+    createdDirs: 0,
+  };
+
+  for (const sourceDir of folderPaths) {
+    const sourceName = basename(sourceDir);
 
     try {
-      const info = await stat(source);
-      if (!info.isFile()) {
-        warnings.push(`${sourceName}：不是文件`);
-        continue;
-      }
-      if (info.size > MAX_FILE_BYTES) {
-        warnings.push(`${sourceName}：超过 100MB 上限`);
+      const info = await stat(sourceDir);
+      if (!info.isDirectory()) {
+        stats.warnings.push(`${sourceName}：不是文件夹`);
         continue;
       }
 
-      const targetName = uniqueFileName(sourceName, used);
-      if (targetName !== sourceName) {
-        warnings.push(`${sourceName}：存在同名文件，已保存为 ${targetName}`);
+      // 源目录与知识库目录重叠时，递归复制会把目标目录再次扫进源目录，
+      // 直到深度上限才停止；直接拒绝，提示用户换个来源。
+      if (
+        (await isInsideReal(prepared.asset.path, sourceDir)) ||
+        (await isInsideReal(sourceDir, prepared.asset.path))
+      ) {
+        stats.warnings.push(
+          `${sourceName}：不能从知识库目录本身或其上级目录上传`,
+        );
+        continue;
       }
 
-      const target = join(parent, targetName);
-      await copyFile(source, target);
+      const existing = join(prepared.parent, sourceName);
+      const existingInfo = await stat(existing).catch(() => null);
+      let targetName = sourceName;
+      if (existingInfo?.isDirectory()) {
+        stats.warnings.push(`${sourceName}：已存在同名文件夹，内容将合并`);
+      } else if (existingInfo) {
+        targetName = uniqueDirectoryName(sourceName, prepared.used);
+        stats.warnings.push(
+          `${sourceName}：同名项不是文件夹，文件夹已保存为 ${targetName}`,
+        );
+      } else {
+        prepared.used.add(sourceName.toLowerCase());
+      }
+      const created = !existingInfo?.isDirectory();
 
-      const copied = await stat(target);
-      const document: KnowledgeDocument = {
-        name: targetName,
-        relativePath: toPosix(relative(asset.path, target)),
-        isDirectory: false,
-        size: copied.size,
-        updatedAt: copied.mtimeMs,
-        indexed: isTextFile(targetName) && copied.size <= INDEX_MAX_BYTES,
-      };
-      uploaded.push(document);
-      if (!isTextFile(targetName)) unindexed += 1;
-      await indexDocument(asset, document);
+      const targetDir = join(prepared.parent, targetName);
+      await mkdir(targetDir, { recursive: true });
+      if (created) stats.createdDirs += 1;
+      const beforeFiles = stats.uploaded.length;
+      const beforeDirs = stats.createdDirs;
+      await copyDirectoryIntoKnowledge({
+        asset: prepared.asset,
+        sourceDir,
+        targetDir,
+        stats,
+        depth: 1,
+        label: sourceName,
+      });
+      if (
+        stats.uploaded.length === beforeFiles &&
+        stats.createdDirs === beforeDirs
+      ) {
+        stats.warnings.push(`${sourceName}：文件夹为空，没有可上传的文件`);
+      }
     } catch (err) {
-      warnings.push(
-        `${sourceName}：${errorMessage(err)}`,
-      );
+      stats.warnings.push(`${sourceName}：${errorMessage(err)}`);
     }
   }
 
-  if (unindexed > 0) {
-    warnings.push(
-      `${unindexed} 个文件已保存，但不是文本格式，未建立全文检索（仍可打开与供 Agent 读取）`,
-    );
-  }
-
-  if (uploaded.length === 0) {
-    return {
-      ok: false,
-      uploaded,
-      warnings,
-      error: warnings.join("；") || "没有可上传的文件",
-    };
-  }
-
-  invalidateKnowledgeBaseCache();
-  return { ok: true, uploaded, warnings };
+  return finishImport(stats, "没有可上传的文件夹");
 }
 
 async function collectDocumentPaths(

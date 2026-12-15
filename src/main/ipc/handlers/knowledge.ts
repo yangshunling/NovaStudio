@@ -13,6 +13,7 @@ import {
   deleteKnowledgeDocuments,
   getKnowledgeBase,
   importKnowledgeFiles,
+  importKnowledgeFolders,
   listKnowledgeBases,
   listKnowledgeDocuments,
   readKnowledgeDocument,
@@ -82,6 +83,16 @@ export function registerKnowledgeHandlers(): void {
     if (!picked) return { ok: true, uploaded: [], warnings: [] };
 
     return importKnowledgeFiles(id, parentPath, picked);
+  });
+
+  handle("knowledge:uploadFolder", async ({ id, parentPath }) => {
+    const picked = await pickPaths({
+      title: "选择要上传的文件夹（可多选）",
+      properties: ["openDirectory", "multiSelections"],
+    });
+    if (!picked) return { ok: true, uploaded: [], warnings: [] };
+
+    return importKnowledgeFolders(id, parentPath, picked);
   });
 
   handle("knowledge:deleteDocuments", ({ id, paths }) =>

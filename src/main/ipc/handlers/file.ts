@@ -9,6 +9,7 @@ import {
   readEmbeddedImage,
   readProjectFile,
   resolveProjectFile,
+  writeProjectFile,
 } from "../../files/access";
 import { setWatchDirs } from "../../files/watcher";
 import { handle } from "../register";
@@ -17,6 +18,10 @@ import { errorMessage } from "../../../shared/error";
 export function registerFileHandlers(): void {
   handle("file:read", ({ projectId, relativePath }) =>
     readProjectFile(projectId, relativePath),
+  );
+
+  handle("file:write", ({ projectId, relativePath, content }) =>
+    writeProjectFile(projectId, relativePath, content),
   );
 
   handle("file:readEmbeddedImage", ({ projectId, markdownPath, src }) =>

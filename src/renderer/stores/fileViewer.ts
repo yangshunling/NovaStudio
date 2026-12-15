@@ -6,6 +6,7 @@
  */
 
 import { create } from "zustand";
+import { forgetFileTab } from "../lib/file-dirty";
 
 export interface FileTab {
   kind: "file";
@@ -55,6 +56,7 @@ export const useFileViewerStore = create<FileViewerState>((set) => ({
   },
 
   closeTab: (id) => {
+    forgetFileTab(id);
     set((state) => {
       const index = state.tabs.findIndex((tab) => tab.id === id);
       if (index < 0) return state;
@@ -70,6 +72,7 @@ export const useFileViewerStore = create<FileViewerState>((set) => ({
   closeTabs: (ids) => {
     if (ids.length === 0) return;
     const closing = new Set(ids);
+    for (const id of ids) forgetFileTab(id);
     // activeTabId 不在这里挑后继：标签栏还要考虑终端标签，由调用方统一决定
     set((state) => ({
       tabs: state.tabs.filter((tab) => !closing.has(tab.id)),
@@ -77,6 +80,9 @@ export const useFileViewerStore = create<FileViewerState>((set) => ({
   },
 
   closeAll: () => {
-    set({ tabs: [], activeTabId: null });
+    set((state) => {
+      for (const tab of state.tabs) forgetFileTab(tab.id);
+      return { tabs: [], activeTabId: null };
+    });
   },
 }));

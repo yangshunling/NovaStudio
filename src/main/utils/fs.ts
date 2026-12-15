@@ -8,7 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from "fs";
-import { open, rename, rm, stat, writeFile } from "fs/promises";
+import { chmod, open, rename, rm, stat, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
 import { normalizeNewlines } from "../../shared/text";
@@ -82,9 +82,21 @@ export async function writeFileAtomic(
   path: string,
   content: string,
 ): Promise<void> {
+  await writeFileAtomicBytes(path, Buffer.from(content, "utf8"));
+}
+
+/** 原子写字节：需要保留原文件编码（如 UTF-16）时使用 */
+export async function writeFileAtomicBytes(
+  path: string,
+  data: Uint8Array,
+): Promise<void> {
   const temp = tempPath(path);
   try {
-    await writeFile(temp, content, "utf8");
+    await writeFile(temp, data);
+    // 保留原文件权限：编辑工作区里的脚本时不能丢掉可执行位。
+    // Windows 下 chmod 基本无副作用，失败不影响保存。
+    const existing = await stat(path).catch(() => null);
+    if (existing) await chmod(temp, existing.mode).catch(() => {});
     await rename(temp, path);
   } catch (err) {
     await rm(temp, { force: true }).catch(() => {});

@@ -3,7 +3,7 @@
  *
  * 两栏结构（与工作流一致）：
  * - 左：知识库列表，新建 / 重命名 / 删除
- * - 右：当前知识库的文件与子文件夹，上传、建文件夹、全文检索
+ * - 右：当前知识库的文件与子文件夹，上传文件 / 文件夹、建文件夹、全文检索
  *   文本类文件可在 Nova 内预览编辑并进入索引，其余格式仅存储 / 系统程序打开
  *
  * 知识库目录是唯一事实来源；页面只做索引与文件操作。
@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, } from "react";
 import {
   MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator, } from "../ui/Menu";
 import {
-  AlertTriangle, ChevronRight, ExternalLink, FileText, Folder, FolderOpen, FolderPlus, Library, Pencil, RefreshCw, Search, Trash2, Upload, Users } from "lucide-react";
+  AlertTriangle, ChevronRight, ExternalLink, FileText, Folder, FolderOpen, FolderPlus, FolderUp, Library, Pencil, RefreshCw, Search, Trash2, Upload, Users } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { formatBytes, isSameText, normalizeNewlines, toMessage } from "../../lib/utils";
 import { clampMenuPosition } from "../../lib/popup";
@@ -54,6 +54,7 @@ import type {
   KnowledgeBaseAsset,
   KnowledgeDocument,
   KnowledgeSearchResult,
+  KnowledgeUploadResult,
 } from "@shared/types";
 import { errorMessage } from "@shared/error";
 import { Spinner } from "../ui/Spinner";
@@ -64,6 +65,8 @@ import { Spinner } from "../ui/Spinner";
 
 /** 右键菜单尺寸：贴近视口边缘时收拢位置 */
 const KB_MENU_HEIGHT = 132;
+
+type UploadKind = "files" | "folders";
 
 // ============================================================================
 // 页面
@@ -97,7 +100,8 @@ export function KnowledgeView() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [folderOpen, setFolderOpen] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  /** null = 空闲；否则记录正在上传的是文件还是文件夹，用于按钮 loading */
+  const [uploading, setUploading] = useState<UploadKind | null>(null);
   const [preview, setPreview] = useState<{
     kbId: string;
     relativePath: string;
@@ -263,11 +267,15 @@ export function KnowledgeView() {
     });
   };
 
-  const handleUpload = async () => {
+  /** 文件与文件夹上传共用：结果提示、刷新、loading 完全一致 */
+  const runUpload = async (
+    kind: UploadKind,
+    upload: (id: string, parentPath: string) => Promise<KnowledgeUploadResult>,
+  ) => {
     if (!selected || uploading) return;
-    setUploading(true);
+    setUploading(kind);
     try {
-      const result = await ipc.uploadKnowledgeDocuments(selected.id, subPath);
+      const result = await upload(selected.id, subPath);
       if (result.uploaded.length > 0) {
         toast.success(`已上传 ${result.uploaded.length} 个文件`);
       }
@@ -276,13 +284,19 @@ export function KnowledgeView() {
       } else if (result.warnings.length > 0) {
         toast.info(result.warnings.join("；"), 6000);
       }
-      if (result.uploaded.length > 0) await refresh();
+      // 空文件夹也会创建目录，ok 即刷新
+      if (result.ok) await refresh();
     } catch (err) {
       toast.error(toMessage(err));
     } finally {
-      setUploading(false);
+      setUploading(null);
     }
   };
+
+  const handleUpload = () =>
+    runUpload("files", ipc.uploadKnowledgeDocuments);
+  const handleUploadFolder = () =>
+    runUpload("folders", ipc.uploadKnowledgeFolder);
 
   const handleDeleteDocuments = async (paths: string[]) => {
     if (!selected || paths.length === 0) return;
@@ -439,11 +453,24 @@ export function KnowledgeView() {
                       新建文件夹
                     </Button>
                     <Button
+                      onClick={handleUploadFolder}
+                      disabled={!selected || uploading !== null}
+                      icon={
+                        uploading === "folders" ? (
+                          <Spinner className="h-4 w-4" />
+                        ) : (
+                          <FolderUp className="h-4 w-4" />
+                        )
+                      }
+                    >
+                      上传文件夹
+                    </Button>
+                    <Button
                       variant="primary"
                       onClick={handleUpload}
-                      disabled={!selected || uploading}
+                      disabled={!selected || uploading !== null}
                       icon={
-                        uploading ? (
+                        uploading === "files" ? (
                           <Spinner className="h-4 w-4" />
                         ) : (
                           <Upload className="h-4 w-4" />
@@ -550,6 +577,7 @@ export function KnowledgeView() {
                 ) : documents.length === 0 ? (
                   <EmptyDocuments
                     onUpload={handleUpload}
+                    onUploadFolder={handleUploadFolder}
                     uploading={uploading}
                   />
                 ) : (
@@ -1350,26 +1378,40 @@ function EmptyKnowledge({ onCreate }: { onCreate: () => void }) {
 
 function EmptyDocuments({
   onUpload,
+  onUploadFolder,
   uploading,
 }: {
   onUpload: () => void;
-  uploading: boolean;
+  onUploadFolder: () => void;
+  uploading: UploadKind | null;
 }) {
   return (
     <EmptyBlock
       icon={<FileText />}
       title="这个文件夹还没有文件"
-      description="支持任意格式，单文件最大 100MB；文本类文件会建立全文索引，同名文件会自动加序号。"
+      description="支持任意格式，单文件最大 100MB；也可以直接上传整个文件夹，目录结构会原样保留。文本类文件会建立全文索引，同名文件会自动加序号。"
       action={
-        <Button
-          variant="primary"
-          size="sm"
-          loading={uploading}
-          icon={<Upload className="h-4 w-4" />}
-          onClick={onUpload}
-        >
-          上传文件
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            loading={uploading === "folders"}
+            disabled={uploading !== null}
+            icon={<FolderUp className="h-4 w-4" />}
+            onClick={onUploadFolder}
+          >
+            上传文件夹
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            loading={uploading === "files"}
+            disabled={uploading !== null}
+            icon={<Upload className="h-4 w-4" />}
+            onClick={onUpload}
+          >
+            上传文件
+          </Button>
+        </div>
       }
     />
   );

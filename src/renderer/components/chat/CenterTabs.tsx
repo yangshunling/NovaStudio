@@ -28,6 +28,7 @@ import { useDismissableLayer } from "../../hooks/useDismissableLayer";
 import { useMenuState } from "../../hooks/useMenuState";
 import { clampMenuPosition } from "../../lib/popup";
 import { confirmDialog } from "../../stores/confirm";
+import { confirmDiscardFileChanges } from "../../lib/file-dirty";
 
 /** 右键菜单高度：3 项 + 2 条分隔线，留一点余量用于视口收拢 */
 const TAB_MENU_HEIGHT = 224;
@@ -57,6 +58,13 @@ export function CenterTabs() {
     ...terminals.map((tab) => ({ id: tab.id, kind: "terminal" as const })),
   ];
 
+  /** 切换中心标签（对话 / 文件 / 终端）前确认：活动文件可能有未保存草稿 */
+  const requestActivate = async (id: string | null) => {
+    if (id === activeTabId) return;
+    if (activeTabId && !(await confirmDiscardFileChanges([activeTabId]))) return;
+    activateTab(id);
+  };
+
   /**
    * 批量关闭并挑一个后继标签。
    *
@@ -70,6 +78,14 @@ export function CenterTabs() {
       .filter((tab) => ids.has(tab.id))
       .map((tab) => tab.id);
     if (fileIds.length === 0 && terminalIds.length === 0) return;
+
+    // 文件标签里可能有编辑中未保存的草稿
+    if (
+      fileIds.length > 0 &&
+      !(await confirmDiscardFileChanges(fileIds))
+    ) {
+      return;
+    }
 
     // 终端由 PTY 承载，关闭标签等于终止正在运行的命令：必须二次确认
     if (terminalIds.length > 0) {
@@ -156,7 +172,7 @@ export function CenterTabs() {
     <div className="ui-glass relative z-20 flex h-10 shrink-0 items-center gap-1 border-b border-border px-2">
       <button
         type="button"
-        onClick={() => activateTab(null)}
+        onClick={() => void requestActivate(null)}
         className={chipClass(activeTabId === null)}
       >
         <MessageSquare className="h-3.5 w-3.5" />
@@ -177,7 +193,7 @@ export function CenterTabs() {
               <Tooltip content={tab.relativePath}>
                 <button
                   type="button"
-                  onClick={() => activateTab(tab.id)}
+                  onClick={() => void requestActivate(tab.id)}
                   className="flex min-w-0 flex-1 items-center gap-1.5 px-2 text-left"
                 >
                   <FileTypeIcon name={tab.name} size={14} />
@@ -209,7 +225,7 @@ export function CenterTabs() {
               <Tooltip content={`${tab.name} · ${tab.cwd}`}>
                 <button
                   type="button"
-                  onClick={() => activateTab(tab.id)}
+                  onClick={() => void requestActivate(tab.id)}
                   className="flex min-w-0 flex-1 items-center gap-1.5 px-2 text-left"
                 >
                   <SquareTerminal className="h-3.5 w-3.5 shrink-0" />

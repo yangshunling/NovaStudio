@@ -171,6 +171,8 @@ export const ipc = {
     call("git:abortOperation", { projectId }),
   readFile: (projectId: string, relativePath: string) =>
     call("file:read", { projectId, relativePath }),
+  writeFile: (projectId: string, relativePath: string, content: string) =>
+    call("file:write", { projectId, relativePath, content }),
   readEmbeddedImage: (projectId: string, markdownPath: string, src: string) =>
     call("file:readEmbeddedImage", { projectId, markdownPath, src }),
   openFileExternal: (projectId: string, relativePath: string) =>
@@ -308,6 +310,8 @@ export const ipc = {
     call("knowledge:createFolder", { id, parentPath, name }),
   uploadKnowledgeDocuments: (id: string, parentPath: string) =>
     call("knowledge:upload", { id, parentPath }),
+  uploadKnowledgeFolder: (id: string, parentPath: string) =>
+    call("knowledge:uploadFolder", { id, parentPath }),
   deleteKnowledgeDocuments: (id: string, paths: string[]) =>
     call("knowledge:deleteDocuments", { id, paths }),
   searchKnowledge: (query: string, kbId?: string) =>

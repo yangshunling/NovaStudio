@@ -61,6 +61,7 @@ import type {
   WorkflowTrigger,
   WorkflowTriggerBinding,
   WorkflowTriggerDraft,
+  WriteFileResult,
 } from "../types";
 import type { WeeklyReportOptions, WeeklyReportResult } from "../report";
 import type {
@@ -316,10 +317,18 @@ interface IpcInvokeMap {
     args: [{ projectId: string }];
     result: GitOperationResult;
   };
-  /** 读取项目内文件，供中间区域只读预览 */
+  /** 读取项目内文件，供中间区域预览与编辑 */
   "file:read": {
     args: [{ projectId: string; relativePath: string }];
     result: ReadFileResult;
+  };
+  /**
+   * 保存项目内文本文件。
+   * 路径由主进程重新解析并校验，只接受文本类文件；保留原文件的编码与行尾。
+   */
+  "file:write": {
+    args: [{ projectId: string; relativePath: string; content: string }];
+    result: WriteFileResult;
   };
   /** 读取 Markdown 内引用的本地图片，按文档所在目录解析后返回 data URL */
   "file:readEmbeddedImage": {
@@ -600,6 +609,11 @@ interface IpcInvokeMap {
   };
   /** 主进程弹多选文件框，并复制到 parentPath */
   "knowledge:upload": {
+    args: [{ id: string; parentPath: string }];
+    result: KnowledgeUploadResult;
+  };
+  /** 主进程弹文件夹选择框，递归复制进 parentPath 下的同名子目录 */
+  "knowledge:uploadFolder": {
     args: [{ id: string; parentPath: string }];
     result: KnowledgeUploadResult;
   };
