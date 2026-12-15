@@ -28,6 +28,7 @@ export function ProjectSelector() {
   const projects = useChatStore((s) => s.projects);
   const currentProjectId = useChatStore((s) => s.currentProjectId);
   const setViewMode = useChatStore((s) => s.setViewMode);
+  const setShowWorkspace = useChatStore((s) => s.setShowWorkspace);
   const defaultCwd = useWorkspaceDefaultCwd();
 
   const [open, setOpen] = useState(false);
@@ -67,7 +68,11 @@ export function ProjectSelector() {
   /** 绑定 / 切换 / 解绑。已开始的会话换目录前确认上下文重置 */
   const choose = async (projectId: string | null) => {
     setOpen(false);
-    await switchWorkspace(projectId);
+    const result = await switchWorkspace(projectId);
+    // 选定工作区后自动展开右侧文件树；取消 / 被拦截时不打扰
+    if (result === "switched" || result === "unchanged") {
+      setShowWorkspace(true);
+    }
     // 选完工作区回到输入框：菜单已关闭，焦点不应留在消失的列表项上
     requestComposerFocus();
   };
