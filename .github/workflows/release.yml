@@ -46,9 +46,8 @@ jobs:
     env:
       # 没有签名证书时，别让 electron-builder 去钥匙串里找签名身份
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
-      # 统一用官方源：runner 在海外，走 npmmirror 反而绕远
-      ELECTRON_MIRROR: https://github.com/electron/electron/releases/download/
-      NPM_CONFIG_ELECTRON_BUILDER_BINARIES_MIRROR: https://github.com/electron-userland/electron-builder-binaries/releases/download/
+      # 不覆盖 ELECTRON_MIRROR / ELECTRON_BUILDER_BINARIES_MIRROR：
+      # electron-builder 默认就用海外官方 GitHub 源，覆盖后反而缺少版本号目录导致 404
 
     steps:
       - uses: actions/checkout@v4
