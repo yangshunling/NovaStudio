@@ -1,6 +1,6 @@
 # NOTICE
 
-**Nova Studio 0.9.0**
+**Nova Studio 1.0.0**
 
 本文件列出 Nova Studio 随安装包分发的第三方软件与资源，以及各自的许可条款。
 打包时 `resources/` 会被整体复制到安装目录，最终用户可在
@@ -18,6 +18,14 @@
 | 组件 | 版本 | 许可证 |
 | --- | --- | --- |
 | [@assistant-ui/react](https://github.com/assistant-ui/assistant-ui) | 0.15.26 | MIT |
+| @file-viewer/assets-ppt | 3.3.6 | Apache-2.0 |
+| @file-viewer/assets-standard | 3.3.6 | Apache-2.0 |
+| @file-viewer/core | 3.3.6 | Apache-2.0 |
+| @file-viewer/renderer-pdf | 3.3.6 | Apache-2.0 |
+| @file-viewer/renderer-presentation | 3.3.6 | Apache-2.0 |
+| @file-viewer/renderer-spreadsheet | 3.3.6 | Apache-2.0 |
+| @file-viewer/renderer-word | 3.3.6 | Apache-2.0 |
+| @file-viewer/web | 3.3.6 | Apache-2.0 |
 | [@xterm/addon-fit](https://github.com/xtermjs/xterm.js) | 0.11.0 | MIT |
 | [@xterm/xterm](https://github.com/xtermjs/xterm.js) | 6.0.0 | MIT |
 | [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) | 11.10.0 | MIT |
@@ -35,32 +43,36 @@
 
 ### 1.2 间接依赖
 
-运行时依赖树共 288 个包（含上表 15 个直接依赖），全部为宽松许可证，
-未包含 GPL / AGPL / LGPL 等 copyleft 组件。
+运行时依赖树共 323 个包（含上表 23 个直接依赖），全部为宽松许可证或可选用宽松条款的双许可组件，本项目未引入 GPL / AGPL / LGPL 等 copyleft 组件。
 
 | 许可证 | 数量 |
 | --- | --- |
-| MIT | 268 |
+| MIT | 283 |
+| Apache-2.0 | 17 |
 | ISC | 10 |
-| Apache-2.0 | 2 |
+| BSD-2-Clause | 2 |
 | BSD-3-Clause | 2 |
-| BSD-2-Clause | 1 |
+| (BSD-2-Clause OR MIT OR Apache-2.0) | 1 |
+| (MIT AND Zlib) | 1 |
+| (MIT OR GPL-3.0-or-later) | 1 |
+| (MIT OR WTFPL) | 1 |
+| (MPL-2.0 OR Apache-2.0) | 1 |
 | 0BSD | 1 |
-| Python-2.0 | 1 |
 | BlueOak-1.0.0 | 1 |
-| MIT OR WTFPL | 1 |
-| BSD-2-Clause OR MIT OR Apache-2.0 | 1 |
+| OFL-1.1 | 1 |
+| Python-2.0 | 1 |
 
 完整清单按许可证分组如下：
 
 <details>
-<summary>MIT（268）</summary>
+<summary>MIT（283）</summary>
 
 - `@assistant-ui/core@0.3.25`
 - `@assistant-ui/react@0.15.26`
 - `@assistant-ui/store@0.3.18`
 - `@assistant-ui/tap@0.9.22`
 - `@babel/runtime@7.29.10`
+- `@file-viewer/doc@3.3.6`
 - `@floating-ui/core@1.8.0`
 - `@floating-ui/dom@1.8.0`
 - `@floating-ui/react-dom@2.1.9`
@@ -143,8 +155,10 @@
 - `@types/prop-types@15.7.15`
 - `@types/react@18.3.31`
 - `@types/react-dom@18.3.7`
-- `@types/unist@3.0.3`
+- `@types/trusted-types@2.0.7`
 - `@types/unist@2.0.11`
+- `@types/unist@3.0.3`
+- `@xmldom/xmldom@0.9.12`
 - `@xterm/addon-fit@0.11.0`
 - `@xterm/xterm@6.0.0`
 - `aria-hidden@1.2.6`
@@ -163,6 +177,7 @@
 - `character-entities-legacy@3.0.0`
 - `character-reference-invalid@2.0.1`
 - `comma-separated-tokens@2.0.3`
+- `core-util-is@1.0.2`
 - `csstype@3.2.3`
 - `debug@4.4.3`
 - `decode-named-character-reference@1.3.0`
@@ -171,6 +186,7 @@
 - `dequal@2.0.3`
 - `detect-node-es@1.1.0`
 - `devlop@1.1.0`
+- `e-virt-table@1.4.18`
 - `electron-updater@6.8.11`
 - `emoji-regex-xs@1.0.0`
 - `end-of-stream@1.4.5`
@@ -193,16 +209,19 @@
 - `hastscript@9.0.3`
 - `html-url-attributes@3.0.1`
 - `html-void-elements@3.0.0`
+- `immediate@3.0.6`
 - `inline-style-parser@0.2.7`
 - `is-alphabetical@2.0.1`
 - `is-alphanumerical@2.0.1`
 - `is-decimal@2.0.1`
 - `is-hexadecimal@2.0.1`
 - `is-plain-obj@4.1.0`
+- `isarray@1.0.0`
 - `js-tokens@4.0.0`
 - `js-yaml@4.3.2`
 - `jsonfile@6.2.1`
 - `lazy-val@1.0.5`
+- `lie@3.3.0`
 - `lodash.escaperegexp@4.1.2`
 - `lodash.isequal@4.5.0`
 - `longest-streak@3.1.0`
@@ -265,6 +284,7 @@
 - `parse-entities@4.0.2`
 - `parse5@7.3.0`
 - `prebuild-install@7.1.3`
+- `process-nextick-args@2.0.1`
 - `property-information@7.2.0`
 - `pump@3.0.4`
 - `radix-ui@1.7.0`
@@ -275,6 +295,7 @@
 - `react-remove-scroll-bar@2.3.8`
 - `react-style-singleton@2.2.3`
 - `react-textarea-autosize@8.5.9`
+- `readable-stream@2.3.8`
 - `readable-stream@3.6.2`
 - `regex@5.1.1`
 - `regex-recursion@5.1.1`
@@ -285,13 +306,16 @@
 - `remark-parse@11.0.0`
 - `remark-rehype@11.1.2`
 - `remark-stringify@11.0.0`
+- `safe-buffer@5.1.2`
 - `safe-buffer@5.2.1`
 - `safe-content-frame@0.0.33`
 - `scheduler@0.23.2`
+- `setimmediate@1.0.5`
 - `shiki@1.29.2`
 - `simple-concat@1.0.1`
 - `simple-get@4.0.1`
 - `space-separated-tokens@2.0.2`
+- `string_decoder@1.1.1`
 - `string_decoder@1.3.0`
 - `stringify-entities@4.0.4`
 - `strip-json-comments@2.0.1`
@@ -300,6 +324,7 @@
 - `tar-fs@2.1.5`
 - `tar-stream@2.2.0`
 - `tiny-typed-emitter@2.1.0`
+- `tinycolor2@1.6.0`
 - `trim-lines@3.0.1`
 - `trough@2.2.0`
 - `unified@11.0.5`
@@ -315,15 +340,39 @@
 - `use-latest@1.3.0`
 - `use-sidecar@1.1.3`
 - `use-sync-external-store@1.7.0`
+- `utif@3.1.0`
 - `util-deprecate@1.0.2`
 - `vfile@6.0.3`
 - `vfile-location@5.0.3`
 - `vfile-message@4.0.3`
 - `web-namespaces@2.0.1`
 - `zod@4.6.5`
-- `zustand@5.0.15`
 - `zustand@4.5.7`
+- `zustand@5.0.15`
 - `zwitch@2.0.4`
+
+</details>
+
+<details>
+<summary>Apache-2.0（17）</summary>
+
+- `@file-viewer/asset-installer@3.3.6`
+- `@file-viewer/assets-ppt@3.3.6`
+- `@file-viewer/assets-standard@3.3.6`
+- `@file-viewer/core@3.3.6`
+- `@file-viewer/docx@0.3.42`
+- `@file-viewer/ppt@1.0.2`
+- `@file-viewer/pptx@3.3.6`
+- `@file-viewer/renderer-pdf@3.3.6`
+- `@file-viewer/renderer-ppt@3.3.6`
+- `@file-viewer/renderer-pptx@3.3.6`
+- `@file-viewer/renderer-presentation@3.3.6`
+- `@file-viewer/renderer-spreadsheet@3.3.6`
+- `@file-viewer/renderer-word@3.3.6`
+- `@file-viewer/web@3.3.6`
+- `detect-libc@2.1.2`
+- `styled-exceljs@0.21.6`
+- `tunnel-agent@0.6.0`
 
 </details>
 
@@ -344,10 +393,10 @@
 </details>
 
 <details>
-<summary>Apache-2.0（2）</summary>
+<summary>BSD-2-Clause（2）</summary>
 
-- `detect-libc@2.1.2`
-- `tunnel-agent@0.6.0`
+- `dingbat-to-unicode@1.0.2`
+- `entities@6.0.1`
 
 </details>
 
@@ -360,16 +409,23 @@
 </details>
 
 <details>
-<summary>Python-2.0（1）</summary>
+<summary>(BSD-2-Clause OR MIT OR Apache-2.0)（1）</summary>
 
-- `argparse@2.0.1`
+- `rc@1.2.8`
 
 </details>
 
 <details>
-<summary>BSD-2-Clause（1）</summary>
+<summary>(MIT AND Zlib)（1）</summary>
 
-- `entities@6.0.1`
+- `pako@1.0.11`
+
+</details>
+
+<details>
+<summary>(MIT OR GPL-3.0-or-later)（1）</summary>
+
+- `jszip@3.10.2`
 
 </details>
 
@@ -381,9 +437,16 @@
 </details>
 
 <details>
-<summary>(BSD-2-Clause OR MIT OR Apache-2.0)（1）</summary>
+<summary>(MPL-2.0 OR Apache-2.0)（1）</summary>
 
-- `rc@1.2.8`
+- `dompurify@3.4.18`
+
+</details>
+
+<details>
+<summary>0BSD（1）</summary>
+
+- `tslib@2.8.1`
 
 </details>
 
@@ -395,9 +458,16 @@
 </details>
 
 <details>
-<summary>0BSD（1）</summary>
+<summary>OFL-1.1（1）</summary>
 
-- `tslib@2.8.1`
+- `@fontsource-variable/noto-sans-sc@5.3.1`
+
+</details>
+
+<details>
+<summary>Python-2.0（1）</summary>
+
+- `argparse@2.0.1`
 
 </details>
 
@@ -407,14 +477,18 @@
 
 | 许可证 | 组件 | 说明 |
 | --- | --- | --- |
-| Apache-2.0 | `detect-libc@2.1.2`、`tunnel-agent@0.6.0` | 保留版权、许可声明与变更说明 |
+| Apache-2.0 | `@file-viewer/*@3.3.6`（`asset-installer`、`assets-ppt`、`assets-standard`、`core`、`renderer-pdf`、`renderer-ppt`、`renderer-pptx`、`renderer-presentation`、`renderer-spreadsheet`、`renderer-word`、`web`）、`@file-viewer/docx@0.3.42`、`@file-viewer/ppt@1.0.2`、`styled-exceljs@0.21.6`、`detect-libc@2.1.2`、`tunnel-agent@0.6.0` | 保留版权、许可声明与变更说明（NOTICE） |
+| OFL-1.1 | `@fontsource-variable/noto-sans-sc@5.3.1` | 随文件查看器嵌入的 Noto Sans SC 字体，保留 OFL 许可与版权声明 |
 | Python-2.0 | `argparse@2.0.1` | Python Software Foundation License |
 | BSD-3-Clause | `ieee754@1.2.1`、`secure-json-parse@4.1.0` | 不得以作者名义背书 |
-| BSD-2-Clause | `entities@6.0.1` | 保留版权与免责声明 |
+| BSD-2-Clause | `entities@6.0.1`、`dingbat-to-unicode@1.0.2` | 保留版权与免责声明 |
 | BlueOak-1.0.0 | `sax@1.6.1` | 宽松许可，允许商业使用 |
 | 0BSD | `tslib@2.8.1` | 无署名要求 |
 | MIT OR WTFPL | `expand-template@2.0.3` | 本项目按 MIT 条款使用 |
 | BSD-2-Clause OR MIT OR Apache-2.0 | `rc@1.2.8` | 本项目按 MIT 条款使用 |
+| MPL-2.0 OR Apache-2.0 | `dompurify@3.4.18` | 本项目按 Apache-2.0 条款使用 |
+| MIT OR GPL-3.0-or-later | `jszip@3.10.2` | 本项目按 MIT 条款使用 |
+| MIT AND Zlib | `pako@1.0.11` | 需同时保留 MIT 与 Zlib 声明 |
 
 ### 1.4 构建期依赖（不随安装包分发）
 
@@ -469,7 +543,7 @@ npx license-checker --production --json > licenses.json
 
 ## 四、维护
 
-本文件依据 `package-lock.json` 生成，对应 `package.json` 中的版本 `0.9.0`。
+本文件依据 `package-lock.json` 生成，对应 `package.json` 中的版本 `1.0.0`。
 
 新增或升级依赖后：
 

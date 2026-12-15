@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/yangshunling/NovaStudio/releases"><img src="https://img.shields.io/github/v/release/yangshunling/NovaStudio?style=flat&amp;label=version&amp;color=2EA44F" alt="최신 버전" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows-0078D4?style=flat&amp;logo=windows&amp;logoColor=white" alt="플랫폼: Windows" />
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="플랫폼: Windows, macOS, Linux" />
   <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="라이선스: MIT" />
 </p>
 
@@ -12,9 +12,9 @@
   <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <b>한국어</b> · <a href="README.ja.md">日本語</a>
 </p>
 
-<h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>Windows 버전 다운로드</ins></a></h3>
+<h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>Windows · macOS · Linux 버전 다운로드</ins></a></h3>
 
-<p align="center"><sub>v0.9.0 얼리 액세스 · macOS / Linux 설치 패키지는 아직 제공하지 않습니다</sub></p>
+<p align="center"><sub>v1.0.0 · Windows x64 · macOS(Intel / Apple Silicon) · Linux(AppImage / deb)</sub></p>
 
 <p align="center">
   <a href="resources/preview/封面.png"><img src="resources/preview/封面.png" alt="Nova Studio 브랜드 커버: 창 하나로 AI 디지털 팀 전체를 관리" width="100%" /></a>
@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <a href="#session">세션 워크스페이스</a> · <a href="#workflow">워크플로</a> · <a href="#employees">디지털 직원</a> · <a href="#assets">자산</a> · <a href="#workspace">워크스페이스</a> · <a href="#automation">자동화 작업</a> · <a href="#local-first">로컬 우선</a> · <a href="#quick-start">빠른 시작</a> · <a href="#docs">문서</a>
+  <a href="#session">세션 워크스페이스</a> · <a href="#workflow">워크플로</a> · <a href="#employees">디지털 직원</a> · <a href="#assets">자산</a> · <a href="#workspace">워크스페이스</a> · <a href="#usage">사용량 통계</a> · <a href="#local-first">로컬 우선</a> · <a href="#quick-start">빠른 시작</a> · <a href="#docs">문서</a>
 </p>
 
 ---
@@ -104,19 +104,21 @@ Nova를 떠나지 않고도 오른쪽에 파일 트리, Git 상태, 터미널이
 - 변경 목록, diff, 브랜치 전환, 커밋을 같은 콘솔에서 처리합니다.
 - 터미널은 대화와 나란히 표시되며 Nova를 떠날 필요가 없습니다.
 
-<a name="automation"></a>
+<a name="usage"></a>
 
-## 06 · 자동화 작업과 트리거
+## 06 · 사용량 통계
 
-자연어 작업과 예약 워크플로가 하나의 자동화 계층을 공유합니다. 작업은 자동으로 실행되고, 트리거는 시간 규칙에 따라 워크플로를 시작합니다.
+모든 대화, 워크플로, 자동화 실행이 로컬 사용량 원장에 기록되어 토큰 소비와 비용을 한눈에 볼 수 있습니다.
 
-<p align="center"><a href="resources/preview/触发器.png"><img src="resources/preview/触发器.png" alt="트리거 카드: 매일, 매주, 간격 규칙, 다음 실행 시간, 연결된 워크플로" width="100%"></a></p>
+<p align="center"><a href="resources/preview/用量统计.png"><img src="resources/preview/用量统计.png" alt="사용량 통계: 개요 지표, 토큰 소비 누적 차트, 토큰 구성, 시간대 히트맵, 세션 Top 랭킹" width="100%"></a></p>
 
-<p align="center"><sub>매일 / 매주 / 간격 트리거 · 다음 실행 시간을 한눈에 · 트리거 하나에 여러 워크플로 연결</sub></p>
+<p align="center"><sub>구간 개요 · 토큰 추세와 구성 · 시간대 히트맵 · 세션 Top 랭킹</sub></p>
 
-- 보드형 작업 관리로 작업 상태를 한눈에 볼 수 있습니다.
-- 각 작업의 실행 상세를 확인할 수 있습니다.
-- 트리거는 매일, 매주, 간격 규칙을 지원하며 언제든 활성화하거나 비활성화할 수 있습니다.
+- 구간 개요: 총 소비, 비용, 대화 턴, 턴당 평균, 활성 세션, 일평균, 피크, 캐시 읽기 비율을 오늘 / 최근 7일 / 최근 30일 / 최근 90일 / 전체 기준으로 표시하며, 오늘은 시간별, 90일은 주별, 나머지는 일별로 집계합니다.
+- 추세와 구성: 토큰 유형(입력 / 캐시 쓰기 / 캐시 읽기 / 출력)별 누적 차트와 표 전환, 임의 시간 구간을 클릭해 상세 내역 확인, 캐시 적중률 제공.
+- 다차원 분석: 7 × 24 시간대 히트맵, 세션 Top 랭킹, 출처(대화 / 워크플로 / 자동화), 디지털 직원, 모델, 워크스페이스별 분포 순위.
+- 필터와 내보내기: 출처, 디지털 직원, 모델로 모든 카드를 필터링하고 필터 컨텍스트가 포함된 Excel 상세 내역을 한 번에 내보냅니다.
+- 비용은 CLI가 보고한 값을 우선 사용하며, 보고되지 않은 경우 모델 단가로 추정해 추정치로 표시합니다.
 
 <a name="local-first"></a>
 
@@ -132,7 +134,10 @@ Nova 클라우드 계정, 모델 호스팅, 지식 베이스 벡터화, 다중 �
 
 ### 설치 및 사용
 
-1. **Nova Studio 설치** — [Releases](https://github.com/yangshunling/NovaStudio/releases)에서 Windows 설치 패키지를 내려받거나, 아래 안내대로 소스에서 실행합니다.
+1. **Nova Studio 설치** — [Releases](https://github.com/yangshunling/NovaStudio/releases)에서 사용 중인 플랫폼에 맞는 설치 패키지를 내려받거나, 아래 안내대로 소스에서 실행합니다.
+   - **Windows**: `NovaStudio-Setup-<version>-win-x64.exe`
+   - **macOS**: `NovaStudio-<version>-mac-x64.dmg`(Intel) 또는 `NovaStudio-<version>-mac-arm64.dmg`(Apple Silicon)
+   - **Linux**: `NovaStudio-<version>-linux-x86_64.AppImage` 또는 `NovaStudio-<version>-linux-amd64.deb`
 2. **Nova Studio 실행** — 로컬 Claude Code를 자동으로 감지합니다.
 3. **Claude Code 설치** — 설치가 감지되지 않으면 원클릭 설치를 클릭합니다.
 4. **세션 시작** — 바로 대화를 시작하고, 파일 접근이 필요할 때 워크스페이스를 연결합니다.
@@ -141,13 +146,15 @@ Nova 클라우드 계정, 모델 호스팅, 지식 베이스 벡터화, 다중 �
 
 ### 소스에서 실행
 
-Node.js 20+와 npm 9+가 필요합니다. 패키징 스크립트는 현재 Windows만 대상으로 합니다.
+Node.js 22+와 npm 9+가 필요합니다. 패키징 스크립트는 Windows / macOS / Linux를 지원하며, `v*` 태그를 푸시하면 GitHub Actions가 세 플랫폼을 모두 빌드해 게시합니다.
 
 ```bash
 npm install           # 의존성 설치
 npm run dev           # 개발 모드: 핫 리로드 창
 npm run build         # out/로 빌드
 npm run package:win   # Windows 설치 패키지를 release/에 패키징
+npm run package:mac   # macOS dmg / zip을 release/에 패키징
+npm run package:linux # Linux AppImage / deb를 release/에 패키징
 ```
 
 <a name="docs"></a>

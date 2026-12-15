@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/yangshunling/NovaStudio/releases"><img src="https://img.shields.io/github/v/release/yangshunling/NovaStudio?style=flat&amp;label=version&amp;color=2EA44F" alt="Latest version" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows-0078D4?style=flat&amp;logo=windows&amp;logoColor=white" alt="Platform: Windows" />
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="Platform: Windows, macOS, Linux" />
   <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="License: MIT" />
 </p>
 
@@ -12,9 +12,9 @@
   <b>English</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ko.md">한국어</a> · <a href="README.ja.md">日本語</a>
 </p>
 
-<h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>Download for Windows</ins></a></h3>
+<h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>Download for Windows · macOS · Linux</ins></a></h3>
 
-<p align="center"><sub>v0.9.0 early access · macOS and Linux installers are not available yet</sub></p>
+<p align="center"><sub>v1.0.0 · Windows x64 · macOS (Intel & Apple Silicon) · Linux (AppImage / deb)</sub></p>
 
 <p align="center">
   <a href="resources/preview/封面.png"><img src="resources/preview/封面.png" alt="Nova Studio brand cover: one window for your entire AI digital team" width="100%" /></a>
@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <a href="#session">Session Workspace</a> · <a href="#workflow">Workflows</a> · <a href="#employees">Digital Employees</a> · <a href="#assets">Assets</a> · <a href="#workspace">Workspace</a> · <a href="#automation">Automation</a> · <a href="#local-first">Local-first</a> · <a href="#quick-start">Quick Start</a> · <a href="#docs">Docs</a>
+  <a href="#session">Session Workspace</a> · <a href="#workflow">Workflows</a> · <a href="#employees">Digital Employees</a> · <a href="#assets">Assets</a> · <a href="#workspace">Workspace</a> · <a href="#usage">Usage Statistics</a> · <a href="#local-first">Local-first</a> · <a href="#quick-start">Quick Start</a> · <a href="#docs">Docs</a>
 </p>
 
 ---
@@ -104,19 +104,21 @@ A persistent file tree, Git status, and terminal on the right—without leaving 
 - Changed files, diffs, branch switching, and commits in the same console.
 - Terminal side by side with the conversation, without leaving Nova.
 
-<a name="automation"></a>
+<a name="usage"></a>
 
-## 06 · Automation & Triggers
+## 06 · Usage Statistics
 
-Natural-language tasks and scheduled workflows share one automation layer: tasks run automatically, and triggers start workflows on time rules.
+Every chat, workflow, and automation run is recorded in a local usage ledger, so token consumption and cost are always clear.
 
-<p align="center"><a href="resources/preview/触发器.png"><img src="resources/preview/触发器.png" alt="Trigger cards: daily, weekly, and interval rules with next run time and bound workflows" width="100%"></a></p>
+<p align="center"><a href="resources/preview/用量统计.png"><img src="resources/preview/用量统计.png" alt="Usage statistics: overview metrics, stacked token consumption chart, token composition, time-of-day heatmap, and top sessions" width="100%"></a></p>
 
-<p align="center"><sub>Daily / weekly / interval triggers · next run at a glance · one or more workflows per trigger</sub></p>
+<p align="center"><sub>Range overview · token trend and composition · time-of-day heatmap · top sessions</sub></p>
 
-- Board-style task management with status at a glance.
-- View execution details for every task.
-- Triggers support daily, weekly, and interval rules, and can be enabled or disabled at any time.
+- Range overview: total tokens, cost, turns, average per turn, active sessions, daily average, peak, and cache-read share, across Today / 7 days / 30 days / 90 days / All; today is bucketed hourly, 90 days weekly, and the rest daily.
+- Trend and composition: stacked by token type (input / cache write / cache read / output), switchable between chart and table; click any time bucket to open its breakdown, alongside the cache hit rate.
+- Multi-dimensional analysis: a 7 × 24 time-of-day heatmap, a top-sessions leaderboard, and rankings by source (chat / workflow / automation), digital employee, model, and workspace.
+- Filters and export: filter every card by source, digital employee, and model, and export the filtered details to Excel in one click.
+- Cost comes from the CLI report when available; otherwise it is estimated from model pricing and marked as estimated.
 
 <a name="local-first"></a>
 
@@ -132,7 +134,10 @@ No Nova cloud accounts, model hosting, knowledge-base vectorization, multi-user 
 
 ### Install and use
 
-1. **Install Nova Studio** — download the Windows installer from [Releases](https://github.com/yangshunling/NovaStudio/releases), or run from source as described below.
+1. **Install Nova Studio** — download the installer for your platform from [Releases](https://github.com/yangshunling/NovaStudio/releases), or run from source as described below.
+   - **Windows**: `NovaStudio-Setup-<version>-win-x64.exe`
+   - **macOS**: `NovaStudio-<version>-mac-x64.dmg` (Intel) or `NovaStudio-<version>-mac-arm64.dmg` (Apple Silicon)
+   - **Linux**: `NovaStudio-<version>-linux-x86_64.AppImage` or `NovaStudio-<version>-linux-amd64.deb`
 2. **Launch Nova Studio** — it detects the local Claude Code automatically.
 3. **Install Claude Code** — if it is not detected, click one-click install.
 4. **Start a session** — chat right away; bind a workspace when file access is needed.
@@ -141,13 +146,15 @@ No Nova cloud accounts, model hosting, knowledge-base vectorization, multi-user 
 
 ### Run from source
 
-Requires Node.js 20+ and npm 9+. Packaging scripts currently target Windows only.
+Requires Node.js 22+ and npm 9+. Packaging scripts cover Windows, macOS, and Linux; pushing a `v*` tag makes GitHub Actions build and publish all three platforms.
 
 ```bash
 npm install           # Install dependencies
 npm run dev           # Dev mode: hot-reload window
 npm run build         # Build to out/
 npm run package:win   # Package the Windows installer into release/
+npm run package:mac   # Package the macOS dmg / zip into release/
+npm run package:linux # Package the Linux AppImage / deb into release/
 ```
 
 <a name="docs"></a>

@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/yangshunling/NovaStudio/releases"><img src="https://img.shields.io/github/v/release/yangshunling/NovaStudio?style=flat&amp;label=version&amp;color=2EA44F" alt="最新版本" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows-0078D4?style=flat&amp;logo=windows&amp;logoColor=white" alt="平台：Windows" />
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="平台：Windows、macOS、Linux" />
   <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="许可：MIT" />
 </p>
 
@@ -12,9 +12,9 @@
   <a href="README.md">English</a> · <b>简体中文</b> · <a href="README.ko.md">한국어</a> · <a href="README.ja.md">日本語</a>
 </p>
 
-<h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>下载 Windows 版</ins></a></h3>
+<h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>下载 Windows / macOS / Linux 版</ins></a></h3>
 
-<p align="center"><sub>v0.9.0 抢先体验 · 暂不提供 macOS / Linux 安装包</sub></p>
+<p align="center"><sub>v1.0.0 · Windows x64 · macOS（Intel 与 Apple 芯片）· Linux（AppImage / deb）</sub></p>
 
 <p align="center">
   <a href="resources/preview/封面.png"><img src="resources/preview/封面.png" alt="Nova Studio 品牌封面：一个窗口，管理你的整个 AI 数字团队" width="100%" /></a>
@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <a href="#session">会话工作台</a> · <a href="#workflow">工作流</a> · <a href="#employees">数字员工</a> · <a href="#assets">资产</a> · <a href="#workspace">工作区</a> · <a href="#automation">自动化任务</a> · <a href="#local-first">本地优先</a> · <a href="#quick-start">快速开始</a> · <a href="#docs">文档</a>
+  <a href="#session">会话工作台</a> · <a href="#workflow">工作流</a> · <a href="#employees">数字员工</a> · <a href="#assets">资产</a> · <a href="#workspace">工作区</a> · <a href="#usage">用量统计</a> · <a href="#local-first">本地优先</a> · <a href="#quick-start">快速开始</a> · <a href="#docs">文档</a>
 </p>
 
 ---
@@ -104,19 +104,21 @@ Skill、MCP、知识库与提示词统一沉淀为可引用的资产，按需绑
 - 变更列表、diff、分支切换与提交在同一控制台完成。
 - 终端与对话并排，无需离开 Nova。
 
-<a name="automation"></a>
+<a name="usage"></a>
 
-## 06 · 自动化任务与触发器
+## 06 · 用量统计
 
-自然语言任务与定时工作流共用一套自动化能力：任务自动执行，触发器按时间规则启动工作流。
+每一次对话、工作流与自动化运行都会记入本地用量账本，token 消耗与费用一目了然。
 
-<p align="center"><a href="resources/preview/触发器.png"><img src="resources/preview/触发器.png" alt="触发器卡片：每天、每周与间隔规则，下次执行时间与绑定的工作流" width="100%"></a></p>
+<p align="center"><a href="resources/preview/用量统计.png"><img src="resources/preview/用量统计.png" alt="用量统计：总览指标、token 消耗堆叠图、Token 构成、时段热力图与会话 Top 榜" width="100%"></a></p>
 
-<p align="center"><sub>每天 / 每周 / 间隔触发器 · 下次执行一目了然 · 一个触发器可绑定多个工作流</sub></p>
+<p align="center"><sub>区间总览 · token 趋势与构成 · 时段热力图 · 会话 Top 榜</sub></p>
 
-- 看板式任务管理，任务状态一目了然。
-- 可查看每次任务的执行详情。
-- 触发器支持每天、每周、间隔规则，可随时启用或停用。
+- 区间总览：总消耗、费用、对话轮次、平均每轮、活跃会话、日均、峰值与缓存读占，按今日 / 近 7 天 / 近 30 天 / 近 90 天 / 全部切换；今日按小时、90 天按周、其余按天分桶。
+- 趋势与构成：按 token 类型（输入 / 缓存写 / 缓存读 / 输出）堆叠展示，可在图表与表格间切换；点击任意时间桶展开明细，并给出缓存命中率。
+- 多维分析：7 × 24 时段热力图、会话 Top 榜，以及来源（对话 / 工作流 / 自动化）、数字员工、模型与工作区分布排行。
+- 筛选与导出：按来源、数字员工与模型筛选所有卡片，一键导出带筛选上下文的 Excel 明细。
+- 费用口径以 CLI 回报为准；未回报时按模型价目估算，并在页面标注。
 
 <a name="local-first"></a>
 
@@ -132,7 +134,10 @@ Skill、MCP、知识库与提示词统一沉淀为可引用的资产，按需绑
 
 ### 安装使用
 
-1. **安装 Nova Studio** —— 从 [Releases](https://github.com/yangshunling/NovaStudio/releases) 下载 Windows 安装包，或按下方说明从源码运行。
+1. **安装 Nova Studio** —— 从 [Releases](https://github.com/yangshunling/NovaStudio/releases) 下载对应平台的安装包，或按下方说明从源码运行。
+   - **Windows**：`NovaStudio-Setup-<version>-win-x64.exe`
+   - **macOS**：`NovaStudio-<version>-mac-x64.dmg`（Intel）或 `NovaStudio-<version>-mac-arm64.dmg`（Apple 芯片）
+   - **Linux**：`NovaStudio-<version>-linux-x86_64.AppImage` 或 `NovaStudio-<version>-linux-amd64.deb`
 2. **启动 Nova Studio** —— 自动检测本机 Claude Code。
 3. **安装 Claude Code** —— 若检测到未安装，点击一键安装。
 4. **新建会话** —— 直接开始对话，需要读写文件时再绑定工作区。
@@ -141,13 +146,15 @@ Skill、MCP、知识库与提示词统一沉淀为可引用的资产，按需绑
 
 ### 从源码运行
 
-需要 Node.js 20+、npm 9+。打包脚本目前仅面向 Windows。
+需要 Node.js 22+、npm 9+。打包脚本支持 Windows、macOS 与 Linux；推送 `v*` tag 后由 GitHub Actions 自动构建并发布三端安装包。
 
 ```bash
 npm install           # 安装依赖
 npm run dev           # 开发模式：热更新窗口
 npm run build         # 构建到 out/
 npm run package:win   # 打包 Windows 安装包到 release/
+npm run package:mac   # 打包 macOS dmg / zip 到 release/
+npm run package:linux # 打包 Linux AppImage / deb 到 release/
 ```
 
 <a name="docs"></a>
