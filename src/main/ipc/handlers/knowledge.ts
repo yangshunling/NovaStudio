@@ -17,6 +17,7 @@ import {
   listKnowledgeBases,
   listKnowledgeDocuments,
   readKnowledgeDocument,
+  reorderKnowledgeBases,
   resolveDocumentPath,
   searchKnowledge,
   updateKnowledgeBase,
@@ -36,6 +37,13 @@ export function registerKnowledgeHandlers(): void {
   handle("knowledge:update", ({ id, name, description }) =>
     updateKnowledgeBase(id, name, description),
   );
+
+  handle("knowledge:reorder", ({ ids }) => {
+    if (!Array.isArray(ids) || ids.length === 0) {
+      throw new Error("知识库排序参数无效");
+    }
+    return reorderKnowledgeBases(ids);
+  });
 
   /**
    * 删除知识库前先确认没有数字员工绑着它。

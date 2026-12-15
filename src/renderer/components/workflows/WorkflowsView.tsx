@@ -12,12 +12,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import {
-  ChevronRight, Copy, Folder, FolderKanban, History, PenLine, Play, Plus, SquarePen, Trash2, Workflow as WorkflowIcon, Zap } from "lucide-react";
+  ChevronRight, Copy, Folder, FolderKanban, GripVertical, History, PenLine, Play, Plus, SquarePen, Trash2, Workflow as WorkflowIcon, Zap } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { newId, timeAgo, toMessage } from "../../lib/utils";
 import { useLoad } from "../../hooks/useLoad";
 import { useFilteredList } from "../../hooks/useFilteredList";
 import { useContextMenu } from "../../hooks/useContextMenu";
+import { moveKey, useListReorder } from "../../hooks/useListReorder";
 import { useChatStore } from "../../stores/chat";
 import { useEmployeesStore } from "../../stores/employees";
 import { toast } from "../../stores/toast";
@@ -36,6 +37,7 @@ import {
 import { Page, PageHeader } from "../ui/Page";
 import { SearchInput } from "../ui/SearchInput";
 import { ListItem, ListPane } from "../ui/ListPane";
+import { SortMenuItems } from "../ui/SortMenuItems";
 import {
   CARD_DESCRIPTION,
   CARD_FOOTER,
@@ -80,6 +82,14 @@ function defaultRunLabel(): string {
 /** 右键菜单尺寸：用于贴近视口边缘时收拢位置 */
 const WORKFLOW_MENU_HEIGHT = 340;
 
+/** 左侧工作区右键菜单尺寸：置顶 / 上移 / 下移（与「工作区」页的排序项一致） */
+const WORKSPACE_MENU_HEIGHT = 120;
+
+/** 工作流页右键菜单对象：工作流卡片或左侧工作区 */
+type WorkflowPageMenu =
+  | { kind: "workflow"; workflow: Workflow }
+  | { kind: "workspace"; workspace: Project };
+
 /** 新建工作流时预置开始 / 结束两个锚点，画布不至于空得没有参照 */
 function seedGraph(): WorkflowGraph {
   return {
@@ -107,6 +117,7 @@ export function WorkflowsView() {
   // 工作区列表复用 chat store（与工作区页、会话绑定共用同一份）
   const workspaces = useChatStore((s) => s.projects);
   const loadProjects = useChatStore((s) => s.loadProjects);
+  const reorderProjects = useChatStore((s) => s.reorderProjects);
   const employees = useEmployeesStore((s) => s.employees);
   const loadEmployees = useEmployeesStore((s) => s.load);
 
@@ -191,17 +202,17 @@ export function WorkflowsView() {
     { workflowId: string } | { workspaceId: string } | null
   >(null);
 
-  /** 右键菜单：工作流卡片使用，同一时间只开一个 */
+  /** 右键菜单：工作流卡片与左侧工作区共用，同一时间只开一个 */
   const {
     menu: contextMenu,
     closing: contextMenuClosing,
     openAt: openContextMenu,
     close: closeContextMenu,
     ref: contextMenuRef,
-  } = useContextMenu<Workflow>(MENU_WIDTH, WORKFLOW_MENU_HEIGHT);
+  } = useContextMenu<WorkflowPageMenu>(MENU_WIDTH, WORKFLOW_MENU_HEIGHT);
 
   const openWorkflowMenu = (workflow: Workflow, event: React.MouseEvent) => {
-    openContextMenu(workflow, event);
+    openContextMenu({ kind: "workflow", workflow }, event);
   };
 
   /** 首次骨架：等工作区 / 员工也加载完再展示，避免列表先空后跳 */
@@ -257,14 +268,6 @@ export function WorkflowsView() {
 
   const selectedWorkspace =
     workspaceOptions.find((item) => item.id === effectiveWorkspaceId) ?? null;
-
-  const counts = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const workflow of workflows) {
-      map.set(workflow.workspaceId, (map.get(workflow.workspaceId) ?? 0) + 1);
-    }
-    return map;
-  }, [workflows]);
 
   /** workflowId → 已绑定的触发器数量 */
   const triggerCounts = useMemo(() => {
@@ -376,11 +379,58 @@ export function WorkflowsView() {
     workflow.description,
   ]);
 
+  /** 左侧工作区列表：拖动排序与工作区页共用同一份持久化顺序 */
+  const { draggingKey, dropTarget, dragProps } = useListReorder({
+    keys: workspaces.map((workspace) => workspace.id),
+    onReorder: async (ids) => {
+      try {
+        await reorderProjects(ids);
+      } catch (err) {
+        toast.error(toMessage(err), 5000);
+      }
+    },
+  });
+
+  /** 右键菜单排序：置顶 / 上移一格 / 下移一格（与「工作区」页一致） */
+  const moveWorkspace = async (
+    workspace: Project,
+    target: "top" | "up" | "down",
+  ) => {
+    const next = moveKey(
+      workspaces.map((item) => item.id),
+      workspace.id,
+      target,
+    );
+    if (!next) return;
+    try {
+      await reorderProjects(next);
+    } catch (err) {
+      toast.error(toMessage(err), 5000);
+    }
+  };
+
+  const menuWorkflow =
+    contextMenu?.value.kind === "workflow" ? contextMenu.value.workflow : null;
+  const menuWorkspace =
+    contextMenu?.value.kind === "workspace" ? contextMenu.value.workspace : null;
+  const menuWorkspaceIndex = menuWorkspace
+    ? workspaces.findIndex((item) => item.id === menuWorkspace.id)
+    : -1;
+
   const editing = workflows.find((workflow) => workflow.id === editingId) ?? null;
 
   const selectWorkspace = (id: string) => {
     setSelectedWorkspaceId(id);
     setQuery("");
+  };
+
+  const openWorkspaceMenu = (workspace: Project, event: React.MouseEvent) => {
+    selectWorkspace(workspace.id);
+    openContextMenu(
+      { kind: "workspace", workspace },
+      event,
+      WORKSPACE_MENU_HEIGHT,
+    );
   };
 
   /** 工作区的新增 / 删除统一在「工作区」页面完成 */
@@ -670,9 +720,6 @@ export function WorkflowsView() {
               {workspaceOptions.map((workspace) => {
                 const active = workspace.id === effectiveWorkspaceId;
                 const isOrphan = workspace.id === ORPHAN_ID;
-                const count = isOrphan
-                  ? orphanWorkflows.length
-                  : (counts.get(workspace.id) ?? 0);
 
                 return (
                   <ListItem
@@ -686,10 +733,25 @@ export function WorkflowsView() {
                     monoSubtitle
                     titleAttr={workspace.cwd}
                     onClick={() => selectWorkspace(workspace.id)}
+                    onContextMenu={
+                      isOrphan
+                        ? undefined
+                        : (event) => openWorkspaceMenu(workspace, event)
+                    }
+                    {...(isOrphan ? {} : dragProps(workspace.id))}
+                    dragging={!isOrphan && draggingKey === workspace.id}
+                    dropPosition={
+                      !isOrphan && dropTarget?.key === workspace.id
+                        ? dropTarget.position
+                        : null
+                    }
                     trailing={
-                      <span className="shrink-0 ui-type-sub tabular-nums text-text-muted">
-                        {count}
-                      </span>
+                      !isOrphan ? (
+                        <GripVertical
+                          aria-hidden
+                          className="pointer-events-none h-3.5 w-3.5 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-60"
+                        />
+                      ) : undefined
                     }
                   />
                 );
@@ -1056,7 +1118,7 @@ export function WorkflowsView() {
         </DialogActions>
       </Dialog>
 
-      {/* 右键菜单：工作区 / 工作流卡片共用 */}
+      {/* 右键菜单：工作流卡片操作 / 左侧工作区排序（与「工作区」页一致） */}
       {contextMenu && (
         <MenuPanel
           x={contextMenu.x}
@@ -1064,71 +1126,85 @@ export function WorkflowsView() {
           menuRef={contextMenuRef}
           closing={contextMenuClosing}
         >
-          <MenuItem
-            icon={SquarePen}
-            label="编辑"
-            onClick={() => {
-              const workflow = contextMenu.value;
-              closeContextMenu();
-              openEditor(workflow);
-            }}
-          />
-          <MenuItem
-            icon={Play}
-            label="运行"
-            onClick={() => {
-              const workflow = contextMenu.value;
-              closeContextMenu();
-              openRunDialog(workflow);
-            }}
-          />
-          <MenuItem
-            icon={Zap}
-            label="触发器"
-            onClick={() => {
-              const workflow = contextMenu.value;
-              closeContextMenu();
-              void openTriggerDialog(workflow);
-            }}
-          />
-          <MenuItem
-            icon={History}
-            label="运行记录"
-            onClick={() => {
-              const workflow = contextMenu.value;
-              closeContextMenu();
-              setHistoryScope({ workflowId: workflow.id });
-            }}
-          />
-          <MenuItem
-            icon={PenLine}
-            label="重命名 / 说明"
-            onClick={() => {
-              const workflow = contextMenu.value;
-              closeContextMenu();
-              openRename(workflow);
-            }}
-          />
-          <MenuItem
-            icon={Copy}
-            label="复制工作流"
-            onClick={() => {
-              const workflow = contextMenu.value;
-              closeContextMenu();
-              void duplicateWorkflow(workflow);
-            }}
-          />
-          <MenuSeparator />
-          <MenuItem
-            icon={Trash2}
-            label="删除工作流"
-            danger
-            onClick={() => {
-              const workflow = contextMenu.value;
-              closeContextMenu();
-              void deleteWorkflow(workflow);
-            }}
-          />
+          {menuWorkflow ? (
+            <>
+              <MenuItem
+                icon={SquarePen}
+                label="编辑"
+                onClick={() => {
+                  if (!menuWorkflow) return;
+                  closeContextMenu();
+                  openEditor(menuWorkflow);
+                }}
+              />
+              <MenuItem
+                icon={Play}
+                label="运行"
+                onClick={() => {
+                  if (!menuWorkflow) return;
+                  closeContextMenu();
+                  openRunDialog(menuWorkflow);
+                }}
+              />
+              <MenuItem
+                icon={Zap}
+                label="触发器"
+                onClick={() => {
+                  if (!menuWorkflow) return;
+                  closeContextMenu();
+                  void openTriggerDialog(menuWorkflow);
+                }}
+              />
+              <MenuItem
+                icon={History}
+                label="运行记录"
+                onClick={() => {
+                  if (!menuWorkflow) return;
+                  closeContextMenu();
+                  setHistoryScope({ workflowId: menuWorkflow.id });
+                }}
+              />
+              <MenuItem
+                icon={PenLine}
+                label="重命名 / 说明"
+                onClick={() => {
+                  if (!menuWorkflow) return;
+                  closeContextMenu();
+                  openRename(menuWorkflow);
+                }}
+              />
+              <MenuItem
+                icon={Copy}
+                label="复制工作流"
+                onClick={() => {
+                  if (!menuWorkflow) return;
+                  closeContextMenu();
+                  void duplicateWorkflow(menuWorkflow);
+                }}
+              />
+              <MenuSeparator />
+              <MenuItem
+                icon={Trash2}
+                label="删除工作流"
+                danger
+                onClick={() => {
+                  if (!menuWorkflow) return;
+                  closeContextMenu();
+                  void deleteWorkflow(menuWorkflow);
+                }}
+              />
+            </>
+          ) : menuWorkspace ? (
+            <SortMenuItems
+              index={menuWorkspaceIndex}
+              count={workspaces.length}
+              onMove={(target) => {
+                if (!menuWorkspace) return;
+                closeContextMenu();
+                void moveWorkspace(menuWorkspace, target);
+              }}
+            />
+          ) : null}
         </MenuPanel>
       )}
     </Page>

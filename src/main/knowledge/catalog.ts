@@ -47,6 +47,9 @@ const KNOWLEDGE_ROOT = join(DATA_DIR, "knowledge");
 /** 知识库元信息文件名（UI 不展示） */
 const META_FILE = ".kb.json";
 
+/** 知识库手动排序文件名（放在知识库根目录，不进入各知识库目录） */
+const ORDER_FILE = ".order.json";
+
 /** 单文件上限：100MB */
 const MAX_FILE_BYTES = 100 * 1024 * 1024;
 
@@ -130,6 +133,32 @@ async function readMeta(
     updatedAt:
       typeof value.updatedAt === "number" ? value.updatedAt : fallbackTime,
   };
+}
+
+/**
+ * 手动排序：记录 slug 的展示顺序，存在知识库根目录的 .order.json。
+ *
+ * 文件缺失或损坏时返回空数组，列表退回按名称排序。
+ * 用独立文件而不是写回每个 .kb.json，避免排序动作触碰知识库元信息。
+ */
+async function readOrderFile(): Promise<string[]> {
+  try {
+    const raw = await readFile(join(KNOWLEDGE_ROOT, ORDER_FILE), "utf8");
+    const value = parseJsonSafe<{ order?: unknown }>(raw, {});
+    return Array.isArray(value.order)
+      ? value.order.filter((item): item is string => typeof item === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writeOrderFile(order: string[]): Promise<void> {
+  await mkdir(KNOWLEDGE_ROOT, { recursive: true });
+  await writeFileAtomic(
+    join(KNOWLEDGE_ROOT, ORDER_FILE),
+    `${JSON.stringify({ order }, null, 2)}\n`,
+  );
 }
 
 /** 递归收集知识库内的全部文件；跳过隐藏项与符号链接 */
@@ -233,7 +262,40 @@ async function scanKnowledgeBases(): Promise<KnowledgeBaseAsset[]> {
     }
   }
 
-  return result.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+  // 手动排序优先；未记录顺序的条目排在已排序条目之后，按名称兜底
+  const order = await readOrderFile();
+  const rank = new Map(order.map((slug, index) => [slug, index]));
+  return result.sort((a, b) => {
+    const ra = rank.get(a.slug);
+    const rb = rank.get(b.slug);
+    if (ra !== undefined && rb !== undefined) return ra - rb;
+    if (ra !== undefined) return -1;
+    if (rb !== undefined) return 1;
+    return a.name.localeCompare(b.name, "zh-CN");
+  });
+}
+
+/**
+ * 按传入顺序持久化知识库列表顺序（传入 KnowledgeBaseAsset.id）。
+ * ids 里的顺序会覆盖为新的展示顺序，重启后仍生效。
+ */
+export async function reorderKnowledgeBases(ids: string[]): Promise<boolean> {
+  const slugs: string[] = [];
+  for (const id of ids) {
+    const slug = id.startsWith("knowledge:") ? id.slice("knowledge:".length) : id;
+    // slug 会写进顺序文件并参与目录拼接：拒绝路径分隔符与特殊目录名
+    if (!slug || /[\\/]/.test(slug) || slug === "." || slug === "..") {
+      return false;
+    }
+    slugs.push(slug);
+  }
+  try {
+    await writeOrderFile(slugs);
+    invalidateKnowledgeBaseCache();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function listKnowledgeBases(): Promise<KnowledgeBaseAsset[]> {
@@ -392,6 +454,14 @@ export async function createKnowledgeBase(
       join(dir, META_FILE),
       `${JSON.stringify(meta, null, 2)}\n`,
     );
+    // 新知识库排在最前：写入顺序文件头部，已有条目相对顺序不变
+    const order = await readOrderFile();
+    await writeOrderFile([
+      slug,
+      ...order.filter((item) => item !== slug),
+    ]).catch(() => {
+      // 顺序文件写入失败不影响创建：该知识库落到未排序组，按名称兜底
+    });
     invalidateKnowledgeBaseCache();
 
     return {
@@ -460,6 +530,13 @@ export async function deleteKnowledgeBase(id: string): Promise<boolean> {
   try {
     await rm(asset.path, { recursive: true, force: true });
     deleteKnowledgeDocumentsByKb(id);
+    // 顺手清掉顺序文件里的条目，避免残留；失败不影响删除结果
+    const order = await readOrderFile();
+    if (order.includes(asset.slug)) {
+      await writeOrderFile(order.filter((item) => item !== asset.slug)).catch(
+        () => {},
+      );
+    }
     invalidateKnowledgeBaseCache();
     return true;
   } catch {

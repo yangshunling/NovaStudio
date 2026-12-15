@@ -128,6 +128,7 @@ export const ipc = {
   // === 项目 ===
   listProjects: () => call("project:list"),
   createProject: (name: string, cwd: string) => call("project:create", { name, cwd }),
+  reorderProjects: (ids: string[]) => call("project:reorder", { ids }),
   deleteProject: (id: string) => call("project:delete", { id }),
   revealProject: (id: string) => call("project:reveal", { id }),
   listFiles: (projectId: string, subPath?: string) =>
@@ -315,6 +316,7 @@ export const ipc = {
     call("knowledge:create", { name, description }),
   updateKnowledgeBase: (id: string, name: string, description: string) =>
     call("knowledge:update", { id, name, description }),
+  reorderKnowledgeBases: (ids: string[]) => call("knowledge:reorder", { ids }),
   deleteKnowledgeBase: (id: string) => call("knowledge:delete", { id }),
   listKnowledgeDocuments: (id: string, subPath?: string) =>
     call("knowledge:listDocuments", { id, subPath }),
@@ -436,6 +438,7 @@ export const ipc = {
   // === 常用提示词 ===
   listPrompts: () => call("prompts:list"),
   createPrompt: (draft: PromptDraft) => call("prompts:create", { draft }),
+  reorderPrompts: (ids: string[]) => call("prompts:reorder", { ids }),
   updatePrompt: (id: string, draft: PromptDraft) =>
     call("prompts:update", { id, draft }),
   deletePrompt: (id: string) => call("prompts:delete", { id }),

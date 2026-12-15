@@ -213,6 +213,8 @@ interface IpcInvokeMap {
 
   "project:list": { args: []; result: Project[] };
   "project:create": { args: [{ name: string; cwd: string }]; result: Project };
+  /** 按传入顺序持久化工作区列表（工作区页拖动排序，重启后仍生效） */
+  "project:reorder": { args: [{ ids: string[] }]; result: boolean };
   "project:delete": { args: [{ id: string }]; result: boolean };
   /** 列出项目目录下的文件（忽略 node_modules / dist 等依赖与构建目录） */
   "project:listFiles": {
@@ -597,6 +599,8 @@ interface IpcInvokeMap {
     args: [{ id: string; name: string; description: string }];
     result: KnowledgeWriteResult;
   };
+  /** 按传入顺序持久化知识库列表（拖动 / 右键排序，重启后仍生效） */
+  "knowledge:reorder": { args: [{ ids: string[] }]; result: boolean };
   "knowledge:delete": { args: [{ id: string }]; result: boolean };
   "knowledge:listDocuments": {
     args: [{ id: string; subPath?: string }];
@@ -784,6 +788,8 @@ interface IpcInvokeMap {
     args: [{ draft: PromptDraft }];
     result: PromptItem;
   };
+  /** 按传入顺序持久化提示词列表（拖动 / 右键排序，重启后仍生效） */
+  "prompts:reorder": { args: [{ ids: string[] }]; result: boolean };
   "prompts:update": {
     args: [{ id: string; draft: PromptDraft }];
     result: PromptItem | null;

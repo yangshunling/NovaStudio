@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ClipboardCopy,
+  GripVertical,
   MessageSquare,
   MessageSquareText,
   Plus,
@@ -22,6 +23,10 @@ import { toast } from "../../stores/toast";
 import { useChatStore } from "../../stores/chat";
 import { useFileViewerStore } from "../../stores/fileViewer";
 import { confirmDialog } from "../../stores/confirm";
+import { useContextMenu } from "../../hooks/useContextMenu";
+import { moveKey, useListReorder } from "../../hooks/useListReorder";
+import { MENU_WIDTH, MenuPanel } from "../ui/Menu";
+import { SortMenuItems } from "../ui/SortMenuItems";
 import { ListItem, ListPane } from "../ui/ListPane";
 import { Page, PageBody } from "../ui/Page";
 import { Button } from "../ui/Button";
@@ -41,6 +46,9 @@ const EMPTY_DRAFT: PromptDraft = {
   content: "",
   favorite: false,
 };
+
+/** 提示词右键菜单尺寸：置顶 / 上移 / 下移 */
+const PROMPT_MENU_HEIGHT = 120;
 
 /** 数据库条目 → 可编辑草稿 */
 function toDraft(item: PromptItem): PromptDraft {
@@ -75,6 +83,15 @@ export function PromptsView() {
   selectionRef.current = { creating, selectedId };
   const usePromptInChat = useChatStore((s) => s.usePromptInChat);
 
+  /** 提示词右键菜单：拖动之外提供键盘 / 点击排序入口 */
+  const {
+    menu: contextMenu,
+    closing: contextMenuClosing,
+    openAt: openContextMenu,
+    close: closeContextMenu,
+    ref: contextMenuRef,
+  } = useContextMenu<PromptItem>(MENU_WIDTH, PROMPT_MENU_HEIGHT);
+
   useEffect(() => {
     let alive = true;
     ipc
@@ -98,6 +115,46 @@ export function PromptsView() {
   }, []);
 
   const selected = items.find((item) => item.id === selectedId) ?? null;
+
+  /** 乐观应用新顺序并持久化；失败回滚 */
+  const reorderItems = async (ids: string[]) => {
+    const prev = items;
+    const byId = new Map(prev.map((item) => [item.id, item]));
+    const next = ids
+      .map((id) => byId.get(id))
+      .filter((item): item is PromptItem => Boolean(item));
+    if (next.length !== prev.length) return;
+
+    setItems(next);
+    try {
+      await ipc.reorderPrompts(ids);
+    } catch (err) {
+      setItems(prev);
+      toast.error(toMessage(err), 5000);
+    }
+  };
+
+  const { draggingKey, dropTarget, dragProps } = useListReorder({
+    keys: items.map((item) => item.id),
+    onReorder: reorderItems,
+  });
+
+  /** 右键菜单排序：置顶 / 上移一格 / 下移一格 */
+  const moveItem = async (
+    item: PromptItem,
+    target: "top" | "up" | "down",
+  ) => {
+    const next = moveKey(
+      items.map((current) => current.id),
+      item.id,
+      target,
+    );
+    if (next) await reorderItems(next);
+  };
+
+  const contextMenuIndex = contextMenu
+    ? items.findIndex((item) => item.id === contextMenu.value.id)
+    : -1;
 
   const dirty = creating
     ? form.title !== "" || form.content !== ""
@@ -291,6 +348,18 @@ export function PromptsView() {
                   title={item.title}
                   subtitle={contentSummary(item.content)}
                   onClick={() => selectItem(item)}
+                  {...dragProps(item.id)}
+                  dragging={draggingKey === item.id}
+                  dropPosition={
+                    dropTarget?.key === item.id ? dropTarget.position : null
+                  }
+                  onContextMenu={(event) => openContextMenu(item, event)}
+                  trailing={
+                    <GripVertical
+                      aria-hidden
+                      className="pointer-events-none h-3.5 w-3.5 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-60"
+                    />
+                  }
                 />
               ))
             )}
@@ -425,6 +494,25 @@ export function PromptsView() {
             )}
           </div>
         </div>
+      )}
+
+      {contextMenu && (
+        <MenuPanel
+          x={contextMenu.x}
+          y={contextMenu.y}
+          menuRef={contextMenuRef}
+          closing={contextMenuClosing}
+        >
+          <SortMenuItems
+            index={contextMenuIndex}
+            count={items.length}
+            onMove={(target) => {
+              const item = contextMenu.value;
+              closeContextMenu();
+              void moveItem(item, target);
+            }}
+          />
+        </MenuPanel>
       )}
     </Page>
   );

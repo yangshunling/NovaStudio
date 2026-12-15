@@ -36,6 +36,13 @@ export function registerProjectHandlers(
     return db.createProject(trimmed, cwd);
   });
 
+  handle("project:reorder", ({ ids }) => {
+    if (!Array.isArray(ids) || ids.length === 0) {
+      throw new Error("工作区排序参数无效");
+    }
+    return db.reorderProjects(ids);
+  });
+
   handle("project:delete", async ({ id }) => {
     if (runner.hasActiveRunInWorkspace(id)) {
       throw new Error("该工作区有运行中的工作流，请先终止运行");

@@ -152,6 +152,8 @@ interface ChatState {
   // 项目（工作目录）
   loadProjects: () => Promise<void>;
   createProject: (name: string, cwd: string) => Promise<Project | null>;
+  /** 按新顺序持久化工作区；失败时回滚乐观更新 */
+  reorderProjects: (ids: string[]) => Promise<void>;
   deleteProject: (id: string) => Promise<void>;
   /** 把当前会话（或新会话草稿）绑定到指定项目；null 表示解绑 */
   bindProject: (projectId: string | null) => Promise<void>;
@@ -758,6 +760,25 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const project = await ipc.createProject(name, cwd);
     set((s) => ({ projects: [project, ...s.projects] }));
     return project;
+  },
+
+  reorderProjects: async (ids) => {
+    const prev = get().projects;
+    const byId = new Map(prev.map((project) => [project.id, project]));
+    const next = ids
+      .map((id) => byId.get(id))
+      .filter((project): project is Project => Boolean(project));
+    // 参数缺项时不做乐观更新，避免列表被重排成残缺集合
+    if (next.length !== prev.length) return;
+
+    set({ projects: next });
+    try {
+      await ipc.reorderProjects(ids);
+    } catch (err) {
+      // 持久化失败就回到拖动前的顺序，避免界面与服务端状态不一致
+      set({ projects: prev });
+      throw err;
+    }
   },
 
   deleteProject: async (id) => {

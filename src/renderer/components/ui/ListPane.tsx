@@ -9,8 +9,16 @@
  * 业务只提供内容；选中态、悬浮态、右键菜单与键盘行为由这里统一。
  */
 
-import type { CSSProperties, ReactNode, MouseEvent } from "react";
+import type {
+  CSSProperties,
+  DragEvent,
+  ReactNode,
+  MouseEvent,
+} from "react";
 import { PAGE_HUE_VAR, type PageHue } from "./Page";
+
+/** 拖拽落点：放在目标行的上方或下方 */
+export type DropPosition = "before" | "after";
 
 interface ListPaneProps {
   title: string;
@@ -80,6 +88,16 @@ interface ListItemProps {
   onClick?: () => void;
   onContextMenu?: (event: MouseEvent) => void;
   titleAttr?: string;
+  /** 拖拽排序：整行作为拖拽源，落点为目标行的上 / 下半区 */
+  draggable?: boolean;
+  /** 正在被拖动：降低不透明度，避免与落点提示混淆 */
+  dragging?: boolean;
+  /** 当前行是否显示落点指示线 */
+  dropPosition?: DropPosition | null;
+  onDragStart?: (event: DragEvent<HTMLDivElement>) => void;
+  onDragOver?: (event: DragEvent<HTMLDivElement>) => void;
+  onDrop?: (event: DragEvent<HTMLDivElement>) => void;
+  onDragEnd?: () => void;
 }
 
 export function ListItem({
@@ -93,15 +111,37 @@ export function ListItem({
   onClick,
   onContextMenu,
   titleAttr,
+  draggable = false,
+  dragging = false,
+  dropPosition = null,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
 }: ListItemProps) {
   return (
     <div
-      className={`ui-cv-row ui-surface-transition relative flex w-full items-center rounded-lg ${
+      draggable={draggable}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+      onDragEnd={onDragEnd}
+      className={`group ui-cv-row ui-surface-transition relative flex w-full items-center rounded-lg ${
         active
           ? "ui-list-active text-text"
           : "text-text-secondary hover:bg-surface-hover hover:text-text"
-      }`}
+      } ${dragging ? "bg-surface-hover/30 opacity-40" : ""}`}
     >
+      {/* 拖拽落点：目标行的上半区显示在上方，下半区显示在下方 */}
+      {dropPosition && (
+        <span
+          aria-hidden
+          className={`pointer-events-none absolute inset-x-2 z-10 h-0.5 rounded-full bg-accent ${
+            dropPosition === "before" ? "-top-px" : "-bottom-px"
+          }`}
+        />
+      )}
+
       {/* 选中态：左侧细竖条，与会话列表保持一致。常驻挂载，只做透明度 / 缩放过渡 */}
       <span
         aria-hidden

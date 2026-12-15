@@ -13,11 +13,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, } from "react";
 import {
   MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator, } from "../ui/Menu";
+import { SortMenuItems } from "../ui/SortMenuItems";
 import {
-  ChevronRight, ExternalLink, FileText, Folder, FolderOpen, FolderPlus, FolderUp, Library, Pencil, Search, Trash2, Upload, Users } from "lucide-react";
+  ChevronRight, ExternalLink, FileText, Folder, FolderOpen, FolderPlus, FolderUp, GripVertical, Library, Pencil, Search, Trash2, Upload, Users } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { formatBytes, isSameText, normalizeNewlines, toMessage } from "../../lib/utils";
 import { useContextMenu } from "../../hooks/useContextMenu";
+import { moveKey, useListReorder } from "../../hooks/useListReorder";
 import {
   useAssetCatalog,
   useKnowledgeBasesStore,
@@ -68,8 +70,8 @@ import { Spinner } from "../ui/Spinner";
 // 工具
 // ============================================================================
 
-/** 右键菜单尺寸：贴近视口边缘时收拢位置 */
-const KB_MENU_HEIGHT = 132;
+/** 右键菜单尺寸：打开目录 / 重命名 / 排序三项 / 删除 */
+const KB_MENU_HEIGHT = 240;
 
 type UploadKind = "files" | "folders";
 
@@ -80,7 +82,7 @@ type UploadKind = "files" | "folders";
 export function KnowledgeView() {
   const { employees } = useEmployeesCatalog();
   // 知识库目录在启动时已扫描过一次，切换页面直接读缓存
-  const { items: bases, loading, error, reload } =
+  const { items: bases, loading, error, reload, setItems: setBases } =
     useAssetCatalog(useKnowledgeBasesStore);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -217,6 +219,47 @@ export function KnowledgeView() {
 
   const selected = bases.find((asset) => asset.id === selectedId) ?? null;
   const searchingNow = query.trim().length > 0;
+
+  /** 乐观应用新顺序并持久化到 .order.json；失败回滚 */
+  const reorderBases = async (ids: string[]) => {
+    const prev = bases;
+    const byId = new Map(prev.map((asset) => [asset.id, asset]));
+    const next = ids
+      .map((id) => byId.get(id))
+      .filter((asset): asset is KnowledgeBaseAsset => Boolean(asset));
+    if (next.length !== prev.length) return;
+
+    setBases(next);
+    try {
+      const ok = await ipc.reorderKnowledgeBases(ids);
+      if (!ok) throw new Error("保存知识库排序失败");
+    } catch (err) {
+      setBases(prev);
+      toast.error(toMessage(err), 5000);
+    }
+  };
+
+  const { draggingKey, dropTarget, dragProps } = useListReorder({
+    keys: bases.map((asset) => asset.id),
+    onReorder: reorderBases,
+  });
+
+  /** 右键菜单排序：置顶 / 上移一格 / 下移一格 */
+  const moveBase = async (
+    asset: KnowledgeBaseAsset,
+    target: "top" | "up" | "down",
+  ) => {
+    const next = moveKey(
+      bases.map((item) => item.id),
+      asset.id,
+      target,
+    );
+    if (next) await reorderBases(next);
+  };
+
+  const contextMenuIndex = contextMenu
+    ? bases.findIndex((asset) => asset.id === contextMenu.value.id)
+    : -1;
 
   const usageCount = useMemo(
     () => countUsage(employees, (employee) => employee.knowledgeBases),
@@ -390,10 +433,16 @@ export function KnowledgeView() {
                   subtitle={asset.description || "暂无简介"}
                   onClick={() => selectBase(asset.id)}
                   onContextMenu={(event) => openBaseMenu(asset, event)}
+                  {...dragProps(asset.id)}
+                  dragging={draggingKey === asset.id}
+                  dropPosition={
+                    dropTarget?.key === asset.id ? dropTarget.position : null
+                  }
                   trailing={
-                    <span className="shrink-0 ui-type-sub tabular-nums text-text-muted">
-                      {asset.documentCount}
-                    </span>
+                    <GripVertical
+                      aria-hidden
+                      className="pointer-events-none h-3.5 w-3.5 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-60"
+                    />
                   }
                 />
               ))}
@@ -734,6 +783,16 @@ export function KnowledgeView() {
               closeContextMenu();
               selectBase(asset.id);
               setEditOpen(true);
+            }}
+          />
+          <MenuSeparator />
+          <SortMenuItems
+            index={contextMenuIndex}
+            count={bases.length}
+            onMove={(target) => {
+              const asset = contextMenu.value;
+              closeContextMenu();
+              void moveBase(asset, target);
             }}
           />
           <MenuSeparator />

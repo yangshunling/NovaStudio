@@ -67,6 +67,38 @@ function ensureColumn(
   conn.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
 }
 
+/**
+ * 为手动排序补一次初始序号。
+ *
+ * 旧库补列后所有行都是 0，排序会退化成插入顺序；首次迁移按传入排序表达式
+ * 还原升级前的展示顺序。用 settings 标记保证只执行一次（sort_order = 0
+ * 本身也可能是合法的排序结果，不能靠列值判断是否已迁移）。
+ */
+function backfillSortOrder(
+  conn: Database.Database,
+  table: "projects" | "prompts",
+  migrationKey: string,
+  orderBy = "updated_at DESC",
+): void {
+  const migrated = conn
+    .prepare("SELECT 1 FROM settings WHERE key = ?")
+    .get(migrationKey);
+  if (migrated) return;
+
+  const rows = conn
+    .prepare(`SELECT id FROM ${table} ORDER BY ${orderBy}`)
+    .all() as Array<{ id: string }>;
+  const updateSort = conn.prepare(
+    `UPDATE ${table} SET sort_order = ? WHERE id = ?`,
+  );
+  conn.transaction(() => {
+    rows.forEach((row, index) => updateSort.run(index, row.id));
+  })();
+  conn
+    .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, '1')")
+    .run(migrationKey);
+}
+
 /** 初始化数据库连接和表结构 */
 export function initDatabase(): void {
   ensureDataDirs();
@@ -80,6 +112,9 @@ export function initDatabase(): void {
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       cwd TEXT NOT NULL,
+      -- 手动排序值：工作区页拖动后按该值升序展示；
+      -- 新建工作区取当前最小值 - 1，因此默认排在最前。
+      sort_order INTEGER NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
     );
@@ -204,6 +239,8 @@ export function initDatabase(): void {
       content TEXT NOT NULL DEFAULT '',
       tags_json TEXT NOT NULL DEFAULT '[]',
       favorite INTEGER NOT NULL DEFAULT 0,
+      -- 手动排序值：提示词页拖动 / 右键排序后按该值升序展示
+      sort_order INTEGER NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
     );
@@ -370,6 +407,9 @@ export function initDatabase(): void {
   ensureColumn(conn, "messages", "employee_id", "TEXT");
   // 自动化任务可指定执行任务的数字员工（旧库补列，历史任务保持通用助手）
   ensureColumn(conn, "automation_tasks", "employee_id", "TEXT");
+  // 工作区 / 提示词手动排序（旧库补列，随后按原展示顺序补一次序号）
+  ensureColumn(conn, "projects", "sort_order", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(conn, "prompts", "sort_order", "INTEGER NOT NULL DEFAULT 0");
   // 运行实例标识与输入：同一套工作流可多次运行，列表靠 label 区分实例
   ensureColumn(conn, "workflow_runs", "label", "TEXT");
   ensureColumn(conn, "workflow_runs", "input", "TEXT");
@@ -382,6 +422,19 @@ export function initDatabase(): void {
     .run();
 
   ensureKnowledgeFts();
+
+  /*
+   * 手动排序的初始序号：按升级前的展示顺序回填一次，
+   * 之后用户手动拖动的顺序不会再被覆盖。
+   */
+  backfillSortOrder(conn, "projects", "migratedProjectSortOrder");
+  // 提示词原排序带 rowid 兜底：同一毫秒内创建的条目保持插入顺序
+  backfillSortOrder(
+    conn,
+    "prompts",
+    "migratedPromptSortOrder",
+    "updated_at DESC, rowid DESC",
+  );
 
   /*
    * 旧版本的自动化任务会话被记成了 chat，会混进会话列表。
