@@ -66,7 +66,9 @@ export function registerWorkflowRunHandlers(
   service: AgentService,
   runner: WorkflowRunner,
 ): void {
-  handle("workflow:run:start", ({ workflowId }) => runner.start(workflowId));
+  handle("workflow:run:start", ({ workflowId, label, input }) =>
+    runner.start(workflowId, { label, input }),
+  );
 
   handle("workflow:run:get", ({ runId }) => {
     const run = db.getWorkflowRun(runId);
@@ -115,12 +117,6 @@ export function registerWorkflowRunHandlers(
   handle("workflow:run:approve", ({ runId, nodeRunId, action, note }) =>
     runner.approve(runId, nodeRunId, action, note),
   );
-
-  handle("workflow:run:openArtifacts", async ({ runId }) => {
-    const run = db.getWorkflowRun(runId);
-    if (!run) return false;
-    return revealPath(run.artifactDir);
-  });
 
   handle("workflow:run:nodeDetail", async ({ runId, nodeRunId }) => {
     const nodeRun = db.getWorkflowNodeRun(nodeRunId);

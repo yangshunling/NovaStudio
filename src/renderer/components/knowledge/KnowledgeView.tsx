@@ -3,7 +3,7 @@
  *
  * 两栏结构（与工作流一致）：
  * - 左：知识库列表，新建 / 重命名 / 删除
- * - 右：当前知识库的文件与子文件夹，上传、建文件夹、全文检索
+ * - 右：当前知识库的文件与子文件夹，上传文件 / 文件夹、建文件夹、全文检索
  *   文本类文件可在 Nova 内预览编辑并进入索引，其余格式仅存储 / 系统程序打开
  *
  * 知识库目录是唯一事实来源；页面只做索引与文件操作。
@@ -13,28 +13,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState, } from "react";
 import {
   MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator, } from "../ui/Menu";
+import { SortMenuItems } from "../ui/SortMenuItems";
 import {
-  AlertTriangle, ChevronRight, ExternalLink, FileText, Folder, FolderOpen, FolderPlus, Library, Pencil, RefreshCw, Search, Trash2, Upload, Users } from "lucide-react";
+  ChevronRight, ExternalLink, FileText, Folder, FolderOpen, FolderPlus, FolderUp, GripVertical, Library, Pencil, Search, Trash2, Upload, Users } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { formatBytes, isSameText, normalizeNewlines, toMessage } from "../../lib/utils";
-import { clampMenuPosition } from "../../lib/popup";
-import { useDismissableLayer } from "../../hooks/useDismissableLayer";
-import { useMenuState } from "../../hooks/useMenuState";
+import { useContextMenu } from "../../hooks/useContextMenu";
+import { moveKey, useListReorder } from "../../hooks/useListReorder";
 import {
   useAssetCatalog,
   useKnowledgeBasesStore,
 } from "../../stores/assets";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
-import { countUsage, useEmployeesStore } from "../../stores/employees";
+import { countUsage } from "../../stores/employees";
+import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { formatAssetTime } from "../asset/AssetUi";
 import { CodeTextarea, EditorBar } from "../asset/EditorUi";
 import { Field, TextArea, TextInput } from "../ui/Field";
 import { Page, PageBody, PageHeader, PageToolbar } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
+import { RefreshButton } from "../ui/RefreshButton";
 import { SearchInput } from "../ui/SearchInput";
 import { ListItem, ListPane } from "../ui/ListPane";
-import { EmptyBlock, EmptyState, ErrorState } from "../ui/EmptyState";
+import {
+  EmptyBlock,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from "../ui/EmptyState";
 import {
   Skeleton,
   SkeletonHeader,
@@ -54,6 +61,7 @@ import type {
   KnowledgeBaseAsset,
   KnowledgeDocument,
   KnowledgeSearchResult,
+  KnowledgeUploadResult,
 } from "@shared/types";
 import { errorMessage } from "@shared/error";
 import { Spinner } from "../ui/Spinner";
@@ -62,18 +70,19 @@ import { Spinner } from "../ui/Spinner";
 // 工具
 // ============================================================================
 
-/** 右键菜单尺寸：贴近视口边缘时收拢位置 */
-const KB_MENU_HEIGHT = 132;
+/** 右键菜单尺寸：打开目录 / 重命名 / 排序三项 / 删除 */
+const KB_MENU_HEIGHT = 240;
+
+type UploadKind = "files" | "folders";
 
 // ============================================================================
 // 页面
 // ============================================================================
 
 export function KnowledgeView() {
-  const employees = useEmployeesStore((s) => s.employees);
-  const loadEmployees = useEmployeesStore((s) => s.load);
+  const { employees } = useEmployeesCatalog();
   // 知识库目录在启动时已扫描过一次，切换页面直接读缓存
-  const { items: bases, loading, error, reload } =
+  const { items: bases, loading, error, reload, setItems: setBases } =
     useAssetCatalog(useKnowledgeBasesStore);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -97,7 +106,8 @@ export function KnowledgeView() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [folderOpen, setFolderOpen] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  /** null = 空闲；否则记录正在上传的是文件还是文件夹，用于按钮 loading */
+  const [uploading, setUploading] = useState<UploadKind | null>(null);
   const [preview, setPreview] = useState<{
     kbId: string;
     relativePath: string;
@@ -126,18 +136,10 @@ export function KnowledgeView() {
   const {
     menu: contextMenu,
     closing: contextMenuClosing,
-    openMenu: openContextMenu,
-    closeMenu: closeContextMenu,
-  } = useMenuState<{
-    asset: KnowledgeBaseAsset;
-    x: number;
-    y: number;
-  }>();
-  const contextMenuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    void loadEmployees();
-  }, [loadEmployees]);
+    openAt: openContextMenu,
+    close: closeContextMenu,
+    ref: contextMenuRef,
+  } = useContextMenu<KnowledgeBaseAsset>(MENU_WIDTH, KB_MENU_HEIGHT);
 
   // 列表变化后校正选中项：被删则回退到第一个；新建后通过 setSelectedId 选中
   useEffect(() => {
@@ -215,15 +217,49 @@ export function KnowledgeView() {
     };
   }, [query, scopeAll, selectedId]);
 
-  // 右键菜单：外部点击 / Esc / 滚动 / 窗口缩放时关闭
-  useDismissableLayer(
-    Boolean(contextMenu),
-    closeContextMenu,
-    [contextMenuRef],
-  );
-
   const selected = bases.find((asset) => asset.id === selectedId) ?? null;
   const searchingNow = query.trim().length > 0;
+
+  /** 乐观应用新顺序并持久化到 .order.json；失败回滚 */
+  const reorderBases = async (ids: string[]) => {
+    const prev = bases;
+    const byId = new Map(prev.map((asset) => [asset.id, asset]));
+    const next = ids
+      .map((id) => byId.get(id))
+      .filter((asset): asset is KnowledgeBaseAsset => Boolean(asset));
+    if (next.length !== prev.length) return;
+
+    setBases(next);
+    try {
+      const ok = await ipc.reorderKnowledgeBases(ids);
+      if (!ok) throw new Error("保存知识库排序失败");
+    } catch (err) {
+      setBases(prev);
+      toast.error(toMessage(err), 5000);
+    }
+  };
+
+  const { draggingKey, dropTarget, dragProps } = useListReorder({
+    keys: bases.map((asset) => asset.id),
+    onReorder: reorderBases,
+  });
+
+  /** 右键菜单排序：置顶 / 上移一格 / 下移一格 */
+  const moveBase = async (
+    asset: KnowledgeBaseAsset,
+    target: "top" | "up" | "down",
+  ) => {
+    const next = moveKey(
+      bases.map((item) => item.id),
+      asset.id,
+      target,
+    );
+    if (next) await reorderBases(next);
+  };
+
+  const contextMenuIndex = contextMenu
+    ? bases.findIndex((asset) => asset.id === contextMenu.value.id)
+    : -1;
 
   const usageCount = useMemo(
     () => countUsage(employees, (employee) => employee.knowledgeBases),
@@ -247,27 +283,24 @@ export function KnowledgeView() {
     setSearchResult(null);
   };
 
-  /** 把菜单坐标收拢在视口内，并顺带选中被右键的知识库 */
+  /** 打开右键菜单，并顺带选中被右键的知识库 */
   const openBaseMenu = (
     asset: KnowledgeBaseAsset,
     event: React.MouseEvent,
   ) => {
-    event.preventDefault();
     selectBase(asset.id);
-    openContextMenu({
-      asset,
-      ...clampMenuPosition(event.clientX, event.clientY, {
-        width: MENU_WIDTH,
-        height: KB_MENU_HEIGHT,
-      }),
-    });
+    openContextMenu(asset, event);
   };
 
-  const handleUpload = async () => {
+  /** 文件与文件夹上传共用：结果提示、刷新、loading 完全一致 */
+  const runUpload = async (
+    kind: UploadKind,
+    upload: (id: string, parentPath: string) => Promise<KnowledgeUploadResult>,
+  ) => {
     if (!selected || uploading) return;
-    setUploading(true);
+    setUploading(kind);
     try {
-      const result = await ipc.uploadKnowledgeDocuments(selected.id, subPath);
+      const result = await upload(selected.id, subPath);
       if (result.uploaded.length > 0) {
         toast.success(`已上传 ${result.uploaded.length} 个文件`);
       }
@@ -276,13 +309,19 @@ export function KnowledgeView() {
       } else if (result.warnings.length > 0) {
         toast.info(result.warnings.join("；"), 6000);
       }
-      if (result.uploaded.length > 0) await refresh();
+      // 空文件夹也会创建目录，ok 即刷新
+      if (result.ok) await refresh();
     } catch (err) {
       toast.error(toMessage(err));
     } finally {
-      setUploading(false);
+      setUploading(null);
     }
   };
+
+  const handleUpload = () =>
+    runUpload("files", ipc.uploadKnowledgeDocuments);
+  const handleUploadFolder = () =>
+    runUpload("folders", ipc.uploadKnowledgeFolder);
 
   const handleDeleteDocuments = async (paths: string[]) => {
     if (!selected || paths.length === 0) return;
@@ -394,10 +433,16 @@ export function KnowledgeView() {
                   subtitle={asset.description || "暂无简介"}
                   onClick={() => selectBase(asset.id)}
                   onContextMenu={(event) => openBaseMenu(asset, event)}
+                  {...dragProps(asset.id)}
+                  dragging={draggingKey === asset.id}
+                  dropPosition={
+                    dropTarget?.key === asset.id ? dropTarget.position : null
+                  }
                   trailing={
-                    <span className="shrink-0 ui-type-sub tabular-nums text-text-muted">
-                      {asset.documentCount}
-                    </span>
+                    <GripVertical
+                      aria-hidden
+                      className="pointer-events-none h-3.5 w-3.5 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-60"
+                    />
                   }
                 />
               ))}
@@ -439,11 +484,24 @@ export function KnowledgeView() {
                       新建文件夹
                     </Button>
                     <Button
+                      onClick={handleUploadFolder}
+                      disabled={!selected || uploading !== null}
+                      icon={
+                        uploading === "folders" ? (
+                          <Spinner className="h-4 w-4" />
+                        ) : (
+                          <FolderUp className="h-4 w-4" />
+                        )
+                      }
+                    >
+                      上传文件夹
+                    </Button>
+                    <Button
                       variant="primary"
                       onClick={handleUpload}
-                      disabled={!selected || uploading}
+                      disabled={!selected || uploading !== null}
                       icon={
-                        uploading ? (
+                        uploading === "files" ? (
                           <Spinner className="h-4 w-4" />
                         ) : (
                           <Upload className="h-4 w-4" />
@@ -515,12 +573,8 @@ export function KnowledgeView() {
                     }
                   />
 
-                  <IconButton
-                    icon={
-                      <RefreshCw
-                        className={`h-4 w-4 ${docsLoading ? "animate-spin" : ""}`}
-                      />
-                    }
+                  <RefreshButton
+                    loading={docsLoading}
                     label="刷新文档列表"
                     tone="muted"
                     onClick={() => void refresh()}
@@ -541,15 +595,13 @@ export function KnowledgeView() {
                     }
                   />
                 ) : docsLoading ? (
-                  <div className="flex h-60 items-center justify-center gap-2 ui-type-body text-text-muted">
-                    <Spinner className="h-4 w-4" />
-                    正在加载文档
-                  </div>
+                  <LoadingState text="正在加载文档" className="h-60" />
                 ) : docsError ? (
                   <ErrorState message={docsError} onRetry={refresh} />
                 ) : documents.length === 0 ? (
                   <EmptyDocuments
                     onUpload={handleUpload}
+                    onUploadFolder={handleUploadFolder}
                     uploading={uploading}
                   />
                 ) : (
@@ -721,16 +773,26 @@ export function KnowledgeView() {
           <MenuItem
             icon={FolderOpen}
             label="打开知识库目录"
-            onClick={() => void openFolder(contextMenu.asset)}
+            onClick={() => void openFolder(contextMenu.value)}
           />
           <MenuItem
             icon={Pencil}
             label="重命名 / 编辑简介"
             onClick={() => {
-              const asset = contextMenu.asset;
+              const asset = contextMenu.value;
               closeContextMenu();
               selectBase(asset.id);
               setEditOpen(true);
+            }}
+          />
+          <MenuSeparator />
+          <SortMenuItems
+            index={contextMenuIndex}
+            count={bases.length}
+            onMove={(target) => {
+              const asset = contextMenu.value;
+              closeContextMenu();
+              void moveBase(asset, target);
             }}
           />
           <MenuSeparator />
@@ -739,7 +801,7 @@ export function KnowledgeView() {
             label="删除知识库"
             danger
             onClick={() => {
-              const asset = contextMenu.asset;
+              const asset = contextMenu.value;
               closeContextMenu();
               void handleDeleteBase(asset);
             }}
@@ -827,12 +889,7 @@ function SearchResults({
   onOpen: (kbId: string, relativePath: string) => void;
 }) {
   if (searching && !result) {
-    return (
-      <div className="flex h-60 items-center justify-center gap-2 ui-type-body text-text-muted">
-        <Spinner className="h-4 w-4" />
-        正在检索
-      </div>
-    );
+    return <LoadingState text="正在检索" className="h-60" />;
   }
 
   if (!result || result.hits.length === 0) {
@@ -1078,15 +1135,9 @@ function KnowledgePreview({
 
       <DrawerBody className="flex flex-col">
         {loading ? (
-          <div className="flex h-40 items-center justify-center gap-2 ui-type-body text-text-muted">
-            <Spinner className="h-4 w-4" />
-            正在读取文档
-          </div>
+          <LoadingState size="compact" text="正在读取文档" className="h-40" />
         ) : error ? (
-          <div className="flex items-start gap-2 rounded-lg border border-error/40 bg-error-bg p-3 ui-type-body text-error">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            {error}
-          </div>
+          <ErrorState size="compact" title="读取失败" message={error} />
         ) : !textual ? (
           <div className="flex items-start gap-2 rounded-lg border border-border bg-surface-2/40 p-3 ui-type-body text-text-secondary">
             <FileText className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
@@ -1350,26 +1401,40 @@ function EmptyKnowledge({ onCreate }: { onCreate: () => void }) {
 
 function EmptyDocuments({
   onUpload,
+  onUploadFolder,
   uploading,
 }: {
   onUpload: () => void;
-  uploading: boolean;
+  onUploadFolder: () => void;
+  uploading: UploadKind | null;
 }) {
   return (
     <EmptyBlock
       icon={<FileText />}
       title="这个文件夹还没有文件"
-      description="支持任意格式，单文件最大 100MB；文本类文件会建立全文索引，同名文件会自动加序号。"
+      description="支持任意格式，单文件最大 100MB；也可以直接上传整个文件夹，目录结构会原样保留。文本类文件会建立全文索引，同名文件会自动加序号。"
       action={
-        <Button
-          variant="primary"
-          size="sm"
-          loading={uploading}
-          icon={<Upload className="h-4 w-4" />}
-          onClick={onUpload}
-        >
-          上传文件
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            loading={uploading === "folders"}
+            disabled={uploading !== null}
+            icon={<FolderUp className="h-4 w-4" />}
+            onClick={onUploadFolder}
+          >
+            上传文件夹
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            loading={uploading === "files"}
+            disabled={uploading !== null}
+            icon={<Upload className="h-4 w-4" />}
+            onClick={onUpload}
+          >
+            上传文件
+          </Button>
+        </div>
       }
     />
   );

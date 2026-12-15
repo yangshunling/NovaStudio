@@ -16,6 +16,7 @@ import { useEffect, useRef } from "react";
 import { errorMessage } from "@shared/error";
 import { confirmDialog } from "../stores/confirm";
 import { ipc } from "./ipc";
+import { listDirtyFileEntries, saveAllDirtyFiles } from "./file-dirty";
 
 interface Guard {
   label: string;
@@ -122,13 +123,17 @@ export function installUnsavedGuardBridge(): void {
   bridgeInstalled = true;
 
   ipc.on.unsavedQuery(({ requestId }) => {
-    const entries = [...guards.entries()]
-      .filter(([, guard]) => guard.dirty)
-      .map(([id, guard]) => ({
-        id,
-        label: guard.label,
-        canSave: Boolean(guard.save),
-      }));
+    const entries = [
+      ...[...guards.entries()]
+        .filter(([, guard]) => guard.dirty)
+        .map(([id, guard]) => ({
+          id,
+          label: guard.label,
+          canSave: Boolean(guard.save),
+        })),
+      // 文件草稿有自己的登记表（组件卸载后仍可保存），一并报给主进程
+      ...listDirtyFileEntries(),
+    ];
     void ipc.answerUnsavedQuery({ requestId, entries }).catch(() => {
       // 主进程已按超时处理；这里失败无需再提示
     });
@@ -151,6 +156,11 @@ export function installUnsavedGuardBridge(): void {
         error = errorMessage(err);
         break;
       }
+    }
+
+    if (!error) {
+      const files = await saveAllDirtyFiles();
+      if (!files.ok) error = files.error;
     }
 
     await ipc

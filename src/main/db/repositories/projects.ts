@@ -13,7 +13,10 @@ import type { Project } from "../../../shared/types";
 // ============================================================================
 
 export function listProjects(): Project[] {
-  const rows = prepare("SELECT * FROM projects ORDER BY updated_at DESC").all() as any[];
+  // sort_order 是用户在「工作区」页拖动后写入的手动顺序；updated_at 只作为同值时的兜底。
+  const rows = prepare(
+    "SELECT * FROM projects ORDER BY sort_order ASC, updated_at DESC",
+  ).all() as any[];
   return rows.map(rowToProject);
 }
 
@@ -25,10 +28,27 @@ export function getProject(id: string): Project | null {
 export function createProject(name: string, cwd: string): Project {
   const id = randomUUID();
   const now = Date.now();
+  // 新工作区排在最前：取当前最小 sort_order - 1，与渲染层「插入到列表头部」一致。
+  const row = prepare("SELECT MIN(sort_order) AS value FROM projects").get() as {
+    value: number | null;
+  };
+  const sortOrder = (row?.value ?? 0) - 1;
   prepare(
-    "INSERT INTO projects (id, name, cwd, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-  ).run(id, name, cwd, now, now);
+    "INSERT INTO projects (id, name, cwd, created_at, updated_at, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
+  ).run(id, name, cwd, now, now, sortOrder);
   return { id, name, cwd, createdAt: now, updatedAt: now };
+}
+
+/**
+ * 按传入顺序重写 sort_order 并持久化，重启后仍保持该顺序。
+ * 调用方应传全量工作区 id；未出现在 ids 里的行保持原值。
+ */
+export function reorderProjects(ids: string[]): boolean {
+  const stmt = prepare("UPDATE projects SET sort_order = ? WHERE id = ?");
+  getDb().transaction(() => {
+    ids.forEach((id, index) => stmt.run(index, id));
+  })();
+  return true;
 }
 
 /**

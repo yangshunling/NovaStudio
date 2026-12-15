@@ -6,7 +6,7 @@
  * Ctrl/Cmd + Enter 快捷提交
  */
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Plus } from "lucide-react";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Button } from "../ui/Button";
@@ -16,7 +16,7 @@ import { EmployeeAvatar } from "../employees/EmployeeAvatar";
 import claudeAvatarUrl from "../../assets/claude.png";
 import { useAutomationStore } from "../../stores/automation";
 import { useChatStore } from "../../stores/chat";
-import { useEmployeesStore } from "../../stores/employees";
+import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { DEFAULT_ASSISTANT } from "../../lib/employee-switch";
 import { confirmDialog } from "../../stores/confirm";
 import { toast } from "../../stores/toast";
@@ -29,18 +29,13 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
   const projects = useChatStore((s) => s.projects);
   const createTask = useAutomationStore((s) => s.createTask);
 
-  const employees = useEmployeesStore((s) => s.employees);
-  const loadEmployees = useEmployeesStore((s) => s.load);
+  const { employees } = useEmployeesCatalog();
 
   const [prompt, setPrompt] = useState("");
   const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
   /** 执行人：空字符串表示通用助手（不绑定数字员工） */
   const [employeeId, setEmployeeId] = useState("");
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    void loadEmployees();
-  }, [loadEmployees]);
 
   /** 只展示已启用的员工：停用员工运行时不可用 */
   const employeeOptions = [

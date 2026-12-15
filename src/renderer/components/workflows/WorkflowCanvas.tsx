@@ -25,10 +25,8 @@ import type {
   DigitalEmployee,
   WorkflowEdge,
   WorkflowNode,
-  WorkflowNodeRunStatus,
 } from "@shared/types";
 import { clamp } from "@shared/math";
-import { NODE_STATUS } from "../../lib/workflow/status";
 import { EmployeeAvatar } from "../employees/EmployeeAvatar";
 
 export const WF_NODE_W = 240;
@@ -83,8 +81,6 @@ interface WorkflowCanvasProps {
   onSelectEdge: (id: string | null) => void;
   /** 每次自增触发一次「适应画布」（自动布局后用） */
   fitRequest?: number;
-  /** 调试中的节点状态：nodeId → 状态 */
-  nodeStates?: Record<string, WorkflowNodeRunStatus>;
   /** 编辑器校验问题：nodeId → 问题列表 */
   nodeIssues?: Record<string, string[]>;
 }
@@ -100,7 +96,6 @@ export function WorkflowCanvas({
   onSelectNode,
   onSelectEdge,
   fitRequest = 0,
-  nodeStates = {},
   nodeIssues = {},
 }: WorkflowCanvasProps) {
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -603,7 +598,6 @@ export function WorkflowCanvas({
             employee={employees.find((e) => e.id === node.config.employeeId)}
             selected={selectedNodeIds.includes(node.id)}
             dragging={drag?.id === node.id}
-            state={nodeStates[node.id]}
             issues={nodeIssues[node.id]}
             onPointerDown={onNodePointerDown}
             onStartConnect={startConnect}
@@ -704,7 +698,6 @@ function NodeCard({
   employee,
   selected,
   dragging,
-  state,
   issues,
   onPointerDown,
   onStartConnect,
@@ -713,8 +706,6 @@ function NodeCard({
   employee: DigitalEmployee | undefined;
   selected: boolean;
   dragging: boolean;
-  /** 调试中的节点状态；未调试时为 undefined */
-  state?: WorkflowNodeRunStatus;
   /** 当前编辑状态下该节点存在的问题 */
   issues?: string[];
   onPointerDown: (e: React.PointerEvent, node: WorkflowNode) => void;
@@ -737,18 +728,13 @@ function NodeCard({
         ? `重试 ${node.config.maxRetries} 次`
         : "失败停止";
 
-  const stateMeta = state ? NODE_STATUS[state] : null;
-  const StateIcon = stateMeta?.icon;
-  const spinning = state === "running" || state === "retrying";
-
   return (
     <div
       data-node-id={node.id}
-      data-state={state}
       title={issues && issues.length > 0 ? issues.join("\n") : undefined}
       className={`wf-node ${selected ? "selected" : ""} ${dragging ? "dragging" : ""} ${
-        state ? `state-${state}` : ""
-      } ${issues && issues.length > 0 ? "has-issue" : ""}`}
+        issues && issues.length > 0 ? "has-issue" : ""
+      }`}
       style={{
         left: node.position.x,
         top: node.position.y,
@@ -781,22 +767,10 @@ function NodeCard({
         )}
         <span className="wf-node-title">{node.name}</span>
 
-        {stateMeta && state !== "pending" && StateIcon ? (
-          <span
-            title={stateMeta.label}
-            className={`shrink-0 ${stateMeta.className}`}
-          >
-            <StateIcon
-              className={`h-4 w-4 ${spinning ? "animate-spin" : ""}`}
-            />
+        {node.type === "employee" && node.config.taskDetail.trim() && (
+          <span title="已填写任务详情" className="shrink-0 text-text-muted">
+            <FileText className="h-3.5 w-3.5" />
           </span>
-        ) : (
-          node.type === "employee" &&
-          node.config.taskDetail.trim() && (
-            <span title="已填写任务详情" className="shrink-0 text-text-muted">
-              <FileText className="h-3.5 w-3.5" />
-            </span>
-          )
         )}
       </div>
 
@@ -804,20 +778,14 @@ function NodeCard({
         <p className="wf-node-desc">{desc}</p>
         {node.type === "employee" && (
           <div className="wf-node-meta">
-            {stateMeta && state !== "pending" ? (
-              <span className="wf-node-chip" data-state={state}>
-                {stateMeta.label}
-              </span>
-            ) : employee ? (
+            {employee ? (
               <span className="wf-node-chip">{failureLabel}</span>
             ) : (
               <span className="wf-node-chip warn">待配置</span>
             )}
-            {(!state || state === "pending") &&
-              employee &&
-              node.config.reviewMode === "manual" && (
-                <span className="wf-node-chip">人工审核</span>
-              )}
+            {employee && node.config.reviewMode === "manual" && (
+              <span className="wf-node-chip">人工审核</span>
+            )}
           </div>
         )}
       </div>

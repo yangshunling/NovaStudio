@@ -17,6 +17,10 @@ import {
   subscribeWorkspaceChanges,
 } from "../../lib/file-watch";
 import { toMessage } from "../../lib/utils";
+import {
+  confirmDiscardFileChanges,
+  forgetFileTab,
+} from "../../lib/file-dirty";
 import { useElementVisible } from "../../hooks/useElementVisible";
 import {
   readExpandedPaths,
@@ -28,6 +32,7 @@ import { FolderTypeIcon } from "../ui/FolderTypeIcon";
 import { FilePreview } from "../files/FilePreview";
 import { displayStatus, GIT_STATUS_META } from "./gitUi";
 import { Spinner } from "../ui/Spinner";
+import { LoadingState } from "../ui/EmptyState";
 
 export interface FilesRequest {
   nonce: number;
@@ -54,6 +59,8 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
 
   const [openTabs, setOpenTabs] = useState<FileTab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  const activeTabIdRef = useRef(activeTabId);
+  activeTabIdRef.current = activeTabId;
 
   const projectIdRef = useRef(project.id);
   projectIdRef.current = project.id;
@@ -178,7 +185,7 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
   }, [git]);
 
   const openFile = useCallback(
-    (relativePath: string, name: string) => {
+    async (relativePath: string, name: string) => {
       const tab: FileTab = {
         kind: "file",
         id: `${project.id}:${relativePath}`,
@@ -186,6 +193,15 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
         relativePath,
         name,
       };
+      // 切到另一个文件前先确认：活动文件可能还有未保存的草稿
+      const currentId = activeTabIdRef.current;
+      if (
+        currentId &&
+        currentId !== tab.id &&
+        !(await confirmDiscardFileChanges([currentId]))
+      ) {
+        return;
+      }
       setOpenTabs((current) =>
         current.some((item) => item.id === tab.id)
           ? current
@@ -196,9 +212,19 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
     [project.id],
   );
 
-  const closeTab = (id: string) => {
+  /** 切换预览标签：离开当前标签前确认未保存的修改 */
+  const activateTab = async (id: string) => {
+    const currentId = activeTabIdRef.current;
+    if (id === currentId) return;
+    if (currentId && !(await confirmDiscardFileChanges([currentId]))) return;
+    setActiveTabId(id);
+  };
+
+  const closeTab = async (id: string) => {
+    if (!(await confirmDiscardFileChanges([id]))) return;
     const index = openTabs.findIndex((tab) => tab.id === id);
     if (index < 0) return;
+    forgetFileTab(id);
     const next = openTabs.filter((tab) => tab.id !== id);
     setOpenTabs(next);
     if (activeTabId === id) {
@@ -214,7 +240,7 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
     if (request.relativePath) {
       const name =
         request.relativePath.split("/").pop() ?? request.relativePath;
-      openFile(request.relativePath, name);
+      void openFile(request.relativePath, name);
     }
   }, [request, openFile]);
 
@@ -271,9 +297,7 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
                 </button>
               </div>
             ) : loadingPaths.has("") ? (
-              <div className="flex h-40 items-center justify-center text-text-muted">
-                <Spinner className="h-5 w-5" />
-              </div>
+              <LoadingState size="compact" text="正在读取目录" className="h-40" />
             ) : rootItems.length === 0 ? (
               <div className="px-3 py-8 text-center ui-type-note text-text-muted">
                 空目录
@@ -299,9 +323,17 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
           <PreviewTabs
             tabs={openTabs}
             activeId={activeTabId}
-            onActivate={setActiveTabId}
+            onActivate={activateTab}
             onClose={closeTab}
-            onCloseAll={() => {
+            onCloseAll={async () => {
+              if (
+                !(await confirmDiscardFileChanges(
+                  openTabs.map((tab) => tab.id),
+                ))
+              ) {
+                return;
+              }
+              for (const tab of openTabs) forgetFileTab(tab.id);
               setOpenTabs([]);
               setActiveTabId(null);
             }}
@@ -309,6 +341,7 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
           <div className="min-h-0 flex-1 overflow-hidden">
             {activeTab ? (
               <FilePreview
+                key={activeTab.id}
                 tab={activeTab}
                 onClose={() => closeTab(activeTab.id)}
               />

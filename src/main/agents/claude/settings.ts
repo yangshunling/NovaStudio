@@ -11,9 +11,8 @@
  * 写入时只改上述键，保留 settings.json 里的其它内容（hooks / plugins / statusLine 等）。
  */
 
-import { existsSync, mkdirSync, readFileSync } from "fs";
-import { dirname } from "path";
-import { writeFileAtomicSync } from "../../utils/fs";
+import { existsSync, readFileSync } from "fs";
+import { writeJsonFileAtomicSync } from "../../utils/fs";
 import {
   AGENT_MODEL_ALIASES,
   type AgentAuthMode,
@@ -198,8 +197,7 @@ function readSettings(): SettingsFile {
 
 function writeSettings(settings: Record<string, unknown>): void {
   const path = claudeSettingsPath();
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileAtomicSync(path, `${JSON.stringify(settings, null, 2)}\n`);
+  writeJsonFileAtomicSync(path, settings);
 }
 
 function readEnv(settings: Record<string, unknown>): Record<string, unknown> {

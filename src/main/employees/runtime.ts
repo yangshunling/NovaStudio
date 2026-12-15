@@ -33,12 +33,15 @@ import {
   rmdir,
   stat,
   symlink,
-  writeFile,
 } from "fs/promises";
 import { dirname, join, resolve } from "path";
 import type { DigitalEmployee } from "../../shared/types";
 import { errorMessage } from "../../shared/error";
 import { DATA_DIR } from "../utils/paths";
+import { writeJsonFile } from "../utils/fs";
+import { assertId } from "../utils/ids";
+import { createSerialQueue } from "../utils/serial-queue";
+import { RUNTIME_ROOT } from "../utils/runtime-paths";
 import {
   claudeCredentialsPath,
   claudeSettingsPath,
@@ -49,22 +52,14 @@ import {
   resolveEmployeeSkills,
 } from "./assets";
 
-/** 运行时根目录：~/.novastudio/runtime/<employeeId>/ */
-const RUNTIME_ROOT = join(DATA_DIR, "runtime");
 /** 已废弃的员工资产目录：~/.novastudio/employee/<employeeId>/（仅迁移 / 清理） */
 const LEGACY_ASSET_ROOT = join(DATA_DIR, "employee");
 /** 更早版本的运行时目录：~/.novastudio/employee-runtime/<employeeId>/ */
 const LEGACY_RUNTIME_ROOT = join(DATA_DIR, "employee-runtime");
 
-function assertEmployeeId(employeeId: string): void {
-  if (!/^[A-Za-z0-9_-]+$/.test(employeeId)) {
-    throw new Error(`非法员工 id: ${employeeId}`);
-  }
-}
-
 /** 员工运行时根目录：~/.novastudio/runtime/<employeeId>/ */
 function employeeRuntimeDir(employeeId: string): string {
-  assertEmployeeId(employeeId);
+  assertId(employeeId, "员工");
   return join(RUNTIME_ROOT, employeeId);
 }
 
@@ -152,23 +147,7 @@ interface EmployeeRuntimeSync {
  * 工作流与聊天可能同时为同一个员工准备 home；后到的任务等前一个完成再执行，
  * 避免两边同时「先删后建」同一份技能链接。
  */
-const syncQueues = new Map<string, Promise<unknown>>();
-
-function enqueue<T>(employeeId: string, task: () => Promise<T>): Promise<T> {
-  const previous = syncQueues.get(employeeId);
-  const run = (previous ?? Promise.resolve())
-    .catch(() => undefined)
-    .then(task);
-  syncQueues.set(employeeId, run);
-  void run
-    .finally(() => {
-      if (syncQueues.get(employeeId) === run) syncQueues.delete(employeeId);
-    })
-    .catch(() => {
-      // 队列清理不参与错误传播；真正的错误由调用方 await 的 run 拿到
-    });
-  return run;
-}
+const enqueue = createSerialQueue<string>();
 
 /**
  * 确保员工目录是「只有运行时」的新布局。
@@ -385,12 +364,7 @@ async function projectMcp(
     injected.push(server.key);
   }
 
-  await mkdir(dirname(mcpConfigPath), { recursive: true });
-  await writeFile(
-    mcpConfigPath,
-    `${JSON.stringify({ mcpServers }, null, 2)}\n`,
-    "utf8",
-  );
+  await writeJsonFile(mcpConfigPath, { mcpServers });
 
   return injected;
 }

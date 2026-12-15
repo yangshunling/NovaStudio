@@ -12,14 +12,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import {
-  ChevronRight, Copy, Folder, FolderKanban, History, PenLine, Play, Plus, SquarePen, Trash2, Workflow as WorkflowIcon, Zap } from "lucide-react";
+  ChevronRight, Copy, Folder, FolderKanban, GripVertical, History, PenLine, Play, Plus, SquarePen, Trash2, Workflow as WorkflowIcon, Zap } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { newId, timeAgo, toMessage } from "../../lib/utils";
 import { useLoad } from "../../hooks/useLoad";
 import { useFilteredList } from "../../hooks/useFilteredList";
-import { clampMenuPosition } from "../../lib/popup";
-import { useDismissableLayer } from "../../hooks/useDismissableLayer";
-import { useMenuState } from "../../hooks/useMenuState";
+import { useContextMenu } from "../../hooks/useContextMenu";
+import { moveKey, useListReorder } from "../../hooks/useListReorder";
 import { useChatStore } from "../../stores/chat";
 import { useEmployeesStore } from "../../stores/employees";
 import { toast } from "../../stores/toast";
@@ -38,6 +37,7 @@ import {
 import { Page, PageHeader } from "../ui/Page";
 import { SearchInput } from "../ui/SearchInput";
 import { ListItem, ListPane } from "../ui/ListPane";
+import { SortMenuItems } from "../ui/SortMenuItems";
 import {
   CARD_DESCRIPTION,
   CARD_FOOTER,
@@ -56,6 +56,7 @@ import {
   registerWorkflowRunLoader,
 } from "../../lib/workflow-run-sync";
 import { describeTriggerSchedule } from "@shared/trigger-schedule";
+import { MAX_ACTIVE_RUNS_PER_WORKFLOW } from "@shared/workflow-run";
 import type {
   Project,
   Workflow,
@@ -69,8 +70,25 @@ import { Spinner } from "../ui/Spinner";
 /** 未归属分组的伪工作区 id；真实工作区 id 都是 uuid，不会冲突 */
 const ORPHAN_ID = "__orphan__";
 
+/** 新建运行弹窗的默认实例标识：先给一个可改的起点，避免列表里全是同名的“手动运行” */
+function defaultRunLabel(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `手动运行 · ${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(
+    now.getHours(),
+  )}:${pad(now.getMinutes())}`;
+}
+
 /** 右键菜单尺寸：用于贴近视口边缘时收拢位置 */
 const WORKFLOW_MENU_HEIGHT = 340;
+
+/** 左侧工作区右键菜单尺寸：置顶 / 上移 / 下移（与「工作区」页的排序项一致） */
+const WORKSPACE_MENU_HEIGHT = 120;
+
+/** 工作流页右键菜单对象：工作流卡片或左侧工作区 */
+type WorkflowPageMenu =
+  | { kind: "workflow"; workflow: Workflow }
+  | { kind: "workspace"; workspace: Project };
 
 /** 新建工作流时预置开始 / 结束两个锚点，画布不至于空得没有参照 */
 function seedGraph(): WorkflowGraph {
@@ -99,6 +117,7 @@ export function WorkflowsView() {
   // 工作区列表复用 chat store（与工作区页、会话绑定共用同一份）
   const workspaces = useChatStore((s) => s.projects);
   const loadProjects = useChatStore((s) => s.loadProjects);
+  const reorderProjects = useChatStore((s) => s.reorderProjects);
   const employees = useEmployeesStore((s) => s.employees);
   const loadEmployees = useEmployeesStore((s) => s.load);
 
@@ -135,12 +154,23 @@ export function WorkflowsView() {
   );
   const [query, setQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
-  /** 从卡片进入调试时，把已启动的 runId 带进编辑器 */
-  const [editorDebugRunId, setEditorDebugRunId] = useState<string | null>(null);
   /** 正在查看的运行：记录来源工作流，返回时回到编辑器 */
   const [running, setRunning] = useState<{
     runId: string;
     workflowId: string;
+  } | null>(null);
+  /**
+   * 新建运行弹窗。
+   *
+   * 同一套工作流可以跑很多实例，启动前先让用户填标识与输入；
+   * 失败时保留已填内容，不能用一个 toast 把输入冲掉。
+   */
+  const [runDialog, setRunDialog] = useState<{
+    workflow: Workflow;
+    label: string;
+    input: string;
+    error: string | null;
+    busy: boolean;
   } | null>(null);
 
   const [renameTarget, setRenameTarget] = useState<Workflow | null>(null);
@@ -172,35 +202,17 @@ export function WorkflowsView() {
     { workflowId: string } | { workspaceId: string } | null
   >(null);
 
-  /** 右键菜单：工作流卡片使用，同一时间只开一个 */
+  /** 右键菜单：工作流卡片与左侧工作区共用，同一时间只开一个 */
   const {
     menu: contextMenu,
     closing: contextMenuClosing,
-    openMenu: openContextMenu,
-    closeMenu: closeContextMenu,
-  } = useMenuState<{ workflow: Workflow; x: number; y: number }>();
-  const contextMenuRef = useRef<HTMLDivElement>(null);
-
-  // 右键菜单：外部点击 / Esc / 滚动 / 窗口缩放时关闭
-  useDismissableLayer(
-    Boolean(contextMenu),
-    closeContextMenu,
-    [contextMenuRef],
-  );
-
-  /** 把菜单坐标收拢在视口内 */
-  const menuPosition = (event: React.MouseEvent, height: number) =>
-    clampMenuPosition(event.clientX, event.clientY, {
-      width: MENU_WIDTH,
-      height,
-    });
+    openAt: openContextMenu,
+    close: closeContextMenu,
+    ref: contextMenuRef,
+  } = useContextMenu<WorkflowPageMenu>(MENU_WIDTH, WORKFLOW_MENU_HEIGHT);
 
   const openWorkflowMenu = (workflow: Workflow, event: React.MouseEvent) => {
-    event.preventDefault();
-    openContextMenu({
-      workflow,
-      ...menuPosition(event, WORKFLOW_MENU_HEIGHT),
-    });
+    openContextMenu({ kind: "workflow", workflow }, event);
   };
 
   /** 首次骨架：等工作区 / 员工也加载完再展示，避免列表先空后跳 */
@@ -256,14 +268,6 @@ export function WorkflowsView() {
 
   const selectedWorkspace =
     workspaceOptions.find((item) => item.id === effectiveWorkspaceId) ?? null;
-
-  const counts = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const workflow of workflows) {
-      map.set(workflow.workspaceId, (map.get(workflow.workspaceId) ?? 0) + 1);
-    }
-    return map;
-  }, [workflows]);
 
   /** workflowId → 已绑定的触发器数量 */
   const triggerCounts = useMemo(() => {
@@ -339,6 +343,30 @@ export function WorkflowsView() {
     return map;
   }, [runs]);
 
+  /**
+   * workflowId → 活跃实例列表。
+   *
+   * 卡片不再假设“一个工作流只有一条运行”，同一套工作流可以同时处理多个实例；
+   * 这里同时给卡片提供运行中数量与待审核数量。
+   */
+  const activeRunsByWorkflow = useMemo(() => {
+    const map = new Map<string, WorkflowRun[]>();
+    for (const run of runs) {
+      if (run.status !== "running" && run.status !== "awaiting_approval") {
+        continue;
+      }
+      const list = map.get(run.workflowId) ?? [];
+      list.push(run);
+      map.set(run.workflowId, list);
+    }
+    return map;
+  }, [runs]);
+
+  /** 弹窗里展示的“当前运行中实例数”，避免打开弹窗后状态看起来像是空的 */
+  const runDialogActiveCount = runDialog
+    ? (activeRunsByWorkflow.get(runDialog.workflow.id)?.length ?? 0)
+    : 0;
+
   const selectedWorkflows = useMemo(() => {
     if (effectiveWorkspaceId === ORPHAN_ID) return orphanWorkflows;
     return workflows.filter(
@@ -351,11 +379,58 @@ export function WorkflowsView() {
     workflow.description,
   ]);
 
+  /** 左侧工作区列表：拖动排序与工作区页共用同一份持久化顺序 */
+  const { draggingKey, dropTarget, dragProps } = useListReorder({
+    keys: workspaces.map((workspace) => workspace.id),
+    onReorder: async (ids) => {
+      try {
+        await reorderProjects(ids);
+      } catch (err) {
+        toast.error(toMessage(err), 5000);
+      }
+    },
+  });
+
+  /** 右键菜单排序：置顶 / 上移一格 / 下移一格（与「工作区」页一致） */
+  const moveWorkspace = async (
+    workspace: Project,
+    target: "top" | "up" | "down",
+  ) => {
+    const next = moveKey(
+      workspaces.map((item) => item.id),
+      workspace.id,
+      target,
+    );
+    if (!next) return;
+    try {
+      await reorderProjects(next);
+    } catch (err) {
+      toast.error(toMessage(err), 5000);
+    }
+  };
+
+  const menuWorkflow =
+    contextMenu?.value.kind === "workflow" ? contextMenu.value.workflow : null;
+  const menuWorkspace =
+    contextMenu?.value.kind === "workspace" ? contextMenu.value.workspace : null;
+  const menuWorkspaceIndex = menuWorkspace
+    ? workspaces.findIndex((item) => item.id === menuWorkspace.id)
+    : -1;
+
   const editing = workflows.find((workflow) => workflow.id === editingId) ?? null;
 
   const selectWorkspace = (id: string) => {
     setSelectedWorkspaceId(id);
     setQuery("");
+  };
+
+  const openWorkspaceMenu = (workspace: Project, event: React.MouseEvent) => {
+    selectWorkspace(workspace.id);
+    openContextMenu(
+      { kind: "workspace", workspace },
+      event,
+      WORKSPACE_MENU_HEIGHT,
+    );
   };
 
   /** 工作区的新增 / 删除统一在「工作区」页面完成 */
@@ -387,7 +462,6 @@ export function WorkflowsView() {
       });
       setWorkflows((current) => [workflow, ...current]);
       setCreatingWorkflow(false);
-      setEditorDebugRunId(null);
       setEditingId(workflow.id);
     } catch (err) {
       const message = toMessage(err);
@@ -418,21 +492,41 @@ export function WorkflowsView() {
     }
   };
 
-  /** 卡片操作：编辑 / 调试 / 复制 / 重命名 */
+  /** 卡片操作：编辑 / 运行 / 复制 / 重命名 */
   const openEditor = (workflow: Workflow) => {
-    setEditorDebugRunId(null);
     setEditingId(workflow.id);
   };
 
-  const debugWorkflow = async (workflow: Workflow) => {
-    // 先回到编辑器，再启动调试：失败时用户能直接看到编辑器并修正
-    setEditorDebugRunId(null);
-    setEditingId(workflow.id);
+  /** 卡片「运行」：先填实例标识与输入，再启动 */
+  const openRunDialog = (workflow: Workflow) => {
+    setRunDialog({
+      workflow,
+      label: defaultRunLabel(),
+      input: "",
+      error: null,
+      busy: false,
+    });
+  };
+
+  const submitRun = async () => {
+    if (!runDialog || runDialog.busy) return;
+    setRunDialog({ ...runDialog, busy: true, error: null });
     try {
-      const run = await ipc.startWorkflowRun(workflow.id);
-      setEditorDebugRunId(run.id);
+      const run = await ipc.startWorkflowRun(runDialog.workflow.id, {
+        label: runDialog.label.trim() || undefined,
+        input: runDialog.input.trim() || undefined,
+      });
+      const workflowId = runDialog.workflow.id;
+      setRunDialog(null);
+      // 编排画布只负责编辑；具体实例的状态到运行详情里看
+      setRunning({ runId: run.id, workflowId });
     } catch (err) {
-      toast.error(toMessage(err), 6000);
+      // 失败时保留用户已经填的内容，只在弹窗内提示原因
+      setRunDialog((current) =>
+        current
+          ? { ...current, busy: false, error: toMessage(err) }
+          : current,
+      );
     }
   };
 
@@ -572,7 +666,6 @@ export function WorkflowsView() {
           setRunsRefresh((value) => value + 1);
           // 工作流级入口回到该工作流的编辑器
           if ("workflowId" in scope) {
-            setEditorDebugRunId(null);
             setEditingId(scope.workflowId);
           }
         }}
@@ -588,20 +681,12 @@ export function WorkflowsView() {
         workflow={editing}
         workspaces={workspaces}
         employees={employees}
-        initialDebugRunId={editorDebugRunId}
-        onBack={() => {
-          setEditingId(null);
-          setEditorDebugRunId(null);
-        }}
+        onBack={() => setEditingId(null)}
         onDraftSaved={(updated) => {
           setWorkflows((current) =>
             current.map((item) => (item.id === updated.id ? updated : item)),
           );
         }}
-        onOpenHistory={() => setHistoryScope({ workflowId: editing.id })}
-        onOpenRunDetail={(runId) =>
-          setRunning({ runId, workflowId: editing.id })
-        }
       />
     );
   }
@@ -635,9 +720,6 @@ export function WorkflowsView() {
               {workspaceOptions.map((workspace) => {
                 const active = workspace.id === effectiveWorkspaceId;
                 const isOrphan = workspace.id === ORPHAN_ID;
-                const count = isOrphan
-                  ? orphanWorkflows.length
-                  : (counts.get(workspace.id) ?? 0);
 
                 return (
                   <ListItem
@@ -651,10 +733,25 @@ export function WorkflowsView() {
                     monoSubtitle
                     titleAttr={workspace.cwd}
                     onClick={() => selectWorkspace(workspace.id)}
+                    onContextMenu={
+                      isOrphan
+                        ? undefined
+                        : (event) => openWorkspaceMenu(workspace, event)
+                    }
+                    {...(isOrphan ? {} : dragProps(workspace.id))}
+                    dragging={!isOrphan && draggingKey === workspace.id}
+                    dropPosition={
+                      !isOrphan && dropTarget?.key === workspace.id
+                        ? dropTarget.position
+                        : null
+                    }
                     trailing={
-                      <span className="shrink-0 ui-type-sub tabular-nums text-text-muted">
-                        {count}
-                      </span>
+                      !isOrphan ? (
+                        <GripVertical
+                          aria-hidden
+                          className="pointer-events-none h-3.5 w-3.5 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-60"
+                        />
+                      ) : undefined
                     }
                   />
                 );
@@ -744,11 +841,8 @@ export function WorkflowsView() {
                         workflow={workflow}
                         triggerCount={triggerCounts.get(workflow.id) ?? 0}
                         latestRun={latestRunByWorkflow.get(workflow.id) ?? null}
+                        activeRuns={activeRunsByWorkflow.get(workflow.id) ?? []}
                         onOpen={() => openEditor(workflow)}
-                        onRun={() => void debugWorkflow(workflow)}
-                        onOpenRun={(runId) =>
-                          setRunning({ runId, workflowId: workflow.id })
-                        }
                         onContextMenu={(event) =>
                           openWorkflowMenu(workflow, event)
                         }
@@ -934,7 +1028,97 @@ export function WorkflowsView() {
           </DialogActions>
       </Dialog>
 
-      {/* 右键菜单：工作区 / 工作流卡片共用 */}
+      {/* 新建运行：同一套工作流可以跑很多实例，启动前先填标识与输入 */}
+      <Dialog
+        open={runDialog !== null}
+        onClose={() => {
+          if (!runDialog?.busy) setRunDialog(null);
+        }}
+        title={
+          runDialog ? `运行「${runDialog.workflow.name}」` : "新建运行"
+        }
+        width="sm"
+        description="每次运行都是一个独立实例：同一套工作流可以同时处理多个问题。"
+      >
+        {runDialog && (
+          <div className="space-y-3">
+            <Field
+              label="实例标识"
+              hint="用于在运行记录里区分不同的实例"
+            >
+              <TextInput
+                autoFocus
+                value={runDialog.label}
+                onChange={(event) =>
+                  setRunDialog({ ...runDialog, label: event.target.value })
+                }
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") void submitRun();
+                }}
+                maxLength={120}
+                placeholder="例如：需求 2024-123"
+              />
+            </Field>
+
+            <Field
+              label="运行输入（可选）"
+              hint="会注入每个节点的任务提示词，不同实例可以处理不同数据"
+            >
+              <TextArea
+                value={runDialog.input}
+                onChange={(event) =>
+                  setRunDialog({ ...runDialog, input: event.target.value })
+                }
+                rows={4}
+                maxLength={4000}
+                placeholder="需求号、客户号、文件路径或要处理的具体问题…"
+                className="resize-none"
+              />
+            </Field>
+
+            {runDialogActiveCount > 0 && (
+              <p className="ui-type-note text-text-muted">
+                该工作流当前有 {runDialogActiveCount} /{" "}
+                {MAX_ACTIVE_RUNS_PER_WORKFLOW} 个实例正在运行。
+              </p>
+            )}
+            {runDialogActiveCount >= MAX_ACTIVE_RUNS_PER_WORKFLOW && (
+              <p className="ui-type-note text-agent-amber">
+                已达该工作流的并发上限，请等待其中一个实例结束。
+              </p>
+            )}
+            <p className="ui-type-note text-text-muted">
+              多个实例会共用工作区目录，请确保它们不会改同一个文件。
+            </p>
+
+            {runDialog.error && (
+              <p className="ui-type-note text-error">{runDialog.error}</p>
+            )}
+          </div>
+        )}
+
+        <DialogActions>
+          <Button
+            onClick={() => setRunDialog(null)}
+            disabled={runDialog?.busy}
+          >
+            取消
+          </Button>
+          <Button
+            variant="primary"
+            onClick={() => void submitRun()}
+            loading={runDialog?.busy}
+            disabled={
+              runDialog?.busy ||
+              runDialogActiveCount >= MAX_ACTIVE_RUNS_PER_WORKFLOW
+            }
+          >
+            开始运行
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* 右键菜单：工作流卡片操作 / 左侧工作区排序（与「工作区」页一致） */}
       {contextMenu && (
         <MenuPanel
           x={contextMenu.x}
@@ -942,71 +1126,85 @@ export function WorkflowsView() {
           menuRef={contextMenuRef}
           closing={contextMenuClosing}
         >
-          <MenuItem
-            icon={SquarePen}
-            label="编辑"
-            onClick={() => {
-              const workflow = contextMenu.workflow;
-              closeContextMenu();
-              openEditor(workflow);
-            }}
-          />
-          <MenuItem
-            icon={Play}
-            label="运行"
-            onClick={() => {
-              const workflow = contextMenu.workflow;
-              closeContextMenu();
-              void debugWorkflow(workflow);
-            }}
-          />
-          <MenuItem
-            icon={Zap}
-            label="触发器"
-            onClick={() => {
-              const workflow = contextMenu.workflow;
-              closeContextMenu();
-              void openTriggerDialog(workflow);
-            }}
-          />
-          <MenuItem
-            icon={History}
-            label="运行记录"
-            onClick={() => {
-              const workflow = contextMenu.workflow;
-              closeContextMenu();
-              setHistoryScope({ workflowId: workflow.id });
-            }}
-          />
-          <MenuItem
-            icon={PenLine}
-            label="重命名 / 说明"
-            onClick={() => {
-              const workflow = contextMenu.workflow;
-              closeContextMenu();
-              openRename(workflow);
-            }}
-          />
-          <MenuItem
-            icon={Copy}
-            label="复制工作流"
-            onClick={() => {
-              const workflow = contextMenu.workflow;
-              closeContextMenu();
-              void duplicateWorkflow(workflow);
-            }}
-          />
-          <MenuSeparator />
-          <MenuItem
-            icon={Trash2}
-            label="删除工作流"
-            danger
-            onClick={() => {
-              const workflow = contextMenu.workflow;
-              closeContextMenu();
-              void deleteWorkflow(workflow);
-            }}
-          />
+          {menuWorkflow ? (
+            <>
+              <MenuItem
+                icon={SquarePen}
+                label="编辑"
+                onClick={() => {
+                  if (!menuWorkflow) return;
+                  closeContextMenu();
+                  openEditor(menuWorkflow);
+                }}
+              />
+              <MenuItem
+                icon={Play}
+                label="运行"
+                onClick={() => {
+                  if (!menuWorkflow) return;
+                  closeContextMenu();
+                  openRunDialog(menuWorkflow);
+                }}
+              />
+              <MenuItem
+                icon={Zap}
+                label="触发器"
+                onClick={() => {
+                  if (!menuWorkflow) return;
+                  closeContextMenu();
+                  void openTriggerDialog(menuWorkflow);
+                }}
+              />
+              <MenuItem
+                icon={History}
+                label="运行记录"
+                onClick={() => {
+                  if (!menuWorkflow) return;
+                  closeContextMenu();
+                  setHistoryScope({ workflowId: menuWorkflow.id });
+                }}
+              />
+              <MenuItem
+                icon={PenLine}
+                label="重命名 / 说明"
+                onClick={() => {
+                  if (!menuWorkflow) return;
+                  closeContextMenu();
+                  openRename(menuWorkflow);
+                }}
+              />
+              <MenuItem
+                icon={Copy}
+                label="复制工作流"
+                onClick={() => {
+                  if (!menuWorkflow) return;
+                  closeContextMenu();
+                  void duplicateWorkflow(menuWorkflow);
+                }}
+              />
+              <MenuSeparator />
+              <MenuItem
+                icon={Trash2}
+                label="删除工作流"
+                danger
+                onClick={() => {
+                  if (!menuWorkflow) return;
+                  closeContextMenu();
+                  void deleteWorkflow(menuWorkflow);
+                }}
+              />
+            </>
+          ) : menuWorkspace ? (
+            <SortMenuItems
+              index={menuWorkspaceIndex}
+              count={workspaces.length}
+              onMove={(target) => {
+                if (!menuWorkspace) return;
+                closeContextMenu();
+                void moveWorkspace(menuWorkspace, target);
+              }}
+            />
+          ) : null}
         </MenuPanel>
       )}
     </Page>
@@ -1021,17 +1219,17 @@ function WorkflowCard({
   workflow,
   triggerCount,
   latestRun,
+  activeRuns,
   onOpen,
-  onRun,
-  onOpenRun,
   onContextMenu,
 }: {
   workflow: Workflow;
   triggerCount: number;
+  /** 最近一次运行（含已结束的） */
   latestRun: WorkflowRun | null;
+  /** 正在执行的实例；同一套工作流可能同时有多条 */
+  activeRuns: WorkflowRun[];
   onOpen: () => void;
-  onRun: () => void;
-  onOpenRun: (runId: string) => void;
   onContextMenu: (event: React.MouseEvent) => void;
 }) {
   const nodeCount = workflow.graph.nodes.length;
@@ -1040,10 +1238,14 @@ function WorkflowCard({
       .filter((node) => node.type === "employee" && node.config.employeeId)
       .map((node) => node.config.employeeId),
   );
-  const active =
-    latestRun?.status === "running" ||
-    latestRun?.status === "awaiting_approval";
-  const runMeta = latestRun ? RUN_STATUS[latestRun.status] : null;
+  const activeCount = activeRuns.length;
+  const awaitingCount = activeRuns.filter(
+    (run) => run.status === "awaiting_approval",
+  ).length;
+  // 有活跃实例时优先展示其中一条的状态，避免“运行中 2 条，却显示上次已成功”
+  const displayRun = activeRuns[0] ?? latestRun;
+  const active = activeCount > 0;
+  const runMeta = displayRun ? RUN_STATUS[displayRun.status] : null;
   const RunIcon = runMeta?.icon;
 
   return (
@@ -1101,32 +1303,17 @@ function WorkflowCard({
 
       <div className={CARD_FOOTER}>
         <span className="min-w-0 truncate ui-type-note text-text-muted">
-          {latestRun
-            ? `${active ? "本次运行" : "最近运行"} ${timeAgo(latestRun.createdAt)}`
-            : "尚未运行"}
+          {activeCount > 0
+            ? `${activeCount} 个运行中${
+                awaitingCount > 0 ? ` · ${awaitingCount} 待审核` : ""
+              }`
+            : latestRun
+              ? `最近运行 ${timeAgo(latestRun.createdAt)}`
+              : "尚未运行"}
         </span>
-        <Button
-          variant="primary"
-          size="xs"
-          onClick={(event) => {
-            event.stopPropagation();
-            if (active && latestRun) onOpenRun(latestRun.id);
-            else onRun();
-          }}
-          icon={
-            active ? (
-              <Spinner className="h-3.5 w-3.5" />
-            ) : (
-              <Play className="h-3.5 w-3.5" />
-            )
-          }
-        >
-          {latestRun?.status === "awaiting_approval"
-            ? "去审核"
-            : active
-              ? "查看运行"
-              : "运行"}
-        </Button>
+        <span className="shrink-0 ui-type-note text-text-muted/70">
+          右键查看更多
+        </span>
       </div>
     </div>
   );

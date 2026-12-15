@@ -19,7 +19,7 @@
  * - TaskDetailDrawer（任务详情抽屉）
  */
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -30,9 +30,10 @@ import {
 } from "lucide-react";
 import { useAutomationStore } from "../../stores/automation";
 import { useChatStore } from "../../stores/chat";
-import { useEmployeesStore } from "../../stores/employees";
+import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { Page, PageHeader } from "../ui/Page";
 import { Button } from "../ui/Button";
+import { ErrorState, LoadingState } from "../ui/EmptyState";
 import { BoardColumn } from "./BoardColumn";
 import { TaskCreateModal } from "./TaskCreateModal";
 import { TaskDetailDrawer } from "./TaskDetailDrawer";
@@ -54,15 +55,11 @@ export function AutomationView() {
   const projects = useChatStore((s) => s.projects);
   const agents = useChatStore((s) => s.agents);
 
-  const loadEmployees = useEmployeesStore((s) => s.load);
+  // 任务卡片 / 详情要显示执行人名称；员工数据由该页首次进入时拉取
+  useEmployeesCatalog();
 
   const [showCreate, setShowCreate] = useState(false);
   const [detailTask, setDetailTask] = useState<AutomationTask | null>(null);
-
-  // 任务卡片 / 详情要显示执行人名称；员工数据由该页首次进入时拉取
-  useEffect(() => {
-    void loadEmployees();
-  }, [loadEmployees]);
 
   const pending = tasks.filter((t) => t.status === "pending");
   const running = tasks.filter((t) => t.status === "running");
@@ -113,29 +110,18 @@ export function AutomationView() {
         {/* 四列看板：列是独立圆角卡片，窄窗口横向滚动 */}
         <div className="relative z-10 flex min-h-0 flex-1 gap-3 overflow-x-auto p-4">
           {loading && tasks.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center gap-2 text-text-muted">
-              <Spinner className="h-5 w-5" />
-              正在加载任务…
-            </div>
+            <LoadingState text="正在加载任务" className="flex-1" />
           ) : error && tasks.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center p-4">
-              <div className="max-w-md rounded-xl border border-error/30 bg-error-bg/60 p-5 text-center">
-                <p className="ui-type-body text-error">
-                  任务列表加载失败：{error}
-                </p>
-                <Button
-                  size="sm"
-                  className="mt-3"
-                  onClick={() => {
-                    void loadTasks().catch(() => {
-                      // 错误已写入 store，由上面的错误态展示
-                    });
-                  }}
-                >
-                  重试
-                </Button>
-              </div>
-            </div>
+            <ErrorState
+              title="任务列表加载失败"
+              message={error}
+              onRetry={() => {
+                void loadTasks().catch(() => {
+                  // 错误已写入 store，由上面的错误态展示
+                });
+              }}
+              className="flex-1"
+            />
           ) : (
             <>
             <BoardColumn

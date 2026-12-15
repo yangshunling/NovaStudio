@@ -17,8 +17,6 @@ export function registerWorkflowHandlers(
 ): void {
   handle("workflows:list", () => db.listWorkflows());
 
-  handle("workflows:get", ({ id }) => db.getWorkflow(id));
-
   handle("workflows:create", ({ draft }) => {
     if (!draft.name.trim()) throw new Error("工作流名称不能为空");
     if (!db.getProject(draft.workspaceId)) {

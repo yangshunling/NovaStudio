@@ -373,6 +373,9 @@ export type ReadFileResult =
   | { ok: true; file: FilePreview }
   | { ok: false; error: string };
 
+/** 保存项目内文本文件：失败时返回可直接展示的错误文案 */
+export type WriteFileResult = { ok: true } | { ok: false; error: string };
+
 /** Markdown 内嵌图片：按所在文档目录解析后转成 data URL，供渲染进程展示 */
 export type ReadEmbeddedImageResult =
   | { ok: true; dataUrl: string; mimeType: string }
@@ -902,6 +905,15 @@ export interface WorkflowRun {
   source: WorkflowRunSource;
   /** 触发器运行对应的触发器 id；手动运行为 null */
   triggerId: string | null;
+  /**
+   * 运行实例标识。
+   *
+   * 同一套工作流可以反复运行；运行列表靠它区分“这次处理的是哪一单”。
+   * 旧数据没有该字段时为 null，展示上退回运行 id。
+   */
+  label: string | null;
+  /** 本次运行的输入（需求号 / 客户号 / 任务描述等），注入节点提示词 */
+  input: string | null;
   error: string | null;
   createdAt: number;
   startedAt: number | null;

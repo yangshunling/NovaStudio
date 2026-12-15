@@ -11,6 +11,7 @@ import type { AgentUpgradeCheck } from "@shared/contracts/agent";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
+import { useIpcSubscription } from "../../hooks/useIpcSubscription";
 
 interface AgentUpgradeState {
   /** 最近一次检查结果；未检查 / 检查失败时为 null */
@@ -95,14 +96,10 @@ export function useAgentUpgrade({
   }, [active, version, checkUpgrade]);
 
   // 升级命令的实时输出
-  useEffect(
-    () =>
-      ipc.on.agentUpgradeProgress(({ agentId: id, chunk }) => {
-        if (id !== agentId) return;
-        setLog((prev) => (prev + chunk).slice(-12_000));
-      }),
-    [agentId],
-  );
+  useIpcSubscription("agent:upgrade:progress", ({ agentId: id, chunk }) => {
+    if (id !== agentId) return;
+    setLog((prev) => (prev + chunk).slice(-12_000));
+  });
 
   /** 用 ref 防重入：状态更新是异步的，连点两次按钮时 state 还来不及变 */
   const upgradingRef = useRef(false);

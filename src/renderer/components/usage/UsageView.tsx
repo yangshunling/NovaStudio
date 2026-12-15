@@ -19,7 +19,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ChartNoAxesCombined, Download, RefreshCw } from "lucide-react";
+import { ChartNoAxesCombined, Download } from "lucide-react";
 import type {
   UsageBucket,
   UsageFacets,
@@ -41,7 +41,8 @@ import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
 import { Page, PageBody, PageHeader, PageToolbar } from "../ui/Page";
 import { Button } from "../ui/Button";
-import { IconButton } from "../ui/IconButton";
+import { RefreshButton } from "../ui/RefreshButton";
+import { useIpcSubscription } from "../../hooks/useIpcSubscription";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
 import { Select, type SelectOption } from "../ui/Select";
 import {
@@ -579,17 +580,16 @@ export function UsageView() {
 
   const reload = useCallback(() => setTick((value) => value + 1), []);
 
-  useEffect(() => {
-    let timer = 0;
-    const off = ipc.on.usageChanged(() => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(reload, 600);
-    });
-    return () => {
-      off();
-      window.clearTimeout(timer);
-    };
-  }, [reload]);
+  /** 用量变化推送很频繁：合并成 600ms 后的一次重载 */
+  const usageTimerRef = useRef(0);
+  useIpcSubscription(
+    "usage:changed",
+    () => {
+      window.clearTimeout(usageTimerRef.current);
+      usageTimerRef.current = window.setTimeout(reload, 600);
+    },
+    () => window.clearTimeout(usageTimerRef.current),
+  );
 
   const shownRange = summary?.range ?? range;
   const totals = summary?.totals;
@@ -773,11 +773,7 @@ export function UsageView() {
         subtitle="按区间统计 token 消耗与费用"
         actions={
           <>
-            <IconButton
-              icon={<RefreshCw className="h-4 w-4" />}
-              label="刷新数据"
-              onClick={reload}
-            />
+            <RefreshButton loading={refreshing} label="刷新数据" onClick={reload} />
             <Button
               variant="primary"
               size="sm"

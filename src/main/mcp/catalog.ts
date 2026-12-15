@@ -26,6 +26,7 @@ import type {
   McpWriteResult,
 } from "../../shared/types";
 import * as db from "../db/sqlite";
+import { createCachedList } from "../utils/cached-list";
 import {
   claudeUserConfigPath,
   readClaudeMcpServers,
@@ -268,12 +269,11 @@ async function scanClaudeConfigs(): Promise<McpServerAsset[]> {
  * 读取 ~/.claude.json 并解析全部服务；资产页 / 员工绑定 / @ 提及都会调用，
  * TTL 内复用结果，写操作后主动失效。
  */
-let mcpCache: { at: number; items: McpServerAsset[] } | null = null;
-let mcpInFlight: Promise<McpServerAsset[]> | null = null;
 const MCP_CACHE_TTL_MS = 3000;
+const mcpCache = createCachedList(MCP_CACHE_TTL_MS, scanMcpServers);
 
 function invalidateMcpCache(): void {
-  mcpCache = null;
+  mcpCache.invalidate();
 }
 
 /** 聚合扫描，按名称排序 */
@@ -283,21 +283,7 @@ async function scanMcpServers(): Promise<McpServerAsset[]> {
 }
 
 export function listMcpServers(): Promise<McpServerAsset[]> {
-  if (mcpCache && Date.now() - mcpCache.at < MCP_CACHE_TTL_MS) {
-    return Promise.resolve(mcpCache.items);
-  }
-  if (mcpInFlight) return mcpInFlight;
-
-  const run = scanMcpServers()
-    .then((items) => {
-      mcpCache = { at: Date.now(), items };
-      return items;
-    })
-    .finally(() => {
-      mcpInFlight = null;
-    });
-  mcpInFlight = run;
-  return run;
+  return mcpCache.get();
 }
 
 export async function getMcpServer(id: string): Promise<McpServerAsset | null> {

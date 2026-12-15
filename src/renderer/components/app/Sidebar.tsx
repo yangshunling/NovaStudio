@@ -21,6 +21,8 @@ import { toast } from "../../stores/toast";
 import type { WorkflowRun } from "@shared/types";
 import { IconButton } from "../ui/IconButton";
 import { Tooltip } from "../ui/Tooltip";
+import { useIpcSubscription } from "../../hooks/useIpcSubscription";
+import { usePersistentState } from "../../hooks/usePersistentState";
 import {
   AlarmClock,
   Bot,
@@ -58,13 +60,6 @@ function collapseState(collapsed: boolean, expandedMax: string): string {
   return collapsed ? "max-w-0 opacity-0" : `${expandedMax} opacity-100`;
 }
 
-function readCollapsed(): boolean {
-  try {
-    return localStorage.getItem(COLLAPSED_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
 
 interface SidebarItemProps {
   icon: ReactNode;
@@ -203,17 +198,16 @@ export function Sidebar({
   const showSettings = useChatStore((s) => s.showSettings);
   const updateNotice = useUpdaterStore((s) => hasUpdateNotice(s.state));
 
-  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [collapsed, setCollapsed] = usePersistentState(
+    COLLAPSED_KEY,
+    false,
+    {
+      parse: (raw) => raw === "1",
+      serialize: (value) => (value ? "1" : "0"),
+    },
+  );
 
-  const toggleCollapsed = () => {
-    const next = !collapsed;
-    setCollapsed(next);
-    try {
-      localStorage.setItem(COLLAPSED_KEY, next ? "1" : "0");
-    } catch {
-      // localStorage 不可用时仅本次生效
-    }
-  };
+  const toggleCollapsed = () => setCollapsed((prev) => !prev);
 
   /*
    * 全局活跃运行提示。
@@ -248,8 +242,22 @@ export function Sidebar({
           const hasNew = [...awaiting].some(
             (id) => !knownAwaiting.current!.has(id),
           );
+          const firstAwaiting = runs.find(
+            (run) =>
+              run.status === "awaiting_approval" &&
+              !knownAwaiting.current!.has(run.id),
+          );
           knownAwaiting.current = awaiting;
-          if (hasNew) toast.info("有工作流节点等待审核");
+          if (hasNew) {
+            // 多个实例可能同时待审核，提示里带上实例标识，避免分不清是谁
+            toast.info(
+              firstAwaiting
+                ? `「${firstAwaiting.workflowName}」${
+                    firstAwaiting.label ? ` · ${firstAwaiting.label}` : ""
+                  } 等待审核`
+                : "有工作流节点等待审核",
+            );
+          }
         }
       } catch {
         // 状态刷新失败不能静默：用户会以为没有运行中的工作流
@@ -286,12 +294,14 @@ export function Sidebar({
       .catch(() => {
         // 角标失败不影响导航
       });
-    const off = ipc.on.todosChanged(({ pending }) => setPendingTodos(pending));
     return () => {
       alive = false;
-      off();
     };
   }, []);
+
+  useIpcSubscription("todos:changed", ({ pending }) =>
+    setPendingTodos(pending),
+  );
 
   const awaitingCount = activeRuns.filter(
     (run) => run.status === "awaiting_approval",
@@ -302,8 +312,8 @@ export function Sidebar({
     activeRuns.length === 0
       ? undefined
       : awaitingCount > 0
-        ? `${awaitingCount} 个运行等待审核`
-        : `${activeRuns.length} 个工作流正在运行`;
+        ? `${awaitingCount} 个实例等待审核`
+        : `${activeRuns.length} 个实例正在运行`;
 
   return (
     <aside

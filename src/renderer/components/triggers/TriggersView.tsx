@@ -23,6 +23,7 @@ import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { formatHm, isSameDay, pad2 } from "@shared/time";
 import { useLoad } from "../../hooks/useLoad";
+import { useIpcSubscription } from "../../hooks/useIpcSubscription";
 import { EmptyBlock, EmptyState, ErrorState } from "../ui/EmptyState";
 import { SkeletonCardGrid } from "../ui/Skeleton";
 import { Page, PageBody, PageHeader } from "../ui/Page";
@@ -107,20 +108,16 @@ export function TriggersView() {
   const [bindingSaving, setBindingSaving] = useState(false);
 
   // 调度器触发后会推送新的 lastFiredAt / nextFireAt，直接就地更新卡片
-  useEffect(
-    () =>
-      ipc.on.triggersUpdated((updated) => {
-        setTriggers((current) => {
-          if (!current.some((item) => item.id === updated.id)) {
-            return [updated, ...current];
-          }
-          return current.map((item) =>
-            item.id === updated.id ? updated : item,
-          );
-        });
-      }),
-    [],
-  );
+  useIpcSubscription("triggers:updated", (updated) => {
+    setTriggers((current) => {
+      if (!current.some((item) => item.id === updated.id)) {
+        return [updated, ...current];
+      }
+      return current.map((item) =>
+        item.id === updated.id ? updated : item,
+      );
+    });
+  });
 
   /** triggerId → 已绑定的工作流名称 */
   const boundWorkflowNames = useMemo(() => {

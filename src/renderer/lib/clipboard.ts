@@ -1,5 +1,5 @@
 /**
- * 剪贴板写入
+ * 剪贴板读写
  *
  * 会话里的「复制」按钮统一走这里，而不是各处直接调用
  * `navigator.clipboard.writeText`：
@@ -37,5 +37,21 @@ export async function copyText(text: string): Promise<boolean> {
     return ok;
   } catch {
     return false;
+  }
+}
+
+/**
+ * 读取剪贴板文本。
+ *
+ * 读取没有 execCommand 兜底，失败时返回 null，由调用方决定退回行为
+ * （终端会把 0x16 原样交给 PTY，保留图片粘贴能力）。空字符串同样返回 null，
+ * 调用方无需再区分「读不到」和「没有内容」。
+ */
+export async function readText(): Promise<string | null> {
+  try {
+    const value = await navigator.clipboard.readText();
+    return value ? value : null;
+  } catch {
+    return null;
   }
 }

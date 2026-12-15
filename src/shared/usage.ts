@@ -75,7 +75,7 @@ export interface UsageBreakdownRow {
 }
 
 /** 会话 Top 榜的一行 */
-export interface UsageSessionRow {
+interface UsageSessionRow {
   id: string;
   label: string;
   tokens: number;
@@ -84,7 +84,7 @@ export interface UsageSessionRow {
 }
 
 /** 时段热力图：一周 7 × 24 的 token 密度；cells[weekday][hour]，weekday 0 = 周日 */
-export interface UsageHourMatrix {
+interface UsageHourMatrix {
   cells: number[][];
   /** 全部格子里的最大值，用于归一化着色 */
   max: number;
@@ -457,7 +457,7 @@ export function usageSourceLabel(source: UsageSource): string {
 export const USAGE_WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 
 /** 空的热力图矩阵 */
-export function emptyUsageHourMatrix(): UsageHourMatrix {
+function emptyUsageHourMatrix(): UsageHourMatrix {
   return {
     cells: Array.from({ length: 7 }, () => new Array<number>(24).fill(0)),
     max: 0,

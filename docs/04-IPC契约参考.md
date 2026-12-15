@@ -172,7 +172,7 @@ type SendAgentResult =
 | `terminal:resize` | `{ id, cols, rows }` | `boolean` |
 | `terminal:kill` | `{ id }` | `boolean` |
 
-### 3.5 会话（14）
+### 3.5 会话（13）
 
 | 通道 | 参数 | 返回 |
 |---|---|---|
@@ -182,8 +182,7 @@ type SendAgentResult =
 | `session:rename` | `{ id, title }` | `boolean` |
 | `session:export` | `{ id }` | `string \| null`（导出 Markdown，取消返回 null） |
 | `session:filePath` | `{ id }` | `string \| null`（供 `#` 引用会话） |
-| `session:delete` | `{ id }` | `boolean` |
-| `session:deleteMany` | `{ ids: string[] }` | `{ deleted: string[]; failed: string[] }` |
+| `session:deleteMany` | `{ ids: string[] }` | `{ deleted: string[]; failed: string[] }`（单条删除也走批量通道） |
 | `session:setEmployee` | `{ sessionId, employeeId: string \| null }` | `Session \| null` |
 | `session:setPermissionMode` | `{ sessionId, permissionMode }` | `Session \| null` |
 | `session:setModel` | `{ sessionId, model: string \| null }` | `Session \| null` |
@@ -282,21 +281,20 @@ type SendAgentResult =
 | `knowledge:reveal` | `{ id }` | `boolean` |
 | `knowledge:openDocument` | `{ id, relativePath }` | `boolean` |
 
-### 3.13 工作流（5）
+### 3.13 工作流（4）
 
 | 通道 | 参数 | 返回 |
 |---|---|---|
 | `workflows:list` | — | `Workflow[]` |
-| `workflows:get` | `{ id }` | `Workflow \| null` |
 | `workflows:create` | `{ draft: WorkflowDraft }` | `Workflow` |
 | `workflows:update` | `{ id, draft: WorkflowDraft }` | `Workflow \| null` |
 | `workflows:delete` | `{ id }` | `boolean` |
 
-### 3.14 工作流运行（14）
+### 3.14 工作流运行（13）
 
 | 通道 | 参数 | 返回 |
 |---|---|---|
-| `workflow:run:start` | `{ workflowId }` | `WorkflowRun` |
+| `workflow:run:start` | `{ workflowId, label?, input? }` | `WorkflowRun` |
 | `workflow:run:get` | `{ runId }` | `WorkflowRunDetail \| null` |
 | `workflow:run:list` | `{ workflowId }` | `WorkflowRun[]` |
 | `workflow:run:listByWorkspace` | `{ workspaceId }` | `WorkflowRun[]` |
@@ -305,7 +303,6 @@ type SendAgentResult =
 | `workflow:run:delete` | `{ runId }` | `boolean` |
 | `workflow:run:cancel` | `{ runId }` | `boolean` |
 | `workflow:run:approve` | `{ runId, nodeRunId, action: "approve" \| "reject" \| "revise", note? }` | `boolean` |
-| `workflow:run:openArtifacts` | `{ runId }` | `boolean` |
 | `workflow:run:nodeDetail` | `{ runId, nodeRunId }` | `WorkflowNodeRunDetail \| null` |
 | `workflow:run:openNodeArtifacts` | `{ runId, nodeRunId }` | `boolean` |
 | `workflow:run:openNodeFile` | `{ runId, nodeRunId, relativePath }` | `boolean` |

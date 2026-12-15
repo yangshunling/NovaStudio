@@ -41,9 +41,6 @@ import * as db from "../db/sqlite";
 import { externalizeImageEvents } from "../attachments/store";
 import { errorMessage } from "../../shared/error";
 
-/** 事件发射器，由 IPC 层注入（负责批量聚合与窗口推送） */
-export type { Emit };
-
 /** 历史缓存容量上限（超出后淘汰最久未使用的条目） */
 const HISTORY_CACHE_LIMIT = 32;
 

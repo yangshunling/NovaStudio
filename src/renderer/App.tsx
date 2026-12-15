@@ -139,7 +139,7 @@ export default function App() {
   /*
    * 三个「首次进入才挂载、之后常驻」的页面 / 弹窗：
    * - 工作区：避免启动时扫描所有目录，切走时保留文件标签与 Git 草稿；
-   * - 工作流：避免启动时为从未打开的页面付 IPC，切走时保留画布与调试状态；
+   * - 工作流：避免启动时为从未打开的页面付 IPC，切走时保留画布草稿；
    * - 设置：关闭时由 Modal 自己播退场，不能随 showSettings 直接卸载。
    */
   const workspacesMounted = useEverOpened(viewMode === "workspaces");
@@ -246,8 +246,8 @@ export default function App() {
             )}
           </div>
           {/*
-            工作流页常驻挂载：编辑器的画布草稿、未保存状态、调试面板都是
-            组件内部状态。切到别的侧栏再回来不应该把它们清空。
+            工作流页常驻挂载：编辑器的画布草稿与未保存状态都是组件内部
+            状态。切到别的侧栏再回来不应该把它们清空。
           */}
           {workflowMounted && (
             <div className={viewMode === "workflow" ? "contents" : "hidden"}>

@@ -24,7 +24,7 @@ import { timeAgo } from "../../lib/utils";
 import { useChatStore } from "../../stores/chat";
 import { useEmployeesStore } from "../../stores/employees";
 import type { AutomationTask, Message } from "@shared/types";
-import { Spinner } from "../ui/Spinner";
+import { LoadingState } from "../ui/EmptyState";
 
 export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onClose: () => void }) {
   const projects = useChatStore((s) => s.projects);
@@ -157,10 +157,7 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
       {/* 执行记录 */}
       <DrawerBody ref={scrollRef}>
           {!isRunning && loading ? (
-            <div className="flex items-center gap-2 py-8 ui-type-item text-text-muted">
-              <Spinner className="h-4 w-4" />
-              加载中…
-            </div>
+            <LoadingState size="compact" text="加载中" />
           ) : messages.length === 0 ? (
             <div className="py-8 text-center ui-type-item text-text-muted">
               {sessionId ? "暂无执行记录" : "任务尚未执行或未创建会话"}

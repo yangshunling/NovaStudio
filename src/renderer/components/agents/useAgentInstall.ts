@@ -6,10 +6,11 @@
  * 推回，这里只负责累积最近的日志并给出失败原因。
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
+import { useIpcSubscription } from "../../hooks/useIpcSubscription";
 
 export interface AgentInstallState {
   installing: boolean;
@@ -41,14 +42,10 @@ export function useAgentInstall({
   const [installedVersion, setInstalledVersion] = useState<string | null>(null);
 
   // 安装命令的实时输出
-  useEffect(
-    () =>
-      ipc.on.agentInstallProgress(({ agentId: id, chunk }) => {
-        if (id !== agentId) return;
-        setLog((prev) => (prev + chunk).slice(-LOG_LIMIT));
-      }),
-    [agentId],
-  );
+  useIpcSubscription("agent:install:progress", ({ agentId: id, chunk }) => {
+    if (id !== agentId) return;
+    setLog((prev) => (prev + chunk).slice(-LOG_LIMIT));
+  });
 
   /** 用 ref 防重入：状态更新是异步的，连点两次按钮时 state 还来不及变 */
   const installingRef = useRef(false);

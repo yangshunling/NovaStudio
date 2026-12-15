@@ -9,14 +9,15 @@
 
 import { useEffect, useMemo, useRef, useState, } from "react";
 import {
-  AlertTriangle, ChevronRight, FileText, Folder, FolderOpen, RefreshCw, ShieldAlert, Sparkles, Trash2, Upload, Users } from "lucide-react";
+  AlertTriangle, ChevronRight, FileText, Folder, FolderOpen, ShieldAlert, Sparkles, Trash2, Upload, Users } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { isSameText, normalizeNewlines, toMessage } from "../../lib/utils";
 import { useAssetCatalog, useSkillsStore } from "../../stores/assets";
 import { useFilteredList } from "../../hooks/useFilteredList";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
-import { countUsage, useEmployeesStore } from "../../stores/employees";
+import { countUsage } from "../../stores/employees";
+import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import {
   Drawer,
   DrawerBody,
@@ -25,8 +26,13 @@ import {
   DrawerHeader,
 } from "../ui/Drawer";
 import { Button } from "../ui/Button";
-import { IconButton } from "../ui/IconButton";
-import { EmptyState, ErrorState, FilterEmpty } from "../ui/EmptyState";
+import { RefreshButton } from "../ui/RefreshButton";
+import {
+  EmptyState,
+  ErrorState,
+  FilterEmpty,
+  LoadingState,
+} from "../ui/EmptyState";
 import { SkeletonCardGrid } from "../ui/Skeleton";
 import { Page, PageBody, PageHeader } from "../ui/Page";
 import { SearchInput } from "../ui/SearchInput";
@@ -54,18 +60,13 @@ import { Spinner } from "../ui/Spinner";
 // ============================================================================
 
 export function SkillsView() {
-  const employees = useEmployeesStore((s) => s.employees);
-  const loadEmployees = useEmployeesStore((s) => s.load);
+  const { employees } = useEmployeesCatalog();
   // 技能目录在启动时已扫描过一次，切换页面直接读缓存
   const { items: skills, loading, error, reload } =
     useAssetCatalog(useSkillsStore);
   const [query, setQuery] = useState("");
   const [importing, setImporting] = useState<SkillImportKind | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
-
-  useEffect(() => {
-    void loadEmployees();
-  }, [loadEmployees]);
 
   const usageCount = useMemo(
     () => countUsage(employees, (employee) => employee.skills),
@@ -119,8 +120,8 @@ export function SkillsView() {
               placeholder="搜索名称 / 描述"
             />
 
-            <IconButton
-              icon={<RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />}
+            <RefreshButton
+              loading={loading}
               label="重新扫描技能目录"
               onClick={reload}
             />
@@ -638,22 +639,25 @@ function SkillDrawer({
 
             <div className="flex min-h-0 flex-1 flex-col p-2">
               {files === null ? (
-                <div className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-input-bg ui-type-body text-text-muted">
-                  <Spinner className="h-4 w-4" />
-                  正在读取技能目录
+                <div className="flex flex-1 items-center justify-center rounded-lg border border-border bg-input-bg">
+                  <LoadingState size="compact" text="正在读取技能目录" />
                 </div>
               ) : filesError ? (
-                <div className="flex flex-1 items-center justify-center rounded-lg border border-error/40 bg-error-bg p-4 ui-type-body text-error">
-                  读取目录失败：{filesError}
+                <div className="flex flex-1 items-center justify-center rounded-lg border border-error/40 bg-error-bg">
+                  <ErrorState
+                    size="compact"
+                    title="读取目录失败"
+                    message={filesError}
+                    onRetry={() => setFilesReloadKey((value) => value + 1)}
+                  />
                 </div>
               ) : !activePath ? (
                 <div className="flex flex-1 items-center justify-center rounded-lg border border-border bg-surface-2/40 p-4 ui-type-body text-text-muted">
                   技能目录里还没有文件
                 </div>
               ) : loadingFile ? (
-                <div className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-input-bg ui-type-body text-text-muted">
-                  <Spinner className="h-4 w-4" />
-                  正在读取 {activePath}
+                <div className="flex flex-1 items-center justify-center rounded-lg border border-border bg-input-bg">
+                  <LoadingState size="compact" text={`正在读取 ${activePath}`} />
                 </div>
               ) : document?.binary ? (
                 <div className="flex flex-1 items-center justify-center rounded-lg border border-border bg-surface-2/40 p-4 ui-type-body text-text-muted">

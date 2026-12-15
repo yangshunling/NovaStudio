@@ -230,15 +230,6 @@ export function registerSessionHandlers(service: AgentService): void {
     return true;
   });
 
-  handle("session:delete", async ({ id }) => {
-    // 先中断、等待运行收尾并清理 CLI 侧数据，再删索引行。
-    // 顺序不能反：运行收尾还会写 messages，提前删会话会触发外键错误。
-    await service.releaseSession(id);
-    db.deleteSession(id);
-    await removeSessionRuntime(id);
-    return true;
-  });
-
   /**
    * 批量删除会话。
    *

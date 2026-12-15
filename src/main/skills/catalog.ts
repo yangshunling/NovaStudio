@@ -11,9 +11,11 @@
 
 import { existsSync } from "fs";
 import { cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "fs/promises";
-import { homedir } from "os";
 import { basename, dirname, extname, join } from "path";
 import { isInsideReal, resolveInside } from "../utils/paths";
+import { createCachedList } from "../utils/cached-list";
+import { walkDirectory } from "../utils/walk";
+import { claudeSkillsDir } from "../agents/claude/config";
 import {
   copyFilter,
   readTextFileLimited,
@@ -30,11 +32,6 @@ import type {
 } from "../../shared/types";
 import { errorMessage } from "../../shared/error";
 
-/** Claude Code 全局技能目录：Nova 新增/导入的目标 */
-function claudeSkillsDir(): string {
-  const configDir = process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude");
-  return join(configDir, "skills");
-}
 
 /** SKILL.md 读取上限，防止异常文件把渲染层拖垮 */
 const DOCUMENT_LIMIT = 1_000_000;
@@ -138,6 +135,9 @@ function parseFrontmatter(raw: string): { name: string; description: string } {
   return { name: fields.name ?? "", description: fields.description ?? "" };
 }
 
+/** 技能目录里不进入统计 / 文件树的噪音项 */
+const SKILL_NOISE = new Set([".git", "node_modules", ".DS_Store"]);
+
 /** 统计技能目录内的文件数与是否含脚本（有上限，不追求精确） */
 async function scanContents(
   root: string,
@@ -145,49 +145,24 @@ async function scanContents(
   let fileCount = 0;
   let hasScripts = false;
 
-  const walk = async (dir: string, depth: number): Promise<void> => {
-    if (depth > FILE_SCAN_DEPTH || fileCount >= FILE_SCAN_LIMIT) return;
-
-    let entries;
-    try {
-      entries = await readdir(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-
-    for (const entry of entries) {
-      if (fileCount >= FILE_SCAN_LIMIT) return;
-      if (entry.name === ".git" || entry.name === "node_modules" || entry.name === ".DS_Store") {
-        continue;
-      }
-
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) {
-        await walk(full, depth + 1);
-        continue;
-      }
-
-      // 符号链接：跟随一次，保证 junction / symlink 进来的技能也能统计
-      if (entry.isSymbolicLink()) {
-        try {
-          const info = await stat(full);
-          if (info.isDirectory()) {
-            await walk(full, depth + 1);
-            continue;
-          }
-        } catch {
-          continue;
-        }
-      }
-
+  await walkDirectory(
+    root,
+    {
+      maxDepth: FILE_SCAN_DEPTH,
+      maxFiles: FILE_SCAN_LIMIT,
+      // 跟随一次符号链接，保证 junction / symlink 进来的技能也能统计
+      followSymlinks: true,
+      filter: (name) => !SKILL_NOISE.has(name),
+    },
+    (entry) => {
+      if (entry.isDirectory) return;
       fileCount += 1;
       if (SCRIPT_EXTENSIONS.has(extname(entry.name).toLowerCase())) {
         hasScripts = true;
       }
-    }
-  };
+    },
+  );
 
-  await walk(root, 0);
   return { fileCount, hasScripts };
 }
 
@@ -283,12 +258,11 @@ async function scanRoot(
  * 都会触发 listSkills，短时间内的重复扫描没有意义。TTL 内直接复用结果，
  * 写操作后主动失效。
  */
-let skillsCache: { at: number; items: SkillAsset[] } | null = null;
-let skillsInFlight: Promise<SkillAsset[]> | null = null;
 const SKILLS_CACHE_TTL_MS = 3000;
+const skillsCache = createCachedList(SKILLS_CACHE_TTL_MS, scanSkills);
 
 function invalidateSkillsCache(): void {
-  skillsCache = null;
+  skillsCache.invalidate();
 }
 
 /** 扫描技能目录，按名称排序 */
@@ -298,21 +272,7 @@ async function scanSkills(): Promise<SkillAsset[]> {
 }
 
 export function listSkills(): Promise<SkillAsset[]> {
-  if (skillsCache && Date.now() - skillsCache.at < SKILLS_CACHE_TTL_MS) {
-    return Promise.resolve(skillsCache.items);
-  }
-  if (skillsInFlight) return skillsInFlight;
-
-  const run = scanSkills()
-    .then((items) => {
-      skillsCache = { at: Date.now(), items };
-      return items;
-    })
-    .finally(() => {
-      skillsInFlight = null;
-    });
-  skillsInFlight = run;
-  return run;
+  return skillsCache.get();
 }
 
 /** 按 id 取单个资产；供 IPC 层打开目录等操作复用 */
@@ -502,50 +462,24 @@ export async function listSkillFiles(id: string): Promise<FileEntry[] | null> {
 
   const result: FileEntry[] = [];
 
-  const walk = async (
-    dir: string,
-    prefix: string,
-    depth = 0,
-  ): Promise<void> => {
-    // 深度上限用于兜住符号链接成环的情况
-    if (result.length >= FILE_LIST_LIMIT || depth > 12) return;
+  await walkDirectory(
+    asset.path,
+    {
+      // 深度上限用于兜住符号链接成环的情况
+      maxDepth: 12,
+      maxEntries: FILE_LIST_LIMIT,
+      followSymlinks: true,
+      filter: (name) => !SKILL_NOISE.has(name),
+    },
+    (entry) => {
+      result.push({
+        name: entry.name,
+        relativePath: entry.relativePath,
+        isDirectory: entry.isDirectory,
+      });
+    },
+  );
 
-    let entries;
-    try {
-      entries = await readdir(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-
-    for (const entry of entries) {
-      if (result.length >= FILE_LIST_LIMIT) return;
-      if (
-        entry.name === ".git" ||
-        entry.name === "node_modules" ||
-        entry.name === ".DS_Store"
-      ) {
-        continue;
-      }
-
-      const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name;
-      const full = join(dir, entry.name);
-      let isDirectory = entry.isDirectory();
-
-      // 跟随符号链接 / junction，避免链接进来的目录显示成普通文件
-      if (entry.isSymbolicLink()) {
-        try {
-          isDirectory = (await stat(full)).isDirectory();
-        } catch {
-          continue;
-        }
-      }
-
-      result.push({ name: entry.name, relativePath, isDirectory });
-      if (isDirectory) await walk(full, relativePath, depth + 1);
-    }
-  };
-
-  await walk(asset.path, "");
   return result.sort((a, b) => a.relativePath.localeCompare(b.relativePath));
 }
 

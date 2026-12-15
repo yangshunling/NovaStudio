@@ -68,6 +68,19 @@ function on<C extends IpcPushChannel>(
   return bridge.subscribe(channel, callback as (payload: unknown) => void);
 }
 
+/**
+ * 按通道名订阅推送。
+ *
+ * `ipc.on.*` 是给具体业务用的语义化入口；通用封装（useIpcSubscription）
+ * 需要按通道变量订阅，走这里，类型仍由契约推导。
+ */
+export function subscribePush<C extends IpcPushChannel>(
+  channel: C,
+  callback: (payload: IpcPushMap[C]) => void,
+): () => void {
+  return on(channel, callback);
+}
+
 export const ipc = {
   // === Agent ===
   detectAgents: () => call("agent:detect"),
@@ -115,6 +128,7 @@ export const ipc = {
   // === 项目 ===
   listProjects: () => call("project:list"),
   createProject: (name: string, cwd: string) => call("project:create", { name, cwd }),
+  reorderProjects: (ids: string[]) => call("project:reorder", { ids }),
   deleteProject: (id: string) => call("project:delete", { id }),
   revealProject: (id: string) => call("project:reveal", { id }),
   listFiles: (projectId: string, subPath?: string) =>
@@ -171,6 +185,8 @@ export const ipc = {
     call("git:abortOperation", { projectId }),
   readFile: (projectId: string, relativePath: string) =>
     call("file:read", { projectId, relativePath }),
+  writeFile: (projectId: string, relativePath: string, content: string) =>
+    call("file:write", { projectId, relativePath, content }),
   readEmbeddedImage: (projectId: string, markdownPath: string, src: string) =>
     call("file:readEmbeddedImage", { projectId, markdownPath, src }),
   openFileExternal: (projectId: string, relativePath: string) =>
@@ -217,7 +233,6 @@ export const ipc = {
   exportSession: (id: string) => call("session:export", { id }),
   /** 取会话原始存储文件路径，供 `#` 引用交给 Agent 自己读取 */
   getSessionFilePath: (id: string) => call("session:filePath", { id }),
-  deleteSession: (id: string) => call("session:delete", { id }),
   /** 批量删除；返回实际删除与失败的会话 id，失败的保留在列表里 */
   deleteSessions: (ids: string[]) => call("session:deleteMany", { ids }),
   setSessionPinned: (id: string, pinned: boolean) =>
@@ -301,6 +316,7 @@ export const ipc = {
     call("knowledge:create", { name, description }),
   updateKnowledgeBase: (id: string, name: string, description: string) =>
     call("knowledge:update", { id, name, description }),
+  reorderKnowledgeBases: (ids: string[]) => call("knowledge:reorder", { ids }),
   deleteKnowledgeBase: (id: string) => call("knowledge:delete", { id }),
   listKnowledgeDocuments: (id: string, subPath?: string) =>
     call("knowledge:listDocuments", { id, subPath }),
@@ -308,6 +324,8 @@ export const ipc = {
     call("knowledge:createFolder", { id, parentPath, name }),
   uploadKnowledgeDocuments: (id: string, parentPath: string) =>
     call("knowledge:upload", { id, parentPath }),
+  uploadKnowledgeFolder: (id: string, parentPath: string) =>
+    call("knowledge:uploadFolder", { id, parentPath }),
   deleteKnowledgeDocuments: (id: string, paths: string[]) =>
     call("knowledge:deleteDocuments", { id, paths }),
   searchKnowledge: (query: string, kbId?: string) =>
@@ -322,15 +340,21 @@ export const ipc = {
 
   // === 工作流 ===
   listWorkflows: () => call("workflows:list"),
-  getWorkflow: (id: string) => call("workflows:get", { id }),
   createWorkflow: (draft: WorkflowDraft) => call("workflows:create", { draft }),
   updateWorkflow: (id: string, draft: WorkflowDraft) =>
     call("workflows:update", { id, draft }),
   deleteWorkflow: (id: string) => call("workflows:delete", { id }),
 
   // === 工作流运行 ===
-  startWorkflowRun: (workflowId: string) =>
-    call("workflow:run:start", { workflowId }),
+  startWorkflowRun: (
+    workflowId: string,
+    options?: { label?: string; input?: string },
+  ) =>
+    call("workflow:run:start", {
+      workflowId,
+      label: options?.label,
+      input: options?.input,
+    }),
   getWorkflowRun: (runId: string) => call("workflow:run:get", { runId }),
   listWorkflowRuns: (workflowId: string) =>
     call("workflow:run:list", { workflowId }),
@@ -349,8 +373,6 @@ export const ipc = {
     action: "approve" | "reject" | "revise",
     note?: string,
   ) => call("workflow:run:approve", { runId, nodeRunId, action, note }),
-  openWorkflowArtifacts: (runId: string) =>
-    call("workflow:run:openArtifacts", { runId }),
   getWorkflowNodeDetail: (runId: string, nodeRunId: string) =>
     call("workflow:run:nodeDetail", { runId, nodeRunId }),
   openWorkflowNodeArtifacts: (runId: string, nodeRunId: string) =>
@@ -416,6 +438,7 @@ export const ipc = {
   // === 常用提示词 ===
   listPrompts: () => call("prompts:list"),
   createPrompt: (draft: PromptDraft) => call("prompts:create", { draft }),
+  reorderPrompts: (ids: string[]) => call("prompts:reorder", { ids }),
   updatePrompt: (id: string, draft: PromptDraft) =>
     call("prompts:update", { id, draft }),
   deletePrompt: (id: string) => call("prompts:delete", { id }),

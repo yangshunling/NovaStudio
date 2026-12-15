@@ -69,9 +69,17 @@ import {
   buildSystemPrompt,
 } from "./prompts";
 import { errorMessage } from "../../shared/error";
+import {
+  MAX_ACTIVE_RUNS,
+  MAX_ACTIVE_RUNS_PER_WORKFLOW,
+} from "../../shared/workflow-run";
 
 /** 单节点输出交给下游时的摘要上限 */
 const UPSTREAM_SUMMARY_LIMIT = 4000;
+/** 单次运行输入的落库上限：防止把整篇文档塞进运行记录 */
+const RUN_INPUT_LIMIT = 20_000;
+/** 运行实例标识上限 */
+const RUN_LABEL_LIMIT = 120;
 /** 重试等待基数：第 N 次重试等待 N × 2s */
 const RETRY_BASE_MS = 2000;
 /** 单个节点尝试保留的实时事件上限：超出后只继续推增量，不再占用内存 */
@@ -101,6 +109,32 @@ function effectiveMaxRevisions(node: WorkflowNode): number {
   return clamp(Math.round(raw), 0, 3);
 }
 
+/**
+ * 运行实例标识。
+ *
+ * 用户没填时按来源与时间生成，保证运行列表里至少能区分「哪一次」。
+ * 显式传入的标识也要截断，避免被超长文本撑坏列表。
+ */
+function normalizeRunLabel(
+  label: string | undefined,
+  source: WorkflowRunSource,
+): string {
+  const trimmed = label?.trim();
+  if (trimmed) return trimmed.slice(0, RUN_LABEL_LIMIT);
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const prefix = source === "trigger" ? "定时运行" : "手动运行";
+  return `${prefix} · ${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(
+    now.getHours(),
+  )}:${pad(now.getMinutes())}`;
+}
+
+/** 运行输入：空串等价于没有输入，避免提示词里出现空段落 */
+function normalizeRunInput(input: string | undefined): string | null {
+  const trimmed = input?.trim();
+  return trimmed ? trimmed.slice(0, RUN_INPUT_LIMIT) : null;
+}
+
 class CanceledError extends Error {
   constructor() {
     super("运行已取消");
@@ -122,15 +156,23 @@ class ApprovalTimeoutError extends Error {
 }
 
 /**
- * 工作区已被占用。
+ * 同一工作流的实例数已达上限。
  *
  * 用类型而不是错误文案判断：触发器调度器依赖这个语义决定是否排队重试，
  * 文案随时可能调整，类型不会。
  */
-export class WorkspaceBusyError extends Error {
-  constructor() {
-    super("该工作区已有运行中的工作流，请等待它结束");
-    this.name = "WorkspaceBusyError";
+export class WorkflowBusyError extends Error {
+  constructor(limit: number) {
+    super(`该工作流已有 ${limit} 个实例在运行，请等待其中一个结束`);
+    this.name = "WorkflowBusyError";
+  }
+}
+
+/** 全局实例数已达上限：多条工作流同时运行时兜底，避免节点进程数失控 */
+export class RunCapacityError extends Error {
+  constructor(limit: number) {
+    super(`同时运行的工作流实例已达上限（${limit}），请等待其中一个结束`);
+    this.name = "RunCapacityError";
   }
 }
 
@@ -140,6 +182,10 @@ interface ActiveRun {
   workspaceId: string;
   workspacePath: string;
   runDir: string;
+  /** 运行实例标识；续跑沿用原运行的标识 */
+  label: string | null;
+  /** 本次运行的输入，注入每个节点的任务提示词 */
+  input: string | null;
   /** 完整计划顺序：用于产物目录编号与画布展示 */
   order: WorkflowNode[];
   /** 本次实际要执行的节点（续跑时是失败节点及其下游） */
@@ -170,7 +216,14 @@ export interface WorkflowRunner {
   /** 启动前会先做 Agent 安装 / 连接配置校验，因此是异步的 */
   start(
     workflowId: string,
-    options?: { source?: WorkflowRunSource; triggerId?: string | null },
+    options?: {
+      source?: WorkflowRunSource;
+      triggerId?: string | null;
+      /** 实例标识；不传时按来源与时间自动生成 */
+      label?: string;
+      /** 本次运行的输入，注入节点提示词 */
+      input?: string;
+    },
   ): Promise<WorkflowRun>;
   /**
    * 从失败节点（或其下游）继续执行同一个运行。
@@ -303,6 +356,34 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     );
   }
 
+  /** 某工作流当前占用的实例数（含启动 / 删除占位） */
+  function activeRunCountForWorkflow(workflowId: string): number {
+    const running = [...activeRuns.values()].filter(
+      (run) => run.workflow.id === workflowId,
+    ).length;
+    const reserved = [...reservations.values()].filter(
+      (run) => run.workflowId === workflowId,
+    ).length;
+    return running + reserved;
+  }
+
+  /** 全局实例数（含启动 / 删除占位） */
+  function activeRunCount(): number {
+    return activeRuns.size + reservations.size;
+  }
+
+  /**
+   * 工作区删除期间的占位。
+   *
+   * 正常运行的实例可以并发，但「删工作区」与「启动新实例」不能交错：
+   * 后者会在目录已经被删掉之后继续写产物。
+   */
+  function workspaceMaintenanceBusy(workspaceId: string): boolean {
+    return [...reservations.values()].some(
+      (run) => run.workspaceId === workspaceId && !run.workflowId,
+    );
+  }
+
   function emitEvent(
     runId: string,
     nodeRunId: string | null,
@@ -340,13 +421,21 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
 
   async function start(
     workflowId: string,
-    options: { source?: WorkflowRunSource; triggerId?: string | null } = {},
+    options: {
+      source?: WorkflowRunSource;
+      triggerId?: string | null;
+      label?: string;
+      input?: string;
+    } = {},
   ): Promise<WorkflowRun> {
     if (shutdownStarted) {
       throw new Error("应用正在退出，无法启动新的工作流");
     }
     const workflow = db.getWorkflow(workflowId);
     if (!workflow) throw new Error("工作流不存在");
+    const source = options.source ?? "manual";
+    const label = normalizeRunLabel(options.label, source);
+    const input = normalizeRunInput(options.input);
 
     const workspace = db.getProject(workflow.workspaceId);
     if (!workspace) {
@@ -355,10 +444,20 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     if (!workspace.cwd || !existsSync(workspace.cwd)) {
       throw new Error(`工作区目录不存在：${workspace.cwd || "（空）"}`);
     }
-    if (workspaceBusy(workspace.id)) throw new WorkspaceBusyError();
+    if (workspaceMaintenanceBusy(workspace.id)) {
+      throw new Error("该工作区正在被删除，请稍后重试");
+    }
+    if (
+      activeRunCountForWorkflow(workflow.id) >= MAX_ACTIVE_RUNS_PER_WORKFLOW
+    ) {
+      throw new WorkflowBusyError(MAX_ACTIVE_RUNS_PER_WORKFLOW);
+    }
+    if (activeRunCount() >= MAX_ACTIVE_RUNS) {
+      throw new RunCapacityError(MAX_ACTIVE_RUNS);
+    }
 
     const runId = randomUUID();
-    // 同步占位：后面的 await 期间，同工作区的第二次 start 会立即被拒绝
+    // 同步占位：后面的 await 期间，并发计数已包含本次启动，不会超额
     reservations.set(runId, {
       workspaceId: workspace.id,
       workflowId: workflow.id,
@@ -405,8 +504,10 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
         graph: workflow.graph,
         artifactDir: runDir,
         status: "running",
-        source: options.source ?? "manual",
+        source,
         triggerId: options.triggerId ?? null,
+        label,
+        input,
         createdAt: now,
       });
       runCreated = true;
@@ -441,6 +542,8 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
         workspaceId: workspace.id,
         workspacePath: workspace.cwd,
         runDir,
+        label,
+        input,
         order: validated.order,
         executionOrder: validated.order,
         seededDone: new Set(),
@@ -464,6 +567,8 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       emitEvent(runId, null, "run_started", {
         workflowId: workflow.id,
         workflowName: workflow.name,
+        label,
+        hasInput: input !== null,
         workspacePath: workspace.cwd,
         artifactDir: runDir,
         nodeCount: validated.order.length,
@@ -584,7 +689,17 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     if (!workspace?.cwd || !existsSync(workspace.cwd)) {
       throw new Error(`工作区目录不存在：${workspace?.cwd || "（空）"}`);
     }
-    if (workspaceBusy(workspace.id)) throw new WorkspaceBusyError();
+    if (workspaceMaintenanceBusy(workspace.id)) {
+      throw new Error("该工作区正在被删除，请稍后重试");
+    }
+    if (
+      activeRunCountForWorkflow(workflow.id) >= MAX_ACTIVE_RUNS_PER_WORKFLOW
+    ) {
+      throw new WorkflowBusyError(MAX_ACTIVE_RUNS_PER_WORKFLOW);
+    }
+    if (activeRunCount() >= MAX_ACTIVE_RUNS) {
+      throw new RunCapacityError(MAX_ACTIVE_RUNS);
+    }
 
     const nodeRuns = db.listWorkflowNodeRuns(runId);
     // 人工审核驳回意味着产物本身不合格，重跑没有意义：整条运行就此终止
@@ -715,6 +830,8 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
         workspaceId: workspace.id,
         workspacePath: workspace.cwd,
         runDir: run.artifactDir,
+        label: run.label,
+        input: run.input,
         order: validated.order,
         executionOrder,
         seededDone,
@@ -733,6 +850,8 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       emitEvent(runId, null, "run_started", {
         workflowId: workflow.id,
         workflowName: workflow.name,
+        label: run.label,
+        hasInput: Boolean(run.input),
         workspacePath: workspace.cwd,
         artifactDir: run.artifactDir,
         nodeCount: executionOrder.length,
@@ -768,6 +887,8 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       id: active.id,
       workflowId: active.workflow.id,
       workflowName: active.workflow.name,
+      label: active.label,
+      input: active.input,
       workspacePath: active.workspacePath,
       startedAt: Date.now(),
       nodes: active.order.map((node) => ({

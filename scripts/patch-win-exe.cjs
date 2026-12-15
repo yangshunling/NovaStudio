@@ -41,6 +41,29 @@ function findRcedit() {
   return null;
 }
 
+/**
+ * 取 rcedit：优先用本地 electron-builder 缓存；缓存里没有（例如第一次在
+ * 全新机器 / GitHub Actions runner 上打包）就调用 electron-builder 自带的
+ * getBin 把 winCodeSign 下下来 —— 与该工具内部走同一套下载逻辑。
+ *
+ * 为什么需要这一步：package.json 里 signAndEditExecutable = false 会让
+ * electron-builder 完全跳过 signApp，也就永远不会调用 getSignVendorPath()
+ * 去下载 winCodeSign，缓存目录自然是空的。afterPack 又跑在 signApp 之前，
+ * 所以不能指望它帮我们下。
+ */
+async function ensureRcedit() {
+  const cached = findRcedit();
+  if (cached != null) return cached;
+
+  try {
+    const { getBin } = require("app-builder-lib/out/binDownload");
+    await getBin("winCodeSign");
+  } catch (error) {
+    console.warn(`[patch-win-exe] 下载 winCodeSign 失败：${error.message}`);
+  }
+  return findRcedit();
+}
+
 module.exports = async function patchWinExe(context) {
   if (context.electronPlatformName !== "win32") return;
 
@@ -65,7 +88,7 @@ module.exports = async function patchWinExe(context) {
     );
   }
 
-  const rcedit = findRcedit();
+  const rcedit = await ensureRcedit();
   if (rcedit == null) {
     /*
      * 直接失败，不静默跳过。
@@ -74,8 +97,9 @@ module.exports = async function patchWinExe(context) {
      */
     throw new Error(
       "[patch-win-exe] 未找到 rcedit，无法写入图标/版本信息。\n" +
-        "  先执行一次 `npx electron-builder --win --dir` 让 electron-builder 下载 winCodeSign，" +
-        "或手动把 rcedit-x64.exe 放到缓存目录。\n" +
+        "  已尝试通过 electron-builder 的 getBin 下载 winCodeSign 仍未成功，" +
+        "多为网络问题；也可以手动把 rcedit-x64.exe 放到缓存目录：\n" +
+        `  ${path.join(process.env.LOCALAPPDATA || process.env.HOME || "", "electron-builder", "Cache", "winCodeSign")}\n` +
         "  这里选择直接失败：带着默认图标发版比打包失败更难发现。",
     );
   }

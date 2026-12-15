@@ -13,8 +13,11 @@ import type {
   OfficePreviewKind,
   ReadEmbeddedImageResult,
   ReadFileResult,
+  WriteFileResult,
 } from "../../shared/types";
+import { normalizeNewlines } from "../../shared/text";
 import * as db from "../db/sqlite";
+import { writeFileAtomicBytes } from "../utils/fs";
 import { isInside } from "../utils/paths";
 import { errorMessage } from "../../shared/error";
 import {
@@ -26,6 +29,8 @@ import {
 
 const MAX_TEXT_BYTES = 2 * 1024 * 1024;
 const MAX_EMBED_BYTES = 25 * 1024 * 1024;
+/** 编辑器内容上限：读取限制是 2MB，留出追加内容的空间 */
+const MAX_WRITE_BYTES = 10 * 1024 * 1024;
 
 const IMAGE_MIME_TYPES: Record<string, string> = {
   png: "image/png",
@@ -379,6 +384,111 @@ export async function readProjectFile(
   }
 }
 
+/**
+ * 保存工作区内的文本文件。
+ *
+ * 渲染层的编辑草稿统一使用 LF：`<textarea>` 会把 CRLF 归一化成 LF。
+ * 直接按草稿写回会让 Windows 上的 CRLF 文件整篇变成「已修改」，所以这里
+ * 先读取原文件，按原编码（UTF-8 / UTF-16 LE / BE）与行尾重新编码，再原子
+ * 写回。超过读取上限的文件不进入编辑器，避免把截断内容覆盖回原文件。
+ */
+export async function writeProjectFile(
+  projectId: string,
+  relativePath: string,
+  content: string,
+): Promise<WriteFileResult> {
+  try {
+    if (!relativePath.trim()) return { ok: false, error: "缺少文件路径" };
+
+    const fullPath = await resolveProjectFile(projectId, relativePath);
+    const fileStat = await stat(fullPath);
+    if (!fileStat.isFile()) return { ok: false, error: "目标不是普通文件" };
+    if (fileStat.size > MAX_TEXT_BYTES) {
+      return {
+        ok: false,
+        error: "文件超过 2MB，无法在 Nova 内完整编辑，请使用系统程序打开",
+      };
+    }
+
+    const raw = await readFile(fullPath);
+    const format = detectTextFormat(raw);
+    // UTF-16 本身含 NUL 字节，二进制探测只对 UTF-8 生效
+    if (
+      format.encoding === "utf8" &&
+      raw.subarray(0, 8192).includes(0)
+    ) {
+      return { ok: false, error: "二进制文件不可编辑" };
+    }
+
+    const normalized = normalizeNewlines(content);
+    const body = format.eol === "\r\n"
+      ? normalized.replace(/\n/g, "\r\n")
+      : normalized;
+    const data = encodeText(body, format);
+    if (data.byteLength > MAX_WRITE_BYTES) {
+      return { ok: false, error: "文件超过 10MB，无法在 Nova 内保存" };
+    }
+
+    await writeFileAtomicBytes(fullPath, data);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: formatWriteError(err) };
+  }
+}
+
+/** 原文件的文本编码与行尾习惯 */
+interface TextFormat {
+  encoding: "utf8" | "utf16le" | "utf16be";
+  bom: boolean;
+  eol: "\n" | "\r\n";
+}
+
+function detectTextFormat(raw: Buffer): TextFormat {
+  let encoding: TextFormat["encoding"] = "utf8";
+  let bom = false;
+
+  if (raw[0] === 0xff && raw[1] === 0xfe) {
+    encoding = "utf16le";
+    bom = true;
+  } else if (raw[0] === 0xfe && raw[1] === 0xff) {
+    encoding = "utf16be";
+    bom = true;
+  } else if (raw[0] === 0xef && raw[1] === 0xbb && raw[2] === 0xbf) {
+    bom = true;
+  }
+
+  return {
+    encoding,
+    bom,
+    eol: decodeText(raw).includes("\r\n") ? "\r\n" : "\n",
+  };
+}
+
+function encodeText(content: string, format: TextFormat): Buffer {
+  if (format.encoding === "utf8") {
+    const body = Buffer.from(content, "utf8");
+    return format.bom
+      ? Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), body])
+      : body;
+  }
+
+  // JS 只提供 UTF-16LE 编码；大端在写入前逐对交换字节
+  const body = Buffer.from(content, "utf16le");
+  if (format.encoding === "utf16be") {
+    for (let i = 0; i + 1 < body.length; i += 2) {
+      const first = body[i];
+      body[i] = body[i + 1];
+      body[i + 1] = first;
+    }
+    return format.bom
+      ? Buffer.concat([Buffer.from([0xfe, 0xff]), body])
+      : body;
+  }
+  return format.bom
+    ? Buffer.concat([Buffer.from([0xff, 0xfe]), body])
+    : body;
+}
+
 export async function resolveProjectFile(
   projectId: string,
   relativePath: string,
@@ -590,4 +700,14 @@ function formatFileError(err: unknown): string {
   if (message.includes("ENOENT")) return "文件不存在";
   if (message.includes("EACCES") || message.includes("EPERM")) return "没有权限读取该文件";
   return message || "读取文件失败";
+}
+
+function formatWriteError(err: unknown): string {
+  const message = errorMessage(err);
+  if (message.includes("ENOENT")) return "文件不存在，可能已被删除";
+  if (message.includes("EACCES") || message.includes("EPERM")) {
+    return "没有权限保存该文件";
+  }
+  if (message.includes("EBUSY")) return "文件正被其它程序占用，请稍后重试";
+  return message || "保存文件失败";
 }

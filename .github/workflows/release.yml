@@ -1,0 +1,133 @@
+name: Release
+
+# 触发方式（二选一）：
+#   1. 推 tag：       git tag v0.10.0 && git push origin v0.10.0
+#   2. 仓库页面 → Actions → Release → Run workflow
+#
+# 三个平台各自在原生 runner 上构建（原生模块靠各自的工具链编译），
+# 构建完把产物传成 artifact，最后由一个 Ubuntu job 统一发布，
+# 避免三个 job 同时创建 Release 时互相打架。
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+# 创建 Release / 上传产物需要写权限
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: 打包 ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win
+            arch: --x64
+            artifact: windows-x64
+          - os: ubuntu-latest
+            platform: linux
+            arch: --x64
+            artifact: linux-x64
+          - os: macos-latest
+            platform: mac
+            arch: --x64 --arm64
+            artifact: macos
+    env:
+      # 没有签名证书时，别让 electron-builder 去钥匙串里找签名身份
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      # 统一用官方源：runner 在海外，走 npmmirror 反而绕远
+      ELECTRON_MIRROR: https://github.com/electron/electron/releases/download/
+      NPM_CONFIG_ELECTRON_BUILDER_BINARIES_MIRROR: https://github.com/electron-userland/electron-builder-binaries/releases/download/
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 构建 out/
+        run: npm run build
+
+      - name: 生成 macOS 图标
+        if: matrix.platform == 'mac'
+        shell: bash
+        run: |
+          mkdir -p build/icon.iconset
+          for size in 16 32 128 256 512; do
+            sips -z $size $size resources/logo.png --out "build/icon.iconset/icon_${size}x${size}.png" >/dev/null
+            double=$((size * 2))
+            sips -z $double $double resources/logo.png --out "build/icon.iconset/icon_${size}x${size}@2x.png" >/dev/null
+          done
+          iconutil -c icns build/icon.iconset -o build/icon.icns
+
+      - name: 打包（不发布）
+        shell: bash
+        run: npx electron-builder --${{ matrix.platform }} ${{ matrix.arch }} --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.artifact }}
+          if-no-files-found: error
+          path: |
+            release/*.exe
+            release/*.blockmap
+            release/*.dmg
+            release/*.zip
+            release/*.AppImage
+            release/*.deb
+            release/latest*.yml
+
+  release:
+    name: 发布到 GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: 校验 tag 与 package.json 版本一致
+        if: github.ref_type == 'tag'
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "tag $GITHUB_REF_NAME 与 package.json 版本 v$VERSION 不一致"
+            exit 1
+          fi
+
+      - name: 创建 Release 并上传全部产物
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG 已存在，覆盖上传"
+          else
+            gh release create "$TAG" --title "$VERSION" --notes "Release $VERSION"
+          fi
+          gh release upload "$TAG" dist/* --clobber
+
+      - name: 写入发布说明
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/publish-release-notes.mjs

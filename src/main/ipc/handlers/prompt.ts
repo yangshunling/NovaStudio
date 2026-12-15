@@ -37,6 +37,13 @@ export function registerPromptHandlers(): void {
 
   handle("prompts:create", ({ draft }) => db.createPrompt(normalizeDraft(draft)));
 
+  handle("prompts:reorder", ({ ids }) => {
+    if (!Array.isArray(ids) || ids.length === 0) {
+      throw new Error("提示词排序参数无效");
+    }
+    return db.reorderPrompts(ids);
+  });
+
   handle("prompts:update", ({ id, draft }) =>
     db.updatePrompt(id, normalizeDraft(draft)),
   );

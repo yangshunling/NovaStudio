@@ -10,16 +10,29 @@
  * 查看器、Office 回落到系统默认程序。
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  AlertCircle, ExternalLink, Eye, FileCode2, RotateCw, X } from "lucide-react";
+  AlertCircle,
+  ExternalLink,
+  Eye,
+  FileCode2,
+  Pencil,
+  RotateCw,
+  X,
+} from "lucide-react";
 import type {
   FilePreview as FilePreviewData,
 } from "@shared/types";
 import { ipc } from "../../lib/ipc";
 import { useSkin } from "../../hooks/useTheme";
 import { getHighlighter, highlightCodeSync } from "../../lib/shiki";
-import { formatBytes, stripPreTag } from "../../lib/utils";
+import {
+  formatBytes,
+  isSameText,
+  normalizeNewlines,
+  stripPreTag,
+  toMessage,
+} from "../../lib/utils";
 import { previewUrl } from "../../lib/preview-url";
 import { MarkdownRenderer } from "../ui/MarkdownRenderer";
 import { FontPreview, HexPreview, SubtitlePreview } from "./PreviewExtras";
@@ -32,6 +45,28 @@ import { PageHeader } from "../ui/Page";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
 import type { FileTab } from "../../stores/fileViewer";
 import { Spinner } from "../ui/Spinner";
+import { toast } from "../../stores/toast";
+import { confirmDialog } from "../../stores/confirm";
+import {
+  forgetFileTab,
+  registerFileTabSaver,
+  setFileTabDirty,
+} from "../../lib/file-dirty";
+import {
+  clearFileDraft,
+  readFileDraft,
+  writeFileDraft,
+} from "../../lib/file-draft-cache";
+import { CodeTextarea, EditorBar } from "../asset/EditorUi";
+
+/** 可以在 Nova 内编辑的预览类型：都带有完整文本内容 */
+const EDITABLE_KINDS = new Set<FilePreviewData["kind"]>([
+  "text",
+  "markdown",
+  "html",
+  "svg",
+  "subtitle",
+]);
 
 export function FilePreview({
   tab,
@@ -53,6 +88,68 @@ export function FilePreview({
   const [mediaError, setMediaError] = useState(false);
   const [subtitleTrackUrl, setSubtitleTrackUrl] = useState<string | null>(null);
 
+  /** 编辑态：draft 是当前草稿，savedContent 是最近一次保存 / 读取的内容 */
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [savedContent, setSavedContent] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  /** 已为哪个标签载入正文：切换标签时避免把旧草稿写给新标签 */
+  const [loadedTabId, setLoadedTabId] = useState<string | null>(null);
+
+  const editable = Boolean(
+    file && !file.truncated && file.content !== undefined && EDITABLE_KINDS.has(file.kind),
+  );
+  const dirty = editing && !isSameText(draft, savedContent);
+
+  /**
+   * 标签栏切换 / 关闭前读取；只在编辑态有改动时登记。
+   * 卸载时按暂存草稿判断：草稿仍在（组件被切走）就保持登记，显式放弃 /
+   * 关闭时缓存已被清除，不会留下「假未保存」。
+   */
+  useEffect(() => {
+    setFileTabDirty(tab.id, dirty, tab.name);
+    return () => {
+      const cached = readFileDraft(tab.id);
+      setFileTabDirty(
+        tab.id,
+        Boolean(
+          cached?.editing && !isSameText(cached.draft, cached.savedContent),
+        ),
+        tab.name,
+      );
+    };
+  }, [tab.id, dirty, tab.name]);
+
+  /**
+   * 草稿暂存：组件因切换标签卸载后，回到该标签仍能接着编辑。
+   * 正文尚未载入时不动缓存，避免在读取前把上一个标签的草稿清掉。
+   */
+  useEffect(() => {
+    if (loadedTabId !== tab.id) return;
+    if (editing) {
+      writeFileDraft(tab.id, {
+        draft,
+        savedContent,
+        editing,
+        projectId: tab.projectId,
+        relativePath: tab.relativePath,
+        name: tab.name,
+      });
+    } else {
+      clearFileDraft(tab.id);
+    }
+  }, [
+    tab.id,
+    tab.projectId,
+    tab.relativePath,
+    tab.name,
+    loadedTabId,
+    editing,
+    draft,
+    savedContent,
+  ]);
+
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -60,6 +157,10 @@ export function FilePreview({
     setExternalError(null);
     setMediaError(false);
     setDocumentMode("preview");
+    setEditing(false);
+    setSaving(false);
+    setSaveError(null);
+    setLoadedTabId(null);
 
     ipc
       .readFile(tab.projectId, tab.relativePath)
@@ -71,6 +172,27 @@ export function FilePreview({
           return;
         }
         setFile(result.file);
+        // 草稿统一用 LF：<textarea> 本来就会把 CRLF 归一化，
+        // 先统一可以让「改回原样」正确判定为无改动
+        const content = normalizeNewlines(result.file.content ?? "");
+        const cached = readFileDraft(tab.id);
+        // 只有磁盘内容与暂存草稿的基线一致才恢复：文件被外部改过时
+        // 继续用旧草稿保存会覆盖别人的修改
+        if (
+          cached &&
+          EDITABLE_KINDS.has(result.file.kind) &&
+          !result.file.truncated &&
+          isSameText(cached.savedContent, content)
+        ) {
+          setDraft(cached.draft);
+          setSavedContent(content);
+          setEditing(cached.editing);
+        } else {
+          clearFileDraft(tab.id);
+          setDraft(content);
+          setSavedContent(content);
+        }
+        setLoadedTabId(tab.id);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -134,6 +256,91 @@ export function FilePreview({
     if (!result.ok) setExternalError(result.error ?? "无法使用系统程序打开文件");
   };
 
+  const startEditing = () => {
+    const content = normalizeNewlines(file?.content ?? "");
+    setDraft(content);
+    setSavedContent(content);
+    setSaveError(null);
+    setEditing(true);
+  };
+
+  /** 退出编辑 / 关闭预览 / 切换标签前：有未保存修改时先确认 */
+  const confirmDiscard = async (): Promise<boolean> => {
+    if (!dirty) return true;
+    const discarded = await confirmDialog({
+      title: "放弃未保存的修改？",
+      message: `${tab.name} 的修改尚未保存。`,
+      confirmLabel: "放弃修改",
+      tone: "danger",
+    });
+    if (discarded) forgetFileTab(tab.id);
+    return discarded;
+  };
+
+  const exitEditing = async () => {
+    if (!(await confirmDiscard())) return;
+    setEditing(false);
+    setSaveError(null);
+    setDraft(savedContent);
+  };
+
+  /** 保存草稿；返回是否成功（关窗「保存并退出」依赖这个结果） */
+  const handleSave = async (): Promise<boolean> => {
+    if (!file || !editing || file.truncated || saving) return false;
+    if (!dirty) return true;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const result = await ipc.writeFile(
+        tab.projectId,
+        tab.relativePath,
+        draft,
+      );
+      if (!result.ok) {
+        setSaveError(result.error);
+        toast.error(result.error, 5000);
+        return false;
+      }
+      setSavedContent(draft);
+      setFile({
+        ...file,
+        content: draft,
+        size: new TextEncoder().encode(draft).byteLength,
+        truncated: false,
+      });
+      toast.success(`${file.name} 已保存`);
+      return true;
+    } catch (err) {
+      const message = toMessage(err);
+      setSaveError(message);
+      toast.error(message, 5000);
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /**
+   * 关窗确认里的「保存并退出」：通过 ref 始终指向最新的保存逻辑，
+   * 避免因为状态闭包保存到旧草稿。
+   */
+  const saveRef = useRef(handleSave);
+  saveRef.current = handleSave;
+
+  useEffect(() => {
+    if (!dirty) {
+      registerFileTabSaver(tab.id, null);
+      return;
+    }
+    registerFileTabSaver(tab.id, () => saveRef.current());
+    return () => registerFileTabSaver(tab.id, null);
+  }, [tab.id, dirty]);
+
+  const requestClose = async () => {
+    if (!(await confirmDiscard())) return;
+    onClose?.();
+  };
+
   return (
     <main className="relative flex h-full min-h-0 flex-col overflow-hidden">
       <PageHeader
@@ -149,9 +356,29 @@ export function FilePreview({
                 {file.truncated ? " · 已截断" : ""}
               </span>
             )}
-            {(file?.kind === "markdown" ||
-              file?.kind === "html" ||
-              file?.kind === "svg") && (
+            {editing ? (
+              <>
+                <span className="mr-1 ui-type-note text-text-muted">
+                  {saving ? "正在保存…" : dirty ? "未保存" : "已保存"}
+                </span>
+                <Button size="sm" className="mr-1" onClick={exitEditing}>
+                  退出编辑
+                </Button>
+              </>
+            ) : editable ? (
+              <Button
+                size="sm"
+                icon={<Pencil className="h-3.5 w-3.5" />}
+                className="mr-1"
+                onClick={startEditing}
+              >
+                编辑
+              </Button>
+            ) : null}
+            {!editing &&
+              (file?.kind === "markdown" ||
+                file?.kind === "html" ||
+                file?.kind === "svg") && (
               <SegmentedTabs
                 size="sm"
                 value={documentMode}
@@ -183,12 +410,14 @@ export function FilePreview({
                 ]}
               />
             )}
-            <IconButton
-              icon={<RotateCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />}
-              label="重新读取文件"
-              tone="muted"
-              onClick={() => setReloadKey((value) => value + 1)}
-            />
+            {!editing && (
+              <IconButton
+                icon={<RotateCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />}
+                label="重新读取文件"
+                tone="muted"
+                onClick={() => setReloadKey((value) => value + 1)}
+              />
+            )}
             <IconButton
               icon={<ExternalLink className="h-4 w-4" />}
               label="用系统默认程序打开"
@@ -200,7 +429,7 @@ export function FilePreview({
                 icon={<X className="h-4 w-4" />}
                 label="关闭预览"
                 tone="muted"
-                onClick={onClose}
+                onClick={requestClose}
               />
             )}
           </>
@@ -225,6 +454,41 @@ export function FilePreview({
             title="无法打开文件"
             detail={error}
           />
+        ) : editing ? (
+          <div
+            className="flex h-full min-h-0 flex-col p-section"
+            onKeyDown={(event) => {
+              if (
+                (event.ctrlKey || event.metaKey) &&
+                event.key.toLowerCase() === "s"
+              ) {
+                event.preventDefault();
+                // 其他页面（如提示词）在 window 上也有 Ctrl+S：只保存当前文件
+                event.stopPropagation();
+                void handleSave();
+              }
+            }}
+          >
+            <EditorBar
+              label={
+                <>
+                  编辑内容
+                  <span className="ui-type-note font-normal text-text-muted">
+                    Ctrl+S 保存
+                  </span>
+                </>
+              }
+              saving={saving}
+              disabled={!dirty || saving}
+              error={saveError}
+              onSave={handleSave}
+            />
+            <CodeTextarea
+              value={draft}
+              onChange={setDraft}
+              minHeightClass="min-h-[240px]"
+            />
+          </div>
         ) : (file?.kind === "markdown" ||
           file?.kind === "html" ||
           file?.kind === "svg") ? (

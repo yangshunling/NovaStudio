@@ -57,6 +57,7 @@ import {
   useChatStore,
 } from "../../stores/chat";
 import { useEmployeesStore } from "../../stores/employees";
+import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { REVEAL_MESSAGE_EVENT } from "../../lib/chat-events";
 import { formatJson, getAgentName, toMessage } from "../../lib/utils";
 import { imageSrc } from "../../lib/attachment";
@@ -242,10 +243,7 @@ export function AssistantMessageList({
    * 回复头像要解析数字员工档案（头像 / 名称）。
    * 聊天页不一定进过员工页，这里兜底拉一次；store 内部已做过加载去重。
    */
-  const loadEmployees = useEmployeesStore((s) => s.load);
-  useEffect(() => {
-    void loadEmployees();
-  }, [loadEmployees]);
+  useEmployeesCatalog();
 
   /*
    * 窗口化：只把最近一段消息交给 assistant-ui。
@@ -974,10 +972,10 @@ function ErrorPart(props: DataMessagePartProps<{ message: string }>) {
   };
 
   const copy = () => {
-    void navigator.clipboard
-      .writeText(props.data.message)
-      .then(() => toast.success("错误信息已复制"))
-      .catch(() => toast.error("复制失败"));
+    void copyText(props.data.message).then((ok) => {
+      if (ok) toast.success("错误信息已复制");
+      else toast.error("复制失败");
+    });
   };
 
   return (

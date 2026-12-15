@@ -61,6 +61,7 @@ import type {
   WorkflowTrigger,
   WorkflowTriggerBinding,
   WorkflowTriggerDraft,
+  WriteFileResult,
 } from "../types";
 import type { WeeklyReportOptions, WeeklyReportResult } from "../report";
 import type {
@@ -212,6 +213,8 @@ interface IpcInvokeMap {
 
   "project:list": { args: []; result: Project[] };
   "project:create": { args: [{ name: string; cwd: string }]; result: Project };
+  /** 按传入顺序持久化工作区列表（工作区页拖动排序，重启后仍生效） */
+  "project:reorder": { args: [{ ids: string[] }]; result: boolean };
   "project:delete": { args: [{ id: string }]; result: boolean };
   /** 列出项目目录下的文件（忽略 node_modules / dist 等依赖与构建目录） */
   "project:listFiles": {
@@ -316,10 +319,18 @@ interface IpcInvokeMap {
     args: [{ projectId: string }];
     result: GitOperationResult;
   };
-  /** 读取项目内文件，供中间区域只读预览 */
+  /** 读取项目内文件，供中间区域预览与编辑 */
   "file:read": {
     args: [{ projectId: string; relativePath: string }];
     result: ReadFileResult;
+  };
+  /**
+   * 保存项目内文本文件。
+   * 路径由主进程重新解析并校验，只接受文本类文件；保留原文件的编码与行尾。
+   */
+  "file:write": {
+    args: [{ projectId: string; relativePath: string; content: string }];
+    result: WriteFileResult;
   };
   /** 读取 Markdown 内引用的本地图片，按文档所在目录解析后返回 data URL */
   "file:readEmbeddedImage": {
@@ -395,7 +406,6 @@ interface IpcInvokeMap {
    * 引用只把路径交给 Agent，由它自己读取；找不到文件返回 null。
    */
   "session:filePath": { args: [{ id: string }]; result: string | null };
-  "session:delete": { args: [{ id: string }]; result: boolean };
   /**
    * 批量删除会话。
    *
@@ -589,6 +599,8 @@ interface IpcInvokeMap {
     args: [{ id: string; name: string; description: string }];
     result: KnowledgeWriteResult;
   };
+  /** 按传入顺序持久化知识库列表（拖动 / 右键排序，重启后仍生效） */
+  "knowledge:reorder": { args: [{ ids: string[] }]; result: boolean };
   "knowledge:delete": { args: [{ id: string }]; result: boolean };
   "knowledge:listDocuments": {
     args: [{ id: string; subPath?: string }];
@@ -600,6 +612,11 @@ interface IpcInvokeMap {
   };
   /** 主进程弹多选文件框，并复制到 parentPath */
   "knowledge:upload": {
+    args: [{ id: string; parentPath: string }];
+    result: KnowledgeUploadResult;
+  };
+  /** 主进程弹文件夹选择框，递归复制进 parentPath 下的同名子目录 */
+  "knowledge:uploadFolder": {
     args: [{ id: string; parentPath: string }];
     result: KnowledgeUploadResult;
   };
@@ -629,7 +646,6 @@ interface IpcInvokeMap {
 
   /** 工作流：列表 / 新建 / 更新 / 删除 */
   "workflows:list": { args: []; result: Workflow[] };
-  "workflows:get": { args: [{ id: string }]; result: Workflow | null };
   "workflows:create": { args: [{ draft: WorkflowDraft }]; result: Workflow };
   "workflows:update": {
     args: [{ id: string; draft: WorkflowDraft }];
@@ -638,7 +654,18 @@ interface IpcInvokeMap {
   "workflows:delete": { args: [{ id: string }]; result: boolean };
 
   /** 工作流运行：启动 / 详情 / 历史 / 取消 / 人工审核 / 打开产物目录 */
-  "workflow:run:start": { args: [{ workflowId: string }]; result: WorkflowRun };
+  "workflow:run:start": {
+    args: [
+      {
+        workflowId: string;
+        /** 实例标识；不传时主进程按来源与时间生成 */
+        label?: string;
+        /** 本次运行的输入，注入节点提示词 */
+        input?: string;
+      },
+    ];
+    result: WorkflowRun;
+  };
   "workflow:run:get": {
     args: [{ runId: string }];
     result: WorkflowRunDetail | null;
@@ -673,7 +700,6 @@ interface IpcInvokeMap {
     ];
     result: boolean;
   };
-  "workflow:run:openArtifacts": { args: [{ runId: string }]; result: boolean };
   /** 单个节点的完整执行信息 / 返回 / 产物文件列表 */
   "workflow:run:nodeDetail": {
     args: [{ runId: string; nodeRunId: string }];
@@ -762,6 +788,8 @@ interface IpcInvokeMap {
     args: [{ draft: PromptDraft }];
     result: PromptItem;
   };
+  /** 按传入顺序持久化提示词列表（拖动 / 右键排序，重启后仍生效） */
+  "prompts:reorder": { args: [{ ids: string[] }]; result: boolean };
   "prompts:update": {
     args: [{ id: string; draft: PromptDraft }];
     result: PromptItem | null;

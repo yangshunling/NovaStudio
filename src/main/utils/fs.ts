@@ -3,14 +3,15 @@
  */
 
 import {
+  mkdirSync,
   readdirSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from "fs";
-import { open, rename, rm, stat, writeFile } from "fs/promises";
+import { chmod, mkdir, open, rename, rm, stat, writeFile } from "fs/promises";
 import { tmpdir } from "os";
-import { join } from "path";
+import { dirname, join } from "path";
 import { normalizeNewlines } from "../../shared/text";
 import { errorMessage } from "../../shared/error";
 
@@ -82,9 +83,44 @@ export async function writeFileAtomic(
   path: string,
   content: string,
 ): Promise<void> {
+  await writeFileAtomicBytes(path, Buffer.from(content, "utf8"));
+}
+
+/**
+ * 原子写 JSON 文件：父目录自动创建，统一两空格缩进与末尾换行。
+ * 主进程写配置 / 运行时元信息都走这里，避免各处手拼 JSON.stringify。
+ */
+export function writeJsonFileAtomicSync(path: string, value: unknown): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileAtomicSync(path, jsonText(value));
+}
+
+/** 非原子写 JSON：仅用于运行时派生文件（可随时重建，不需要防半截写入） */
+export async function writeJsonFile(
+  path: string,
+  value: unknown,
+): Promise<void> {
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, jsonText(value), "utf8");
+}
+
+/** 统一的 JSON 文本形态：两空格缩进 + 末尾换行 */
+function jsonText(value: unknown): string {
+  return `${JSON.stringify(value, null, 2)}\n`;
+}
+
+/** 原子写字节：需要保留原文件编码（如 UTF-16）时使用 */
+export async function writeFileAtomicBytes(
+  path: string,
+  data: Uint8Array,
+): Promise<void> {
   const temp = tempPath(path);
   try {
-    await writeFile(temp, content, "utf8");
+    await writeFile(temp, data);
+    // 保留原文件权限：编辑工作区里的脚本时不能丢掉可执行位。
+    // Windows 下 chmod 基本无副作用，失败不影响保存。
+    const existing = await stat(path).catch(() => null);
+    if (existing) await chmod(temp, existing.mode).catch(() => {});
     await rename(temp, path);
   } catch (err) {
     await rm(temp, { force: true }).catch(() => {});

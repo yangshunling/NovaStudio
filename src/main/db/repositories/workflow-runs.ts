@@ -5,8 +5,10 @@
  */
 
 import { getDb, prepare } from "../connection";
+import { buildUpdate } from "../build-update";
 import type { WorkflowGraph, WorkflowNode, WorkflowNodeAttemptKind, WorkflowNodeRun, WorkflowNodeRunStatus, WorkflowRun, WorkflowRunEvent, WorkflowRunEventType, WorkflowRunStatus } from "../../../shared/types";
 import { parseWorkflowGraph } from "./workflows";
+import { parseJsonSafe } from "../../../shared/json";
 
 /**
  * 删除某工作流的所有运行记录，并返回需要一并清理的目录与会话。
@@ -92,6 +94,8 @@ function rowToWorkflowRun(row: any): WorkflowRun {
     status: row.status as WorkflowRunStatus,
     source: (row.source ?? "manual") as WorkflowRun["source"],
     triggerId: row.trigger_id ?? null,
+    label: row.label ?? null,
+    input: row.input ?? null,
     error: row.error ?? null,
     createdAt: row.created_at,
     startedAt: row.started_at ?? null,
@@ -138,14 +142,16 @@ export function createWorkflowRun(input: {
   status: WorkflowRunStatus;
   source?: WorkflowRun["source"];
   triggerId?: string | null;
+  label?: string | null;
+  input?: string | null;
   createdAt: number;
 }): WorkflowRun {
   prepare(
     `INSERT INTO workflow_runs (
       id, workflow_id, workspace_id, workflow_name, workspace_path,
-      graph_json, artifact_dir, status, source, trigger_id, error,
+      graph_json, artifact_dir, status, source, trigger_id, label, input, error,
       created_at, started_at, finished_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL)`,
   ).run(
     input.id,
     input.workflowId,
@@ -157,6 +163,8 @@ export function createWorkflowRun(input: {
     input.status,
     input.source ?? "manual",
     input.triggerId ?? null,
+    input.label ?? null,
+    input.input ?? null,
     input.createdAt,
   );
   return getWorkflowRun(input.id)!;
@@ -176,7 +184,7 @@ export function getWorkflowRun(id: string): WorkflowRun | null {
  * 详情页走 getWorkflowRun 再解析完整图。
  */
 const RUN_SUMMARY_COLUMNS =
-  "id, workflow_id, workspace_id, workflow_name, workspace_path, artifact_dir, status, source, trigger_id, error, created_at, started_at, finished_at";
+  "id, workflow_id, workspace_id, workflow_name, workspace_path, artifact_dir, status, source, trigger_id, label, input, error, created_at, started_at, finished_at";
 
 function rowToWorkflowRunSummary(row: any): WorkflowRun {
   return {
@@ -190,6 +198,8 @@ function rowToWorkflowRunSummary(row: any): WorkflowRun {
     status: row.status as WorkflowRunStatus,
     source: (row.source ?? "manual") as WorkflowRun["source"],
     triggerId: row.trigger_id ?? null,
+    label: row.label ?? null,
+    input: row.input ?? null,
     error: row.error ?? null,
     createdAt: row.created_at,
     startedAt: row.started_at ?? null,
@@ -233,6 +243,13 @@ export function listActiveWorkflowRuns(): WorkflowRun[] {
   return rows.map(rowToWorkflowRunSummary);
 }
 
+const WORKFLOW_RUN_COLUMNS: Record<string, string> = {
+  status: "status",
+  error: "error",
+  startedAt: "started_at",
+  finishedAt: "finished_at",
+};
+
 export function updateWorkflowRun(
   id: string,
   patch: {
@@ -242,28 +259,11 @@ export function updateWorkflowRun(
     finishedAt?: number | null;
   },
 ): void {
-  const sets: string[] = [];
-  const values: unknown[] = [];
-  if (patch.status !== undefined) {
-    sets.push("status = ?");
-    values.push(patch.status);
-  }
-  if (patch.error !== undefined) {
-    sets.push("error = ?");
-    values.push(patch.error);
-  }
-  if (patch.startedAt !== undefined) {
-    sets.push("started_at = ?");
-    values.push(patch.startedAt);
-  }
-  if (patch.finishedAt !== undefined) {
-    sets.push("finished_at = ?");
-    values.push(patch.finishedAt);
-  }
-  if (sets.length === 0) return;
-  values.push(id);
-  prepare(`UPDATE workflow_runs SET ${sets.join(", ")} WHERE id = ?`).run(
-    ...values,
+  const update = buildUpdate(patch, WORKFLOW_RUN_COLUMNS);
+  if (!update) return;
+  prepare(`UPDATE workflow_runs SET ${update.set} WHERE id = ?`).run(
+    ...update.values,
+    id,
   );
 }
 
@@ -337,25 +337,20 @@ export function createWorkflowNodeAttempt(input: {
 }
 
 /** 本轮运行结束后回填消息边界，运行详情据此切分每次调用产生的对话 */
+const NODE_ATTEMPT_MESSAGE_COLUMNS: Record<string, string> = {
+  userMessageId: "user_message_id",
+  assistantMessageId: "assistant_message_id",
+};
+
 export function updateWorkflowNodeAttemptMessages(
   id: string,
   patch: { userMessageId?: string | null; assistantMessageId?: string | null },
 ): void {
-  const sets: string[] = [];
-  const values: unknown[] = [];
-  if (patch.userMessageId !== undefined) {
-    sets.push("user_message_id = ?");
-    values.push(patch.userMessageId);
-  }
-  if (patch.assistantMessageId !== undefined) {
-    sets.push("assistant_message_id = ?");
-    values.push(patch.assistantMessageId);
-  }
-  if (sets.length === 0) return;
-  values.push(id);
+  const update = buildUpdate(patch, NODE_ATTEMPT_MESSAGE_COLUMNS);
+  if (!update) return;
   prepare(
-    `UPDATE workflow_node_attempts SET ${sets.join(", ")} WHERE id = ?`,
-  ).run(...values);
+    `UPDATE workflow_node_attempts SET ${update.set} WHERE id = ?`,
+  ).run(...update.values, id);
 }
 
 /** 某节点的全部调用（按尝试 / 轮次升序）；运行详情用它还原完整对话 */
@@ -439,20 +434,11 @@ export function updateWorkflowNodeRun(
     >
   >,
 ): void {
-  const sets: string[] = [];
-  const values: unknown[] = [];
-  for (const [key, column] of Object.entries(NODE_RUN_COLUMNS)) {
-    const value = (patch as Record<string, unknown>)[key];
-    if (value !== undefined) {
-      sets.push(`${column} = ?`);
-      values.push(value);
-    }
-  }
-  if (sets.length === 0) return;
-  values.push(id);
+  const update = buildUpdate(patch, NODE_RUN_COLUMNS);
+  if (!update) return;
   prepare(
-    `UPDATE workflow_node_runs SET ${sets.join(", ")} WHERE id = ?`,
-  ).run(...values);
+    `UPDATE workflow_node_runs SET ${update.set} WHERE id = ?`,
+  ).run(...update.values, id);
 }
 
 /**
@@ -479,12 +465,12 @@ export function listWorkflowNodeNotices(nodeRunId: string): Array<{
   }> = [];
 
   for (const row of rows) {
-    let payload: any = {};
-    try {
-      payload = JSON.parse(row.payload_json);
-    } catch {
-      continue;
-    }
+    // 损坏的事件载荷跳过，不影响同节点其它提示
+    const payload = parseJsonSafe<Record<string, any> | null>(
+      row.payload_json,
+      null,
+    );
+    if (!payload) continue;
     let message = "";
     let level = String(payload.level ?? "info");
     if (row.type === "log") {

@@ -13,9 +13,11 @@ import {
   deleteKnowledgeDocuments,
   getKnowledgeBase,
   importKnowledgeFiles,
+  importKnowledgeFolders,
   listKnowledgeBases,
   listKnowledgeDocuments,
   readKnowledgeDocument,
+  reorderKnowledgeBases,
   resolveDocumentPath,
   searchKnowledge,
   updateKnowledgeBase,
@@ -35,6 +37,13 @@ export function registerKnowledgeHandlers(): void {
   handle("knowledge:update", ({ id, name, description }) =>
     updateKnowledgeBase(id, name, description),
   );
+
+  handle("knowledge:reorder", ({ ids }) => {
+    if (!Array.isArray(ids) || ids.length === 0) {
+      throw new Error("知识库排序参数无效");
+    }
+    return reorderKnowledgeBases(ids);
+  });
 
   /**
    * 删除知识库前先确认没有数字员工绑着它。
@@ -82,6 +91,16 @@ export function registerKnowledgeHandlers(): void {
     if (!picked) return { ok: true, uploaded: [], warnings: [] };
 
     return importKnowledgeFiles(id, parentPath, picked);
+  });
+
+  handle("knowledge:uploadFolder", async ({ id, parentPath }) => {
+    const picked = await pickPaths({
+      title: "选择要上传的文件夹（可多选）",
+      properties: ["openDirectory", "multiSelections"],
+    });
+    if (!picked) return { ok: true, uploaded: [], warnings: [] };
+
+    return importKnowledgeFolders(id, parentPath, picked);
   });
 
   handle("knowledge:deleteDocuments", ({ id, paths }) =>

@@ -5,22 +5,23 @@
  * 不做内容统计概览：页面只回答「这个目录里有哪些文件」和「Git 现在什么状态」。
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Folder,
   FolderKanban,
   FolderOpen,
   FolderPlus,
+  GripVertical,
   SquareTerminal,
   Trash2,
 } from "lucide-react";
 import type { Project } from "@shared/types";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
-import { clampMenuPosition } from "../../lib/popup";
-import { useDismissableLayer } from "../../hooks/useDismissableLayer";
-import { useMenuState } from "../../hooks/useMenuState";
+import { useContextMenu } from "../../hooks/useContextMenu";
+import { moveKey, useListReorder } from "../../hooks/useListReorder";
 import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
+import { SortMenuItems } from "../ui/SortMenuItems";
 import { useChatStore } from "../../stores/chat";
 import { useFileViewerStore } from "../../stores/fileViewer";
 import { useTerminalStore } from "../../stores/terminal";
@@ -50,14 +51,15 @@ function samePath(a: string, b: string): boolean {
   return normalize(a) === normalize(b);
 }
 
-/** 工作区右键菜单尺寸：打开终端 / 打开工作区 / 分割线 / 删除工作区 */
-const WORKSPACE_MENU_HEIGHT = 132;
+/** 工作区右键菜单尺寸：打开终端 / 打开工作区 / 排序三项 / 删除工作区 */
+const WORKSPACE_MENU_HEIGHT = 240;
 
 export function WorkspacesView() {
   const projects = useChatStore((s) => s.projects);
   const projectsLoaded = useChatStore((s) => s.projectsLoaded);
   const loadProjects = useChatStore((s) => s.loadProjects);
   const createProject = useChatStore((s) => s.createProject);
+  const reorderProjects = useChatStore((s) => s.reorderProjects);
   const deleteProject = useChatStore((s) => s.deleteProject);
   const pickDirectory = useChatStore((s) => s.pickDirectory);
   const closeWorkspaceTerminals = useTerminalStore((s) => s.closeByWorkspace);
@@ -73,17 +75,10 @@ export function WorkspacesView() {
   const {
     menu: contextMenu,
     closing: contextMenuClosing,
-    openMenu: openContextMenu,
-    closeMenu: closeContextMenu,
-  } = useMenuState<{ project: Project; x: number; y: number }>();
-  const contextMenuRef = useRef<HTMLDivElement>(null);
-
-  // 右键菜单：外部点击 / Esc / 滚动 / 窗口缩放时关闭
-  useDismissableLayer(
-    Boolean(contextMenu),
-    closeContextMenu,
-    [contextMenuRef],
-  );
+    openAt: openContextMenu,
+    close: closeContextMenu,
+    ref: contextMenuRef,
+  } = useContextMenu<Project>(MENU_WIDTH, WORKSPACE_MENU_HEIGHT);
 
   useEffect(() => {
     if (projectsLoaded) return;
@@ -108,6 +103,11 @@ export function WorkspacesView() {
    */
   const selectedProject =
     projects.find((project) => project.id === selectedId) ?? null;
+
+  /** 右键菜单里的排序项按当前索引决定是否可用 */
+  const contextMenuIndex = contextMenu
+    ? projects.findIndex((project) => project.id === contextMenu.value.id)
+    : -1;
 
   // ==========================================================================
   // 动作
@@ -191,15 +191,41 @@ export function WorkspacesView() {
 
   /** 打开工作区右键菜单，并顺带选中被右键的工作区 */
   const openWorkspaceMenu = (project: Project, event: React.MouseEvent) => {
-    event.preventDefault();
     setSelectedId(project.id);
-    openContextMenu({
-      project,
-      ...clampMenuPosition(event.clientX, event.clientY, {
-        width: MENU_WIDTH,
-        height: WORKSPACE_MENU_HEIGHT,
-      }),
-    });
+    openContextMenu(project, event);
+  };
+
+  // ==========================================================================
+  // 拖动排序
+  // ==========================================================================
+
+  const { draggingKey, dropTarget, dragProps } = useListReorder({
+    keys: projects.map((project) => project.id),
+    onReorder: async (ids) => {
+      try {
+        await reorderProjects(ids);
+      } catch (err) {
+        toast.error(toMessage(err), 5000);
+      }
+    },
+  });
+
+  /** 右键菜单的键盘 / 点击排序：置顶、上移一格、下移一格 */
+  const moveWorkspace = async (
+    project: Project,
+    target: "top" | "up" | "down",
+  ) => {
+    const next = moveKey(
+      projects.map((item) => item.id),
+      project.id,
+      target,
+    );
+    if (!next) return;
+    try {
+      await reorderProjects(next);
+    } catch (err) {
+      toast.error(toMessage(err), 5000);
+    }
   };
 
   // ==========================================================================
@@ -277,6 +303,17 @@ export function WorkspacesView() {
               titleAttr={project.cwd}
               onClick={() => setSelectedId(project.id)}
               onContextMenu={(event) => openWorkspaceMenu(project, event)}
+              {...dragProps(project.id)}
+              dragging={draggingKey === project.id}
+              dropPosition={
+                dropTarget?.key === project.id ? dropTarget.position : null
+              }
+              trailing={
+                <GripVertical
+                  aria-hidden
+                  className="pointer-events-none h-3.5 w-3.5 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-60"
+                />
+              }
             />
           ))}
         </ListPane>
@@ -317,7 +354,7 @@ export function WorkspacesView() {
             icon={SquareTerminal}
             label="打开终端"
             onClick={() => {
-              const project = contextMenu.project;
+              const project = contextMenu.value;
               closeContextMenu();
               openTerminal(project);
             }}
@@ -326,9 +363,19 @@ export function WorkspacesView() {
             icon={FolderOpen}
             label="打开工作区"
             onClick={() => {
-              const project = contextMenu.project;
+              const project = contextMenu.value;
               closeContextMenu();
               void openFolder(project);
+            }}
+          />
+          <MenuSeparator />
+          <SortMenuItems
+            index={contextMenuIndex}
+            count={projects.length}
+            onMove={(target) => {
+              const project = contextMenu.value;
+              closeContextMenu();
+              void moveWorkspace(project, target);
             }}
           />
           <MenuSeparator />
@@ -338,7 +385,7 @@ export function WorkspacesView() {
             danger
             disabled={Boolean(deletingId)}
             onClick={() => {
-              const project = contextMenu.project;
+              const project = contextMenu.value;
               closeContextMenu();
               void removeWorkspace(project);
             }}

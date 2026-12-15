@@ -254,14 +254,20 @@ export function LoadingState({
 export function ErrorState({
   message,
   title = "加载失败",
+  description,
   onRetry,
+  retryLabel = "重新加载",
   size = "default",
   className = "",
 }: {
   message: string;
   /** 标题；默认「加载失败」，局部失败时可换成更贴切的措辞 */
   title?: string;
+  /** 错误信息下方的补充说明（修复建议等） */
+  description?: ReactNode;
   onRetry?: () => void;
+  /** 重试按钮文案；默认「重新加载」 */
+  retryLabel?: string;
   size?: EmptyStateSize;
   className?: string;
 }) {
@@ -294,6 +300,11 @@ export function ErrorState({
       >
         {message}
       </p>
+      {description && (
+        <p className="mt-1 max-w-[28rem] text-balance ui-type-note text-text-muted">
+          {description}
+        </p>
+      )}
       {onRetry && (
         <Button
           variant="ghost"
@@ -302,7 +313,7 @@ export function ErrorState({
           icon={<RotateCw className="h-3.5 w-3.5" />}
           onClick={onRetry}
         >
-          重新加载
+          {retryLabel}
         </Button>
       )}
     </div>

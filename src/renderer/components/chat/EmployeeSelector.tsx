@@ -16,7 +16,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Search, Settings2, UserRound } from "lucide-react";
 import { useChatStore } from "../../stores/chat";
-import { useEmployeesStore } from "../../stores/employees";
+import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { chooseEmployee, DEFAULT_ASSISTANT } from "../../lib/employee-switch";
 import { EmployeeAvatar } from "../employees/EmployeeAvatar";
 import claudeAvatarUrl from "../../assets/claude.png";
@@ -49,8 +49,7 @@ type EmployeeRow =
   | { kind: "manage"; key: string; name: string; detail: string };
 
 export function EmployeeSelector() {
-  const employees = useEmployeesStore((s) => s.employees);
-  const loadEmployees = useEmployeesStore((s) => s.load);
+  const { employees } = useEmployeesCatalog();
 
   const currentSessionId = useChatStore((s) => s.currentSessionId);
   const sessions = useChatStore((s) => s.sessions);
@@ -110,11 +109,6 @@ export function EmployeeSelector() {
     name: "管理数字员工…",
     detail: "新建 / 编辑员工与能力绑定",
   });
-
-  // 员工列表跨页共享；本页首次进入时拉一次，已加载过不会重复请求
-  useEffect(() => {
-    void loadEmployees();
-  }, [loadEmployees]);
 
   // 切换会话时收起面板并刷新高亮，避免停留在上一个会话的选择态
   useEffect(() => {

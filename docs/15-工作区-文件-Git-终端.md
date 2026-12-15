@@ -6,7 +6,7 @@
 
 - 工作区（复用项目实体）的登记与删除；
 - 工作区文件树与懒加载；
-- 只读文件预览（文本 / Markdown / HTML / SVG / 图片 / PDF / 音视频 / 字幕 / 字体 / Office / 二进制）；
+- 文件预览与文本编辑（文本 / Markdown / HTML / SVG / 图片 / PDF / 音视频 / 字幕 / 字体 / Office / 二进制）；
 - Git 工作区状态；
 - 基于 node-pty 的系统终端；
 - 会话页的右侧文件面板与文件 / 终端标签。
@@ -317,6 +317,27 @@ async function resolveInside(root, candidate) {
 
 `file:openExternal` → `shell.openPath`；返回 `{ ok, error? }`。
 
+### 4.10 编辑与保存
+
+文本类预览（`text` / `markdown` / `html` / `svg` / `subtitle`）在标题栏提供
+「编辑」，进入后以等宽文本域展示完整内容，`Ctrl / ⌘ + S` 或编辑器工具栏
+「保存」调用 `file:write`。
+
+- **可编辑范围**：带有完整文本正文的预览类型；`truncated`（超过 2MB）只读；
+  主进程保存前再探测一次，UTF-8 文件前 8KB 出现 NUL 视为二进制并拒绝；
+- **路径校验**：主进程重新 `resolve` + `realpath`，越界 / 符号链接逃逸 /
+  非普通文件一律拒绝；
+- **编码与行尾**：渲染层草稿统一 LF；主进程读取原文件后按原编码
+  （UTF-8 / UTF-16 LE / BE，含 BOM）与原行尾（LF / CRLF）重新编码，
+  避免 Windows 文件保存后整篇变成「已修改」；
+- **原子写入**：临时文件 + rename，进程中断不会留下半截文件；单次写入上限
+  10MB；
+- **未保存保护**：编辑态有改动时登记到 `lib/file-dirty.ts`，切换 / 关闭标签
+  前统一确认；草稿按标签暂存（`lib/file-draft-cache.ts`），组件因切换标签
+  卸载后，只要磁盘内容仍与基线一致就恢复；
+- **Markdown / HTML / SVG**：编辑的是源码；保存后回到「渲染 / 源码」视图
+  继续预览，不额外维护富文本编辑态。
+
 ---
 
 ## 5. Git 状态
@@ -574,7 +595,9 @@ interface FileTab {
 - `font`：`FontFace` 加载后按多字号展示样张；
 - `office`：独立查看器（Word / Excel / PPT）；
 - `binary`：大小与说明（未知二进制按前 32KB 十六进制查看）；
-- 顶部工具条：渲染 / 源码切换（Markdown / HTML / SVG）、重新读取、用系统默认程序打开、关闭。
+- 顶部工具条：编辑（文本类）、渲染 / 源码切换（Markdown / HTML / SVG）、
+  重新读取、用系统默认程序打开、关闭；编辑态显示「未保存 / 已保存」与
+  「退出编辑」。
 
 ---
 
@@ -602,7 +625,7 @@ interface FileTab {
 | 文件列表（`project:listFiles`） | `src/main/ipc/handlers/dialog.ts` |
 | 目录监听 | `src/main/files/watcher.ts` / `src/renderer/lib/file-watch.ts` |
 | 忽略规则 | `src/main/files/ignore.ts` |
-| 文件读取 / 预览 | `src/main/files/access.ts` |
+| 文件读取 / 写入 / 预览 | `src/main/files/access.ts` |
 | 文件 IPC | `src/main/ipc/handlers/file.ts` |
 | Git | `src/main/git/status.ts` |
 | 终端管理 | `src/main/terminal/manager.ts` |
@@ -629,6 +652,8 @@ interface FileTab {
 - [ ] 预览支持文本 / Markdown / HTML / SVG / 图片 / PDF / 音视频 / 字体 / 字幕 / 十六进制。
 - [ ] 文本 2MB、内嵌 25MB 上限，二进制探测。
 - [ ] 文本解码支持 UTF-8 / UTF-16 BOM。
+- [ ] 文本类文件可在应用内编辑、`Ctrl / ⌘ + S` 保存；超过 2MB 只读，保存保留原编码与行尾。
+- [ ] 切换 / 关闭标签前确认未保存修改，草稿在标签切换后不丢失。
 - [ ] Markdown 内嵌图片按文档目录解析并由主进程内联。
 - [ ] Git 使用 porcelain v1 + `-z`，支持仓库子目录。
 - [ ] 默认同一工作区复用一个终端，`forceNew` 可多开，总上限 12。

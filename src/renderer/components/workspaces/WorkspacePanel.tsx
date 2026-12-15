@@ -17,6 +17,7 @@ import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
+import { confirmDiscardFileChanges } from "../../lib/file-dirty";
 import {
   clearWatchSource,
   setWatchSource,
@@ -25,14 +26,12 @@ import {
 import { useChatStore } from "../../stores/chat";
 import { useFileViewerStore } from "../../stores/fileViewer";
 import { useElementVisible } from "../../hooks/useElementVisible";
-import { useDismissableLayer } from "../../hooks/useDismissableLayer";
-import { useMenuState } from "../../hooks/useMenuState";
+import { useContextMenu } from "../../hooks/useContextMenu";
 import { useGitStatusRefresh } from "../../hooks/useGitStatusRefresh";
 import {
   readExpandedPaths,
   writeExpandedPaths,
 } from "../../lib/tree-expansion";
-import { clampMenuPosition } from "../../lib/popup";
 import {
   requestComposerFocus,
   requestComposerReference,
@@ -230,10 +229,39 @@ interface WorkspacePanelProps {
    * 终端标签由外层传入终端所属的工作区。
    */
   project?: Project | null;
+  /**
+   * 自定义「打开文件」行为。工作流运行详情没有文件标签栏，
+   * 传入后由页面自己打开预览弹窗，不再写入文件查看器状态。
+   */
+  onOpenFile?: (entry: FileEntry, project: Project) => void;
+  /**
+   * 是否显示面板头部的收起按钮。
+   * 嵌在没有重新打开入口的页面（如工作流运行详情）时传 false，
+   * 否则用户收起后无法再恢复。
+   */
+  closable?: boolean;
+  /**
+   * 当前打开文件的相对路径，用于行高亮。
+   * 不传时跟随文件查看器的活动标签。
+   */
+  activePath?: string | null;
+  /** 是否提供右键「引用到输入框」；没有输入框的页面传 false */
+  allowReference?: boolean;
+  /**
+   * 运行中页面的实时刷新：文件监听只覆盖已展开目录，节点长时间执行时
+   * 深层目录的改动不会产生事件。开启后按固定间隔重拉一次 Git 状态，
+   * 让目录行尾的变更计数始终是新的。
+   */
+  liveRefresh?: boolean;
 }
 
 export function WorkspacePanel({
   project: projectProp,
+  onOpenFile,
+  closable = true,
+  activePath,
+  allowReference = true,
+  liveRefresh = false,
 }: WorkspacePanelProps = {}) {
   const storeProject = useChatStore(
     (s) => s.projects.find((p) => p.id === s.currentProjectId) ?? null,
@@ -246,7 +274,19 @@ export function WorkspacePanel({
   /** 对话当前绑定的工作区：面板跟随终端时可能与展示的工作区不同 */
   const chatProjectId = storeProject?.id ?? "";
 
-  const handleOpenFile = (entry: FileEntry, owner: Project) => {
+  const handleOpenFile = async (entry: FileEntry, owner: Project) => {
+    if (onOpenFile) {
+      onOpenFile(entry, owner);
+      return;
+    }
+    const id = `${owner.id}:${entry.relativePath}`;
+    if (
+      activeTabId &&
+      activeTabId !== id &&
+      !(await confirmDiscardFileChanges([activeTabId]))
+    ) {
+      return;
+    }
     openFile(owner.id, entry.relativePath, entry.name);
   };
 
@@ -296,6 +336,17 @@ export function WorkspacePanel({
     refreshGitStatus,
     "git-status-panel",
   );
+
+  /*
+   * 工作流运行期间的兜底刷新：
+   * 目录监听是非递归的，Agent 在未展开的深层目录写文件不会触发事件。
+   * 只在「运行中 + 面板可见」时轮询一次 git status，结束后自动停止。
+   */
+  useEffect(() => {
+    if (!liveRefresh || !panelVisible || !projectId) return;
+    const timer = setInterval(refreshGitStatus, 4000);
+    return () => clearInterval(timer);
+  }, [liveRefresh, panelVisible, projectId, refreshGitStatus]);
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -717,12 +768,14 @@ export function WorkspacePanel({
         <PageHeader
           compact
           leading={
-            <IconButton
-              icon={<PanelRightClose className="h-4 w-4" />}
-              label="隐藏工作区文件"
-              size="sm"
-              onClick={() => setShowWorkspace(false)}
-            />
+            closable ? (
+              <IconButton
+                icon={<PanelRightClose className="h-4 w-4" />}
+                label="隐藏工作区文件"
+                size="sm"
+                onClick={() => setShowWorkspace(false)}
+              />
+            ) : undefined
           }
           title={project?.name ?? "工作区"}
           subtitle={
@@ -783,8 +836,10 @@ export function WorkspacePanel({
               deletedPaths={deletedPaths}
               projectId={project?.id ?? ""}
               activeTabId={activeTabId}
+              activePath={activePath}
+              allowReference={allowReference}
               onOpenFile={(entry) => {
-                if (project) handleOpenFile(entry, project);
+                if (project) void handleOpenFile(entry, project);
               }}
               onToggleDirectory={toggleDirectory}
               onReferenceFile={(entry) => {
@@ -812,6 +867,8 @@ function TreeNodes({
   deletedPaths,
   projectId,
   activeTabId,
+  activePath,
+  allowReference,
   onOpenFile,
   onToggleDirectory,
   onReferenceFile,
@@ -827,6 +884,9 @@ function TreeNodes({
   deletedPaths: string[];
   projectId: string;
   activeTabId: string | null;
+  /** 外部指定的活动文件；undefined 时跟随 activeTabId */
+  activePath?: string | null;
+  allowReference: boolean;
   onOpenFile: (entry: FileEntry) => void;
   onToggleDirectory: (entry: FileEntry) => void;
   /** 右键：把文件 / 目录路径引用到输入框 */
@@ -849,6 +909,8 @@ function TreeNodes({
           deletedPaths={deletedPaths}
           projectId={projectId}
           activeTabId={activeTabId}
+          activePath={activePath}
+          allowReference={allowReference}
           onOpenFile={onOpenFile}
           onToggleDirectory={onToggleDirectory}
           onReferenceFile={onReferenceFile}
@@ -870,6 +932,8 @@ function TreeNode({
   deletedPaths,
   projectId,
   activeTabId,
+  activePath,
+  allowReference,
   onOpenFile,
   onToggleDirectory,
   onReferenceFile,
@@ -885,6 +949,8 @@ function TreeNode({
   deletedPaths: string[];
   projectId: string;
   activeTabId: string | null;
+  activePath?: string | null;
+  allowReference: boolean;
   onOpenFile: (entry: FileEntry) => void;
   onToggleDirectory: (entry: FileEntry) => void;
   onReferenceFile: (entry: FileEntry) => void;
@@ -894,19 +960,14 @@ function TreeNode({
   const {
     menu,
     closing: menuClosing,
-    openMenu,
-    closeMenu,
-  } = useMenuState<{ x: number; y: number }>();
-  const menuRef = useRef<HTMLDivElement>(null);
-  useDismissableLayer(Boolean(menu), closeMenu, [menuRef]);
+    open,
+    close: closeMenu,
+    ref: menuRef,
+  } = useContextMenu<null>(MENU_WIDTH, TREE_MENU_HEIGHT);
 
   const openMenuAt = (x: number, y: number) => {
-    openMenu(
-      clampMenuPosition(x, y, {
-        width: MENU_WIDTH,
-        height: TREE_MENU_HEIGHT,
-      }),
-    );
+    // 没有「引用到输入框」时只剩一项，收拢高度避免菜单浮在半空
+    open(null, x, y, allowReference ? TREE_MENU_HEIGHT : 64);
   };
 
   const handleContextMenu = (event: React.MouseEvent) => {
@@ -945,7 +1006,11 @@ function TreeNode({
     ? GIT_STATUS_META[directoryStatus.status]
     : null;
   const fileTabId = `${projectId}:${entry.relativePath}`;
-  const isActiveFile = !entry.isDirectory && activeTabId === fileTabId;
+  const isActiveFile =
+    !entry.isDirectory &&
+    (activePath !== undefined
+      ? activePath === entry.relativePath
+      : activeTabId === fileTabId);
   /*
    * 树行与变更行共用同一套几何：
    * 6px 起始内边距 + 14px 展开槽 + 16px 图标，目录与文件图标始终对齐；
@@ -1043,15 +1108,19 @@ function TreeNode({
           menuRef={menuRef}
           closing={menuClosing}
         >
-          <MenuItem
-            icon={AtSign}
-            label="引用到输入框"
-            onClick={() => {
-              closeMenu();
-              onReferenceFile(entry);
-            }}
-          />
-          <MenuSeparator />
+          {allowReference && (
+            <>
+              <MenuItem
+                icon={AtSign}
+                label="引用到输入框"
+                onClick={() => {
+                  closeMenu();
+                  onReferenceFile(entry);
+                }}
+              />
+              <MenuSeparator />
+            </>
+          )}
           <MenuItem
             icon={Trash2}
             label={entry.isDirectory ? "删除文件夹" : "删除文件"}
@@ -1077,6 +1146,8 @@ function TreeNode({
           deletedPaths={deletedPaths}
           projectId={projectId}
           activeTabId={activeTabId}
+          activePath={activePath}
+          allowReference={allowReference}
           onOpenFile={onOpenFile}
           onToggleDirectory={onToggleDirectory}
           onReferenceFile={onReferenceFile}
