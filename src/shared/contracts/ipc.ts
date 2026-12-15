@@ -404,7 +404,6 @@ interface IpcInvokeMap {
    * 引用只把路径交给 Agent，由它自己读取；找不到文件返回 null。
    */
   "session:filePath": { args: [{ id: string }]; result: string | null };
-  "session:delete": { args: [{ id: string }]; result: boolean };
   /**
    * 批量删除会话。
    *
@@ -643,7 +642,6 @@ interface IpcInvokeMap {
 
   /** 工作流：列表 / 新建 / 更新 / 删除 */
   "workflows:list": { args: []; result: Workflow[] };
-  "workflows:get": { args: [{ id: string }]; result: Workflow | null };
   "workflows:create": { args: [{ draft: WorkflowDraft }]; result: Workflow };
   "workflows:update": {
     args: [{ id: string; draft: WorkflowDraft }];
@@ -698,7 +696,6 @@ interface IpcInvokeMap {
     ];
     result: boolean;
   };
-  "workflow:run:openArtifacts": { args: [{ runId: string }]; result: boolean };
   /** 单个节点的完整执行信息 / 返回 / 产物文件列表 */
   "workflow:run:nodeDetail": {
     args: [{ runId: string; nodeRunId: string }];

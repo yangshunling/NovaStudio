@@ -14,6 +14,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from "react";
+import { parseJsonSafe } from "@shared/json";
 
 const STORAGE_KEY = "nova-prompt-history";
 /** 保留条数：足够翻回很久以前，又不至于让 localStorage 无限膨胀 */
@@ -30,9 +31,9 @@ function loadEntries(): string[] {
   let parsed: unknown = null;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    parsed = raw ? JSON.parse(raw) : null;
+    parsed = raw ? parseJsonSafe<unknown>(raw, null) : null;
   } catch {
-    // 内容损坏或存储不可用：从空历史开始
+    // 存储不可用：从空历史开始
   }
   entriesCache = Array.isArray(parsed)
     ? parsed.filter((item): item is string => typeof item === "string")

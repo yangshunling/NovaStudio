@@ -10,7 +10,7 @@
  * 查看器、Office 回落到系统默认程序。
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   ExternalLink,
@@ -47,7 +47,11 @@ import type { FileTab } from "../../stores/fileViewer";
 import { Spinner } from "../ui/Spinner";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
-import { forgetFileTab, setFileTabDirty } from "../../lib/file-dirty";
+import {
+  forgetFileTab,
+  registerFileTabSaver,
+  setFileTabDirty,
+} from "../../lib/file-dirty";
 import {
   clearFileDraft,
   readFileDraft,
@@ -104,7 +108,7 @@ export function FilePreview({
    * 关闭时缓存已被清除，不会留下「假未保存」。
    */
   useEffect(() => {
-    setFileTabDirty(tab.id, dirty);
+    setFileTabDirty(tab.id, dirty, tab.name);
     return () => {
       const cached = readFileDraft(tab.id);
       setFileTabDirty(
@@ -112,9 +116,10 @@ export function FilePreview({
         Boolean(
           cached?.editing && !isSameText(cached.draft, cached.savedContent),
         ),
+        tab.name,
       );
     };
-  }, [tab.id, dirty]);
+  }, [tab.id, dirty, tab.name]);
 
   /**
    * 草稿暂存：组件因切换标签卸载后，回到该标签仍能接着编辑。
@@ -122,9 +127,28 @@ export function FilePreview({
    */
   useEffect(() => {
     if (loadedTabId !== tab.id) return;
-    if (editing) writeFileDraft(tab.id, { draft, savedContent, editing });
-    else clearFileDraft(tab.id);
-  }, [tab.id, loadedTabId, editing, draft, savedContent]);
+    if (editing) {
+      writeFileDraft(tab.id, {
+        draft,
+        savedContent,
+        editing,
+        projectId: tab.projectId,
+        relativePath: tab.relativePath,
+        name: tab.name,
+      });
+    } else {
+      clearFileDraft(tab.id);
+    }
+  }, [
+    tab.id,
+    tab.projectId,
+    tab.relativePath,
+    tab.name,
+    loadedTabId,
+    editing,
+    draft,
+    savedContent,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
@@ -260,8 +284,10 @@ export function FilePreview({
     setDraft(savedContent);
   };
 
-  const handleSave = async () => {
-    if (!file || !editing || saving || !dirty || file.truncated) return;
+  /** 保存草稿；返回是否成功（关窗「保存并退出」依赖这个结果） */
+  const handleSave = async (): Promise<boolean> => {
+    if (!file || !editing || file.truncated || saving) return false;
+    if (!dirty) return true;
     setSaving(true);
     setSaveError(null);
     try {
@@ -273,7 +299,7 @@ export function FilePreview({
       if (!result.ok) {
         setSaveError(result.error);
         toast.error(result.error, 5000);
-        return;
+        return false;
       }
       setSavedContent(draft);
       setFile({
@@ -283,14 +309,32 @@ export function FilePreview({
         truncated: false,
       });
       toast.success(`${file.name} 已保存`);
+      return true;
     } catch (err) {
       const message = toMessage(err);
       setSaveError(message);
       toast.error(message, 5000);
+      return false;
     } finally {
       setSaving(false);
     }
   };
+
+  /**
+   * 关窗确认里的「保存并退出」：通过 ref 始终指向最新的保存逻辑，
+   * 避免因为状态闭包保存到旧草稿。
+   */
+  const saveRef = useRef(handleSave);
+  saveRef.current = handleSave;
+
+  useEffect(() => {
+    if (!dirty) {
+      registerFileTabSaver(tab.id, null);
+      return;
+    }
+    registerFileTabSaver(tab.id, () => saveRef.current());
+    return () => registerFileTabSaver(tab.id, null);
+  }, [tab.id, dirty]);
 
   const requestClose = async () => {
     if (!(await confirmDiscard())) return;

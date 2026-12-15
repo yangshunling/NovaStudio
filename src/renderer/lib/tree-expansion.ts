@@ -10,6 +10,8 @@
  * 只存相对路径；路径已不存在的目录在恢复后自然不出现在树里。
  */
 
+import { parseJsonSafe } from "@shared/json";
+
 const KEY_PREFIX = "nova:tree-expanded:";
 
 function storageKey(projectId: string): string {
@@ -21,7 +23,7 @@ export function readExpandedPaths(projectId: string): Set<string> {
   try {
     const raw = sessionStorage.getItem(storageKey(projectId));
     if (!raw) return new Set();
-    const parsed: unknown = JSON.parse(raw);
+    const parsed = parseJsonSafe<unknown>(raw, null);
     if (!Array.isArray(parsed)) return new Set();
     return new Set(parsed.filter((item): item is string => typeof item === "string"));
   } catch {

@@ -11,7 +11,7 @@
 
 import type { UsageBucket } from "@shared/usage";
 
-export interface UsageWorkbookMeta {
+interface UsageWorkbookMeta {
   /** 例如「近 30 天」 */
   rangeLabel: string;
   /** 当前筛选，例如「对话 · 张三 · Claude」；空串表示全部 */
@@ -19,7 +19,7 @@ export interface UsageWorkbookMeta {
   generatedAt: number;
 }
 
-export interface UsageWorkbookInput {
+interface UsageWorkbookInput {
   buckets: readonly UsageBucket[];
   meta: UsageWorkbookMeta;
 }

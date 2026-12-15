@@ -22,6 +22,8 @@ import {
   upsertKnowledgeDocument,
 } from "../db/sqlite";
 import { DATA_DIR, isInside, isInsideReal } from "../utils/paths";
+import { createCachedList } from "../utils/cached-list";
+import { walkDirectory } from "../utils/walk";
 import {
   readTextFileLimited,
   writeFileAtomic,
@@ -136,33 +138,22 @@ async function scanDocuments(root: string): Promise<ScanResult> {
   let totalBytes = 0;
   let latestUpdatedAt = 0;
 
-  const walk = async (dir: string, depth: number): Promise<void> => {
-    if (depth > MAX_SCAN_DEPTH || documents.length >= MAX_SCAN_FILES) return;
-
-    let entries;
-    try {
-      entries = await readdir(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-
-    for (const entry of entries) {
-      if (documents.length >= MAX_SCAN_FILES) return;
-      if (entry.name.startsWith(".")) continue;
-      if (entry.isSymbolicLink()) continue;
-
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) {
-        await walk(full, depth + 1);
-        continue;
-      }
-      if (!entry.isFile()) continue;
-
+  await walkDirectory(
+    root,
+    {
+      maxDepth: MAX_SCAN_DEPTH,
+      maxFiles: MAX_SCAN_FILES,
+      filter: (name) => !name.startsWith("."),
+      // 知识库不跟随符号链接：链接可能指向知识库之外，破坏目录边界
+      followSymlinks: false,
+    },
+    async (entry) => {
+      if (entry.isDirectory) return;
       try {
-        const info = await stat(full);
+        const info = await stat(entry.fullPath);
         documents.push({
           name: entry.name,
-          relativePath: toPosix(relative(root, full)),
+          relativePath: entry.relativePath,
           isDirectory: false,
           size: info.size,
           updatedAt: info.mtimeMs,
@@ -174,10 +165,9 @@ async function scanDocuments(root: string): Promise<ScanResult> {
       } catch {
         // 无权限 / 文件被占用：跳过，不影响其它文档
       }
-    }
-  };
+    },
+  );
 
-  await walk(root, 0);
   return {
     documents,
     documentCount: documents.length,
@@ -213,13 +203,10 @@ function toAsset(
  * 又不会让外部新增的文件长时间不可见。
  */
 const LIST_CACHE_MS = 1000;
-let listCache: {
-  at: number;
-  promise: Promise<KnowledgeBaseAsset[]>;
-} | null = null;
+const listCache = createCachedList(LIST_CACHE_MS, scanKnowledgeBases);
 
 function invalidateKnowledgeBaseCache(): void {
-  listCache = null;
+  listCache.invalidate();
 }
 
 async function scanKnowledgeBases(): Promise<KnowledgeBaseAsset[]> {
@@ -250,17 +237,7 @@ async function scanKnowledgeBases(): Promise<KnowledgeBaseAsset[]> {
 }
 
 export function listKnowledgeBases(): Promise<KnowledgeBaseAsset[]> {
-  const now = Date.now();
-  if (listCache && now - listCache.at < LIST_CACHE_MS) {
-    return listCache.promise;
-  }
-  const promise = scanKnowledgeBases();
-  listCache = { at: now, promise };
-  void promise.catch(() => {
-    // 失败结果不进缓存，避免短时间内的重试继续拿到旧错误
-    if (listCache?.promise === promise) listCache = null;
-  });
-  return promise;
+  return listCache.get();
 }
 
 export async function getKnowledgeBase(

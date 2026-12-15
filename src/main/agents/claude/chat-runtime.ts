@@ -24,12 +24,14 @@
  */
 
 import { existsSync } from "fs";
-import { cp, mkdir, writeFile } from "fs/promises";
+import { cp, mkdir } from "fs/promises";
 import { join } from "path";
 import type { DigitalEmployee, Session } from "../../../shared/types";
 import { BASE_CHAT_NAME } from "../chat-identity";
 import type { ChatRuntimeInput, ChatRuntimePaths, PreparedChatRun } from "../types";
 import { claudeConfigDir, readClaudeMcpServers } from "./config";
+import { writeJsonFile } from "../../utils/fs";
+import { assertId } from "../../utils/ids";
 import { copySessionFileToProjects } from "./sessions";
 import { resolveEmployeeKnowledge } from "../../knowledge/runtime";
 import {
@@ -51,12 +53,6 @@ const GLOBAL_DIRS = [
   "output-styles",
 ] as const;
 
-function assertEmployeeId(employeeId: string): void {
-  if (!/^[A-Za-z0-9_-]+$/.test(employeeId)) {
-    throw new Error(`非法员工 id: ${employeeId}`);
-  }
-}
-
 /** 无员工时使用的 base home */
 function sessionBaseHome(paths: ChatRuntimePaths): string {
   return join(paths.root, "claude-home");
@@ -67,7 +63,7 @@ function sessionEmployeeHome(
   paths: ChatRuntimePaths,
   employeeId: string,
 ): string {
-  assertEmployeeId(employeeId);
+  assertId(employeeId, "员工");
   return join(paths.root, "employees", employeeId, "claude-home");
 }
 
@@ -148,11 +144,9 @@ async function ensureBaseHome(
 
   // 全局 MCP 写入 base home；base 轮次不传 --strict-mcp-config，
   // 项目级 .mcp.json 仍然会正常加载
-  await writeFile(
-    join(home, "mcp.json"),
-    `${JSON.stringify({ mcpServers: readClaudeMcpServers() }, null, 2)}\n`,
-    "utf8",
-  );
+  await writeJsonFile(join(home, "mcp.json"), {
+    mcpServers: readClaudeMcpServers(),
+  });
 
   return { home, warnings };
 }

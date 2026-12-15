@@ -18,6 +18,7 @@ import {
 import "@xterm/xterm/css/xterm.css";
 import { useTerminalStore, type TerminalSession } from "../../stores/terminal";
 import { ipc } from "../../lib/ipc";
+import { copyText, readText } from "../../lib/clipboard";
 import { newId } from "../../lib/utils";
 import { useSkin } from "../../hooks/useTheme";
 import { Button } from "../ui/Button";
@@ -120,15 +121,12 @@ export function TerminalView({
      * 原样把 0x16 转发给终端程序，保留它的图片粘贴能力。
      */
     const pasteFromClipboard = async () => {
-      try {
-        const text = await navigator.clipboard.readText();
-        if (text) {
-          term.paste(text);
-          return;
-        }
-      } catch {
-        // 读不到剪贴板时退回到「把按键交给终端程序」
+      const text = await readText();
+      if (text) {
+        term.paste(text);
+        return;
       }
+      // 读不到剪贴板时退回到「把按键交给终端程序」，保留它的图片粘贴能力
       void ipc.writeTerminal(processId, "\x16");
     };
 
@@ -154,7 +152,7 @@ export function TerminalView({
         const selection = term.getSelection();
         if (selection) {
           event.preventDefault();
-          void navigator.clipboard.writeText(selection);
+          void copyText(selection);
           return false;
         }
       }

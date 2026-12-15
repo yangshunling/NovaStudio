@@ -14,7 +14,9 @@
 import { rm, rmdir } from "fs/promises";
 import { join } from "path";
 import type { DigitalEmployee, Session } from "../../shared/types";
-import { DATA_DIR } from "../utils/paths";
+import { assertId } from "../utils/ids";
+import { createSerialQueue } from "../utils/serial-queue";
+import { RUNTIME_ROOT } from "../utils/runtime-paths";
 import { getProvider } from "../agents/registry";
 import type { AgentProvider, ChatRuntimePaths } from "../agents/types";
 
@@ -24,17 +26,9 @@ import type { AgentProvider, ChatRuntimePaths } from "../agents/types";
  * 员工的工作流运行时也在同一根目录下（<employeeId>）。
  * 两者 id 都是 UUID，不会冲突。
  */
-const RUNTIME_ROOT = join(DATA_DIR, "runtime");
-
-function assertSessionId(sessionId: string): void {
-  if (!/^[A-Za-z0-9_-]+$/.test(sessionId)) {
-    throw new Error("非法会话 id");
-  }
-}
-
 /** 会话运行时根目录 */
 export function sessionRuntimeDir(sessionId: string): string {
-  assertSessionId(sessionId);
+  assertId(sessionId, "会话");
   return join(RUNTIME_ROOT, sessionId);
 }
 
@@ -79,26 +73,7 @@ interface SessionChatPreparation {
  * 用户可能在 @ 员工后立刻发送：session:setEmployee 的提前物化与
  * agent:send 的发送前物化会并发进入。排队可以避免两边同时删/建链接。
  */
-const sessionQueues = new Map<string, Promise<unknown>>();
-
-function enqueueSession<T>(
-  sessionId: string,
-  task: () => Promise<T>,
-): Promise<T> {
-  const previous = sessionQueues.get(sessionId);
-  const run = (previous ?? Promise.resolve()).catch(() => undefined).then(task);
-  sessionQueues.set(sessionId, run);
-  void run
-    .finally(() => {
-      if (sessionQueues.get(sessionId) === run) {
-        sessionQueues.delete(sessionId);
-      }
-    })
-    .catch(() => {
-      // 队列清理不参与错误传播
-    });
-  return run;
-}
+const enqueueSession = createSerialQueue<string>();
 
 /**
  * 为一轮聊天准备运行时。

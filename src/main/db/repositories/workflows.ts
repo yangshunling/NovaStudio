@@ -8,6 +8,7 @@ import { randomUUID } from "crypto";
 import { getDb, prepare } from "../connection";
 import type { Workflow, WorkflowDraft, WorkflowGraph, WorkflowNode } from "../../../shared/types";
 import { clamp } from "../../../shared/math";
+import { parseJsonSafe } from "../../../shared/json";
 
 // ============================================================================
 // 工作流操作
@@ -61,28 +62,24 @@ function normalizeWorkflowNode(raw: any, index: number): WorkflowNode {
 
 /** graph_json 的安全解析：结构损坏时退回空画布，不阻断列表加载 */
 export function parseWorkflowGraph(raw: string): WorkflowGraph {
-  try {
-    const value = JSON.parse(raw);
-    const rawNodes = Array.isArray(value?.nodes) ? value.nodes : [];
-    const rawEdges = Array.isArray(value?.edges) ? value.edges : [];
+  const value = parseJsonSafe<any>(raw, null);
+  const rawNodes = Array.isArray(value?.nodes) ? value.nodes : [];
+  const rawEdges = Array.isArray(value?.edges) ? value.edges : [];
 
-    return {
-      nodes: rawNodes.map(normalizeWorkflowNode),
-      edges: rawEdges
-        .filter(
-          (edge: any) =>
-            typeof edge?.source === "string" &&
-            typeof edge?.target === "string",
-        )
-        .map((edge: any, index: number) => ({
-          id: typeof edge.id === "string" ? edge.id : `e_${index}`,
-          source: edge.source,
-          target: edge.target,
-        })),
-    };
-  } catch {
-    return { nodes: [], edges: [] };
-  }
+  return {
+    nodes: rawNodes.map(normalizeWorkflowNode),
+    edges: rawEdges
+      .filter(
+        (edge: any) =>
+          typeof edge?.source === "string" &&
+          typeof edge?.target === "string",
+      )
+      .map((edge: any, index: number) => ({
+        id: typeof edge.id === "string" ? edge.id : `e_${index}`,
+        source: edge.source,
+        target: edge.target,
+      })),
+  };
 }
 
 function rowToWorkflow(row: any): Workflow {

@@ -6,6 +6,7 @@
 
 import { randomUUID } from "crypto";
 import { getDb, prepare } from "../connection";
+import { parseJsonSafe } from "../../../shared/json";
 import type { Message, Session, SessionSource } from "../../../shared/types";
 
 // ============================================================================
@@ -257,22 +258,25 @@ export function saveSessionMessage(sessionId: string, msg: Message): void {
 function parseMessageRows(rows: any[]): Message[] {
   const messages: Message[] = [];
   for (const row of rows) {
-    try {
-      messages.push({
-        id: row.id,
-        role: row.role,
-        content: JSON.parse(row.content_json),
-        timestamp: row.timestamp,
-        /*
-         * NULL 视为「没有记录」而不是「当时就没用员工」：
-         * 补列前的历史消息都是 NULL，交给渲染层回退到会话当前绑定，
-         * 否则升级后老会话的回复会全部退回 Claude 头像。
-         */
-        employeeId: row.employee_id ?? undefined,
-      });
-    } catch {
-      // 单条消息损坏不应让整个会话打不开：跳过它，其余历史照常回放
-    }
+    // 单条消息损坏不应让整个会话打不开：跳过它，其余历史照常回放
+    const content = parseJsonSafe<Message["content"] | null>(
+      row.content_json,
+      null,
+    );
+    if (!Array.isArray(content)) continue;
+
+    messages.push({
+      id: row.id,
+      role: row.role,
+      content,
+      timestamp: row.timestamp,
+      /*
+       * NULL 视为「没有记录」而不是「当时就没用员工」：
+       * 补列前的历史消息都是 NULL，交给渲染层回退到会话当前绑定，
+       * 否则升级后老会话的回复会全部退回 Claude 头像。
+       */
+      employeeId: row.employee_id ?? undefined,
+    });
   }
   return messages;
 }

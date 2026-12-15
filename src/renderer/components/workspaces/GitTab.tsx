@@ -25,7 +25,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import {
-  AlertTriangle, ArrowDown, ArrowUp, Check, CheckCircle2, ChevronDown, ChevronRight, CircleDot, Cloud, GitBranch, GitBranchPlus, Minus, Plus, RefreshCw, Sparkles, Tag, Undo2, type LucideIcon } from "lucide-react";
+  AlertTriangle, ArrowDown, ArrowUp, Check, CheckCircle2, ChevronDown, ChevronRight, CircleDot, Cloud, GitBranch, GitBranchPlus, Minus, Plus, Sparkles, Tag, Undo2, type LucideIcon } from "lucide-react";
 import type { Project } from "@shared/types";
 import type {
   GitBranchInfo,
@@ -41,7 +41,7 @@ import { timeAgo, toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
 import { Button } from "../ui/Button";
-import { IconButton } from "../ui/IconButton";
+import { RefreshButton } from "../ui/RefreshButton";
 import { Select } from "../ui/Select";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Field, TextInput } from "../ui/Field";
@@ -1064,15 +1064,12 @@ export function GitTab({
           </button>
         </div>
         <div className="ws-toolbar-divider" />
-        <IconButton
-          icon={
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
-            />
-          }
+        <RefreshButton
+          loading={loading}
           label="刷新 Git 状态"
           size="xs"
           tone="muted"
+          iconClassName="h-3.5 w-3.5"
           disabled={loading}
           onClick={onRefresh}
         />

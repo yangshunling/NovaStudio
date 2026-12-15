@@ -9,7 +9,7 @@
  * - 中键：直接关闭当前标签
  */
 
-import { useRef, type MouseEvent as ReactMouseEvent } from "react";
+import type { MouseEvent as ReactMouseEvent } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -24,9 +24,7 @@ import { useTerminalStore } from "../../stores/terminal";
 import { FileTypeIcon } from "../ui/FileTypeIcon";
 import { Tooltip } from "../ui/Tooltip";
 import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
-import { useDismissableLayer } from "../../hooks/useDismissableLayer";
-import { useMenuState } from "../../hooks/useMenuState";
-import { clampMenuPosition } from "../../lib/popup";
+import { useContextMenu } from "../../hooks/useContextMenu";
 import { confirmDialog } from "../../stores/confirm";
 import { confirmDiscardFileChanges } from "../../lib/file-dirty";
 
@@ -44,11 +42,10 @@ export function CenterTabs() {
   const {
     menu,
     closing: menuClosing,
-    openMenu: showMenu,
-    closeMenu,
-  } = useMenuState<{ id: string; x: number; y: number }>();
-  const menuRef = useRef<HTMLDivElement>(null);
-  useDismissableLayer(Boolean(menu), closeMenu, [menuRef]);
+    openAt: showMenu,
+    close: closeMenu,
+    ref: menuRef,
+  } = useContextMenu<string>(MENU_WIDTH, TAB_MENU_HEIGHT);
 
   if (tabs.length === 0 && terminals.length === 0) return null;
 
@@ -123,14 +120,7 @@ export function CenterTabs() {
   const closeOne = (id: string) => void closeIds(new Set([id]));
 
   const openMenu = (event: ReactMouseEvent, id: string) => {
-    event.preventDefault();
-    showMenu({
-      id,
-      ...clampMenuPosition(event.clientX, event.clientY, {
-        width: MENU_WIDTH,
-        height: TAB_MENU_HEIGHT,
-      }),
-    });
+    showMenu(id, event);
   };
 
   const tabHandlers = (id: string) => ({
@@ -165,7 +155,7 @@ export function CenterTabs() {
     "mr-1 rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-surface-hover hover:text-text group-hover:opacity-100 group-focus-within:opacity-100";
 
   const menuIndex = menu
-    ? allTabs.findIndex((tab) => tab.id === menu.id)
+    ? allTabs.findIndex((tab) => tab.id === menu.value)
     : -1;
 
   return (
@@ -258,7 +248,7 @@ export function CenterTabs() {
             icon={X}
             label="关闭"
             onClick={() => {
-              closeOne(menu.id);
+              closeOne(menu.value);
               closeMenu();
             }}
           />
@@ -268,9 +258,9 @@ export function CenterTabs() {
             disabled={allTabs.length <= 1}
             onClick={() => {
               const others = allTabs
-                .filter((tab) => tab.id !== menu.id)
+                .filter((tab) => tab.id !== menu.value)
                 .map((tab) => tab.id);
-              void closeIds(new Set(others), menu.id);
+              void closeIds(new Set(others), menu.value);
               closeMenu();
             }}
           />

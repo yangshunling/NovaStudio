@@ -17,9 +17,7 @@ import { ipc } from "../../lib/ipc";
 import { newId, timeAgo, toMessage } from "../../lib/utils";
 import { useLoad } from "../../hooks/useLoad";
 import { useFilteredList } from "../../hooks/useFilteredList";
-import { clampMenuPosition } from "../../lib/popup";
-import { useDismissableLayer } from "../../hooks/useDismissableLayer";
-import { useMenuState } from "../../hooks/useMenuState";
+import { useContextMenu } from "../../hooks/useContextMenu";
 import { useChatStore } from "../../stores/chat";
 import { useEmployeesStore } from "../../stores/employees";
 import { toast } from "../../stores/toast";
@@ -197,31 +195,13 @@ export function WorkflowsView() {
   const {
     menu: contextMenu,
     closing: contextMenuClosing,
-    openMenu: openContextMenu,
-    closeMenu: closeContextMenu,
-  } = useMenuState<{ workflow: Workflow; x: number; y: number }>();
-  const contextMenuRef = useRef<HTMLDivElement>(null);
-
-  // 右键菜单：外部点击 / Esc / 滚动 / 窗口缩放时关闭
-  useDismissableLayer(
-    Boolean(contextMenu),
-    closeContextMenu,
-    [contextMenuRef],
-  );
-
-  /** 把菜单坐标收拢在视口内 */
-  const menuPosition = (event: React.MouseEvent, height: number) =>
-    clampMenuPosition(event.clientX, event.clientY, {
-      width: MENU_WIDTH,
-      height,
-    });
+    openAt: openContextMenu,
+    close: closeContextMenu,
+    ref: contextMenuRef,
+  } = useContextMenu<Workflow>(MENU_WIDTH, WORKFLOW_MENU_HEIGHT);
 
   const openWorkflowMenu = (workflow: Workflow, event: React.MouseEvent) => {
-    event.preventDefault();
-    openContextMenu({
-      workflow,
-      ...menuPosition(event, WORKFLOW_MENU_HEIGHT),
-    });
+    openContextMenu(workflow, event);
   };
 
   /** 首次骨架：等工作区 / 员工也加载完再展示，避免列表先空后跳 */
@@ -1088,7 +1068,7 @@ export function WorkflowsView() {
             icon={SquarePen}
             label="编辑"
             onClick={() => {
-              const workflow = contextMenu.workflow;
+              const workflow = contextMenu.value;
               closeContextMenu();
               openEditor(workflow);
             }}
@@ -1097,7 +1077,7 @@ export function WorkflowsView() {
             icon={Play}
             label="运行"
             onClick={() => {
-              const workflow = contextMenu.workflow;
+              const workflow = contextMenu.value;
               closeContextMenu();
               openRunDialog(workflow);
             }}
@@ -1106,7 +1086,7 @@ export function WorkflowsView() {
             icon={Zap}
             label="触发器"
             onClick={() => {
-              const workflow = contextMenu.workflow;
+              const workflow = contextMenu.value;
               closeContextMenu();
               void openTriggerDialog(workflow);
             }}
@@ -1115,7 +1095,7 @@ export function WorkflowsView() {
             icon={History}
             label="运行记录"
             onClick={() => {
-              const workflow = contextMenu.workflow;
+              const workflow = contextMenu.value;
               closeContextMenu();
               setHistoryScope({ workflowId: workflow.id });
             }}
@@ -1124,7 +1104,7 @@ export function WorkflowsView() {
             icon={PenLine}
             label="重命名 / 说明"
             onClick={() => {
-              const workflow = contextMenu.workflow;
+              const workflow = contextMenu.value;
               closeContextMenu();
               openRename(workflow);
             }}
@@ -1133,7 +1113,7 @@ export function WorkflowsView() {
             icon={Copy}
             label="复制工作流"
             onClick={() => {
-              const workflow = contextMenu.workflow;
+              const workflow = contextMenu.value;
               closeContextMenu();
               void duplicateWorkflow(workflow);
             }}
@@ -1144,7 +1124,7 @@ export function WorkflowsView() {
             label="删除工作流"
             danger
             onClick={() => {
-              const workflow = contextMenu.workflow;
+              const workflow = contextMenu.value;
               closeContextMenu();
               void deleteWorkflow(workflow);
             }}

@@ -8,12 +8,17 @@
  * 显式放弃修改或关闭标签时由调用方清除，防止旧草稿在下次打开时复活。
  */
 
-export interface FileDraftCache {
+interface FileDraftCache {
   /** 当前编辑内容（LF 行尾） */
   draft: string;
   /** 最近一次读取 / 保存的内容，用于判断草稿是否仍基于同一版本 */
   savedContent: string;
   editing: boolean;
+  /** 草稿所属文件；组件卸载后关窗确认仍能直接写回磁盘 */
+  projectId?: string;
+  relativePath?: string;
+  /** 展示用文件名（关窗确认框里的「文件「xxx」」） */
+  name?: string;
 }
 
 const drafts = new Map<string, FileDraftCache>();

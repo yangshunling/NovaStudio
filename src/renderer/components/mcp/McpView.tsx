@@ -19,7 +19,6 @@ import {
   FolderOpen,
   KeyRound,
   Plus,
-  RefreshCw,
   Server,
   Trash2,
   Upload,
@@ -31,13 +30,14 @@ import { useAssetCatalog, useMcpServersStore } from "../../stores/assets";
 import { useFilteredList } from "../../hooks/useFilteredList";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
-import { countUsage, useEmployeesStore } from "../../stores/employees";
+import { countUsage } from "../../stores/employees";
+import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { formatAssetTime, Meta, Tag } from "../asset/AssetUi";
 import { CodeTextarea, EditorBar } from "../asset/EditorUi";
 import { Field, TextArea, FORM_INPUT_CLASS as INPUT_CLASS } from "../ui/Field";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Button } from "../ui/Button";
-import { IconButton } from "../ui/IconButton";
+import { RefreshButton } from "../ui/RefreshButton";
 import { EmptyState, ErrorState, FilterEmpty } from "../ui/EmptyState";
 import { SkeletonCardGrid } from "../ui/Skeleton";
 import { Page, PageBody, PageHeader } from "../ui/Page";
@@ -82,8 +82,7 @@ const DEFAULT_DEFINITION = JSON.stringify(
 // ============================================================================
 
 export function McpView() {
-  const employees = useEmployeesStore((s) => s.employees);
-  const loadEmployees = useEmployeesStore((s) => s.load);
+  const { employees } = useEmployeesCatalog();
   // MCP 配置在启动时已读取过一次，切换页面直接读缓存
   const { items: servers, loading, error, reload } =
     useAssetCatalog(useMcpServersStore);
@@ -109,10 +108,6 @@ export function McpView() {
     }
     setDrawer(next);
   };
-
-  useEffect(() => {
-    void loadEmployees();
-  }, [loadEmployees]);
 
   const usageCount = useMemo(
     () => countUsage(employees, (employee) => employee.mcpServers),
@@ -147,8 +142,8 @@ export function McpView() {
               placeholder="搜索名称 / 描述"
             />
 
-            <IconButton
-              icon={<RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />}
+            <RefreshButton
+              loading={loading}
               label="重新扫描 MCP 配置"
               onClick={reload}
             />

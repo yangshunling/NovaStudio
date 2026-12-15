@@ -11,7 +11,7 @@
 import { existsSync, readFileSync } from "fs";
 import { homedir } from "os";
 import { join } from "path";
-import { writeFileAtomicSync } from "../../utils/fs";
+import { writeJsonFileAtomicSync } from "../../utils/fs";
 import { parseJsonSafe } from "../../../shared/json";
 
 /**
@@ -127,6 +127,6 @@ export function writeClaudeMcpServers(
   const config = current ?? {};
   config.mcpServers = next;
 
-  writeFileAtomicSync(path, `${JSON.stringify(config, null, 2)}\n`);
+  writeJsonFileAtomicSync(path, config);
 }
 

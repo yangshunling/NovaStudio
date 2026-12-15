@@ -47,9 +47,8 @@ import { toast } from "../../stores/toast";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { requestComposerFocus } from "../../lib/chat-events";
-import { clampMenuPosition } from "../../lib/popup";
-import { useDismissableLayer } from "../../hooks/useDismissableLayer";
-import { useMenuState } from "../../hooks/useMenuState";
+import { useContextMenu } from "../../hooks/useContextMenu";
+import { usePersistentState } from "../../hooks/usePersistentState";
 import { EmptyState } from "../ui/EmptyState";
 import { IconButton } from "../ui/IconButton";
 import { Collapsible } from "../ui/Collapsible";
@@ -69,20 +68,6 @@ const MENU_HEIGHT = 232;
 
 /** 分组折叠状态：纯界面偏好，存 localStorage；不可用时退化为内存态 */
 const COLLAPSED_KEY = "nova-session-groups-collapsed";
-
-function readCollapsedGroups(): Set<string> {
-  try {
-    const raw = localStorage.getItem(COLLAPSED_KEY);
-    if (!raw) return new Set();
-    const parsed = parseJsonSafe<unknown>(raw, []);
-    if (!Array.isArray(parsed)) return new Set();
-    return new Set(
-      parsed.filter((item): item is string => typeof item === "string"),
-    );
-  } catch {
-    return new Set();
-  }
-}
 
 /**
  * 行内时间。
@@ -197,15 +182,20 @@ export function SessionListPanel() {
 
   const groups = useMemo(() => groupSessions(sessions), [sessions]);
 
-  const [collapsedGroups, setCollapsedGroups] =
-    useState<Set<string>>(readCollapsedGroups);
-  useEffect(() => {
-    try {
-      localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...collapsedGroups]));
-    } catch {
-      // localStorage 不可用时只保留内存态
-    }
-  }, [collapsedGroups]);
+  const [collapsedGroups, setCollapsedGroups] = usePersistentState<Set<string>>(
+    COLLAPSED_KEY,
+    () => new Set(),
+    {
+      parse: (raw) => {
+        const parsed = parseJsonSafe<unknown>(raw, []);
+        if (!Array.isArray(parsed)) return new Set();
+        return new Set(
+          parsed.filter((item): item is string => typeof item === "string"),
+        );
+      },
+      serialize: (value) => JSON.stringify([...value]),
+    },
+  );
 
   /**
    * 多选态：null 表示普通浏览；Set 为空也仍是多选态（用户可能刚取消全选）。
@@ -575,10 +565,10 @@ function SessionRow({
   const {
     menu,
     closing: menuClosing,
-    openMenu,
-    closeMenu,
-  } = useMenuState<{ x: number; y: number }>();
-  const menuRef = useRef<HTMLDivElement>(null);
+    open,
+    close: closeMenu,
+    ref: menuRef,
+  } = useContextMenu<null>(MENU_WIDTH, MENU_HEIGHT);
 
   const startEdit = () => {
     closeMenu();
@@ -588,9 +578,7 @@ function SessionRow({
 
   /** 在视口坐标处打开菜单；坐标会被收拢到窗口内 */
   const openMenuAt = (x: number, y: number) => {
-    openMenu(
-      clampMenuPosition(x, y, { width: MENU_WIDTH, height: MENU_HEIGHT }),
-    );
+    open(null, x, y);
   };
 
   const requestDelete = async () => {
@@ -604,8 +592,6 @@ function SessionRow({
     if (confirmed) onDelete();
   };
 
-  // 菜单：外部点击 / Esc / 滚动 / 窗口缩放时关闭
-  useDismissableLayer(Boolean(menu), closeMenu, [menuRef]);
   const submitEdit = () => {
     const t = editTitle.trim();
     if (t && t !== session.title) onRename(t);

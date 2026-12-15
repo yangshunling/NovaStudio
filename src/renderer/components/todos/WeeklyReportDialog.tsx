@@ -22,6 +22,8 @@ import {
   type WeeklyReportOptions,
 } from "@shared/report";
 import { ipc } from "../../lib/ipc";
+import { copyText } from "../../lib/clipboard";
+import { useIpcSubscription } from "../../hooks/useIpcSubscription";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
 import { Button } from "../ui/Button";
@@ -149,13 +151,10 @@ export function WeeklyReportDialog({
   );
 
   /* 流式片段：只接收本弹窗发起的那一次生成 */
-  useEffect(() => {
-    const off = ipc.on.reportChunk(({ requestId, chunk }) => {
-      if (requestId !== activeRequestRef.current) return;
-      setMarkdown((prev) => prev + chunk);
-    });
-    return off;
-  }, []);
+  useIpcSubscription("report:chunk", ({ requestId, chunk }) => {
+    if (requestId !== activeRequestRef.current) return;
+    setMarkdown((prev) => prev + chunk);
+  });
 
   /* 生成中的计时，给「还要等多久」一个可感知的参照 */
   useEffect(() => {
@@ -251,12 +250,9 @@ export function WeeklyReportDialog({
   };
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(markdown);
-      toast.success("周报已复制");
-    } catch (err) {
-      toast.error(toMessage(err));
-    }
+    const ok = await copyText(markdown);
+    if (ok) toast.success("周报已复制");
+    else toast.error("复制失败，请手动选择文本");
   };
 
   const exportMarkdown = async () => {

@@ -27,8 +27,6 @@ interface AgentSettingsState {
   ) => Promise<AgentSettingsView | null>;
   /** 配置页读取 / 保存后写回，驱动所有读者重渲染 */
   setView: (agentId: string, view: AgentSettingsView) => void;
-  /** 丢弃缓存，下次读取走主进程 */
-  invalidate: (agentId: string) => void;
 }
 
 /** 同一 Agent 的并发读取合并成一次请求 */
@@ -80,14 +78,6 @@ export const useAgentSettingsStore = create<AgentSettingsState>((set, get) => ({
       byAgent: { ...state.byAgent, [agentId]: view },
       error: { ...state.error, [agentId]: null },
     })),
-
-  invalidate: (agentId) =>
-    set((state) => {
-      if (!(agentId in state.byAgent)) return state;
-      const byAgent = { ...state.byAgent };
-      delete byAgent[agentId];
-      return { byAgent };
-    }),
 }));
 
 /**

@@ -23,6 +23,7 @@ import {
 } from "@shared/contracts/agent";
 import { PERMISSION_MODE_OPTIONS } from "@shared/permission";
 import { ipc } from "../../lib/ipc";
+import { copyText } from "../../lib/clipboard";
 import { useUnsavedGuard } from "../../lib/unsaved-guard";
 import { useAgentSettingsStore } from "../../stores/agentSettings";
 import { toMessage } from "../../lib/utils";
@@ -36,7 +37,7 @@ import { Combobox } from "../ui/Combobox";
 import { Field, FORM_INPUT_CLASS, inputClass } from "../ui/Field";
 import { Select } from "../ui/Select";
 import { Page, PageHeader } from "../ui/Page";
-import { EmptyState } from "../ui/EmptyState";
+import { EmptyState, ErrorState, LoadingState } from "../ui/EmptyState";
 import { ListItem, ListPane } from "../ui/ListPane";
 import { Spinner } from "../ui/Spinner";
 
@@ -376,12 +377,9 @@ export function AgentsView() {
 
   const handleCopyInstall = async () => {
     if (!selected?.installCommand) return;
-    try {
-      await navigator.clipboard.writeText(selected.installCommand);
-      toast.success("安装命令已复制");
-    } catch {
-      toast.error("复制失败，请手动选择命令");
-    }
+    const ok = await copyText(selected.installCommand);
+    if (ok) toast.success("安装命令已复制");
+    else toast.error("复制失败，请手动选择命令");
   };
 
   const handleOpenConfig = async () => {
@@ -680,21 +678,16 @@ export function AgentsView() {
                     onCopy={handleCopyInstall}
                   />
                 ) : loading ? (
-                  <div className="flex h-60 items-center justify-center gap-2 ui-type-body text-text-muted">
-                    <Spinner className="h-4 w-4" />
-                    正在读取 Claude 本机配置
-                  </div>
+                  <LoadingState text="正在读取 Claude 本机配置" className="h-60" />
                 ) : loadError ? (
-                  <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-20 text-center">
-                    <AlertCircle className="h-6 w-6 text-error" />
-                    <p className="ui-type-body text-error">{loadError}</p>
-                    <p className="ui-type-note text-text-muted">
-                      请先修复 ~/.claude/settings.json 后重试。
-                    </p>
-                    <Button variant="ghost" size="sm" onClick={handleReload}>
-                      重新读取
-                    </Button>
-                  </div>
+                  <ErrorState
+                    title="读取配置失败"
+                    message={loadError}
+                    description="请先修复 ~/.claude/settings.json 后重试。"
+                    retryLabel="重新读取"
+                    onRetry={handleReload}
+                    className="mx-auto max-w-md py-20"
+                  />
                 ) : form && settings ? (
                   <>
                     <AgentStatusCard

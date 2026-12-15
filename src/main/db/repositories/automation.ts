@@ -6,6 +6,7 @@
 
 import { randomUUID } from "crypto";
 import { prepare } from "../connection";
+import { buildUpdate } from "../build-update";
 import type { AutomationStatus, AutomationTask } from "../../../shared/types";
 
 // ============================================================================
@@ -46,18 +47,22 @@ export function createAutomationTask(
   return { id, prompt, projectId, agentId, employeeId, status: "pending", sessionId: null, createdAt: now, startedAt: null, completedAt: null, error: null };
 }
 
+/** 可更新字段 → 列名 */
+const AUTOMATION_TASK_COLUMNS: Record<string, string> = {
+  employeeId: "employee_id",
+  status: "status",
+  sessionId: "session_id",
+  startedAt: "started_at",
+  completedAt: "completed_at",
+  error: "error",
+};
+
 export function updateAutomationTask(id: string, fields: Partial<Omit<AutomationTask, "id" | "prompt" | "projectId" | "agentId" | "createdAt">>): void {
-  const sets: string[] = [];
-  const vals: unknown[] = [];
-  if (fields.employeeId !== undefined) { sets.push("employee_id = ?"); vals.push(fields.employeeId); }
-  if (fields.status !== undefined) { sets.push("status = ?"); vals.push(fields.status); }
-  if (fields.sessionId !== undefined) { sets.push("session_id = ?"); vals.push(fields.sessionId); }
-  if (fields.startedAt !== undefined) { sets.push("started_at = ?"); vals.push(fields.startedAt); }
-  if (fields.completedAt !== undefined) { sets.push("completed_at = ?"); vals.push(fields.completedAt); }
-  if (fields.error !== undefined) { sets.push("error = ?"); vals.push(fields.error); }
-  if (sets.length === 0) return;
-  vals.push(id);
-  prepare(`UPDATE automation_tasks SET ${sets.join(", ")} WHERE id = ?`).run(...vals);
+  const update = buildUpdate(fields, AUTOMATION_TASK_COLUMNS);
+  if (!update) return;
+  prepare(
+    `UPDATE automation_tasks SET ${update.set} WHERE id = ?`,
+  ).run(...update.values, id);
 }
 
 export function deleteAutomationTask(id: string): void {

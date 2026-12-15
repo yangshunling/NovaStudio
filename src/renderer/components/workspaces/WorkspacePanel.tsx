@@ -26,14 +26,12 @@ import {
 import { useChatStore } from "../../stores/chat";
 import { useFileViewerStore } from "../../stores/fileViewer";
 import { useElementVisible } from "../../hooks/useElementVisible";
-import { useDismissableLayer } from "../../hooks/useDismissableLayer";
-import { useMenuState } from "../../hooks/useMenuState";
+import { useContextMenu } from "../../hooks/useContextMenu";
 import { useGitStatusRefresh } from "../../hooks/useGitStatusRefresh";
 import {
   readExpandedPaths,
   writeExpandedPaths,
 } from "../../lib/tree-expansion";
-import { clampMenuPosition } from "../../lib/popup";
 import {
   requestComposerFocus,
   requestComposerReference,
@@ -962,20 +960,14 @@ function TreeNode({
   const {
     menu,
     closing: menuClosing,
-    openMenu,
-    closeMenu,
-  } = useMenuState<{ x: number; y: number }>();
-  const menuRef = useRef<HTMLDivElement>(null);
-  useDismissableLayer(Boolean(menu), closeMenu, [menuRef]);
+    open,
+    close: closeMenu,
+    ref: menuRef,
+  } = useContextMenu<null>(MENU_WIDTH, TREE_MENU_HEIGHT);
 
   const openMenuAt = (x: number, y: number) => {
-    openMenu(
-      clampMenuPosition(x, y, {
-        width: MENU_WIDTH,
-        // 没有「引用到输入框」时只剩一项，收拢高度避免菜单浮在半空
-        height: allowReference ? TREE_MENU_HEIGHT : 64,
-      }),
-    );
+    // 没有「引用到输入框」时只剩一项，收拢高度避免菜单浮在半空
+    open(null, x, y, allowReference ? TREE_MENU_HEIGHT : 64);
   };
 
   const handleContextMenu = (event: React.MouseEvent) => {

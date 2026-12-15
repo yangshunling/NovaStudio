@@ -14,27 +14,32 @@ import { useCallback, useEffect, useMemo, useRef, useState, } from "react";
 import {
   MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator, } from "../ui/Menu";
 import {
-  AlertTriangle, ChevronRight, ExternalLink, FileText, Folder, FolderOpen, FolderPlus, FolderUp, Library, Pencil, RefreshCw, Search, Trash2, Upload, Users } from "lucide-react";
+  ChevronRight, ExternalLink, FileText, Folder, FolderOpen, FolderPlus, FolderUp, Library, Pencil, Search, Trash2, Upload, Users } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { formatBytes, isSameText, normalizeNewlines, toMessage } from "../../lib/utils";
-import { clampMenuPosition } from "../../lib/popup";
-import { useDismissableLayer } from "../../hooks/useDismissableLayer";
-import { useMenuState } from "../../hooks/useMenuState";
+import { useContextMenu } from "../../hooks/useContextMenu";
 import {
   useAssetCatalog,
   useKnowledgeBasesStore,
 } from "../../stores/assets";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
-import { countUsage, useEmployeesStore } from "../../stores/employees";
+import { countUsage } from "../../stores/employees";
+import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { formatAssetTime } from "../asset/AssetUi";
 import { CodeTextarea, EditorBar } from "../asset/EditorUi";
 import { Field, TextArea, TextInput } from "../ui/Field";
 import { Page, PageBody, PageHeader, PageToolbar } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
+import { RefreshButton } from "../ui/RefreshButton";
 import { SearchInput } from "../ui/SearchInput";
 import { ListItem, ListPane } from "../ui/ListPane";
-import { EmptyBlock, EmptyState, ErrorState } from "../ui/EmptyState";
+import {
+  EmptyBlock,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from "../ui/EmptyState";
 import {
   Skeleton,
   SkeletonHeader,
@@ -73,8 +78,7 @@ type UploadKind = "files" | "folders";
 // ============================================================================
 
 export function KnowledgeView() {
-  const employees = useEmployeesStore((s) => s.employees);
-  const loadEmployees = useEmployeesStore((s) => s.load);
+  const { employees } = useEmployeesCatalog();
   // 知识库目录在启动时已扫描过一次，切换页面直接读缓存
   const { items: bases, loading, error, reload } =
     useAssetCatalog(useKnowledgeBasesStore);
@@ -130,18 +134,10 @@ export function KnowledgeView() {
   const {
     menu: contextMenu,
     closing: contextMenuClosing,
-    openMenu: openContextMenu,
-    closeMenu: closeContextMenu,
-  } = useMenuState<{
-    asset: KnowledgeBaseAsset;
-    x: number;
-    y: number;
-  }>();
-  const contextMenuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    void loadEmployees();
-  }, [loadEmployees]);
+    openAt: openContextMenu,
+    close: closeContextMenu,
+    ref: contextMenuRef,
+  } = useContextMenu<KnowledgeBaseAsset>(MENU_WIDTH, KB_MENU_HEIGHT);
 
   // 列表变化后校正选中项：被删则回退到第一个；新建后通过 setSelectedId 选中
   useEffect(() => {
@@ -219,13 +215,6 @@ export function KnowledgeView() {
     };
   }, [query, scopeAll, selectedId]);
 
-  // 右键菜单：外部点击 / Esc / 滚动 / 窗口缩放时关闭
-  useDismissableLayer(
-    Boolean(contextMenu),
-    closeContextMenu,
-    [contextMenuRef],
-  );
-
   const selected = bases.find((asset) => asset.id === selectedId) ?? null;
   const searchingNow = query.trim().length > 0;
 
@@ -251,20 +240,13 @@ export function KnowledgeView() {
     setSearchResult(null);
   };
 
-  /** 把菜单坐标收拢在视口内，并顺带选中被右键的知识库 */
+  /** 打开右键菜单，并顺带选中被右键的知识库 */
   const openBaseMenu = (
     asset: KnowledgeBaseAsset,
     event: React.MouseEvent,
   ) => {
-    event.preventDefault();
     selectBase(asset.id);
-    openContextMenu({
-      asset,
-      ...clampMenuPosition(event.clientX, event.clientY, {
-        width: MENU_WIDTH,
-        height: KB_MENU_HEIGHT,
-      }),
-    });
+    openContextMenu(asset, event);
   };
 
   /** 文件与文件夹上传共用：结果提示、刷新、loading 完全一致 */
@@ -542,12 +524,8 @@ export function KnowledgeView() {
                     }
                   />
 
-                  <IconButton
-                    icon={
-                      <RefreshCw
-                        className={`h-4 w-4 ${docsLoading ? "animate-spin" : ""}`}
-                      />
-                    }
+                  <RefreshButton
+                    loading={docsLoading}
                     label="刷新文档列表"
                     tone="muted"
                     onClick={() => void refresh()}
@@ -568,10 +546,7 @@ export function KnowledgeView() {
                     }
                   />
                 ) : docsLoading ? (
-                  <div className="flex h-60 items-center justify-center gap-2 ui-type-body text-text-muted">
-                    <Spinner className="h-4 w-4" />
-                    正在加载文档
-                  </div>
+                  <LoadingState text="正在加载文档" className="h-60" />
                 ) : docsError ? (
                   <ErrorState message={docsError} onRetry={refresh} />
                 ) : documents.length === 0 ? (
@@ -749,13 +724,13 @@ export function KnowledgeView() {
           <MenuItem
             icon={FolderOpen}
             label="打开知识库目录"
-            onClick={() => void openFolder(contextMenu.asset)}
+            onClick={() => void openFolder(contextMenu.value)}
           />
           <MenuItem
             icon={Pencil}
             label="重命名 / 编辑简介"
             onClick={() => {
-              const asset = contextMenu.asset;
+              const asset = contextMenu.value;
               closeContextMenu();
               selectBase(asset.id);
               setEditOpen(true);
@@ -767,7 +742,7 @@ export function KnowledgeView() {
             label="删除知识库"
             danger
             onClick={() => {
-              const asset = contextMenu.asset;
+              const asset = contextMenu.value;
               closeContextMenu();
               void handleDeleteBase(asset);
             }}
@@ -855,12 +830,7 @@ function SearchResults({
   onOpen: (kbId: string, relativePath: string) => void;
 }) {
   if (searching && !result) {
-    return (
-      <div className="flex h-60 items-center justify-center gap-2 ui-type-body text-text-muted">
-        <Spinner className="h-4 w-4" />
-        正在检索
-      </div>
-    );
+    return <LoadingState text="正在检索" className="h-60" />;
   }
 
   if (!result || result.hits.length === 0) {
@@ -1106,15 +1076,9 @@ function KnowledgePreview({
 
       <DrawerBody className="flex flex-col">
         {loading ? (
-          <div className="flex h-40 items-center justify-center gap-2 ui-type-body text-text-muted">
-            <Spinner className="h-4 w-4" />
-            正在读取文档
-          </div>
+          <LoadingState size="compact" text="正在读取文档" className="h-40" />
         ) : error ? (
-          <div className="flex items-start gap-2 rounded-lg border border-error/40 bg-error-bg p-3 ui-type-body text-error">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            {error}
-          </div>
+          <ErrorState size="compact" title="读取失败" message={error} />
         ) : !textual ? (
           <div className="flex items-start gap-2 rounded-lg border border-border bg-surface-2/40 p-3 ui-type-body text-text-secondary">
             <FileText className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />

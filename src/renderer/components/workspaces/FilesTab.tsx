@@ -32,6 +32,7 @@ import { FolderTypeIcon } from "../ui/FolderTypeIcon";
 import { FilePreview } from "../files/FilePreview";
 import { displayStatus, GIT_STATUS_META } from "./gitUi";
 import { Spinner } from "../ui/Spinner";
+import { LoadingState } from "../ui/EmptyState";
 
 export interface FilesRequest {
   nonce: number;
@@ -296,9 +297,7 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
                 </button>
               </div>
             ) : loadingPaths.has("") ? (
-              <div className="flex h-40 items-center justify-center text-text-muted">
-                <Spinner className="h-5 w-5" />
-              </div>
+              <LoadingState size="compact" text="正在读取目录" className="h-40" />
             ) : rootItems.length === 0 ? (
               <div className="px-3 py-8 text-center ui-type-note text-text-muted">
                 空目录

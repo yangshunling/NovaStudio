@@ -68,6 +68,19 @@ function on<C extends IpcPushChannel>(
   return bridge.subscribe(channel, callback as (payload: unknown) => void);
 }
 
+/**
+ * 按通道名订阅推送。
+ *
+ * `ipc.on.*` 是给具体业务用的语义化入口；通用封装（useIpcSubscription）
+ * 需要按通道变量订阅，走这里，类型仍由契约推导。
+ */
+export function subscribePush<C extends IpcPushChannel>(
+  channel: C,
+  callback: (payload: IpcPushMap[C]) => void,
+): () => void {
+  return on(channel, callback);
+}
+
 export const ipc = {
   // === Agent ===
   detectAgents: () => call("agent:detect"),
@@ -219,7 +232,6 @@ export const ipc = {
   exportSession: (id: string) => call("session:export", { id }),
   /** 取会话原始存储文件路径，供 `#` 引用交给 Agent 自己读取 */
   getSessionFilePath: (id: string) => call("session:filePath", { id }),
-  deleteSession: (id: string) => call("session:delete", { id }),
   /** 批量删除；返回实际删除与失败的会话 id，失败的保留在列表里 */
   deleteSessions: (ids: string[]) => call("session:deleteMany", { ids }),
   setSessionPinned: (id: string, pinned: boolean) =>
@@ -326,7 +338,6 @@ export const ipc = {
 
   // === 工作流 ===
   listWorkflows: () => call("workflows:list"),
-  getWorkflow: (id: string) => call("workflows:get", { id }),
   createWorkflow: (draft: WorkflowDraft) => call("workflows:create", { draft }),
   updateWorkflow: (id: string, draft: WorkflowDraft) =>
     call("workflows:update", { id, draft }),
@@ -360,8 +371,6 @@ export const ipc = {
     action: "approve" | "reject" | "revise",
     note?: string,
   ) => call("workflow:run:approve", { runId, nodeRunId, action, note }),
-  openWorkflowArtifacts: (runId: string) =>
-    call("workflow:run:openArtifacts", { runId }),
   getWorkflowNodeDetail: (runId: string, nodeRunId: string) =>
     call("workflow:run:nodeDetail", { runId, nodeRunId }),
   openWorkflowNodeArtifacts: (runId: string, nodeRunId: string) =>

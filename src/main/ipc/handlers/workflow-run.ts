@@ -118,12 +118,6 @@ export function registerWorkflowRunHandlers(
     runner.approve(runId, nodeRunId, action, note),
   );
 
-  handle("workflow:run:openArtifacts", async ({ runId }) => {
-    const run = db.getWorkflowRun(runId);
-    if (!run) return false;
-    return revealPath(run.artifactDir);
-  });
-
   handle("workflow:run:nodeDetail", async ({ runId, nodeRunId }) => {
     const nodeRun = db.getWorkflowNodeRun(nodeRunId);
     if (!nodeRun || nodeRun.runId !== runId) return null;

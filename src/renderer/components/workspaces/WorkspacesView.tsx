@@ -5,7 +5,7 @@
  * 不做内容统计概览：页面只回答「这个目录里有哪些文件」和「Git 现在什么状态」。
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Folder,
   FolderKanban,
@@ -17,9 +17,7 @@ import {
 import type { Project } from "@shared/types";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
-import { clampMenuPosition } from "../../lib/popup";
-import { useDismissableLayer } from "../../hooks/useDismissableLayer";
-import { useMenuState } from "../../hooks/useMenuState";
+import { useContextMenu } from "../../hooks/useContextMenu";
 import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import { useChatStore } from "../../stores/chat";
 import { useFileViewerStore } from "../../stores/fileViewer";
@@ -73,17 +71,10 @@ export function WorkspacesView() {
   const {
     menu: contextMenu,
     closing: contextMenuClosing,
-    openMenu: openContextMenu,
-    closeMenu: closeContextMenu,
-  } = useMenuState<{ project: Project; x: number; y: number }>();
-  const contextMenuRef = useRef<HTMLDivElement>(null);
-
-  // 右键菜单：外部点击 / Esc / 滚动 / 窗口缩放时关闭
-  useDismissableLayer(
-    Boolean(contextMenu),
-    closeContextMenu,
-    [contextMenuRef],
-  );
+    openAt: openContextMenu,
+    close: closeContextMenu,
+    ref: contextMenuRef,
+  } = useContextMenu<Project>(MENU_WIDTH, WORKSPACE_MENU_HEIGHT);
 
   useEffect(() => {
     if (projectsLoaded) return;
@@ -191,15 +182,8 @@ export function WorkspacesView() {
 
   /** 打开工作区右键菜单，并顺带选中被右键的工作区 */
   const openWorkspaceMenu = (project: Project, event: React.MouseEvent) => {
-    event.preventDefault();
     setSelectedId(project.id);
-    openContextMenu({
-      project,
-      ...clampMenuPosition(event.clientX, event.clientY, {
-        width: MENU_WIDTH,
-        height: WORKSPACE_MENU_HEIGHT,
-      }),
-    });
+    openContextMenu(project, event);
   };
 
   // ==========================================================================
@@ -317,7 +301,7 @@ export function WorkspacesView() {
             icon={SquareTerminal}
             label="打开终端"
             onClick={() => {
-              const project = contextMenu.project;
+              const project = contextMenu.value;
               closeContextMenu();
               openTerminal(project);
             }}
@@ -326,7 +310,7 @@ export function WorkspacesView() {
             icon={FolderOpen}
             label="打开工作区"
             onClick={() => {
-              const project = contextMenu.project;
+              const project = contextMenu.value;
               closeContextMenu();
               void openFolder(project);
             }}
@@ -338,7 +322,7 @@ export function WorkspacesView() {
             danger
             disabled={Boolean(deletingId)}
             onClick={() => {
-              const project = contextMenu.project;
+              const project = contextMenu.value;
               closeContextMenu();
               void removeWorkspace(project);
             }}

@@ -16,6 +16,7 @@ import {
   Save,
 } from "lucide-react";
 import { ipc } from "../../lib/ipc";
+import { copyText } from "../../lib/clipboard";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
 import { useChatStore } from "../../stores/chat";
@@ -248,12 +249,9 @@ export function PromptsView() {
 
   const copyContent = async () => {
     if (!form.content.trim()) return;
-    try {
-      await navigator.clipboard.writeText(form.content);
-      toast.success("已复制提示词正文");
-    } catch {
-      toast.error("复制失败，请手动选择文本");
-    }
+    const ok = await copyText(form.content);
+    if (ok) toast.success("已复制提示词正文");
+    else toast.error("复制失败，请手动选择文本");
   };
 
   return (

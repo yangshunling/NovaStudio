@@ -21,6 +21,8 @@ import { toast } from "../../stores/toast";
 import type { WorkflowRun } from "@shared/types";
 import { IconButton } from "../ui/IconButton";
 import { Tooltip } from "../ui/Tooltip";
+import { useIpcSubscription } from "../../hooks/useIpcSubscription";
+import { usePersistentState } from "../../hooks/usePersistentState";
 import {
   AlarmClock,
   Bot,
@@ -58,13 +60,6 @@ function collapseState(collapsed: boolean, expandedMax: string): string {
   return collapsed ? "max-w-0 opacity-0" : `${expandedMax} opacity-100`;
 }
 
-function readCollapsed(): boolean {
-  try {
-    return localStorage.getItem(COLLAPSED_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
 
 interface SidebarItemProps {
   icon: ReactNode;
@@ -203,17 +198,16 @@ export function Sidebar({
   const showSettings = useChatStore((s) => s.showSettings);
   const updateNotice = useUpdaterStore((s) => hasUpdateNotice(s.state));
 
-  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [collapsed, setCollapsed] = usePersistentState(
+    COLLAPSED_KEY,
+    false,
+    {
+      parse: (raw) => raw === "1",
+      serialize: (value) => (value ? "1" : "0"),
+    },
+  );
 
-  const toggleCollapsed = () => {
-    const next = !collapsed;
-    setCollapsed(next);
-    try {
-      localStorage.setItem(COLLAPSED_KEY, next ? "1" : "0");
-    } catch {
-      // localStorage 不可用时仅本次生效
-    }
-  };
+  const toggleCollapsed = () => setCollapsed((prev) => !prev);
 
   /*
    * 全局活跃运行提示。
@@ -300,12 +294,14 @@ export function Sidebar({
       .catch(() => {
         // 角标失败不影响导航
       });
-    const off = ipc.on.todosChanged(({ pending }) => setPendingTodos(pending));
     return () => {
       alive = false;
-      off();
     };
   }, []);
+
+  useIpcSubscription("todos:changed", ({ pending }) =>
+    setPendingTodos(pending),
+  );
 
   const awaitingCount = activeRuns.filter(
     (run) => run.status === "awaiting_approval",

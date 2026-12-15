@@ -8,18 +8,15 @@ import { randomUUID } from "crypto";
 import { getDb, prepare } from "../connection";
 import type { WorkflowTrigger, WorkflowTriggerBinding, WorkflowTriggerDraft } from "../../../shared/types";
 import { normalizeTriggerSchedule } from "../../../shared/trigger-schedule";
+import { parseJsonSafe } from "../../../shared/json";
 
 // ============================================================================
 // 工作流触发器
 // ============================================================================
 
 function rowToWorkflowTrigger(row: any): WorkflowTrigger {
-  let rawSchedule: unknown = null;
-  try {
-    rawSchedule = JSON.parse(row.schedule_json);
-  } catch {
-    // 损坏的规则回退到默认值（normalize 内部兜底）
-  }
+  // 损坏的规则回退到默认值（normalize 内部兜底）
+  const rawSchedule = parseJsonSafe<unknown>(row.schedule_json, null);
   return {
     id: row.id,
     title: row.title,

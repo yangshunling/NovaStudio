@@ -27,7 +27,6 @@ interface FileViewerState {
   closeTab: (id: string) => void;
   /** 批量关闭（关闭其他 / 左侧 / 右侧 / 全部）；活动标签由调用方重新指定 */
   closeTabs: (ids: string[]) => void;
-  closeAll: () => void;
 }
 
 function tabId(projectId: string, relativePath: string): string {
@@ -77,12 +76,5 @@ export const useFileViewerStore = create<FileViewerState>((set) => ({
     set((state) => ({
       tabs: state.tabs.filter((tab) => !closing.has(tab.id)),
     }));
-  },
-
-  closeAll: () => {
-    set((state) => {
-      for (const tab of state.tabs) forgetFileTab(tab.id);
-      return { tabs: [], activeTabId: null };
-    });
   },
 }));
