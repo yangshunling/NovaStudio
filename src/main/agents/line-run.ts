@@ -31,6 +31,8 @@ const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
 
 /** 中断后等待 exit 回调的兜底时长：部分平台上 kill 可能不触发 exit */
 const ABORT_FALLBACK_MS = 1500;
+/** 优雅中断宽限期：先让 CLI 停掉子代理并退出，超时才强杀进程树 */
+const ABORT_GRACE_MS = 1500;
 
 /**
  * 保留多少 stderr 尾部用于非零退出时的错误说明。
@@ -64,6 +66,12 @@ interface LineRunConfig {
   extractSessionId(line: string): string | null;
   /** 把一行输出解码为事件（可返回多个） */
   decode(line: string): AgentEvent | AgentEvent[] | null;
+  /**
+   * 中断前写入 stdin 的控制行（例如 CLI 的 stop_task / interrupt）。
+   * 返回空数组或未提供时直接强杀进程树。
+   * 参数是当前仍在运行的子代理任务 id。
+   */
+  abortControlLines?(taskIds: string[]): string[];
   /**
    * 一次解析同时给出会话 id 与事件（避免每行 JSON.parse 两次）。
    * provider 提供时优先走它，extractSessionId / decode 只作兜底。
@@ -111,8 +119,15 @@ export function startLineRun(
     resolveDone = resolve;
   });
 
+  /** 当前仍在运行的子代理任务 id（中断时用于逐个 stop_task） */
+  const activeSubagentTasks = new Set<string>();
+
   const emit = (event: AgentEvent): void => {
     if (event.type === "error") sawErrorEvent = true;
+    if (event.type === "subagent_status" && event.agentId) {
+      if (event.status === "running") activeSubagentTasks.add(event.agentId);
+      else activeSubagentTasks.delete(event.agentId);
+    }
     handlers.onEvent(event);
   };
 
@@ -242,9 +257,35 @@ export function startLineRun(
       if (settled) return;
       aborted = true;
       muted = true;
-      transport?.kill();
-      // 兜底：部分平台上 kill 后收不到 exit 回调，避免 done 永久挂起
-      setTimeout(() => finish(-1), ABORT_FALLBACK_MS);
+      /*
+       * 优雅中断：先经 stdin 控制通道停止后台子代理并中断当前回合，
+       * 给 CLI 一小段时间自行清理退出；超时再强杀整棵进程树。
+       * stdin 已关闭（非流式输入）时才直接退回强杀。
+       */
+      let sentControl = false;
+      if (!inputEnded && config.abortControlLines && transport) {
+        const lines = config.abortControlLines([...activeSubagentTasks]);
+        for (const line of lines) {
+          try {
+            transport.write(line.endsWith("\n") ? line : `${line}\n`);
+            sentControl = true;
+          } catch {
+            // 管道可能已关闭
+          }
+        }
+        if (sentControl) endInput();
+      }
+      if (sentControl) {
+        setTimeout(() => {
+          if (!settled) transport?.kill();
+        }, ABORT_GRACE_MS);
+        // 兜底：宽限期 + kill 后仍收不到 exit 时主动收尾，避免 done 永久挂起
+        setTimeout(() => finish(-1), ABORT_GRACE_MS + ABORT_FALLBACK_MS);
+      } else {
+        transport?.kill();
+        // 兜底：部分平台上 kill 后收不到 exit 回调，避免 done 永久挂起
+        setTimeout(() => finish(-1), ABORT_FALLBACK_MS);
+      }
     },
     /**
      * 向子进程 stdin 追加一行（例如 control_response）。

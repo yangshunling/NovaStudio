@@ -232,6 +232,61 @@ function lastAssistantText(content: AgentEvent[]): string {
   return "";
 }
 
+/**
+ * 运行异常收尾时，把仍处于 running 的子代理标记为 stopped。
+ *
+ * 正常收到 task_notification 的子代理会有终态；用户中断 / 超时 / 进程异常退出时
+ * CLI 可能来不及发通知，如果不补，历史里委派卡片会永远停在“进行中”。
+ */
+function markRunningSubagentsStopped(content: AgentEvent[]): AgentEvent[] {
+  const latestStatus = new Map<
+    string,
+    Extract<AgentEvent, { type: "subagent_status" }>
+  >();
+  const calls = new Map<string, boolean>();
+
+  for (const event of content) {
+    if (
+      event.type === "tool_call" &&
+      event.callId &&
+      (event.kind === "subagent" || /^(agent|task)$/i.test(event.name))
+    ) {
+      if (!calls.has(event.callId)) calls.set(event.callId, false);
+    } else if (
+      event.type === "tool_result" &&
+      event.callId &&
+      calls.has(event.callId)
+    ) {
+      calls.set(event.callId, true);
+    } else if (event.type === "subagent_status") {
+      const key =
+        event.callId ?? (event.agentId ? `agent:${event.agentId}` : undefined);
+      if (key) latestStatus.set(key, event);
+    }
+  }
+
+  const updates: AgentEvent[] = [];
+  const coveredCalls = new Set<string>();
+  for (const event of latestStatus.values()) {
+    if (event.callId) coveredCalls.add(event.callId);
+    if (event.status !== "running") continue;
+    updates.push({
+      type: "subagent_status",
+      ...(event.callId ? { callId: event.callId } : {}),
+      ...(event.agentId ? { agentId: event.agentId } : {}),
+      status: "stopped",
+      ...(event.subagentType ? { subagentType: event.subagentType } : {}),
+      ...(event.description ? { description: event.description } : {}),
+      ...(event.model ? { model: event.model } : {}),
+    });
+  }
+  for (const [callId, hasResult] of calls) {
+    if (coveredCalls.has(callId) || hasResult) continue;
+    updates.push({ type: "subagent_status", callId, status: "stopped" });
+  }
+  return updates;
+}
+
 /** 服务运行选项（IPC 层注入，便于脱离窗口测试） */
 interface AgentServiceOptions {
   /** 当前是否有可用的渲染窗口；没有则立即拒绝授权，避免无人应答 */
@@ -460,6 +515,85 @@ export function createAgentService(
       }
     }
     return messages;
+  }
+
+  /**
+   * 给本地已落库的旧消息补齐子代理委派元数据。
+   *
+   * 旧版本把 Agent 调用当成普通 tool_call + tool_result 落库，缺少
+   * subagent_status（模型、状态、结果摘要），详情也无法按 agentId 加载；
+   * 旧回放还可能把 <task-notification> 当成用户气泡。这里按 provider 回放
+   * 补齐状态块，并过滤掉通知气泡 —— 只补缺失，不覆盖已有状态。
+   */
+  async function backfillSubagents(session: Session, messages: Message[]): Promise<Message[]> {
+    const filtered = messages.filter((message) => {
+      if (message.role !== "user" || message.content.length !== 1) return true;
+      const event = message.content[0];
+      return !(
+        event.type === "text" &&
+        event.content.trim().startsWith("<task-notification>")
+      );
+    });
+
+    const isSubagentCall = (event: AgentEvent): boolean =>
+      event.type === "tool_call" &&
+      (event.kind === "subagent" || /^(agent|task)$/i.test(event.name));
+
+    const needsBackfill = filtered.some((message) =>
+      message.content.some((event) => {
+        if (!isSubagentCall(event) || event.type !== "tool_call" || !event.callId) {
+          return false;
+        }
+        return !message.content.some(
+          (item) =>
+            item.type === "subagent_status" && item.callId === event.callId,
+        );
+      }),
+    );
+    if (!needsBackfill) return filtered;
+
+    const replayed = await readHistoryCached(session);
+    if (replayed.length === 0) return filtered;
+
+    const statusByCall = new Map<string, AgentEvent[]>();
+    const callMeta = new Map<string, { target: string }>();
+    for (const message of replayed) {
+      for (const event of message.content) {
+        if (
+          event.type === "tool_call" &&
+          event.callId &&
+          (event.kind === "subagent" || /^(agent|task)$/i.test(event.name))
+        ) {
+          callMeta.set(event.callId, { target: event.target });
+        } else if (event.type === "subagent_status" && event.callId) {
+          const list = statusByCall.get(event.callId) ?? [];
+          list.push(event);
+          statusByCall.set(event.callId, list);
+        }
+      }
+    }
+    if (statusByCall.size === 0 && callMeta.size === 0) return filtered;
+
+    for (const message of filtered) {
+      for (const event of message.content) {
+        if (!isSubagentCall(event) || event.type !== "tool_call" || !event.callId) {
+          continue;
+        }
+        const meta = callMeta.get(event.callId);
+        if (meta) {
+          event.kind = "subagent";
+          if (!event.target && meta.target) event.target = meta.target;
+        }
+        const already = message.content.some(
+          (item) =>
+            item.type === "subagent_status" && item.callId === event.callId,
+        );
+        if (already) continue;
+        const statuses = statusByCall.get(event.callId);
+        if (statuses?.length) message.content.push(...statuses);
+      }
+    }
+    return filtered;
   }
 
   /** 释放单个会话的 CLI 侧数据；是否清理由 provider 的能力声明决定 */
@@ -843,6 +977,20 @@ export function createAgentService(
         runDurationMs = result.duration;
 
         /*
+         * 中断 / 超时 / 异常退出时 CLI 可能来不及发子代理结束通知；
+         * 这里统一把仍在 running 的子代理补成 stopped，界面与落库状态才对得上。
+         */
+        if (runSession.aborted || result.exitCode !== 0) {
+          for (const event of markRunningSubagentsStopped(assistantContent)) {
+            assistantContent = appendEvent(assistantContent, event);
+            if (session.source !== "workflow") {
+              emit("agent:event", { sessionId, event });
+            }
+            onEvent?.(event);
+          }
+        }
+
+        /*
          * 恢复失败自愈：--resume 指向的 CLI 会话已经不存在（文件被删、
          * cwd 变化、版本不兼容）。不能继续沿用旧引用，否则后续每次发送
          * 都会重复失败。清掉引用并告知用户，下一轮自动开启新上下文。
@@ -1120,7 +1268,8 @@ export function createAgentService(
       // 回退到 provider 从 CLI 侧回放（仅文本，不含工具调用细节）。
       const persisted = db.readSessionMessages(sessionId);
       if (persisted) {
-        return { ...session, messages: await backfillLineStarts(session, persisted) };
+        const withLines = await backfillLineStarts(session, persisted);
+        return { ...session, messages: await backfillSubagents(session, withLines) };
       }
       return { ...session, messages: await readHistoryCached(session) };
     },
@@ -1134,9 +1283,10 @@ export function createAgentService(
 
       const persisted = db.readSessionMessagesPage(sessionId, input);
       if (persisted) {
+        const withLines = await backfillLineStarts(session, persisted.messages);
         return {
           ...session,
-          messages: await backfillLineStarts(session, persisted.messages),
+          messages: await backfillSubagents(session, withLines),
           hasMoreMessages: persisted.hasMore,
         };
       }

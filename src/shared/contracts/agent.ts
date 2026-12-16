@@ -258,6 +258,8 @@ export interface AgentModelOption {
   id: string;
   /** 服务端返回的展示名；与 id 相同时可忽略 */
   displayName?: string;
+  /** 服务端模型列表报告的最大上下文窗口（tokens）；缺失或为 null 时省略 */
+  contextWindow?: number;
 }
 
 /**

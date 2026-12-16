@@ -37,7 +37,7 @@ function errorMessageOf(payload: unknown): string | null {
   return null;
 }
 
-function parseModels(payload: unknown): AgentModelOption[] {
+export function parseModels(payload: unknown): AgentModelOption[] {
   if (!payload || typeof payload !== "object") {
     throw new Error(t("agents.error.modelsInvalidFormat"));
   }
@@ -62,12 +62,29 @@ function parseModels(payload: unknown): AgentModelOption[] {
       item && typeof item === "object"
         ? (item as Record<string, unknown>).display_name
         : undefined;
+    /*
+     * 兼容 Anthropic 风格网关在模型条目里附带上下文窗口：
+     * `context_window: 196000` / `contextWindow`。部分模型为 null，
+     * 忽略非法值，避免把字符串 / 0 / 负数当成上限。
+     */
+    const rawWindow =
+      item && typeof item === "object"
+        ? ((item as Record<string, unknown>).context_window ??
+          (item as Record<string, unknown>).contextWindow)
+        : undefined;
+    const contextWindow =
+      typeof rawWindow === "number" &&
+      Number.isFinite(rawWindow) &&
+      rawWindow > 0
+        ? Math.round(rawWindow)
+        : undefined;
     seen.add(id);
     models.push({
       id,
       ...(typeof displayName === "string" && displayName.trim()
         ? { displayName: displayName.trim() }
         : {}),
+      ...(contextWindow ? { contextWindow } : {}),
     });
   }
   return models;

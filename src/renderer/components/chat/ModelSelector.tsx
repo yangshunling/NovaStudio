@@ -23,6 +23,8 @@ import {
 import { toast } from "../../stores/toast";
 import { errorMessage } from "@shared/error";
 import type { AgentModelOption } from "@shared/contracts/agent";
+import { modelWithConfiguredContext } from "@shared/model-context";
+import { useModelCatalogStore } from "../../stores/modelCatalog";
 import { useT } from "../../i18n";
 
 /** 设置里的模型条目 → CLI 认识的完整 ID */
@@ -69,6 +71,24 @@ export function ModelSelector() {
   const defaultLabel = useMemo(
     () => entryLabel(settings?.defaultModel ?? null),
     [settings],
+  );
+  /**
+   * Agent 配置里的模型条目（默认模型 + 别名）。
+   *
+   * `/v1/models` 只返回基础模型名；如果它与配置里的某个模型同名且配置了
+   * 上下文后缀（如 `[1M]`），选中列表项时应补齐后缀，让会话与「跟随默认」
+   * 使用同一条完整模型 ID，上下文窗口计算也保持一致。
+   */
+  const configuredEntries = useMemo(
+    () =>
+      settings
+        ? [settings.defaultModel, ...Object.values(settings.modelAliases)]
+        : [],
+    [settings],
+  );
+  const normalizeModel = useCallback(
+    (id: string) => modelWithConfiguredContext(id, configuredEntries),
+    [configuredEntries],
   );
 
   // 切换会话时收起面板，避免停留在上一个会话的选择态
@@ -127,6 +147,8 @@ export function ModelSelector() {
         });
         if (requestId !== requestRef.current) return;
         setModels(result.models);
+        // 记住服务端报告的上下文窗口，ContextGauge 选中该模型后即可使用
+        useModelCatalogStore.getState().remember(agentId, result.models);
         setNote(result.unsupported ?? null);
       } catch (err) {
         if (requestId !== requestRef.current) return;
@@ -156,9 +178,10 @@ export function ModelSelector() {
     setOpen(false);
     setCustomOpen(false);
     setCustomValue("");
-    if (next === value) return;
+    const normalized = next === null ? null : normalizeModel(next);
+    if (normalized === value) return;
     try {
-      await setModel(next);
+      await setModel(normalized);
     } catch (err) {
       toast.error(errorMessage(err));
     }
@@ -173,7 +196,7 @@ export function ModelSelector() {
         hint: defaultLabel,
       },
       ...models.map((item) => ({
-        id: item.id,
+        id: normalizeModel(item.id),
         label:
           item.displayName && item.displayName !== item.id
             ? `${item.displayName} (${item.id})`
@@ -181,7 +204,7 @@ export function ModelSelector() {
         hint: "",
       })),
     ],
-    [models, defaultLabel, t],
+    [models, defaultLabel, t, normalizeModel],
   );
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -200,9 +223,14 @@ export function ModelSelector() {
     }
   };
 
+  // 旧会话可能存的是不带 [1m] 后缀的模型名；显示与匹配时按配置补齐后的 ID 看待
+  const effectiveValue = value ? normalizeModel(value) : null;
   // 当前值不在候选里（例如旧会话用了已下线的模型）：补一行，避免显示为空
-  const valueInList = value === null || models.some((item) => item.id === value);
-  const currentLabel = value ?? (defaultLabel || t("chat.model.defaultLabel"));
+  const valueInList =
+    effectiveValue === null ||
+    rows.some((row) => row.id !== null && row.id === effectiveValue);
+  const currentLabel =
+    effectiveValue ?? (defaultLabel || t("chat.model.defaultLabel"));
 
   return (
     <div ref={rootRef} className="relative shrink-0">
@@ -210,8 +238,8 @@ export function ModelSelector() {
         type="button"
         onClick={() => (open ? setOpen(false) : openMenu())}
         title={
-          value
-            ? t("chat.model.sessionTitle", { value })
+          effectiveValue
+            ? t("chat.model.sessionTitle", { value: effectiveValue })
             : defaultLabel
               ? t("chat.model.followDefaultTitleWithName", {
                   name: defaultLabel,
@@ -285,7 +313,7 @@ export function ModelSelector() {
 
           <div className="max-h-[19rem] overflow-y-auto">
             {rows.map((row, index) => {
-              const active = row.id === value;
+              const active = row.id === effectiveValue;
               const hovered = index === hoverIdx;
               return (
                 <button
@@ -318,9 +346,9 @@ export function ModelSelector() {
                 </button>
               );
             })}
-            {!valueInList && value && (
+            {!valueInList && effectiveValue && (
               <div className="px-2.5 py-1.5 ui-type-sub text-text-muted">
-                {t("chat.model.currentNotInList", { value })}
+                {t("chat.model.currentNotInList", { value: effectiveValue })}
               </div>
             )}
             {!loading && rows.length === 1 && !error && !note && (

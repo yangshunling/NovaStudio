@@ -161,6 +161,13 @@ export async function externalizeImageEvents(
       continue;
     }
 
+    if (event.type === "subagent_event") {
+      // 子代理内部的工具图片同样落盘，避免 base64 写进消息行
+      const [inner] = await externalizeImageEvents(sessionId, [event.event]);
+      out.push({ ...event, event: inner });
+      continue;
+    }
+
     out.push(event);
   }
 

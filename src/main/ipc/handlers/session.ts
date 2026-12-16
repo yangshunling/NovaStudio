@@ -157,6 +157,19 @@ export function registerSessionHandlers(service: AgentService): void {
     return session ? withEffectivePermissionMode(session) : null;
   });
 
+  /** 子代理详情：按会话定位 CLI 侧的 subagents/agent-<id>.jsonl */
+  handle("session:subagentTranscript", async ({ sessionId, agentId }) => {
+    const session = db.getSession(sessionId);
+    if (!session?.agentSessionId) return null;
+    const provider = getProvider(session.agentId);
+    if (!provider?.readSubagentTranscript) return null;
+    return provider.readSubagentTranscript(
+      session.agentSessionId,
+      { cwd: session.cwd, configDir: session.configDir ?? null },
+      agentId,
+    );
+  });
+
   handle("session:rename", ({ id, title }) => {
     const next = title.trim();
     if (!next) throw new Error(t("chat.session.error.titleEmpty"));

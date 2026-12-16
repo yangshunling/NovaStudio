@@ -34,7 +34,11 @@
  *   执行类）都进入消息流，聊天 / 任务中心 / 工作流看到的是同一条链路
  */
 
-import type { AgentEvent, ToolResultImage } from "../../../shared/types";
+import type {
+  AgentEvent,
+  SubagentStatus,
+  ToolResultImage,
+} from "../../../shared/types";
 import { t } from "../../i18n";
 import {
   ASK_USER_QUESTION_TOOL,
@@ -211,6 +215,257 @@ export function mapToolResultBlocks(
   return out;
 }
 
+/** 从对象里按候选键取第一个非空字符串（兼容 snake_case / camelCase） */
+function pickString(
+  obj: Record<string, unknown>,
+  keys: readonly string[],
+): string | undefined {
+  for (const key of keys) {
+    const value = obj[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return undefined;
+}
+
+/** 从对象里按候选键取第一个有限数字 */
+function pickNumber(
+  obj: Record<string, unknown>,
+  keys: readonly string[],
+): number | undefined {
+  for (const key of keys) {
+    const value = obj[key];
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+  }
+  return undefined;
+}
+
+/** CLI 任务状态 → 宿主展示状态 */
+export function mapSubagentStatus(raw: unknown): SubagentStatus {
+  const value = typeof raw === "string" ? raw.toLowerCase() : "";
+  if (value === "completed" || value === "complete" || value === "success") {
+    return "completed";
+  }
+  if (
+    value === "failed" ||
+    value === "error" ||
+    value === "api_error" ||
+    value === "errored"
+  ) {
+    return "failed";
+  }
+  if (
+    value === "killed" ||
+    value === "stopped" ||
+    value === "cancelled" ||
+    value === "canceled" ||
+    value === "aborted"
+  ) {
+    return "stopped";
+  }
+  return "running";
+}
+
+/**
+ * 解析 <task-notification> 文本（会话 JSONL 与部分 stream-json 的 user 消息形态）。
+ * 不是通知文本时返回 null。
+ */
+export function parseTaskNotification(text: string): {
+  taskId?: string;
+  toolUseId?: string;
+  status?: string;
+  summary?: string;
+  result?: string;
+} | null {
+  if (!text || !text.includes("<task-notification>")) return null;
+  const tag = (name: string): string | undefined => {
+    const match = text.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`));
+    const value = match?.[1]?.trim();
+    return value ? value : undefined;
+  };
+  const taskId = tag("task-id");
+  const toolUseId = tag("tool-use-id");
+  if (!taskId && !toolUseId) return null;
+  const rest = text.slice(text.indexOf("<status>"));
+  const status = rest.match(/<status>([\s\S]*?)<\/status>/)?.[1]?.trim();
+  return {
+    ...(taskId ? { taskId } : {}),
+    ...(toolUseId ? { toolUseId } : {}),
+    ...(status ? { status } : {}),
+    summary: tag("summary"),
+    result: tag("result"),
+  };
+}
+
+/** 从 user 消息的 content 里抽取所有 text 块拼成文本（用于识别通知） */
+export function userMessageText(content: unknown): string {
+  if (typeof content === "string") return content;
+  return resultText(content);
+}
+
+/**
+ * task-notification 文本 → subagent_status 事件。
+ * 会话历史里它是一条 user 记录，不能被当成用户发言渲染。
+ */
+export function mapTaskNotificationText(content: unknown): AgentEvent | null {
+  const parsed = parseTaskNotification(userMessageText(content));
+  if (!parsed) return null;
+  return {
+    type: "subagent_status",
+    ...(parsed.toolUseId ? { callId: parsed.toolUseId } : {}),
+    ...(parsed.taskId ? { agentId: parsed.taskId } : {}),
+    status: mapSubagentStatus(parsed.status),
+    ...(parsed.result ?? parsed.summary
+      ? { result: parsed.result ?? parsed.summary }
+      : {}),
+  };
+}
+
+/**
+ * Agent 工具异步启动的回执文本里带 agentId。
+ * 只有 tool_use_result 缺失时才会用到这条兜底路径。
+ */
+export function parseAsyncAgentLaunch(text: string): {
+  agentId?: string;
+  outputFile?: string;
+} | null {
+  if (!text || !text.includes("Async agent launched successfully")) return null;
+  const agentId = text.match(/agentId:\s*([A-Za-z0-9_-]+)/)?.[1];
+  const outputFile = text.match(/output_file:\s*([^\n]+)/)?.[1]?.trim();
+  return {
+    ...(agentId ? { agentId } : {}),
+    ...(outputFile ? { outputFile } : {}),
+  };
+}
+
+/**
+ * Agent 工具回执附带的结构化结果（toolUseResult / tool_use_result）→ subagent_status。
+ * 兼容异步启动与同步完成两种形态；返回 null 表示不是子代理调用。
+ */
+export function mapSubagentToolResult(
+  toolUseResult: unknown,
+  callId: string | undefined,
+  toolName: string | undefined,
+  outputText?: string,
+): AgentEvent | null {
+  const isSubagentTool =
+    toolName !== undefined && /^(agent|task)$/i.test(toolName);
+  const record =
+    toolUseResult && typeof toolUseResult === "object" && !Array.isArray(toolUseResult)
+      ? (toolUseResult as Record<string, unknown>)
+      : null;
+
+  if (!isSubagentTool) {
+    // 有些旧记录不带工具名映射，只能靠异步启动回执文本识别
+    if (!outputText || !outputText.includes("Async agent launched successfully")) {
+      return null;
+    }
+  }
+
+  if (record) {
+    const isAsync = record.isAsync === true || record.is_async === true;
+    const status = typeof record.status === "string" ? record.status.toLowerCase() : "";
+    const agentId = pickString(record, ["agentId", "agent_id"]);
+    const description = pickString(record, ["description"]);
+    const model = pickString(record, ["resolvedModel", "resolved_model", "model"]);
+    const subagentType = pickString(record, ["subagentType", "subagent_type", "agentType"]);
+    const toolUseId = pickString(record, ["toolUseId", "tool_use_id"]) ?? callId;
+    const resultText = pickString(record, ["result"]);
+    if (isAsync || status === "async_launched" || agentId) {
+      return {
+        type: "subagent_status",
+        ...(toolUseId ? { callId: toolUseId } : {}),
+        ...(agentId ? { agentId } : {}),
+        status: "running",
+        ...(description ? { description } : {}),
+        ...(subagentType ? { subagentType } : {}),
+        ...(model ? { model } : {}),
+      };
+    }
+    // 同步完成：tool_result 本身就是最终报告
+    if (resultText || record.is_error !== undefined || status) {
+      return {
+        type: "subagent_status",
+        ...(toolUseId ? { callId: toolUseId } : {}),
+        ...(agentId ? { agentId } : {}),
+        status:
+          record.is_error === true
+            ? "failed"
+            : mapSubagentStatus(status || "completed"),
+        ...(description ? { description } : {}),
+        ...(subagentType ? { subagentType } : {}),
+        ...(model ? { model } : {}),
+        ...(resultText ? { result: resultText } : {}),
+      };
+    }
+  }
+
+  if (outputText) {
+    const launched = parseAsyncAgentLaunch(outputText);
+    if (launched) {
+      return {
+        type: "subagent_status",
+        ...(callId ? { callId } : {}),
+        ...(launched.agentId ? { agentId: launched.agentId } : {}),
+        status: "running",
+      };
+    }
+    // 没有结构化结果但确实是子代理工具：按同步完成处理，输出即报告
+    if (isSubagentTool) {
+      return {
+        type: "subagent_status",
+        ...(callId ? { callId } : {}),
+        status: "completed",
+        ...(outputText.trim() ? { result: outputText.trim() } : {}),
+      };
+    }
+  }
+  return null;
+}
+
+/** system 通道的 task_* 记录 → subagent_status */
+function mapTaskSystemRecord(
+  subtype: string,
+  obj: Record<string, unknown>,
+): AgentEvent | null {
+  const taskId = pickString(obj, ["task_id", "taskId", "agentId", "agent_id"]);
+  const toolUseId = pickString(obj, ["tool_use_id", "toolUseId", "callId", "call_id"]);
+  const description = pickString(obj, ["description", "title", "summary"]);
+  const subagentType = pickString(obj, ["subagent_type", "subagentType", "agentType", "agent_type"]);
+  const model = pickString(obj, ["model", "resolvedModel", "resolved_model"]);
+  const taskType = pickString(obj, ["task_type", "taskType"]);
+  // 只关心子代理任务（local_agent）；shell 等其它后台任务不进入委派视图
+  if (taskType && taskType !== "local_agent" && subtype === "task_started") {
+    if (!toolUseId) return null;
+  }
+  const statusRaw =
+    subtype === "task_notification"
+      ? pickString(obj, ["status", "outcome"]) ?? "completed"
+      : subtype === "task_updated"
+        ? pickString(obj, ["status"]) ?? "running"
+        : "running";
+  const status = mapSubagentStatus(statusRaw);
+  const result =
+    pickString(obj, ["result"]) ??
+    (subtype === "task_notification"
+      ? pickString(obj, ["summary", "message"])
+      : undefined);
+  const durationMs = pickNumber(obj, ["duration_ms", "durationMs"]);
+  const startedAt = pickNumber(obj, ["started_at", "startedAt", "start_time", "startTime"]);
+  if (!taskId && !toolUseId) return null;
+  return {
+    type: "subagent_status",
+    ...(toolUseId ? { callId: toolUseId } : {}),
+    ...(taskId ? { agentId: taskId } : {}),
+    status,
+    ...(description ? { description } : {}),
+    ...(subagentType ? { subagentType } : {}),
+    ...(model ? { model } : {}),
+    ...(durationMs !== undefined ? { durationMs } : {}),
+    ...(startedAt !== undefined ? { startedAt } : {}),
+    ...(result && subtype === "task_notification" ? { result } : {}),
+  };
+}
+
 /**
  * system 记录里值得展示的错误 / 提示。
  *
@@ -220,15 +475,22 @@ export function mapToolResultBlocks(
  * 其余子类型（turn_duration / compact_boundary / local_command / away_summary）
  * 属于元数据或后续功能，这里返回 null。
  */
-export function mapSystemRecord(obj: {
-  type?: unknown;
-  subtype?: unknown;
-  content?: unknown;
-  level?: unknown;
-  error?: unknown;
-}): AgentEvent | null {
+export function mapSystemRecord(input: unknown): AgentEvent | null {
+  if (!input || typeof input !== "object") return null;
+  const obj = input as Record<string, unknown>;
   if (obj.type !== "system") return null;
   const subtype = typeof obj.subtype === "string" ? obj.subtype : "";
+
+  // 子代理任务生命周期：CLI 在 system 通道上报 task_started / task_progress /
+  // task_updated / task_notification，转成宿主统一的 subagent_status
+  if (
+    subtype === "task_started" ||
+    subtype === "task_progress" ||
+    subtype === "task_updated" ||
+    subtype === "task_notification"
+  ) {
+    return mapTaskSystemRecord(subtype, obj);
+  }
 
   if (subtype === "api_error") {
     const error = obj.error;
@@ -586,6 +848,38 @@ function decode(
   return decodeObject(obj, names, buffer, resolveLineStarts);
 }
 
+/**
+ * 子代理内部记录 → subagent_event。
+ * 只取完整的 assistant 块与工具回执；子代理的增量流不转发（详情依赖完整消息）。
+ */
+function mapChildSubagentEvent(
+  parentCallId: string,
+  obj: Record<string, unknown>,
+  names: CallNames,
+  resolveLineStarts?: LineStartsResolver,
+): AgentEvent | AgentEvent[] | null {
+  const type = obj.type;
+  if (type === "assistant") {
+    const message = obj.message as { content?: unknown } | undefined;
+    const blocks = mapAssistantBlocks(message?.content, names, resolveLineStarts);
+    const wrapped = blocks.map(
+      (event): AgentEvent => ({ type: "subagent_event", callId: parentCallId, event }),
+    );
+    if (wrapped.length === 0) return null;
+    return wrapped.length === 1 ? wrapped[0] : wrapped;
+  }
+  if (type === "user") {
+    const message = obj.message as { content?: unknown } | undefined;
+    const events = mapToolResultBlocks(message?.content, names);
+    const wrapped = events.map(
+      (event): AgentEvent => ({ type: "subagent_event", callId: parentCallId, event }),
+    );
+    if (wrapped.length === 0) return null;
+    return wrapped.length === 1 ? wrapped[0] : wrapped;
+  }
+  return null;
+}
+
 /** 已 JSON.parse 的对象 → 事件（decode / decodeStreamLine 共用同一份分发逻辑） */
 function decodeObject(
   obj: Record<string, unknown>,
@@ -593,9 +887,15 @@ function decodeObject(
   buffer: MessageBuffer,
   resolveLineStarts?: LineStartsResolver,
 ): AgentEvent | AgentEvent[] | null {
-  // 子代理的对话（parent_tool_use_id 非空）不进入主对话视图。
-  // 空字符串按“主链”处理：部分网关/版本会用 "" 而不是 null 表示无父调用。
-  if (obj.parent_tool_use_id != null && obj.parent_tool_use_id !== "") return null;
+  /*
+   * 子代理的对话（parent_tool_use_id 非空）不进入主对话正文，
+   * 而是作为 subagent_event 归到对应委派调用（callId = parent_tool_use_id）的详情里。
+   * 空字符串按“主链”处理：部分网关/版本会用 "" 而不是 null 表示无父调用。
+   */
+  const parentToolUseId = obj.parent_tool_use_id;
+  if (parentToolUseId != null && parentToolUseId !== "") {
+    return mapChildSubagentEvent(String(parentToolUseId), obj, names, resolveLineStarts);
+  }
 
   const type = obj.type;
 
@@ -694,8 +994,39 @@ function decodeObject(
   if (type === "user") {
     const message = obj.message as { content?: unknown } | undefined;
 
+    /*
+     * 后台任务的结束通知可能以 user 消息形式到达（文本为 <task-notification>）。
+     * 它不是用户发言，转成 subagent_status 更新对应委派卡片的状态与结果。
+     */
+    const notification = mapTaskNotificationText(message?.content);
+    if (notification) return notification;
+
     const events = mapToolResultBlocks(message?.content, names);
 
+    /*
+     * Agent / Task 工具回执附带的结构化结果：异步子代理拿 agentId / 模型，
+     * 同步子代理拿结果与状态。补在 tool_result 后面，供委派卡片归属。
+     */
+    const subagentEvents: AgentEvent[] = [];
+    const toolUseResult = obj.tool_use_result ?? obj.toolUseResult;
+    if (Array.isArray(message?.content)) {
+      for (const raw of message.content) {
+        if (!raw || typeof raw !== "object") continue;
+        const block = raw as ContentBlock;
+        if (block.type !== "tool_result") continue;
+        const callId = block.tool_use_id;
+        const toolName = callId ? names.get(callId) : undefined;
+        const status = mapSubagentToolResult(
+          toolUseResult,
+          callId,
+          toolName,
+          resultText(block.content),
+        );
+        if (status) subagentEvents.push(status);
+      }
+    }
+
+    const combined = [...events, ...subagentEvents];
     /*
      * 展示了工具回执，就说明消息流里出现了一次执行边界，必须切断累积。
      *
@@ -713,7 +1044,8 @@ function decodeObject(
       buffer.sawTextDelta = false;
       buffer.sawThinkingDelta = false;
     }
-    return events.length > 0 ? events : null;
+    if (combined.length === 0) return null;
+    return combined.length === 1 ? combined[0] : combined;
   }
 
   /*

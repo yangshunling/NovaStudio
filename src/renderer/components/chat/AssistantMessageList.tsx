@@ -80,6 +80,12 @@ import { markdownInterval, useThrottledValue } from "../../hooks/useThrottledVal
 import { ToolCallCard } from "./ToolCallCard";
 import { ThinkingCard } from "./ThinkingCard";
 import { ReferenceBlock } from "./ReferenceBlock";
+import { SubagentGroup } from "./SubagentGroup";
+import {
+  groupAssistantEvents,
+  isSubagentCall,
+  type SubagentRun,
+} from "../../lib/subagent-runs";
 import { useT, type TFunction } from "../../i18n";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
 
@@ -158,6 +164,13 @@ function messageWeight(message: Message): number {
     } else if (event.type === "tool_call") {
       // 写文件 / 编辑类工具卡片可能带行级 diff，按固定权重估算
       chars += event.kind === "write" ? 2_000 : EVENT_WEIGHT * 2;
+    } else if (event.type === "subagent_event") {
+      const inner = event.event;
+      if (inner.type === "text" || inner.type === "thinking") {
+        chars += inner.content.length;
+      } else {
+        chars += EVENT_WEIGHT;
+      }
     }
   }
   return chars + message.content.length * EVENT_WEIGHT;
@@ -225,6 +238,7 @@ const ASSISTANT_PART_COMPONENTS = {
     by_name: {
       novaError: ErrorPart,
       novaWarning: WarningPart,
+      novaSubagents: SubagentsPart,
     },
   },
   tools: { Fallback: ToolPart },
@@ -1171,6 +1185,17 @@ function ToolPart(props: ToolCallMessagePartProps) {
   );
 }
 
+function SubagentsPart(
+  props: DataMessagePartProps<{ runs: SubagentRun[] }>,
+) {
+  const sessionId = useChatStore((s) => s.currentSessionId);
+  return (
+    <div className="w-full">
+      <SubagentGroup runs={props.data.runs} sessionId={sessionId} />
+    </div>
+  );
+}
+
 function ErrorPart(props: DataMessagePartProps<{ message: string }>) {
   const t = useT();
   const messageId = useAuiState((s) => s.message.id);
@@ -1350,7 +1375,25 @@ function assistantParts(
     }
   }
 
+  /*
+   * 子代理委派：把 Agent / Task 调用与它的回执、状态、内部事件收拢成
+   * 一个 novaSubagents data part，由 SubagentGroup 渲染成可视化工作流。
+   */
+  const subagentCallIdSet = new Set<string>();
+  const subagentGroups = new Map<string, SubagentRun[]>();
+  for (const item of groupAssistantEvents(message.content)) {
+    if (item.kind !== "subagents") continue;
+    const firstCallId = item.runs[0]?.callId;
+    for (const run of item.runs) {
+      if (run.callId) subagentCallIdSet.add(run.callId);
+    }
+    if (firstCallId) subagentGroups.set(firstCallId, item.runs);
+  }
+
   for (const event of message.content) {
+    if (event.type === "subagent_status" || event.type === "subagent_event") {
+      continue;
+    }
     switch (event.type) {
       case "thinking":
         parts.push(
@@ -1371,6 +1414,20 @@ function assistantParts(
         );
         break;
       case "tool_call": {
+        if (
+          (event.callId && subagentCallIdSet.has(event.callId)) ||
+          isSubagentCall(event)
+        ) {
+          const runs = event.callId ? subagentGroups.get(event.callId) : undefined;
+          if (runs) {
+            parts.push({
+              type: "data",
+              name: "novaSubagents",
+              data: { runs },
+            });
+          }
+          break;
+        }
         let cache = toolCallPartCache.get(event);
         if (!cache) {
           const base = {
@@ -1395,6 +1452,7 @@ function assistantParts(
         break;
       }
       case "tool_result": {
+        if (event.callId && subagentCallIdSet.has(event.callId)) break;
         const index = findOpenTool(parts, event.name, event.callId);
         const result = getToolResult(event);
         if (index >= 0) {

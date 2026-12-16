@@ -33,6 +33,10 @@ const KIND_BY_NAME: Record<string, ToolKind> = {
   bash: "exec",
   shell: "exec",
   sh: "exec",
+  // 子代理委派：Agent（Claude Code）/ Task（旧名）归到 subagent，
+  // 宿主据此渲染成“主会话 → 子代理”的可视化委派视图
+  agent: "subagent",
+  task: "subagent",
 };
 
 /**
@@ -43,7 +47,19 @@ const KIND_BY_NAME: Record<string, ToolKind> = {
  * 职责只是给出分类与操作对象。
  */
 export function describeTool(name: string, input: unknown): ToolDisplay {
-  return { kind: KIND_BY_NAME[name.toLowerCase()] ?? "other", target: rawTarget(input) };
+  const lower = name.toLowerCase();
+  // 子代理委派的“操作对象”是任务描述，而不是文件路径 / 命令
+  if (lower === "agent" || lower === "task") {
+    return { kind: "subagent", target: subagentTarget(input) };
+  }
+  return { kind: KIND_BY_NAME[lower] ?? "other", target: rawTarget(input) };
+}
+
+/** 从 Agent / Task 工具输入里取任务描述；取不到退回 subagent_type */
+function subagentTarget(input: unknown): string {
+  if (!input || typeof input !== "object") return "";
+  const record = input as Record<string, unknown>;
+  return readStringField(record, ["description", "subagent_type", "prompt"]).slice(0, 200);
 }
 
 /** 从 input 里取出操作对象原文；取不到则返回空串 */

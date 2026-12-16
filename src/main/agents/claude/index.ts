@@ -33,12 +33,13 @@ import type {
   RunSession,
 } from "../types";
 import { startLineRun } from "../line-run";
-import { spawnChild, type Transport } from "../transport";
+import { execCli, spawnChild, type Transport } from "../transport";
 import { trackChildProcess } from "../child-processes";
 import { probeVersion } from "../probe";
 import { manifest } from "./manifest";
 import { createDecoder, createStreamDecoder, extractSessionId } from "./parse";
-import { buildUserInput, usesStreamJsonInput } from "./input";
+import { buildUserInput } from "./input";
+import { buildAbortControlLines } from "./control";
 import { createLineStartsResolver } from "./file-lines";
 import { prepareClaudeChatRun } from "./chat-runtime";
 import { prepareClaudeWorkflowRun } from "./prepare";
@@ -52,11 +53,31 @@ import {
   fileVersion,
   locateSessionFile,
   readHistory as readHistoryFile,
+  readSubagentTranscript as readSubagentTranscriptFile,
 } from "./sessions";
 import { errorMessage } from "../../../shared/error";
 import { t } from "../../i18n";
 
 const BIN = "claude";
+
+/**
+ * 是否支持 --forward-subagent-text（把子代理文本 / 思考 / 工具调用带
+ * parent_tool_use_id 转发到主事件流）。较旧版本没有该开关，传了会直接拒绝启动，
+ * 因此在 detect 时探测一次并缓存；未知时保持保守（不传），子代理仍显示为卡片。
+ */
+let forwardSubagentText = false;
+let forwardProbeStarted = false;
+function probeForwardSubagentText(): void {
+  if (forwardProbeStarted) return;
+  forwardProbeStarted = true;
+  void execCli([BIN, "--help"], 5_000)
+    .then((help) => {
+      forwardSubagentText = help.includes("--forward-subagent-text");
+    })
+    .catch(() => {
+      forwardSubagentText = false;
+    });
+}
 
 /**
  * 系统提示词落成临时文件。
@@ -245,7 +266,11 @@ function completeOnce(opts: CompleteOptions): Promise<string> {
 export const provider: AgentProvider = {
   manifest,
 
-  detect: () => probeVersion(BIN),
+  detect: async () => {
+    const status = await probeVersion(BIN);
+    if (status.installed) probeForwardSubagentText();
+    return status;
+  },
 
   checkUpgrade: () => checkClaudeUpgrade(),
 
@@ -333,6 +358,8 @@ export const provider: AgentProvider = {
       "--include-partial-messages",
     ];
     if (opts.sessionRef) args.push("--resume", opts.sessionRef);
+    // 子代理详情实时转发（只在支持该开关的新版本 CLI 上启用）
+    if (forwardSubagentText) args.push("--forward-subagent-text");
 
     /*
      * 会话级权限：宿主已把「会话快照 / Agent 默认值」解析成 settings 命名，
@@ -374,8 +401,13 @@ export const provider: AgentProvider = {
      * - 交互授权：控制应答要写回 stdin
      * CLI 要求该输入格式与 stream-json 输出搭配（输出格式本来就是）。
      */
-    const streamInput = usesStreamJsonInput(opts.images, interactive);
-    if (streamInput) args.push("--input-format", "stream-json");
+    /*
+     * 统一使用 stream-json 输入并保持 stdin 打开：
+     * 控制应答（权限询问）和中断控制请求（stop_task / interrupt）都要写回
+     * 同一根 stdin；收到 result 行后仍由 line-run 关闭 stdin 让 CLI 正常退出。
+     */
+    const streamInput = true;
+    args.push("--input-format", "stream-json");
 
     // 系统提示词同样是多行文本，写入临时文件后用 --append-system-prompt-file
     const systemPrompt = opts.opts?.systemPrompt;
@@ -423,8 +455,9 @@ export const provider: AgentProvider = {
         // Windows 下由 transport 显式经 cmd.exe 解析 .cmd 入口。
         // stream-json 本身逐行输出，不需要 TTY 也能实时流式。
         stdin: buildUserInput(opts.prompt, opts.images, streamInput),
-        // 交互授权时 stdin 要保持打开，回写 control_response；收到 result 再关
-        keepStdinOpen: interactive,
+        // stdin 保持打开以支持 control_request；收到 result 行再关闭
+        keepStdinOpen: true,
+        abortControlLines: buildAbortControlLines,
         onControlMessage: opts.onControl,
         timeoutMs: opts.timeoutMs,
         env: opts.env,
@@ -496,5 +529,10 @@ export const provider: AgentProvider = {
   /** 原始 JSONL 路径：`#` 会话引用只传路径，由 Agent 自己读取 */
   async sessionFilePath(ref, ctx) {
     return locateSessionFile(ctx.cwd, ref, ctx.configDir);
+  },
+
+  /** 子代理完整对话：详情抽屉懒加载，读取 <sessionId>/subagents/agent-<id>.jsonl */
+  async readSubagentTranscript(ref, ctx, agentId) {
+    return readSubagentTranscriptFile(ref, ctx.cwd, ctx.configDir, agentId);
   },
 };

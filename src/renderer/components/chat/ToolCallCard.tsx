@@ -14,7 +14,7 @@
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle, Check, ChevronRight, Copy, FileText, PenLine, Search, Terminal, Wrench } from "lucide-react";
+  AlertTriangle, Bot, Check, ChevronRight, Copy, FileText, PenLine, Search, Terminal, Wrench } from "lucide-react";
 import type { ToolKind, ToolResultImage } from "@shared/types";
 import type { FileChange } from "../../lib/tool-diff";
 import { formatJson, truncateText } from "../../lib/utils";
@@ -81,6 +81,7 @@ const TOOL_ICONS: Record<ToolKind, typeof FileText> = {
   write: PenLine,
   exec: Terminal,
   search: Search,
+  subagent: Bot,
   other: Wrench,
 };
 

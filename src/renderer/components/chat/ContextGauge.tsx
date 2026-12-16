@@ -16,18 +16,11 @@
 import { useMemo, useState } from "react";
 import { useAgentSettings } from "../../stores/agentSettings";
 import { clamp } from "@shared/math";
+import { parseContextWindow, resolveModelContext } from "@shared/model-context";
+import { modelCatalogKey, useModelCatalogStore } from "../../stores/modelCatalog";
 import type { SessionUsage } from "../../stores/chat";
 import { useT } from "../../i18n";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
-
-/** 模型配置里的上下文后缀：1M / 200K / 1m → 具体 token 数 */
-function parseContextWindow(context: string): number | null {
-  const match = context.trim().match(/^(\d+(?:\.\d+)?)\s*([km])$/i);
-  if (!match) return null;
-  const value = Number(match[1]);
-  if (!Number.isFinite(value) || value <= 0) return null;
-  return Math.round(value * (match[2].toUpperCase() === "M" ? 1_000_000 : 1_000));
-}
 
 /** 紧凑计数：12400 → 12.4k，1500000 → 1.5m */
 function compact(value: number): string {
@@ -81,18 +74,35 @@ export function ContextGauge({
   const settings = useAgentSettings(agentId);
   /** 点击 / 键盘展开的明细（hover 也能看；键盘用户不依赖 hover） */
   const [open, setOpen] = useState(false);
+  /**
+   * 模型列表（/v1/models）里带的 context_window（例如 MiniMax 196000）。
+   * ModelSelector 打开列表时写入；选中具体模型后用它补全上限。
+   */
+  const catalogMax = useModelCatalogStore((s) => {
+    const target = model ?? settings?.defaultModel.name ?? "";
+    if (!target) return null;
+    return s.contextByModel[modelCatalogKey(agentId, target)] ?? null;
+  });
   const configuredMax = useMemo(() => {
     /*
      * 会话指定了模型时，窗口上限跟着会话走：
      * 同一 Agent 下 1M 模型和 200K 模型不能共用一份缓存。
+     *
+     * `/v1/models` 返回的模型 ID 不带 `[1M]` 后缀，而 Agent 配置里
+     * 同一个模型可能配了上下文后缀（如 `deepseek-flash[1M]`）。
+     * 先看 ID 自带后缀 / 配置同名条目，再退回模型列表报告的 context_window，
+     * 否则「跟随默认」与「选中具体模型」会算出 1M / 200K 两个上限。
      */
     if (model) {
-      const suffix = model.match(/\[([^\]]+)\]\s*$/)?.[1] ?? "";
-      return parseContextWindow(suffix);
+      const entries = settings
+        ? [settings.defaultModel, ...Object.values(settings.modelAliases)]
+        : [];
+      const context = resolveModelContext(model, entries);
+      return (context ? parseContextWindow(context) : null) ?? catalogMax;
     }
-    if (!settings) return null;
-    return parseContextWindow(settings.defaultModel.context);
-  }, [model, settings]);
+    if (!settings) return catalogMax;
+    return parseContextWindow(settings.defaultModel.context) ?? catalogMax;
+  }, [model, settings, catalogMax]);
 
   // CLI 明确报告过窗口大小就以它为准；否则用模型配置覆盖默认值
   const contextMax = data.contextMaxReported

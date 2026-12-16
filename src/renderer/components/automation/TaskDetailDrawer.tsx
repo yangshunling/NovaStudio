@@ -317,6 +317,7 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
                     key={msg.id}
                     events={msg.content}
                     isUser={msg.role === "user"}
+                    sessionId={sessionId}
                     streaming={
                       isRunning &&
                       isStreaming &&

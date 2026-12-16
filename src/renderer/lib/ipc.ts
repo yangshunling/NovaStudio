@@ -242,6 +242,8 @@ export const ipc = {
     id: string,
     options?: { limit?: number; before?: number; beforeId?: string },
   ) => call("session:get", { id, ...options }),
+  getSubagentTranscript: (sessionId: string, agentId: string) =>
+    call("session:subagentTranscript", { sessionId, agentId }),
   renameSession: (id: string, title: string) => call("session:rename", { id, title }),
   /** 导出完整会话过程为 Markdown；返回保存路径，取消返回 null */
   exportSession: (id: string) => call("session:export", { id }),

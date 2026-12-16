@@ -1362,6 +1362,7 @@ function NodeDetailPanel({
                         key={message.id}
                         events={message.content}
                         isUser={message.role === "user"}
+                        sessionId={attempt.sessionId}
                       />
                     ))
                   )}
@@ -1375,7 +1376,12 @@ function NodeDetailPanel({
                   {t("workflows.runView.liveExecution")}
                 </div>
                 <div className="p-3">
-                  <MessageGroup events={live} isUser={false} streaming />
+                  <MessageGroup
+                    events={live}
+                    isUser={false}
+                    streaming
+                    sessionId={node.sessionId}
+                  />
                 </div>
               </section>
             )}

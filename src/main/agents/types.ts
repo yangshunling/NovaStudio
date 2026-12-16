@@ -375,4 +375,14 @@ export interface AgentProvider {
    * 返回 null 表示该 provider 没有原始文件，或文件尚不存在。
    */
   sessionFilePath?(ref: string, ctx: SessionContext): Promise<string | null>;
+
+  /**
+   * 读取某个子代理的完整对话，供详情抽屉懒加载。
+   * 返回 null 表示该 provider 不支持或找不到该子代理。
+   */
+  readSubagentTranscript?(
+    ref: string,
+    ctx: SessionContext,
+    agentId: string,
+  ): Promise<Message[] | null>;
 }

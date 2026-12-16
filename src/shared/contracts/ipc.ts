@@ -33,6 +33,7 @@ import type {
   McpServerAsset,
   McpServerDraft,
   McpWriteResult,
+  Message,
   OpenFileExternalResult,
   Project,
   PromptDraft,
@@ -422,6 +423,14 @@ interface IpcInvokeMap {
       },
     ];
     result: Session | null;
+  };
+  /**
+   * 读取某个子代理的完整对话（历史会话详情懒加载）。
+   * 找不到子代理文件时返回 null。
+   */
+  "session:subagentTranscript": {
+    args: [{ sessionId: string; agentId: string }];
+    result: Message[] | null;
   };
   "session:rename": { args: [{ id: string; title: string }]; result: boolean };
   /**
