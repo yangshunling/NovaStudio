@@ -873,7 +873,7 @@ export function useMention({
       return [...current, ...references.filter((item) => !existing.has(item.key))];
     });
     closeMention();
-  }, [replaceMention, closeMention]);
+  }, [replaceMention, closeMention, setReferences]);
 
   // ---- 选择一行 ----
   const selectEntry = useCallback(
@@ -983,6 +983,7 @@ export function useMention({
       writeQuery,
       closeMention,
       pickExternalFiles,
+      setReferences,
       t,
     ],
   );
@@ -1080,21 +1081,27 @@ export function useMention({
   );
 
   /** 外部入口（文件拖放）：按引用标签追加，重复 key 忽略 */
-  const addReference = useCallback((reference: MentionReference) => {
-    setReferences((current) =>
-      current.some((item) => item.key === reference.key)
-        ? current
-        : [...current, reference],
-    );
-  }, []);
+  const addReference = useCallback(
+    (reference: MentionReference) => {
+      setReferences((current) =>
+        current.some((item) => item.key === reference.key)
+          ? current
+          : [...current, reference],
+      );
+    },
+    [setReferences],
+  );
 
-  const removeReference = useCallback((key: string) => {
-    setReferences((current) => current.filter((item) => item.key !== key));
-  }, []);
+  const removeReference = useCallback(
+    (key: string) => {
+      setReferences((current) => current.filter((item) => item.key !== key));
+    },
+    [setReferences],
+  );
 
   const clearReferences = useCallback(() => {
     setReferences([]);
-  }, []);
+  }, [setReferences]);
 
   /**
    * 还原引用快照。
@@ -1102,9 +1109,12 @@ export function useMention({
    * 发送前置失败（会话创建失败、Agent 未安装）时消息并没有真正发出，
    * 已清空的引用标签必须还回去，否则用户要重新挑一遍文件 / 技能 / 知识库。
    */
-  const restoreReferences = useCallback((snapshot: MentionReference[]) => {
-    setReferences(snapshot);
-  }, []);
+  const restoreReferences = useCallback(
+    (snapshot: MentionReference[]) => {
+      setReferences(snapshot);
+    },
+    [setReferences],
+  );
 
   return {
     active,

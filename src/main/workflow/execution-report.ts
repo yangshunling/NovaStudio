@@ -15,7 +15,12 @@
 import type { AgentInvocationInfo } from "../agents/types";
 // 显式带 .ts：执行报告会被 node --test 直接加载，Node 的 ESM 解析需要扩展名
 import { BASE_CHAT_NAME } from "../agents/chat-identity.ts";
-import { translate, type Locale, type TranslationKey } from "../../shared/i18n/index.ts";
+import {
+  intlLocaleOf,
+  translate,
+  type Locale,
+  type TranslationKey,
+} from "../../shared/i18n/index.ts";
 
 type T = (key: TranslationKey, params?: Record<string, string | number>) => string;
 
@@ -82,7 +87,7 @@ const SECRET_KEY = /(token|secret|password|passwd|auth|api[-_]?key|access[-_]?ke
 
 function formatTime(ts: number | null, locale: Locale): string {
   if (!ts) return "—";
-  return new Date(ts).toLocaleString(locale === "en" ? "en-US" : locale, {
+  return new Date(ts).toLocaleString(intlLocaleOf(locale), {
     hour12: false,
   });
 }

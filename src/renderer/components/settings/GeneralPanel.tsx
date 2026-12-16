@@ -8,6 +8,7 @@ import { useChatStore } from "../../stores/chat";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import { ipc } from "../../lib/ipc";
 import { useT } from "../../i18n";
+import { LOCALE_OPTIONS, normalizeLocale } from "@shared/i18n";
 import { Button } from "../ui/Button";
 import { Select } from "../ui/Select";
 import { Toggle } from "../ui/Toggle";
@@ -97,15 +98,13 @@ function LanguageRow() {
     >
       <Select
         value={language}
-        onChange={(next) =>
-          void update({ language: next === "en" ? "en" : "zh-CN" })
-        }
+        onChange={(next) => void update({ language: normalizeLocale(next) })}
         className="ui-ring w-40 rounded-lg bg-input-bg px-inset py-inset ui-type-note text-text"
         minMenuWidth={160}
-        options={[
-          { value: "zh-CN", label: t("settings.general.language.zh-CN") },
-          { value: "en", label: t("settings.general.language.en") },
-        ]}
+        options={LOCALE_OPTIONS.map((option) => ({
+          value: option.value,
+          label: option.label,
+        }))}
       />
     </SettingsRow>
   );

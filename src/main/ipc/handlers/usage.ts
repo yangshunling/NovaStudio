@@ -108,6 +108,7 @@ function buildSummary(query: UsageQuery): UsageSummary {
       turns: row.turns,
     }));
 
+   /* 会话 Top 榜只统计对话会话（由查询固定限定 source='chat'），其余筛选照常生效 */
   const topSessions = db
     .listUsageBySession(window.from, window.to, filters, 5)
     .filter((row) => row.id !== null)

@@ -97,8 +97,6 @@ export const base = {
   "settings.general.language.label": "界面语言",
   "settings.general.language.hint":
     "立即生效；界面文案、消息提示与导出内容都会切换为所选语言。",
-  "settings.general.language.zh-CN": "简体中文",
-  "settings.general.language.en": "English",
   "settings.general.notifications.title": "通知",
   "settings.general.desktopNotifications.label": "桌面通知",
   "settings.general.desktopNotifications.hint":

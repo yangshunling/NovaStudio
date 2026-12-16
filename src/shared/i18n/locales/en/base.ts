@@ -89,8 +89,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.general.language.label": "Language",
   "settings.general.language.hint":
     "Takes effect immediately. Interface copy, messages, and exported content switch to the selected language.",
-  "settings.general.language.zh-CN": "简体中文",
-  "settings.general.language.en": "English",
   "settings.general.notifications.title": "Notifications",
   "settings.general.desktopNotifications.label": "Desktop Notifications",
   "settings.general.desktopNotifications.hint":

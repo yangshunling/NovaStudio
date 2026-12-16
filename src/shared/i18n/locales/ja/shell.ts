@@ -1,0 +1,173 @@
+import type { shell as zh } from "../zh-CN/shell.ts";
+
+/** shell 名前空間の日本語辞書 */
+export const shell: Record<keyof typeof zh, string> = {
+  "shell.action.close": "閉じる",
+  "shell.action.refresh": "更新",
+  "shell.action.confirmDelete": "削除を確認",
+  "shell.action.copyCode": "コードをコピー",
+  "shell.action.copied": "コピーしました",
+  "shell.action.expandOptions": "候補を展開",
+  "shell.action.dismissToast": "通知を閉じる",
+  "shell.action.goManageWorkspaces": "ワークスペースの管理へ",
+
+  "shell.combobox.noMatch": "一致する項目なし",
+  "shell.combobox.noMatchFreeText":
+    "一致する項目はありません。カスタム値を直接入力できます",
+  "shell.select.placeholder": "選択してください",
+  "shell.select.empty": "選択肢はありません",
+  "shell.noWorkspace.title": "ワークスペースはまだありません",
+  "shell.running": "実行中",
+  "shell.toggle.enabled": "有効",
+  "shell.toggle.disabled": "無効",
+
+  "shell.errorBoundary.title": "画面で問題が発生しました",
+  "shell.errorBoundary.description":
+    "画面レイヤーでレンダリングエラーが発生しました。セッションと設定データはメインプロセスに保存されています。再読み込みすると復旧します。",
+
+  "shell.markdown.imageLoadFailed": "画像を読み込めません：{{target}}",
+  "shell.markdown.copyFailed":
+    "コピーに失敗しました。コードを手動で選択してください",
+
+  "shell.commandPalette.ariaLabel": "コマンドパレット",
+  "shell.commandPalette.searchLabel": "コマンドまたはページを検索",
+  "shell.commandPalette.searchPlaceholder": "ページまたはアクションを検索…",
+  "shell.commandPalette.listLabel": "コマンド一覧",
+  "shell.commandPalette.empty": "一致するページまたはアクションはありません",
+  "shell.commandPalette.newSession.label": "新規セッション",
+  "shell.commandPalette.newSession.hint":
+    "会話ページに戻り、入力欄にフォーカスします",
+  "shell.commandPalette.openSettings.label": "設定を開く",
+  "shell.commandPalette.openSettings.hint":
+    "一般 / 外観 / 自動化 / アプリ情報と更新",
+  "shell.commandPalette.nav.chat.label": "セッション管理",
+  "shell.commandPalette.nav.chat.hint": "会話と履歴セッション",
+  "shell.commandPalette.nav.todos.label": "ToDo",
+  "shell.commandPalette.nav.todos.hint": "タスク一覧と週報",
+  "shell.commandPalette.nav.workspaces.label": "ワークスペース",
+  "shell.commandPalette.nav.workspaces.hint": "ファイル、Git、ターミナル",
+
+  "shell.commandPalette.nav.workflow.label": "ワークフロー",
+  "shell.commandPalette.nav.workflow.hint": "キャンバスと実行履歴",
+  "shell.commandPalette.nav.triggers.label": "トリガー",
+  "shell.commandPalette.nav.triggers.hint": "スケジュールとイベントバインド",
+  "shell.commandPalette.nav.automation.label": "自動化タスク",
+  "shell.commandPalette.nav.automation.hint": "ボードと実行履歴",
+  "shell.commandPalette.nav.employees.label": "デジタル社員",
+  "shell.commandPalette.nav.employees.hint":
+    "ペルソナ、スキル、能力バインド",
+  "shell.commandPalette.nav.mcp.label": "MCP",
+  "shell.commandPalette.nav.mcp.hint":
+    "サービス定義のインポートと管理",
+  "shell.commandPalette.nav.skills.label": "SKILL",
+  "shell.commandPalette.nav.skills.hint": "スキルファイル管理",
+  "shell.commandPalette.nav.prompts.label": "プロンプト",
+  "shell.commandPalette.nav.prompts.hint": "お気に入りプロンプトライブラリ",
+  "shell.commandPalette.nav.knowledge.label": "ナレッジベース",
+  "shell.commandPalette.nav.knowledge.hint": "ドキュメントと全文検索",
+  "shell.commandPalette.nav.agents.label": "Agent 設定",
+  "shell.commandPalette.nav.agents.hint": "モデルとランタイム設定",
+  "shell.commandPalette.nav.usage.label": "使用量統計",
+  "shell.commandPalette.nav.usage.hint": "トークンと費用の分析",
+  "shell.utils.untitled": "無題",
+  "shell.utils.justNow": "たった今",
+  "shell.utils.minutesAgo": "{{count}} 分前",
+  "shell.utils.hoursAgo": "{{count}} 時間前",
+  "shell.utils.daysAgo": "{{count}} 日前",
+  "shell.utils.truncated": "{{text}}\n\n…（全 {{count}} 文字、省略）",
+  "shell.errors.unknown": "不明なエラーが発生しました",
+  "shell.unsavedGuard.summaryMany":
+    "{{shown}} など {{count}} 箇所に未保存の変更があります。離れるとこれらの変更は失われます。",
+  "shell.unsavedGuard.summaryOne":
+    "{{shown}} に未保存の変更があります。離れるとこれらの変更は失われます。",
+  "shell.unsavedGuard.currentContent": "現在の編集内容",
+  "shell.unsavedGuard.title": "未保存の変更があります",
+  "shell.unsavedGuard.confirm": "破棄して離れる",
+  "shell.unsavedGuard.cancel": "編集を続ける",
+  "shell.unsavedGuard.saveFailed": "保存に失敗しました",
+  "shell.terminal.defaultName": "ターミナル",
+  "shell.updater.available":
+    "新しいバージョン v{{version}} が見つかりました。「設定 → アプリ情報と更新」からダウンロードできます。",
+  "shell.skin.obsidian.name": "Nova · 黒曜石",
+  "shell.skin.obsidian.description":
+    "ピュアブラック OLED、無彩色のグラファイト、ブルー",
+  "shell.skin.lapis.name": "Nova · ラピス",
+  "shell.skin.lapis.description":
+    "ラピスラズリの深い青、金色の脈、クールなシアンの構造",
+  "shell.skin.porcelain.name": "Nova · 磁器",
+  "shell.skin.porcelain.description":
+    "高輝度の白磁、ブランドブルー、温かみのある砂色のバブル",
+  "shell.skin.linen.name": "Nova · リネン",
+  "shell.skin.linen.description":
+    "温かみのあるグレーのリネン、ネイビー、落ち着いたビジネス配色",
+  "shell.fontPreset.system": "システム既定",
+  "shell.fontPreset.yahei": "Microsoft YaHei",
+  "shell.fontPreset.mono": "等幅",
+  "shell.fontPreset.sourceHan": "Source Han Sans",
+  "shell.fontPreset.simsun": "SimSun",
+  "shell.fontPreset.kaiti": "KaiTi",
+  "shell.main.contextMenu.copy": "コピー",
+  "shell.main.contextMenu.cut": "切り取り",
+  "shell.main.contextMenu.paste": "貼り付け",
+  "shell.main.contextMenu.selectAll": "すべて選択",
+  "shell.main.trigger.titleRequired": "トリガーのタイトルは必須です",
+  "shell.main.ipc.windowClosedDeny":
+    "Nova のウィンドウが閉じているためツール承認を確認できません。ツール呼び出しは自動的に拒否されました。",
+  "shell.main.updater.devDisabled":
+    "開発モードでは更新確認は無効です。パッケージ化してインストールすると有効になります。",
+  "shell.main.db.notInitialized": "データベースがまだ初期化されていません",
+  "shell.main.db.schemaTooNew":
+    "データベースのスキーマバージョン {{version}} がサポートされるバージョン {{supported}} より新しいです",
+  "shell.main.db.unnamedSkill": "無題のスキル",
+  "shell.main.db.unnamedMcp": "無題の MCP",
+  "shell.main.db.newSessionTitle": "新規セッション",
+  "shell.main.db.defaultNodeName": "ノード {{index}}",
+  "shell.main.attachments.unsupportedImageType":
+    "サポートされていない画像形式：{{mediaType}}",
+  "shell.main.attachments.emptyImage": "画像の内容が空です",
+  "shell.main.ids.invalid": "無効な{{label}} ID：{{id}}",
+  "shell.main.ids.label.session": "セッション",
+  "shell.main.session.unknownAgent": "不明な Agent：{{agentId}}",
+  "shell.main.session.titlePurpose": "セッションタイトルを自動生成",
+  "shell.main.lifecycle.stepTimeout": "{{ms}}ms を超過しました",
+  "shell.transcript.untitledSession": "無題のセッション",
+  "shell.transcript.unknownEmployee": "不明な社員",
+  "shell.transcript.meta.sessionId": "- セッション ID：`{{id}}`",
+  "shell.transcript.meta.createdAt": "- 作成日時：{{time}}",
+  "shell.transcript.meta.updatedAt": "- 最終更新：{{time}}",
+  "shell.transcript.meta.cwd": "- 作業ディレクトリ：`{{path}}`",
+  "shell.transcript.meta.agent": "- Agent：{{name}}",
+  "shell.transcript.meta.employee": "- デジタル社員：{{name}}",
+  "shell.transcript.meta.messageCount": "- メッセージ数：{{count}}",
+  "shell.transcript.headerNote":
+    "> Nova Studio によりエクスポート。会話、思考プロセス、ツール呼び出しの記録をすべて含みます。",
+  "shell.transcript.emptyMessages": "_このセッションにはエクスポートできるメッセージがまだありません。_",
+  "shell.transcript.defaultFileName": "セッションエクスポート",
+  "shell.transcript.role.user": "ユーザー",
+  "shell.transcript.role.system": "システム",
+  "shell.transcript.role.assistant": "アシスタント",
+  "shell.transcript.role.assistantNamed": "アシスタント · {{name}}",
+  "shell.transcript.thinkingSummary": "思考プロセス",
+  "shell.transcript.eventError": "> **エラー**：{{message}}",
+  "shell.transcript.eventWarning": "> **注意**：{{message}}",
+  "shell.transcript.usage":
+    "> 使用量：入力 {{input}} / 出力 {{output}} tokens{{cost}}",
+  "shell.transcript.imagesAttached":
+    "> 画像 {{count}} 枚を添付（エクスポートファイルには含まれていません）。",
+  "shell.transcript.noExportableContent": "_（このメッセージにはエクスポートできる内容がありません）_",
+  "shell.transcript.reference.kind.file": "ファイル",
+  "shell.transcript.reference.kind.session": "セッション",
+  "shell.transcript.reference.kind.tool": "ツール",
+  "shell.transcript.reference.kind.skill": "スキル",
+  "shell.transcript.reference.kind.knowledge": "ナレッジベース",
+  "shell.transcript.reference": "> {{kind}}を参照：{{name}}",
+  "shell.transcript.toolCall": "**ツール呼び出し · `{{name}}`**",
+  "shell.transcript.toolTarget": "操作対象：`{{target}}`",
+  "shell.transcript.toolResult": "**ツール結果 · `{{name}}`**{{failed}}",
+  "shell.transcript.toolFailed": "（失敗）",
+  "shell.transcript.toolImages":
+    "> ツールから画像 {{count}} 枚が返されました（エクスポートファイルには含まれていません）。",
+  "shell.transcript.truncated":
+    "{{text}}\n…（内容が長すぎるため省略。元の文字数 {{count}}）",
+  "shell.main.windowNotReady": "ウィンドウの準備ができていません",
+};

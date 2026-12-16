@@ -340,6 +340,8 @@ export function listUsageByProject(
 
 /**
  * 按会话聚合（取 token 最多的前 N 条）。
+ * 只统计对话会话：工作流节点与自动化任务也走同一个账本，但不是「会话」，
+ * 查询固定附加 ue.source = 'chat'，因此来源筛选为工作流 / 自动化时结果为空。
  * 已删除的会话不再参与排行：INNER JOIN 后 LIMIT 在过滤后的集合上生效，
  * 空出的名额由仍然存在的会话按用量顺延补上。
  * 账本本身不删，区间总量 / 来源 / 员工等汇总仍包含已删除会话的历史消耗。
@@ -361,7 +363,7 @@ export function listUsageBySession(
          COUNT(*) AS turns
        FROM usage_events ue
        INNER JOIN sessions s ON s.id = ue.session_id
-       WHERE ${where.sql}
+       WHERE ${where.sql} AND ue.source = 'chat'
        GROUP BY ue.session_id
        ORDER BY tokens DESC
        LIMIT ?`,

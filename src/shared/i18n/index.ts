@@ -3,22 +3,31 @@
  *
  * - 源语言：zh-CN，key 类型从 zh-CN 字典推导，其他语言漏 key 会编译报错
  * - 插值：{{name}} 占位符
+ * - 语言注册表在 ./locales/registry.ts：新增语言只改那一个文件
  * - 本文件不依赖 Electron / React，可在任何进程直接调用
  */
-import { zhCN, type TranslationKey } from "./locales/zh-CN/index.ts";
-import { en } from "./locales/en/index.ts";
+import {
+  DEFAULT_LOCALE,
+  DICTIONARIES,
+  LOCALE_META,
+  LOCALE_OPTIONS,
+  LOCALES,
+  intlLocaleOf,
+  type Locale,
+} from "./locales/registry.ts";
+import type { TranslationKey } from "./locales/zh-CN/index.ts";
 
-export const LOCALES = ["zh-CN", "en"] as const;
-export type Locale = (typeof LOCALES)[number];
-export const DEFAULT_LOCALE: Locale = "zh-CN";
+export {
+  DEFAULT_LOCALE,
+  LOCALE_META,
+  LOCALE_OPTIONS,
+  LOCALES,
+  intlLocaleOf,
+  type Locale,
+};
 
 export type TranslationParams = Record<string, string | number>;
 export type { TranslationKey };
-
-const DICTIONARIES: Record<Locale, Record<TranslationKey, string>> = {
-  "zh-CN": zhCN,
-  en,
-};
 
 export function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && (LOCALES as readonly string[]).includes(value);
