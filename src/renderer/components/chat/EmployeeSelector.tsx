@@ -132,17 +132,26 @@ export function EmployeeSelector() {
     };
   }, [open]);
 
-  /** 搜索时只过滤回答者，管理入口始终保留 */
+  /**
+   * 搜索时只匹配回答者本身；管理入口在搜索态下不参与键盘可选集合，
+   * 否则没有匹配项时按 Enter 会误跳到「数字员工」页面。
+   * 管理入口仍固定显示在列表底部，可由鼠标点击。
+   */
   const visibleRows = useMemo(() => {
     const keyword = query.trim().toLowerCase();
     if (!keyword) return rows;
     return rows.filter(
       (row) =>
-        row.kind === "manage" ||
-        row.name.toLowerCase().includes(keyword) ||
-        row.detail.toLowerCase().includes(keyword),
+        (row.kind === "employee" || row.kind === "default") &&
+        (row.name.toLowerCase().includes(keyword) ||
+          row.detail.toLowerCase().includes(keyword)),
     );
   }, [rows, query]);
+  /** 管理入口单独渲染（搜索时仍显示，但不在键盘索引里） */
+  const manageRows = useMemo(
+    () => rows.filter((row) => row.kind === "manage"),
+    [rows],
+  );
 
   // 打开时清空搜索，并把高亮定位到当前选中项
   useEffect(() => {
@@ -335,27 +344,20 @@ export function EmployeeSelector() {
             )}
           </div>
 
-          {/* 管理项固定在底部，行样式与普通条目一致 */}
+          {/* 管理项固定在底部，行样式与普通条目一致；不属于键盘索引 */}
           <div className="my-1 h-px bg-border" />
-          {visibleRows.map((row, index) => {
-            if (row.kind !== "manage") return null;
-            const hovered = index === hoverIdx;
+          {manageRows.map((row) => {
             return (
               <button
                 key={row.key}
-                ref={(el) => {
-                  itemRefs.current[index] = el;
-                }}
                 type="button"
                 role="menuitem"
-                onMouseEnter={() => setHoverIdx(index)}
-                onClick={() => activate(index)}
+                onClick={() => {
+                  setOpen(false);
+                  setViewMode("employees");
+                }}
                 title={`${row.name} · ${row.detail}`}
-                className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors ${
-                  hovered
-                    ? "bg-surface-hover text-text"
-                    : "text-text-secondary hover:bg-surface-hover hover:text-text"
-                }`}
+                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
               >
                 <Settings2 className="h-4 w-4 shrink-0 text-text-muted" />
                 <span className="max-w-[55%] shrink-0 truncate ui-type-body font-medium">

@@ -35,6 +35,8 @@ export const REQUIRED_TOKENS: readonly string[] = [
   "--c-text",
   "--c-text-secondary",
   "--c-text-muted",
+  "--c-text-faint",
+  "--c-placeholder",
   // 强调
   "--c-accent",
   "--c-accent-hover",

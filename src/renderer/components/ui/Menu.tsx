@@ -52,6 +52,26 @@ export function MenuPanel({
   }, []);
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    // Tab 不关闭菜单（关闭由 onClose/外部点击控制），但把焦点循环留在菜单内，
+    // 避免焦点跳到被菜单遮住的页面上或直接落回 body
+    if (event.key === "Tab") {
+      event.preventDefault();
+      const items = Array.from(
+        event.currentTarget.querySelectorAll<HTMLButtonElement>(
+          '[role="menuitem"]:not([disabled])',
+        ),
+      );
+      if (items.length === 0) return;
+      const current = items.indexOf(document.activeElement as HTMLButtonElement);
+      const next =
+        current < 0
+          ? event.shiftKey
+            ? items.length - 1
+            : 0
+          : (current + (event.shiftKey ? -1 : 1) + items.length) % items.length;
+      items[next]?.focus();
+      return;
+    }
     const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
     if (!keys.includes(event.key)) return;
     event.preventDefault();

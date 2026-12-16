@@ -57,7 +57,15 @@ function runGit(
         windowsHide: true,
         timeout: timeoutMs,
         maxBuffer: GIT_MAX_BUFFER,
-        env: extraEnv ? { ...process.env, ...extraEnv } : undefined,
+        /*
+         * 所有用户提供的路径一律按字面量解释，禁止 git 把 `:(top)xxx`、
+         * 通配符等当作 pathspec 魔法（否则可能突破工作区目录边界）。
+         */
+        env: {
+          ...process.env,
+          GIT_LITERAL_PATHSPECS: "1",
+          ...extraEnv,
+        },
       },
       (error, stdout, stderr) => {
         const code =
@@ -1075,6 +1083,10 @@ function validatePath(root: string, relativePath: string): string {
   }
   if (normalized.startsWith("/") || /^[A-Za-z]:/.test(normalized)) {
     throw new Error("文件路径必须相对工作区");
+  }
+  // 拒绝 pathspec 魔法前缀（`:...`）：路径只应指向工作区内具体文件
+  if (normalized.startsWith(":")) {
+    throw new Error("文件路径不合法");
   }
 
   const target = resolve(root, normalized);

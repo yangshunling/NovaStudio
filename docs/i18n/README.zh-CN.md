@@ -1,5 +1,5 @@
 <h1 align="center">
-  <a href="https://github.com/yangshunling/NovaStudio"><img src="resources/logo.png" alt="Nova Studio" width="40" valign="middle" /></a> Nova Studio
+  <a href="https://github.com/yangshunling/NovaStudio"><img src="../../resources/logo.png" alt="Nova Studio" width="40" valign="middle" /></a> Nova Studio
 </h1>
 
 <p align="center">
@@ -9,15 +9,15 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · <b>简体中文</b> · <a href="README.ko.md">한국어</a> · <a href="README.ja.md">日本語</a>
+  <a href="../../README.md">English</a> · <b>简体中文</b> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ko.md">한국어</a> · <a href="README.ja.md">日本語</a> · <a href="README.es.md">Español</a> · <a href="README.ru.md">Русский</a>
 </p>
 
-<h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>下载 Windows / macOS / Linux 版</ins></a></h3>
+<h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>下载 Nova Studio</ins></a></h3>
 
-<p align="center"><sub>v1.0.0 · Windows x64 · macOS（Intel 与 Apple 芯片）· Linux（AppImage / deb）</sub></p>
+<p align="center">v1.0.0 · Windows x64 · macOS（Intel 与 Apple 芯片）· Linux（AppImage / deb）</p>
 
 <p align="center">
-  <a href="resources/preview/封面.png"><img src="resources/preview/封面.png" alt="Nova Studio 品牌封面：一个窗口，管理你的整个 AI 数字团队" width="100%" /></a>
+  <a href="../../resources/preview/封面.png"><img src="../../resources/preview/封面.png" alt="Nova Studio 品牌封面：一个窗口，管理你的整个 AI 数字团队" width="100%" /></a>
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <a href="#session">会话工作台</a> · <a href="#workflow">工作流</a> · <a href="#employees">数字员工</a> · <a href="#assets">资产</a> · <a href="#workspace">工作区</a> · <a href="#usage">用量统计</a> · <a href="#local-first">本地优先</a> · <a href="#quick-start">快速开始</a> · <a href="#docs">文档</a>
+  <a href="#session">会话工作台</a> · <a href="#workflow">工作流</a> · <a href="#employees">数字员工</a> · <a href="#assets">资产</a> · <a href="#workspace">工作区</a> · <a href="#usage">用量统计</a> · <a href="#local-first">本地优先</a>
 </p>
 
 ---
@@ -37,7 +37,7 @@
 
 多会话并行，历史完整保留，重启后可继续回放。
 
-<p align="center"><a href="resources/preview/Nova夜.png"><img src="resources/preview/Nova夜.png" alt="会话工作台：左侧会话列表，中间对话与工具调用，右侧文件树与 Git" width="100%"></a></p>
+<p align="center"><a href="../../resources/preview/Nova夜.png"><img src="../../resources/preview/Nova夜.png" alt="会话工作台：左侧会话列表，中间对话与工具调用，右侧文件树与 Git" width="100%"></a></p>
 
 <p align="center"><sub>多会话并行 · 思考过程与工具调用可展开 · 右侧文件树、Git 与终端</sub></p>
 
@@ -52,7 +52,7 @@
 
 节点引用数字员工，连线决定先后。分支并行、汇合等待，每一步的结果与产物都会保存。
 
-<p align="center"><a href="resources/preview/工作流.png"><img src="resources/preview/工作流.png" alt="工作流画布：需求澄清、架构方案、前后端并行实现、代码评审、回归测试" width="100%"></a></p>
+<p align="center"><a href="../../resources/preview/工作流.png"><img src="../../resources/preview/工作流.png" alt="工作流画布：需求澄清、架构方案、前后端并行实现、代码评审、回归测试" width="100%"></a></p>
 
 <p align="center"><sub>需求澄清 → 架构方案 → 前后端并行实现 → 代码评审 → 回归测试 → 结束</sub></p>
 
@@ -67,7 +67,7 @@
 
 人设、职责与可用能力，定义一次，多处复用。
 
-<p align="center"><a href="resources/preview/数字员工.png"><img src="resources/preview/数字员工.png" alt="数字员工卡片：头像、职位、职责与绑定的 MCP、Skill、知识库" width="100%"></a></p>
+<p align="center"><a href="../../resources/preview/数字员工.png"><img src="../../resources/preview/数字员工.png" alt="数字员工卡片：头像、职位、职责与绑定的 MCP、Skill、知识库" width="100%"></a></p>
 
 <p align="center"><sub>架构师 · 产品经理 · 需求分析师 · 前端 / 后端工程师 · 测试工程师 · 数据分析师 · 代码评审员</sub></p>
 
@@ -81,7 +81,7 @@
 
 Skill、MCP、知识库与提示词统一沉淀为可引用的资产，按需绑定给数字员工。
 
-<p align="center"><a href="resources/preview/MCP.png"><img src="resources/preview/MCP.png" alt="MCP 服务卡片：transport、地址、描述与引用该服务的员工数" width="100%"></a></p>
+<p align="center"><a href="../../resources/preview/MCP.png"><img src="../../resources/preview/MCP.png" alt="MCP 服务卡片：transport、地址、描述与引用该服务的员工数" width="100%"></a></p>
 
 <p align="center"><sub>MCP · stdio / HTTP / SSE 统一管理</sub></p>
 
@@ -96,7 +96,7 @@ Skill、MCP、知识库与提示词统一沉淀为可引用的资产，按需绑
 
 不必离开 Nova，右侧常驻文件树、Git 状态与终端。
 
-<p align="center"><a href="resources/preview/工作区.png"><img src="resources/preview/工作区.png" alt="工作区：变更列表、diff、分支与提交" width="100%"></a></p>
+<p align="center"><a href="../../resources/preview/工作区.png"><img src="../../resources/preview/工作区.png" alt="工作区：变更列表、diff、分支与提交" width="100%"></a></p>
 
 <p align="center"><sub>变更列表 · diff · 分支与提交在同一控制台</sub></p>
 
@@ -110,7 +110,7 @@ Skill、MCP、知识库与提示词统一沉淀为可引用的资产，按需绑
 
 每一次对话、工作流与自动化运行都会记入本地用量账本，token 消耗与费用一目了然。
 
-<p align="center"><a href="resources/preview/用量统计.png"><img src="resources/preview/用量统计.png" alt="用量统计：总览指标、token 消耗堆叠图、Token 构成、时段热力图与会话 Top 榜" width="100%"></a></p>
+<p align="center"><a href="../../resources/preview/用量统计.png"><img src="../../resources/preview/用量统计.png" alt="用量统计：总览指标、token 消耗堆叠图、Token 构成、时段热力图与会话 Top 榜" width="100%"></a></p>
 
 <p align="center"><sub>区间总览 · token 趋势与构成 · 时段热力图 · 会话 Top 榜</sub></p>
 
@@ -165,13 +165,13 @@ npm run package:linux # 打包 Linux AppImage / deb 到 release/
 
 | 分组 | 文档 |
 |---|---|
-| 产品与架构 | [产品定位与功能全景](docs/00-产品定位与功能全景.md) · [技术栈与工程结构](docs/01-技术栈与工程结构.md) · [系统架构与关键决策](docs/02-系统架构与关键决策.md) · [数据模型与数据库](docs/03-数据模型与数据库.md) · [IPC 契约参考](docs/04-IPC契约参考.md) |
-| 运行时 | [Agent 运行时抽象](docs/05-Agent运行时抽象.md) · [Claude Code 适配层](docs/06-Claude-Code适配层.md) · [会话与聊天子系统](docs/07-会话与聊天子系统.md) · [Claude Code CLI 参数参考](docs/27-Claude-Code-CLI参数参考.md) |
-| 工作流 | [图模型与校验](docs/08-工作流-图模型与校验.md) · [调度与执行](docs/09-工作流-调度与执行.md) · [审核、续跑与产物](docs/10-工作流-审核续跑与产物.md) |
-| 能力资产 | [数字员工与能力绑定](docs/11-数字员工与能力绑定.md) · [MCP 服务管理](docs/12-MCP服务管理.md) · [Skill 技能管理](docs/13-Skill技能管理.md) · [知识库与全文检索](docs/14-知识库与全文检索.md) · [任务中心与触发器](docs/16-任务中心与触发器.md) |
-| 个人工作 | [待办、提示词与周报](docs/26-待办提示词与周报.md) |
-| 工作区与界面 | [工作区：文件、Git 与终端](docs/15-工作区-文件-Git-终端.md) · [前端架构与状态管理](docs/17-前端架构与状态管理.md) · [页面与交互规格](docs/18-页面与交互规格.md) · [设计系统与皮肤](docs/19-设计系统与皮肤.md) · [设置与 Agent 配置](docs/20-设置与Agent配置.md) · [工作区设计语言](docs/25-工作区设计语言.md) |
-| 工程保障 | [安全与数据隔离](docs/21-安全与数据隔离.md) · [构建、打包、发布与更新](docs/22-构建打包发布与更新.md) · [测试与质量保障](docs/23-测试与质量保障.md) · [复刻实施指南](docs/24-复刻实施指南.md) |
+| 产品与架构 | [产品定位与功能全景](../design/00-产品定位与功能全景.md) · [技术栈与工程结构](../design/01-技术栈与工程结构.md) · [系统架构与关键决策](../design/02-系统架构与关键决策.md) · [数据模型与数据库](../design/03-数据模型与数据库.md) · [IPC 契约参考](../design/04-IPC契约参考.md) |
+| 运行时 | [Agent 运行时抽象](../design/05-Agent运行时抽象.md) · [Claude Code 适配层](../design/06-Claude-Code适配层.md) · [会话与聊天子系统](../design/07-会话与聊天子系统.md) · [Claude Code CLI 参数参考](../design/27-Claude-Code-CLI参数参考.md) |
+| 工作流 | [图模型与校验](../design/08-工作流-图模型与校验.md) · [调度与执行](../design/09-工作流-调度与执行.md) · [审核、续跑与产物](../design/10-工作流-审核续跑与产物.md) |
+| 能力资产 | [数字员工与能力绑定](../design/11-数字员工与能力绑定.md) · [MCP 服务管理](../design/12-MCP服务管理.md) · [Skill 技能管理](../design/13-Skill技能管理.md) · [知识库与全文检索](../design/14-知识库与全文检索.md) · [任务中心与触发器](../design/16-任务中心与触发器.md) |
+| 个人工作 | [待办、提示词与周报](../design/26-待办提示词与周报.md) |
+| 工作区与界面 | [工作区：文件、Git 与终端](../design/15-工作区-文件-Git-终端.md) · [前端架构与状态管理](../design/17-前端架构与状态管理.md) · [页面与交互规格](../design/18-页面与交互规格.md) · [设计系统与皮肤](../design/19-设计系统与皮肤.md) · [设置与 Agent 配置](../design/20-设置与Agent配置.md) · [工作区设计语言](../design/25-工作区设计语言.md) |
+| 工程保障 | [安全与数据隔离](../design/21-安全与数据隔离.md) · [构建、打包、发布与更新](../design/22-构建打包发布与更新.md) · [测试与质量保障](../design/23-测试与质量保障.md) · [复刻实施指南](../design/24-复刻实施指南.md) |
 
 ## 路线图
 
@@ -197,11 +197,11 @@ npm run package:linux # 打包 Linux AppImage / deb 到 release/
 
 - **微信**：扫码添加作者微信，反馈问题或交流使用心得。
 
-  <img src="resources/preview/wechat-qr.png" alt="作者微信二维码" width="160" />
+  <img src="../../resources/preview/wechat-qr.png" alt="作者微信二维码" width="160" />
 
 - **反馈与想法**：使用中遇到问题，或有功能建议？欢迎[提交 Issue](https://github.com/yangshunling/NovaStudio/issues)。
 - **支持我们**：给这个仓库点个 [Star](https://github.com/yangshunling/NovaStudio)，关注后续更新。
 
 ## 许可证
 
-Nova Studio 是自由且开源的软件，遵循 [MIT 许可证](LICENSE)。
+Nova Studio 是自由且开源的软件，遵循 [MIT 许可证](../../LICENSE)。

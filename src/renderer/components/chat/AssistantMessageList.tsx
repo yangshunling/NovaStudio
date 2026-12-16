@@ -38,11 +38,11 @@ import {
   FileText,
   FolderTree,
   ListChecks,
+  Pencil,
   RotateCcw,
 } from "lucide-react";
 import type {
   AgentEvent,
-  DisplayReference,
   Message,
   ReferenceKind,
   ToolKind,
@@ -52,13 +52,17 @@ import { clamp } from "@shared/math";
 import { TOOL_TARGET_KEYS, readStringField } from "@shared/tool-input";
 import {
   selectCurrentMessages,
+  selectCurrentStreaming,
   selectEffectiveAgentId,
   selectEffectiveEmployeeId,
   useChatStore,
 } from "../../stores/chat";
 import { useEmployeesStore } from "../../stores/employees";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
-import { REVEAL_MESSAGE_EVENT } from "../../lib/chat-events";
+import {
+  REVEAL_MESSAGE_EVENT,
+  requestComposerFocus,
+} from "../../lib/chat-events";
 import { formatJson, getAgentName, toMessage } from "../../lib/utils";
 import { imageSrc } from "../../lib/attachment";
 import { copyText } from "../../lib/clipboard";
@@ -297,6 +301,11 @@ export function AssistantMessageList({
       : false,
   );
   const loadEarlierMessages = useChatStore((s) => s.loadEarlierMessages);
+  const earlierError = useChatStore((s) =>
+    s.currentSessionId
+      ? s.earlierErrorBySession[s.currentSessionId]
+      : undefined,
+  );
   const visibleMessages = useMemo(
     () => messages.slice(start),
     [messages, start],
@@ -454,16 +463,25 @@ export function AssistantMessageList({
           id={CHAT_VIEWPORT_ID}
           className="ui-chat-scale ui-chat-gutter h-full overflow-y-auto py-4"
         >
-          {(start > 0 || hasMore) && (
-            <div className="flex justify-center pb-3">
+          {(start > 0 || hasMore || earlierError) && (
+            <div className="flex flex-col items-center gap-1.5 pb-3">
               <button
                 type="button"
                 onClick={loadEarlier}
                 disabled={loadingEarlier}
                 className="rounded-lg border border-border bg-transparent px-3 py-1.5 ui-type-note text-text-secondary transition-colors hover:bg-surface-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {loadingEarlier ? "正在载入更早的消息…" : "载入更早的消息"}
+                {loadingEarlier
+                  ? "正在载入更早的消息…"
+                  : earlierError
+                    ? "载入失败，点击重试"
+                    : "载入更早的消息"}
               </button>
+              {earlierError && !loadingEarlier && (
+                <p className="ui-type-sub text-error break-words">
+                  {earlierError}
+                </p>
+              )}
             </div>
           )}
           <ThreadPrimitive.Empty>
@@ -488,6 +506,11 @@ function ThreadEmpty({
       s.loadingHistoryFor !== null &&
       s.loadingHistoryFor === s.currentSessionId,
   );
+  const historyError = useChatStore((s) =>
+    s.currentSessionId ? s.historyErrorBySession[s.currentSessionId] : undefined,
+  );
+  const selectSession = useChatStore((s) => s.selectSession);
+  const pendingFirstMessage = useChatStore((s) => s.pendingFirstMessage);
   const project = projects.find((p) => p.id === currentProjectId);
   const agents = useChatStore((s) => s.agents);
   const agentId = useChatStore(selectEffectiveAgentId);
@@ -502,6 +525,56 @@ function ThreadEmpty({
           <div className="history-progress-bar" />
         </div>
         <p className="ui-type-body text-text-secondary">历史记录正在恢复中</p>
+      </div>
+    );
+  }
+
+  /*
+   * 历史加载失败：必须与「空会话」区分开。
+   * 否则用户会以为历史丢了，甚至在其实有内容的会话里继续发消息。
+   */
+  if (historyError) {
+    return (
+      <div className="mx-auto mt-24 flex w-full max-w-sm flex-col items-center gap-3 rounded-lg border border-border bg-surface px-6 py-6 text-center">
+        <AlertTriangle className="h-5 w-5 text-error" aria-hidden />
+        <p className="ui-type-body font-medium text-text">历史记录加载失败</p>
+        <p className="ui-type-note text-text-muted break-words">{historyError}</p>
+        <button
+          type="button"
+          onClick={() => {
+            const id = useChatStore.getState().currentSessionId;
+            if (id) void selectSession(id);
+          }}
+          className="ui-btn ui-btn-sm"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          重试
+        </button>
+      </div>
+    );
+  }
+
+  /*
+   * 首条消息发出后会话创建是异步的：先显示用户气泡预览与等待提示，
+   * 避免输入框已清空、界面却停在空态让人怀疑没发出去。
+   */
+  if (pendingFirstMessage) {
+    const preview =
+      pendingFirstMessage.display.trim() ||
+      (pendingFirstMessage.hasImages ? "[图片]" : "") ||
+      pendingFirstMessage.references[0]?.name ||
+      "";
+    return (
+      <div className="mx-auto flex min-h-full w-full max-w-[var(--c-layout-content)] flex-col justify-center gap-3 py-12">
+        <div className="flex justify-end">
+          <UserBubble>
+            <span className="opacity-80">{preview || "（空消息）"}</span>
+          </UserBubble>
+        </div>
+        <div className="flex items-center justify-end gap-2 ui-type-sub text-text-muted">
+          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-border border-t-accent" />
+          正在创建会话并发送…
+        </div>
       </div>
     );
   }
@@ -601,6 +674,21 @@ function useFreshMessage(): boolean {
 
 function UserMessage() {
   const fresh = useFreshMessage();
+  const text = useAuiState((s) =>
+    s.message.content
+      .map((part) => (part.type === "text" ? part.text : ""))
+      .filter(Boolean)
+      .join("\n\n"),
+  );
+  const editInComposer = () => {
+    if (!text.trim()) return;
+    const state = useChatStore.getState();
+    state.setDraft(
+      state.currentSessionId ?? "__new__",
+      text,
+    );
+    requestComposerFocus();
+  };
 
   return (
     <MessagePrimitive.Root
@@ -615,7 +703,21 @@ function UserMessage() {
        * 操作行独占第二行并右对齐，与气泡右缘对齐；按钮常驻占位、
        * 只做透明度过渡，避免悬停时把下方消息整体推下去。
        */}
-      <div className="mt-2 flex w-full justify-end">
+      <div className="mt-2 flex w-full items-center justify-end gap-1">
+        {text.trim() && (
+          <div className={MESSAGE_ACTION_REVEAL}>
+            <button
+              type="button"
+              onClick={editInComposer}
+              title="放回输入框继续编辑"
+              aria-label="编辑这条消息"
+              className={MESSAGE_ACTION_CLASS}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              <span>编辑</span>
+            </button>
+          </div>
+        )}
         <CopyMessageButton title="复制这条消息" />
       </div>
       <NovaAvatar className="ui-chat-avatar-right" />
@@ -700,6 +802,7 @@ function AssistantMessage() {
    * 提示语会时隐时现。消息级状态在整个回复结束前一直为 running。
    */
   const running = useAuiState((s) => s.message.status?.type === "running");
+  const messageId = useAuiState((s) => s.message.id);
   const fresh = useFreshMessage();
 
   return (
@@ -727,7 +830,12 @@ function AssistantMessage() {
         {/* 固定在整条回复末尾：不论是思考、工具调用还是正文流式，只要没结束就一直在 */}
         {running && <WorkingIndicator />}
         {/* 回复结束后才出现：流式复制到一半的文本没有意义 */}
-        {!running && <CopyMessageButton title="复制整条回答" />}
+        {!running && (
+          <div className="flex items-center gap-1">
+            <CopyMessageButton title="复制整条回答" />
+            <RegenerateButton messageId={messageId} />
+          </div>
+        )}
       </div>
     </MessagePrimitive.Root>
   );
@@ -742,6 +850,48 @@ function AssistantMessage() {
  * 按钮常驻占一行高度（只做透明度过渡），否则悬停时出现会把下面的消息
  * 整体推下去，阅读时视线跟着跳。
  */
+/**
+ * 消息操作按钮的统一样式与显隐约定：
+ * 所有操作（编辑 / 复制 / 重新生成）共用同一套按钮外观，
+ * 常驻占位、仅在悬浮消息或键盘聚焦时浮现，避免显隐不一致或撑动布局。
+ */
+const MESSAGE_ACTION_CLASS =
+  "flex items-center gap-1.5 rounded-md border border-transparent px-2 py-1 ui-type-sub text-text-muted transition-colors hover:border-border/70 hover:bg-surface-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-30";
+const MESSAGE_ACTION_REVEAL =
+  "flex h-6 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/message:opacity-100";
+
+/** 重新生成这条回答：复用该轮用户消息（含图片 / 引用），替换掉当前回复 */
+function RegenerateButton({ messageId }: { messageId: string }) {
+  const streaming = useChatStore(selectCurrentStreaming);
+  const [busy, setBusy] = useState(false);
+  const disabled = streaming || busy;
+  return (
+    <div className={MESSAGE_ACTION_REVEAL}>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => {
+          if (busy) return;
+          setBusy(true);
+          void useChatStore
+            .getState()
+            .retryTurn(messageId)
+            .catch((err) => {
+              toast.error(toMessage(err), 5000);
+            })
+            .finally(() => setBusy(false));
+        }}
+        title={streaming ? "当前会话正在运行，结束后可重新生成" : "重新生成这条回答"}
+        aria-label="重新生成这条回答"
+        className={MESSAGE_ACTION_CLASS}
+      >
+        <RotateCcw className="h-3.5 w-3.5" />
+        <span>重新生成</span>
+      </button>
+    </div>
+  );
+}
+
 function CopyMessageButton({ title }: { title: string }) {
   const text = useAuiState((s) =>
     s.message.content
@@ -774,13 +924,13 @@ function CopyMessageButton({ title }: { title: string }) {
   };
 
   return (
-    <div className="flex h-6 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/message:opacity-100">
+    <div className={MESSAGE_ACTION_REVEAL}>
       <button
         type="button"
         onClick={copy}
         title={copied ? "已复制" : title}
         aria-label={copied ? "已复制" : title}
-        className="flex items-center gap-1.5 rounded-md border border-transparent px-2 py-1 ui-type-sub text-text-muted transition-colors hover:border-border/70 hover:bg-surface-hover hover:text-text"
+        className={MESSAGE_ACTION_CLASS}
       >
         {copied ? (
           <Check className="h-3.5 w-3.5 text-success" />
@@ -852,11 +1002,49 @@ function AnswerPart() {
    * 因此间隔随文本长度自适应：短文本保持打字机手感，长文本降低刷新频率。
    */
   const text = useThrottledValue(part.text, markdownInterval(part.text.length));
+  const [expanded, setExpanded] = useState(false);
+  /** 超长回答默认折叠，避免一条回复长期占满整个视口 */
+  const isLong =
+    !running && (text.length > 6000 || text.split("\n").length > 80);
 
   // 助手正文不再套气泡外框：正文直接落在内容列上，与输入框左右对齐
+  if (isLong && !expanded) {
+    return (
+      <div className="relative w-full text-text">
+        <div className="max-h-[28rem] overflow-hidden">
+          <StreamingMarkdown content={text} streaming={false} />
+        </div>
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-bg to-transparent"
+        />
+        <div className="flex justify-center pt-2">
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            className="rounded-lg border border-border bg-surface px-3 py-1.5 ui-type-sub text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
+          >
+            展开完整回答（共 {text.length.toLocaleString("zh-CN")} 字）
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full text-text">
       <StreamingMarkdown content={text} streaming={running} />
+      {isLong && expanded && (
+        <div className="flex justify-center pt-2">
+          <button
+            type="button"
+            onClick={() => setExpanded(false)}
+            className="rounded-lg border border-border bg-surface px-3 py-1.5 ui-type-sub text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
+          >
+            收起回答
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -929,46 +1117,19 @@ function ToolPart(props: ToolCallMessagePartProps) {
 }
 
 function ErrorPart(props: DataMessagePartProps<{ message: string }>) {
+  const messageId = useAuiState((s) => s.message.id);
+  const [retrying, setRetrying] = useState(false);
   const retry = () => {
-    const state = useChatStore.getState();
-    const sessionId = state.currentSessionId;
-    if (!sessionId) {
-      toast.error("当前没有可重试的会话");
-      return;
-    }
-    const messages = state.messagesBySession[sessionId] ?? [];
-    const lastUser = [...messages].reverse().find((item) => item.role === "user");
-    const text = lastUser ? textFromEvents(lastUser.content) : "";
-    /*
-     * 重试要把引用一起带上：引用说明不在展示正文里，
-     * 用落库时保留的 promptText 重建完整 prompt。
-     */
-    const references: DisplayReference[] = lastUser
-      ? lastUser.content
-          .filter(
-            (event): event is Extract<AgentEvent, { type: "reference" }> =>
-              event.type === "reference",
-          )
-          .map((event) => ({
-            kind: event.kind,
-            name: event.name,
-            detail: event.detail,
-            promptText: event.promptText,
-          }))
-      : [];
-    const prompt = [
-      text,
-      ...references
-        .map((reference) => reference.promptText)
-        .filter((value): value is string => Boolean(value)),
-    ].join("\n");
-    if (!prompt.trim()) {
-      toast.error("没有找到可重试的用户消息");
-      return;
-    }
-    void state.sendMessage(prompt, text, undefined, references).catch((err) => {
-      toast.error(toMessage(err), 5000);
-    });
+    if (retrying) return;
+    setRetrying(true);
+    // 按「这条错误所属的轮次」重试：带图片/引用，复用原用户气泡，不重复提问
+    void useChatStore
+      .getState()
+      .retryTurn(messageId)
+      .catch((err) => {
+        toast.error(toMessage(err), 5000);
+      })
+      .finally(() => setRetrying(false));
   };
 
   const copy = () => {
@@ -988,9 +1149,10 @@ function ErrorPart(props: DataMessagePartProps<{ message: string }>) {
         <button
           type="button"
           onClick={retry}
-          title="重试上一条消息"
-          aria-label="重试上一条消息"
-          className="rounded-sm p-1 text-error/80 transition-colors hover:bg-error/10 hover:text-error"
+          disabled={retrying}
+          title="重新执行这一轮"
+          aria-label="重新执行这一轮"
+          className="rounded-sm p-1 text-error/80 transition-colors hover:bg-error/10 hover:text-error disabled:opacity-40"
         >
           <RotateCcw className="h-3.5 w-3.5" />
         </button>

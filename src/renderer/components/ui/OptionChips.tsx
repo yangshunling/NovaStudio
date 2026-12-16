@@ -47,6 +47,10 @@ interface BaseProps {
   variant?: "pill" | "rect";
   /** pill 变体的内边距：sm（默认，筛选条）/ md（表单内选项） */
   size?: "sm" | "md";
+  /** Field cloneElement 注入：让外层 label 关联到选项组 */
+  id?: string;
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
 }
 
 interface SingleModeProps extends BaseProps {
@@ -90,7 +94,13 @@ export function OptionChips(props: OptionChipsProps) {
         }`;
 
   return (
-    <div className={`${CHIPS_CONTAINER} ${className}`.trim()}>
+    <div
+      id={props.id}
+      role="group"
+      aria-labelledby={props["aria-labelledby"]}
+      aria-describedby={props["aria-describedby"]}
+      className={`${CHIPS_CONTAINER} ${className}`.trim()}
+    >
       {items.map((item) => {
         const active = isSelected(item.id);
         const handleClick = () => {
@@ -103,6 +113,7 @@ export function OptionChips(props: OptionChipsProps) {
             key={item.id}
             type="button"
             disabled={item.disabled}
+            aria-pressed={active}
             onClick={handleClick}
             className={chipClass(active)}
           >

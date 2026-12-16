@@ -10,18 +10,34 @@
  */
 
 import { existsSync } from "fs";
-import { basename, join } from "path";
+import { basename, join, resolve } from "path";
 import { parseKeyValueLines, splitArgs } from "../../shared/mcp";
 import type {
   DigitalEmployee,
   EmployeeMcpServer,
 } from "../../shared/types";
 import { claudeSkillsDir, readClaudeMcpServers } from "../agents/claude/config";
+import { isInside } from "../utils/paths";
 
 /** `claude-global:<key>` / `library:<key>` → `<key>` */
 function stripAssetOrigin(value: string): string {
   const index = value.indexOf(":");
   return index >= 0 ? value.slice(index + 1) : value;
+}
+
+/**
+ * 技能引用键的合法性校验。
+ *
+ * 引用键会直接作为 ~/.claude/skills 与员工 home 下的目录名（同时用于
+ * 删除与建链），绝不允许路径分隔符、`..` 或 Windows 非法字符。
+ * 非法时返回 null，由调用方跳过并给出警告。
+ */
+export function sanitizeSkillKey(raw: string): string | null {
+  const key = stripAssetOrigin(raw).trim();
+  if (!key || key === "." || key === "..") return null;
+  if (/[\\/:*?"<>|\0]/.test(key)) return null;
+  if (key.endsWith(".") || key.endsWith(" ")) return null;
+  return key;
 }
 
 interface ResolvedSkill {
@@ -42,24 +58,43 @@ interface ResolvedSkill {
  */
 export function resolveEmployeeSkills(
   employee: Pick<DigitalEmployee, "skills">,
+  warnings?: string[],
 ): ResolvedSkill[] {
   const result: ResolvedSkill[] = [];
   const seenKeys = new Set<string>();
   const seenTargets = new Set<string>();
+  const skillsRoot = resolve(claudeSkillsDir());
 
   for (const ref of employee.skills.filter((item) => item.enabled)) {
-    const key = stripAssetOrigin(ref.assetId || ref.name || "").trim();
-    if (!key || seenKeys.has(key)) continue;
+    const key = sanitizeSkillKey(ref.assetId || ref.name || "");
+    if (!key) {
+      warnings?.push(
+        `技能引用「${ref.name || ref.assetId || "未命名"}」不合法，已忽略。`,
+      );
+      continue;
+    }
+    if (seenKeys.has(key)) continue;
     seenKeys.add(key);
 
-    // 新版引用从全局技能目录复制；旧版 source 直接记录了技能目录路径
-    const source = ref.assetId
-      ? join(claudeSkillsDir(), key)
-      : ref.source && existsSync(ref.source)
-        ? ref.source
-        : join(claudeSkillsDir(), key);
+    // 新版引用从全局技能目录复制；旧版 source 直接记录了技能目录路径，
+    // 但同样必须落在全局技能目录内，拒绝指向任意路径的历史 / 脏数据
+    let source = join(skillsRoot, key);
+    if (!ref.assetId && ref.source && existsSync(ref.source)) {
+      const candidate = resolve(ref.source);
+      if (!isInside(skillsRoot, candidate)) {
+        warnings?.push(
+          `技能「${ref.name || key}」的来源不在全局技能目录内，已忽略。`,
+        );
+        continue;
+      }
+      source = candidate;
+    }
 
-    const targetKey = ref.assetId ? key : basename(source) || key;
+    const targetKey = ref.assetId ? key : sanitizeSkillKey(basename(source) || key);
+    if (!targetKey) {
+      warnings?.push(`技能「${ref.name || key}」目录名不合法，已忽略。`);
+      continue;
+    }
     if (seenTargets.has(targetKey)) continue;
     seenTargets.add(targetKey);
 

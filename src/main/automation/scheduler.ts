@@ -88,6 +88,8 @@ export function createScheduler(
   const running = new Set<string>();
   /** 已被用户请求停止的任务 id —— 防止 run 结束后覆写用户已看到的停止状态 */
   const stopping = new Set<string>();
+  /** 调度器已停止（应用退出）：不再拾取新任务，准备中的任务也不再启动 Agent */
+  let stopped = false;
 
   /** 更新任务状态并推送变更 */
   function patchTask(
@@ -116,7 +118,7 @@ export function createScheduler(
   }
 
   function tick(): void {
-    if (ticking) return;
+    if (ticking || stopped) return;
     ticking = true;
     try {
       const slots = concurrencyLimit() - running.size;
@@ -140,16 +142,20 @@ export function createScheduler(
     try {
       await execute(task);
     } catch (err) {
-      // 任何未预期的异常都必须落到 failed，绝不能把任务留在 running。
-      // 应用退出时数据库可能已关闭，收尾失败只记录日志。
-      try {
-        patchTask(task.id, {
-          status: "failed",
-          error: String(err),
-          completedAt: Date.now(),
-        });
-      } catch {
-        console.warn("[automation] 任务收尾失败：", err);
+      // 用户已停止 / 应用退出：状态已由 stopTask 写入或交给下次启动恢复，
+      // 不能被异常收尾覆写
+      if (!stopping.has(task.id)) {
+        // 任何未预期的异常都必须落到 failed，绝不能把任务留在 running。
+        // 应用退出时数据库可能已关闭，收尾失败只记录日志。
+        try {
+          patchTask(task.id, {
+            status: "failed",
+            error: String(err),
+            completedAt: Date.now(),
+          });
+        } catch {
+          console.warn("[automation] 任务收尾失败：", err);
+        }
       }
     } finally {
       running.delete(task.id);
@@ -158,6 +164,7 @@ export function createScheduler(
   }
 
   async function execute(task: AutomationTask): Promise<void> {
+    if (stopped || stopping.has(task.id)) return;
     patchTask(task.id, { status: "running", startedAt: Date.now() });
 
     const project = db.getProject(task.projectId);
@@ -211,6 +218,20 @@ export function createScheduler(
     }
 
     /*
+     * 准备阶段可能持续数秒，期间用户点了停止或应用开始退出：
+     * 此时还没有启动 Agent 进程，直接放弃本轮（撤回准备阶段记的消息计数），
+     * 绝不能继续调用 agentService.run 浪费一次完整的模型调用。
+     */
+    if (stopped || stopping.has(task.id)) {
+      try {
+        db.touchSession(session.id, { countDelta: -1 });
+      } catch {
+        // 退出竞态下数据库可能已关闭，忽略
+      }
+      return;
+    }
+
+    /*
      * 发言者前缀只加在送入 CLI 的上下文里（与聊天入口一致）：
      * 落库与详情页仍是用户原始指令，模型则能明确本次由谁执行。
      */
@@ -233,6 +254,7 @@ export function createScheduler(
       permissionMode: HEADLESS_PERMISSION_MODE,
       interactivePermissions: false,
       employeeId: employee?.id ?? null,
+      shouldCancel: () => stopped || stopping.has(task.id),
       ...(run.env ? { env: run.env } : {}),
       ...(run.envRemove ? { envRemove: run.envRemove } : {}),
       extraArgs: run.extraArgs,
@@ -271,6 +293,7 @@ export function createScheduler(
   return {
     start(): void {
       if (timer) return;
+      stopped = false;
       // 首次启动：先收拾上一个进程留下的 running 任务，再开始轮询
       recoverStuckTasks();
       // 用 setTimeout 逐次重新武装，使轮询周期设置在下一周期即生效
@@ -294,13 +317,15 @@ export function createScheduler(
     },
 
     stop(): void {
+      stopped = true;
       if (timer) {
         clearTimeout(timer);
         timer = null;
       }
-      // 应用退出时不能只停轮询：正在执行的任务对应的 Agent 进程也必须中断，
-      // 否则 Electron 退出后子进程会成为孤儿。
+      // 应用退出时不能只停轮询：正在执行 / 准备中的任务也必须中断，
+      // 否则 Electron 退出后子进程会成为孤儿，或准备完成后又拉起新进程。
       for (const taskId of running) {
+        stopping.add(taskId);
         const task = db.getAutomationTask(taskId);
         if (task?.sessionId) agentService.abort(task.sessionId);
       }

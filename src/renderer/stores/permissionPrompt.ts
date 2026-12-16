@@ -27,6 +27,8 @@ interface PermissionPromptState {
   submitting: boolean;
   /** 每个会话的待处理数量（会话列表角标用；保持引用稳定） */
   countBySession: Record<string, number>;
+  /** 回答失败时的错误文案（按 requestId 记录）：请求保留在队列里，可再次点击重试 */
+  errors: Record<string, string>;
 
   /** 重载后合并主进程的待处理列表 */
   hydrate: (views: PermissionPromptView[]) => void;
@@ -34,7 +36,11 @@ interface PermissionPromptState {
   resolve: (resolved: PermissionPromptResolved) => void;
   /** 会话被删除 / 运行结束时清空 */
   clearSession: (sessionId: string) => void;
-  /** 回答指定请求；失败时移除并提示 */
+  /**
+   * 回答指定请求。
+   * 只有主进程确认写回成功后才移除；失败时保留请求并记录错误，
+   * 用户可以直接再点一次重试，而不是面对一个「消失但任务仍卡住」的界面。
+   */
   answer: (requestId: string, behavior: "allow" | "deny") => Promise<void>;
 }
 
@@ -45,6 +51,7 @@ export const usePermissionPromptStore = create<PermissionPromptState>(
     activeId: null,
     submitting: false,
     countBySession: {},
+    errors: {},
 
     hydrate: (views) => {
       if (views.length === 0) return;
@@ -91,10 +98,13 @@ export const usePermissionPromptStore = create<PermissionPromptState>(
         const countBySession = { ...state.countBySession };
         if (count <= 1) delete countBySession[resolved.sessionId];
         else countBySession[resolved.sessionId] = count - 1;
+        const errors = { ...state.errors };
+        delete errors[resolved.requestId];
         return {
           byId,
           order,
           countBySession,
+          errors,
           activeId:
             state.activeId === resolved.requestId
               ? (order[0] ?? null)
@@ -114,10 +124,13 @@ export const usePermissionPromptStore = create<PermissionPromptState>(
         const order = state.order.filter((id) => !removed.includes(id));
         const countBySession = { ...state.countBySession };
         delete countBySession[sessionId];
+        const errors = { ...state.errors };
+        for (const id of removed) delete errors[id];
         return {
           byId,
           order,
           countBySession,
+          errors,
           activeId:
             state.activeId && removed.includes(state.activeId)
               ? (order[0] ?? null)
@@ -131,7 +144,19 @@ export const usePermissionPromptStore = create<PermissionPromptState>(
       const view = byId[requestId];
       if (!view || submitting) return;
 
-      set({ submitting: true });
+      // 重新尝试前清掉上一次的错误提示
+      set((state) => {
+        if (!state.errors[requestId]) return { submitting: true };
+        const errors = { ...state.errors };
+        delete errors[requestId];
+        return { submitting: true, errors };
+      });
+      const fail = (message: string) => {
+        set((state) => ({
+          errors: { ...state.errors, [requestId]: message },
+        }));
+        toast.error(`授权未送达：${message}。请重试`, 6000);
+      };
       try {
         const result = await ipc.respondPermission(
           view.sessionId,
@@ -144,6 +169,14 @@ export const usePermissionPromptStore = create<PermissionPromptState>(
                 interrupt: false,
               },
         );
+        if (!result.ok) {
+          /*
+           * 写回失败：请求必须保留，否则 CLI 仍在等待授权而界面已无入口。
+           * 若主进程随后推送了 resolved，resolve 会把它正常清掉。
+           */
+          fail(result.error || "主进程未接受这次授权回答");
+          return;
+        }
         // 主进程可能已先推 resolved：resolve 幂等，重复调用无副作用
         resolve({
           sessionId: view.sessionId,
@@ -151,15 +184,8 @@ export const usePermissionPromptStore = create<PermissionPromptState>(
           reason: "answered",
           behavior,
         });
-        if (!result.ok) toast.error(result.error);
       } catch (err) {
-        resolve({
-          sessionId: view.sessionId,
-          requestId: view.requestId,
-          reason: "answered",
-          behavior,
-        });
-        toast.error(errorMessage(err));
+        fail(errorMessage(err));
       } finally {
         set({ submitting: false });
       }

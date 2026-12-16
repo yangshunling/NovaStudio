@@ -108,6 +108,11 @@ interface RunParams {
    * CLI 按自己的权限规则处理，不会等待界面。
    */
   interactivePermissions?: boolean;
+  /**
+   * 本轮是否把用户消息写入历史。
+   * 重试已有轮次时传 false：原用户消息已经落库，避免历史里出现两条相同提问。
+   */
+  recordUserMessage?: boolean;
   /** 本轮回答者：数字员工 id；null / 缺省表示走 Agent 全局配置 */
   employeeId?: string | null;
   /** 宿主侧旁路监听：除推送到渲染层外，引擎也需要实时拿到事件 */
@@ -271,6 +276,17 @@ export function createAgentService(
 ): AgentService {
   /** 并发运行表：sessionId → 运行句柄。仅在 run() 的 finally 中移除 */
   const running = new Map<string, RunSession>();
+  /**
+   * 准备阶段占位：sessionId → 取消标记。
+   *
+   * run() 在检查并发与登记 running 之间还有多处 await（历史导入、
+   * 图片落盘）。若这段窗口不算「会话忙」，并发调用会双双通过检查，
+   * abort() / shutdown() / waitForIdle() 也找不到可中断的对象。
+   * 进入 run() 时同步占位，交给 running 之前再移除。
+   */
+  const preparing = new Map<string, { canceled: boolean }>();
+  const isBusy = (sessionId: string): boolean =>
+    running.has(sessionId) || preparing.has(sessionId);
   /**
    * 待回答的工具授权询问。
    *
@@ -471,12 +487,29 @@ export function createAgentService(
    */
   async function waitForIdle(sessionId: string, timeoutMs = 5000): Promise<void> {
     const deadline = Date.now() + timeoutMs;
-    while (running.has(sessionId) && Date.now() < deadline) {
+    while (isBusy(sessionId) && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    if (running.has(sessionId)) {
+    if (isBusy(sessionId)) {
       console.warn(`[agent] 会话 ${sessionId} 未在 ${timeoutMs}ms 内结束，继续清理`);
     }
+  }
+
+  /** 请求中断某会话：准备阶段置取消标记，运行阶段直接 abort 进程 */
+  function requestAbort(sessionId: string): boolean {
+    const gate = preparing.get(sessionId);
+    if (gate) {
+      gate.canceled = true;
+      return true;
+    }
+    const runSession = running.get(sessionId);
+    if (!runSession) return false;
+    // 中断前先清掉待授权询问：进程即将被杀，界面不应继续等待
+    clearSessionPermissions(sessionId, "aborted", "运行已中断，工具授权请求已失效。");
+    // 不在此处移除表项：由 run() 的 finally 统一清理，
+    // 这样 run() 才能读到 runSession.aborted 来判断是否被中断
+    runSession.abort();
+    return true;
   }
 
   return {
@@ -529,15 +562,25 @@ export function createAgentService(
       const session = db.getSession(sessionId);
       if (!session) return failed(`会话不存在: ${sessionId}`);
 
-      // 同一会话只允许一个运行：running 表按 sessionId 存放句柄，
+      // 同一会话只允许一个运行：running / preparing 表按 sessionId 存放句柄，
       // 并发进入会互相覆盖，中断 / 状态判断都会错乱。
-      if (running.has(sessionId)) {
+      if (isBusy(sessionId)) {
         return failed("会话正在运行，请等待本次执行结束");
       }
 
       const provider = getProvider(session.agentId);
       if (!provider) return failed(`未知 Agent: ${session.agentId}`);
 
+      /*
+       * 同步占位：从下面的第一个 await 开始，直到 provider.start 返回把
+       * 句柄写进 running 之前，这段准备窗口也必须算「会话忙」。
+       */
+      const gate = { canceled: false };
+      preparing.set(sessionId, gate);
+      runningEmployees.set(sessionId, params.employeeId ?? null);
+      notifyActivityChanged();
+
+      try {
       /*
        * 权限模式解析顺序：调用方显式覆盖 → 会话快照 → Agent 本机默认。
        * 工作流 / 自动化会话没有工具栏，落库的 permission_mode 为 NULL，
@@ -587,11 +630,11 @@ export function createAgentService(
       }
 
       /*
-       * 历史导入是启动前最后一个 await：用户可能在这段时间点了停止。
-       * 从这里到 provider.start 之间全是同步代码，所以只需要在这里检查一次。
-       * 尚未落用户消息，取消是干净的无副作用退出。
+       * 历史导入期间用户可能点了停止（abort 会置 gate.canceled），
+       * 宿主也可能通过 shouldCancel 告知取消。此时尚未落用户消息，
+       * 取消是干净的无副作用退出。
        */
-      if (params.shouldCancel?.()) {
+      if (gate.canceled || params.shouldCancel?.()) {
         return {
           ok: true,
           exitCode: -1,
@@ -639,12 +682,29 @@ export function createAgentService(
         sessionId,
         userMsg.content,
       );
-      db.saveSessionMessage(sessionId, {
-        ...userMsg,
-        content: persistedUserContent,
-      });
+      /*
+       * 图片落盘同样有 await：期间到达的停止 / 退出请求必须在这里刹车，
+       * 否则取消会丢失，进程仍会被拉起。尚未写用户消息，可干净返回。
+       */
+      if (gate.canceled || params.shouldCancel?.()) {
+        return {
+          ok: true,
+          exitCode: -1,
+          duration: 0,
+          aborted: true,
+          canceled: true,
+        };
+      }
+      if (params.recordUserMessage !== false) {
+        db.saveSessionMessage(sessionId, {
+          ...userMsg,
+          content: persistedUserContent,
+        });
+      }
       const userMessageId = userMsg.id;
-      params.onUserMessage?.(userMessageId);
+      if (params.recordUserMessage !== false) {
+        params.onUserMessage?.(userMessageId);
+      }
 
       // 累积 assistant 消息的事件流（镜像渲染进程的 appendEvent 逻辑）
       let assistantContent: AgentEvent[] = [];
@@ -772,6 +832,8 @@ export function createAgentService(
       }
       runRef.current = runSession;
       running.set(sessionId, runSession);
+      // 同步交接：先登记 running 再移除占位，中间没有 await，isBusy 不会出现空窗
+      preparing.delete(sessionId);
       runningEmployees.set(sessionId, params.employeeId ?? null);
       notifyActivityChanged();
 
@@ -932,14 +994,23 @@ export function createAgentService(
         runningEmployees.delete(sessionId);
         notifyActivityChanged();
       }
+      } finally {
+        // 准备阶段提前返回（取消 / 启动失败 / 抛错）时释放占位；
+        // 已交接给 running 的运行由上面的内层 finally 负责清理。
+        if (preparing.get(sessionId) === gate) {
+          preparing.delete(sessionId);
+          runningEmployees.delete(sessionId);
+          notifyActivityChanged();
+        }
+      }
     },
 
     isRunning(sessionId: string): boolean {
-      return running.has(sessionId);
+      return isBusy(sessionId);
     },
 
     hasRunningSessions(): boolean {
-      return running.size > 0;
+      return running.size > 0 || preparing.size > 0;
     },
 
     isEmployeeInUse(employeeId: string): boolean {
@@ -950,14 +1021,7 @@ export function createAgentService(
     },
 
     abort(sessionId: string): boolean {
-      const runSession = running.get(sessionId);
-      if (!runSession) return false;
-      // 中断前先清掉待授权询问：进程即将被杀，界面不应继续等待
-      clearSessionPermissions(sessionId, "aborted", "运行已中断，工具授权请求已失效。");
-      // 不在此处移除表项：由 run() 的 finally 统一清理，
-      // 这样 run() 才能读到 runSession.aborted 来判断是否被中断
-      runSession.abort();
-      return true;
+      return requestAbort(sessionId);
     },
 
     respondPermission(
@@ -1073,33 +1137,40 @@ export function createAgentService(
     },
 
     async releaseSession(sessionId: string): Promise<void> {
-      running.get(sessionId)?.abort();
+      requestAbort(sessionId);
       await waitForIdle(sessionId);
       await dropSessionArtifacts(sessionId);
     },
 
     async releaseProject(projectId: string): Promise<void> {
       const sessionIds = db.listSessionIdsByProject(projectId);
-      for (const sessionId of sessionIds) running.get(sessionId)?.abort();
+      for (const sessionId of sessionIds) requestAbort(sessionId);
       await Promise.all(sessionIds.map((sessionId) => waitForIdle(sessionId)));
       await Promise.all(sessionIds.map((sessionId) => dropSessionArtifacts(sessionId)));
     },
 
     async shutdown(): Promise<void> {
+      // 准备阶段的运行还没有进程句柄，置取消标记后它们会在下一个检查点退出
+      for (const gate of preparing.values()) gate.canceled = true;
       for (const runSession of running.values()) runSession.abort();
 
       /*
        * 不能只等 RunSession.done：run() 在 done 之后还要写 messages /
-       * 更新会话引用，真正完成收尾才会从 running 表移除。这里以 running
-       * 变空为准，并设置上限，避免异常进程让应用永远退不掉。
+       * 更新会话引用，真正完成收尾才会从 running 表移除；准备阶段占位
+       * 也必须等它退出。这里以两表都变空为准，并设置上限，避免异常进程
+       * 让应用永远退不掉。
        */
       const deadline = Date.now() + SHUTDOWN_TIMEOUT_MS;
-      while (running.size > 0 && Date.now() < deadline) {
+      while (
+        (running.size > 0 || preparing.size > 0) &&
+        Date.now() < deadline
+      ) {
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
-      if (running.size > 0) {
+      const pending = running.size + preparing.size;
+      if (pending > 0) {
         console.warn(
-          `[agent] 退出时仍有 ${running.size} 个会话未在 ${SHUTDOWN_TIMEOUT_MS}ms 内收尾，继续退出`,
+          `[agent] 退出时仍有 ${pending} 个会话未在 ${SHUTDOWN_TIMEOUT_MS}ms 内收尾，继续退出`,
         );
       }
     },

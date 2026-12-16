@@ -138,8 +138,6 @@ export function useComposerSubmit({
       .map((reference) => reference.promptText)
       .join("\n");
     const prompt = [trimmed, referenceText].filter(Boolean).join("\n");
-    // 只记用户亲手输入的正文：引用说明是按引用标签拼出来的，回溯时无意义
-    pushHistory(trimmed);
     // 快照要在清空之前取：失败时要连引用标签与图片一起还原
     const referenceSnapshot = references;
     const imageSnapshot = images;
@@ -160,12 +158,17 @@ export function useComposerSubmit({
         promptText: reference.promptText,
       }),
     );
-    void sendMessage(prompt, display, images, displayReferences).catch((err) => {
-      setInput(trimmed);
-      restoreReferences(referenceSnapshot);
-      restoreImages(imageSnapshot);
-      toast.error(toMessage(err), 5000);
-    });
+    void sendMessage(prompt, display, images, displayReferences)
+      .then(() => {
+        // 只记用户亲手输入的正文；发送成功后才入历史，失败回滚的内容不混进去
+        pushHistory(trimmed);
+      })
+      .catch((err) => {
+        setInput(trimmed);
+        restoreReferences(referenceSnapshot);
+        restoreImages(imageSnapshot);
+        toast.error(toMessage(err), 5000);
+      });
   }, [
     input,
     images,

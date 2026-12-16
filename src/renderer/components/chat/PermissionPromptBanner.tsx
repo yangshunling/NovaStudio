@@ -45,6 +45,9 @@ export function PermissionPromptBanner() {
   );
   const submitting = usePermissionPromptStore((s) => s.submitting);
   const answer = usePermissionPromptStore((s) => s.answer);
+  const error = usePermissionPromptStore((s) =>
+    requestId ? s.errors[requestId] ?? null : null,
+  );
 
   const [showInput, setShowInput] = useState(false);
   // 切换到下一条请求时收起入参
@@ -52,12 +55,37 @@ export function PermissionPromptBanner() {
     setShowInput(false);
   }, [requestId]);
 
+  /*
+   * 键盘快捷回答：Ctrl/Cmd+Enter 允许、Ctrl/Cmd+Backspace 拒绝。
+   * 有弹窗打开时不抢按键，避免和弹窗自身的 Enter 语义冲突。
+   */
+  useEffect(() => {
+    if (!view || !requestId) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      if (event.altKey || event.shiftKey) return;
+      if (event.key !== "Enter" && event.key !== "Backspace") return;
+      if (document.querySelector('[role="dialog"]')) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.isContentEditable) return;
+      event.preventDefault();
+      if (submitting) return;
+      void answer(requestId, event.key === "Enter" ? "allow" : "deny");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [view, requestId, submitting, answer]);
+
   if (!view) return null;
 
   const inputText = formatInput(view.input);
 
   return (
-    <div className="mb-2 rounded-md border border-error/30 bg-error-bg/25 px-2.5 py-2">
+    <div
+      role="alert"
+      aria-live="assertive"
+      className="mb-2 rounded-md border border-error/30 bg-error-bg/25 px-2.5 py-2"
+    >
       <div className="flex items-center gap-2">
         <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-error" />
         <span className="shrink-0 ui-type-sub font-medium text-error">
@@ -96,6 +124,7 @@ export function PermissionPromptBanner() {
             size="xs"
             onClick={() => void answer(view.requestId, "deny")}
             loading={submitting}
+            title="拒绝本次工具调用（Ctrl+Backspace）"
           >
             拒绝
           </Button>
@@ -104,11 +133,18 @@ export function PermissionPromptBanner() {
             size="xs"
             onClick={() => void answer(view.requestId, "allow")}
             disabled={submitting}
+            title="允许本次工具调用（Ctrl+Enter）"
           >
-            允许
+            {error ? "重试允许" : "允许"}
           </Button>
         </div>
       </div>
+
+      {error && (
+        <p className="mt-1.5 pl-5 ui-type-sub text-error">
+          授权未送达：{error}。请求仍然有效，请点击按钮重试。
+        </p>
+      )}
 
       {(view.decisionReason || showInput) && (
         <div className="mt-1.5 pl-5">

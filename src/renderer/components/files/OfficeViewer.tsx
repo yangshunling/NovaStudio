@@ -43,8 +43,12 @@ interface OfficeViewerProps {
   name: string;
   /** 点击「重新读取」时递增，用于强制重建 iframe */
   reloadKey: number;
-  /** 查看器不可用时的降级内容（PDF 回落到 Chromium 内置查看器） */
-  fallback: ReactNode;
+  /**
+   * 查看器不可用时的降级内容（PDF 回落到 Chromium 内置查看器）。
+   * 传函数时可拿到具体失败原因（加载超时 / 解析失败文案），
+   * 用于在降级页展示可排查的错误信息。
+   */
+  fallback: ReactNode | ((error: string | null) => ReactNode);
 }
 
 type ViewerMessage = {
@@ -130,7 +134,10 @@ export function OfficeViewer({
     };
   }, [src, reloadKey]);
 
-  if (failed || !src) return <>{fallback}</>;
+  if (failed || !src) {
+    const reason = failed ?? (!src ? "查看器服务未启动" : null);
+    return <>{typeof fallback === "function" ? fallback(reason) : fallback}</>;
+  }
 
   return (
     <div className="relative h-full w-full bg-surface-2">

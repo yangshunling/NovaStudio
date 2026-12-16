@@ -68,7 +68,7 @@ export function Field({
   children,
 }: {
   label: string;
-  hint?: string;
+  hint?: ReactNode;
   required?: boolean;
   /** 额外类名：需要字段撑满剩余高度时传 flex-1 */
   className?: string;
@@ -76,6 +76,7 @@ export function Field({
 }) {
   const labelId = useId();
   const controlId = useId();
+  const hintId = useId();
 
   /*
    * 给原生输入框补 id / aria-labelledby；对不转发这些属性的自定义控件，
@@ -85,6 +86,7 @@ export function Field({
     ? cloneElement(children as ReactElement<Record<string, unknown>>, {
         id: controlId,
         "aria-labelledby": labelId,
+        ...(hint ? { "aria-describedby": hintId } : {}),
       })
     : children;
 
@@ -102,7 +104,7 @@ export function Field({
       </div>
       {control}
       {hint && (
-        <p className="mt-1 shrink-0 ui-type-note text-text-muted">
+        <p id={hintId} className="mt-1 shrink-0 ui-type-note text-text-muted">
           {hint}
         </p>
       )}

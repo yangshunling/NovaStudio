@@ -9,11 +9,13 @@
  * - 中键：直接关闭当前标签
  */
 
-import type { MouseEvent as ReactMouseEvent } from "react";
+import { useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from "react";
 import {
   ChevronLeft,
   ChevronRight,
   MessageSquare,
+  Pencil,
+  Plus,
   SquareTerminal,
   Trash2,
   X,
@@ -26,7 +28,12 @@ import { Tooltip } from "../ui/Tooltip";
 import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import { useContextMenu } from "../../hooks/useContextMenu";
 import { confirmDialog } from "../../stores/confirm";
-import { confirmDiscardFileChanges } from "../../lib/file-dirty";
+import {
+  confirmDiscardFileChanges,
+  getFileDirtyVersion,
+  isFileTabDirty,
+  subscribeFileDirty,
+} from "../../lib/file-dirty";
 
 /** 右键菜单高度：3 项 + 2 条分隔线，留一点余量用于视口收拢 */
 const TAB_MENU_HEIGHT = 224;
@@ -38,6 +45,42 @@ export function CenterTabs() {
   const closeFileTabs = useFileViewerStore((s) => s.closeTabs);
   const terminals = useTerminalStore((s) => s.terminals);
   const closeTerminals = useTerminalStore((s) => s.closeMany);
+  const renameTerminal = useTerminalStore((s) => s.rename);
+  const openTerminal = useTerminalStore((s) => s.open);
+  /** 订阅文件脏状态：标签上的未保存圆点随之更新 */
+  useSyncExternalStore(subscribeFileDirty, getFileDirtyVersion);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+
+  const startRename = (id: string, name: string) => {
+    setRenamingId(id);
+    setRenameValue(name);
+  };
+  const commitRename = () => {
+    if (renamingId) renameTerminal(renamingId, renameValue);
+    setRenamingId(null);
+  };
+
+  /** 新建终端：沿用当前 / 最近终端的目录，生成不重名的标签名 */
+  const newTerminal = () => {
+    const base =
+      terminals.find((tab) => tab.id === activeTabId) ??
+      terminals[terminals.length - 1];
+    const used = new Set(terminals.map((tab) => tab.name));
+    let index = terminals.length + 1;
+    let name = `终端 ${index}`;
+    while (used.has(name)) {
+      index += 1;
+      name = `终端 ${index}`;
+    }
+    const id = openTerminal({
+      workspaceId: base?.workspaceId ?? null,
+      cwd: base?.cwd ?? "",
+      name,
+      forceNew: true,
+    });
+    activateTab(id);
+  };
 
   const {
     menu,
@@ -84,18 +127,24 @@ export function CenterTabs() {
       return;
     }
 
-    // 终端由 PTY 承载，关闭标签等于终止正在运行的命令：必须二次确认
+    // 终端由 PTY 承载，关闭仍在运行的终端会终止命令：必须二次确认；
+    // 已经退出的终端直接关闭，不再用「正在运行」的文案打扰用户。
     if (terminalIds.length > 0) {
-      const ok = await confirmDialog({
-        title:
-          terminalIds.length === 1
-            ? "关闭这个终端？"
-            : `关闭这 ${terminalIds.length} 个终端？`,
-        message: "正在运行的命令会被终止，未保存的交互无法恢复。",
-        confirmLabel: "关闭终端",
-        tone: "danger",
-      });
-      if (!ok) return;
+      const running = terminals.filter(
+        (tab) => terminalIds.includes(tab.id) && (tab.exited ?? null) === null,
+      );
+      if (running.length > 0) {
+        const ok = await confirmDialog({
+          title:
+            running.length === 1
+              ? "关闭这个终端？"
+              : `关闭这 ${running.length} 个终端？`,
+          message: "正在运行的命令会被终止，未保存的交互无法恢复。",
+          confirmLabel: "关闭终端",
+          tone: "danger",
+        });
+        if (!ok) return;
+      }
     }
 
     let nextActive = activeTabId;
@@ -188,6 +237,13 @@ export function CenterTabs() {
                 >
                   <FileTypeIcon name={tab.name} size={14} />
                   <span className="truncate ui-type-note">{tab.name}</span>
+                  {isFileTabDirty(tab.id) && (
+                    <span
+                      aria-label="未保存"
+                      title="有未保存的修改"
+                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
+                    />
+                  )}
                 </button>
               </Tooltip>
               <Tooltip content={`关闭 ${tab.name}`}>
@@ -206,35 +262,79 @@ export function CenterTabs() {
 
         {terminals.map((tab) => {
           const active = activeTabId === tab.id;
+          const exited = tab.exited ?? null;
+          const renaming = renamingId === tab.id;
           return (
             <div
               key={tab.id}
               className={tabClass(active)}
               {...tabHandlers(tab.id)}
             >
-              <Tooltip content={`${tab.name} · ${tab.cwd}`}>
-                <button
-                  type="button"
-                  onClick={() => void requestActivate(tab.id)}
-                  className="flex min-w-0 flex-1 items-center gap-1.5 px-2 text-left"
-                >
-                  <SquareTerminal className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate ui-type-note">{tab.name}</span>
-                </button>
-              </Tooltip>
-              <Tooltip content={`关闭 ${tab.name}`}>
-                <button
-                  type="button"
-                  onClick={() => closeOne(tab.id)}
-                  aria-label={`关闭 ${tab.name}`}
-                  className={closeButtonClass}
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </Tooltip>
+              {renaming ? (
+                <input
+                  autoFocus
+                  value={renameValue}
+                  onChange={(event) => setRenameValue(event.target.value)}
+                  onBlur={commitRename}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      commitRename();
+                    } else if (event.key === "Escape") {
+                      event.preventDefault();
+                      setRenamingId(null);
+                    }
+                  }}
+                  aria-label="重命名终端"
+                  className="h-5 w-28 min-w-0 rounded-sm border border-border bg-input-bg px-1.5 ui-type-note text-text outline-none focus:border-accent/60"
+                />
+              ) : (
+                <Tooltip content={`${tab.name} · ${tab.cwd}`}>
+                  <button
+                    type="button"
+                    onClick={() => void requestActivate(tab.id)}
+                    onDoubleClick={() => startRename(tab.id, tab.name)}
+                    className="flex min-w-0 flex-1 items-center gap-1.5 px-2 text-left"
+                  >
+                    <SquareTerminal className="h-3.5 w-3.5 shrink-0" />
+                    <span
+                      aria-label={exited !== null ? "已退出" : "运行中"}
+                      title={exited !== null ? `终端已退出（${exited}）` : "终端运行中"}
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                        exited !== null ? "bg-text-muted" : "bg-success"
+                      }`}
+                    />
+                    <span className="truncate ui-type-note">{tab.name}</span>
+                  </button>
+                </Tooltip>
+              )}
+              {!renaming && (
+                <Tooltip content={`关闭 ${tab.name}`}>
+                  <button
+                    type="button"
+                    onClick={() => closeOne(tab.id)}
+                    aria-label={`关闭 ${tab.name}`}
+                    className={closeButtonClass}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </Tooltip>
+              )}
             </div>
           );
         })}
+        {terminals.length > 0 && (
+          <Tooltip content="新建终端">
+            <button
+              type="button"
+              onClick={newTerminal}
+              aria-label="新建终端"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+          </Tooltip>
+        )}
       </div>
 
       {menu && menuIndex >= 0 && (
@@ -244,6 +344,20 @@ export function CenterTabs() {
           menuRef={menuRef}
           closing={menuClosing}
         >
+          {allTabs[menuIndex]?.kind === "terminal" && (
+            <>
+              <MenuItem
+                icon={Pencil}
+                label="重命名终端"
+                onClick={() => {
+                  const target = terminals.find((tab) => tab.id === menu.value);
+                  if (target) startRename(target.id, target.name);
+                  closeMenu();
+                }}
+              />
+              <MenuSeparator />
+            </>
+          )}
           <MenuItem
             icon={X}
             label="关闭"

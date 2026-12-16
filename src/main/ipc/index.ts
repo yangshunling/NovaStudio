@@ -48,7 +48,7 @@ import { registerAppHandlers } from "./handlers/app";
 import { registerWindowHandlers } from "./handlers/window";
 import { registerUnsavedHandlers } from "./handlers/unsaved";
 import { appLifecycle } from "../lifecycle";
-import { shutdownUpgradeCommands } from "../agents/claude/upgrade";
+import { shutdownAllChildProcesses } from "../agents/child-processes";
 import {
   dismissPermissionNotification,
   notifyPermissionRequired,
@@ -228,12 +228,17 @@ export function initIpcHandlers(window: BrowserWindow): void {
    */
   appLifecycle.register({ name: "automation", order: 20, run: stopAutomation });
   appLifecycle.register({ name: "triggers", order: 30, run: stopTriggers });
-  appLifecycle.register({ name: "workflows", order: 40, run: stopWorkflows });
+  appLifecycle.register({
+    name: "workflows",
+    order: 40,
+    timeoutMs: 15_000,
+    run: stopWorkflows,
+  });
   appLifecycle.register({ name: "terminals", order: 50, run: stopTerminals });
   appLifecycle.register({
-    name: "agent-install",
+    name: "child-processes",
     order: 70,
-    run: shutdownUpgradeCommands,
+    run: shutdownAllChildProcesses,
   });
   appLifecycle.register({
     name: "agents",
@@ -256,10 +261,11 @@ function stopAutomation(): void {
   scheduler = null;
 }
 
-/** 中断所有运行中的工作流（进程即将退出，不能留下“假装还在跑”的状态） */
-function stopWorkflows(): void {
-  workflowRunner?.shutdown();
+/** 中断所有运行中的工作流，并等待节点任务收尾（避免关库后仍在写库） */
+async function stopWorkflows(): Promise<void> {
+  const runner = workflowRunner;
   workflowRunner = null;
+  if (runner) await runner.shutdown();
 }
 
 /** 停止触发器轮询（应用退出时调用） */

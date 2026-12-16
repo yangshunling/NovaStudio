@@ -17,6 +17,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   MENU_WIDTH,
   MenuItem,
@@ -38,7 +39,8 @@ import {
   X,
 } from "lucide-react";
 import { parseJsonSafe } from "@shared/json";
-import { useChatStore } from "../../stores/chat";
+import { NEW_SESSION_DRAFT_KEY, useChatStore } from "../../stores/chat";
+import { useComposerDraftsStore } from "../../stores/composerDrafts";
 import { usePermissionPromptStore } from "../../stores/permissionPrompt";
 import { useFileViewerStore } from "../../stores/fileViewer";
 import { useTerminalStore } from "../../stores/terminal";
@@ -50,6 +52,7 @@ import { requestComposerFocus } from "../../lib/chat-events";
 import { useContextMenu } from "../../hooks/useContextMenu";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { EmptyState } from "../ui/EmptyState";
+import { SearchInput } from "../ui/SearchInput";
 import { IconButton } from "../ui/IconButton";
 import { Collapsible } from "../ui/Collapsible";
 import { ListPane } from "../ui/ListPane";
@@ -149,6 +152,8 @@ function groupSessions(sessions: Session[], now = Date.now()): SessionGroup[] {
 export function SessionListPanel() {
   const sessions = useChatStore((s) => s.sessions);
   const sessionsLoaded = useChatStore((s) => s.sessionsLoaded);
+  const sessionsError = useChatStore((s) => s.sessionsError);
+  const loadSessions = useChatStore((s) => s.loadSessions);
   const currentSessionId = useChatStore((s) => s.currentSessionId);
   const streamingBySession = useChatStore((s) => s.streamingBySession);
   const queuedBySession = useChatStore((s) => s.queuedBySession);
@@ -174,13 +179,47 @@ export function SessionListPanel() {
    * 工作区是可选的上下文，不再强制先选；需要时用输入框旁的选择器或
    * `#` 快捷入口。同时切回「对话」标签，避免输入框被文件 / 终端盖住。
    */
-  const startNewSession = () => {
+  const startNewSession = async () => {
+    const state = useChatStore.getState();
+    // 已在「新会话」草稿态：清空后不可恢复，有未发送内容时先确认
+    if (state.currentSessionId === null) {
+      const composer = useComposerDraftsStore.getState();
+      const hasDraft =
+        Boolean(state.draftsBySession[NEW_SESSION_DRAFT_KEY]?.trim()) ||
+        (composer.imagesByKey[NEW_SESSION_DRAFT_KEY]?.length ?? 0) > 0 ||
+        (composer.referencesByKey[NEW_SESSION_DRAFT_KEY]?.length ?? 0) > 0;
+      if (hasDraft) {
+        const confirmed = await confirmDialog({
+          title: "放弃未发送的草稿？",
+          message: "新建会话会清空当前输入框里的正文、图片与引用。",
+          confirmLabel: "放弃并新建",
+          tone: "danger",
+        });
+        if (!confirmed) return;
+      }
+    }
+    useComposerDraftsStore.getState().clearDraft(NEW_SESSION_DRAFT_KEY);
     newSession();
     activateCenterTab(null);
     requestComposerFocus();
   };
 
-  const groups = useMemo(() => groupSessions(sessions), [sessions]);
+  /** 会话搜索：按标题过滤（不区分大小写）；与分组折叠共用 visibleOrder */
+  const [query, setQuery] = useState("");
+  const filteredSessions = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+    if (!keyword) return sessions;
+    return sessions.filter((session) =>
+      session.title.toLowerCase().includes(keyword),
+    );
+  }, [sessions, query]);
+  const groups = useMemo(
+    () => groupSessions(filteredSessions),
+    [filteredSessions],
+  );
+  /** 键盘导航的 roving 焦点：只有一行（或上次聚焦的那行）可 Tab 进入 */
+  const [focusedSessionId, setFocusedSessionId] = useState<string | null>(null);
+  const rowContainerRef = useRef<HTMLDivElement>(null);
 
   const [collapsedGroups, setCollapsedGroups] = usePersistentState<Set<string>>(
     COLLAPSED_KEY,
@@ -206,10 +245,6 @@ export function SessionListPanel() {
   /** Shift 连选的锚点：上一次点过的行 */
   const selectionAnchorRef = useRef<string | null>(null);
   const selectionMode = selection !== null;
-  const allSelected =
-    sessions.length > 0 &&
-    selection !== null &&
-    selection.size === sessions.length;
 
   /**
    * 可见行的顺序（已折叠的分组不参与）。
@@ -223,6 +258,16 @@ export function SessionListPanel() {
     }
     return ids;
   }, [groups, collapsedGroups]);
+  /** 全选与 Shift 连选一样只覆盖当前可见的行（折叠组/被搜索过滤的不算） */
+  const allSelected =
+    visibleOrder.length > 0 &&
+    selection !== null &&
+    visibleOrder.every((id) => selection.has(id));
+  /** roving tabindex 的当前停靠行：原本聚焦的行被过滤/删除后回退到首行 */
+  const activeTabSessionId =
+    focusedSessionId && visibleOrder.includes(focusedSessionId)
+      ? focusedSessionId
+      : (visibleOrder[0] ?? null);
 
   /** 外部删除（单删 / 其他入口）后，把已经不存在于列表里的 id 移出选择集 */
   useEffect(() => {
@@ -263,9 +308,8 @@ export function SessionListPanel() {
 
   const toggleSelectAll = () => {
     if (!selection || deleting) return;
-    setSelection(
-      allSelected ? new Set() : new Set(sessions.map((session) => session.id)),
-    );
+    // 只全选「当前可见」的行：折叠分组 / 被搜索过滤掉的会话不能被静默一起删掉
+    setSelection(allSelected ? new Set() : new Set(visibleOrder));
   };
 
   const toggleSelected = (id: string, extend: boolean) => {
@@ -349,7 +393,38 @@ export function SessionListPanel() {
         return next;
       });
     }
-    void pinSession(session.id, pinning);
+    void pinSession(session.id, pinning).catch((err) => {
+      toast.error(toMessage(err), 5000);
+    });
+  };
+
+  /** 会话行键盘导航：↑↓ / Home / End 在可见行间移动焦点 */
+  const handleRowKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (
+      event.key !== "ArrowDown" &&
+      event.key !== "ArrowUp" &&
+      event.key !== "Home" &&
+      event.key !== "End"
+    ) {
+      return;
+    }
+    const target = event.target as HTMLElement;
+    const row = target.closest<HTMLElement>("[data-session-row]");
+    if (!row) return;
+    const rows = Array.from(
+      rowContainerRef.current?.querySelectorAll<HTMLElement>(
+        "[data-session-row]",
+      ) ?? [],
+    );
+    const current = rows.indexOf(row);
+    if (current < 0) return;
+    event.preventDefault();
+    let next = current;
+    if (event.key === "ArrowDown") next = Math.min(rows.length - 1, current + 1);
+    else if (event.key === "ArrowUp") next = Math.max(0, current - 1);
+    else if (event.key === "Home") next = 0;
+    else next = rows.length - 1;
+    rows[next]?.focus();
   };
 
   /** 导出完整会话过程：原生另存为 + Markdown 转录 */
@@ -427,6 +502,26 @@ export function SessionListPanel() {
     >
       {sessions.length === 0 && !sessionsLoaded ? (
         <SessionListSkeleton />
+      ) : sessions.length === 0 && sessionsError ? (
+        <EmptyState
+          size="compact"
+          icon={<MessageSquarePlus />}
+          title="会话列表加载失败"
+          description={sessionsError}
+          action={
+            <button
+              type="button"
+              className="ui-btn ui-btn-sm"
+              onClick={() => {
+                void loadSessions().catch(() => {
+                  // 失败原因已写入 sessionsError，由列表错误态展示
+                });
+              }}
+            >
+              重试
+            </button>
+          }
+        />
       ) : sessions.length === 0 ? (
         <EmptyState
           size="compact"
@@ -435,74 +530,141 @@ export function SessionListPanel() {
           description="直接在右侧输入消息即可开始。需要读写本地文件时，在输入框旁选择一个工作区。"
         />
       ) : (
-        groups.map((group) => {
-          const collapsed = collapsedGroups.has(group.id);
-          return (
-            <div key={group.id} className="pb-1">
-              <button
-                type="button"
-                onClick={() => toggleGroup(group.id)}
-                aria-expanded={!collapsed}
-                title={collapsed ? `展开${group.label}` : `收起${group.label}`}
-                className="ui-group-seam group/header flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 pb-2 pt-4 text-left text-text-muted transition-colors hover:text-text"
-              >
-                <ChevronRight
-                  className={`h-3 w-3 shrink-0 transition-transform ${
-                    collapsed ? "" : "rotate-90"
-                  }`}
-                />
-                <span className="ui-type-sub font-medium">{group.label}</span>
-                <span className="ui-count-badge">{group.items.length}</span>
-              </button>
-              <Collapsible open={!collapsed}>
-                {/* 展开动画由 Collapsible 的高度过渡承担；不再叠 stagger，
-                    否则每次展开都要等最长 280ms 的逐行延迟，列表会先空后满 */}
-                <div className="space-y-1">
-
-                  {group.items.map((session) => (
-                    <SessionRow
-                      key={session.id}
-                      group={group.id}
-                      session={session}
-                      projectName={
-                        projects.find(
-                          (project) => project.id === session.projectId,
-                        )?.name
-                      }
-                      isActive={session.id === currentSessionId}
-                      isStreaming={!!streamingBySession[session.id]}
-                      queuedCount={queuedBySession[session.id]?.length ?? 0}
-                      permissionCount={
-                        permissionCountBySession[session.id] ?? 0
-                      }
-                      selectionMode={selectionMode}
-                      selected={selection?.has(session.id) ?? false}
-                      onToggleSelected={toggleSelected}
-                      onStartSelection={() => startSelection(session.id)}
-                      onOpen={() => {
-                        void selectSession(session.id);
-                        // 点击会话即回到「对话」标签：否则文件预览 / 终端会盖住
-                        // 输入框，焦点落在一个不可见的元素上。
-                        activateCenterTab(null);
-                        requestComposerFocus();
-                      }}
-                      onDelete={() => {
-                        // 单删失败要明确告知，不能像批量删除那样静默保留
-                        void deleteSession(session.id).catch((err) =>
-                          toast.error(toMessage(err), 6000),
-                        );
-                      }}
-                      onRename={(title) => renameSession(session.id, title)}
-                      onShare={() => void shareSession(session)}
-                      onTogglePin={() => togglePin(session)}
-                      onNewTerminal={() => openSessionTerminal(session)}
+        <div
+          ref={rowContainerRef}
+          onKeyDown={handleRowKeyDown}
+          className="space-y-0.5"
+        >
+          <div className="px-1 pb-2">
+            <SearchInput
+              size="sm"
+              widthClass="w-full"
+              value={query}
+              onChange={setQuery}
+              placeholder="搜索会话标题"
+            />
+          </div>
+          {filteredSessions.length === 0 ? (
+            <EmptyState
+              size="compact"
+              icon={<MessageSquarePlus />}
+              title="没有匹配的会话"
+              description={`没有标题包含「${query.trim()}」的会话。`}
+              action={
+                <button
+                  type="button"
+                  className="ui-btn ui-btn-sm"
+                  onClick={() => setQuery("")}
+                >
+                  清除搜索
+                </button>
+              }
+            />
+          ) : (
+            groups.map((group) => {
+              const collapsed = collapsedGroups.has(group.id);
+              // 折叠分组时也要能看出里面有没有在等授权 / 正在跑的会话
+              const pendingCount = group.items.reduce(
+                (sum, item) =>
+                  sum + (permissionCountBySession[item.id] ?? 0),
+                0,
+              );
+              const runningCount = group.items.filter(
+                (item) => streamingBySession[item.id],
+              ).length;
+              return (
+                <div key={group.id} className="pb-1">
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.id)}
+                    aria-expanded={!collapsed}
+                    title={
+                      collapsed ? `展开${group.label}` : `收起${group.label}`
+                    }
+                    className="ui-group-seam group/header flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 pb-2 pt-4 text-left text-text-muted transition-colors hover:text-text"
+                  >
+                    <ChevronRight
+                      className={`h-3 w-3 shrink-0 transition-transform ${
+                        collapsed ? "" : "rotate-90"
+                      }`}
                     />
-                  ))}
+                    <span className="ui-type-sub font-medium">
+                      {group.label}
+                    </span>
+                    <span className="ui-count-badge">{group.items.length}</span>
+                    {collapsed && pendingCount > 0 && (
+                      <span className="ui-type-sub text-error">
+                        {pendingCount} 待授权
+                      </span>
+                    )}
+                    {collapsed && runningCount > 0 && (
+                      <span className="ui-type-sub text-accent">
+                        {runningCount} 执行中
+                      </span>
+                    )}
+                  </button>
+                  <Collapsible open={!collapsed}>
+                    {/* 展开动画由 Collapsible 的高度过渡承担；不再叠 stagger，
+                        否则每次展开都要等最长 280ms 的逐行延迟，列表会先空后满 */}
+                    <div className="space-y-1">
+                      {group.items.map((session) => (
+                        <SessionRow
+                          key={session.id}
+                          group={group.id}
+                          session={session}
+                          projectName={
+                            projects.find(
+                              (project) => project.id === session.projectId,
+                            )?.name
+                          }
+                          isActive={session.id === currentSessionId}
+                          isStreaming={!!streamingBySession[session.id]}
+                          queuedCount={
+                            queuedBySession[session.id]?.length ?? 0
+                          }
+                          permissionCount={
+                            permissionCountBySession[session.id] ?? 0
+                          }
+                          selectionMode={selectionMode}
+                          selected={selection?.has(session.id) ?? false}
+                          tabIndex={
+                            session.id === activeTabSessionId ? 0 : -1
+                          }
+                          onFocus={() => setFocusedSessionId(session.id)}
+                          onToggleSelected={toggleSelected}
+                          onStartSelection={() => startSelection(session.id)}
+                          onOpen={() => {
+                            void selectSession(session.id);
+                            // 点击会话即回到「对话」标签：否则文件预览 / 终端会盖住
+                            // 输入框，焦点落在一个不可见的元素上。
+                            activateCenterTab(null);
+                            requestComposerFocus();
+                          }}
+                          onDelete={() => {
+                            // 单删失败要明确告知，不能像批量删除那样静默保留
+                            void deleteSession(session.id).catch((err) =>
+                              toast.error(toMessage(err), 6000),
+                            );
+                          }}
+                          onRename={(title) => {
+                            void renameSession(session.id, title).catch(
+                              (err) => {
+                                toast.error(toMessage(err), 5000);
+                              },
+                            );
+                          }}
+                          onShare={() => void shareSession(session)}
+                          onTogglePin={() => togglePin(session)}
+                          onNewTerminal={() => openSessionTerminal(session)}
+                        />
+                      ))}
+                    </div>
+                  </Collapsible>
                 </div>
-              </Collapsible>
-            </div>
-          );
-        })
+              );
+            })
+          )}
+        </div>
       )}
     </ListPane>
   );
@@ -522,6 +684,8 @@ function SessionRow({
   permissionCount,
   selectionMode,
   selected,
+  tabIndex,
+  onFocus,
   onToggleSelected,
   onStartSelection,
   onOpen,
@@ -544,6 +708,9 @@ function SessionRow({
   /** 是否处于多选态：行点击改为勾选，右键菜单收起 */
   selectionMode: boolean;
   selected: boolean;
+  /** roving tabindex：只有当前停靠行是 0，其余为 -1 */
+  tabIndex: number;
+  onFocus: () => void;
   /** extend 为 true 时按 Shift 连选 */
   onToggleSelected: (id: string, extend: boolean) => void;
   /** 从右键菜单进入多选，并把当前行作为第一个选中项 */
@@ -561,6 +728,8 @@ function SessionRow({
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  /** Esc 取消时避免随后的 blur 又把内容提交出去 */
+  const cancelEditRef = useRef(false);
   /** 菜单坐标（视口坐标）；null 表示关闭 */
   const {
     menu,
@@ -612,11 +781,23 @@ function SessionRow({
         <input
           ref={inputRef}
           autoFocus
+          aria-label="会话标题"
           value={editTitle}
           onChange={(e) => setEditTitle(e.target.value)}
+          onBlur={() => {
+            // 点击别处即提交，避免一直停在编辑态；Esc 取消时不提交
+            if (cancelEditRef.current) {
+              cancelEditRef.current = false;
+              return;
+            }
+            submitEdit();
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter") submitEdit();
-            if (e.key === "Escape") setEditing(false);
+            if (e.key === "Escape") {
+              cancelEditRef.current = true;
+              setEditing(false);
+            }
           }}
           className={`${INLINE_INPUT_CLASS} ui-type-body`}
         />
@@ -649,7 +830,9 @@ function SessionRow({
   return (
     <div
       role={selectionMode ? "checkbox" : "button"}
-      tabIndex={0}
+      tabIndex={tabIndex}
+      data-session-row={session.id}
+      onFocus={onFocus}
       aria-checked={selectionMode ? selected : undefined}
       aria-haspopup={selectionMode ? undefined : "menu"}
       aria-expanded={selectionMode ? undefined : Boolean(menu)}

@@ -41,6 +41,8 @@
   --c-text: #1c1a17;
   --c-text-secondary: #4f4a43;
   --c-text-muted: #665f56;
+  --c-text-faint: #736b61;
+  --c-placeholder: #5c554c;
 
   /* === 强调色：深藏青，白字对比约 8.9:1 === */
   --c-accent: #23486f;

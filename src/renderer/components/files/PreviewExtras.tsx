@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { formatBytes } from "../../lib/utils";
 import { formatCueTime, parseSubtitle, type SubtitleFormat } from "../../lib/subtitles";
 import { Spinner } from "../ui/Spinner";
+import { Button } from "../ui/Button";
 
 // ============================================================================
 // 字体
@@ -23,7 +24,15 @@ const SAMPLE_SYMBOLS = "0123456789 !@#$%^&*() {} [] <> ?/\\ ©®™ αβγπ";
 
 const FONT_SIZES = [16, 20, 24, 32, 48, 64] as const;
 
-export function FontPreview({ url }: { url: string }) {
+export function FontPreview({
+  url,
+  onRetry,
+  onOpenExternal,
+}: {
+  url: string;
+  onRetry?: () => void;
+  onOpenExternal?: () => void;
+}) {
   /** 每个预览实例用独立的 family，避免与系统字体或其他预览串味 */
   const [family] = useState(
     () => `nova-preview-font-${Math.random().toString(36).slice(2, 10)}`,
@@ -63,6 +72,20 @@ export function FontPreview({ url }: { url: string }) {
         <p className="max-w-md ui-type-note">
           文件可能已损坏，或使用了 Chromium 不支持的字体格式。
         </p>
+        {(onRetry || onOpenExternal) && (
+          <div className="mt-1 flex items-center gap-2">
+            {onRetry && (
+              <Button size="sm" onClick={onRetry}>
+                重试
+              </Button>
+            )}
+            {onOpenExternal && (
+              <Button variant="primary" size="sm" onClick={onOpenExternal}>
+                用系统默认程序打开
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -217,7 +240,17 @@ async function readPrefix(response: Response, limit: number): Promise<Uint8Array
   return result;
 }
 
-export function HexPreview({ url, size }: { url: string; size: number }) {
+export function HexPreview({
+  url,
+  size,
+  onRetry,
+  onOpenExternal,
+}: {
+  url: string;
+  size: number;
+  onRetry?: () => void;
+  onOpenExternal?: () => void;
+}) {
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -270,6 +303,20 @@ export function HexPreview({ url, size }: { url: string; size: number }) {
       <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-text-muted">
         <p className="ui-type-item text-text-secondary">无法读取文件</p>
         <p className="max-w-md ui-type-note">{error}</p>
+        {(onRetry || onOpenExternal) && (
+          <div className="mt-1 flex items-center gap-2">
+            {onRetry && (
+              <Button size="sm" onClick={onRetry}>
+                重试
+              </Button>
+            )}
+            {onOpenExternal && (
+              <Button variant="primary" size="sm" onClick={onOpenExternal}>
+                用系统默认程序打开
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     );
   }

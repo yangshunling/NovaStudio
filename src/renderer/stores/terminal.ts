@@ -23,6 +23,8 @@ export interface TerminalSession {
    * TerminalView 通过这个值感知「应该重开一个 shell」。
    */
   generation: number;
+  /** 最近一次 PTY 退出码；null / undefined 表示仍在运行（或尚未启动） */
+  exited?: number | null;
 }
 
 interface TerminalState {
@@ -44,6 +46,10 @@ interface TerminalState {
   closeMany: (ids: string[]) => void;
   /** 在同一个标签里重新拉起 shell（PTY 退出后使用） */
   restart: (id: string) => void;
+  /** 重命名终端标签 */
+  rename: (id: string, name: string) => void;
+  /** 同步 PTY 退出状态（null 表示运行中 / 已重置） */
+  setExited: (id: string, code: number | null) => void;
   /** 关闭某工作区下的所有终端（删除工作区时调用） */
   closeByWorkspace: (workspaceId: string) => void;
 }
@@ -93,9 +99,37 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
   restart: (id) => {
     set((state) => ({
       terminals: state.terminals.map((item) =>
-        item.id === id ? { ...item, generation: item.generation + 1 } : item,
+        item.id === id
+          ? {
+              ...item,
+              generation: item.generation + 1,
+              exited: null,
+            }
+          : item,
       ),
     }));
+  },
+
+  rename: (id, name) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    set((state) => ({
+      terminals: state.terminals.map((item) =>
+        item.id === id ? { ...item, name: trimmed } : item,
+      ),
+    }));
+  },
+
+  setExited: (id, code) => {
+    set((state) => {
+      const target = state.terminals.find((item) => item.id === id);
+      if (!target || (target.exited ?? null) === code) return state;
+      return {
+        terminals: state.terminals.map((item) =>
+          item.id === id ? { ...item, exited: code } : item,
+        ),
+      };
+    });
   },
 
   closeByWorkspace: (workspaceId) => {

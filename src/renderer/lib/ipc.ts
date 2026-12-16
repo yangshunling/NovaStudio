@@ -108,6 +108,7 @@ export const ipc = {
     images?: InputImage[],
     display?: string,
     references?: DisplayReference[],
+    skipUserRecord?: boolean,
   ): Promise<SendAgentResult> =>
     call("agent:send", {
       sessionId,
@@ -116,6 +117,7 @@ export const ipc = {
       images,
       references,
       employeeId,
+      ...(skipUserRecord ? { skipUserRecord: true } : {}),
     }),
   abortAgent: (sessionId: string) => call("agent:abort", { sessionId }),
   respondPermission: (
@@ -185,12 +187,24 @@ export const ipc = {
     call("git:abortOperation", { projectId }),
   readFile: (projectId: string, relativePath: string) =>
     call("file:read", { projectId, relativePath }),
-  writeFile: (projectId: string, relativePath: string, content: string) =>
-    call("file:write", { projectId, relativePath, content }),
+  writeFile: (
+    projectId: string,
+    relativePath: string,
+    content: string,
+    expectedMtimeMs?: number,
+  ) =>
+    call("file:write", {
+      projectId,
+      relativePath,
+      content,
+      ...(expectedMtimeMs !== undefined ? { expectedMtimeMs } : {}),
+    }),
   readEmbeddedImage: (projectId: string, markdownPath: string, src: string) =>
     call("file:readEmbeddedImage", { projectId, markdownPath, src }),
   openFileExternal: (projectId: string, relativePath: string) =>
     call("file:openExternal", { projectId, relativePath }),
+  revealFile: (projectId: string, relativePath: string) =>
+    call("file:reveal", { projectId, relativePath }),
 
   // === 系统终端 ===
   createTerminal: (id: string, cwd?: string, cols?: number, rows?: number) =>

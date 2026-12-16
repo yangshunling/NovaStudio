@@ -19,7 +19,7 @@
  * - TaskDetailDrawer（任务详情抽屉）
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -27,9 +27,11 @@ import {
   Clock,
   ListChecks,
   Plus,
+  RefreshCw,
 } from "lucide-react";
 import { useAutomationStore } from "../../stores/automation";
 import { useChatStore } from "../../stores/chat";
+import { confirmDialog } from "../../stores/confirm";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { Page, PageHeader } from "../ui/Page";
 import { Button } from "../ui/Button";
@@ -60,6 +62,67 @@ export function AutomationView() {
 
   const [showCreate, setShowCreate] = useState(false);
   const [detailTask, setDetailTask] = useState<AutomationTask | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  /** 任务卡片操作忙态：每条任务独立，防止重复点击 */
+  const pendingRef = useRef<
+    Record<string, "retry" | "stop" | "delete">
+  >({});
+  const [pendingByTask, setPendingByTask] = useState<
+    Record<string, "retry" | "stop" | "delete">
+  >({});
+
+  const runTaskAction = async (
+    id: string,
+    kind: "retry" | "stop" | "delete",
+    action: () => Promise<unknown>,
+  ) => {
+    if (pendingRef.current[id]) return;
+    pendingRef.current[id] = kind;
+    setPendingByTask((current) => ({ ...current, [id]: kind }));
+    try {
+      await action();
+    } finally {
+      delete pendingRef.current[id];
+      setPendingByTask((current) => {
+        const next = { ...current };
+        delete next[id];
+        return next;
+      });
+    }
+  };
+
+  const handleRetry = (id: string) => {
+    void runTaskAction(id, "retry", () => retryTask(id));
+  };
+
+  const handleStop = async (id: string) => {
+    if (pendingRef.current[id]) return;
+    const confirmed = await confirmDialog({
+      title: "停止执行这个任务？",
+      message:
+        "停止会中断当前运行，任务将进入「需处理」列，之后可以手动重试。",
+      confirmLabel: "停止任务",
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    void runTaskAction(id, "stop", () => stopTask(id));
+  };
+
+  const handleDelete = (id: string) => {
+    void runTaskAction(id, "delete", () => deleteTask(id));
+  };
+
+  const handleRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await loadTasks();
+    } catch {
+      // 错误已写入 store，由页面错误态 / 保留快照呈现
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const pending = tasks.filter((t) => t.status === "pending");
   const running = tasks.filter((t) => t.status === "running");
@@ -96,14 +159,27 @@ export function AutomationView() {
           countSuffix=" 个任务"
           icon={<ListChecks className="h-4 w-4" />}
           actions={
-            <Button
-              variant="primary"
-              size="sm"
-              icon={<Plus className="h-4 w-4" />}
-              onClick={() => setShowCreate(true)}
-            >
-              新建任务
-            </Button>
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<RefreshCw className="h-4 w-4" />}
+                loading={refreshing}
+                disabled={refreshing}
+                onClick={() => void handleRefresh()}
+                title="刷新任务列表"
+              >
+                刷新
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                icon={<Plus className="h-4 w-4" />}
+                onClick={() => setShowCreate(true)}
+              >
+                新建任务
+              </Button>
+            </>
           }
         />
 
@@ -132,10 +208,11 @@ export function AutomationView() {
               tasks={pending}
               projects={projects}
               agents={agents}
-              onDelete={deleteTask}
-              onRetry={retryTask}
-              onStop={stopTask}
+              onDelete={handleDelete}
+              onRetry={handleRetry}
+              onStop={handleStop}
               onViewDetail={setDetailTask}
+              pendingByTask={pendingByTask}
               emptyHint="暂无待执行任务"
             />
             {/* 没有任务在跑时不用静止的转圈图标：那看起来像卡住的加载态 */}
@@ -153,10 +230,11 @@ export function AutomationView() {
               tasks={running}
               projects={projects}
               agents={agents}
-              onDelete={deleteTask}
-              onRetry={retryTask}
-              onStop={stopTask}
+              onDelete={handleDelete}
+              onRetry={handleRetry}
+              onStop={handleStop}
               onViewDetail={setDetailTask}
+              pendingByTask={pendingByTask}
               emptyHint="当前无执行中任务"
             />
             <BoardColumn
@@ -167,10 +245,11 @@ export function AutomationView() {
               tasks={visibleFailed}
               projects={projects}
               agents={agents}
-              onDelete={deleteTask}
-              onRetry={retryTask}
-              onStop={stopTask}
+              onDelete={handleDelete}
+              onRetry={handleRetry}
+              onStop={handleStop}
               onViewDetail={setDetailTask}
+              pendingByTask={pendingByTask}
               emptyHint="没有失败任务"
               footer={
                 failed.length > failedLimit ? (
@@ -192,10 +271,11 @@ export function AutomationView() {
               tasks={visibleDone}
               projects={projects}
               agents={agents}
-              onDelete={deleteTask}
-              onRetry={retryTask}
-              onStop={stopTask}
+              onDelete={handleDelete}
+              onRetry={handleRetry}
+              onStop={handleStop}
               onViewDetail={setDetailTask}
+              pendingByTask={pendingByTask}
               emptyHint="尚无已完成任务"
               footer={
                 done.length > doneLimit ? (

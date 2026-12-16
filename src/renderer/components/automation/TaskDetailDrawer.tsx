@@ -7,7 +7,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { UserRound } from "lucide-react";
+import { AlertCircle, RotateCcw, Square, Trash2, UserRound } from "lucide-react";
 
 import { MessageGroup } from "../chat/MessageList";
 import {
@@ -19,10 +19,13 @@ import {
 import { StreamingIndicator } from "../ui/StreamingIndicator";
 import { AgentPill } from "../ui/AgentPill";
 import { FolderTypeIcon } from "../ui/FolderTypeIcon";
+import { Button } from "../ui/Button";
 import { ipc } from "../../lib/ipc";
-import { timeAgo } from "../../lib/utils";
+import { timeAgo, toMessage } from "../../lib/utils";
 import { useChatStore } from "../../stores/chat";
 import { useEmployeesStore } from "../../stores/employees";
+import { useAutomationStore } from "../../stores/automation";
+import { confirmDialog } from "../../stores/confirm";
 import type { AutomationTask, Message } from "@shared/types";
 import { LoadingState } from "../ui/EmptyState";
 
@@ -50,24 +53,82 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
   // 仅当桶里没有数据时才会用到读盘结果
   const [historyMessages, setHistoryMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(() => !isRunning && !hasBucket);
+  /** 读盘失败原因：与「真的没有执行记录」区分，提供重试 */
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [acting, setActing] = useState<"retry" | "stop" | "delete" | null>(
+    null,
+  );
+  const retryStoreTask = useAutomationStore((s) => s.retryTask);
+  const stopStoreTask = useAutomationStore((s) => s.stopTask);
+  const deleteStoreTask = useAutomationStore((s) => s.deleteTask);
 
   const loadDetail = useCallback(async () => {
     // 桶里已有数据（执行中，或已完成但跑在本次运行期间）：无需读盘。
     // 用 getState 读快照做一次性判断，避免把桶写成依赖导致反复重建重跑。
     if (isRunning || !sessionId || useChatStore.getState().messagesBySession[sessionId]) {
       setLoading(false);
+      setLoadError(null);
       return;
     }
+    setLoading(true);
+    setLoadError(null);
     try {
       const session = await ipc.getSession(sessionId);
       setHistoryMessages(session?.messages ?? []);
     } catch (err) {
-      // 读取失败保留空态，但不能产生未处理的 Promise rejection
+      // 读取失败显示错误态 + 重试，不能伪装成「暂无执行记录」
       console.warn("[automation] 任务执行记录读取失败：", err);
+      setLoadError(toMessage(err));
     } finally {
       setLoading(false);
     }
   }, [isRunning, sessionId]);
+
+  const handleRetry = async () => {
+    if (acting) return;
+    setActing("retry");
+    try {
+      await retryStoreTask(task.id);
+    } finally {
+      setActing(null);
+    }
+  };
+
+  const handleStop = async () => {
+    if (acting) return;
+    const confirmed = await confirmDialog({
+      title: "停止执行这个任务？",
+      message:
+        "停止会中断当前运行，任务将进入「需处理」列，之后可以手动重试。",
+      confirmLabel: "停止任务",
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    setActing("stop");
+    try {
+      await stopStoreTask(task.id);
+    } finally {
+      setActing(null);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (acting) return;
+    const confirmed = await confirmDialog({
+      title: "删除这个任务？",
+      message: "任务记录与执行会话将被删除，无法恢复。",
+      confirmLabel: "删除",
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    setActing("delete");
+    try {
+      const ok = await deleteStoreTask(task.id);
+      if (ok) onClose();
+    } finally {
+      setActing(null);
+    }
+  };
 
   useEffect(() => {
     loadDetail();
@@ -149,7 +210,47 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
               </span>
             )}
             {task.error && (
-              <span className="text-error">{task.error}</span>
+              <span className="break-words text-error">{task.error}</span>
+            )}
+          </div>
+          {/* 详情内直接操作，不必关闭抽屉再回到看板 */}
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            {(task.status === "failed" || task.status === "completed") && (
+              <Button
+                size="xs"
+                icon={<RotateCcw className="h-3 w-3" />}
+                loading={acting === "retry"}
+                disabled={acting !== null}
+                onClick={() => void handleRetry()}
+              >
+                重试
+              </Button>
+            )}
+            {isRunning && (
+              <Button
+                size="xs"
+                variant="dangerSoft"
+                icon={<Square className="h-3 w-3" />}
+                loading={acting === "stop"}
+                disabled={acting !== null}
+                onClick={() => void handleStop()}
+              >
+                停止
+              </Button>
+            )}
+            {(task.status === "pending" ||
+              task.status === "failed" ||
+              task.status === "completed") && (
+              <Button
+                size="xs"
+                variant="ghost"
+                icon={<Trash2 className="h-3 w-3" />}
+                loading={acting === "delete"}
+                disabled={acting !== null}
+                onClick={() => void handleDelete()}
+              >
+                删除
+              </Button>
             )}
           </div>
         </div>
@@ -158,6 +259,24 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
       <DrawerBody ref={scrollRef}>
           {!isRunning && loading ? (
             <LoadingState size="compact" text="加载中" />
+          ) : !isRunning && loadError ? (
+            <div
+              role="alert"
+              className="flex flex-col items-center gap-2 py-8 text-center"
+            >
+              <AlertCircle className="h-5 w-5 text-error" />
+              <p className="ui-type-item text-text">执行记录读取失败</p>
+              <p className="max-w-sm break-words ui-type-note text-text-muted">
+                {loadError}
+              </p>
+              <Button
+                size="xs"
+                icon={<RotateCcw className="h-3 w-3" />}
+                onClick={() => void loadDetail()}
+              >
+                重试
+              </Button>
+            </div>
           ) : messages.length === 0 ? (
             <div className="py-8 text-center ui-type-item text-text-muted">
               {sessionId ? "暂无执行记录" : "任务尚未执行或未创建会话"}

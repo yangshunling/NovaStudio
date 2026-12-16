@@ -187,15 +187,39 @@ export function GitTab({
   /** 生成请求返回时用来确认工作区没被切走 */
   const projectIdRef = useRef(project.id);
 
-  /** 折叠状态按分组记录；默认全部展开 */
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<GroupKey>>(
-    new Set(),
-  );
+  /** 折叠状态按分组记录并持久化；默认全部展开 */
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<GroupKey>>(() => {
+    try {
+      const raw = localStorage.getItem("nova-git-collapsed-groups");
+      if (!raw) return new Set();
+      const parsed = JSON.parse(raw) as unknown;
+      if (!Array.isArray(parsed)) return new Set();
+      return new Set(
+        parsed.filter(
+          (item): item is GroupKey =>
+            item === "conflict" ||
+            item === "staged" ||
+            item === "unstaged" ||
+            item === "commits",
+        ),
+      );
+    } catch {
+      return new Set();
+    }
+  });
   const toggleGroup = (key: GroupKey) => {
     setCollapsedGroups((current) => {
       const next = new Set(current);
       if (next.has(key)) next.delete(key);
       else next.add(key);
+      try {
+        localStorage.setItem(
+          "nova-git-collapsed-groups",
+          JSON.stringify([...next]),
+        );
+      } catch {
+        // localStorage 不可用时仅保留本次会话内的折叠状态
+      }
       return next;
     });
   };
@@ -345,7 +369,8 @@ export function GitTab({
     return () => {
       cancelled = true;
     };
-  }, [project.id, selected]);
+    // status 变化同样重新拉取：外部修改 / 刷新后选中文件的 diff 不能停留在旧内容
+  }, [project.id, selected, status]);
 
   // 文件被提交 / 取消暂存后可能从列表消失，或从未跟踪变成已暂存。
   // 提交里的文件不属于工作区状态，不参与这里的同步。
@@ -360,12 +385,14 @@ export function GitTab({
       setSelected(null);
       return;
     }
-    if (entry.untracked !== selected.untracked) {
+    const nextUntracked = entry.untracked;
+    const nextStaged = nextUntracked ? false : entry.indexStatus !== null;
+    if (nextUntracked !== selected.untracked || nextStaged !== selected.staged) {
       setSelected({
         kind: "worktree",
         relativePath: selected.relativePath,
-        staged: entry.untracked ? false : entry.indexStatus !== null,
-        untracked: entry.untracked,
+        staged: nextStaged,
+        untracked: nextUntracked,
       });
     }
   }, [status, selected]);
@@ -1132,6 +1159,9 @@ export function GitTab({
                         ),
                       )
                     }
+                    onQuickUnstage={(file) =>
+                      void unstage([file.relativePath])
+                    }
                   />
                 )}
                 {workingFiles.length > 0 && (
@@ -1158,6 +1188,8 @@ export function GitTab({
                         ),
                       )
                     }
+                    onQuickStage={(file) => void stage([file.relativePath])}
+                    onQuickDiscard={(file) => void discard([file])}
                   />
                 )}
               </div>
@@ -1283,6 +1315,7 @@ export function GitTab({
                 <div className="rounded-input border border-border bg-input-bg px-3 py-2 transition-colors focus-within:border-accent/60">
                   <CommitTextarea
                     ref={commitTextRef}
+                    storageKey={`nova-git-commit-draft:${project.id}`}
                     onSubmit={() => void commit()}
                     onNonEmptyChange={setHasMessage}
                   />
@@ -1316,7 +1349,7 @@ export function GitTab({
                       {generatingMessage
                         ? "正在根据暂存差异生成提交信息…"
                         : staged.length === 0
-                          ? "先在左侧勾选要提交的文件"
+                          ? "勾选左侧文件后点击「加入暂存」，暂存后再提交"
                           : hasMessage
                             ? `将提交 ${staged.length} 个文件`
                             : "填写提交信息后即可提交"}
@@ -1464,6 +1497,9 @@ function ChangeGroup({
   onTogglePick,
   onTogglePickAll,
   onResolve,
+  onQuickStage,
+  onQuickUnstage,
+  onQuickDiscard,
 }: {
   title: string;
   files: GitFileStatus[];
@@ -1480,6 +1516,10 @@ function ChangeGroup({
   onTogglePickAll?: () => void;
   /** 冲突组行尾的「标记已解决」入口（git add） */
   onResolve?: (file: GitFileStatus) => void;
+  /** 行内快捷操作：无需先勾选，悬停 / 聚焦行时出现 */
+  onQuickStage?: (file: GitFileStatus) => void;
+  onQuickUnstage?: (file: GitFileStatus) => void;
+  onQuickDiscard?: (file: GitFileStatus) => void;
 }) {
   const pickedCount = files.reduce(
     (count, file) => count + (picked.has(file.relativePath) ? 1 : 0),
@@ -1556,7 +1596,7 @@ function ChangeGroup({
           return (
             <div
               key={`${kind}:${file.relativePath}`}
-              className="ws-file ui-cv-row"
+              className="ws-file ui-cv-row group"
               data-active={active}
             >
               {kind !== "conflict" ? (
@@ -1602,6 +1642,54 @@ function ChangeGroup({
                   {meta.label}
                 </span>
               </button>
+              {/* 行内快捷操作：悬停 / 键盘聚焦时出现，紧急操作仍需二次确认 */}
+              {kind === "unstaged" && onQuickStage && (
+                <button
+                  type="button"
+                  disabled={Boolean(busy)}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onQuickStage(file);
+                  }}
+                  title="加入暂存"
+                  aria-label="加入暂存"
+                  className="shrink-0 rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-surface-hover hover:text-text focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40"
+                >
+                  <Plus className="h-3 w-3" />
+                </button>
+              )}
+              {kind === "unstaged" &&
+                file.indexStatus === null &&
+                onQuickDiscard && (
+                  <button
+                    type="button"
+                    disabled={Boolean(busy)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onQuickDiscard(file);
+                    }}
+                    title="放弃修改"
+                    aria-label="放弃修改"
+                    className="shrink-0 rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-error-bg hover:text-error focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40"
+                  >
+                    <Undo2 className="h-3 w-3" />
+                  </button>
+                )}
+              {kind === "staged" && onQuickUnstage && (
+                <button
+                  type="button"
+                  disabled={Boolean(busy)}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onQuickUnstage(file);
+                  }}
+                  title="取消暂存"
+                  aria-label="取消暂存"
+                  className="shrink-0 rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-surface-hover hover:text-text focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40"
+                >
+                  <Minus className="h-3 w-3" />
+                </button>
+              )}
               {kind === "conflict" && (
                 <button
                   type="button"
@@ -2161,19 +2249,39 @@ const DiffView = memo(function DiffView({
     lines.pop();
   }
 
+  /*
+   * 逐行分类：只有第一个 @@ 之前（文件头区）才识别 diff 元信息。
+   * 进入 hunk 后 `---` / `+++` 也可能是正文（例如删除一行以 `--` 开头的代码
+   * 在 diff 里显示为 `---...`），不能继续按前缀当文件头隐藏。
+   */
+  type DiffLineKind = "meta" | "hunk" | "add" | "del" | "context";
+  let inHunk = false;
+  const lineKinds: DiffLineKind[] = lines.map((line) => {
+    if (line.startsWith("@@")) {
+      inHunk = true;
+      return "hunk";
+    }
+    if (!inHunk) {
+      return isDiffMetaLine(line) ? "meta" : "context";
+    }
+    // hunk 内只有 "\ No newline at end of file" 是标记，不是代码内容
+    if (line.startsWith("\\")) return "meta";
+    if (line.startsWith("+")) return "add";
+    if (line.startsWith("-")) return "del";
+    return "context";
+  });
+
   const added = newFile
     ? lines.length
-    : lines.filter((line) => line.startsWith("+") && !line.startsWith("+++"))
-        .length;
+    : lineKinds.filter((kind) => kind === "add").length;
   const removed = newFile
     ? 0
-    : lines.filter((line) => line.startsWith("-") && !line.startsWith("---"))
-        .length;
+    : lineKinds.filter((kind) => kind === "del").length;
   /** 实际会渲染的行数：文件头与 hunk 头都被隐藏，不计入 */
   const visibleCount = newFile
     ? lines.length
-    : lines.filter(
-        (line) => !isDiffMetaLine(line) && !line.startsWith("@@"),
+    : lineKinds.filter(
+        (kind) => kind === "add" || kind === "del" || kind === "context",
       ).length;
 
   /** 当前 hunk 的旧 / 新行号；遇到 hunk 头时重置 */
@@ -2208,14 +2316,12 @@ const DiffView = memo(function DiffView({
               );
             }
 
-            let kind = "context";
-            let oldLine: number | null = null;
-            let newLine: number | null = null;
-
-            if (isDiffMetaLine(line)) {
+            const classified = lineKinds[index];
+            if (classified === "meta") {
               // 文件头信息单文件预览里没有意义，不渲染
               return null;
-            } else if (line.startsWith("@@")) {
+            }
+            if (classified === "hunk") {
               // hunk 头只用来重置后续行号，本身不展示
               const match = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
               if (match) {
@@ -2223,11 +2329,17 @@ const DiffView = memo(function DiffView({
                 newNo = Number(match[2]);
               }
               return null;
-            } else if (line.startsWith("+")) {
+            }
+
+            let kind = "context";
+            let oldLine: number | null = null;
+            let newLine: number | null = null;
+
+            if (classified === "add") {
               kind = "add";
               newLine = newNo;
               if (newNo !== null) newNo += 1;
-            } else if (line.startsWith("-")) {
+            } else if (classified === "del") {
               kind = "del";
               oldLine = oldNo;
               if (oldNo !== null) oldNo += 1;
@@ -2282,20 +2394,47 @@ interface CommitTextareaHandle {
 const CommitTextarea = memo(
   forwardRef<
     CommitTextareaHandle,
-    { onSubmit: () => void; onNonEmptyChange: (nonEmpty: boolean) => void }
-  >(function CommitTextarea({ onSubmit, onNonEmptyChange }, ref) {
-    const [value, setValue] = useState("");
+    {
+      storageKey: string;
+      onSubmit: () => void;
+      onNonEmptyChange: (nonEmpty: boolean) => void;
+    }
+  >(function CommitTextarea({ storageKey, onSubmit, onNonEmptyChange }, ref) {
+    const [value, setValue] = useState(() => {
+      try {
+        return localStorage.getItem(storageKey) ?? "";
+      } catch {
+        return "";
+      }
+    });
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const nonEmptyRef = useRef(false);
 
     const update = (next: string) => {
       setValue(next);
+      // 草稿按工作区持久化：切换工作区 / 重启后回来还能接着写提交信息
+      try {
+        if (next) localStorage.setItem(storageKey, next);
+        else localStorage.removeItem(storageKey);
+      } catch {
+        // 持久化失败不影响输入
+      }
       const nonEmpty = Boolean(next.trim());
       if (nonEmpty !== nonEmptyRef.current) {
         nonEmptyRef.current = nonEmpty;
         onNonEmptyChange(nonEmpty);
       }
     };
+
+    // 恢复的草稿需要同步一次“是否为空”，否则提交按钮状态与正文不一致
+    useEffect(() => {
+      const nonEmpty = Boolean(value.trim());
+      if (nonEmpty) {
+        nonEmptyRef.current = true;
+        onNonEmptyChange(true);
+      }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     useImperativeHandle(
       ref,

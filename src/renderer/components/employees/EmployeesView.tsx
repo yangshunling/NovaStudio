@@ -112,7 +112,7 @@ export function EmployeesView() {
           ) : error ? (
             <ErrorState message={error} onRetry={() => void load(true)} />
           ) : employees.length === 0 ? (
-            <EmptyEmployees />
+            <EmptyEmployees onCreate={openCreate} />
           ) : filtered.length === 0 ? (
             <FilterEmpty
               title={`没有匹配「${query}」的数字员工`}
@@ -270,13 +270,25 @@ function UsageChip({
 // 空态（首页专用的大号引导）
 // ============================================================================
 
-function EmptyEmployees() {
+function EmptyEmployees({ onCreate }: { onCreate?: () => void }) {
   return (
     <EmptyState
       hue="blue"
       icon={<Users />}
       title="组建你的数字团队"
       description="每位数字员工都可以拥有独立的头像、职位、系统提示词、MCP 服务、技能与知识库。"
+      action={
+        onCreate && (
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={onCreate}
+            icon={<Plus className="h-4 w-4" />}
+          >
+            新建员工
+          </Button>
+        )
+      }
     />
   );
 }

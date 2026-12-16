@@ -36,6 +36,10 @@ interface SelectProps {
   minMenuWidth?: number;
   title?: string;
   "aria-label"?: string;
+  /** Field cloneElement 注入：把外层 label / 说明关联到触发按钮 */
+  id?: string;
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
 }
 
 export function Select({
@@ -48,6 +52,9 @@ export function Select({
   minMenuWidth = 180,
   title,
   "aria-label": ariaLabel,
+  id,
+  "aria-labelledby": ariaLabelledBy,
+  "aria-describedby": ariaDescribedBy,
 }: SelectProps) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<{
@@ -93,10 +100,20 @@ export function Select({
 
   const handleMenuKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === "Tab") {
+      // 焦点当前在会被卸载的 option 上；先把焦点还给触发器，避免落到 body
+      event.preventDefault();
       setOpen(false);
+      requestAnimationFrame(() => triggerRef.current?.focus());
       return;
     }
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    if (
+      event.key !== "ArrowDown" &&
+      event.key !== "ArrowUp" &&
+      event.key !== "Home" &&
+      event.key !== "End"
+    ) {
+      return;
+    }
     event.preventDefault();
 
     const items = Array.from(
@@ -108,9 +125,13 @@ export function Select({
 
     const current = items.indexOf(document.activeElement as HTMLButtonElement);
     const next =
-      event.key === "ArrowDown"
-        ? (current + 1) % items.length
-        : (current - 1 + items.length) % items.length;
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? items.length - 1
+          : event.key === "ArrowDown"
+            ? (current + 1) % items.length
+            : (current - 1 + items.length) % items.length;
     items[next]?.focus();
   };
 
@@ -125,10 +146,13 @@ export function Select({
     <>
       <button
         ref={triggerRef}
+        id={id}
         type="button"
         disabled={disabled}
         title={title}
         aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
+        aria-describedby={ariaDescribedBy}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => (open ? setOpen(false) : openMenu())}

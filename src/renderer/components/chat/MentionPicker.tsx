@@ -46,6 +46,7 @@ import {
 } from "../../stores/assets";
 import { useEmployeesStore } from "../../stores/employees";
 import { useChatStore } from "../../stores/chat";
+import { useComposerDraftsStore } from "../../stores/composerDrafts";
 import {
   chooseEmployee,
   DEFAULT_ASSISTANT,
@@ -91,6 +92,9 @@ export interface MentionReference {
   /** 文件引用：目录在标签上显示文件夹图标 */
   isDirectory?: boolean;
 }
+
+/** 空引用列表的稳定引用，避免 selector 每次返回新数组 */
+const EMPTY_REFERENCES: MentionReference[] = [];
 
 /** 弹窗里的一行：类型行或具体条目 */
 interface MentionEntry {
@@ -257,12 +261,30 @@ export function useMention({
   const [trigger, setTrigger] = useState<MentionTrigger | null>(null);
   const [fileItems, setFileItems] = useState<FileEntry[]>([]);
   const [fileLoading, setFileLoading] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [promptItems, setPromptItems] = useState<PromptItem[]>([]);
   const [promptLoading, setPromptLoading] = useState(false);
-  const [references, setReferences] = useState<MentionReference[]>([]);
+  // 引用标签按草稿（会话）存放在 composerDrafts store：切走再回来不丢
+  const references = useComposerDraftsStore(
+    (s) => s.referencesByKey[draftKey] ?? EMPTY_REFERENCES,
+  );
+  const setReferences = useCallback(
+    (
+      updater:
+        | MentionReference[]
+        | ((previous: MentionReference[]) => MentionReference[]),
+    ) => {
+      useComposerDraftsStore.getState().setReferences(draftKey, updater);
+    },
+    [draftKey],
+  );
   const [hoverIdx, setHoverIdx] = useState(0);
 
-  const loadedSubPathRef = useRef<string | null>(null);
+  /**
+   * 最近一次成功加载的文件目录。键为 `projectId\0subPath`：项目切换后
+   * 旧键自然失效，也只在请求成功后才写入（失败后重进目录可重试）。
+   */
+  const loadedKeyRef = useRef<string | null>(null);
   const cacheRef = useRef<Record<string, FileEntry[]>>({});
   const pendingCursorRef = useRef<number | null>(null);
   const popupRef = useRef<HTMLDivElement>(null);
@@ -328,33 +350,45 @@ export function useMention({
   useEffect(() => {
     if (parsed.category !== "file" || !projectId) {
       setFileItems([]);
-      loadedSubPathRef.current = null;
+      loadedKeyRef.current = null;
       return;
     }
     const subPath = parsed.subPath;
-    if (subPath === loadedSubPathRef.current) return;
-    loadedSubPathRef.current = subPath;
+    const cacheKey = `${projectId}\u0000${subPath}`;
+    if (cacheKey === loadedKeyRef.current) return;
 
-    const cached = cacheRef.current[subPath];
+    const cached = cacheRef.current[cacheKey];
     if (cached) {
+      loadedKeyRef.current = cacheKey;
       setFileItems(cached);
       setFileLoading(false);
+      setFileError(null);
       return;
     }
 
     let cancelled = false;
+    /*
+     * 进入新目录：立刻清空上一个目录的条目并显示加载态，
+     * 否则请求返回前旧目录条目仍可点击，容易引用错路径。
+     */
+    setFileItems([]);
+    setFileError(null);
     setFileLoading(true);
     ipc
       .listFiles(projectId, subPath || undefined)
       .then((entries) => {
         if (cancelled) return;
-        cacheRef.current[subPath] = entries;
+        setFileError(null);
+        cacheRef.current[cacheKey] = entries;
+        // 只在成功后才记为已加载：失败时保持旧值，再次进入该目录会重试
+        loadedKeyRef.current = cacheKey;
         setFileItems(entries);
         setFileLoading(false);
       })
-      .catch(() => {
+      .catch((error) => {
         if (cancelled) return;
         setFileItems([]);
+        setFileError(toMessage(error));
         setFileLoading(false);
       });
     return () => {
@@ -398,25 +432,46 @@ export function useMention({
     };
   }, [active, parsed.category]);
 
-  // ---- 切换项目时清空缓存与引用：旧路径在新工作区里不存在 ----
+  // ---- 切换项目时清空缓存与弹窗状态：旧路径在新工作区里不存在 ----
   useEffect(() => {
     cacheRef.current = {};
-    loadedSubPathRef.current = null;
+    loadedKeyRef.current = null;
     setMentionQuery(null);
     setMentionStart(-1);
     setTrigger(null);
     setFileItems([]);
-    setReferences([]);
   }, [projectId]);
 
-  // ---- 切换会话时清空引用，避免旧引用跟着草稿混进另一个上下文 ----
+  /*
+   * 引用标签按草稿保留；只有「同一草稿的工作区真的变了」才清空，
+   * 避免会话本身绑定了不同工作区时，一切换会话就把该会话的引用也清掉。
+   */
+  const projectByDraftRef = useRef<Record<string, string>>({});
+  const draftProjectRef = useRef({ draftKey, projectId });
   useEffect(() => {
-    setReferences([]);
+    const previous = draftProjectRef.current;
+    draftProjectRef.current = { draftKey, projectId };
+    if (previous.draftKey === draftKey) {
+      if (previous.projectId !== projectId) {
+        projectByDraftRef.current[draftKey] = projectId;
+        setReferences([]);
+      }
+      return;
+    }
+    const recorded = projectByDraftRef.current[draftKey];
+    if (recorded !== undefined && recorded !== projectId) {
+      setReferences([]);
+    }
+    projectByDraftRef.current[draftKey] = projectId;
+  }, [draftKey, projectId, setReferences]);
+
+  // ---- 切换会话时收起弹窗与缓存（引用本身随草稿保留） ----
+  useEffect(() => {
     setMentionQuery(null);
     setMentionStart(-1);
     setTrigger(null);
     setFileItems([]);
-    loadedSubPathRef.current = null;
+    loadedKeyRef.current = null;
     setHoverIdx(0);
   }, [draftKey]);
 
@@ -611,6 +666,7 @@ export function useMention({
     }
     switch (parsed.category) {
       case "file":
+        if (fileError) return `文件列表加载失败：${fileError}`;
         return projectId
           ? "工作区中没有可引用的文件"
           : "绑定工作区后，才能引用文件";
@@ -627,7 +683,7 @@ export function useMention({
       case "employee":
         return "没有已启用的数字员工，请先在「数字员工」页面启用";
     }
-  }, [employeeMode, parsed, projectId]);
+  }, [employeeMode, parsed, projectId, fileError]);
 
   const headerLabel = employeeMode
     ? "选择回答者"
@@ -906,7 +962,7 @@ export function useMention({
        */
       if (!active) {
         cacheRef.current = {};
-        loadedSubPathRef.current = null;
+        loadedKeyRef.current = null;
       }
 
       setTrigger(found.trigger);
@@ -1098,6 +1154,9 @@ export function MentionPopup({
   return (
     <div
       ref={popupRef}
+      id="nova-mention-popup"
+      role="listbox"
+      aria-label={isCategoryLevel ? "选择引用类型" : "选择引用条目"}
       className="ui-dropdown-in ui-ring absolute bottom-full left-0 z-50 mb-2 max-h-72 w-dropdown max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl bg-surface p-1.5"
       style={{ boxShadow: "var(--c-shadow)" }}
     >
@@ -1137,6 +1196,8 @@ export function MentionPopup({
               itemRefs.current[i] = el;
             }}
             type="button"
+            role="option"
+            aria-selected={i === hoverIdx}
             onMouseEnter={() => onHover(i)}
             onClick={() => onSelect(entry)}
             title={entry.detail ? `${entry.name} · ${entry.detail}` : entry.name}

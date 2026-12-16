@@ -37,7 +37,7 @@ import {
 import { dirname, join, resolve } from "path";
 import type { DigitalEmployee } from "../../shared/types";
 import { errorMessage } from "../../shared/error";
-import { DATA_DIR } from "../utils/paths";
+import { DATA_DIR, isInside } from "../utils/paths";
 import { writeJsonFile } from "../utils/fs";
 import { assertId } from "../utils/ids";
 import { createSerialQueue } from "../utils/serial-queue";
@@ -308,16 +308,25 @@ async function projectSkills(
   if (await isLink(skillsDir)) await removePath(skillsDir);
   await mkdir(skillsDir, { recursive: true });
 
-  const skills = resolveEmployeeSkills(employee);
+  const skills = resolveEmployeeSkills(employee, warnings);
   const expected = new Set(skills.map((skill) => skill.targetKey));
   for (const name of await safeReaddir(skillsDir)) {
     // 链接和旧副本都用同一条安全删除路径
     if (!expected.has(name)) await removePath(join(skillsDir, name));
   }
 
+  const skillsRoot = resolve(skillsDir);
   const injected: string[] = [];
   for (const skill of skills) {
-    const target = join(skillsDir, skill.targetKey);
+    /*
+     * 兜底：resolveEmployeeSkills 已校验引用键，这里再确认解析结果确实
+     * 落在 skillsDir 内，避免后续删除 / 建链 / 复制越出员工 home。
+     */
+    const target = resolve(skillsDir, skill.targetKey);
+    if (!isInside(skillsRoot, target) || target === skillsRoot) {
+      warnings.push(`技能「${skill.name}」的目录不合法，已忽略。`);
+      continue;
+    }
 
     if (!existsSync(skill.source)) {
       warnings.push(

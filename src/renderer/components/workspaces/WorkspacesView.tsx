@@ -20,6 +20,7 @@ import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { useContextMenu } from "../../hooks/useContextMenu";
 import { moveKey, useListReorder } from "../../hooks/useListReorder";
+import { useFilteredList } from "../../hooks/useFilteredList";
 import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import { SortMenuItems } from "../ui/SortMenuItems";
 import { useChatStore } from "../../stores/chat";
@@ -27,7 +28,8 @@ import { useFileViewerStore } from "../../stores/fileViewer";
 import { useTerminalStore } from "../../stores/terminal";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
-import { EmptyState } from "../ui/EmptyState";
+import { EmptyState, FilterEmpty } from "../ui/EmptyState";
+import { SearchInput } from "../ui/SearchInput";
 import { Skeleton, SkeletonHeader, SkeletonList } from "../ui/Skeleton";
 import { Page } from "../ui/Page";
 import { Button } from "../ui/Button";
@@ -65,6 +67,13 @@ export function WorkspacesView() {
   const closeWorkspaceTerminals = useTerminalStore((s) => s.closeByWorkspace);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** 工作区列表搜索：按名称 / 路径筛选（不改变排序与后台顺序） */
+  const [query, setQuery] = useState("");
+  const filteredProjects = useFilteredList(projects, query, (project) => [
+    project.name,
+    project.cwd,
+  ]);
+  const searching = query.trim().length > 0;
   const [tabByProject, setTabByProject] = useState<
     Record<string, WorkspaceTab>
   >({});
@@ -292,30 +301,50 @@ export function WorkspacesView() {
             </div>
           }
         >
-          {projects.map((project) => (
-            <ListItem
-              key={project.id}
-              active={project.id === selectedId}
-              icon={<Folder className="h-4 w-4" />}
-              title={project.name}
-              subtitle={project.cwd}
-              monoSubtitle
-              titleAttr={project.cwd}
-              onClick={() => setSelectedId(project.id)}
-              onContextMenu={(event) => openWorkspaceMenu(project, event)}
-              {...dragProps(project.id)}
-              dragging={draggingKey === project.id}
-              dropPosition={
-                dropTarget?.key === project.id ? dropTarget.position : null
-              }
-              trailing={
-                <GripVertical
-                  aria-hidden
-                  className="pointer-events-none h-3.5 w-3.5 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-60"
-                />
-              }
+          <div className="px-1 pb-2">
+            <SearchInput
+              size="sm"
+              widthClass="w-full"
+              value={query}
+              onChange={setQuery}
+              placeholder="搜索工作区名称 / 路径"
             />
-          ))}
+          </div>
+          {filteredProjects.length === 0 ? (
+            <FilterEmpty
+              title={`没有匹配「${query.trim()}」的工作区`}
+              onClear={() => setQuery("")}
+            />
+          ) : (
+            filteredProjects.map((project) => (
+              <ListItem
+                key={project.id}
+                active={project.id === selectedId}
+                icon={<Folder className="h-4 w-4" />}
+                title={project.name}
+                subtitle={project.cwd}
+                monoSubtitle
+                titleAttr={project.cwd}
+                onClick={() => setSelectedId(project.id)}
+                onContextMenu={(event) => openWorkspaceMenu(project, event)}
+                {...(searching ? {} : dragProps(project.id))}
+                dragging={!searching && draggingKey === project.id}
+                dropPosition={
+                  !searching && dropTarget?.key === project.id
+                    ? dropTarget.position
+                    : null
+                }
+                trailing={
+                  searching ? undefined : (
+                    <GripVertical
+                      aria-hidden
+                      className="pointer-events-none h-3.5 w-3.5 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-60"
+                    />
+                  )
+                }
+              />
+            ))
+          )}
         </ListPane>
 
         {/* 右：当前工作区控制台 */}

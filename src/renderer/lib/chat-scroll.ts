@@ -196,14 +196,19 @@ function settle(viewport: HTMLElement, id: string, token: number): void {
   const fallback = (): void => {
     if (phase !== "waiting") return;
     if (token !== requestSeq) {
-      detach();
+      stop();
       return;
     }
     if (observedMovement && idleFrames >= 5) {
       startCorrecting();
       return;
     }
-    if (fallbackFrames++ > 120) return; // 最多观察 2 秒
+    if (fallbackFrames++ > 120) {
+      // 最多观察 2 秒；超时必须走 stop 摘掉监听，否则监听器泄漏，
+      // 之后用户滚动触发 scrollend 还会按旧目标回跳。
+      stop();
+      return;
+    }
     if (Math.abs(viewport.scrollTop - last) >= 0.5) {
       observedMovement = true;
       idleFrames = 0;
@@ -211,7 +216,7 @@ function settle(viewport: HTMLElement, id: string, token: number): void {
     } else if (observedMovement) {
       idleFrames += 1;
     }
-    requestAnimationFrame(fallback);
+    frame = requestAnimationFrame(fallback);
   };
-  requestAnimationFrame(fallback);
+  frame = requestAnimationFrame(fallback);
 }

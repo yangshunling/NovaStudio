@@ -2,8 +2,9 @@
  * 工作流画布
  *
  * 自绘的极简流程编辑器，不引入第三方图库：
- * - 拖拽节点移动，拖拽空白平移，滚轮缩放
- * - 从节点右侧端口拖出连线，落到目标节点完成连接
+ * - 拖拽节点移动（对齐参考线吸附），空白处拖拽框选，空格 / 中键平移
+ * - 滚轮平移，Ctrl/Cmd + 滚轮缩放；节点支持复制 / 粘贴 / 方向键微移
+ * - 从节点右侧端口拖出连线，落到目标节点完成连接（非法目标有明确反馈）
  * - 选中节点 / 连线后按 Delete 删除
  *
  * 坐标系：节点位置是「世界坐标」，视口变换只作用在 .wf-world 上，
@@ -43,6 +44,42 @@ const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 2;
 /** 拖拽时吸附的网格大小 */
 const GRID = 16;
+/** 与其他节点对齐时的吸附阈值（世界坐标） */
+const ALIGN_SNAP = 6;
+/** 复制 / 粘贴节点时的偏移量 */
+const PASTE_OFFSET = 32;
+
+/** 画布内指针事件无法开始时清理哪些监听 */
+function bindPointer(
+  onMove: (ev: PointerEvent) => void,
+  onUp: (ev: PointerEvent) => void,
+  onCancel?: () => void,
+): () => void {
+  const cleanup = () => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onCancelEvent);
+    window.removeEventListener("blur", onCancelEvent);
+  };
+  const onCancelEvent = () => {
+    cleanup();
+    onCancel?.();
+  };
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onCancelEvent);
+  window.addEventListener("blur", onCancelEvent);
+  return cleanup;
+}
+
+/** 当前是否正在输入框 / 文本域里（画布快捷键不拦截输入） */
+function isTypingTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el) return false;
+  if (el.isContentEditable) return true;
+  const tag = (el.tagName ?? "").toLowerCase();
+  return tag === "input" || tag === "textarea" || tag === "select";
+}
 
 interface Viewport {
   x: number;
@@ -78,9 +115,13 @@ interface WorkflowCanvasProps {
   selectedEdgeId: string | null;
   onChange: (nodes: WorkflowNode[], edges: WorkflowEdge[]) => void;
   onSelectNode: (id: string | null, additive?: boolean) => void;
+  /** 一次替换多选集合（框选 / 复制粘贴后使用） */
+  onSelectNodes?: (ids: string[]) => void;
   onSelectEdge: (id: string | null) => void;
   /** 每次自增触发一次「适应画布」（自动布局后用） */
   fitRequest?: number;
+  /** 请求把视口居中到某个节点（校验问题定位用）；nonce 变化即触发 */
+  centerOnNode?: { id: string; nonce: number } | null;
   /** 编辑器校验问题：nodeId → 问题列表 */
   nodeIssues?: Record<string, string[]>;
 }
@@ -94,13 +135,101 @@ export function WorkflowCanvas({
   selectedEdgeId,
   onChange,
   onSelectNode,
+  onSelectNodes,
   onSelectEdge,
   fitRequest = 0,
+  centerOnNode = null,
   nodeIssues = {},
 }: WorkflowCanvasProps) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<Viewport>({ x: 80, y: 60, k: 1 });
   const [panning, setPanning] = useState(false);
+  /** 空格是否按住（按住 + 左键拖拽 = 平移画布） */
+  const spaceRef = useRef(false);
+  const [spaceHeld, setSpaceHeld] = useState(false);
+  /** 框选矩形（画布内屏幕坐标） */
+  const [selectionBox, setSelectionBox] = useState<{
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  } | null>(null);
+  /** 连线 / 改连时悬停目标节点的合法性提示 */
+  const [connectHint, setConnectHint] = useState<{
+    targetId: string;
+    valid: boolean;
+  } | null>(null);
+  /** 画布内临时提示（非法连线原因、粘贴数量等） */
+  const [canvasNotice, setCanvasNotice] = useState<string | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** 画布内复制缓冲区：节点与内部连线 */
+  const clipboardRef = useRef<{
+    nodes: WorkflowNode[];
+    edges: WorkflowEdge[];
+  } | null>(null);
+
+  const notifyCanvas = useCallback((message: string) => {
+    setCanvasNotice(message);
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setCanvasNotice(null), 2400);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    },
+    [],
+  );
+
+  /** 当前真实选中的节点 id 列表（selectedNodeIds 与 selectedNodeId 兜底） */
+  const selectedIds = useCallback((): string[] => {
+    if (selectedNodeIds.length > 0) return selectedNodeIds;
+    return selectedNodeId ? [selectedNodeId] : [];
+  }, [selectedNodeIds, selectedNodeId]);
+
+  /**
+   * 检查 source → target 是否允许连接；允许返回 null，否则返回原因。
+   * excludeEdgeId 用于改连：忽略正在改的那条旧边。
+   */
+  const edgeBlockedReason = useCallback(
+    (
+      sourceId: string,
+      targetId: string,
+      excludeEdgeId?: string,
+    ): string | null => {
+      if (sourceId === targetId) return "不能连接到节点自身";
+      const source = nodes.find((n) => n.id === sourceId);
+      const target = nodes.find((n) => n.id === targetId);
+      if (!source || !target) return "目标节点不存在";
+      if (target.type === "start") return "开始节点不能有入边";
+      if (source.type === "end") return "结束节点不能有出边";
+      if (
+        edges.some(
+          (edge) =>
+            edge.id !== excludeEdgeId &&
+            edge.source === sourceId &&
+            edge.target === targetId,
+        )
+      ) {
+        return "这两个节点之间已经存在连线";
+      }
+      // 成环检测：若 target 已经能沿现有边走到 source，再加 source → target 会成环
+      const visited = new Set<string>();
+      const stack = [targetId];
+      while (stack.length > 0) {
+        const current = stack.pop()!;
+        if (current === sourceId) return "这条连线会形成环，请检查方向";
+        if (visited.has(current)) continue;
+        visited.add(current);
+        for (const edge of edges) {
+          if (edge.id === excludeEdgeId) continue;
+          if (edge.source === current) stack.push(edge.target);
+        }
+      }
+      return null;
+    },
+    [nodes, edges],
+  );
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(
     null,
   );
@@ -139,9 +268,64 @@ export function WorkflowCanvas({
     return { x: (sx - v.x) / v.k, y: (sy - v.y) / v.k };
   }, []);
 
-  // 空白处按下：取消选中 + 开始平移
+  // 空格键按下 / 松开：按住时左键拖拽空白为平移画布（否则为框选）
+  useEffect(() => {
+    const isSpace = (e: KeyboardEvent) => e.code === "Space" || e.key === " ";
+    const onDown = (e: KeyboardEvent) => {
+      if (!isSpace(e) || isTypingTarget(e.target)) return;
+      if (!canvasRef.current) return;
+      // 阻止页面滚动；但输入框内仍保留空格输入
+      e.preventDefault();
+      spaceRef.current = true;
+      setSpaceHeld(true);
+    };
+    const onUp = (e: KeyboardEvent) => {
+      if (!isSpace(e)) return;
+      spaceRef.current = false;
+      setSpaceHeld(false);
+    };
+    const onBlur = () => {
+      spaceRef.current = false;
+      setSpaceHeld(false);
+    };
+    window.addEventListener("keydown", onDown);
+    window.addEventListener("keyup", onUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onDown);
+      window.removeEventListener("keyup", onUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, []);
+
+  /** 开始平移画布（中键 / 空格 + 左键） */
+  const beginPan = (e: React.PointerEvent) => {
+    e.preventDefault();
+    setPanning(true);
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const origin = { ...viewRef.current };
+    const cleanup = bindPointer(
+      (ev) => {
+        setView({
+          ...origin,
+          x: origin.x + (ev.clientX - startX),
+          y: origin.y + (ev.clientY - startY),
+        });
+      },
+      () => {
+        setPanning(false);
+        cleanup();
+      },
+      () => {
+        setView(origin);
+        setPanning(false);
+      },
+    );
+  };
+
+  // 空白处按下：中键 / 空格 + 左键平移；普通左键拖拽框选
   const onCanvasPointerDown = (e: React.PointerEvent) => {
-    if (e.button !== 0) return;
     const target = e.target as HTMLElement;
     if (
       target.closest("[data-node-id]") ||
@@ -151,31 +335,75 @@ export function WorkflowCanvas({
       return;
     }
 
-    onSelectNode(null);
-    onSelectEdge(null);
-    setPanning(true);
-    const startX = e.clientX;
-    const startY = e.clientY;
-    const origin = { ...viewRef.current };
+    // 中键，或按住空格时的左键：平移
+    if (e.button === 1 || (e.button === 0 && spaceRef.current)) {
+      beginPan(e);
+      return;
+    }
+    if (e.button !== 0) return;
 
+    // 左键拖拽空白：框选节点
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const startSx = e.clientX - rect.left;
+    const startSy = e.clientY - rect.top;
+
+    let moved = false;
+    let last = { x: startSx, y: startSy };
     const move = (ev: PointerEvent) => {
-      setView({
-        ...origin,
-        x: origin.x + (ev.clientX - startX),
-        y: origin.y + (ev.clientY - startY),
+      const sx = ev.clientX - rect.left;
+      const sy = ev.clientY - rect.top;
+      last = { x: sx, y: sy };
+      if (!moved && Math.hypot(sx - startSx, sy - startSy) > 4) moved = true;
+      if (!moved) return;
+      setSelectionBox({
+        x: Math.min(startSx, sx),
+        y: Math.min(startSy, sy),
+        w: Math.abs(sx - startSx),
+        h: Math.abs(sy - startSy),
       });
     };
-    const up = () => {
-      setPanning(false);
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
+    const finish = (commit: boolean) => {
+      setSelectionBox(null);
+      cleanup();
+      if (!moved) {
+        // 单击空白：取消选中
+        onSelectNode(null);
+        onSelectEdge(null);
+        return;
+      }
+      if (!commit) return;
+      const a = toWorld(rect.left + Math.min(startSx, last.x), rect.top + Math.min(startSy, last.y));
+      const b = toWorld(rect.left + Math.max(startSx, last.x), rect.top + Math.max(startSy, last.y));
+      const hit = nodes
+        .filter(
+          (node) =>
+            node.position.x < b.x &&
+            node.position.x + WF_NODE_W > a.x &&
+            node.position.y < b.y &&
+            node.position.y + WF_NODE_H > a.y,
+        )
+        .map((node) => node.id);
+      onSelectEdge(null);
+      if (onSelectNodes) {
+        onSelectNodes(hit);
+      } else if (hit.length === 0) {
+        onSelectNode(null);
+      } else {
+        onSelectNode(hit[hit.length - 1], false);
+      }
     };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
+    const cleanup = bindPointer(
+      move,
+      () => finish(true),
+      () => finish(false),
+    );
   };
 
   // 节点拖拽：Shift / Ctrl 点击多选，拖动任一已选节点会带动整组
   const onNodePointerDown = (e: React.PointerEvent, node: WorkflowNode) => {
+    // 空格 / 中键交给画布平移，不冒泡拦截
+    if (spaceRef.current || e.button === 1) return;
     if (e.button !== 0) return;
     e.stopPropagation();
 
@@ -206,23 +434,33 @@ export function WorkflowCanvas({
     const originX = node.position.x;
     const originY = node.position.y;
 
+    const others = snapshot.filter((item) => !starts.has(item.id));
     const move = (ev: PointerEvent) => {
       const p = toWorld(ev.clientX, ev.clientY);
-      // 主节点吸附到网格，整组保持相对位置
-      const snappedX = Math.round((p.x - offsetX) / GRID) * GRID;
-      const snappedY = Math.round((p.y - offsetY) / GRID) * GRID;
+      const rawX = p.x - offsetX;
+      const rawY = p.y - offsetY;
+
+      /*
+       * 优先吸附到其他节点的同列 / 同行参考线（阈值内直接取参考线坐标），
+       * 没有参考线时再落到网格上：参考线与最终落点必须一致，
+       * 否则用户以为对齐了、松手却差几像素。
+       */
+      const guideXNode = others.find(
+        (item) => Math.abs(item.position.x - rawX) <= ALIGN_SNAP,
+      );
+      const guideYNode = others.find(
+        (item) => Math.abs(item.position.y - rawY) <= ALIGN_SNAP,
+      );
+      const snappedX =
+        guideXNode?.position.x ?? Math.round(rawX / GRID) * GRID;
+      const snappedY =
+        guideYNode?.position.y ?? Math.round(rawY / GRID) * GRID;
       const deltaX = snappedX - originX;
       const deltaY = snappedY - originY;
 
-      // 与其他节点同列 / 同行时给一条参考线
-      const others = snapshot.filter((item) => !starts.has(item.id));
       setGuides({
-        x: others.find(
-          (item) => Math.abs(item.position.x - snappedX) <= 6,
-        )?.position.x,
-        y: others.find(
-          (item) => Math.abs(item.position.y - snappedY) <= 6,
-        )?.position.y,
+        x: guideXNode?.position.x,
+        y: guideYNode?.position.y,
       });
 
       const next = snapshot.map((item) => {
@@ -237,18 +475,20 @@ export function WorkflowCanvas({
       previewRef.current = next;
       setPreviewNodes(next);
     };
-    const up = () => {
-      const next = previewRef.current;
+    const finishDrag = (commit: boolean) => {
+      const next = commit ? previewRef.current : null;
       previewRef.current = null;
       setPreviewNodes(null);
       setDrag(null);
       setGuides({});
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
+      cleanup();
       if (next) onChange(next, edges);
     };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
+    const cleanup = bindPointer(
+      move,
+      () => finishDrag(true),
+      () => finishDrag(false),
+    );
   };
 
   // 从输出端口拖出连线
@@ -260,38 +500,56 @@ export function WorkflowCanvas({
       y: node.position.y + WF_NODE_H / 2,
     };
     setConnecting({ from: node.id, x: origin.x, y: origin.y });
+    setConnectHint(null);
 
-    const move = (ev: PointerEvent) => {
-      const p = toWorld(ev.clientX, ev.clientY);
-      setConnecting({ from: node.id, x: p.x, y: p.y });
-    };
-    const up = (ev: PointerEvent) => {
+    const targetUnder = (ev: PointerEvent): string | null => {
       const el = document.elementFromPoint(
         ev.clientX,
         ev.clientY,
       ) as HTMLElement | null;
-      const targetNode = el?.closest("[data-node-id]") as HTMLElement | null;
-      const targetId = targetNode?.dataset.nodeId;
-      const target = nodes.find((n) => n.id === targetId);
-
-      if (
-        targetId &&
-        targetId !== node.id &&
-        target &&
-        target.type !== "start" &&
-        !edges.some((x) => x.source === node.id && x.target === targetId)
-      ) {
-        onChange(nodes, [
-          ...edges,
-          { id: `e_${Date.now().toString(36)}`, source: node.id, target: targetId },
-        ]);
-      }
-      setConnecting(null);
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
+      return el?.closest("[data-node-id]")?.getAttribute("data-node-id") ?? null;
     };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
+
+    const move = (ev: PointerEvent) => {
+      const p = toWorld(ev.clientX, ev.clientY);
+      setConnecting({ from: node.id, x: p.x, y: p.y });
+      const targetId = targetUnder(ev);
+      if (targetId) {
+        const valid = edgeBlockedReason(node.id, targetId) === null;
+        setConnectHint((current) =>
+          current?.targetId === targetId && current.valid === valid
+            ? current
+            : { targetId, valid },
+        );
+      } else {
+        setConnectHint(null);
+      }
+    };
+    const up = (ev: PointerEvent) => {
+      const targetId = targetUnder(ev);
+      cleanup();
+      setConnecting(null);
+      setConnectHint(null);
+      if (!targetId) return;
+
+      const reason = edgeBlockedReason(node.id, targetId);
+      if (reason) {
+        notifyCanvas(`无法连接：${reason}`);
+        return;
+      }
+      onChange(nodes, [
+        ...edges,
+        { id: `e_${Date.now().toString(36)}`, source: node.id, target: targetId },
+      ]);
+    };
+    const cleanup = bindPointer(
+      move,
+      up,
+      () => {
+        setConnecting(null);
+        setConnectHint(null);
+      },
+    );
   };
 
   /** 拖动已选连线的目标端点：松开时落到哪个节点就改连到哪个节点 */
@@ -307,6 +565,15 @@ export function WorkflowCanvas({
       x: start.x,
       y: start.y,
     });
+    setConnectHint(null);
+
+    const targetUnder = (ev: PointerEvent): string | null => {
+      const el = document.elementFromPoint(
+        ev.clientX,
+        ev.clientY,
+      ) as HTMLElement | null;
+      return el?.closest("[data-node-id]")?.getAttribute("data-node-id") ?? null;
+    };
 
     const move = (ev: PointerEvent) => {
       const p = toWorld(ev.clientX, ev.clientY);
@@ -316,44 +583,48 @@ export function WorkflowCanvas({
         x: p.x,
         y: p.y,
       });
+      const targetId = targetUnder(ev);
+      if (targetId && targetId !== edge.target) {
+        const valid = edgeBlockedReason(edge.source, targetId, edge.id) === null;
+        setConnectHint((current) =>
+          current?.targetId === targetId && current.valid === valid
+            ? current
+            : { targetId, valid },
+        );
+      } else {
+        setConnectHint(null);
+      }
     };
     const up = (ev: PointerEvent) => {
-      const el = document.elementFromPoint(
-        ev.clientX,
-        ev.clientY,
-      ) as HTMLElement | null;
-      const targetEl = el?.closest("[data-node-id]") as HTMLElement | null;
-      const targetId = targetEl?.dataset.nodeId;
-      const target = nodes.find((n) => n.id === targetId);
-
-      if (
-        targetId &&
-        target &&
-        target.type !== "start" &&
-        targetId !== edge.source &&
-        !edges.some(
-          (x) =>
-            x.id !== edge.id &&
-            x.source === edge.source &&
-            x.target === targetId,
-        )
-      ) {
-        onChange(
-          nodes,
-          edges.map((x) =>
-            x.id === edge.id ? { ...x, target: targetId } : x,
-          ),
-        );
-      }
+      const targetId = targetUnder(ev);
+      cleanup();
       setReconnect(null);
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
+      setConnectHint(null);
+      if (!targetId || targetId === edge.target) return;
+
+      const reason = edgeBlockedReason(edge.source, targetId, edge.id);
+      if (reason) {
+        notifyCanvas(`无法改连：${reason}`);
+        return;
+      }
+      onChange(
+        nodes,
+        edges.map((x) =>
+          x.id === edge.id ? { ...x, target: targetId } : x,
+        ),
+      );
     };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
+    const cleanup = bindPointer(
+      move,
+      up,
+      () => {
+        setReconnect(null);
+        setConnectHint(null);
+      },
+    );
   };
 
-  const setZoom = (next: number, sx: number, sy: number) => {
+  const setZoom = useCallback((next: number, sx: number, sy: number) => {
     const v = viewRef.current;
     const k = clamp(next, MIN_ZOOM, MAX_ZOOM);
     setView({
@@ -361,25 +632,40 @@ export function WorkflowCanvas({
       x: sx - (sx - v.x) * (k / v.k),
       y: sy - (sy - v.y) * (k / v.k),
     });
-  };
+  }, []);
 
-  const zoomBy = (factor: number) => {
-    const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    setZoom(viewRef.current.k * factor, rect.width / 2, rect.height / 2);
-  };
+  const zoomBy = useCallback(
+    (factor: number) => {
+      const rect = canvasRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setZoom(viewRef.current.k * factor, rect.width / 2, rect.height / 2);
+    },
+    [setZoom],
+  );
 
-  // 滚轮缩放。原生监听以便 preventDefault（React 的 wheel 是 passive）
+  /*
+   * 滚轮：默认平移画布（触控板双指滚动符合直觉）；
+   * Ctrl/Cmd + 滚轮（含触控板捏合）以指针为中心缩放。
+   * 原生监听以便 preventDefault（React 的 wheel 是 passive）。
+   */
   useEffect(() => {
     const el = canvasRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const rect = el.getBoundingClientRect();
-      const sx = e.clientX - rect.left;
-      const sy = e.clientY - rect.top;
-      const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
-      setZoom(viewRef.current.k * factor, sx, sy);
+      if (e.ctrlKey || e.metaKey) {
+        const rect = el.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+        setZoom(viewRef.current.k * factor, sx, sy);
+        return;
+      }
+      setView((current) => ({
+        ...current,
+        x: current.x - e.deltaX,
+        y: current.y - e.deltaY,
+      }));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
@@ -430,33 +716,202 @@ export function WorkflowCanvas({
     if (fitRequest > 0) fitView();
   }, [fitRequest, fitView]);
 
-  // Delete / Backspace 删除选中项（输入框内不拦截）
+  // 校验问题定位：把目标节点移到视口中央（保持当前缩放）
+  const lastCenterNonce = useRef<number | null>(null);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Delete" && e.key !== "Backspace") return;
-      const tag = (document.activeElement?.tagName ?? "").toLowerCase();
-      if (tag === "input" || tag === "textarea" || tag === "select") return;
+    if (!centerOnNode) return;
+    if (lastCenterNonce.current === centerOnNode.nonce) return;
+    lastCenterNonce.current = centerOnNode.nonce;
+    const target = nodes.find((node) => node.id === centerOnNode.id);
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!target || !rect) return;
+    const k = viewRef.current.k;
+    const cx = target.position.x + WF_NODE_W / 2;
+    const cy = target.position.y + WF_NODE_H / 2;
+    setView({
+      k,
+      x: rect.width / 2 - cx * k,
+      y: rect.height / 2 - cy * k,
+    });
+  }, [centerOnNode, nodes]);
 
-      const selectedIds =
-        selectedNodeIds.length > 0
-          ? selectedNodeIds
-          : selectedNodeId
-            ? [selectedNodeId]
-            : [];
-      if (selectedIds.length > 0) {
+  /*
+   * 画布键盘快捷键（输入框 / 文本域内不拦截）：
+   * - Delete / Backspace 删除选中节点或连线；
+   * - 方向键微移选中节点（Shift = 10px）；
+   * - Ctrl/Cmd + C/V/D 复制 / 粘贴 / 直接复制选中节点；
+   * - Ctrl/Cmd + A 全选，Escape 取消选中；
+   * - Ctrl/Cmd + 0 适应画布，Ctrl/Cmd + = / - 缩放。
+   */
+  useEffect(() => {
+    const pasteFromClipboard = () => {
+      const clipboard = clipboardRef.current;
+      if (!clipboard || clipboard.nodes.length === 0) {
+        notifyCanvas("剪贴板里没有可粘贴的节点");
+        return;
+      }
+      const offset = PASTE_OFFSET;
+      const idMap = new Map<string, string>();
+      const pastedNodes = clipboard.nodes.map((node) => {
+        const id = `n_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+        idMap.set(node.id, id);
+        return {
+          ...node,
+          id,
+          position: {
+            x: node.position.x + offset,
+            y: node.position.y + offset,
+          },
+        };
+      });
+      const pastedEdges = clipboard.edges
+        .map((edge) => {
+          const source = idMap.get(edge.source);
+          const target = idMap.get(edge.target);
+          if (!source || !target) return null;
+          return {
+            ...edge,
+            id: `e_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+            source,
+            target,
+          };
+        })
+        .filter((edge): edge is WorkflowEdge => edge !== null);
+      onChange([...nodes, ...pastedNodes], [...edges, ...pastedEdges]);
+      const newIds = pastedNodes.map((node) => node.id);
+      if (onSelectNodes) onSelectNodes(newIds);
+      else if (newIds.length > 0) onSelectNode(newIds[newIds.length - 1], false);
+      // 连续粘贴时下一次再偏移，避免叠在同一位置
+      clipboardRef.current = {
+        nodes: pastedNodes,
+        edges: pastedEdges,
+      };
+      notifyCanvas(`已粘贴 ${pastedNodes.length} 个节点`);
+    };
+
+    const copySelection = () => {
+      const ids = selectedIds();
+      if (ids.length === 0) return false;
+      const set = new Set(ids);
+      const copiedNodes = nodes.filter((node) => set.has(node.id));
+      const copiedEdges = edges.filter(
+        (edge) => set.has(edge.source) && set.has(edge.target),
+      );
+      clipboardRef.current = { nodes: copiedNodes, edges: copiedEdges };
+      notifyCanvas(`已复制 ${copiedNodes.length} 个节点`);
+      return true;
+    };
+
+    const onKey = (e: KeyboardEvent) => {
+      if (isTypingTarget(e.target) || isTypingTarget(document.activeElement)) {
+        return;
+      }
+      const mod = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+
+      if (e.key === "Delete" || e.key === "Backspace") {
+        const ids = selectedIds();
+        if (ids.length > 0) {
+          e.preventDefault();
+          const removed = new Set(ids);
+          onChange(
+            nodes.filter((n) => !removed.has(n.id)),
+            edges.filter(
+              (x) => !removed.has(x.source) && !removed.has(x.target),
+            ),
+          );
+          onSelectNode(null);
+        } else if (selectedEdgeId) {
+          e.preventDefault();
+          onChange(nodes, edges.filter((x) => x.id !== selectedEdgeId));
+          onSelectEdge(null);
+        }
+        return;
+      }
+
+      if (e.key === "Escape") {
+        if (connecting || reconnect) {
+          setConnecting(null);
+          setReconnect(null);
+          setConnectHint(null);
+          return;
+        }
+        if (selectedEdgeId) onSelectEdge(null);
+        if (selectedIds().length > 0 || selectedNodeId) onSelectNode(null);
+        return;
+      }
+
+      if (
+        !mod &&
+        (e.key === "ArrowUp" ||
+          e.key === "ArrowDown" ||
+          e.key === "ArrowLeft" ||
+          e.key === "ArrowRight")
+      ) {
+        const ids = selectedIds();
+        if (ids.length === 0) return;
         e.preventDefault();
-        const removed = new Set(selectedIds);
+        const step = e.shiftKey ? 10 : 1;
+        const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+        const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+        const set = new Set(ids);
         onChange(
-          nodes.filter((n) => !removed.has(n.id)),
-          edges.filter(
-            (x) => !removed.has(x.source) && !removed.has(x.target),
+          nodes.map((node) =>
+            set.has(node.id)
+              ? {
+                  ...node,
+                  position: {
+                    x: node.position.x + dx,
+                    y: node.position.y + dy,
+                  },
+                }
+              : node,
           ),
+          edges,
         );
-        onSelectNode(null);
-      } else if (selectedEdgeId) {
+        return;
+      }
+
+      if (mod && key === "c") {
+        if (copySelection()) e.preventDefault();
+        return;
+      }
+      if (mod && key === "v") {
         e.preventDefault();
-        onChange(nodes, edges.filter((x) => x.id !== selectedEdgeId));
+        pasteFromClipboard();
+        return;
+      }
+      if (mod && key === "d") {
+        if (selectedIds().length > 0) {
+          e.preventDefault();
+          copySelection();
+          pasteFromClipboard();
+        }
+        return;
+      }
+      if (mod && key === "a") {
+        if (nodes.length === 0) return;
+        e.preventDefault();
+        const allIds = nodes.map((node) => node.id);
+        if (onSelectNodes) onSelectNodes(allIds);
+        else onSelectNode(allIds[allIds.length - 1], false);
         onSelectEdge(null);
+        return;
+      }
+      if (mod && (e.key === "0" || key === "0")) {
+        e.preventDefault();
+        fitView();
+        return;
+      }
+      if (mod && (e.key === "=" || e.key === "+")) {
+        e.preventDefault();
+        zoomBy(1.15);
+        return;
+      }
+      if (mod && (e.key === "-" || e.key === "_")) {
+        e.preventDefault();
+        zoomBy(1 / 1.15);
+        return;
       }
     };
     window.addEventListener("keydown", onKey);
@@ -467,9 +922,16 @@ export function WorkflowCanvas({
     selectedNodeId,
     selectedNodeIds,
     selectedEdgeId,
+    connecting,
+    reconnect,
     onChange,
     onSelectNode,
+    onSelectNodes,
     onSelectEdge,
+    selectedIds,
+    notifyCanvas,
+    fitView,
+    zoomBy,
   ]);
 
   // 拖动预览期间，连线端点也跟随预览位置
@@ -479,15 +941,40 @@ export function WorkflowCanvas({
   return (
     <div
       ref={canvasRef}
-      className={`wf-canvas ${panning ? "panning" : ""}`}
+      tabIndex={0}
+      role="application"
+      aria-label="工作流画布：拖拽节点移动，空白拖拽框选，空格或中键平移，滚轮平移，Ctrl 加滚轮缩放"
+      className={`wf-canvas ${panning || spaceHeld ? "panning" : ""}`}
+      style={spaceHeld ? { cursor: "grab" } : undefined}
       onPointerDown={onCanvasPointerDown}
     >
       {/* 居中容器负责定位，胶囊自身不再做 translate —— 避免半像素位移让文字发虚 */}
-      <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center px-4">
+      <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex flex-col items-center gap-1.5 px-4">
         <span className="ui-ring rounded-lg bg-bg px-3 py-1.5 ui-type-sub leading-none text-text-muted">
-          拖拽移动 · Shift 多选 · 右侧圆点连线 · 滚轮缩放
+          拖拽移动 · 空白拖拽框选 · 空格/中键平移 · 滚轮平移 · Ctrl+滚轮缩放 · Shift 多选
         </span>
+        {canvasNotice && (
+          <span
+            role="status"
+            className="rounded-lg border border-error/40 bg-error-bg px-3 py-1.5 ui-type-sub leading-none text-error shadow-[var(--c-shadow-sm)]"
+          >
+            {canvasNotice}
+          </span>
+        )}
       </div>
+
+      {selectionBox && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute z-20 rounded-sm border border-accent bg-accent/10"
+          style={{
+            left: selectionBox.x,
+            top: selectionBox.y,
+            width: selectionBox.w,
+            height: selectionBox.h,
+          }}
+        />
+      )}
 
       <div
         className="wf-world"
@@ -598,6 +1085,13 @@ export function WorkflowCanvas({
             employee={employees.find((e) => e.id === node.config.employeeId)}
             selected={selectedNodeIds.includes(node.id)}
             dragging={drag?.id === node.id}
+            connectState={
+              connectHint?.targetId === node.id
+                ? connectHint.valid
+                  ? "valid"
+                  : "invalid"
+                : null
+            }
             issues={nodeIssues[node.id]}
             onPointerDown={onNodePointerDown}
             onStartConnect={startConnect}
@@ -698,6 +1192,7 @@ function NodeCard({
   employee,
   selected,
   dragging,
+  connectState,
   issues,
   onPointerDown,
   onStartConnect,
@@ -706,6 +1201,8 @@ function NodeCard({
   employee: DigitalEmployee | undefined;
   selected: boolean;
   dragging: boolean;
+  /** 连线拖拽悬停在该节点上时：合法 / 非法高亮 */
+  connectState?: "valid" | "invalid" | null;
   /** 当前编辑状态下该节点存在的问题 */
   issues?: string[];
   onPointerDown: (e: React.PointerEvent, node: WorkflowNode) => void;
@@ -731,6 +1228,10 @@ function NodeCard({
   return (
     <div
       data-node-id={node.id}
+      role="button"
+      tabIndex={0}
+      aria-label={`${node.type === "start" ? "开始节点" : node.type === "end" ? "结束节点" : "执行节点"}：${node.name}`}
+      aria-pressed={selected}
       title={issues && issues.length > 0 ? issues.join("\n") : undefined}
       className={`wf-node ${selected ? "selected" : ""} ${dragging ? "dragging" : ""} ${
         issues && issues.length > 0 ? "has-issue" : ""
@@ -740,6 +1241,11 @@ function NodeCard({
         top: node.position.y,
         width: WF_NODE_W,
         height: WF_NODE_H,
+        ...(connectState === "valid"
+          ? { outline: "2px solid var(--c-success, var(--c-accent))" }
+          : connectState === "invalid"
+            ? { outline: "2px solid var(--c-error)" }
+            : {}),
       }}
       onPointerDown={(e) => onPointerDown(e, node)}
     >

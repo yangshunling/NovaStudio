@@ -14,11 +14,19 @@ export function ConfirmDialog() {
   const request = useConfirmStore((s) => s.request);
   const settle = useConfirmStore((s) => s.settle);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
-  // 每个新请求都把焦点落到确认按钮：弹窗出现后键盘可以直接操作
+  /*
+   * 每个新请求把焦点落到安全选项：
+   * - 普通确认落到「确认」；
+   * - danger（删除等不可逆操作）落到「取消」，避免弹窗刚出现就按 Enter 误删。
+   */
   useEffect(() => {
-    if (request) confirmRef.current?.focus();
-  }, [request?.id]);
+    if (!request) return;
+    const target =
+      request.tone === "danger" ? cancelRef.current : confirmRef.current;
+    target?.focus();
+  }, [request?.id, request?.tone]);
 
   if (!request) return null;
 
@@ -44,7 +52,9 @@ export function ConfirmDialog() {
       )}
 
       <DialogActions>
-        <Button onClick={() => settle(false)}>{cancelLabel}</Button>
+        <Button ref={cancelRef} onClick={() => settle(false)}>
+          {cancelLabel}
+        </Button>
         <Button
           ref={confirmRef}
           variant={tone === "danger" ? "danger" : "primary"}

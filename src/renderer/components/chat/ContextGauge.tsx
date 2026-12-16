@@ -13,7 +13,7 @@
  * 颜色全部取自现有 accent / agent-amber / error，换肤自动跟随。
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useAgentSettings } from "../../stores/agentSettings";
 import { clamp } from "@shared/math";
 import type { SessionUsage } from "../../stores/chat";
@@ -57,6 +57,8 @@ export function ContextGauge({
    * 否则 1M 模型会被按默认 200k 计算，直接算出 122%。
    */
   const settings = useAgentSettings(agentId);
+  /** 点击 / 键盘展开的明细（hover 也能看；键盘用户不依赖 hover） */
+  const [open, setOpen] = useState(false);
   const configuredMax = useMemo(() => {
     /*
      * 会话指定了模型时，窗口上限跟着会话走：
@@ -120,13 +122,25 @@ export function ContextGauge({
 
   return (
     <div
-      className="group relative flex h-8 shrink-0 items-center gap-2"
+      className="group relative flex h-8 shrink-0 cursor-default items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       role="meter"
+      tabIndex={0}
       aria-valuemin={0}
       aria-valuemax={contextMax}
       aria-valuenow={usage.contextUsed}
+      aria-valuetext={`上下文已用 ${percent}%（${full(usage.contextUsed)} / ${full(contextMax)} tokens）`}
+      aria-expanded={open}
       aria-label="上下文窗口占用"
       title={`上下文 ${full(usage.contextUsed)} / ${full(contextMax)} tokens（${percent}%）`}
+      onClick={() => setOpen((value) => !value)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          setOpen((value) => !value);
+        } else if (event.key === "Escape") {
+          setOpen(false);
+        }
+      }}
     >
       <svg
         width={ringSize}
@@ -159,9 +173,18 @@ export function ContextGauge({
       <span className={`ui-type-code-sm tabular-nums ${tone}`}>
         {percent}%
       </span>
+      {ratio >= 0.9 && (
+        <span className="hidden ui-type-sub text-error sm:inline">
+          建议新建会话
+        </span>
+      )}
 
-      {/* 悬停明细：不占布局，向上展开 */}
-      <div className="pointer-events-none absolute bottom-full right-0 z-50 mb-2 w-72 rounded-lg border border-border/70 bg-surface p-3 opacity-0 shadow-[var(--c-shadow)] transition-opacity duration-150 group-hover:opacity-100">
+      {/* 明细：不占布局，向上展开；hover / 聚焦 / 点击均可查看 */}
+      <div
+        className={`pointer-events-none absolute bottom-full right-0 z-50 mb-2 w-72 rounded-lg border border-border/70 bg-surface p-3 shadow-[var(--c-shadow)] transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 ${
+          open ? "opacity-100" : "opacity-0"
+        }`}
+      >
         <div className="flex items-baseline justify-between gap-2">
           <span className="ui-type-sub text-text-muted">上下文窗口</span>
           <span className={`ui-type-code-sm tabular-nums ${tone}`}>

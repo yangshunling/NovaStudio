@@ -210,6 +210,8 @@ interface ActiveRun {
     string,
     { attempt: number; round: number; seq: number; events: AgentEvent[] }
   >;
+  /** 后台执行链（prepareRunFiles → execute）；shutdown 时等待它收尾 */
+  task?: Promise<void>;
 }
 
 export interface WorkflowRunner {
@@ -267,7 +269,8 @@ export interface WorkflowRunner {
     runId: string,
     nodeRunId: string,
   ): { attempt: number; round: number; seq: number; events: AgentEvent[] } | null;
-  shutdown(): void;
+  /** 中断全部运行并等待节点任务收尾（应用退出时调用，必须在关库前 await） */
+  shutdown(): Promise<void>;
 }
 
 interface WorkflowRunnerDeps {
@@ -324,8 +327,15 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
    * 既不是启动也不是续跑，必须单独占住，否则删除与续跑仍会交错。
    */
   const maintenanceRuns = new Set<string>();
-  /** 维护占位的唯一 key 前缀（避免与 runId 冲突） */
-  let maintenanceSeq = 0;
+  /**
+   * 正在删除的工作区 / 工作流（引用计数）。
+   *
+   * 与 reservations 分开存放：reservations 表示「启动校验中的新运行」，
+   * 会参与并发名额计算；删除是维护锁，只需阻断 start / resume，
+   * 不能占用运行名额，也不能与并发删除互相提前解锁。
+   */
+  const maintenanceWorkspaces = new Map<string, number>();
+  const maintenanceWorkflows = new Map<string, number>();
   /** 应用退出后禁止再启动新运行 / 新续跑 */
   let shutdownStarted = false;
 
@@ -345,14 +355,16 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
   function workspaceBusy(workspaceId: string): boolean {
     return (
       [...activeRuns.values()].some((run) => run.workspaceId === workspaceId) ||
-      [...reservations.values()].some((run) => run.workspaceId === workspaceId)
+      [...reservations.values()].some((run) => run.workspaceId === workspaceId) ||
+      workspaceMaintenanceBusy(workspaceId)
     );
   }
 
   function workflowBusy(workflowId: string): boolean {
     return (
       [...activeRuns.values()].some((run) => run.workflow.id === workflowId) ||
-      [...reservations.values()].some((run) => run.workflowId === workflowId)
+      [...reservations.values()].some((run) => run.workflowId === workflowId) ||
+      workflowMaintenanceBusy(workflowId)
     );
   }
 
@@ -373,15 +385,17 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
   }
 
   /**
-   * 工作区删除期间的占位。
+   * 工作区 / 工作流删除期间的维护锁。
    *
-   * 正常运行的实例可以并发，但「删工作区」与「启动新实例」不能交错：
-   * 后者会在目录已经被删掉之后继续写产物。
+   * 正常运行的实例可以并发，但「删工作区 / 删工作流」与「启动 / 续跑
+   * 实例」不能交错：后者会在目录 / 数据已经被删掉之后继续写产物。
    */
   function workspaceMaintenanceBusy(workspaceId: string): boolean {
-    return [...reservations.values()].some(
-      (run) => run.workspaceId === workspaceId && !run.workflowId,
-    );
+    return (maintenanceWorkspaces.get(workspaceId) ?? 0) > 0;
+  }
+
+  function workflowMaintenanceBusy(workflowId: string): boolean {
+    return (maintenanceWorkflows.get(workflowId) ?? 0) > 0;
   }
 
   function emitEvent(
@@ -446,6 +460,9 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     }
     if (workspaceMaintenanceBusy(workspace.id)) {
       throw new Error("该工作区正在被删除，请稍后重试");
+    }
+    if (workflowMaintenanceBusy(workflow.id)) {
+      throw new Error("该工作流正在被删除，请稍后重试");
     }
     if (
       activeRunCountForWorkflow(workflow.id) >= MAX_ACTIVE_RUNS_PER_WORKFLOW
@@ -585,9 +602,11 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
 
       const run = db.getWorkflowRun(runId)!;
 
-      void prepareRunFiles(active).then(() => execute(active)).catch((err) => {
+      const task = prepareRunFiles(active).then(() => execute(active)).catch((err) => {
         finish(active, "failed", errorMessage(err));
       });
+      active.task = task;
+      void task;
 
       return run;
     } catch (err) {
@@ -691,6 +710,9 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     }
     if (workspaceMaintenanceBusy(workspace.id)) {
       throw new Error("该工作区正在被删除，请稍后重试");
+    }
+    if (workflowMaintenanceBusy(workflow.id)) {
+      throw new Error("该工作流正在被删除，请稍后重试");
     }
     if (
       activeRunCountForWorkflow(workflow.id) >= MAX_ACTIVE_RUNS_PER_WORKFLOW
@@ -867,9 +889,12 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
         });
       }
 
-      void prepareRunFiles(active)
-        .then(() => execute(active!))
-        .catch((err) => finish(active!, "failed", errorMessage(err)));
+      const activeRun = active;
+      const task = prepareRunFiles(activeRun)
+        .then(() => execute(activeRun))
+        .catch((err) => finish(activeRun, "failed", errorMessage(err)));
+      activeRun.task = task;
+      void task;
 
       return db.getWorkflowRun(runId)!;
     } catch (err) {
@@ -2211,28 +2236,42 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
   /**
    * 删除期间占位。
    *
-   * 在同步路径里写入 reservation / maintenanceRuns，之后的 start / resume
-   * 都会立即命中「忙」而拒绝，不会出现删除与启动互相穿透的窗口。
+   * 在同步路径里写入维护锁 / maintenanceRuns，之后的 start / resume
+   * 都会立即命中「维护中 / 忙」而拒绝，不会出现删除与启动互相穿透的窗口。
+   * 工作区 / 工作流锁用引用计数，并发删除时不会提前解锁。
    */
   function withMaintenance<T>(
     lock: { workspaceId?: string; workflowId?: string; runId?: string },
     fn: () => Promise<T>,
   ): Promise<T> {
-    maintenanceSeq += 1;
-    const key = `maintenance:${maintenanceSeq}`;
-    const locksWorkspace = Boolean(lock.workspaceId || lock.workflowId);
-    if (locksWorkspace) {
-      reservations.set(key, {
-        workspaceId: lock.workspaceId ?? "",
-        workflowId: lock.workflowId ?? "",
-      });
-    }
+    const retain = (map: Map<string, number>, id: string) => {
+      map.set(id, (map.get(id) ?? 0) + 1);
+    };
+    const release = (map: Map<string, number>, id: string) => {
+      const next = (map.get(id) ?? 0) - 1;
+      if (next > 0) map.set(id, next);
+      else map.delete(id);
+    };
+
+    if (lock.workspaceId) retain(maintenanceWorkspaces, lock.workspaceId);
+    if (lock.workflowId) retain(maintenanceWorkflows, lock.workflowId);
     if (lock.runId) maintenanceRuns.add(lock.runId);
 
-    return fn().finally(() => {
-      if (locksWorkspace) reservations.delete(key);
+    const releaseLocks = () => {
+      if (lock.workspaceId) release(maintenanceWorkspaces, lock.workspaceId);
+      if (lock.workflowId) release(maintenanceWorkflows, lock.workflowId);
       if (lock.runId) maintenanceRuns.delete(lock.runId);
-    });
+    };
+
+    let task: Promise<T>;
+    try {
+      task = Promise.resolve(fn());
+    } catch (err) {
+      // fn 同步抛错时也要释放维护锁，否则该工作区 / 工作流会永久处于删除中
+      releaseLocks();
+      return Promise.reject(err);
+    }
+    return task.finally(releaseLocks);
   }
 
   function liveTranscript(
@@ -2251,10 +2290,11 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       : null;
   }
 
-  function shutdown(): void {
+  async function shutdown(): Promise<void> {
     // 先置位：已经进入异步校验的 start / resume 会在下一个检查点退出
     shutdownStarted = true;
-    for (const active of [...activeRuns.values()]) {
+    const runs = [...activeRuns.values()];
+    for (const active of runs) {
       active.canceled = true;
       active.stopping = true;
       abortSessions(active);
@@ -2287,7 +2327,22 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       const finished = db.getWorkflowRun(active.id);
       if (finished) deps.onRunFinished?.(finished);
     }
+    /*
+     * 先摘掉活跃表：execute() 收尾里的 finish() 看到运行已不在表中会直接
+     * 返回，避免把上面写入的 interrupted 覆盖成 canceled / 再发一次结束事件。
+     */
     activeRuns.clear();
+    notifyActivityChanged();
+
+    /*
+     * 但节点任务仍可能在写库（节点状态、attempt 记录、会话引用清理）。
+     * 必须等它们全部收尾，否则生命周期里的数据库关闭步骤会在它们写库时
+     * 把连接关掉。异常由各任务自己的 catch 处理，这里只等待。
+     */
+    const tasks = runs
+      .map((active) => active.task)
+      .filter((task): task is Promise<void> => task !== undefined);
+    if (tasks.length > 0) await Promise.allSettled(tasks);
   }
 
   // 提示词构建集中在 ./prompts.ts，runner 只负责调用。

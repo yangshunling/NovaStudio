@@ -11,7 +11,7 @@
  * 自行从 useTheme / useSkin 取值。
  */
 
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useChatStore } from "./stores/chat";
 import { useFileViewerStore } from "./stores/fileViewer";
 import { useTerminalStore } from "./stores/terminal";
@@ -29,6 +29,7 @@ import { WorkspacePanel } from "./components/workspaces/WorkspacePanel";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { ToastViewport } from "./components/ui/ToastViewport";
 import { ConfirmDialog } from "./components/ui/ConfirmDialog";
+import { CommandPalette } from "./components/app/CommandPalette";
 import { Spinner } from "./components/ui/Spinner";
 import { validateSkins } from "./skins/validate";
 import { toast } from "./stores/toast";
@@ -118,9 +119,54 @@ export default function App() {
   useAgentStream();
 
   const detectAgents = useChatStore((s) => s.detectAgents);
+  const viewMode = useChatStore((s) => s.viewMode);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  // 全局命令面板：Ctrl/Cmd + K 打开，再按一次关闭
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
+        return;
+      }
+      if (event.key.toLowerCase() !== "k") return;
+      if (event.isComposing) return;
+      event.preventDefault();
+      setPaletteOpen((open) => !open);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const currentSessionTitle = useChatStore(
+    (s) => s.sessions.find((item) => item.id === s.currentSessionId)?.title,
+  );
+  /*
+   * 窗口标题统一在这里维护（所有平台生效）：
+   * 会话页显示当前会话标题，其它页面显示功能名；页面组件不再各自改写。
+   */
+  useEffect(() => {
+    const VIEW_TITLES: Record<string, string> = {
+      chat: "",
+      todos: "待办事项",
+      automation: "自动化任务",
+      employees: "数字员工",
+      workflow: "工作流",
+      triggers: "触发器",
+      skills: "SKILL",
+      mcp: "MCP",
+      prompts: "提示词",
+      knowledge: "知识库",
+      workspaces: "工作区",
+      agents: "Agent 配置",
+      usage: "用量统计",
+    };
+    const pageTitle =
+      viewMode === "chat"
+        ? currentSessionTitle || ""
+        : (VIEW_TITLES[viewMode] ?? "");
+    document.title = pageTitle ? `${pageTitle} — NovaStudio` : "NovaStudio";
+  }, [viewMode, currentSessionTitle]);
   const loadSessions = useChatStore((s) => s.loadSessions);
   const loadProjects = useChatStore((s) => s.loadProjects);
-  const viewMode = useChatStore((s) => s.viewMode);
   const showSettings = useChatStore((s) => s.showSettings);
   const showWorkspace = useChatStore((s) => s.showWorkspace);
   const projects = useChatStore((s) => s.projects);
@@ -274,6 +320,11 @@ export default function App() {
               <SettingsModal open={showSettings} />
             </Suspense>
           )}
+          {/* 全局命令面板：Ctrl/Cmd+K 跨页跳转与高频动作 */}
+          <CommandPalette
+            open={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+          />
           {/* 全局确认框：替代 window.confirm，避免原生对话框抢走键盘焦点 */}
           <ConfirmDialog />
           {/* 全局提醒：顶部居中，所有页面共用同一套 */}

@@ -453,7 +453,13 @@ export function listWorkflowNodeNotices(nodeRunId: string): Array<{
 }> {
   const rows = getDb()
     .prepare(
-      "SELECT type, payload_json, created_at FROM workflow_run_events WHERE node_run_id = ? AND type IN ('log','node_retry','approval_decided') ORDER BY seq ASC LIMIT 200",
+      `SELECT type, payload_json, created_at FROM (
+         SELECT seq, type, payload_json, created_at
+         FROM workflow_run_events
+         WHERE node_run_id = ? AND type IN ('log','node_retry','approval_decided')
+         ORDER BY seq DESC
+         LIMIT 200
+       ) ORDER BY seq ASC`,
     )
     .all(nodeRunId) as any[];
 

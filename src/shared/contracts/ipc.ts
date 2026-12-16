@@ -188,6 +188,11 @@ interface IpcInvokeMap {
          * 传入时会在运行前写回会话，保证“所选即本轮所用”。
          */
         employeeId?: string | null;
+        /**
+         * 重试已有轮次时不重复记录用户消息（也不增加消息计数）。
+         * 原用户消息已在上一轮落库，重试只产生新的助手回复。
+         */
+        skipUserRecord?: boolean;
       },
     ];
     result: SendAgentResult;
@@ -329,7 +334,15 @@ interface IpcInvokeMap {
    * 路径由主进程重新解析并校验，只接受文本类文件；保留原文件的编码与行尾。
    */
   "file:write": {
-    args: [{ projectId: string; relativePath: string; content: string }];
+    args: [
+      {
+        projectId: string;
+        relativePath: string;
+        content: string;
+        /** 读取时的文件 mtime；传入时主进程检测外部修改，冲突则拒绝覆盖 */
+        expectedMtimeMs?: number;
+      },
+    ];
     result: WriteFileResult;
   };
   /** 读取 Markdown 内引用的本地图片，按文档所在目录解析后返回 data URL */
@@ -339,6 +352,11 @@ interface IpcInvokeMap {
   };
   /** 使用系统默认程序打开项目内文件 */
   "file:openExternal": {
+    args: [{ projectId: string; relativePath: string }];
+    result: OpenFileExternalResult;
+  };
+  /** 在系统文件管理器中定位并选中项目内文件 */
+  "file:reveal": {
     args: [{ projectId: string; relativePath: string }];
     result: OpenFileExternalResult;
   };

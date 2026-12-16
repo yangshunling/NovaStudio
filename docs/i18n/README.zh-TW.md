@@ -1,0 +1,207 @@
+<h1 align="center">
+  <a href="https://github.com/yangshunling/NovaStudio"><img src="../../resources/logo.png" alt="Nova Studio" width="40" valign="middle" /></a> Nova Studio
+</h1>
+
+<p align="center">
+  <a href="https://github.com/yangshunling/NovaStudio/releases"><img src="https://img.shields.io/github/v/release/yangshunling/NovaStudio?style=flat&amp;label=version&amp;color=2EA44F" alt="最新版本" /></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="平台：Windows、macOS、Linux" />
+  <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="授權：MIT" />
+</p>
+
+<p align="center">
+  <a href="../../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <b>繁體中文</b> · <a href="README.ko.md">한국어</a> · <a href="README.ja.md">日本語</a> · <a href="README.es.md">Español</a> · <a href="README.ru.md">Русский</a>
+</p>
+
+<h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>下載 Nova Studio</ins></a></h3>
+
+<p align="center">v1.0.0 · Windows x64 · macOS（Intel 與 Apple 晶片）· Linux（AppImage / deb）</p>
+
+<p align="center">
+  <a href="../../resources/preview/封面.png"><img src="../../resources/preview/封面.png" alt="Nova Studio 品牌封面：一個視窗，管理你的整個 AI 數位團隊" width="100%" /></a>
+</p>
+
+<p align="center">
+  <strong>本機優先的 AI 數位團隊工作台。</strong><br>
+  把一次性的對話，沉澱為可重用的角色、可編排的流程、可追溯的產出。
+</p>
+
+<p align="center">
+  <a href="#session">工作階段工作台</a> · <a href="#workflow">工作流程</a> · <a href="#employees">數位員工</a> · <a href="#assets">資產</a> · <a href="#workspace">工作區</a> · <a href="#usage">用量統計</a> · <a href="#local-first">本機優先</a>
+</p>
+
+---
+
+<a name="session"></a>
+
+## 01 · 工作階段工作台
+
+多個工作階段並行，歷史完整保留，重新啟動後仍可繼續回放。
+
+<p align="center"><a href="../../resources/preview/Nova夜.png"><img src="../../resources/preview/Nova夜.png" alt="工作階段工作台：左側工作階段清單，中間對話與工具呼叫，右側檔案樹與 Git" width="100%"></a></p>
+
+<p align="center"><sub>多工作階段並行 · 思考過程與工具呼叫可展開 · 右側檔案樹、Git 與終端機</sub></p>
+
+- 串流展示思考過程、工具呼叫與回答。
+- 支援 Markdown、表格與程式碼高亮。
+- 支援工作階段層級的權限模式與工具授權。
+- 支援圖片貼上、拖曳與選取。
+
+<a name="workflow"></a>
+
+## 02 · 工作流程
+
+節點引用數位員工，連線決定先後。分支並行、匯合等待，每一步的結果與產出都會保存。
+
+<p align="center"><a href="../../resources/preview/工作流.png"><img src="../../resources/preview/工作流.png" alt="工作流程畫布：需求釐清、架構方案、前後端並行實作、程式碼審查、回歸測試" width="100%"></a></p>
+
+<p align="center"><sub>需求釐清 → 架構方案 → 前後端並行實作 → 程式碼審查 → 回歸測試 → 結束</sub></p>
+
+- 視覺化畫布：拖曳、縮放、自動佈局與復原／重做。
+- 支援並行分支、匯合與失敗處理。
+- 支援人工審核關卡，修改後可繼續執行。
+- 支援畫布內偵錯，執行記錄與產出可追溯。
+
+<a name="employees"></a>
+
+## 03 · 數位員工
+
+人設、職責與可用能力，定義一次，多處重用。
+
+<p align="center"><a href="../../resources/preview/数字员工.png"><img src="../../resources/preview/数字员工.png" alt="數位員工卡片：頭像、職位、職責與綁定的 MCP、Skill、知識庫" width="100%"></a></p>
+
+<p align="center"><sub>架構師 · 產品經理 · 需求分析師 · 前端／後端工程師 · 測試工程師 · 資料分析師 · 程式碼審查員</sub></p>
+
+- 在工作階段中用 `@` 指定本輪回答的數位員工。
+- 工作流程節點直接引用數位員工，無需重複設定。
+- 可為員工綁定 MCP、Skill 與知識庫，一鍵啟用或停用。
+
+<a name="assets"></a>
+
+## 04 · 資產
+
+Skill、MCP、知識庫與提示詞統一沉澱為可引用的資產，按需綁定給數位員工。
+
+<p align="center"><a href="../../resources/preview/MCP.png"><img src="../../resources/preview/MCP.png" alt="MCP 服務卡片：transport、位址、描述與引用該服務的員工人數" width="100%"></a></p>
+
+<p align="center"><sub>MCP · stdio / HTTP / SSE 統一管理</sub></p>
+
+- MCP：統一管理 stdio / HTTP / SSE 三類服務。
+- Skill：建立、編輯與刪除全域技能。
+- 知識庫：分目錄管理 Markdown 資料，按需檢索並注入上下文。
+- 提示詞：保存常用指令，在輸入框用 `#` 引用。
+
+<a name="workspace"></a>
+
+## 05 · 工作區
+
+不必離開 Nova，右側常駐檔案樹、Git 狀態與終端機。
+
+<p align="center"><a href="../../resources/preview/工作区.png"><img src="../../resources/preview/工作区.png" alt="工作區：變更清單、diff、分支與提交" width="100%"></a></p>
+
+<p align="center"><sub>變更清單 · diff · 分支與提交在同一個主控台</sub></p>
+
+- 常駐檔案樹，按需展開，預覽唯讀。
+- 變更清單、diff、分支切換與提交在同一主控台完成。
+- 終端機與對話並排，無需離開 Nova。
+
+<a name="usage"></a>
+
+## 06 · 用量統計
+
+每一次對話、工作流程與自動化執行都會記入本機用量帳本，token 消耗與費用一目了然。
+
+<p align="center"><a href="../../resources/preview/用量统计.png"><img src="../../resources/preview/用量统计.png" alt="用量統計：總覽指標、token 消耗堆疊圖、Token 組成、時段熱力圖與工作階段 Top 榜" width="100%"></a></p>
+
+<p align="center"><sub>區間總覽 · token 趨勢與組成 · 時段熱力圖 · 工作階段 Top 榜</sub></p>
+
+- 區間總覽：總消耗、費用、對話輪次、平均每輪、活躍工作階段、日均、峰值與快取讀占比，按今日／近 7 天／近 30 天／近 90 天／全部切換；今日按小時、90 天按週、其餘按天分桶。
+- 趨勢與組成：按 token 類型（輸入／快取寫／快取讀／輸出）堆疊展示，可在圖表與表格間切換；點擊任意時間桶展開明細，並給出快取命中率。
+- 多維分析：7 × 24 時段熱力圖、工作階段 Top 榜，以及來源（對話／工作流程／自動化）、數位員工、模型與工作區分布排行。
+- 篩選與匯出：按來源、數位員工與模型篩選所有卡片，一鍵匯出含篩選條件的 Excel 明細。
+- 費用口徑以 CLI 回報為準；未回報時按模型價目估算，並在頁面標註。
+
+<a name="local-first"></a>
+
+## 本機優先
+
+你的程式碼、資料與工作階段歷史不存放在任何 Nova 雲端服務中。所有狀態，都留在你自己的機器上。
+
+不做 Nova 雲端帳號、模型託管、知識庫向量化、多人協作與權限系統——單機、單使用者、本機優先。
+
+<a name="quick-start"></a>
+
+## 快速開始
+
+### 安裝使用
+
+1. **安裝 Nova Studio** —— 從 [Releases](https://github.com/yangshunling/NovaStudio/releases) 下載對應平台的安裝包，或按下方說明從原始碼執行。
+   - **Windows**：`NovaStudio-Setup-<version>-win-x64.exe`
+   - **macOS**：`NovaStudio-<version>-mac-x64.dmg`（Intel）或 `NovaStudio-<version>-mac-arm64.dmg`（Apple 晶片）
+   - **Linux**：`NovaStudio-<version>-linux-x86_64.AppImage` 或 `NovaStudio-<version>-linux-amd64.deb`
+2. **啟動 Nova Studio** —— 自動偵測本機 Claude Code。
+3. **安裝 Claude Code** —— 若偵測到未安裝，點擊一鍵安裝。
+4. **開啟工作階段** —— 直接開始對話，需要讀寫檔案時再綁定工作區。
+5. **建立員工** —— 填寫人設與職責，勾選 MCP、Skill 與知識庫。
+6. **串成工作流程** —— 拖上畫布，設定並行與審核，點「偵錯」。
+
+### 從原始碼執行
+
+需要 Node.js 22+、npm 9+。打包腳本支援 Windows、macOS 與 Linux；推送 `v*` tag 後由 GitHub Actions 自動建置並發佈三端安裝包。
+
+```bash
+npm install           # 安裝相依套件
+npm run dev           # 開發模式：熱更新視窗
+npm run build         # 建置到 out/
+npm run package:win   # 打包 Windows 安裝包到 release/
+npm run package:mac   # 打包 macOS dmg / zip 到 release/
+npm run package:linux # 打包 Linux AppImage / deb 到 release/
+```
+
+<a name="docs"></a>
+
+## 文件
+
+28 篇工程文件，涵蓋產品定位、架構決策與實作細節。
+
+| 分組 | 文件 |
+|---|---|
+| 產品與架構 | [產品定位與功能全景](../design/00-产品定位与功能全景.md) · [技術棧與工程結構](../design/01-技术栈与工程结构.md) · [系統架構與關鍵決策](../design/02-系统架构与关键决策.md) · [資料模型與資料庫](../design/03-数据模型与数据库.md) · [IPC 契約參考](../design/04-IPC契约参考.md) |
+| 執行環境 | [Agent 執行環境抽象](../design/05-Agent运行时抽象.md) · [Claude Code 適配層](../design/06-Claude-Code适配层.md) · [工作階段與聊天子系統](../design/07-会话与聊天子系统.md) · [Claude Code CLI 參數參考](../design/27-Claude-Code-CLI参数参考.md) |
+| 工作流程 | [圖模型與驗證](../design/08-工作流-图模型与校验.md) · [排程與執行](../design/09-工作流-调度与执行.md) · [審核、續跑與產出](../design/10-工作流-审核续跑与产物.md) |
+| 能力資產 | [數位員工與能力綁定](../design/11-数字员工与能力绑定.md) · [MCP 服務管理](../design/12-MCP服务管理.md) · [Skill 技能管理](../design/13-Skill技能管理.md) · [知識庫與全文檢索](../design/14-知识库与全文检索.md) · [任務中心與觸發器](../design/16-任务中心与触发器.md) |
+| 個人工作 | [待辦、提示詞與週報](../design/26-待办提示词与周报.md) |
+| 工作區與介面 | [工作區：檔案、Git 與終端機](../design/15-工作区-文件-Git-终端.md) · [前端架構與狀態管理](../design/17-前端架构与状态管理.md) · [頁面與互動規格](../design/18-页面与交互规格.md) · [設計系統與主題面板](../design/19-设计系统与皮肤.md) · [設定與 Agent 配置](../design/20-设置与Agent配置.md) · [工作區設計語言](../design/25-工作区设计语言.md) |
+| 工程保障 | [安全與資料隔離](../design/21-安全与数据隔离.md) · [建置、打包、發佈與更新](../design/22-构建打包发布与更新.md) · [測試與品質保障](../design/23-测试与质量保障.md) · [複刻實作指南](../design/24-复刻实施指南.md) |
+
+## 路線圖
+
+### 已完成
+
+- [x] Claude Code 統一工作階段工作台
+- [x] 數位員工：人設、MCP、Skill 與知識庫
+- [x] 工作流程視覺化編排、並行分支與人工審核
+- [x] 畫布內偵錯、執行記錄與產出追溯
+- [x] MCP、Skill、知識庫與提示詞統一管理
+- [x] 觸發器與自然語言任務中心
+- [x] 工作區檔案、Git 與終端機
+- [x] 中斷恢復與斷點續跑
+- [x] 知識庫文件線上編輯
+
+### 接下來
+
+- [ ] 員工記憶
+- [ ] AI 團隊
+- [ ] 智慧組織
+
+## 社群與支援
+
+- **微信**：掃碼加入作者微信，回報問題或交流使用心得。
+
+  <img src="../../resources/preview/wechat-qr.png" alt="作者微信 QR Code" width="160" />
+
+- **回饋與想法**：使用中遇到問題，或有功能建議？歡迎[提交 Issue](https://github.com/yangshunling/NovaStudio/issues)。
+- **支持我們**：給這個儲存庫點個 [Star](https://github.com/yangshunling/NovaStudio)，關注後續更新。
+
+## 授權條款
+
+Nova Studio 是自由且開源的軟體，遵循 [MIT 授權條款](../../LICENSE)。

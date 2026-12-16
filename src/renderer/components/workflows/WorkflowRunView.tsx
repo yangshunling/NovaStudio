@@ -6,10 +6,11 @@
  * 最右：本次运行工作区的文件树，带 Git 变更标记，始终展示不可收起。
  */
 
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle, ArrowLeft, Check, FileText, FolderOpen, PauseCircle, Pencil, RotateCw, Square, X } from "lucide-react";
+  AlertTriangle, ArrowLeft, Check, FileText, FolderOpen, PauseCircle, Pencil, RefreshCw, RotateCw, Square, X } from "lucide-react";
 import { ipc } from "../../lib/ipc";
+import { registerWorkflowRunLoader } from "../../lib/workflow-run-sync";
 import { formatBytes } from "../../lib/utils";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
@@ -189,8 +190,16 @@ export function WorkflowRunView({
   const [detail, setDetail] = useState<WorkflowRunDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** 已有详情后刷新失败：界面保留旧数据，但明确提示「数据可能已过期」并提供刷新 */
+  const [staleError, setStaleError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [approvalNotes, setApprovalNotes] = useState<Record<string, string>>({});
+  /** 正在提交审核的节点 id 集合：各审核卡片互相独立，不因一个节点处理而禁用全部 */
+  const decidingRef = useRef<Set<string>>(new Set());
+  const [decidingActions, setDecidingActions] = useState<
+    Record<string, "approve" | "reject" | "revise">
+  >({});
   /** 文件树里点开的文件，用内置弹窗预览（运行详情没有文件标签栏） */
   const [previewFile, setPreviewFile] = useState<FileEntry | null>(null);
   const projects = useChatStore((s) => s.projects);
@@ -202,38 +211,61 @@ export function WorkflowRunView({
   const [liveMap, setLiveMap] = useState<LiveMap>({});
 
   const previousStatus = useRef<WorkflowRunStatus | null>(null);
-
-  // ---- 运行详情：初始加载 + 事件增量刷新 ----
+  const detailRef = useRef<WorkflowRunDetail | null>(null);
+  detailRef.current = detail;
+  const mountedRef = useRef(true);
   useEffect(() => {
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-
-    const reload = async () => {
-      try {
-        const next = await ipc.getWorkflowRun(runId);
-        if (!alive) return;
-        setDetail(next);
-        setError(next ? null : "运行记录不存在");
-      } catch (err) {
-        if (alive) setError(errorMessage(err));
-      } finally {
-        if (alive) setLoading(false);
-      }
-    };
-
-    void reload();
-    const off = ipc.on.workflowRunEvent((event) => {
-      if (event.runId !== runId) return;
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => void reload(), 80);
-    });
-
+    mountedRef.current = true;
     return () => {
-      alive = false;
-      if (timer) clearTimeout(timer);
-      off();
+      mountedRef.current = false;
     };
+  }, []);
+
+  // ---- 运行详情：初始加载 + 统一刷新器（事件防抖 + 活跃运行 10 秒兜底） ----
+  const reload = useCallback(async () => {
+    try {
+      const next = await ipc.getWorkflowRun(runId);
+      if (!mountedRef.current) return;
+      setDetail(next);
+      setError(next ? null : "运行记录不存在");
+      setStaleError(null);
+    } catch (err) {
+      if (!mountedRef.current) return;
+      const message = errorMessage(err);
+      if (detailRef.current) {
+        // 已有数据时保留快照，但必须让用户知道看到的可能不是最新状态
+        setStaleError(message);
+      } else {
+        setError(message);
+      }
+    } finally {
+      if (mountedRef.current) setLoading(false);
+    }
   }, [runId]);
+
+  useEffect(() => {
+    void reload();
+    // 推送 + 兜底轮询统一由 workflow-run-sync 持有；运行期间漏掉事件也能自愈
+    const off = registerWorkflowRunLoader({
+      run: () => reload(),
+      isActive: () => {
+        const current = detailRef.current;
+        return !!current && ACTIVE_RUN_STATUSES.has(current.run.status);
+      },
+    });
+    return off;
+  }, [reload]);
+
+  /** 手动刷新：带进行中反馈 */
+  const manualRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await reload();
+    } finally {
+      if (mountedRef.current) setRefreshing(false);
+    }
+  };
 
   // 结束提示只弹一次
   useEffect(() => {
@@ -260,16 +292,31 @@ export function WorkflowRunView({
     [projects, detail?.run.workspaceId],
   );
 
-  // 默认选中第一个节点；节点消失时回退
+  /*
+   * 默认选中：优先正在执行 / 待审核 / 失败的首个节点（用户最关心的通常不是开始节点），
+   * 其次才回退到第一个节点。一旦选中且节点仍存在就不再自动切换，尊重用户手动选择。
+   */
   useEffect(() => {
     if (nodes.length === 0) {
       if (selectedNodeRunId) setSelectedNodeRunId(null);
       return;
     }
-    if (!nodes.some((node) => node.id === selectedNodeRunId)) {
-      setSelectedNodeRunId(nodes[0].id);
-    }
+    if (nodes.some((node) => node.id === selectedNodeRunId)) return;
+    const focus =
+      nodes.find(
+        (node) =>
+          node.status === "awaiting_approval" ||
+          node.status === "failed" ||
+          node.status === "running" ||
+          node.status === "retrying",
+      ) ?? nodes[0];
+    setSelectedNodeRunId(focus.id);
   }, [nodes, selectedNodeRunId]);
+
+  /** 手动切换节点（审核卡片「查看完整产物」也走这里） */
+  const pickNode = useCallback((id: string) => {
+    setSelectedNodeRunId(id);
+  }, []);
 
   const selectedNode = useMemo(
     () => nodes.find((node) => node.id === selectedNodeRunId) ?? null,
@@ -297,17 +344,22 @@ export function WorkflowRunView({
   }, [liveMap, selectedNode]);
 
   /*
-   * 详情区随实时 token 增长：贴近底部时自动跟随，用户上翻后暂停跟随。
-   * 否则新内容一直追加在可视区下方，用户必须手动滚动才能看到最新输出。
+   * 详情区随实时 token 增长：贴近底部时自动跟随，用户上翻后暂停跟随，
+   * 并显示「已暂停跟随 · 回到最新」浮动按钮，滚回底部自动恢复跟随。
    */
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
+  const [following, setFollowing] = useState(true);
+  /** 审核卡片点击「查看完整产物」后滚动到节点详情区域 */
+  const detailAnchorRef = useRef<HTMLDivElement>(null);
+  const [pendingDetailScroll, setPendingDetailScroll] = useState(0);
   /** 切换节点时重新开启跟随，否则继承上一个节点的“已上翻”状态 */
   const followedNodeId = useRef<string | null>(null);
   useEffect(() => {
     if (followedNodeId.current !== selectedNodeRunId) {
       followedNodeId.current = selectedNodeRunId;
       stickToBottom.current = true;
+      setFollowing(true);
     }
     const el = scrollRef.current;
     if (!el || !stickToBottom.current) return;
@@ -316,9 +368,27 @@ export function WorkflowRunView({
   const handleScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
-    stickToBottom.current =
+    const nearBottom =
       el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+    stickToBottom.current = nearBottom;
+    setFollowing(nearBottom);
   };
+  const scrollToLatest = () => {
+    stickToBottom.current = true;
+    setFollowing(true);
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  };
+  useEffect(() => {
+    if (pendingDetailScroll === 0) return;
+    const frame = requestAnimationFrame(() => {
+      detailAnchorRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pendingDetailScroll, selectedNodeRunId]);
 
   // 节点详情：随选中节点或该节点状态变化重新读取
   useEffect(() => {
@@ -425,8 +495,10 @@ export function WorkflowRunView({
     target: WorkflowNodeRun,
     action: "approve" | "reject" | "revise",
   ) => {
-    if (busy) return;
-    setBusy(true);
+    // 按节点独立防重：一个节点提交审核时不阻塞其他待审核节点
+    if (decidingRef.current.has(target.id)) return;
+    decidingRef.current.add(target.id);
+    setDecidingActions((current) => ({ ...current, [target.id]: action }));
     try {
       const handled = await ipc.approveWorkflowNode(
         runId,
@@ -440,11 +512,37 @@ export function WorkflowRunView({
         return;
       }
       setApprovalNotes((current) => ({ ...current, [target.id]: "" }));
+      if (action === "approve") toast.success("已通过审核，继续执行下游");
+      else if (action === "revise") toast.success("已提交修改意见");
+      else toast.info("已驳回，本次运行已终止");
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
-      setBusy(false);
+      decidingRef.current.delete(target.id);
+      setDecidingActions((current) => {
+        const next = { ...current };
+        delete next[target.id];
+        return next;
+      });
     }
+  };
+
+  /**
+   * 驳回：立即终止本次运行且不能重试，属于不可恢复操作，必须先二次确认。
+   * 说明区已写明后果，但按钮紧邻「通过」，单次误点代价过高。
+   */
+  const rejectNode = async (target: WorkflowNodeRun) => {
+    if (decidingRef.current.has(target.id)) return;
+    const confirmed = await confirmDialog({
+      title: "驳回本次运行？",
+      message:
+        "驳回会立即终止本次运行，且不能继续或重试。\n如需返工，请改用「要求修改」并填写修改意见。",
+      confirmLabel: "驳回并终止",
+      cancelLabel: "取消",
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    await decide(target, "reject");
   };
 
   /** 从指定节点（默认第一个失败节点）继续执行；会重置该节点及下游 */
@@ -473,6 +571,14 @@ export function WorkflowRunView({
 
   const cancelRun = async () => {
     if (busy) return;
+    const confirmed = await confirmDialog({
+      title: "终止本次运行？",
+      message: "正在执行的节点会被中断，已完成的产物会保留。",
+      confirmLabel: "终止运行",
+      cancelLabel: "继续执行",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       const handled = await ipc.cancelWorkflowRun(runId);
@@ -528,9 +634,13 @@ export function WorkflowRunView({
   const statusMeta = RUN_STATUS[run.status];
   const StatusIcon = statusMeta.icon;
   const active = ACTIVE_RUN_STATUSES.has(run.status);
-  const doneCount = nodes.filter(
-    (node) => node.status === "succeeded" || node.status === "skipped",
-  ).length;
+  /** 成功与跳过分开统计：跳过不算「完成」，否则进度会虚高 */
+  const succeededCount = nodes.filter((node) => node.status === "succeeded").length;
+  const skippedCount = nodes.filter((node) => node.status === "skipped").length;
+  const progressLabel =
+    skippedCount > 0
+      ? `${succeededCount}/${nodes.length} 节点 · 跳过 ${skippedCount}`
+      : `${succeededCount}/${nodes.length} 节点`;
 
   return (
     <Page>
@@ -576,7 +686,7 @@ export function WorkflowRunView({
             className="shrink-0 ui-type-code text-text-muted"
           />
           <span className="shrink-0 ui-type-note text-text-muted">
-            {doneCount}/{nodes.length} 节点
+            {progressLabel}
           </span>
 
           <div className="min-w-0 flex-1" />
@@ -586,6 +696,17 @@ export function WorkflowRunView({
               {run.error}
             </span>
           )}
+
+          <Button
+            variant="ghost"
+            size="sm"
+            className="shrink-0 rounded-full text-text-muted"
+            icon={<RefreshCw className="h-3.5 w-3.5" />}
+            loading={refreshing}
+            onClick={() => void manualRefresh()}
+            title="刷新运行状态"
+            aria-label="刷新运行状态"
+          />
 
           {active && (
             <Button
@@ -640,6 +761,27 @@ export function WorkflowRunView({
           </div>
         )}
 
+        {staleError && (
+          <div
+            role="alert"
+            className="flex items-center gap-2 border-b border-error/30 bg-error-bg px-4 py-2 ui-type-note text-error"
+          >
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            <span className="min-w-0 flex-1 break-words">
+              刷新失败，当前显示的数据可能已过期：{staleError}
+            </span>
+            <Button
+              variant="ghost"
+              size="xs"
+              icon={<RefreshCw className="h-3 w-3" />}
+              loading={refreshing}
+              onClick={() => void manualRefresh()}
+            >
+              刷新
+            </Button>
+          </div>
+        )}
+
         <div className="relative flex min-h-0 flex-1">
           {/* 左：节点列表 */}
           <aside className="flex w-[300px] shrink-0 flex-col border-r border-border bg-[var(--c-panel-bg)]">
@@ -648,7 +790,7 @@ export function WorkflowRunView({
                 节点
               </p>
               <span className="ui-type-code-sm text-text-muted">
-                {doneCount}/{nodes.length}
+                {progressLabel}
               </span>
             </div>
             <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2.5 pb-4">
@@ -657,7 +799,7 @@ export function WorkflowRunView({
                   key={node.id}
                   node={node}
                   active={node.id === selectedNodeRunId}
-                  onClick={() => setSelectedNodeRunId(node.id)}
+                  onClick={() => pickNode(node.id)}
                 />
               ))}
               {nodes.length === 0 && (
@@ -669,7 +811,7 @@ export function WorkflowRunView({
           </aside>
 
           {/* 右：选中节点详情 */}
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="relative flex min-w-0 flex-1 flex-col">
             <div
               ref={scrollRef}
               onScroll={handleScroll}
@@ -677,10 +819,16 @@ export function WorkflowRunView({
             >
               {awaitingNodes.map((awaitingNode) => {
                 const note = approvalNotes[awaitingNode.id] ?? "";
+                const pendingAction = decidingActions[awaitingNode.id];
+                const isSelected = awaitingNode.id === selectedNodeRunId;
                 return (
                   <section
                     key={awaitingNode.id}
-                    className="mb-4 rounded-xl border border-accent/40 bg-accent-soft/30 p-4"
+                    className={`mb-4 rounded-xl border p-4 transition-colors ${
+                      isSelected
+                        ? "border-accent bg-accent-soft/40"
+                        : "border-accent/40 bg-accent-soft/30"
+                    }`}
                   >
                     <div className="flex items-center gap-2">
                       <PauseCircle className="h-4 w-4 shrink-0 text-accent" />
@@ -702,10 +850,27 @@ export function WorkflowRunView({
                         {awaitingNode.outputSummary}
                       </pre>
                     )}
-                    <p className="mt-2 ui-type-sub text-text-muted">
-                      完整产物与对话见下方节点详情
-                      {awaitingNode.outputPath ? `（${awaitingNode.nodeName} · result.md）` : ""}
-                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          pickNode(awaitingNode.id);
+                          setPendingDetailScroll((value) => value + 1);
+                        }}
+                        className="ui-type-sub text-accent underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                        title="查看该节点的完整产物与对话"
+                      >
+                        查看完整产物与对话
+                        {awaitingNode.outputPath
+                          ? `（${awaitingNode.nodeName} · result.md）`
+                          : ""}
+                      </button>
+                      {!isSelected && (
+                        <span className="ui-type-sub text-text-muted">
+                          当前下方显示的是左侧选中的其他节点
+                        </span>
+                      )}
+                    </div>
                     <textarea
                       value={note}
                       onChange={(event) =>
@@ -724,8 +889,9 @@ export function WorkflowRunView({
                         size="sm"
                         className="rounded-full"
                         icon={<X className="h-4 w-4" />}
-                        onClick={() => void decide(awaitingNode, "reject")}
-                        disabled={busy}
+                        onClick={() => void rejectNode(awaitingNode)}
+                        disabled={Boolean(pendingAction)}
+                        loading={pendingAction === "reject"}
                       >
                         驳回
                       </Button>
@@ -736,7 +902,8 @@ export function WorkflowRunView({
                           className="rounded-full"
                           icon={<Pencil className="h-4 w-4" />}
                           onClick={() => void decide(awaitingNode, "revise")}
-                          disabled={busy || !note.trim()}
+                          disabled={Boolean(pendingAction) || !note.trim()}
+                          loading={pendingAction === "revise"}
                           title={
                             note.trim()
                               ? "在同一个会话里继续修改"
@@ -752,7 +919,8 @@ export function WorkflowRunView({
                         className="rounded-full"
                         icon={<Check className="h-4 w-4" />}
                         onClick={() => void decide(awaitingNode, "approve")}
-                        disabled={busy}
+                        disabled={Boolean(pendingAction)}
+                        loading={pendingAction === "approve"}
                       >
                         通过
                       </Button>
@@ -761,23 +929,37 @@ export function WorkflowRunView({
                 );
               })}
 
-              {selectedNode ? (
-                <NodeDetailPanel
-                  runId={runId}
-                  node={selectedNode}
-                  detail={nodeDetail}
-                  loading={nodeDetailLoading}
-                  live={selectedLiveEvents}
-                  canResume={!active && canResumeRun}
-                  onResume={() => void resumeRun(selectedNode.id)}
-                />
-              ) : (
-                <div className="flex flex-col items-center gap-2 py-16 text-center text-text-muted">
-                  <FileText className="h-5 w-5 opacity-50" />
-                  <p className="ui-type-body">左侧选择一个节点查看执行详情</p>
-                </div>
-              )}
+              <div ref={detailAnchorRef} className="scroll-mt-2">
+                {selectedNode ? (
+                  <NodeDetailPanel
+                    runId={runId}
+                    node={selectedNode}
+                    detail={nodeDetail}
+                    loading={nodeDetailLoading}
+                    live={selectedLiveEvents}
+                    canResume={!active && canResumeRun}
+                    resuming={busy}
+                    onResume={() => void resumeRun(selectedNode.id)}
+                  />
+                ) : (
+                  <div className="flex flex-col items-center gap-2 py-16 text-center text-text-muted">
+                    <FileText className="h-5 w-5 opacity-50" />
+                    <p className="ui-type-body">左侧选择一个节点查看执行详情</p>
+                  </div>
+                )}
+              </div>
             </div>
+
+            {!following && (
+              <button
+                type="button"
+                onClick={scrollToLatest}
+                className="ui-glass-strong ui-ring ui-depth absolute bottom-4 right-4 z-20 flex items-center gap-1.5 rounded-full px-3 py-1.5 ui-type-sub text-text-secondary transition-colors hover:text-text"
+              >
+                <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
+                已暂停跟随 · 回到最新
+              </button>
+            )}
           </div>
 
           {/*
@@ -898,6 +1080,7 @@ function NodeDetailPanel({
   loading,
   live,
   canResume,
+  resuming = false,
   onResume,
 }: {
   runId: string;
@@ -908,6 +1091,8 @@ function NodeDetailPanel({
   live: AgentEvent[] | null;
   /** 运行已结束时可从该节点继续 */
   canResume: boolean;
+  /** 正在提交续跑请求（按钮显示 loading，避免重复点击） */
+  resuming?: boolean;
   onResume: () => void;
 }) {
   const [tab, setTab] = useState<NodeDetailTab>("conversation");
@@ -1023,6 +1208,9 @@ function NodeDetailPanel({
               className=""
               icon={<RotateCw className="h-3.5 w-3.5" />}
               onClick={onResume}
+              loading={resuming}
+              disabled={resuming}
+              title="会重置该节点及全部下游的状态并重新执行；上游节点的结果保留"
             >
               从该节点重跑（重置下游）
             </Button>

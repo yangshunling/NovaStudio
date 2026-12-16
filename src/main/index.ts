@@ -149,6 +149,54 @@ function initialWindowBackground(): string {
   return DEFAULT_WINDOW_BACKGROUND;
 }
 
+/**
+ * 应用菜单：控制哪些系统级加速键可以生效。
+ *
+ * Electron 默认菜单带 Reload(Ctrl+R)、Force Reload(Ctrl+Shift+R)、
+ * Toggle DevTools、缩放与全屏等加速键。autoHideMenuBar 只把菜单栏藏起来，
+ * 加速键依然生效——生产环境按 Ctrl+R 会直接重载渲染进程并绕过未保存守卫。
+ * 因此：
+ * - Windows / Linux 生产环境移除应用菜单（页面内右键菜单仍由
+ *   webContents 的 context-menu 事件提供复制/粘贴）；
+ * - macOS 保留最小应用菜单与编辑菜单（Cmd+C/V/Z 等系统快捷键依赖菜单角色）；
+ * - 开发模式（加载 dev server）额外保留 View 菜单，便于重载与 DevTools。
+ */
+function installApplicationMenu(): void {
+  const isDev = Boolean(process.env["ELECTRON_RENDERER_URL"]);
+  const devViewItems: MenuItemConstructorOptions[] = isDev
+    ? [
+        {
+          label: "View",
+          submenu: [
+            { role: "reload" },
+            { role: "forceReload" },
+            { role: "toggleDevTools" },
+            { type: "separator" },
+            { role: "togglefullscreen" },
+          ],
+        },
+      ]
+    : [];
+
+  if (process.platform === "darwin") {
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate([
+        { role: "appMenu" },
+        { role: "editMenu" },
+        ...devViewItems,
+        { role: "windowMenu" },
+      ]),
+    );
+    return;
+  }
+
+  if (isDev) {
+    Menu.setApplicationMenu(Menu.buildFromTemplate(devViewItems));
+  } else {
+    Menu.setApplicationMenu(null);
+  }
+}
+
 function createWindow(): BrowserWindow {
   // 窗口/任务栏图标：打包后在 extraResources 里，开发时读项目根 resources/
   const iconPath = resolveWindowIcon();
@@ -298,7 +346,7 @@ function createWindow(): BrowserWindow {
   if (process.env["ELECTRON_RENDERER_URL"]) {
     win.loadURL(process.env["ELECTRON_RENDERER_URL"]);
     // 默认不自动弹 DevTools；需要时用 NOVA_DEVTOOLS=1 启动，
-    // 或运行时按 Ctrl+Shift+I 手动打开。
+    // 或运行时按 Ctrl+Shift+I 手动打开（仅开发模式的菜单提供该加速键）。
     if (process.env["NOVA_DEVTOOLS"] === "1") {
       win.webContents.openDevTools();
     }
@@ -316,6 +364,9 @@ async function bootstrap(): Promise<void> {
   if (process.platform === "win32") {
     app.setAppUserModelId("com.nova.app");
   }
+
+  // 先于窗口安装菜单：默认菜单的 Ctrl+R 会绕过未保存守卫
+  installApplicationMenu();
 
   initDatabase();
   // 会话图片附件协议：渲染层通过 nova-attachment:// 按需读取

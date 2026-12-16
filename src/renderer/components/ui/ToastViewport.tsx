@@ -14,6 +14,16 @@
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { useToastStore, type ToastTone } from "../../stores/toast";
 import { Tooltip } from "./Tooltip";
+import { platform } from "../../lib/ipc";
+
+/**
+ * 顶部偏移：Windows 自绘标题栏（--c-layout-titlebar）在页面页头之上，
+ * fixed 定位相对整个窗口，必须把标题栏高度一并算进去，否则提醒会压住页头按钮。
+ */
+const TOP_OFFSET =
+  platform === "win32"
+    ? "calc(var(--c-layout-titlebar) + var(--c-layout-header) + 12px)"
+    : "calc(var(--c-layout-header) + 12px)";
 
 const TONE_STYLE: Record<
   ToastTone,
@@ -37,7 +47,7 @@ export function ToastViewport() {
   return (
     <div
       // 顶栏高度随皮肤变化，用内联 calc 保证 + 号两侧有空格（CSS 规范要求）
-      style={{ top: "calc(var(--c-layout-header) + 12px)" }}
+      style={{ top: TOP_OFFSET }}
       className="pointer-events-none fixed inset-x-0 z-[200] flex flex-col items-center gap-2 px-4"
     >
       {toasts.map((item) => {
@@ -65,6 +75,18 @@ export function ToastViewport() {
           >
             <Icon className={`h-4 w-4 shrink-0 ${className}`} />
             <span className="min-w-0 flex-1 break-words">{item.message}</span>
+            {item.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  item.action?.onClick();
+                  dismiss(item.id);
+                }}
+                className="shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 ui-type-sub font-medium text-accent transition-colors hover:bg-surface-hover"
+              >
+                {item.action.label}
+              </button>
+            )}
             <Tooltip content="关闭提醒">
               <button
                 type="button"

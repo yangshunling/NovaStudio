@@ -6,7 +6,7 @@
  * Ctrl/Cmd + Enter 快捷提交
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Button } from "../ui/Button";
@@ -33,9 +33,18 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
 
   const [prompt, setPrompt] = useState("");
   const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
+  const [promptError, setPromptError] = useState<string | null>(null);
   /** 执行人：空字符串表示通用助手（不绑定数字员工） */
   const [employeeId, setEmployeeId] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  // 工作区列表可能异步到达：当前选择为空或已失效时自动选中第一个
+  useEffect(() => {
+    if (projects.length === 0) return;
+    if (!projectId || !projects.some((project) => project.id === projectId)) {
+      setProjectId(projects[0].id);
+    }
+  }, [projects, projectId]);
 
   /** 只展示已启用的员工：停用员工运行时不可用 */
   const employeeOptions = [
@@ -66,7 +75,16 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
 
   const handleSubmit = async () => {
     const trimmed = prompt.trim();
-    if (!trimmed || !projectId || submitting) return;
+    if (submitting) return;
+    if (!trimmed) {
+      setPromptError("请填写任务描述");
+      return;
+    }
+    if (!projectId) {
+      setPromptError("请先选择工作区");
+      return;
+    }
+    setPromptError(null);
     setSubmitting(true);
     try {
       await createTask(trimmed, projectId, AGENT_ID, employeeId || null);
@@ -102,28 +120,45 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
       width="md"
     >
       <div className="space-y-3">
-        <Field label="任务描述">
+        <Field
+          label="任务描述"
+          required
+          hint={promptError ?? "描述任务目标与期望输出；Ctrl/Cmd + Enter 可快捷提交。"}
+        >
           <TextArea
             autoFocus
             value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
+            aria-invalid={promptError ? true : undefined}
+            onChange={(e) => {
+              setPrompt(e.target.value);
+              if (promptError && e.target.value.trim()) setPromptError(null);
+            }}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleSubmit();
             }}
             placeholder="描述任务"
             rows={4}
-            className="resize-none"
+            className={`resize-none ${promptError ? "border-error" : ""}`}
           />
         </Field>
 
-        <Field label="指定工作区">
+        <Field
+          label="指定工作区"
+          required
+          hint={projects.length === 0 ? "还没有工作区，请先到「工作区」创建。" : undefined}
+        >
           <Select
             value={projectId}
-            onChange={setProjectId}
+            onChange={(next) => {
+              setProjectId(next);
+              setPromptError(null);
+            }}
             placeholder={projects.length === 0 ? "无可用工作区" : "选择工作区"}
             className={FORM_INPUT_CLASS}
             minMenuWidth={420}
             title={projects.find((project) => project.id === projectId)?.cwd}
+            aria-label="指定工作区"
             options={projects.map((project) => ({
               value: project.id,
               label: project.name,
@@ -145,7 +180,7 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
       </div>
 
       <DialogActions>
-        <Button onClick={onClose}>取消</Button>
+        <Button onClick={() => void requestClose()}>取消</Button>
         <Button
           variant="primary"
           onClick={handleSubmit}

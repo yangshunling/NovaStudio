@@ -80,7 +80,11 @@ export function Modal({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isTopOverlay(layerRef.current)) {
+      if (
+        e.key === "Escape" &&
+        !e.defaultPrevented &&
+        isTopOverlay(layerRef.current)
+      ) {
         handleRequestClose();
       }
     };
@@ -170,6 +174,7 @@ export function ModalHeader({ title, onClose, className = "mb-4" }: ModalHeaderP
         onClick={onClose}
         className="rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
         title="关闭"
+        aria-label="关闭"
       >
         <X className="h-4 w-4" />
       </button>

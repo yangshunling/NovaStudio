@@ -26,8 +26,8 @@ import { errorMessage } from "../../shared/error";
 
 /** 扫描周期（毫秒） */
 const POLL_INTERVAL_MS = 15_000;
-/** 工作区被占用时的最大重试次数：15s × 120 ≈ 30 分钟 */
-const MAX_BUSY_RETRIES = 120;
+/** 工作区 / 全局名额被占用时最多排队等待多久（毫秒）：30 分钟 */
+const MAX_BUSY_WAIT_MS = 30 * 60_000;
 
 export interface TriggerScheduler {
   /** 启动轮询；重复调用无副作用 */
@@ -44,8 +44,14 @@ interface TriggerSchedulerDeps {
 
 interface PendingWorkflow {
   triggerId: string;
-  /** 因工作区被占用而重试的次数 */
-  attempts: number;
+  workflowId: string;
+  /** 等待运行名额的截止时间；超过后放弃本次触发并记录错误 */
+  deadlineAt: number;
+}
+
+/** 队列键：同一工作流可被多个触发器同时触发，按触发器 + 工作流分别排队 */
+function pendingKey(triggerId: string, workflowId: string): string {
+  return `${triggerId}\u0000${workflowId}`;
 }
 
 export function createTriggerScheduler(
@@ -55,7 +61,7 @@ export function createTriggerScheduler(
   let ticking = false;
   /** 已停止：退出时正在进行的 drain 不能再启动新的工作流 */
   let stopped = false;
-  /** workflowId → 等待启动的工作流 */
+  /** `triggerId\0workflowId` → 等待启动的工作流 */
   const pending = new Map<string, PendingWorkflow>();
 
   /** 写入运行状态并推送，返回最新记录 */
@@ -80,8 +86,13 @@ export function createTriggerScheduler(
     for (const workflowId of db.listWorkflowIdsForTrigger(trigger.id)) {
       // 该工作流自己正在跑：本次跳过，不排队补跑
       if (deps.runner.hasActiveRunForWorkflow(workflowId)) continue;
-      if (!pending.has(workflowId)) {
-        pending.set(workflowId, { triggerId: trigger.id, attempts: 0 });
+      const key = pendingKey(trigger.id, workflowId);
+      if (!pending.has(key)) {
+        pending.set(key, {
+          triggerId: trigger.id,
+          workflowId,
+          deadlineAt: now + MAX_BUSY_WAIT_MS,
+        });
       }
     }
   }
@@ -90,14 +101,19 @@ export function createTriggerScheduler(
    * 尝试启动队列里的工作流。
    * 运行器是异步校验 Agent 安装的，逐个 await 启动，
    * 避免同一工作区的两条工作流同时通过「空闲」检查。
+   *
+   * attempted 记录本轮 tick 已尝试过的队列项：同一轮里先 drain 旧队列、
+   * 扫描新触发后再 drain 一次，避免无容量项在一次 tick 内被重复尝试两次。
    */
-  async function drain(): Promise<void> {
+  async function drain(attempted: Set<string>): Promise<void> {
     if (pending.size === 0) return;
 
-    for (const [workflowId, item] of [...pending]) {
+    for (const [key, item] of [...pending]) {
       // 应用已退出 / 调度器已停止：不再领取新的启动任务
       if (stopped) return;
-      if (!pending.has(workflowId)) continue;
+      if (attempted.has(key)) continue;
+      if (!pending.has(key)) continue;
+      attempted.add(key);
 
       /*
        * 排队期间状态可能已经变化：触发器被停用 / 解绑、工作流被删除。
@@ -106,19 +122,19 @@ export function createTriggerScheduler(
        */
       const trigger = db.getWorkflowTrigger(item.triggerId);
       const stillBound = trigger
-        ? db.listWorkflowIdsForTrigger(item.triggerId).includes(workflowId)
+        ? db.listWorkflowIdsForTrigger(item.triggerId).includes(item.workflowId)
         : false;
-      if (!trigger?.enabled || !stillBound || !db.getWorkflow(workflowId)) {
-        pending.delete(workflowId);
+      if (!trigger?.enabled || !stillBound || !db.getWorkflow(item.workflowId)) {
+        pending.delete(key);
         continue;
       }
 
       try {
-        await deps.runner.start(workflowId, {
+        await deps.runner.start(item.workflowId, {
           source: "trigger",
           triggerId: item.triggerId,
         });
-        pending.delete(workflowId);
+        pending.delete(key);
 
         // 成功启动后清掉上一次的失败原因，触发器卡片会立刻恢复
         const cleared = db.updateWorkflowTriggerRuntime(item.triggerId, {
@@ -132,20 +148,21 @@ export function createTriggerScheduler(
           err instanceof WorkflowBusyError || err instanceof RunCapacityError;
 
         if (noCapacity) {
-          item.attempts += 1;
-          if (item.attempts < MAX_BUSY_RETRIES) continue;
+          // 按截止时间判断超时，而不是按 drain 调用次数：
+          // 同一 tick 两次 drain 不会再让等待时长凭空减半
+          if (Date.now() < item.deadlineAt) continue;
           console.error(
-            `[trigger] 工作流 ${workflowId} 等待运行名额超时，本次触发已放弃`,
+            `[trigger] 工作流 ${item.workflowId} 等待运行名额超时，本次触发已放弃`,
           );
           const updated = db.updateWorkflowTriggerRuntime(item.triggerId, {
             lastError: `等待运行名额超时（${Math.round(
-              (MAX_BUSY_RETRIES * 15_000) / 60_000,
+              MAX_BUSY_WAIT_MS / 60_000,
             )} 分钟）：${message}`,
           });
           if (updated) deps.emit(updated);
         } else {
           console.error(
-            `[trigger] 触发器 ${item.triggerId} 启动工作流 ${workflowId} 失败：${message}`,
+            `[trigger] 触发器 ${item.triggerId} 启动工作流 ${item.workflowId} 失败：${message}`,
           );
           // 图校验失败 / 工作流被删 / Agent 未安装等：记到触发器上，页面可见
           const updated = db.updateWorkflowTriggerRuntime(item.triggerId, {
@@ -153,7 +170,7 @@ export function createTriggerScheduler(
           });
           if (updated) deps.emit(updated);
         }
-        pending.delete(workflowId);
+        pending.delete(key);
       }
     }
   }
@@ -162,8 +179,9 @@ export function createTriggerScheduler(
     if (stopped || ticking) return;
     ticking = true;
     try {
+      const attempted = new Set<string>();
       // 先把上一轮排队的工作流送出去（工作区可能已经空闲）
-      await drain();
+      await drain(attempted);
 
       const now = Date.now();
       for (const trigger of db.listWorkflowTriggers()) {
@@ -181,7 +199,7 @@ export function createTriggerScheduler(
         fire(trigger, now);
       }
 
-      await drain();
+      await drain(attempted);
     } finally {
       ticking = false;
     }

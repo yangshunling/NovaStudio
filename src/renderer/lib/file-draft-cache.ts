@@ -19,6 +19,8 @@ interface FileDraftCache {
   relativePath?: string;
   /** 展示用文件名（关窗确认框里的「文件「xxx」」） */
   name?: string;
+  /** 读取 / 上次保存时的 mtime，用于保存时的外部变更基线检测 */
+  baseMtimeMs?: number;
 }
 
 const drafts = new Map<string, FileDraftCache>();

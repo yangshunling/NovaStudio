@@ -18,6 +18,7 @@ import {
 } from "../../lib/workflow-run-sync";
 import { hasUpdateNotice, useUpdaterStore } from "../../stores/updater";
 import { toast } from "../../stores/toast";
+import { usePermissionPromptStore } from "../../stores/permissionPrompt";
 import type { WorkflowRun } from "@shared/types";
 import { IconButton } from "../ui/IconButton";
 import { Tooltip } from "../ui/Tooltip";
@@ -197,6 +198,10 @@ export function Sidebar({
   const setShowSettings = useChatStore((s) => s.setShowSettings);
   const showSettings = useChatStore((s) => s.showSettings);
   const updateNotice = useUpdaterStore((s) => hasUpdateNotice(s.state));
+  /** 任意会话待处理的工具授权总数：即使会话分组折叠 / 不在当前会话也能看到 */
+  const pendingPermissions = usePermissionPromptStore((s) =>
+    Object.values(s.countBySession).reduce((sum, count) => sum + count, 0),
+  );
 
   const [collapsed, setCollapsed] = usePersistentState(
     COLLAPSED_KEY,
@@ -380,6 +385,25 @@ export function Sidebar({
             collapsed={collapsed}
             active={viewMode === "chat"}
             onClick={() => setViewMode("chat")}
+            dot={pendingPermissions > 0 ? "error" : undefined}
+            hint={
+              pendingPermissions > 0
+                ? `${pendingPermissions} 个工具授权等待处理`
+                : undefined
+            }
+            trailing={
+              pendingPermissions > 0 ? (
+                <span
+                  className="ui-count-badge"
+                  style={{
+                    color: "var(--c-error)",
+                    background: "var(--c-error-bg)",
+                  }}
+                >
+                  {pendingPermissions}
+                </span>
+              ) : null
+            }
           />
           <SidebarItem
             icon={<ListTodo className="h-4 w-4 shrink-0" />}

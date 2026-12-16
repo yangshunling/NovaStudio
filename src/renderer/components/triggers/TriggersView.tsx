@@ -8,7 +8,7 @@
  * 页面只负责定义与状态展示；到点启动的逻辑在主进程 trigger-scheduler。
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlarmClock,
   Pencil,
@@ -43,6 +43,7 @@ import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { Field, TextArea, TextInput } from "../ui/Field";
 import { Toggle } from "../ui/Toggle";
+import { SearchInput } from "../ui/SearchInput";
 import {
   describeTriggerSchedule,
   sortWeekdays,
@@ -106,6 +107,10 @@ export function TriggersView() {
   const [bindingTarget, setBindingTarget] = useState<WorkflowTrigger | null>(null);
   const [bindingWorkflowIds, setBindingWorkflowIds] = useState<string[]>([]);
   const [bindingSaving, setBindingSaving] = useState(false);
+  const [bindingQuery, setBindingQuery] = useState("");
+  /** 正在切换启停状态的触发器 id：请求期间禁用开关，防止连点竞态 */
+  const togglingRef = useRef<Set<string>>(new Set());
+  const [togglingIds, setTogglingIds] = useState<Record<string, boolean>>({});
 
   // 调度器触发后会推送新的 lastFiredAt / nextFireAt，直接就地更新卡片
   useIpcSubscription("triggers:updated", (updated) => {
@@ -151,6 +156,9 @@ export function TriggersView() {
   };
 
   const toggleTrigger = async (trigger: WorkflowTrigger, enabled: boolean) => {
+    if (togglingRef.current.has(trigger.id)) return;
+    togglingRef.current.add(trigger.id);
+    setTogglingIds((current) => ({ ...current, [trigger.id]: true }));
     try {
       const updated = await ipc.updateTrigger(trigger.id, {
         title: trigger.title,
@@ -158,7 +166,10 @@ export function TriggersView() {
         schedule: trigger.schedule,
         enabled,
       });
-      if (!updated) return;
+      if (!updated) {
+        toast.error("触发器状态已变化，请刷新后重试", 4000);
+        return;
+      }
       setTriggers((current) =>
         current.map((item) => (item.id === updated.id ? updated : item)),
       );
@@ -166,7 +177,15 @@ export function TriggersView() {
         enabled ? `已启用「${trigger.title}」` : `已停用「${trigger.title}」`,
       );
     } catch (err) {
+      // 保持原状态（未乐观更新），只需提示失败原因
       toast.error(toMessage(err), 5000);
+    } finally {
+      togglingRef.current.delete(trigger.id);
+      setTogglingIds((current) => {
+        const next = { ...current };
+        delete next[trigger.id];
+        return next;
+      });
     }
   };
 
@@ -199,6 +218,7 @@ export function TriggersView() {
 
   const openBindings = (trigger: WorkflowTrigger) => {
     setBindingTarget(trigger);
+    setBindingQuery("");
     setBindingWorkflowIds(
       bindings
         .filter((binding) => binding.triggerId === trigger.id)
@@ -240,10 +260,29 @@ export function TriggersView() {
       setBindingTarget(null);
     } catch (err) {
       toast.error(toMessage(err), 5000);
+      /*
+       * 逐个工作流写入不是原子操作：中途失败时前面可能已经生效。
+       * 重新拉取绑定，让界面与持久化状态保持一致。
+       */
+      try {
+        setBindings(await ipc.listTriggerBindings());
+      } catch {
+        // 重拉失败保持现状，用户可再次保存
+      }
     } finally {
       setBindingSaving(false);
     }
   };
+
+  const filteredWorkflows = useMemo(() => {
+    const keyword = bindingQuery.trim().toLowerCase();
+    if (!keyword) return workflows;
+    return workflows.filter(
+      (workflow) =>
+        workflow.name.toLowerCase().includes(keyword) ||
+        (workflow.description ?? "").toLowerCase().includes(keyword),
+    );
+  }, [workflows, bindingQuery]);
 
   return (
     <Page>
@@ -278,6 +317,7 @@ export function TriggersView() {
                 key={trigger.id}
                 trigger={trigger}
                 workflowNames={boundWorkflowNames.get(trigger.id) ?? []}
+                pending={Boolean(togglingIds[trigger.id])}
                 onToggle={(enabled) => void toggleTrigger(trigger, enabled)}
                 onBind={() => openBindings(trigger)}
                 onEdit={() => setEditing(trigger)}
@@ -310,39 +350,55 @@ export function TriggersView() {
             description="先创建一个工作流，再回来绑定。"
           />
         ) : (
-          <div className="max-h-[320px] space-y-1.5 overflow-y-auto pr-0.5">
-            {workflows.map((workflow) => {
-              const selected = bindingWorkflowIds.includes(workflow.id);
-              return (
-                <label
-                  key={workflow.id}
-                  className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 transition-colors ${
-                    selected
-                      ? "border-accent/50 bg-selected"
-                      : "border-border bg-surface-2/40 hover:bg-surface-hover"
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={selected}
-                    onChange={() => toggleBinding(workflow.id)}
-                    className="h-4 w-4 shrink-0"
-                    style={{ accentColor: "var(--c-accent)" }}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate ui-type-body font-medium text-text">
-                      {workflow.name}
-                    </span>
-                    {workflow.description && (
-                      <span className="mt-0.5 block truncate ui-type-note text-text-muted">
-                        {workflow.description}
+          <>
+            <SearchInput
+              value={bindingQuery}
+              onChange={setBindingQuery}
+              placeholder="搜索工作流名称或说明"
+              size="sm"
+              widthClass="w-full"
+              className="mb-2"
+            />
+            {filteredWorkflows.length === 0 ? (
+              <p className="py-6 text-center ui-type-note text-text-muted">
+                没有匹配「{bindingQuery.trim()}」的工作流
+              </p>
+            ) : (
+              <div className="max-h-[320px] space-y-1.5 overflow-y-auto pr-0.5">
+                {filteredWorkflows.map((workflow) => {
+                  const selected = bindingWorkflowIds.includes(workflow.id);
+                  return (
+                    <label
+                      key={workflow.id}
+                      className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 transition-colors ${
+                        selected
+                          ? "border-accent/50 bg-selected"
+                          : "border-border bg-surface-2/40 hover:bg-surface-hover"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selected}
+                        onChange={() => toggleBinding(workflow.id)}
+                        className="h-4 w-4 shrink-0"
+                        style={{ accentColor: "var(--c-accent)" }}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate ui-type-body font-medium text-text">
+                          {workflow.name}
+                        </span>
+                        {workflow.description && (
+                          <span className="mt-0.5 block truncate ui-type-note text-text-muted">
+                            {workflow.description}
+                          </span>
+                        )}
                       </span>
-                    )}
-                  </span>
-                </label>
-              );
-            })}
-          </div>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
 
         <DialogActions>
@@ -368,6 +424,7 @@ export function TriggersView() {
 function TriggerCard({
   trigger,
   workflowNames,
+  pending = false,
   onToggle,
   onBind,
   onEdit,
@@ -375,6 +432,8 @@ function TriggerCard({
 }: {
   trigger: WorkflowTrigger;
   workflowNames: string[];
+  /** 启停切换请求进行中：禁用开关并给出进行中反馈 */
+  pending?: boolean;
   onToggle: (enabled: boolean) => void;
   onBind: () => void;
   onEdit: () => void;
@@ -403,11 +462,18 @@ function TriggerCard({
             >
               {trigger.title}
             </h3>
-            <Toggle
-              checked={enabled}
-              onChange={onToggle}
-              label={`启用触发器 ${trigger.title}`}
-            />
+            <span
+              className={pending ? "pointer-events-none opacity-50" : ""}
+              aria-busy={pending || undefined}
+            >
+              <Toggle
+                checked={enabled}
+                onChange={(next) => {
+                  if (!pending) onToggle(next);
+                }}
+                label={`启用触发器 ${trigger.title}`}
+              />
+            </span>
           </div>
         </div>
       </div>
@@ -439,7 +505,7 @@ function TriggerCard({
                 enabled ? "bg-accent" : "bg-text-muted/30"
               }`}
             />
-            {enabled ? "启用中" : "已停用"}
+            {pending ? "切换中…" : enabled ? "启用中" : "已停用"}
           </span>
         </div>
         <div className="mt-1.5 flex min-w-0 items-baseline gap-2">
@@ -554,44 +620,85 @@ function TriggerDialog({
   const [minutes, setMinutes] = useState(30);
   const [enabled, setEnabled] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [titleError, setTitleError] = useState<string | null>(null);
+  /** 打开时的表单快照：用于判断是否有未保存修改 */
+  const initialRef = useRef<string>("");
 
   // 每次打开时用当前触发器（或默认值）重置表单
   useEffect(() => {
     if (!open) return;
-    if (!trigger) {
-      setTitle("");
-      setDescription("");
-      setKind("daily");
-      setTime("09:00");
-      setWeekdays([1, 2, 3, 4, 5]);
-      setMinutes(30);
-      setEnabled(true);
-      return;
-    }
-    // 先回到默认值，再按当前规则覆盖；避免切换编辑对象时残留上一次的选项
-    setTitle(trigger.title);
-    setDescription(trigger.description);
-    setKind(trigger.schedule.kind);
-    setTime(trigger.schedule.kind === "interval" ? "09:00" : trigger.schedule.time);
-    setWeekdays(
-      trigger.schedule.kind === "weekly"
-        ? trigger.schedule.weekdays
-        : [1, 2, 3, 4, 5],
-    );
-    setMinutes(
-      trigger.schedule.kind === "interval" ? trigger.schedule.minutes : 30,
-    );
-    setEnabled(trigger.enabled);
+    const initial = !trigger
+      ? {
+          title: "",
+          description: "",
+          kind: "daily" as ScheduleKind,
+          time: "09:00",
+          weekdays: [1, 2, 3, 4, 5],
+          minutes: 30,
+          enabled: true,
+        }
+      : {
+          title: trigger.title,
+          description: trigger.description,
+          kind: trigger.schedule.kind,
+          time:
+            trigger.schedule.kind === "interval"
+              ? "09:00"
+              : trigger.schedule.time,
+          weekdays:
+            trigger.schedule.kind === "weekly"
+              ? trigger.schedule.weekdays
+              : [1, 2, 3, 4, 5],
+          minutes:
+            trigger.schedule.kind === "interval"
+              ? trigger.schedule.minutes
+              : 30,
+          enabled: trigger.enabled,
+        };
+    setTitle(initial.title);
+    setDescription(initial.description);
+    setKind(initial.kind);
+    setTime(initial.time);
+    setWeekdays(initial.weekdays);
+    setMinutes(initial.minutes);
+    setEnabled(initial.enabled);
+    setTitleError(null);
+    initialRef.current = JSON.stringify(initial);
   }, [open, trigger]);
+
+  const currentKey = JSON.stringify({
+    title,
+    description,
+    kind,
+    time,
+    weekdays,
+    minutes,
+    enabled,
+  });
+  const dirty = open && currentKey !== initialRef.current;
+
+  // 显式校验：不再静默钳制 / 回退，错误就地展示并阻断保存
+  const minutesError =
+    kind === "interval" &&
+    (!Number.isInteger(minutes) ||
+      minutes < TRIGGER_INTERVAL_MIN ||
+      minutes > TRIGGER_INTERVAL_MAX)
+      ? `请输入 ${TRIGGER_INTERVAL_MIN} - ${TRIGGER_INTERVAL_MAX} 之间的整数分钟`
+      : null;
+  const timeError =
+    kind !== "interval" && !/^\d{2}:\d{2}$/.test(time)
+      ? "请选择触发时刻"
+      : null;
+  const weekdaysError =
+    kind === "weekly" && weekdays.length === 0 ? "至少选择一天" : null;
 
   const schedule: WorkflowTriggerSchedule = useMemo(() => {
     if (kind === "interval") {
       return {
         kind: "interval",
-        minutes: Math.min(
-          TRIGGER_INTERVAL_MAX,
-          Math.max(TRIGGER_INTERVAL_MIN, Math.round(minutes) || 1),
-        ),
+        minutes: Number.isFinite(minutes)
+          ? Math.round(minutes)
+          : TRIGGER_INTERVAL_MIN,
       };
     }
     if (kind === "weekly") {
@@ -613,7 +720,13 @@ function TriggerDialog({
   };
 
   const submit = async () => {
-    if (!title.trim() || busy) return;
+    if (busy) return;
+    if (!title.trim()) {
+      setTitleError("请填写标题");
+      return;
+    }
+    if (minutesError || timeError || weekdaysError) return;
+    setTitleError(null);
     setBusy(true);
     try {
       await onSubmit({
@@ -629,6 +742,22 @@ function TriggerDialog({
     }
   };
 
+  /** 遮罩 / Esc / 取消：有未保存修改时先确认 */
+  const requestClose = async () => {
+    if (busy) return;
+    if (!dirty) {
+      onClose();
+      return;
+    }
+    const confirmed = await confirmDialog({
+      title: "放弃未保存的修改？",
+      message: "触发器配置尚未保存，关闭后将丢失。",
+      confirmLabel: "放弃修改",
+      tone: "danger",
+    });
+    if (confirmed) onClose();
+  };
+
   const kindHint =
     KIND_OPTIONS.find((item) => item.kind === kind)?.hint ?? "";
 
@@ -636,19 +765,30 @@ function TriggerDialog({
     <Dialog
       open={open}
       onClose={onClose}
+      requestClose={requestClose}
       title={trigger ? "编辑触发器" : "新建触发器"}
       width="md"
     >
         <div className="space-y-3">
-          <Field label="标题" required>
+          <Field
+            label="标题"
+            required
+            hint={titleError ?? undefined}
+          >
             <TextInput
               autoFocus
               value={title}
-              onChange={(event) => setTitle(event.target.value)}
+              aria-invalid={titleError ? true : undefined}
+              onChange={(event) => {
+                setTitle(event.target.value);
+                if (titleError && event.target.value.trim()) setTitleError(null);
+              }}
               onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                 if (event.key === "Enter") void submit();
               }}
               placeholder="例如：每日站会汇总"
+              className={titleError ? "border-error" : ""}
             />
           </Field>
 
@@ -691,13 +831,24 @@ function TriggerDialog({
                     min={TRIGGER_INTERVAL_MIN}
                     max={TRIGGER_INTERVAL_MAX}
                     value={minutes}
+                    aria-invalid={minutesError ? true : undefined}
                     onChange={(event) =>
-                      setMinutes(Number(event.target.value) || 0)
+                      setMinutes(
+                        event.target.value === ""
+                          ? Number.NaN
+                          : Number(event.target.value),
+                      )
                     }
+                    className={minutesError ? "border-error" : ""}
                   />
                 </div>
                 <span className="ui-type-body text-text-muted">分钟</span>
               </div>
+              {minutesError && (
+                <p className="mt-1.5 ui-type-note text-error" role="alert">
+                  {minutesError}
+                </p>
+              )}
               <OptionChips
                 mode="single"
                 size="sm"
@@ -727,9 +878,9 @@ function TriggerDialog({
                     selected={weekdays}
                     onToggle={(id) => toggleWeekday(Number(id))}
                   />
-                  {weekdays.length === 0 && (
-                    <p className="mt-1 ui-type-note text-error">
-                      至少选择一天
+                  {weekdaysError && (
+                    <p className="mt-1 ui-type-note text-error" role="alert">
+                      {weekdaysError}
                     </p>
                   )}
                 </div>
@@ -740,9 +891,16 @@ function TriggerDialog({
                   <TextInput
                     type="time"
                     value={time}
+                    aria-invalid={timeError ? true : undefined}
                     onChange={(event) => setTime(event.target.value)}
+                    className={timeError ? "border-error" : ""}
                   />
                 </div>
+                {timeError && (
+                  <p className="mt-1.5 ui-type-note text-error" role="alert">
+                    {timeError}
+                  </p>
+                )}
               </Field>
             </>
           )}
@@ -761,18 +919,35 @@ function TriggerDialog({
             />
           </div>
 
-          <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2/40 px-3 py-2 ui-type-note text-text-secondary">
-            <Repeat className="h-3.5 w-3.5 shrink-0 text-accent" />
-            将按「{describeTriggerSchedule(schedule)}」触发
-          </div>
+          {minutesError || timeError || weekdaysError ? (
+            <div
+              className="flex items-center gap-1.5 rounded-lg border border-error/30 bg-error-bg px-3 py-2 ui-type-note text-error"
+              role="alert"
+            >
+              <Repeat className="h-3.5 w-3.5 shrink-0" />
+              请先修正上方标红的定时设置再保存
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2/40 px-3 py-2 ui-type-note text-text-secondary">
+              <Repeat className="h-3.5 w-3.5 shrink-0 text-accent" />
+              将按「{describeTriggerSchedule(schedule)}」触发
+            </div>
+          )}
         </div>
 
         <DialogActions>
-          <Button onClick={onClose}>取消</Button>
+          <Button onClick={() => void requestClose()} disabled={busy}>
+            取消
+          </Button>
           <Button
             variant="primary"
             onClick={() => void submit()}
-            disabled={!title.trim() || (kind === "weekly" && weekdays.length === 0)}
+            disabled={
+              !title.trim() ||
+              Boolean(minutesError) ||
+              Boolean(timeError) ||
+              Boolean(weekdaysError)
+            }
             loading={busy}
           >
             保存

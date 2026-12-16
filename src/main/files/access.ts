@@ -238,6 +238,7 @@ export async function readProjectFile(
           officeKind,
           mimeType,
           size: fileStat.size,
+          mtimeMs: fileStat.mtimeMs,
         },
       };
     }
@@ -262,6 +263,7 @@ export async function readProjectFile(
           kind: "audio",
           mimeType: AUDIO_MIME_TYPES[extension],
           size: fileStat.size,
+          mtimeMs: fileStat.mtimeMs,
         },
       };
     }
@@ -276,6 +278,7 @@ export async function readProjectFile(
           kind: "video",
           mimeType: VIDEO_MIME_TYPES[extension],
           size: fileStat.size,
+          mtimeMs: fileStat.mtimeMs,
           ...(subtitle
             ? {
                 subtitlePath: siblingRelativePath(relativePath, subtitle.name),
@@ -295,6 +298,7 @@ export async function readProjectFile(
           kind: "font",
           mimeType: FONT_MIME_TYPES[extension],
           size: fileStat.size,
+          mtimeMs: fileStat.mtimeMs,
         },
       };
     }
@@ -314,6 +318,7 @@ export async function readProjectFile(
           kind: "svg",
           mimeType: "image/svg+xml",
           size: fileStat.size,
+          mtimeMs: fileStat.mtimeMs,
           content: decodeText(buffer),
           truncated,
         },
@@ -335,6 +340,7 @@ export async function readProjectFile(
           kind: extension === "pdf" ? "pdf" : "image",
           mimeType,
           size: fileStat.size,
+          mtimeMs: fileStat.mtimeMs,
         },
       };
     }
@@ -374,6 +380,7 @@ export async function readProjectFile(
         kind,
         mimeType: knownText ? mimeType : "text/plain",
         size: fileStat.size,
+          mtimeMs: fileStat.mtimeMs,
         language: resolveLanguage(extension),
         content,
         truncated,
@@ -396,6 +403,7 @@ export async function writeProjectFile(
   projectId: string,
   relativePath: string,
   content: string,
+  expectedMtimeMs?: number,
 ): Promise<WriteFileResult> {
   try {
     if (!relativePath.trim()) return { ok: false, error: "缺少文件路径" };
@@ -403,6 +411,20 @@ export async function writeProjectFile(
     const fullPath = await resolveProjectFile(projectId, relativePath);
     const fileStat = await stat(fullPath);
     if (!fileStat.isFile()) return { ok: false, error: "目标不是普通文件" };
+    /*
+     * 外部变更基线校验：调用方读取文件时记下 mtime，保存时如果磁盘上的
+     * 文件已被其他工具 / Agent 改过，拒绝静默覆盖，把冲突交给界面处理。
+     */
+    if (
+      expectedMtimeMs !== undefined &&
+      Math.abs(fileStat.mtimeMs - expectedMtimeMs) > 1
+    ) {
+      return {
+        ok: false,
+        conflict: true,
+        error: "文件已被外部修改，请重新读取后再决定是否覆盖",
+      };
+    }
     if (fileStat.size > MAX_TEXT_BYTES) {
       return {
         ok: false,
@@ -430,7 +452,8 @@ export async function writeProjectFile(
     }
 
     await writeFileAtomicBytes(fullPath, data);
-    return { ok: true };
+    const updated = await stat(fullPath);
+    return { ok: true, mtimeMs: updated.mtimeMs };
   } catch (err) {
     return { ok: false, error: formatWriteError(err) };
   }

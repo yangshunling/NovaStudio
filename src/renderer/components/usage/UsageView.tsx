@@ -43,6 +43,7 @@ import { Page, PageBody, PageHeader, PageToolbar } from "../ui/Page";
 import { Button } from "../ui/Button";
 import { RefreshButton } from "../ui/RefreshButton";
 import { useIpcSubscription } from "../../hooks/useIpcSubscription";
+import { usePersistentState } from "../../hooks/usePersistentState";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
 import { Select, type SelectOption } from "../ui/Select";
 import {
@@ -497,11 +498,29 @@ function BucketDrawer({
 }
 
 export function UsageView() {
-  const [range, setRange] = useState<UsageRange>("30d");
+  // 时间范围与图表/表格视图属于界面偏好：切走再回来保持上次选择
+  const [range, setRange] = usePersistentState<UsageRange>(
+    "nova-usage-range",
+    "30d",
+    {
+      parse: (raw) =>
+        ["today", "7d", "30d", "90d", "all"].includes(raw)
+          ? (raw as UsageRange)
+          : "30d",
+      serialize: (value) => value,
+    },
+  );
   const [source, setSource] = useState<UsageSource | "all">("all");
   const [employeeId, setEmployeeId] = useState<string>(FILTER_ALL);
   const [model, setModel] = useState<string>(FILTER_ALL);
-  const [view, setView] = useState<ViewMode>("chart");
+  const [view, setView] = usePersistentState<ViewMode>(
+    "nova-usage-view",
+    "chart",
+    {
+      parse: (raw) => (raw === "table" ? "table" : "chart"),
+      serialize: (value) => value,
+    },
+  );
   const [summary, setSummary] = useState<UsageSummary | null>(null);
   const [facets, setFacets] = useState<UsageFacets>({
     models: [],
@@ -522,15 +541,6 @@ export function UsageView() {
     () => ({ range, source, employeeId, model }),
     [range, source, employeeId, model],
   );
-
-  /* 任务栏 / Alt+Tab 的窗口标题跟随当前页面；离开时还原 */
-  useEffect(() => {
-    const previous = document.title;
-    document.title = "用量统计 — NovaStudio";
-    return () => {
-      document.title = previous;
-    };
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -763,6 +773,13 @@ export function UsageView() {
     employeeId !== FILTER_ALL ||
     model !== FILTER_ALL;
 
+  /** 一键清除来源 / 员工 / 模型筛选（时间范围保持不变） */
+  const clearFilters = () => {
+    setSource(FILTER_ALL);
+    setEmployeeId(FILTER_ALL);
+    setModel(FILTER_ALL);
+  };
+
   return (
     <>
       <Page>
@@ -834,9 +851,16 @@ export function UsageView() {
                 : "发起一次对话、运行工作流或自动化任务后，这里会开始累计；升级前的历史会话不会回溯补录。"
             }
             action={
-              <Button variant="ghost" size="sm" onClick={reload}>
-                刷新
-              </Button>
+              <div className="flex items-center gap-2">
+                {hasFilters && (
+                  <Button variant="primary" size="sm" onClick={clearFilters}>
+                    清除筛选
+                  </Button>
+                )}
+                <Button variant="ghost" size="sm" onClick={reload}>
+                  刷新
+                </Button>
+              </div>
             }
           />
         ) : (
@@ -943,7 +967,10 @@ export function UsageView() {
                     onSelect={setSelected}
                   />
                 ) : (
-                  <UsageChartTable buckets={summary.buckets} />
+                  <UsageChartTable
+                    buckets={summary.buckets}
+                    onSelect={setSelected}
+                  />
                 )}
               </div>
 

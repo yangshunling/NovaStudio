@@ -17,7 +17,8 @@ import type {
   AgentUpgradeResult,
 } from "../../../shared/contracts/agent";
 import { probeVersion } from "../probe";
-import { execCli, spawnChild, stripAnsi, type Transport } from "../transport";
+import { execCli, spawnChild, stripAnsi } from "../transport";
+import { trackChildProcess } from "../child-processes";
 import { errorMessage } from "../../../shared/error";
 
 const BIN = "claude";
@@ -35,21 +36,6 @@ const OUTPUT_LIMIT = 32 * 1024;
 
 /** 同一时间只允许一个升级任务：npm 全局安装目录不能并发写 */
 let inFlight = false;
-
-/**
- * 正在执行的安装 / 升级命令。
- *
- * 这些子进程不属于 Agent 会话，退出流程原来完全不知道它们的存在：
- * 关掉 Nova 后 npm / node 会变成孤儿继续写全局目录。这里登记起来，
- * 由主进程在退出时统一终止整棵进程树。
- */
-const activeCommands = new Set<Transport>();
-
-/** 应用退出时终止所有安装 / 升级子进程（由主进程调用） */
-export function shutdownUpgradeCommands(): void {
-  for (const transport of activeCommands) transport.kill();
-  activeCommands.clear();
-}
 
 /** 把 `2.1.322` / `v2.1.0-beta.1` 拆成可比较的片段 */
 function parseVersion(version: string): { parts: number[]; pre: string } {
@@ -124,6 +110,9 @@ interface CommandResult {
   timedOut: boolean;
 }
 
+/** kill 后等待 exit 回调的兜底时间：超时仍未回调也要 resolve，避免 inFlight 永久锁死 */
+const KILL_EXIT_FALLBACK_MS = 3000;
+
 /** 执行一条升级命令，边收集输出边通过回调推送 */
 function runCommand(
   args: string[],
@@ -133,7 +122,19 @@ function runCommand(
   return new Promise((resolve) => {
     let output = "";
     let timedOut = false;
+    let settled = false;
     let timer: NodeJS.Timeout | undefined;
+    let killFallback: NodeJS.Timeout | undefined;
+    let untrack: () => void = () => {};
+
+    const finish = (code: number): void => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      if (killFallback) clearTimeout(killFallback);
+      untrack();
+      resolve({ code, output, timedOut });
+    };
 
     const append = (raw: string): void => {
       const text = stripAnsi(raw);
@@ -150,20 +151,20 @@ function runCommand(
       {
         onData: append,
         onStderr: append,
-        onExit: (code) => {
-          if (timer) clearTimeout(timer);
-          activeCommands.delete(transport);
-          resolve({ code, output, timedOut });
-        },
+        onExit: (code) => finish(code),
       },
     );
-
-    activeCommands.add(transport);
+    // 登记到主进程的一次性子进程表，应用退出时统一终止整棵进程树
+    untrack = trackChildProcess(transport);
 
     timer = setTimeout(() => {
       timedOut = true;
-      // transport.kill 在 Windows 上会终止整棵进程树
+      // transport.kill 在 Windows 上会终止整棵进程树；
+      // 某些平台 kill 后可能收不到 exit 回调，兜底 resolve 防止失控
       transport.kill();
+      if (!settled) {
+        killFallback = setTimeout(() => finish(-1), KILL_EXIT_FALLBACK_MS);
+      }
     }, timeoutMs);
 
     // 升级命令不读 stdin；保持打开可能让某些包管理器等待输入

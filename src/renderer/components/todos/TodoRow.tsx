@@ -38,12 +38,14 @@ interface TodoRowProps {
   onDragOver: (id: string, position: DragPosition) => void;
   onDrop: (id: string, position: DragPosition) => void;
   onDragEnd: () => void;
+  /** 键盘替代拖拽：Alt+↑/↓ 在当前分组内上移 / 下移一格 */
+  onMove?: (id: string, direction: "up" | "down") => void;
 }
 
 const PRIORITY_DOT: Record<TodoPriority, string> = {
   high: "bg-error",
   normal: "bg-text-muted",
-  low: "bg-text-muted/35",
+  low: "bg-text-faint",
 };
 
 export function TodoRow({
@@ -61,6 +63,7 @@ export function TodoRow({
   onDragOver,
   onDrop,
   onDragEnd,
+  onMove,
 }: TodoRowProps) {
   // 只在按住手柄后把行设为 draggable，避免整行都能拖走
   const [armed, setArmed] = useState(false);
@@ -128,8 +131,20 @@ export function TodoRow({
             type="button"
             onMouseDown={() => setArmed(true)}
             onMouseUp={() => setArmed(false)}
-            title="拖动调整顺序"
-            aria-label="拖动调整顺序"
+            onKeyDown={(event) => {
+              // 键盘替代拖拽：Alt+↑ / Alt+↓ 在当前分组内移动一格
+              if (
+                !onMove ||
+                !event.altKey ||
+                (event.key !== "ArrowUp" && event.key !== "ArrowDown")
+              ) {
+                return;
+              }
+              event.preventDefault();
+              onMove(todo.id, event.key === "ArrowUp" ? "up" : "down");
+            }}
+            title="拖动调整顺序（Alt+↑/↓ 移动）"
+            aria-label="拖动调整顺序，可用 Alt 加上下方向键移动"
             className="pointer-events-none cursor-grab rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:text-text active:cursor-grabbing group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
           >
             <GripVertical className="h-3.5 w-3.5" />

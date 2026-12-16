@@ -57,7 +57,13 @@ import {
 } from "../../lib/workflow-run-sync";
 import { describeTriggerSchedule } from "@shared/trigger-schedule";
 import { MAX_ACTIVE_RUNS_PER_WORKFLOW } from "@shared/workflow-run";
+import {
+  GraphValidationError,
+  validateGraph,
+} from "@shared/workflow-graph";
+import { errorMessage } from "@shared/error";
 import type {
+  DigitalEmployee,
   Project,
   Workflow,
   WorkflowGraph,
@@ -77,6 +83,26 @@ function defaultRunLabel(): string {
   return `手动运行 · ${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(
     now.getHours(),
   )}:${pad(now.getMinutes())}`;
+}
+
+/**
+ * 运行前前端预检：与主进程共用同一套图校验。
+ * 员工目录尚未加载完成时跳过（避免把“还没加载到”误判成员工不存在）。
+ */
+function collectGraphIssues(
+  workflow: Workflow,
+  employees: DigitalEmployee[],
+  employeesLoaded: boolean,
+): string[] {
+  if (!employeesLoaded) return [];
+  const employeeMap = new Map(employees.map((item) => [item.id, item]));
+  try {
+    validateGraph(workflow.graph, employeeMap);
+    return [];
+  } catch (err) {
+    if (err instanceof GraphValidationError) return err.issues;
+    return [errorMessage(err)];
+  }
 }
 
 /** 右键菜单尺寸：用于贴近视口边缘时收拢位置 */
@@ -153,6 +179,8 @@ export function WorkflowsView() {
     null,
   );
   const [query, setQuery] = useState("");
+  /** 左侧工作区列表搜索：按名称 / 路径筛选 */
+  const [workspaceQuery, setWorkspaceQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   /** 正在查看的运行：记录来源工作流，返回时回到编辑器 */
   const [running, setRunning] = useState<{
@@ -171,6 +199,8 @@ export function WorkflowsView() {
     input: string;
     error: string | null;
     busy: boolean;
+    /** 图校验阻断问题：有值时禁用启动并在弹窗内列出 */
+    issues: string[];
   } | null>(null);
 
   const [renameTarget, setRenameTarget] = useState<Workflow | null>(null);
@@ -259,6 +289,13 @@ export function WorkflowsView() {
       },
     ];
   }, [workspaces, orphanWorkflows.length]);
+
+  const filteredWorkspaces = useFilteredList(
+    workspaceOptions,
+    workspaceQuery,
+    (workspace) => [workspace.name, workspace.cwd],
+  );
+  const searchingWorkspaces = workspaceQuery.trim().length > 0;
 
   const effectiveWorkspaceId =
     selectedWorkspaceId &&
@@ -497,7 +534,7 @@ export function WorkflowsView() {
     setEditingId(workflow.id);
   };
 
-  /** 卡片「运行」：先填实例标识与输入，再启动 */
+  /** 卡片「运行」：先填实例标识与输入，再启动；打开前先做一次图校验预检 */
   const openRunDialog = (workflow: Workflow) => {
     setRunDialog({
       workflow,
@@ -505,12 +542,27 @@ export function WorkflowsView() {
       input: "",
       error: null,
       busy: false,
+      issues: collectGraphIssues(
+        workflow,
+        employees,
+        useEmployeesStore.getState().loaded,
+      ),
     });
   };
 
   const submitRun = async () => {
     if (!runDialog || runDialog.busy) return;
-    setRunDialog({ ...runDialog, busy: true, error: null });
+    // 再次校验（弹窗打开期间员工目录可能刚加载完成）
+    const issues = collectGraphIssues(
+      runDialog.workflow,
+      employees,
+      useEmployeesStore.getState().loaded,
+    );
+    if (issues.length > 0) {
+      setRunDialog({ ...runDialog, issues, error: "工作流配置存在阻断问题，修复后才能运行" });
+      return;
+    }
+    setRunDialog({ ...runDialog, busy: true, error: null, issues });
     try {
       const run = await ipc.startWorkflowRun(runDialog.workflow.id, {
         label: runDialog.label.trim() || undefined,
@@ -717,45 +769,64 @@ export function WorkflowsView() {
                 />
               }
             >
-              {workspaceOptions.map((workspace) => {
-                const active = workspace.id === effectiveWorkspaceId;
-                const isOrphan = workspace.id === ORPHAN_ID;
+              <div className="px-1 pb-2">
+                <SearchInput
+                  size="sm"
+                  widthClass="w-full"
+                  value={workspaceQuery}
+                  onChange={setWorkspaceQuery}
+                  placeholder="搜索工作区名称 / 路径"
+                />
+              </div>
+              {filteredWorkspaces.length === 0 ? (
+                <FilterEmpty
+                  title={`没有匹配「${workspaceQuery.trim()}」的工作区`}
+                  onClear={() => setWorkspaceQuery("")}
+                />
+              ) : (
+                filteredWorkspaces.map((workspace) => {
+                  const active = workspace.id === effectiveWorkspaceId;
+                  const isOrphan = workspace.id === ORPHAN_ID;
+                  const dragDisabled = isOrphan || searchingWorkspaces;
 
-                return (
-                  <ListItem
-                    key={workspace.id}
-                    active={active}
-                    icon={<Folder className="h-4 w-4" />}
-                    title={workspace.name}
-                    subtitle={
-                      isOrphan ? "旧数据，待归入工作区" : workspace.cwd
-                    }
-                    monoSubtitle
-                    titleAttr={workspace.cwd}
-                    onClick={() => selectWorkspace(workspace.id)}
-                    onContextMenu={
-                      isOrphan
-                        ? undefined
-                        : (event) => openWorkspaceMenu(workspace, event)
-                    }
-                    {...(isOrphan ? {} : dragProps(workspace.id))}
-                    dragging={!isOrphan && draggingKey === workspace.id}
-                    dropPosition={
-                      !isOrphan && dropTarget?.key === workspace.id
-                        ? dropTarget.position
-                        : null
-                    }
-                    trailing={
-                      !isOrphan ? (
-                        <GripVertical
-                          aria-hidden
-                          className="pointer-events-none h-3.5 w-3.5 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-60"
-                        />
-                      ) : undefined
-                    }
-                  />
-                );
-              })}
+                  return (
+                    <ListItem
+                      key={workspace.id}
+                      active={active}
+                      icon={<Folder className="h-4 w-4" />}
+                      title={workspace.name}
+                      subtitle={
+                        isOrphan ? "旧数据，待归入工作区" : workspace.cwd
+                      }
+                      monoSubtitle
+                      titleAttr={workspace.cwd}
+                      onClick={() => selectWorkspace(workspace.id)}
+                      onContextMenu={
+                        isOrphan
+                          ? undefined
+                          : (event) => openWorkspaceMenu(workspace, event)
+                      }
+                      {...(dragDisabled ? {} : dragProps(workspace.id))}
+                      dragging={
+                        !dragDisabled && draggingKey === workspace.id
+                      }
+                      dropPosition={
+                        !dragDisabled && dropTarget?.key === workspace.id
+                          ? dropTarget.position
+                          : null
+                      }
+                      trailing={
+                        dragDisabled ? undefined : (
+                          <GripVertical
+                            aria-hidden
+                            className="pointer-events-none h-3.5 w-3.5 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-60"
+                          />
+                        )
+                      }
+                    />
+                  );
+                })
+              )}
             </ListPane>
 
             {/* 右：当前工作区的工作流 */}
@@ -1091,6 +1162,25 @@ export function WorkflowsView() {
               多个实例会共用工作区目录，请确保它们不会改同一个文件。
             </p>
 
+            {runDialog.issues.length > 0 && (
+              <div
+                role="alert"
+                className="rounded-lg border border-error/40 bg-error-bg px-3 py-2"
+              >
+                <p className="ui-type-note font-medium text-error">
+                  当前工作流存在 {runDialog.issues.length} 个问题，暂不能运行：
+                </p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4 ui-type-note text-error">
+                  {runDialog.issues.slice(0, 4).map((issue, index) => (
+                    <li key={index}>{issue}</li>
+                  ))}
+                  {runDialog.issues.length > 4 && (
+                    <li>…另有 {runDialog.issues.length - 4} 个问题</li>
+                  )}
+                </ul>
+              </div>
+            )}
+
             {runDialog.error && (
               <p className="ui-type-note text-error">{runDialog.error}</p>
             )}
@@ -1098,6 +1188,18 @@ export function WorkflowsView() {
         )}
 
         <DialogActions>
+          {runDialog && runDialog.issues.length > 0 && (
+            <Button
+              className="mr-auto"
+              onClick={() => {
+                const target = runDialog.workflow;
+                setRunDialog(null);
+                openEditor(target);
+              }}
+            >
+              去编辑器修复
+            </Button>
+          )}
           <Button
             onClick={() => setRunDialog(null)}
             disabled={runDialog?.busy}
@@ -1110,7 +1212,8 @@ export function WorkflowsView() {
             loading={runDialog?.busy}
             disabled={
               runDialog?.busy ||
-              runDialogActiveCount >= MAX_ACTIVE_RUNS_PER_WORKFLOW
+              runDialogActiveCount >= MAX_ACTIVE_RUNS_PER_WORKFLOW ||
+              (runDialog?.issues.length ?? 0) > 0
             }
           >
             开始运行

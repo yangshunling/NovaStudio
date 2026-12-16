@@ -16,6 +16,7 @@ import { useAssetCatalog, useSkillsStore } from "../../stores/assets";
 import { useFilteredList } from "../../hooks/useFilteredList";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
+import { useUnsavedGuard } from "../../lib/unsaved-guard";
 import { countUsage } from "../../stores/employees";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import {
@@ -152,7 +153,10 @@ export function SkillsView() {
           ) : error && skills.length === 0 ? (
             <ErrorState message={error} onRetry={reload} />
           ) : skills.length === 0 ? (
-            <EmptySkills />
+            <EmptySkills
+              onImport={() => void handleImport("directory")}
+              importing={importing !== null}
+            />
           ) : filtered.length === 0 ? (
             <FilterEmpty
               title={`没有匹配「${query}」的技能`}
@@ -405,6 +409,19 @@ function SkillDrawer({
   const dirty = document !== null && !isSameText(content, document.content);
   const canEdit = !!document && !document.binary && !document.truncated;
 
+  /** 任意文件存在未保存草稿（不只是当前文件） */
+  const unsavedDraftPaths = Object.keys(draftsRef.current).filter((path) => {
+    const baseline = savedRef.current[path];
+    return baseline === undefined || !isSameText(draftsRef.current[path], baseline);
+  });
+
+  // 切侧栏 / 关窗时走统一守卫，避免只提示抽屉关闭而漏掉页面切换与退出
+  useUnsavedGuard({
+    id: `skill-editor:${skill.id}`,
+    label: `技能「${skill.name}」`,
+    dirty: dirty || unsavedDraftPaths.length > 0,
+  });
+
   const handleContentChange = (value: string) => {
     setContent(value);
     if (activePath) draftsRef.current[activePath] = value;
@@ -441,6 +458,27 @@ function SkillDrawer({
       setSaving(false);
     }
   };
+
+  // Ctrl/⌘+S 保存当前文件：与提示词 / 工作流编辑器保持一致的快捷键习惯。
+  // 上层还有别的模态框（例如确认框）时不抢快捷键。
+  const saveRef = useRef(handleSave);
+  saveRef.current = handleSave;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      if (event.key.toLowerCase() !== "s") return;
+      if (
+        window.document.querySelectorAll('[role="dialog"][aria-modal="true"]')
+          .length > 1
+      ) {
+        return;
+      }
+      event.preventDefault();
+      void saveRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const handleDelete = async () => {
     const confirmed = await confirmDialog({
@@ -601,6 +639,7 @@ function SkillDrawer({
                   depth={0}
                   expanded={expanded}
                   activePath={activePath}
+                  dirtyPaths={new Set(unsavedDraftPaths)}
                   onToggle={(path) =>
                     setExpanded((current) => {
                       const next = new Set(current);
@@ -761,6 +800,7 @@ function SkillFileTree({
   depth,
   expanded,
   activePath,
+  dirtyPaths,
   onToggle,
   onSelect,
 }: {
@@ -768,18 +808,27 @@ function SkillFileTree({
   depth: number;
   expanded: Set<string>;
   activePath: string | null;
+  dirtyPaths: Set<string>;
   onToggle: (path: string) => void;
   onSelect: (path: string) => void;
 }) {
   return (
-    <div className="space-y-0.5">
+    <div role={depth === 0 ? "tree" : "group"} className="space-y-0.5">
       {nodes.map((node) => {
         const open = expanded.has(node.relativePath);
         const active = activePath === node.relativePath;
+        const hasDraft = dirtyPaths.has(node.relativePath);
         return (
           <div key={node.relativePath}>
             <button
               type="button"
+              role="treeitem"
+              aria-level={depth + 1}
+              aria-expanded={node.isDirectory ? open : undefined}
+              aria-current={active ? "true" : undefined}
+              aria-label={
+                hasDraft ? `${node.name}（有未保存修改）` : undefined
+              }
               title={node.relativePath}
               onClick={() =>
                 node.isDirectory
@@ -810,6 +859,13 @@ function SkillFileTree({
                 <FileText className="ml-[18px] h-3.5 w-3.5 shrink-0 text-text-muted" />
               )}
               <span className="min-w-0 flex-1 truncate">{node.name}</span>
+              {hasDraft && (
+                <span
+                  aria-hidden
+                  title="有未保存修改"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
+                />
+              )}
             </button>
 
             {node.isDirectory && open && node.children.length > 0 && (
@@ -818,6 +874,7 @@ function SkillFileTree({
                 depth={depth + 1}
                 expanded={expanded}
                 activePath={activePath}
+                dirtyPaths={dirtyPaths}
                 onToggle={onToggle}
                 onSelect={onSelect}
               />
@@ -833,13 +890,31 @@ function SkillFileTree({
 // 小件
 // ============================================================================
 
-function EmptySkills() {
+function EmptySkills({
+  onImport,
+  importing = false,
+}: {
+  onImport?: () => void;
+  importing?: boolean;
+}) {
   return (
     <EmptyState
       hue="blue"
       icon={<Sparkles />}
       title="管理你的技能资产"
       description="把包含 SKILL.md 的技能文件夹导入 Claude 全局技能目录（~/.claude/skills），然后在数字员工中勾选绑定。"
+      action={
+        onImport && (
+          <Button
+            variant="primary"
+            onClick={onImport}
+            loading={importing}
+            icon={<Upload className="h-4 w-4" />}
+          >
+            导入技能
+          </Button>
+        )
+      }
     />
   );
 }

@@ -26,6 +26,7 @@ export function TaskCard({
   onRetry,
   onStop,
   onViewDetail,
+  pending = null,
 }: {
   task: AutomationTask;
   project?: Project;
@@ -34,6 +35,8 @@ export function TaskCard({
   onRetry: () => void;
   onStop: () => void;
   onViewDetail: () => void;
+  /** 当前任务正在提交的操作：按钮禁用并显示进行中，防止重复点击 */
+  pending?: "retry" | "stop" | "delete" | null;
 }) {
   const employees = useEmployeesStore((s) => s.employees);
   const employee = task.employeeId
@@ -49,6 +52,18 @@ export function TaskCard({
 
   return (
     <div
+      role={canViewDetail ? "button" : undefined}
+      tabIndex={canViewDetail ? 0 : undefined}
+      aria-label={canViewDetail ? `查看任务详情：${task.prompt}` : undefined}
+      aria-busy={pending ? true : undefined}
+      onKeyDown={(event) => {
+        if (!canViewDetail) return;
+        if (event.target !== event.currentTarget) return;
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onViewDetail();
+        }
+      }}
       className={`group relative rounded-xl border border-border bg-surface-2/40 p-card transition-[translate,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-shadow-sm)] ${
         canViewDetail ? "cursor-pointer" : ""
       }`}
@@ -68,11 +83,14 @@ export function TaskCard({
         </p>
       </div>
 
-      {/* 错误信息（失败时） */}
+      {/* 错误信息（失败时）：最多两行，完整原因通过 title 查看 */}
       {isFailed && task.error && (
-        <div className="mt-2 flex items-center gap-1.5 rounded-md bg-error-bg/50 px-2 py-1 ui-type-note text-error">
-          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">{task.error}</span>
+        <div
+          className="mt-2 flex items-start gap-1.5 rounded-md bg-error-bg/50 px-2 py-1 ui-type-note text-error"
+          title={task.error}
+        >
+          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span className="line-clamp-2 min-w-0 break-words">{task.error}</span>
         </div>
       )}
 
@@ -106,36 +124,50 @@ export function TaskCard({
               : timeAgo(task.createdAt)}
       </div>
 
-      {/* 操作按钮（hover 显示；失败态常显，因为"手动重试"是它的主要出路） */}
+      {/* 操作按钮（hover 显示；失败 / 完成态常显，因为"手动重试"是失败任务的主要出路） */}
       {canDelete && (
         <div
           className={`absolute right-2 top-2 flex items-center gap-1 transition-opacity ${
-            isFailed
+            isFailed || isCompleted
               ? "opacity-100"
               : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
           }`}
         >
-          {isFailed && (
+          {(isFailed || isCompleted) && (
             <IconButton
-              icon={<RotateCcw className="h-4 w-4" />}
-              label="重试任务"
+              icon={
+                pending === "retry" ? (
+                  <Spinner className="h-4 w-4" label="正在重试" />
+                ) : (
+                  <RotateCcw className="h-4 w-4" />
+                )
+              }
+              label={isCompleted ? "重新执行任务" : "重试任务"}
               tone="accent"
-              onClick={(e) => { e.stopPropagation(); onRetry(); }}
+              disabled={Boolean(pending)}
+              onClick={(e) => { e.stopPropagation(); if (!pending) onRetry(); }}
             />
           )}
-          <ConfirmDeleteButton onConfirm={onDelete} className="rounded-md" iconSize={16} />
+          <span className={pending ? "pointer-events-none opacity-40" : ""}>
+            <ConfirmDeleteButton onConfirm={onDelete} className="rounded-md" iconSize={16} />
+          </span>
         </div>
       )}
 
       {/* 执行中：旋转图标 + 停止按钮 */}
       {isRunning && (
         <div className="absolute right-2 top-2 flex items-center gap-1">
-          <Spinner className="h-4 w-4 text-accent" />
+          {pending === "stop" ? (
+            <Spinner className="h-4 w-4 text-accent" label="正在停止" />
+          ) : (
+            <Spinner className="h-4 w-4 text-accent" />
+          )}
           <IconButton
             icon={<Square className="h-3.5 w-3.5" />}
             label="停止执行"
             tone="danger"
-            onClick={(e) => { e.stopPropagation(); onStop(); }}
+            disabled={Boolean(pending)}
+            onClick={(e) => { e.stopPropagation(); if (!pending) onStop(); }}
           />
         </div>
       )}

@@ -34,6 +34,7 @@ import type {
 } from "../types";
 import { startLineRun } from "../line-run";
 import { spawnChild, type Transport } from "../transport";
+import { trackChildProcess } from "../child-processes";
 import { probeVersion } from "../probe";
 import { manifest } from "./manifest";
 import { createDecoder, createStreamDecoder, extractSessionId } from "./parse";
@@ -88,6 +89,8 @@ function writeSystemPromptFile(prompt: string): {
 const COMPLETE_TIMEOUT_MS = 120_000;
 /** 一次性生成只保留诊断尾部，避免异常输出占满内存 */
 const COMPLETE_STDERR_LIMIT = 4000;
+/** stdout 上限：异常刷屏时只保留尾部，避免撑爆内存 */
+const COMPLETE_STDOUT_LIMIT = 2 * 1024 * 1024;
 
 /**
  * 解析 `--output-format json` 的结果。
@@ -134,6 +137,8 @@ function completeOnce(opts: CompleteOptions): Promise<string> {
     let transport: Transport | null = null;
     let timer: NodeJS.Timeout | null = null;
     let removeAbortListener: (() => void) | null = null;
+    /** 注销一次性子进程登记（退出清理表） */
+    let untrack: (() => void) | null = null;
 
     const settle = (action: () => void) => {
       if (settled) return;
@@ -141,17 +146,19 @@ function completeOnce(opts: CompleteOptions): Promise<string> {
       if (timer) clearTimeout(timer);
       removeAbortListener?.();
       action();
+      untrack?.();
+      untrack = null;
     };
 
     timer = setTimeout(() => {
-      settle(() =>
+      settle(() => {
+        transport?.kill();
         reject(
           new Error(
             `生成超时（${Math.round(limit / 1000)} 秒），请稍后重试`,
           ),
-        ),
-      );
-      transport?.kill();
+        );
+      });
     }, limit);
 
     /*
@@ -179,6 +186,9 @@ function completeOnce(opts: CompleteOptions): Promise<string> {
       {
         onData: (chunk) => {
           stdout += chunk;
+          if (stdout.length > COMPLETE_STDOUT_LIMIT) {
+            stdout = stdout.slice(-COMPLETE_STDOUT_LIMIT);
+          }
           opts.onChunk?.(chunk);
         },
         onStderr: (chunk) => {
@@ -200,6 +210,8 @@ function completeOnce(opts: CompleteOptions): Promise<string> {
       },
     );
 
+    untrack = trackChildProcess(transport);
+
     /*
      * 取消信号在 spawn 之后注册：这样 abort 时一定已经拿到真实进程，
      * 不会出现「已 reject 但子进程仍在跑」的泄漏。
@@ -207,13 +219,17 @@ function completeOnce(opts: CompleteOptions): Promise<string> {
     const signal = opts.signal;
     if (signal) {
       if (signal.aborted) {
-        settle(() => reject(new Error("已取消")));
-        transport.kill();
+        settle(() => {
+          transport.kill();
+          reject(new Error("已取消"));
+        });
         return;
       }
       const onAbort = () => {
-        settle(() => reject(new Error("已取消")));
-        transport?.kill();
+        settle(() => {
+          transport?.kill();
+          reject(new Error("已取消"));
+        });
       };
       signal.addEventListener("abort", onAbort);
       removeAbortListener = () => signal.removeEventListener("abort", onAbort);

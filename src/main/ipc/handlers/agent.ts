@@ -150,6 +150,7 @@ export function registerAgentHandlers(service: AgentService): void {
     images,
     references,
     employeeId,
+    skipUserRecord,
   }: {
     sessionId: string;
     prompt: string;
@@ -159,9 +160,12 @@ export function registerAgentHandlers(service: AgentService): void {
     /** 引用标签的展示信息：只落库，不送给 Agent */
     references?: DisplayReference[];
     employeeId?: string | null;
+    /** 重试已有轮次：原用户消息已落库，本轮不再重复记录与计数 */
+    skipUserRecord?: boolean;
   }): Promise<SendAgentResult> => {
     const session = db.getSession(sessionId);
     if (!session) return { ok: false, error: `会话不存在: ${sessionId}` };
+    const recordUser = !skipUserRecord;
 
     const cwd = service.resolveCwd(session.cwd, db.getSetting("defaultCwd"));
 
@@ -248,17 +252,19 @@ export function registerAgentHandlers(service: AgentService): void {
       ? condenseSessionTitle(titleSource) ||
         titleSource.slice(0, SESSION_TITLE_MAX_CHARS)
       : undefined;
-    db.touchSession(sessionId, {
-      title: fallbackTitle,
-      countDelta: 1,
-    });
+    if (recordUser) {
+      db.touchSession(sessionId, {
+        title: fallbackTitle,
+        countDelta: 1,
+      });
+    }
 
     /*
      * 后台总结标题：不 await，标题生成不能拖慢本轮对话。
      * 结果通过 session:title 推送让会话列表就地更新；
      * 用户手动改名后由 generateSessionTitle 内部的现状校验放弃覆盖。
      */
-    if (isFirstMessage && fallbackTitle && firstUserText) {
+    if (recordUser && isFirstMessage && fallbackTitle && firstUserText) {
       void generateSessionTitle({
         sessionId,
         question: firstUserText,
@@ -297,6 +303,8 @@ export function registerAgentHandlers(service: AgentService): void {
       interactivePermissions: true,
       // 落库时记到本轮消息上：历史回复按当时的回答者显示头像
       employeeId: requestedEmployeeId,
+      // 重试已有轮次：原用户消息已落库，不要重复写一条
+      recordUserMessage: recordUser,
       ...(run.env ? { env: run.env } : {}),
       ...(run.envRemove ? { envRemove: run.envRemove } : {}),
       extraArgs: run.extraArgs,
@@ -308,7 +316,7 @@ export function registerAgentHandlers(service: AgentService): void {
     });
     if (outcome.canceled) {
       // 取消发生在 touchSession 之后、用户消息落库之前：撤回计数
-      db.touchSession(sessionId, { countDelta: -1 });
+      if (recordUser) db.touchSession(sessionId, { countDelta: -1 });
       flushEvents();
       push("agent:aborted", { sessionId });
       return { ok: true, exitCode: -1, duration: 0, canceled: true };
@@ -316,7 +324,7 @@ export function registerAgentHandlers(service: AgentService): void {
     if (!outcome.ok) {
       // 运行没起来：把刚才记的用户消息撤回，避免消息数虚增导致
       // 「首条消息自动命名」和侧栏计数都失真。
-      db.touchSession(sessionId, { countDelta: -1 });
+      if (recordUser) db.touchSession(sessionId, { countDelta: -1 });
       return { ok: false, error: outcome.error ?? "运行失败" };
     }
 
@@ -324,7 +332,7 @@ export function registerAgentHandlers(service: AgentService): void {
 
     // 被用户中断的会话不记为完成：推送独立的 aborted 终态
     if (!outcome.aborted) {
-      db.touchSession(sessionId, { countDelta: 1 });
+      if (recordUser) db.touchSession(sessionId, { countDelta: 1 });
       push("agent:done", {
         sessionId,
         exitCode: outcome.exitCode,

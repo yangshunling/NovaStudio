@@ -48,6 +48,9 @@
   --c-text: #f2f2f2;
   --c-text-secondary: #a3a3a3;
   --c-text-muted: #7d7d7d;
+  /* 最弱一级文字（不参与关键信息）与输入占位符，按各皮肤底色单独校准 */
+  --c-text-faint: #6b6b6b;
+  --c-placeholder: #8e8e8e;
 
   /* === 强调色：蓝色（唯一品牌色） === */
   --c-accent: #5b8def;

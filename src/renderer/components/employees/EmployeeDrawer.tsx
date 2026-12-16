@@ -302,7 +302,7 @@ export function EmployeeDrawer({
                 {error}
               </span>
             )}
-            <Button onClick={onClose}>取消</Button>
+            <Button onClick={() => void requestClose()}>取消</Button>
             <Button
               variant="primary"
               onClick={handleSave}

@@ -152,7 +152,7 @@ export function TodoStats({ todos }: { todos: TodoItem[] }) {
                         ? "bg-surface-hover"
                         : day.isToday
                           ? "bg-accent"
-                          : "bg-text-muted/35"
+                          : "bg-text-faint"
                     }`}
                     style={{
                       height,

@@ -15,20 +15,9 @@ import { useEffect, useState } from "react";
 import { Copy, Minus, Square, X } from "lucide-react";
 import logoUrl from "../../assets/logo-mark.png";
 import { ipc } from "../../lib/ipc";
-import { useChatStore } from "../../stores/chat";
 
 export function WindowTitleBar() {
   const [maximized, setMaximized] = useState(false);
-
-  /** 任务栏 / Alt+Tab 的窗口标题跟随当前会话；这条标题不显示在状态栏里 */
-  const sessionTitle = useChatStore(
-    (s) => s.sessions.find((item) => item.id === s.currentSessionId)?.title,
-  );
-  useEffect(() => {
-    document.title = sessionTitle
-      ? `${sessionTitle} — NovaStudio`
-      : "NovaStudio";
-  }, [sessionTitle]);
 
   // 最大化状态：初始读一次，之后跟随主进程推送
   useEffect(() => {

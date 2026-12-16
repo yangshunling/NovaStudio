@@ -20,8 +20,8 @@ export function registerFileHandlers(): void {
     readProjectFile(projectId, relativePath),
   );
 
-  handle("file:write", ({ projectId, relativePath, content }) =>
-    writeProjectFile(projectId, relativePath, content),
+  handle("file:write", ({ projectId, relativePath, content, expectedMtimeMs }) =>
+    writeProjectFile(projectId, relativePath, content, expectedMtimeMs),
   );
 
   handle("file:readEmbeddedImage", ({ projectId, markdownPath, src }) =>
@@ -70,6 +70,23 @@ export function registerFileHandlers(): void {
         const fullPath = await resolveProjectFile(projectId, relativePath);
         const error = await shell.openPath(fullPath);
         return error ? { ok: false, error } : { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: errorMessage(err),
+        };
+      }
+    },
+  );
+
+  /** 在系统文件管理器中定位并选中文件；路径校验与打开 / 写入一致 */
+  handle(
+    "file:reveal",
+    async ({ projectId, relativePath }): Promise<OpenFileExternalResult> => {
+      try {
+        const fullPath = await resolveProjectFile(projectId, relativePath);
+        shell.showItemInFolder(fullPath);
+        return { ok: true };
       } catch (err) {
         return {
           ok: false,

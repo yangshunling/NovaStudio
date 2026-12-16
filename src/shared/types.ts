@@ -367,6 +367,8 @@ export interface FilePreview {
   subtitlePath?: string;
   /** 字幕格式：vtt 可直接作为 <track>，srt 需要先转成 WebVTT */
   subtitleKind?: "vtt" | "srt";
+  /** 读取时的文件修改时间：保存时作为基线，用于检测外部变更冲突 */
+  mtimeMs?: number;
 }
 
 export type ReadFileResult =
@@ -374,7 +376,9 @@ export type ReadFileResult =
   | { ok: false; error: string };
 
 /** 保存项目内文本文件：失败时返回可直接展示的错误文案 */
-export type WriteFileResult = { ok: true } | { ok: false; error: string };
+export type WriteFileResult =
+  | { ok: true; mtimeMs?: number }
+  | { ok: false; error: string; conflict?: boolean };
 
 /** Markdown 内嵌图片：按所在文档目录解析后转成 data URL，供渲染进程展示 */
 export type ReadEmbeddedImageResult =

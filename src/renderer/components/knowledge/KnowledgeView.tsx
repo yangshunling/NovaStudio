@@ -20,12 +20,14 @@ import { ipc } from "../../lib/ipc";
 import { formatBytes, isSameText, normalizeNewlines, toMessage } from "../../lib/utils";
 import { useContextMenu } from "../../hooks/useContextMenu";
 import { moveKey, useListReorder } from "../../hooks/useListReorder";
+import { useFilteredList } from "../../hooks/useFilteredList";
 import {
   useAssetCatalog,
   useKnowledgeBasesStore,
 } from "../../stores/assets";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
+import { useUnsavedGuard } from "../../lib/unsaved-guard";
 import { countUsage } from "../../stores/employees";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { formatAssetTime } from "../asset/AssetUi";
@@ -40,6 +42,7 @@ import {
   EmptyBlock,
   EmptyState,
   ErrorState,
+  FilterEmpty,
   LoadingState,
 } from "../ui/EmptyState";
 import {
@@ -97,11 +100,16 @@ export function KnowledgeView() {
   const visibleDocuments = documents.slice(0, visibleDocCount);
 
   const [query, setQuery] = useState("");
+  /** 左侧知识库列表搜索（与右侧文档全文检索 query 相互独立） */
+  const [baseQuery, setBaseQuery] = useState("");
   const [scopeAll, setScopeAll] = useState(false);
   const [searching, setSearching] = useState(false);
   const [searchResult, setSearchResult] = useState<KnowledgeSearchResult | null>(
     null,
   );
+  /** 全文检索失败原因：失败时不展示旧结果，改为错误态 + 重试 */
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchTick, setSearchTick] = useState(0);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -148,7 +156,12 @@ export function KnowledgeView() {
       return;
     }
     if (selectedId && !bases.some((asset) => asset.id === selectedId)) {
+      // 选中项被外部删除后回退到第一个知识库：必须同时清空目录与检索状态，
+      // 否则新库会接着查询旧库的 subPath，看起来像是空目录 / 错误目录
       setSelectedId(bases[0]?.id ?? null);
+      setSubPath("");
+      setQuery("");
+      setSearchResult(null);
     }
   }, [bases, selectedId]);
 
@@ -191,12 +204,17 @@ export function KnowledgeView() {
     const keyword = query.trim();
     if (!keyword) {
       setSearchResult(null);
+      setSearchError(null);
       setSearching(false);
       return;
     }
 
     let cancelled = false;
     setSearching(true);
+    // 立即清掉上一次结果与错误：新关键词防抖 / 请求期间不展示旧命中，
+    // 避免用户把旧结果当成新查询的结果点开
+    setSearchResult(null);
+    setSearchError(null);
     const timer = setTimeout(async () => {
       try {
         const result = await ipc.searchKnowledge(
@@ -205,7 +223,11 @@ export function KnowledgeView() {
         );
         if (!cancelled) setSearchResult(result);
       } catch (err) {
-        if (!cancelled) toast.error(toMessage(err), 5000);
+        if (!cancelled) {
+          // 失败时清空旧结果并由结果区展示错误态；重试通过 searchTick 重新触发
+          setSearchResult(null);
+          setSearchError(toMessage(err));
+        }
       } finally {
         if (!cancelled) setSearching(false);
       }
@@ -215,10 +237,15 @@ export function KnowledgeView() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, scopeAll, selectedId]);
+  }, [query, scopeAll, selectedId, searchTick]);
 
   const selected = bases.find((asset) => asset.id === selectedId) ?? null;
   const searchingNow = query.trim().length > 0;
+  const filteredBases = useFilteredList(bases, baseQuery, (asset) => [
+    asset.name,
+    asset.description,
+  ]);
+  const searchingBases = baseQuery.trim().length > 0;
 
   /** 乐观应用新顺序并持久化到 .order.json；失败回滚 */
   const reorderBases = async (ids: string[]) => {
@@ -424,28 +451,48 @@ export function KnowledgeView() {
                 />
               }
             >
-              {bases.map((asset) => (
-                <ListItem
-                  key={asset.id}
-                  active={asset.id === selectedId}
-                  icon={<Library className="h-4 w-4" />}
-                  title={asset.name}
-                  subtitle={asset.description || "暂无简介"}
-                  onClick={() => selectBase(asset.id)}
-                  onContextMenu={(event) => openBaseMenu(asset, event)}
-                  {...dragProps(asset.id)}
-                  dragging={draggingKey === asset.id}
-                  dropPosition={
-                    dropTarget?.key === asset.id ? dropTarget.position : null
-                  }
-                  trailing={
-                    <GripVertical
-                      aria-hidden
-                      className="pointer-events-none h-3.5 w-3.5 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-60"
-                    />
-                  }
+              <div className="px-1 pb-2">
+                <SearchInput
+                  size="sm"
+                  widthClass="w-full"
+                  value={baseQuery}
+                  onChange={setBaseQuery}
+                  placeholder="搜索知识库名称 / 简介"
                 />
-              ))}
+              </div>
+              {filteredBases.length === 0 ? (
+                <FilterEmpty
+                  title={`没有匹配「${baseQuery.trim()}」的知识库`}
+                  onClear={() => setBaseQuery("")}
+                />
+              ) : (
+                filteredBases.map((asset) => (
+                  <ListItem
+                    key={asset.id}
+                    active={asset.id === selectedId}
+                    icon={<Library className="h-4 w-4" />}
+                    title={asset.name}
+                    subtitle={asset.description || "暂无简介"}
+                    onClick={() => selectBase(asset.id)}
+                    onContextMenu={(event) => openBaseMenu(asset, event)}
+                    {...(searchingBases ? {} : dragProps(asset.id))}
+                    dragging={!searchingBases && draggingKey === asset.id}
+                    dropPosition={
+                      !searchingBases && dropTarget?.key === asset.id
+                        ? dropTarget.position
+                        : null
+                    }
+                    trailing={
+                      searchingBases ? undefined : (
+                        <GripVertical
+                          aria-hidden
+                          className="pointer-events-none h-3.5 w-3.5 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-60"
+                        />
+                      )
+                    }
+                  />
+                ))
+              )}
             </ListPane>
 
             {/* 右：当前知识库 */}
@@ -588,6 +635,8 @@ export function KnowledgeView() {
                   <SearchResults
                     searching={searching}
                     result={searchResult}
+                    error={searchError}
+                    onRetry={() => setSearchTick((tick) => tick + 1)}
                     query={query}
                     showKbName={scopeAll}
                     onOpen={(kbId, relativePath) =>
@@ -878,18 +927,31 @@ export function KnowledgeView() {
 function SearchResults({
   searching,
   result,
+  error,
+  onRetry,
   query,
   showKbName,
   onOpen,
 }: {
   searching: boolean;
   result: KnowledgeSearchResult | null;
+  error?: string | null;
+  onRetry?: () => void;
   query: string;
   showKbName: boolean;
   onOpen: (kbId: string, relativePath: string) => void;
 }) {
   if (searching && !result) {
     return <LoadingState text="正在检索" className="h-60" />;
+  }
+
+  if (error) {
+    return (
+      <ErrorState
+        message={`检索失败：${error}`}
+        onRetry={onRetry}
+      />
+    );
   }
 
   if (!result || result.hits.length === 0) {
@@ -1055,6 +1117,13 @@ function KnowledgePreview({
 
   const dirty = !isSameText(draft, savedContent);
 
+  // 切侧栏 / 关窗时走统一守卫
+  useUnsavedGuard({
+    id: `knowledge-doc:${kbId}:${relativePath}`,
+    label: `文档「${name}」`,
+    dirty,
+  });
+
   const handleSave = async () => {
     if (saving || !dirty || meta?.truncated) return;
     setSaving(true);
@@ -1194,13 +1263,46 @@ function KnowledgeFormModal({
   const [description, setDescription] = useState(asset?.description ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const initialRef = useRef({ name: "", description: "" });
 
   useEffect(() => {
     if (!open) return;
-    setName(asset?.name ?? "");
-    setDescription(asset?.description ?? "");
+    const initial = {
+      name: asset?.name ?? "",
+      description: asset?.description ?? "",
+    };
+    initialRef.current = initial;
+    setName(initial.name);
+    setDescription(initial.description);
     setError(null);
   }, [open, asset]);
+
+  const dirty =
+    open &&
+    (name !== initialRef.current.name ||
+      description !== initialRef.current.description);
+
+  useUnsavedGuard({
+    id: "knowledge-base-form",
+    label: mode === "create" ? "新建知识库" : "知识库编辑",
+    dirty: dirty && !busy,
+  });
+
+  /** 遮罩 / Esc / 取消：有未保存修改时先确认 */
+  const requestClose = async () => {
+    if (busy) return;
+    if (!dirty) {
+      onClose();
+      return;
+    }
+    const confirmed = await confirmDialog({
+      title: "放弃未保存的修改？",
+      message: "知识库信息尚未保存。",
+      confirmLabel: "放弃修改",
+      tone: "danger",
+    });
+    if (confirmed) onClose();
+  };
 
   const handleSubmit = async () => {
     if (busy) return;
@@ -1232,6 +1334,7 @@ function KnowledgeFormModal({
     <Dialog
       open={open}
       onClose={onClose}
+      requestClose={requestClose}
       title={mode === "create" ? "新建知识库" : "编辑知识库"}
       width="md"
       description={
@@ -1281,7 +1384,7 @@ function KnowledgeFormModal({
       )}
 
       <DialogActions>
-        <Button onClick={onClose}>取消</Button>
+        <Button onClick={() => void requestClose()}>取消</Button>
         <Button
           variant="primary"
           onClick={() => void handleSubmit()}

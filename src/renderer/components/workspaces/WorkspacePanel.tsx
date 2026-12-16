@@ -11,13 +11,18 @@ import {
   ChevronRight,
   FolderOpen,
   PanelRightClose,
+  RotateCw,
   Trash2,
 } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
-import { confirmDiscardFileChanges } from "../../lib/file-dirty";
+import {
+  confirmDiscardFileChanges,
+  dirtyFileNamesUnder,
+  forgetFileTabsUnder,
+} from "../../lib/file-dirty";
 import {
   clearWatchSource,
   setWatchSource,
@@ -39,7 +44,7 @@ import {
 import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import { FileTypeIcon } from "../ui/FileTypeIcon";
 import { FolderTypeIcon } from "../ui/FolderTypeIcon";
-import { EmptyState } from "../ui/EmptyState";
+import { EmptyState, ErrorState, LoadingState } from "../ui/EmptyState";
 import { PageHeader } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
 import type {
@@ -50,6 +55,7 @@ import type {
 } from "@shared/types";
 import { clamp } from "@shared/math";
 import { Spinner } from "../ui/Spinner";
+import { SearchInput } from "../ui/SearchInput";
 
 const WORKSPACE_WIDTH_KEY = "nova-workspace-width";
 const DEFAULT_WORKSPACE_WIDTH = 320;
@@ -71,8 +77,9 @@ function compactWorkspacePath(path: string): string {
   return `${root}/${parts.slice(-2).join("/")}`;
 }
 
-/** 文件树右键菜单尺寸：引用 + 分割线 + 删除 */
-const TREE_MENU_HEIGHT = 96;
+/** 文件树右键菜单尺寸：引用 + 在文件夹中显示 + 分割线 + 删除 */
+const TREE_MENU_HEIGHT = 168;
+const TREE_EXPANSION_SOURCE = "workspace-panel" as const;
 
 function readStoredWidth(): number | null {
   try {
@@ -300,7 +307,13 @@ export function WorkspacePanel({
   const [childrenByPath, setChildrenByPath] = useState<Record<string, FileEntry[]>>({});
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(new Set());
   const [loadingPaths, setLoadingPaths] = useState<Set<string>>(new Set());
+  /** 单个未展开 / 已展开目录的读取错误：只在该目录行下提示，不替换整棵树 */
+  const [dirErrors, setDirErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  /** 根目录错误态的重试触发器：自增后重新执行项目加载 effect */
+  const [reloadKey, setReloadKey] = useState(0);
+  /** 树内搜索关键字：仅在已加载的目录节点中过滤 */
+  const [query, setQuery] = useState("");
   const [gitStatus, setGitStatus] = useState<GitStatusSummary | null>(null);
   const [panelWidth, setPanelWidth] = useState<number | null>(readStoredWidth);
   const [resizing, setResizing] = useState(false);
@@ -388,8 +401,9 @@ export function WorkspacePanel({
 
     setRootItems([]);
     setChildrenByPath({});
+    setDirErrors({});
     // 重载（Vite 热更新 / 视图重新挂载）后恢复上次展开的目录
-    const restored = readExpandedPaths(projectId);
+    const restored = readExpandedPaths(projectId, TREE_EXPANSION_SOURCE);
     setExpandedPaths(restored);
     setError(null);
     setGitStatus(null);
@@ -408,7 +422,7 @@ export function WorkspacePanel({
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(String(err));
+        setError(toMessage(err));
       })
       .finally(() => {
         if (cancelled) return;
@@ -431,8 +445,20 @@ export function WorkspacePanel({
           if (cancelled) return;
           setChildrenByPath((current) => ({ ...current, [dir]: entries }));
         })
-        .catch(() => {
-          // 目录已不存在：保留展开标记，下次点击会重新判断
+        .catch((err) => {
+          /*
+           * 目录已不存在 / 无权限：从展开集合里移除并记录出错目录，
+           * 避免出现「箭头展开但内容空白」的假状态。
+           */
+          if (cancelled) return;
+          setDirErrors((current) => ({ ...current, [dir]: toMessage(err) }));
+          setExpandedPaths((current) => {
+            if (!current.has(dir)) return current;
+            const next = new Set(current);
+            next.delete(dir);
+            writeExpandedPaths(projectId, next, TREE_EXPANSION_SOURCE);
+            return next;
+          });
         })
         .finally(() => {
           if (cancelled) return;
@@ -447,7 +473,7 @@ export function WorkspacePanel({
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [projectId, reloadKey]);
 
   /** 只重拉发生变化、且仍然展开的目录；根目录始终重拉 */
   const refreshChangedDirs = useCallback(async (dirs: string[]) => {
@@ -490,16 +516,22 @@ export function WorkspacePanel({
       const next = new Set(expandedPaths);
       next.delete(entry.relativePath);
       setExpandedPaths(next);
-      writeExpandedPaths(projectId, next);
+      writeExpandedPaths(projectId, next, TREE_EXPANSION_SOURCE);
       return;
     }
 
     const next = new Set(expandedPaths).add(entry.relativePath);
     setExpandedPaths(next);
-    writeExpandedPaths(projectId, next);
+    writeExpandedPaths(projectId, next, TREE_EXPANSION_SOURCE);
     if (childrenByPath[entry.relativePath]) return;
 
     const requestProjectId = projectId;
+    setDirErrors((current) => {
+      if (!(entry.relativePath in current)) return current;
+      const next = { ...current };
+      delete next[entry.relativePath];
+      return next;
+    });
     setLoadingPaths((current) => new Set(current).add(entry.relativePath));
     try {
       const entries = await ipc.listFiles(requestProjectId, entry.relativePath);
@@ -510,7 +542,50 @@ export function WorkspacePanel({
       }));
     } catch (err) {
       if (projectIdRef.current !== requestProjectId) return;
-      setError(String(err));
+      // 目录级错误：只在该目录下提示，不替换整棵树
+      setDirErrors((current) => ({
+        ...current,
+        [entry.relativePath]: toMessage(err),
+      }));
+    } finally {
+      if (projectIdRef.current !== requestProjectId) return;
+      setLoadingPaths((current) => {
+        const next = new Set(current);
+        next.delete(entry.relativePath);
+        return next;
+      });
+    }
+  };
+
+  /** 展开目录失败后原地重试：重新拉取该目录，成功后清除错误状态 */
+  const retryDirectory = async (entry: FileEntry) => {
+    const requestProjectId = projectId;
+    if (!requestProjectId) return;
+    setDirErrors((current) => {
+      const next = { ...current };
+      delete next[entry.relativePath];
+      return next;
+    });
+    setLoadingPaths((current) => new Set(current).add(entry.relativePath));
+    try {
+      const entries = await ipc.listFiles(requestProjectId, entry.relativePath);
+      if (projectIdRef.current !== requestProjectId) return;
+      setChildrenByPath((current) => ({
+        ...current,
+        [entry.relativePath]: entries,
+      }));
+      setExpandedPaths((current) => {
+        if (current.has(entry.relativePath)) return current;
+        const next = new Set(current).add(entry.relativePath);
+        writeExpandedPaths(requestProjectId, next, TREE_EXPANSION_SOURCE);
+        return next;
+      });
+    } catch (err) {
+      if (projectIdRef.current !== requestProjectId) return;
+      setDirErrors((current) => ({
+        ...current,
+        [entry.relativePath]: toMessage(err),
+      }));
     } finally {
       if (projectIdRef.current !== requestProjectId) return;
       setLoadingPaths((current) => {
@@ -557,11 +632,19 @@ export function WorkspacePanel({
    */
   const deleteFile = useCallback(async (entry: FileEntry, owner: Project) => {
     const target = entry.isDirectory ? "文件夹" : "文件";
+    const dirtyNames = dirtyFileNamesUnder(owner.id, entry.relativePath);
     const confirmed = await confirmDialog({
       title: `删除${target}「${entry.name}」？`,
       message: `${entry.relativePath}\n\n${
         entry.isDirectory ? "文件夹及其中所有内容" : "文件"
-      }会移入系统回收站。`,
+      }会移入系统回收站。${
+        dirtyNames.length > 0
+          ? `\n\n注意：${dirtyNames
+              .slice(0, 3)
+              .map((name) => `「${name}」`)
+              .join("、")}${dirtyNames.length > 3 ? " 等" : ""}还有未保存的修改，删除后这些修改也会一并丢失。`
+          : ""
+      }`,
       confirmLabel: "删除",
       tone: "danger",
     });
@@ -573,6 +656,8 @@ export function WorkspacePanel({
       toast.error(toMessage(err), 5000);
       return;
     }
+    // 已删除文件的未保存草稿与脏登记一并清理
+    forgetFileTabsUnder(owner.id, entry.relativePath);
 
     /** 自身与全部后代（文件树路径统一以 / 分隔） */
     const prefix = `${entry.relativePath}/`;
@@ -605,7 +690,7 @@ export function WorkspacePanel({
       const next = new Set([...current].filter((path) => !isUnder(path)));
       if (next.size !== current.size) {
         setExpandedPaths(next);
-        writeExpandedPaths(owner.id, next);
+        writeExpandedPaths(owner.id, next, TREE_EXPANSION_SOURCE);
       }
     }
 
@@ -633,6 +718,14 @@ export function WorkspacePanel({
 
   const isLoadingRoot = loadingPaths.has("");
   const hasWorkspace = Boolean(cwd);
+
+  /** 右键「在文件夹中显示」 */
+  const revealFile = useCallback(async (entry: FileEntry, owner: Project) => {
+    const result = await ipc.revealFile(owner.id, entry.relativePath);
+    if (!result.ok) {
+      toast.error(result.error ?? "无法在文件夹中显示该文件", 5000);
+    }
+  }, []);
 
   /** 在系统资源管理器中打开当前工作区目录 */
   const openInExplorer = useCallback(async () => {
@@ -662,6 +755,38 @@ export function WorkspacePanel({
     () => overlayDeletedEntries(rootItems, "", deletedPaths),
     [rootItems, deletedPaths],
   );
+
+  /** 在已加载节点中按路径 / 名称过滤（含 Git 删除占位） */
+  const searchResults = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+    if (!keyword) return null;
+    const seen = new Set<string>();
+    const result: FileEntry[] = [];
+    const push = (entry: FileEntry) => {
+      if (seen.has(entry.relativePath)) return;
+      seen.add(entry.relativePath);
+      if (
+        entry.name.toLowerCase().includes(keyword) ||
+        entry.relativePath.toLowerCase().includes(keyword)
+      ) {
+        result.push(entry);
+      }
+    };
+    const walk = (entries: FileEntry[]) => {
+      for (const entry of entries) {
+        push(entry);
+        if (entry.isDirectory) {
+          const children = childrenByPath[entry.relativePath];
+          if (children) walk(children);
+        }
+      }
+    };
+    walk(displayRootItems);
+    return result.sort((a, b) => {
+      if (a.isDirectory !== b.isDirectory) return a.isDirectory ? -1 : 1;
+      return a.relativePath.localeCompare(b.relativePath);
+    });
+  }, [query, displayRootItems, childrenByPath]);
 
   const stopResize = () => {
     if (resizeFrameRef.current !== null) {
@@ -784,16 +909,42 @@ export function WorkspacePanel({
             </span>
           }
           actions={
-            <IconButton
-              icon={<FolderOpen className="h-4 w-4" />}
-              label="在资源管理器中打开"
-              size="sm"
-              tone="muted"
-              disabled={!project}
-              onClick={() => void openInExplorer()}
-            />
+            <>
+              <IconButton
+                icon={
+                  <RotateCw
+                    className={`h-4 w-4 ${isLoadingRoot ? "animate-spin" : ""}`}
+                  />
+                }
+                label="刷新文件树"
+                size="sm"
+                tone="muted"
+                disabled={!project}
+                onClick={() => setReloadKey((value) => value + 1)}
+              />
+              <IconButton
+                icon={<FolderOpen className="h-4 w-4" />}
+                label="在资源管理器中打开"
+                size="sm"
+                tone="muted"
+                disabled={!project}
+                onClick={() => void openInExplorer()}
+              />
+            </>
           }
         />
+
+        {hasWorkspace && !isLoadingRoot && !error && (
+          <div className="shrink-0 px-1.5 pb-1.5">
+            <SearchInput
+              size="sm"
+              widthClass="w-full"
+              value={query}
+              onChange={setQuery}
+              placeholder="筛选已加载的文件"
+            />
+          </div>
+        )}
 
         <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
           {!hasWorkspace ? (
@@ -805,18 +956,53 @@ export function WorkspacePanel({
               description="选择工作区后在这里查看文件"
             />
           ) : isLoadingRoot ? (
-            <EmptyState
-              size="compact"
-              icon={<Spinner className="h-4 w-4" />}
-              title="正在读取工作区"
-            />
+            <LoadingState size="compact" text="正在读取工作区" />
           ) : error ? (
-            <EmptyState
+            <ErrorState
               size="compact"
-              hue="blue"
-              icon={<FolderTypeIcon size={16} />}
               title="无法读取工作区文件"
+              message={error}
+              retryLabel="重试"
+              onRetry={() => setReloadKey((value) => value + 1)}
             />
+          ) : searchResults ? (
+            searchResults.length === 0 ? (
+              <div className="px-3 py-8 text-center ui-type-sub text-text-muted">
+                已加载的目录中没有匹配「{query.trim()}」的文件
+              </div>
+            ) : (
+              <div role="list" className="space-y-0.5">
+                {searchResults.slice(0, 300).map((entry) => (
+                  <button
+                    key={entry.relativePath}
+                    type="button"
+                    role="listitem"
+                    title={entry.relativePath}
+                    onClick={() => {
+                      if (entry.isDirectory) {
+                        setQuery("");
+                        void toggleDirectory(entry);
+                      } else if (project) {
+                        void handleOpenFile(entry, project);
+                      }
+                    }}
+                    className="flex h-control-sm w-full items-center gap-1.5 rounded-md px-2 text-left ui-type-body text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
+                  >
+                    {entry.isDirectory ? (
+                      <FolderTypeIcon />
+                    ) : (
+                      <FileTypeIcon name={entry.name} />
+                    )}
+                    <span className="min-w-0 shrink-0 max-w-[45%] truncate">
+                      {entry.name}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate ui-type-sub text-text-muted">
+                      {entry.relativePath}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )
           ) : displayRootItems.length === 0 ? (
             <EmptyState
               size="compact"
@@ -831,6 +1017,7 @@ export function WorkspacePanel({
               childrenByPath={childrenByPath}
               expandedPaths={expandedPaths}
               loadingPaths={loadingPaths}
+              dirErrors={dirErrors}
               statusByPath={statusByPath}
               directoryStatusByPath={directoryStatusByPath}
               deletedPaths={deletedPaths}
@@ -842,8 +1029,12 @@ export function WorkspacePanel({
                 if (project) void handleOpenFile(entry, project);
               }}
               onToggleDirectory={toggleDirectory}
+              onRetryDirectory={(entry) => void retryDirectory(entry)}
               onReferenceFile={(entry) => {
                 if (project) referenceFile(entry, project);
+              }}
+              onRevealFile={(entry) => {
+                if (project) void revealFile(entry, project);
               }}
               onDeleteFile={(entry) => {
                 if (project) void deleteFile(entry, project);
@@ -862,6 +1053,7 @@ function TreeNodes({
   childrenByPath,
   expandedPaths,
   loadingPaths,
+  dirErrors,
   statusByPath,
   directoryStatusByPath,
   deletedPaths,
@@ -871,7 +1063,9 @@ function TreeNodes({
   allowReference,
   onOpenFile,
   onToggleDirectory,
+  onRetryDirectory,
   onReferenceFile,
+  onRevealFile,
   onDeleteFile,
 }: {
   entries: FileEntry[];
@@ -879,6 +1073,7 @@ function TreeNodes({
   childrenByPath: Record<string, FileEntry[]>;
   expandedPaths: Set<string>;
   loadingPaths: Set<string>;
+  dirErrors: Record<string, string>;
   statusByPath: Map<string, GitStatusKind>;
   directoryStatusByPath: Map<string, DirectoryGitStatus>;
   deletedPaths: string[];
@@ -889,13 +1084,20 @@ function TreeNodes({
   allowReference: boolean;
   onOpenFile: (entry: FileEntry) => void;
   onToggleDirectory: (entry: FileEntry) => void;
+  onRetryDirectory: (entry: FileEntry) => void;
   /** 右键：把文件 / 目录路径引用到输入框 */
   onReferenceFile: (entry: FileEntry) => void;
+  /** 右键：在系统文件管理器中显示 */
+  onRevealFile: (entry: FileEntry) => void;
   /** 右键：删除文件 / 文件夹（移入系统回收站） */
   onDeleteFile: (entry: FileEntry) => void;
 }) {
   return (
-    <div className="space-y-0.5">
+    <div
+      role={depth === 0 ? "tree" : "group"}
+      aria-label={depth === 0 ? "工作区文件" : undefined}
+      className="space-y-0.5"
+    >
       {entries.map((entry) => (
         <TreeNode
           key={entry.relativePath}
@@ -904,6 +1106,7 @@ function TreeNodes({
           childrenByPath={childrenByPath}
           expandedPaths={expandedPaths}
           loadingPaths={loadingPaths}
+          dirErrors={dirErrors}
           statusByPath={statusByPath}
           directoryStatusByPath={directoryStatusByPath}
           deletedPaths={deletedPaths}
@@ -913,7 +1116,9 @@ function TreeNodes({
           allowReference={allowReference}
           onOpenFile={onOpenFile}
           onToggleDirectory={onToggleDirectory}
+          onRetryDirectory={onRetryDirectory}
           onReferenceFile={onReferenceFile}
+          onRevealFile={onRevealFile}
           onDeleteFile={onDeleteFile}
         />
       ))}
@@ -927,6 +1132,7 @@ function TreeNode({
   childrenByPath,
   expandedPaths,
   loadingPaths,
+  dirErrors,
   statusByPath,
   directoryStatusByPath,
   deletedPaths,
@@ -936,7 +1142,9 @@ function TreeNode({
   allowReference,
   onOpenFile,
   onToggleDirectory,
+  onRetryDirectory,
   onReferenceFile,
+  onRevealFile,
   onDeleteFile,
 }: {
   entry: FileEntry;
@@ -944,6 +1152,7 @@ function TreeNode({
   childrenByPath: Record<string, FileEntry[]>;
   expandedPaths: Set<string>;
   loadingPaths: Set<string>;
+  dirErrors: Record<string, string>;
   statusByPath: Map<string, GitStatusKind>;
   directoryStatusByPath: Map<string, DirectoryGitStatus>;
   deletedPaths: string[];
@@ -953,7 +1162,9 @@ function TreeNode({
   allowReference: boolean;
   onOpenFile: (entry: FileEntry) => void;
   onToggleDirectory: (entry: FileEntry) => void;
+  onRetryDirectory: (entry: FileEntry) => void;
   onReferenceFile: (entry: FileEntry) => void;
+  onRevealFile: (entry: FileEntry) => void;
   onDeleteFile: (entry: FileEntry) => void;
 }) {
   /** 右键菜单坐标（视口坐标）；null 表示关闭 */
@@ -966,8 +1177,8 @@ function TreeNode({
   } = useContextMenu<null>(MENU_WIDTH, TREE_MENU_HEIGHT);
 
   const openMenuAt = (x: number, y: number) => {
-    // 没有「引用到输入框」时只剩一项，收拢高度避免菜单浮在半空
-    open(null, x, y, allowReference ? TREE_MENU_HEIGHT : 64);
+    // 没有「引用到输入框」时少一项，收拢高度避免菜单浮在半空
+    open(null, x, y, allowReference ? TREE_MENU_HEIGHT : TREE_MENU_HEIGHT - 36);
   };
 
   const handleContextMenu = (event: React.MouseEvent) => {
@@ -984,6 +1195,42 @@ function TreeNode({
     event.preventDefault();
     const rect = event.currentTarget.getBoundingClientRect();
     openMenuAt(rect.right - MENU_WIDTH, rect.bottom + 4);
+  };
+
+  /** 树键盘导航：方向键上下移动、左右折叠展开、Home / End 到首尾 */
+  const handleTreeKey = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    handleMenuKey(event);
+    if (event.defaultPrevented) return;
+    const key = event.key;
+    const row = event.currentTarget;
+    const tree = row.closest('[role="tree"]');
+    if (key === "ArrowDown" || key === "ArrowUp" || key === "Home" || key === "End") {
+      if (!tree) return;
+      const items = Array.from(
+        tree.querySelectorAll<HTMLButtonElement>('[role="treeitem"]'),
+      );
+      const index = items.indexOf(row);
+      if (index < 0) return;
+      event.preventDefault();
+      const next =
+        key === "Home"
+          ? 0
+          : key === "End"
+            ? items.length - 1
+            : Math.min(
+                items.length - 1,
+                Math.max(0, index + (key === "ArrowDown" ? 1 : -1)),
+              );
+      items[next]?.focus();
+      return;
+    }
+    if (key === "ArrowRight" && entry.isDirectory && !expandedPaths.has(entry.relativePath)) {
+      event.preventDefault();
+      onToggleDirectory(entry);
+    } else if (key === "ArrowLeft" && entry.isDirectory && expandedPaths.has(entry.relativePath)) {
+      event.preventDefault();
+      onToggleDirectory(entry);
+    }
   };
 
   const expanded = expandedPaths.has(entry.relativePath);
@@ -1024,10 +1271,11 @@ function TreeNode({
       {entry.isDirectory ? (
         <button
           type="button"
+          role="treeitem"
           aria-expanded={expanded}
           onClick={() => onToggleDirectory(entry)}
           onContextMenu={handleContextMenu}
-          onKeyDown={handleMenuKey}
+          onKeyDown={handleTreeKey}
           title={entry.relativePath}
           className={`${rowClass} ${
             expanded ? "text-text" : "text-text-secondary"
@@ -1056,10 +1304,12 @@ function TreeNode({
       ) : (
         <button
           type="button"
+          role="treeitem"
+          aria-current={isActiveFile ? "true" : undefined}
           disabled={status === "deleted"}
           onClick={() => onOpenFile(entry)}
           onContextMenu={handleContextMenu}
-          onKeyDown={handleMenuKey}
+          onKeyDown={handleTreeKey}
           title={entry.relativePath}
           className={`${rowClass} ${
             isActiveFile
@@ -1097,6 +1347,27 @@ function TreeNode({
         </button>
       )}
 
+      {entry.isDirectory && dirErrors[entry.relativePath] && (
+        <div
+          className="flex items-center gap-1.5 py-1 pr-1.5 ui-type-sub text-error"
+          style={{ paddingLeft: 30 + depth * 12 }}
+        >
+          <span
+            className="min-w-0 flex-1 truncate"
+            title={dirErrors[entry.relativePath]}
+          >
+            读取失败：{dirErrors[entry.relativePath]}
+          </span>
+          <button
+            type="button"
+            onClick={() => onRetryDirectory(entry)}
+            className="shrink-0 underline underline-offset-2"
+          >
+            重试
+          </button>
+        </div>
+      )}
+
       {/*
         右键菜单挂在行的外层，而不是按钮内部：portal 里的点击会沿 React 树
         冒泡回来，外层没有 onClick，不会误触「展开目录 / 打开文件」。
@@ -1109,18 +1380,25 @@ function TreeNode({
           closing={menuClosing}
         >
           {allowReference && (
-            <>
-              <MenuItem
-                icon={AtSign}
-                label="引用到输入框"
-                onClick={() => {
-                  closeMenu();
-                  onReferenceFile(entry);
-                }}
-              />
-              <MenuSeparator />
-            </>
+            <MenuItem
+              icon={AtSign}
+              label="引用到输入框"
+              onClick={() => {
+                closeMenu();
+                onReferenceFile(entry);
+              }}
+            />
           )}
+          <MenuItem
+            icon={FolderOpen}
+            label="在文件夹中显示"
+            disabled={status === "deleted"}
+            onClick={() => {
+              closeMenu();
+              onRevealFile(entry);
+            }}
+          />
+          <MenuSeparator />
           <MenuItem
             icon={Trash2}
             label={entry.isDirectory ? "删除文件夹" : "删除文件"}
@@ -1141,6 +1419,7 @@ function TreeNode({
           childrenByPath={childrenByPath}
           expandedPaths={expandedPaths}
           loadingPaths={loadingPaths}
+          dirErrors={dirErrors}
           statusByPath={statusByPath}
           directoryStatusByPath={directoryStatusByPath}
           deletedPaths={deletedPaths}
@@ -1150,7 +1429,9 @@ function TreeNode({
           allowReference={allowReference}
           onOpenFile={onOpenFile}
           onToggleDirectory={onToggleDirectory}
+          onRetryDirectory={onRetryDirectory}
           onReferenceFile={onReferenceFile}
+          onRevealFile={onRevealFile}
           onDeleteFile={onDeleteFile}
         />
       )}

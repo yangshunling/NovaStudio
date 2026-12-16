@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { AlertCircle, ArrowUpCircle, Bot, CheckCircle2, Copy, Download, Eye, EyeOff, FolderOpen, KeyRound, RefreshCw, RotateCw, ShieldCheck, Sparkles, Terminal } from "lucide-react";
+import { AlertCircle, ArrowUpCircle, Bot, CheckCircle2, Copy, Download, Eye, EyeOff, FolderOpen, KeyRound, RefreshCw, RotateCw, Save, ShieldCheck, Sparkles, Terminal } from "lucide-react";
 import {
   AGENT_MODEL_ALIASES,
   type AgentInfo,
@@ -28,6 +28,7 @@ import { useUnsavedGuard } from "../../lib/unsaved-guard";
 import { useAgentSettingsStore } from "../../stores/agentSettings";
 import { toMessage } from "../../lib/utils";
 import { useChatStore } from "../../stores/chat";
+import { confirmDialog } from "../../stores/confirm";
 import { toast } from "../../stores/toast";
 import { useAgentInstall } from "./useAgentInstall";
 import type { AgentInstallState } from "./useAgentInstall";
@@ -134,7 +135,7 @@ export function AgentsView() {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [detecting, setDetecting] = useState(false);
-  /** 自动保存状态：idle=待保存，saving=保存中，saved=已同步，error=失败 */
+  /** 显式保存状态：idle=有未保存修改，saving=保存中，saved=已同步，error=失败 */
   const [saveState, setSaveState] = useState<
     "idle" | "saving" | "saved" | "error"
   >("saved");
@@ -149,14 +150,13 @@ export function AgentsView() {
   const [modelsError, setModelsError] = useState<string | null>(null);
   /** 只接受最后一次请求的结果，避免旧响应覆盖新列表 */
   const modelRequestRef = useRef(0);
-  /** 自动保存：始终读取最新表单 / 已落盘快照，避免 debounce 闭包过期 */
+  /** 始终读取最新表单 / 已落盘快照，避免回调闭包过期 */
   const formRef = useRef<FormState | null>(null);
   formRef.current = form;
   const settingsRef = useRef<AgentSettingsView | null>(null);
   settingsRef.current = settings;
-  const savingRef = useRef(false);
-  const pendingSaveRef = useRef(false);
-  const commitRef = useRef<() => Promise<boolean>>(async () => false);
+  /** 进行中的保存；重复触发（按钮 / 关窗保存）复用同一次落盘 */
+  const inFlightRef = useRef<Promise<boolean> | null>(null);
   const lastSaveErrorRef = useRef<string | null>(null);
   /** 模型列表只在接入点（Base URL / Key）真正变化时刷新 */
   const modelOriginRef = useRef<string | null>(null);
@@ -164,9 +164,16 @@ export function AgentsView() {
   const contentRef = useRef<HTMLDivElement>(null);
   const [activeSection, setActiveSection] = useState<SectionId>("connection");
   const scrollToSection = (id: SectionId) => {
+    // 系统开启「减少动态效果」时用即时滚动，避免 JS smooth 绕过 CSS 规则
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
     document
       .getElementById(`agent-${id}`)
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      ?.scrollIntoView({
+        behavior: reduceMotion ? "auto" : "smooth",
+        block: "start",
+      });
     setActiveSection(id);
   };
 
@@ -401,6 +408,16 @@ export function AgentsView() {
 
   const handleReload = async () => {
     if (selected?.id !== CLAUDE_ID) return;
+    if (dirty) {
+      const confirmed = await confirmDialog({
+        title: "放弃未保存的修改？",
+        message: "重新读取本机配置会用磁盘上的配置覆盖当前编辑内容。",
+        confirmLabel: "放弃并重新读取",
+        cancelLabel: "取消",
+        tone: "danger",
+      });
+      if (!confirmed) return;
+    }
     setLoading(true);
     setLoadError(null);
     try {
@@ -421,11 +438,11 @@ export function AgentsView() {
   };
 
   /**
-   * 自动保存：把当前表单写成 Claude 配置。
+   * 显式保存：把当前表单写成 Claude 配置。
    *
-   * - 不在保存后重置表单，避免用户正在输入时被服务端快照覆盖；
-   * - 保存期间又有新修改时，标记 pending，等本轮结束再补一次；
-   * - 失败只提示一次，下一次修改会继续重试。
+   * 不再边输入边落盘：API Key 与模型别名直接写 Claude CLI 共享的
+   * settings.json，输入中的半截值或误清空会立即影响 CLI 会话。
+   * 现在只在用户点击「保存修改」（或退出确认里选保存）时写入。
    */
   const commit = useCallback(async (): Promise<boolean> => {
     const currentForm = formRef.current;
@@ -435,12 +452,8 @@ export function AgentsView() {
       setSaveState("saved");
       return true;
     }
-    if (savingRef.current) {
-      pendingSaveRef.current = true;
-      return false;
-    }
+    if (inFlightRef.current) return inFlightRef.current;
 
-    savingRef.current = true;
     setSaveState("saving");
 
     const draft: AgentSettingsDraft = {
@@ -455,74 +468,115 @@ export function AgentsView() {
       permissionMode: currentForm.permissionMode,
     };
 
-    try {
-      const updated = await ipc.saveAgentSettings(draft);
-      settingsRef.current = updated;
-      setSettings(updated);
-      useAgentSettingsStore.getState().setView(CLAUDE_ID, updated);
-      lastSaveErrorRef.current = null;
-      setSaveState(
-        formRef.current && isSettingsDirty(formRef.current, updated)
-          ? "idle"
-          : "saved",
-      );
-      return true;
-    } catch (err) {
-      const message = toMessage(err);
-      setSaveState("error");
-      if (lastSaveErrorRef.current !== message) {
-        lastSaveErrorRef.current = message;
-        toast.error(message);
+    const run = (async (): Promise<boolean> => {
+      try {
+        const updated = await ipc.saveAgentSettings(draft);
+        settingsRef.current = updated;
+        setSettings(updated);
+        useAgentSettingsStore.getState().setView(CLAUDE_ID, updated);
+        lastSaveErrorRef.current = null;
+        setSaveState(
+          formRef.current && isSettingsDirty(formRef.current, updated)
+            ? "idle"
+            : "saved",
+        );
+        return true;
+      } catch (err) {
+        const message = toMessage(err);
+        setSaveState("error");
+        if (lastSaveErrorRef.current !== message) {
+          lastSaveErrorRef.current = message;
+          toast.error(message);
+        }
+        return false;
+      } finally {
+        inFlightRef.current = null;
       }
-      return false;
-    } finally {
-      savingRef.current = false;
-      if (pendingSaveRef.current) {
-        pendingSaveRef.current = false;
-        void commitRef.current();
+    })();
+    inFlightRef.current = run;
+    return run;
+  }, []);
+
+  /** 列出本次保存会清空的已有配置（保存前需要用户确认） */
+  const pendingClears = useCallback((): string[] => {
+    const currentForm = formRef.current;
+    const currentSettings = settingsRef.current;
+    if (!currentForm || !currentSettings) return [];
+    const clears: string[] = [];
+    if (
+      currentSettings.hasApiKey &&
+      currentForm.apiKey !== currentSettings.apiKey &&
+      !currentForm.apiKey.trim()
+    ) {
+      clears.push("API Key");
+    }
+    if (
+      currentSettings.defaultModel.name.trim() &&
+      !currentForm.defaultModel.name.trim()
+    ) {
+      clears.push("默认模型");
+    }
+    for (const alias of MODEL_ALIASES) {
+      if (
+        currentSettings.modelAliases[alias.key].name.trim() &&
+        !currentForm.modelAliases[alias.key].name.trim()
+      ) {
+        clears.push(`模型别名 ${alias.label}`);
       }
     }
+    return clears;
   }, []);
-  commitRef.current = commit;
 
-  /** 输入停止 500ms 后自动落盘；连续输入不会被每个字符打断 */
-  useEffect(() => {
-    if (!form || !settings) return;
-    if (!isSettingsDirty(form, settings)) {
-      setSaveState((state) => (state === "saving" ? state : "saved"));
+  const handleSave = useCallback(async () => {
+    if (!formRef.current || !settingsRef.current) return;
+    const clears = pendingClears();
+    if (clears.length > 0) {
+      const confirmed = await confirmDialog({
+        title: "确认清除已有配置？",
+        message: `以下已有配置将被清空：\n${clears
+          .map((item) => `· ${item}`)
+          .join("\n")}`,
+        confirmLabel: "清除并保存",
+        cancelLabel: "返回修改",
+        tone: "danger",
+      });
+      if (!confirmed) return;
+    }
+    const ok = await commit();
+    if (ok) toast.success("配置已保存");
+  }, [commit, pendingClears]);
+
+  const handleDiscard = useCallback(async () => {
+    const currentForm = formRef.current;
+    const currentSettings = settingsRef.current;
+    if (
+      !currentForm ||
+      !currentSettings ||
+      !isSettingsDirty(currentForm, currentSettings)
+    ) {
       return;
     }
-    setSaveState("idle");
-    const timer = window.setTimeout(() => {
-      void commitRef.current();
-    }, 500);
-    return () => window.clearTimeout(timer);
-  }, [form, settings]);
-
-  /** 组件卸载（切页 / 关窗）前把尚未落盘的改动补保存一次 */
-  useEffect(
-    () => () => {
-      const currentForm = formRef.current;
-      const currentSettings = settingsRef.current;
-      if (
-        currentForm &&
-        currentSettings &&
-        isSettingsDirty(currentForm, currentSettings)
-      ) {
-        void commitRef.current();
-      }
-    },
-    [],
-  );
+    const confirmed = await confirmDialog({
+      title: "放弃未保存的修改？",
+      message: "尚未保存的配置修改会丢失。",
+      confirmLabel: "放弃修改",
+      cancelLabel: "继续编辑",
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    setForm(toForm(currentSettings));
+    setSaveState("saved");
+    lastSaveErrorRef.current = null;
+    toast.info("已放弃未保存的修改");
+  }, []);
 
   /*
-   * 自动保存失败时仍走未保存协议：关窗 / 切页会提示，
-   * 避免用户以为已经保存。成功时 dirty 为 false，不会打扰。
+   * 有未保存修改时即登记：切页 / 关窗会提示，关窗确认框可选择「保存并退出」。
    */
   useUnsavedGuard({
     id: `agent-settings:${CLAUDE_ID}`,
     label: "Agent 配置",
-    dirty: dirty && saveState === "error",
+    dirty,
     save: commit,
   });
 
@@ -562,16 +616,18 @@ export function AgentsView() {
             <span className="ui-type-sub text-error">未安装</span>
           ) : loading ? (
             <span className="ui-type-sub text-text-muted">读取中…</span>
-          ) : saveState === "error" ? (
+          ) : dirty && saveState === "error" ? (
             <button
               type="button"
-              onClick={() => void commitRef.current()}
+              onClick={() => void handleSave()}
               className="ui-type-sub text-error hover:underline"
             >
               保存失败 · 重试
             </button>
-          ) : saveState === "saving" || dirty ? (
+          ) : saveState === "saving" ? (
             <span className="ui-type-sub text-text-muted">保存中…</span>
+          ) : dirty ? (
+            <span className="ui-type-sub text-accent">未保存</span>
           ) : (
             <span className="ui-type-sub text-text-muted">已同步</span>
           )
@@ -596,6 +652,28 @@ export function AgentsView() {
             {/* 先安装、后配置：未安装时不出现任何配置操作 */}
             {selected?.status.installed && (
               <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className=""
+                  onClick={() => void handleDiscard()}
+                  disabled={
+                    !dirty || loading || saveState === "saving"
+                  }
+                >
+                  放弃修改
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className=""
+                  icon={<Save className="h-3.5 w-3.5" />}
+                  loading={saveState === "saving"}
+                  onClick={() => void handleSave()}
+                  disabled={!dirty || loading}
+                >
+                  保存修改
+                </Button>
                 <Button
                   variant="ghost"
                   size="sm"
@@ -1247,13 +1325,7 @@ function AgentInstallView({
             index={1}
             title="安装命令行"
             description="自动执行 npm 全局安装"
-            state={
-              installed
-                ? "done"
-                : install.installing
-                  ? "done"
-                  : "active"
-            }
+            state={installed ? "done" : "active"}
           />
           <InstallStep
             index={2}

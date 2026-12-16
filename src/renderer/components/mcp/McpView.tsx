@@ -30,6 +30,7 @@ import { useAssetCatalog, useMcpServersStore } from "../../stores/assets";
 import { useFilteredList } from "../../hooks/useFilteredList";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
+import { useUnsavedGuard } from "../../lib/unsaved-guard";
 import { countUsage } from "../../stores/employees";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { formatAssetTime, Meta, Tag } from "../asset/AssetUi";
@@ -173,7 +174,10 @@ export function McpView() {
           ) : error && servers.length === 0 ? (
             <ErrorState message={error} onRetry={reload} />
           ) : servers.length === 0 ? (
-            <EmptyMcp />
+            <EmptyMcp
+              onImport={() => setImportOpen(true)}
+              onCreate={() => void changeDrawer({ mode: "create" })}
+            />
           ) : filtered.length === 0 ? (
             <FilterEmpty
               title={`没有匹配「${query}」的 MCP 服务`}
@@ -346,9 +350,27 @@ function McpDrawer({
     }
   }, [definition]);
 
+  /** 服务名规则与主进程保持一致：保存前就地提示，不等提交后才报错 */
+  const nameError = useMemo(() => {
+    const trimmed = name.trim();
+    if (!trimmed) return "服务名不能为空";
+    if (!/^[A-Za-z0-9._-]+$/.test(trimmed)) {
+      return "服务名只允许字母、数字、点、下划线和连字符";
+    }
+    return null;
+  }, [name]);
+
   // 与技能页一致：没有改动时保存按钮保持禁用
   const dirty = name !== initialName || definition !== initialDefinition;
-  const canSave = dirty && Boolean(name.trim()) && !definitionError;
+  const canSave =
+    dirty && Boolean(name.trim()) && !nameError && !definitionError;
+
+  // 切侧栏 / 关窗时走统一守卫
+  useUnsavedGuard({
+    id: `mcp-editor:${creating ? "new" : server?.id ?? "new"}`,
+    label: `MCP 服务「${name.trim() || "未命名"}」`,
+    dirty,
+  });
 
   const handleSave = async () => {
     if (saving || !canSave) return;
@@ -500,10 +522,18 @@ function McpDrawer({
             <div className="flex min-h-0 flex-1 flex-col gap-3">
               <Field
                 label="服务名"
-                hint="即 mcpServers 的 key，只允许字母、数字、点、下划线和连字符"
+                required
+                hint={
+                  nameError ? (
+                    <span className="text-error">{nameError}</span>
+                  ) : (
+                    "即 mcpServers 的 key，只允许字母、数字、点、下划线和连字符"
+                  )
+                }
               >
                 <input
                   value={name}
+                  aria-invalid={nameError ? true : undefined}
                   onChange={(event) => setName(event.target.value)}
                   placeholder="如 filesystem"
                   className={INPUT_CLASS}
@@ -572,6 +602,21 @@ function ImportMcpModal({
   const [json, setJson] = useState("");
   const [importing, setImporting] = useState(false);
 
+  /** 粘贴内容的本地 JSON 校验：语法错误即时提示，不用等到提交后才报错 */
+  const jsonError = useMemo(() => {
+    const text = json.trim();
+    if (!text) return null;
+    try {
+      const parsed: unknown = JSON.parse(text);
+      if (parsed === null || typeof parsed !== "object") {
+        return "JSON 顶层必须是对象或数组";
+      }
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : "JSON 语法错误";
+    }
+  }, [json]);
+
   const applyResult = async (result: Awaited<ReturnType<typeof ipc.importMcpServers>>) => {
     if (!result.ok) {
       toast.error(result.error ?? "导入失败", 5000);
@@ -627,11 +672,18 @@ function ImportMcpModal({
     >
       <TextArea
         value={json}
+        aria-label="MCP 服务 JSON"
+        aria-invalid={jsonError ? true : undefined}
         onChange={(event) => setJson(event.target.value)}
         rows={10}
         placeholder={'{\n  "mcpServers": {\n    "filesystem": {\n      "command": "npx",\n      "args": ["-y", "@modelcontextprotocol/server-filesystem", "E:\\\\Project"]\n    }\n  }\n}'}
         className="resize-y ui-type-code"
       />
+      {jsonError && (
+        <p className="mt-1.5 ui-type-note text-error" role="alert">
+          JSON 格式有误：{jsonError}
+        </p>
+      )}
 
       <DialogActions className="justify-between">
         <Button
@@ -644,7 +696,7 @@ function ImportMcpModal({
         <Button
           variant="primary"
           onClick={handlePaste}
-          disabled={!json.trim()}
+          disabled={!json.trim() || Boolean(jsonError)}
           loading={importing}
           icon={<Upload className="h-4 w-4" />}
         >
@@ -659,13 +711,44 @@ function ImportMcpModal({
 // 小件
 // ============================================================================
 
-function EmptyMcp() {
+function EmptyMcp({
+  onImport,
+  onCreate,
+}: {
+  onImport?: () => void;
+  onCreate?: () => void;
+}) {
   return (
     <EmptyState
       hue="blue"
       icon={<Server />}
       title="管理 MCP 服务"
       description="从 Claude 配置导入，或新建一个 stdio / HTTP 服务，然后在数字员工中勾选绑定。"
+      action={
+        (onImport || onCreate) && (
+          <div className="flex items-center gap-2">
+            {onImport && (
+              <Button
+                size="sm"
+                onClick={onImport}
+                icon={<Upload className="h-4 w-4" />}
+              >
+                导入
+              </Button>
+            )}
+            {onCreate && (
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={onCreate}
+                icon={<Plus className="h-4 w-4" />}
+              >
+                新建 MCP
+              </Button>
+            )}
+          </div>
+        )
+      }
     />
   );
 }

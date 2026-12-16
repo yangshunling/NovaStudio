@@ -5,7 +5,7 @@
  * 弹窗只负责收集草稿，保存成功与否由调用方决定（失败时保持打开）。
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { TodoDraft, TodoItem, TodoPriority } from "@shared/types";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Button } from "../ui/Button";
@@ -19,6 +19,8 @@ import {
   toDateInputValue,
 } from "./todoUtils";
 import { toast } from "../../stores/toast";
+import { confirmDialog } from "../../stores/confirm";
+import { useUnsavedGuard } from "../../lib/unsaved-guard";
 import { toMessage } from "../../lib/utils";
 
 interface TodoEditorDialogProps {
@@ -47,22 +49,66 @@ export function TodoEditorDialog({
   const [dueDate, setDueDate] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [titleError, setTitleError] = useState<string | null>(null);
+  /** 打开时的表单快照：用于判断是否有未保存修改 */
+  const initialRef = useRef<string>("");
 
   // 每次打开时用当前条目重置表单，避免残留上一条的内容
   useEffect(() => {
     if (!open) return;
-    setTitle(todo?.title ?? "");
-    setNote(todo?.note ?? "");
-    setPriority(todo?.priority ?? "normal");
-    // 编辑时严格使用条目自身的日期；新建时才采用日历选中的日期
-    setDueDate(toDateInputValue(todo ? todo.dueAt : defaultDueAt));
-    setTags(todo?.tags ?? []);
+    const initial = {
+      title: todo?.title ?? "",
+      note: todo?.note ?? "",
+      priority: todo?.priority ?? "normal",
+      // 编辑时严格使用条目自身的日期；新建时才采用日历选中的日期
+      dueDate: toDateInputValue(todo ? todo.dueAt : defaultDueAt),
+      tags: todo?.tags ?? [],
+    };
+    setTitle(initial.title);
+    setNote(initial.note);
+    setPriority(initial.priority);
+    setDueDate(initial.dueDate);
+    setTags(initial.tags);
     setBusy(false);
+    setTitleError(null);
+    initialRef.current = JSON.stringify(initial);
   }, [open, todo, defaultDueAt]);
+
+  const dirty = useMemo(() => {
+    if (!open) return false;
+    const current = JSON.stringify({ title, note, priority, dueDate, tags });
+    return current !== initialRef.current;
+  }, [open, title, note, priority, dueDate, tags]);
+
+  useUnsavedGuard({
+    id: "todo-editor",
+    label: todo ? "待办编辑" : "新建待办",
+    dirty: dirty && !busy,
+  });
+
+  /** 遮罩 / Esc / 取消按钮：有未保存修改时先确认，避免误触丢内容 */
+  const requestClose = async () => {
+    if (busy) return;
+    if (!dirty) {
+      onClose();
+      return;
+    }
+    const confirmed = await confirmDialog({
+      title: "放弃未保存的修改？",
+      message: "待办内容尚未保存。",
+      confirmLabel: "放弃修改",
+      tone: "danger",
+    });
+    if (confirmed) onClose();
+  };
 
   const submit = async () => {
     const value = title.trim();
-    if (!value || busy) return;
+    if (!value) {
+      setTitleError("请填写待办内容");
+      return;
+    }
+    if (busy) return;
     setBusy(true);
     try {
       await onSubmit({
@@ -83,15 +129,28 @@ export function TodoEditorDialog({
     <Dialog
       open={open}
       onClose={onClose}
+      requestClose={requestClose}
       title={todo ? "编辑待办" : "新建待办"}
       width="md"
     >
       <div className="space-y-3">
-        <Field label="待办内容" required>
+        <Field
+          label="待办内容"
+          required
+          hint={
+            titleError ? (
+              <span className="text-error">{titleError}</span>
+            ) : undefined
+          }
+        >
           <TextInput
             autoFocus
+            aria-invalid={titleError ? true : undefined}
             value={title}
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={(event) => {
+              setTitle(event.target.value);
+              if (titleError && event.target.value.trim()) setTitleError(null);
+            }}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing || event.keyCode === 229) return;
               if (event.key === "Enter") void submit();
@@ -150,7 +209,7 @@ export function TodoEditorDialog({
       </div>
 
       <DialogActions>
-        <Button onClick={onClose}>取消</Button>
+        <Button onClick={() => void requestClose()}>取消</Button>
         <Button
           variant="primary"
           loading={busy}

@@ -27,6 +27,8 @@ interface ListPaneProps {
   action?: ReactNode;
   /** 底部说明区 */
   footer?: ReactNode;
+  /** 列表上方的工具条（搜索框 / 筛选等），固定不随列表滚动 */
+  toolbar?: ReactNode;
   /** 分区色：列表选中态跟随页面身份 */
   hue?: PageHue;
   children: ReactNode;
@@ -38,6 +40,7 @@ export function ListPane({
   count,
   action,
   footer,
+  toolbar,
   hue,
   children,
   className = "",
@@ -62,6 +65,10 @@ export function ListPane({
         </div>
         {action}
       </div>
+
+      {toolbar && (
+        <div className="shrink-0 border-b border-border px-3 py-2">{toolbar}</div>
+      )}
 
       <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-4 pt-3">
         {children}
@@ -152,7 +159,24 @@ export function ListItem({
         type="button"
         onClick={onClick}
         onContextMenu={onContextMenu}
+        onKeyDown={(event) => {
+          // 键盘打开右键菜单：ContextMenu 键或 Shift+F10，贴住行右下角定位
+          if (!onContextMenu) return;
+          const isMenuKey =
+            event.key === "ContextMenu" ||
+            (event.shiftKey && event.key === "F10");
+          if (!isMenuKey) return;
+          event.preventDefault();
+          const rect = event.currentTarget.getBoundingClientRect();
+          onContextMenu({
+            preventDefault: () => {},
+            clientX: Math.max(8, rect.right - 8),
+            clientY: Math.min(window.innerHeight - 8, rect.bottom - 4),
+          } as unknown as MouseEvent);
+        }}
         title={titleAttr}
+        aria-current={active ? "true" : undefined}
+        aria-haspopup={onContextMenu ? "menu" : undefined}
         className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-2 text-left"
       >
         {icon ? (

@@ -75,8 +75,11 @@ interface UsageChartProps {
 
 export function UsageChart({ buckets, granularity, onSelect }: UsageChartProps) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
   const [width, setWidth] = useState(720);
   const [tipIndex, setTipIndex] = useState<number | null>(null);
+  /** roving tabindex：整张图只有一个 Tab 停靠点，柱体间用左右方向键移动 */
+  const [focusIndex, setFocusIndex] = useState(0);
 
   useLayoutEffect(() => {
     const host = hostRef.current;
@@ -93,7 +96,22 @@ export function UsageChart({ buckets, granularity, onSelect }: UsageChartProps) 
 
   useEffect(() => {
     setTipIndex(null);
+    setFocusIndex(0);
   }, [buckets]);
+
+  /** 把焦点移动到指定柱体（超出范围时回绕） */
+  const moveBarFocus = (index: number) => {
+    const count = buckets.length;
+    if (count === 0) return;
+    const next = ((index % count) + count) % count;
+    setFocusIndex(next);
+    setTipIndex(next);
+    requestAnimationFrame(() => {
+      svgRef.current
+        ?.querySelector<SVGElement>(`[data-bar-index="${next}"]`)
+        ?.focus();
+    });
+  };
 
   const plotW = width - MARGIN.left - MARGIN.right;
   const plotH = CHART_HEIGHT - MARGIN.top - MARGIN.bottom;
@@ -131,12 +149,21 @@ export function UsageChart({ buckets, granularity, onSelect }: UsageChartProps) 
 
   return (
     <div ref={hostRef} className="relative mt-1">
+      {/*
+        可交互的柱体放在 role="group" 而不是 role="img" 的 SVG 内：
+        role="img" 会把子节点当呈现内容，读屏会忽略其中可聚焦的按钮。
+        图表的文字摘要放在下方 sr-only 段落里，表格视图仍是完整等价物。
+      */}
+      <p className="sr-only">
+        {`${granularity === "hour" ? "每小时" : granularity === "week" ? "每周" : "每日"} token 消耗图，共 ${buckets.length} 个数据点，最高 ${formatTokens(maxTotal)}。可使用左右方向键在各柱体间移动，按回车查看该时间段明细，或切换到表格视图逐项读取。`}
+      </p>
       <svg
+        ref={svgRef}
         width={width}
         height={CHART_HEIGHT}
         viewBox={`0 0 ${width} ${CHART_HEIGHT}`}
-        role="img"
-        aria-label={`${granularity === "hour" ? "每小时" : granularity === "week" ? "每周" : "每日"} token 消耗，共 ${buckets.length} 个数据点，最高 ${formatTokens(maxTotal)}`}
+        role="group"
+        aria-label={`${granularity === "hour" ? "每小时" : granularity === "week" ? "每周" : "每日"} token 消耗柱状图`}
         className="block w-full"
       >
         {ticks.map((tick) => {
@@ -266,25 +293,43 @@ export function UsageChart({ buckets, granularity, onSelect }: UsageChartProps) 
         {buckets.map((bucket, index) => (
           <rect
             key={`hit-${bucket.key}`}
+            data-bar-index={index}
             x={MARGIN.left + slot * index}
             y={MARGIN.top}
             width={slot}
             height={plotH}
             fill="transparent"
-            tabIndex={0}
+            tabIndex={index === focusIndex ? 0 : -1}
             role="button"
             aria-label={`${bucket.title}，${formatTokens(bucket.tokens.total)} tokens，${formatMoney(bucket.costUsd)}`}
             className="outline-none focus-visible:stroke-accent"
             onPointerEnter={() => setTipIndex(index)}
             onPointerMove={() => setTipIndex(index)}
             onPointerLeave={() => setTipIndex(null)}
-            onFocus={() => setTipIndex(index)}
+            onFocus={() => {
+              setFocusIndex(index);
+              setTipIndex(index);
+            }}
             onBlur={() => setTipIndex(null)}
             onClick={() => onSelect(bucket)}
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
                 onSelect(bucket);
+                return;
+              }
+              if (event.key === "ArrowRight") {
+                event.preventDefault();
+                moveBarFocus(index + 1);
+              } else if (event.key === "ArrowLeft") {
+                event.preventDefault();
+                moveBarFocus(index - 1);
+              } else if (event.key === "Home") {
+                event.preventDefault();
+                moveBarFocus(0);
+              } else if (event.key === "End") {
+                event.preventDefault();
+                moveBarFocus(buckets.length - 1);
               }
             }}
           />
@@ -334,8 +379,14 @@ export function UsageChart({ buckets, granularity, onSelect }: UsageChartProps) 
   );
 }
 
-/** 图表的表格等价物：每个值都能不 hover 读到 */
-export function UsageChartTable({ buckets }: { buckets: UsageBucket[] }) {
+/** 图表的表格等价物：每个值都能不 hover 读到，行可点击 / 回车打开明细 */
+export function UsageChartTable({
+  buckets,
+  onSelect,
+}: {
+  buckets: UsageBucket[];
+  onSelect?: (bucket: UsageBucket) => void;
+}) {
   return (
     <div className="mt-3 h-[240px] overflow-auto rounded-lg border border-border">
       <table className="w-full border-separate border-spacing-0">
@@ -362,7 +413,31 @@ export function UsageChartTable({ buckets }: { buckets: UsageBucket[] }) {
         </thead>
         <tbody>
           {buckets.map((bucket) => (
-            <tr key={bucket.key} className="hover:bg-surface-hover">
+            <tr
+              key={bucket.key}
+              tabIndex={onSelect ? 0 : undefined}
+              onClick={onSelect ? () => onSelect(bucket) : undefined}
+              onKeyDown={
+                onSelect
+                  ? (event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        onSelect(bucket);
+                      }
+                    }
+                  : undefined
+              }
+              aria-label={
+                onSelect
+                  ? `${bucket.title}，${formatTokens(bucket.tokens.total)} tokens，${formatMoney(bucket.costUsd)}，查看明细`
+                  : undefined
+              }
+              className={`hover:bg-surface-hover ${
+                onSelect
+                  ? "cursor-pointer outline-none focus-visible:bg-surface-hover"
+                  : ""
+              }`}
+            >
               <td
                 className="border-b border-border/60 px-2.5 py-1.5 ui-type-note text-text-secondary"
                 title={bucket.title}

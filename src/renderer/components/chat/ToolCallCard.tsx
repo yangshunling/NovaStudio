@@ -12,16 +12,67 @@
  * 状态色沿用全站语义：执行中=蓝，完成=绿，失败=红。
  */
 
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle, Check, ChevronRight, FileText, PenLine, Search, Terminal, Wrench } from "lucide-react";
+  AlertTriangle, Check, ChevronRight, Copy, FileText, PenLine, Search, Terminal, Wrench } from "lucide-react";
 import type { ToolKind, ToolResultImage } from "@shared/types";
 import type { FileChange } from "../../lib/tool-diff";
 import { formatJson, truncateText } from "../../lib/utils";
 import { imageSrc } from "../../lib/attachment";
+import { copyText } from "../../lib/clipboard";
+import { toast } from "../../stores/toast";
 import { ToolDiffView } from "./ToolDiffView";
 import { Collapsible } from "../ui/Collapsible";
 import { Spinner } from "../ui/Spinner";
+
+/**
+ * 可展开 / 可复制的长文本块。
+ * 默认只显示前 500 字；排查报错最关键的信息常在截断之后，因此提供
+ * 「展开全部」与「复制完整内容」两个出口。
+ */
+function ExpandablePre({
+  text,
+  className,
+}: {
+  text: string;
+  className: string;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const preview = truncateText(text, 500);
+  const clipped = preview !== text;
+  const shown = expanded ? text : preview;
+  return (
+    <div>
+      <pre className={className}>{shown}</pre>
+      {(clipped || text.length > 0) && (
+        <div className="mt-1 flex items-center gap-1">
+          {clipped && (
+            <button
+              type="button"
+              onClick={() => setExpanded((value) => !value)}
+              className="rounded px-1.5 py-0.5 ui-type-sub text-accent transition-colors hover:bg-surface-hover"
+            >
+              {expanded ? "收起" : "展开全部"}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              void copyText(text).then((ok) => {
+                if (ok) toast.success("已复制完整内容");
+                else toast.error("复制失败，请手动选择文本");
+              });
+            }}
+            className="flex items-center gap-1 rounded px-1.5 py-0.5 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
+          >
+            <Copy className="h-3 w-3" />
+            复制完整内容
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const TOOL_ICONS: Record<ToolKind, typeof FileText> = {
   read: FileText,
@@ -72,6 +123,13 @@ export const ToolCallCard = memo(function ToolCallCard({
   const [collapsed, setCollapsed] = useState(
     () => changes.length === 0 && !resultImages?.length,
   );
+  /** 用户手动点过折叠按钮后，不再因为图片结果晚到而自动展开 */
+  const userToggledRef = useRef(false);
+  useEffect(() => {
+    if (!userToggledRef.current && resultImages && resultImages.length > 0) {
+      setCollapsed(false);
+    }
+  }, [resultImages]);
 
   const status = failed ? "error" : done ? "done" : running ? "running" : "pending";
   const statusText =
@@ -121,7 +179,11 @@ export const ToolCallCard = memo(function ToolCallCard({
     >
       <button
         type="button"
-        onClick={() => setCollapsed((value) => !value)}
+        onClick={() => {
+          userToggledRef.current = true;
+          setCollapsed((value) => !value);
+        }}
+        aria-expanded={!collapsed}
         className="flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-surface-hover/60"
       >
         <Icon className={`h-4 w-4 shrink-0 ${iconTone}`} />
@@ -187,9 +249,10 @@ export const ToolCallCard = memo(function ToolCallCard({
               <div className="mb-1 ui-type-sub font-medium text-text-muted">
                 输入
               </div>
-              <pre className="max-h-40 overflow-auto rounded-lg border border-border bg-surface-2/50 px-3 py-2 ui-type-code-sm text-text-secondary">
-                {truncateText(argsText ?? formatJson(args), 500)}
-              </pre>
+              <ExpandablePre
+                text={argsText ?? formatJson(args)}
+                className="max-h-40 overflow-auto rounded-lg border border-border bg-surface-2/50 px-3 py-2 ui-type-code-sm text-text-secondary"
+              />
             </div>
           )}
 
@@ -199,15 +262,14 @@ export const ToolCallCard = memo(function ToolCallCard({
               <div className="mb-1 ui-type-sub font-medium text-text-muted">
                 {failed ? "错误" : "输出"}
               </div>
-              <pre
+              <ExpandablePre
+                text={result}
                 className={`max-h-48 overflow-auto rounded-lg border px-3 py-2 ui-type-code-sm ${
                   failed
                     ? "border-error/30 bg-error-bg text-error"
                     : "border-border bg-surface-2/50 text-text-muted"
                 }`}
-              >
-                {truncateText(result, 500)}
-              </pre>
+              />
             </div>
           )}
 

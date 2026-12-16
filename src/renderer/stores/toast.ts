@@ -16,10 +16,18 @@ import { create } from "zustand";
 
 export type ToastTone = "success" | "error" | "info";
 
+/** 提醒里的内联动作（例如「撤销」「重试」）：点击后执行并关闭这条提醒 */
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 interface ToastOptions {
   tone?: ToastTone;
   /** 自动消失时间（毫秒）；<= 0 表示常驻 */
   duration?: number;
+  /** 内联动作按钮；用于可逆操作的「撤销」或失败后的「重试」 */
+  action?: ToastAction;
 }
 
 interface ToastItem {
@@ -28,6 +36,7 @@ interface ToastItem {
   tone: ToastTone;
   /** 自动消失时长（毫秒）；0 表示常驻。进度条按它计算总宽 */
   duration: number;
+  action?: ToastAction;
   /** 倒计时暂停中（鼠标悬停 / 键盘聚焦） */
   paused?: boolean;
   /** 正在播退场：保留 140ms 再移除，保证「离开」也有动画 */
@@ -46,6 +55,8 @@ interface ToastState {
 
 const MAX_TOASTS = 4;
 const DEFAULT_DURATION = 2400;
+/** 错误提醒默认停留更久：用户需要时间读清楚「发生了什么、下一步做什么」 */
+const ERROR_DURATION = 6000;
 
 /** 自动关闭 / 退场移除的定时器，手动关闭时要一并清理 */
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -92,13 +103,42 @@ export const useToastStore = create<ToastState>((set, get) => ({
   toasts: [],
 
   show: (message, options) => {
+    const tone = options?.tone ?? "info";
+    const fallbackDuration = tone === "error" ? ERROR_DURATION : DEFAULT_DURATION;
+    const duration = Math.max(0, options?.duration ?? fallbackDuration);
+
+    /*
+     * 去重：相同 tone + message 的提醒已经在显示时，不重复堆叠，
+     * 而是把已有那条的倒计时重置为完整时长（并清掉暂停态）。
+     */
+    const existing = get().toasts.find(
+      (item) => !item.closing && item.tone === tone && item.message === message,
+    );
+    if (existing) {
+      stopTimer(existing.id);
+      paused.delete(existing.id);
+      set((state) => ({
+        toasts: state.toasts.map((item) =>
+          item.id === existing.id
+            ? { ...item, duration, action: options?.action, paused: false }
+            : item,
+        ),
+      }));
+      if (duration > 0) {
+        armAutoDismiss(existing.id, duration, () =>
+          get().dismiss(existing.id),
+        );
+      }
+      return existing.id;
+    }
+
     const id = crypto.randomUUID();
-    const duration = Math.max(0, options?.duration ?? DEFAULT_DURATION);
     const item: ToastItem = {
       id,
       message,
-      tone: options?.tone ?? "info",
+      tone,
       duration,
+      action: options?.action,
     };
 
     set((state) => ({
@@ -108,8 +148,8 @@ export const useToastStore = create<ToastState>((set, get) => ({
 
     // 被挤出列表的提醒不再需要计时，否则会在列表外继续倒数
     const alive = new Set(get().toasts.map((toast) => toast.id));
-    for (const existing of [...timers.keys()]) {
-      if (!alive.has(existing)) forget(existing);
+    for (const key of [...timers.keys()]) {
+      if (!alive.has(key)) forget(key);
     }
 
     if (duration > 0) {
@@ -179,14 +219,32 @@ export const useToastStore = create<ToastState>((set, get) => ({
   },
 }));
 
+/** 兼容旧的 (message, duration) 调用与新的 (message, options) 调用 */
+function toOptions(
+  tone: ToastTone,
+  durationOrOptions?: number | ToastOptions,
+): ToastOptions {
+  if (typeof durationOrOptions === "number") {
+    return { tone, duration: durationOrOptions };
+  }
+  return { ...durationOrOptions, tone: durationOrOptions?.tone ?? tone };
+}
+
 /** 面向调用方的便捷 API，可在任意模块（含非组件代码）中使用 */
 export const toast = {
   show: (message: string, options?: ToastOptions) =>
     useToastStore.getState().show(message, options),
-  success: (message: string, duration?: number) =>
-    useToastStore.getState().show(message, { tone: "success", duration }),
-  error: (message: string, duration?: number) =>
-    useToastStore.getState().show(message, { tone: "error", duration }),
-  info: (message: string, duration?: number) =>
-    useToastStore.getState().show(message, { tone: "info", duration }),
+  success: (message: string, durationOrOptions?: number | ToastOptions) =>
+    useToastStore.getState().show(message, toOptions("success", durationOrOptions)),
+  error: (message: string, durationOrOptions?: number | ToastOptions) =>
+    useToastStore.getState().show(message, toOptions("error", durationOrOptions)),
+  info: (message: string, durationOrOptions?: number | ToastOptions) =>
+    useToastStore.getState().show(message, toOptions("info", durationOrOptions)),
+  /** 带动作按钮的提醒（撤销 / 重试 / 查看） */
+  action: (
+    message: string,
+    action: ToastAction,
+    options?: Omit<ToastOptions, "action">,
+  ) =>
+    useToastStore.getState().show(message, { ...options, action }),
 };

@@ -47,6 +47,7 @@ export const ThinkingCard = memo(function ThinkingCard({
       <button
         type="button"
         onClick={() => setCollapsed((value) => !value)}
+        aria-expanded={!collapsed}
         className="flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-surface-hover/60"
       >
         <Brain

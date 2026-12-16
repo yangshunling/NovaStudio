@@ -1,5 +1,5 @@
 <h1 align="center">
-  <a href="https://github.com/yangshunling/NovaStudio"><img src="resources/logo.png" alt="Nova Studio" width="40" valign="middle" /></a> Nova Studio
+  <a href="https://github.com/yangshunling/NovaStudio"><img src="../../resources/logo.png" alt="Nova Studio" width="40" valign="middle" /></a> Nova Studio
 </h1>
 
 <p align="center">
@@ -9,15 +9,15 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <b>한국어</b> · <a href="README.ja.md">日本語</a>
+  <a href="../../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <b>한국어</b> · <a href="README.ja.md">日本語</a> · <a href="README.es.md">Español</a> · <a href="README.ru.md">Русский</a>
 </p>
 
-<h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>Windows · macOS · Linux 버전 다운로드</ins></a></h3>
+<h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>Nova Studio 다운로드</ins></a></h3>
 
-<p align="center"><sub>v1.0.0 · Windows x64 · macOS(Intel / Apple Silicon) · Linux(AppImage / deb)</sub></p>
+<p align="center">v1.0.0 · Windows x64 · macOS(Intel / Apple Silicon) · Linux(AppImage / deb)</p>
 
 <p align="center">
-  <a href="resources/preview/封面.png"><img src="resources/preview/封面.png" alt="Nova Studio 브랜드 커버: 창 하나로 AI 디지털 팀 전체를 관리" width="100%" /></a>
+  <a href="../../resources/preview/封面.png"><img src="../../resources/preview/封面.png" alt="Nova Studio 브랜드 커버: 창 하나로 AI 디지털 팀 전체를 관리" width="100%" /></a>
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <a href="#session">세션 워크스페이스</a> · <a href="#workflow">워크플로</a> · <a href="#employees">디지털 직원</a> · <a href="#assets">자산</a> · <a href="#workspace">워크스페이스</a> · <a href="#usage">사용량 통계</a> · <a href="#local-first">로컬 우선</a> · <a href="#quick-start">빠른 시작</a> · <a href="#docs">문서</a>
+  <a href="#session">세션 워크스페이스</a> · <a href="#workflow">워크플로</a> · <a href="#employees">디지털 직원</a> · <a href="#assets">자산</a> · <a href="#workspace">워크스페이스</a> · <a href="#usage">사용량 통계</a> · <a href="#local-first">로컬 우선</a>
 </p>
 
 ---
@@ -37,7 +37,7 @@
 
 여러 세션을 병렬로 실행하고, 기록은 그대로 보관되어 재시작 후에도 다시 볼 수 있습니다.
 
-<p align="center"><a href="resources/preview/Nova夜.png"><img src="resources/preview/Nova夜.png" alt="세션 워크스페이스: 왼쪽 세션 목록, 가운데 대화와 도구 호출, 오른쪽 파일 트리와 Git" width="100%"></a></p>
+<p align="center"><a href="../../resources/preview/Nova夜.png"><img src="../../resources/preview/Nova夜.png" alt="세션 워크스페이스: 왼쪽 세션 목록, 가운데 대화와 도구 호출, 오른쪽 파일 트리와 Git" width="100%"></a></p>
 
 <p align="center"><sub>병렬 세션 · 사고 과정과 도구 호출 펼치기 · 오른쪽 파일 트리, Git, 터미널</sub></p>
 
@@ -52,7 +52,7 @@
 
 노드는 디지털 직원을 참조하고, 연결선이 순서를 결정합니다. 분기는 병렬로 실행되고 합류 지점에서 모이며, 각 단계의 결과와 산출물은 저장됩니다.
 
-<p align="center"><a href="resources/preview/工作流.png"><img src="resources/preview/工作流.png" alt="워크플로 캔버스: 요구사항 정리, 아키텍처 설계, 프런트엔드/백엔드 병렬 구현, 코드 리뷰, 회귀 테스트" width="100%"></a></p>
+<p align="center"><a href="../../resources/preview/工作流.png"><img src="../../resources/preview/工作流.png" alt="워크플로 캔버스: 요구사항 정리, 아키텍처 설계, 프런트엔드/백엔드 병렬 구현, 코드 리뷰, 회귀 테스트" width="100%"></a></p>
 
 <p align="center"><sub>요구사항 정리 → 아키텍처 설계 → 프런트엔드 / 백엔드 병렬 구현 → 코드 리뷰 → 회귀 테스트 → 종료</sub></p>
 
@@ -67,7 +67,7 @@
 
 페르소나, 책임, 사용 가능한 역량을 한 번 정의하고 여러 곳에서 재사용합니다.
 
-<p align="center"><a href="resources/preview/数字员工.png"><img src="resources/preview/数字员工.png" alt="디지털 직원 카드: 아바타, 직책, 책임, 연결된 MCP, Skill, 지식 베이스" width="100%"></a></p>
+<p align="center"><a href="../../resources/preview/数字员工.png"><img src="../../resources/preview/数字员工.png" alt="디지털 직원 카드: 아바타, 직책, 책임, 연결된 MCP, Skill, 지식 베이스" width="100%"></a></p>
 
 <p align="center"><sub>아키텍트 · 프로덕트 매니저 · 요구사항 분석가 · 프런트엔드 / 백엔드 엔지니어 · 테스트 엔지니어 · 데이터 분석가 · 코드 리뷰어</sub></p>
 
@@ -81,7 +81,7 @@
 
 Skill, MCP, 지식 베이스, 프롬프트를 재사용 가능한 자산으로 축적하고, 필요에 따라 디지털 직원에 연결합니다.
 
-<p align="center"><a href="resources/preview/MCP.png"><img src="resources/preview/MCP.png" alt="MCP 서비스 카드: transport, 주소, 설명, 해당 서비스를 참조하는 직원 수" width="100%"></a></p>
+<p align="center"><a href="../../resources/preview/MCP.png"><img src="../../resources/preview/MCP.png" alt="MCP 서비스 카드: transport, 주소, 설명, 해당 서비스를 참조하는 직원 수" width="100%"></a></p>
 
 <p align="center"><sub>MCP · stdio / HTTP / SSE 통합 관리</sub></p>
 
@@ -96,7 +96,7 @@ Skill, MCP, 지식 베이스, 프롬프트를 재사용 가능한 자산으로 �
 
 Nova를 떠나지 않고도 오른쪽에 파일 트리, Git 상태, 터미널이 상시 표시됩니다.
 
-<p align="center"><a href="resources/preview/工作区.png"><img src="resources/preview/工作区.png" alt="워크스페이스: 변경 목록, diff, 브랜치, 커밋" width="100%"></a></p>
+<p align="center"><a href="../../resources/preview/工作区.png"><img src="../../resources/preview/工作区.png" alt="워크스페이스: 변경 목록, diff, 브랜치, 커밋" width="100%"></a></p>
 
 <p align="center"><sub>변경 목록 · diff · 브랜치와 커밋을 같은 콘솔에서</sub></p>
 
@@ -110,7 +110,7 @@ Nova를 떠나지 않고도 오른쪽에 파일 트리, Git 상태, 터미널이
 
 모든 대화, 워크플로, 자동화 실행이 로컬 사용량 원장에 기록되어 토큰 소비와 비용을 한눈에 볼 수 있습니다.
 
-<p align="center"><a href="resources/preview/用量统计.png"><img src="resources/preview/用量统计.png" alt="사용량 통계: 개요 지표, 토큰 소비 누적 차트, 토큰 구성, 시간대 히트맵, 세션 Top 랭킹" width="100%"></a></p>
+<p align="center"><a href="../../resources/preview/用量统计.png"><img src="../../resources/preview/用量统计.png" alt="사용량 통계: 개요 지표, 토큰 소비 누적 차트, 토큰 구성, 시간대 히트맵, 세션 Top 랭킹" width="100%"></a></p>
 
 <p align="center"><sub>구간 개요 · 토큰 추세와 구성 · 시간대 히트맵 · 세션 Top 랭킹</sub></p>
 
@@ -165,13 +165,13 @@ npm run package:linux # Linux AppImage / deb를 release/에 패키징
 
 | 그룹 | 문서 |
 |---|---|
-| 제품과 아키텍처 | [제품 포지셔닝과 기능 전경](docs/00-产品定位与功能全景.md) · [기술 스택과 프로젝트 구조](docs/01-技术栈与工程结构.md) · [시스템 아키텍처와 주요 결정](docs/02-系统架构与关键决策.md) · [데이터 모델과 데이터베이스](docs/03-数据模型与数据库.md) · [IPC 계약 레퍼런스](docs/04-IPC契约参考.md) |
-| 런타임 | [Agent 런타임 추상화](docs/05-Agent运行时抽象.md) · [Claude Code 어댑터 계층](docs/06-Claude-Code适配层.md) · [세션과 채팅 서브시스템](docs/07-会话与聊天子系统.md) · [Claude Code CLI 파라미터 레퍼런스](docs/27-Claude-Code-CLI参数参考.md) |
-| 워크플로 | [그래프 모델과 검증](docs/08-工作流-图模型与校验.md) · [스케줄링과 실행](docs/09-工作流-调度与执行.md) · [리뷰, 이어서 실행, 산출물](docs/10-工作流-审核续跑与产物.md) |
-| 역량 자산 | [디지털 직원과 역량 바인딩](docs/11-数字员工与能力绑定.md) · [MCP 서비스 관리](docs/12-MCP服务管理.md) · [Skill 스킬 관리](docs/13-Skill技能管理.md) · [지식 베이스와 전체 텍스트 검색](docs/14-知识库与全文检索.md) · [태스크 센터와 트리거](docs/16-任务中心与触发器.md) |
-| 개인 업무 | [할 일, 프롬프트, 주간 보고](docs/26-待办提示词与周报.md) |
-| 워크스페이스와 UI | [워크스페이스: 파일, Git, 터미널](docs/15-工作区-文件-Git-终端.md) · [프런트엔드 아키텍처와 상태 관리](docs/17-前端架构与状态管理.md) · [페이지와 인터랙션 스펙](docs/18-页面与交互规格.md) · [디자인 시스템과 스킨](docs/19-设计系统与皮肤.md) · [설정과 Agent 구성](docs/20-设置与Agent配置.md) · [워크스페이스 디자인 언어](docs/25-工作区设计语言.md) |
-| 엔지니어링 보증 | [보안과 데이터 격리](docs/21-安全与数据隔离.md) · [빌드, 패키징, 릴리스, 업데이트](docs/22-构建打包发布与更新.md) · [테스트와 품질 보증](docs/23-测试与质量保障.md) · [복제 구현 가이드](docs/24-复刻实施指南.md) |
+| 제품과 아키텍처 | [제품 포지셔닝과 기능 전경](../design/00-产品定位与功能全景.md) · [기술 스택과 프로젝트 구조](../design/01-技术栈与工程结构.md) · [시스템 아키텍처와 주요 결정](../design/02-系统架构与关键决策.md) · [데이터 모델과 데이터베이스](../design/03-数据模型与数据库.md) · [IPC 계약 레퍼런스](../design/04-IPC契约参考.md) |
+| 런타임 | [Agent 런타임 추상화](../design/05-Agent运行时抽象.md) · [Claude Code 어댑터 계층](../design/06-Claude-Code适配层.md) · [세션과 채팅 서브시스템](../design/07-会话与聊天子系统.md) · [Claude Code CLI 파라미터 레퍼런스](../design/27-Claude-Code-CLI参数参考.md) |
+| 워크플로 | [그래프 모델과 검증](../design/08-工作流-图模型与校验.md) · [스케줄링과 실행](../design/09-工作流-调度与执行.md) · [리뷰, 이어서 실행, 산출물](../design/10-工作流-审核续跑与产物.md) |
+| 역량 자산 | [디지털 직원과 역량 바인딩](../design/11-数字员工与能力绑定.md) · [MCP 서비스 관리](../design/12-MCP服务管理.md) · [Skill 스킬 관리](../design/13-Skill技能管理.md) · [지식 베이스와 전체 텍스트 검색](../design/14-知识库与全文检索.md) · [태스크 센터와 트리거](../design/16-任务中心与触发器.md) |
+| 개인 업무 | [할 일, 프롬프트, 주간 보고](../design/26-待办提示词与周报.md) |
+| 워크스페이스와 UI | [워크스페이스: 파일, Git, 터미널](../design/15-工作区-文件-Git-终端.md) · [프런트엔드 아키텍처와 상태 관리](../design/17-前端架构与状态管理.md) · [페이지와 인터랙션 스펙](../design/18-页面与交互规格.md) · [디자인 시스템과 스킨](../design/19-设计系统与皮肤.md) · [설정과 Agent 구성](../design/20-设置与Agent配置.md) · [워크스페이스 디자인 언어](../design/25-工作区设计语言.md) |
+| 엔지니어링 보증 | [보안과 데이터 격리](../design/21-安全与数据隔离.md) · [빌드, 패키징, 릴리스, 업데이트](../design/22-构建打包发布与更新.md) · [테스트와 품질 보증](../design/23-测试与质量保障.md) · [복제 구현 가이드](../design/24-复刻实施指南.md) |
 
 ## 로드맵
 
@@ -197,11 +197,11 @@ npm run package:linux # Linux AppImage / deb를 release/에 패키징
 
 - **위챗**: QR 코드를 스캔해 작성자 위챗을 추가하고, 문제를 알리거나 사용 경험을 나눠 주세요.
 
-  <img src="resources/preview/wechat-qr.png" alt="작성자 위챗 QR 코드" width="160" />
+  <img src="../../resources/preview/wechat-qr.png" alt="작성자 위챗 QR 코드" width="160" />
 
 - **피드백과 아이디어**: 사용 중 문제가 있거나 기능 제안이 있나요? [Issue 제출](https://github.com/yangshunling/NovaStudio/issues)을 환영합니다.
 - **응원하기**: 이 저장소에 [Star](https://github.com/yangshunling/NovaStudio)를 눌러 주시고 앞으로의 업데이트를 지켜봐 주세요.
 
 ## 라이선스
 
-Nova Studio는 자유 오픈소스 소프트웨어이며 [MIT 라이선스](LICENSE)를 따릅니다.
+Nova Studio는 자유 오픈소스 소프트웨어이며 [MIT 라이선스](../../LICENSE)를 따릅니다.

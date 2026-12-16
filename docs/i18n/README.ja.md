@@ -1,5 +1,5 @@
 <h1 align="center">
-  <a href="https://github.com/yangshunling/NovaStudio"><img src="resources/logo.png" alt="Nova Studio" width="40" valign="middle" /></a> Nova Studio
+  <a href="https://github.com/yangshunling/NovaStudio"><img src="../../resources/logo.png" alt="Nova Studio" width="40" valign="middle" /></a> Nova Studio
 </h1>
 
 <p align="center">
@@ -9,15 +9,15 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ko.md">한국어</a> · <b>日本語</b>
+  <a href="../../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ko.md">한국어</a> · <b>日本語</b> · <a href="README.es.md">Español</a> · <a href="README.ru.md">Русский</a>
 </p>
 
-<h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>Windows・macOS・Linux 版をダウンロード</ins></a></h3>
+<h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>Nova Studio をダウンロード</ins></a></h3>
 
-<p align="center"><sub>v1.0.0 · Windows x64 · macOS（Intel / Apple Silicon）· Linux（AppImage / deb）</sub></p>
+<p align="center">v1.0.0 · Windows x64 · macOS（Intel / Apple Silicon）· Linux（AppImage / deb）</p>
 
 <p align="center">
-  <a href="resources/preview/封面.png"><img src="resources/preview/封面.png" alt="Nova Studio ブランドカバー：ひとつのウィンドウで AI デジタルチーム全体を管理" width="100%" /></a>
+  <a href="../../resources/preview/封面.png"><img src="../../resources/preview/封面.png" alt="Nova Studio ブランドカバー：ひとつのウィンドウで AI デジタルチーム全体を管理" width="100%" /></a>
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <a href="#session">セッションワークスペース</a> · <a href="#workflow">ワークフロー</a> · <a href="#employees">デジタル社員</a> · <a href="#assets">アセット</a> · <a href="#workspace">ワークスペース</a> · <a href="#usage">使用量統計</a> · <a href="#local-first">ローカルファースト</a> · <a href="#quick-start">クイックスタート</a> · <a href="#docs">ドキュメント</a>
+  <a href="#session">セッションワークスペース</a> · <a href="#workflow">ワークフロー</a> · <a href="#employees">デジタル社員</a> · <a href="#assets">アセット</a> · <a href="#workspace">ワークスペース</a> · <a href="#usage">使用量統計</a> · <a href="#local-first">ローカルファースト</a>
 </p>
 
 ---
@@ -37,7 +37,7 @@
 
 複数セッションを並列実行し、履歴はそのまま保存され、再起動後も再生できます。
 
-<p align="center"><a href="resources/preview/Nova夜.png"><img src="resources/preview/Nova夜.png" alt="セッションワークスペース：左にセッション一覧、中央に会話とツール呼び出し、右にファイルツリーと Git" width="100%"></a></p>
+<p align="center"><a href="../../resources/preview/Nova夜.png"><img src="../../resources/preview/Nova夜.png" alt="セッションワークスペース：左にセッション一覧、中央に会話とツール呼び出し、右にファイルツリーと Git" width="100%"></a></p>
 
 <p align="center"><sub>並列セッション · 思考プロセスとツール呼び出しを展開可能 · 右側にファイルツリー、Git、ターミナル</sub></p>
 
@@ -52,7 +52,7 @@
 
 ノードはデジタル社員を参照し、接続線が順序を決めます。分岐は並列実行され、合流点でまとまり、各ステップの結果と成果物は保存されます。
 
-<p align="center"><a href="resources/preview/工作流.png"><img src="resources/preview/工作流.png" alt="ワークフローキャンバス：要件明確化、アーキテクチャ方針、フロントエンド/バックエンドの並列実装、コードレビュー、回帰テスト" width="100%"></a></p>
+<p align="center"><a href="../../resources/preview/工作流.png"><img src="../../resources/preview/工作流.png" alt="ワークフローキャンバス：要件明確化、アーキテクチャ方針、フロントエンド/バックエンドの並列実装、コードレビュー、回帰テスト" width="100%"></a></p>
 
 <p align="center"><sub>要件明確化 → アーキテクチャ方針 → フロントエンド / バックエンド並列実装 → コードレビュー → 回帰テスト → 終了</sub></p>
 
@@ -67,7 +67,7 @@
 
 ペルソナ、責務、利用可能な能力を一度定義すれば、どこでも再利用できます。
 
-<p align="center"><a href="resources/preview/数字员工.png"><img src="resources/preview/数字员工.png" alt="デジタル社員カード：アバター、役職、責務、紐づけた MCP、Skill、ナレッジベース" width="100%"></a></p>
+<p align="center"><a href="../../resources/preview/数字员工.png"><img src="../../resources/preview/数字员工.png" alt="デジタル社員カード：アバター、役職、責務、紐づけた MCP、Skill、ナレッジベース" width="100%"></a></p>
 
 <p align="center"><sub>アーキテクト · プロダクトマネージャー · 要件アナリスト · フロントエンド / バックエンドエンジニア · テストエンジニア · データアナリスト · コードレビュアー</sub></p>
 
@@ -81,7 +81,7 @@
 
 Skill、MCP、ナレッジベース、プロンプトを再利用可能なアセットとして蓄積し、必要に応じてデジタル社員に紐づけます。
 
-<p align="center"><a href="resources/preview/MCP.png"><img src="resources/preview/MCP.png" alt="MCP サービスカード：transport、アドレス、説明、サービスを参照している社員数" width="100%"></a></p>
+<p align="center"><a href="../../resources/preview/MCP.png"><img src="../../resources/preview/MCP.png" alt="MCP サービスカード：transport、アドレス、説明、サービスを参照している社員数" width="100%"></a></p>
 
 <p align="center"><sub>MCP · stdio / HTTP / SSE を一元管理</sub></p>
 
@@ -96,7 +96,7 @@ Skill、MCP、ナレッジベース、プロンプトを再利用可能なアセ
 
 Nova を離れることなく、右側にファイルツリー、Git ステータス、ターミナルを常駐させます。
 
-<p align="center"><a href="resources/preview/工作区.png"><img src="resources/preview/工作区.png" alt="ワークスペース：変更一覧、diff、ブランチ、コミット" width="100%"></a></p>
+<p align="center"><a href="../../resources/preview/工作区.png"><img src="../../resources/preview/工作区.png" alt="ワークスペース：変更一覧、diff、ブランチ、コミット" width="100%"></a></p>
 
 <p align="center"><sub>変更一覧 · diff · ブランチとコミットを同じコンソールで</sub></p>
 
@@ -110,7 +110,7 @@ Nova を離れることなく、右側にファイルツリー、Git ステー�
 
 すべての会話、ワークフロー、自動化の実行がローカルの使用量ログに記録され、トークン消費と費用がひと目でわかります。
 
-<p align="center"><a href="resources/preview/用量统计.png"><img src="resources/preview/用量统计.png" alt="使用量統計：概要指標、トークン消費の積み上げグラフ、トークン構成、時間帯ヒートマップ、セッション Top ランキング" width="100%"></a></p>
+<p align="center"><a href="../../resources/preview/用量统计.png"><img src="../../resources/preview/用量统计.png" alt="使用量統計：概要指標、トークン消費の積み上げグラフ、トークン構成、時間帯ヒートマップ、セッション Top ランキング" width="100%"></a></p>
 
 <p align="center"><sub>期間概要 · トークンの推移と構成 · 時間帯ヒートマップ · セッション Top ランキング</sub></p>
 
@@ -165,13 +165,13 @@ npm run package:linux # Linux の AppImage / deb を release/ へパッケージ
 
 | グループ | ドキュメント |
 |---|---|
-| 製品とアーキテクチャ | [製品ポジショニングと機能全景](docs/00-产品定位与功能全景.md) · [技術スタックとプロジェクト構成](docs/01-技术栈与工程结构.md) · [システムアーキテクチャと主要な意思決定](docs/02-系统架构与关键决策.md) · [データモデルとデータベース](docs/03-数据模型与数据库.md) · [IPC 契約リファレンス](docs/04-IPC契约参考.md) |
-| ランタイム | [Agent ランタイム抽象](docs/05-Agent运行时抽象.md) · [Claude Code アダプター層](docs/06-Claude-Code适配层.md) · [セッションとチャットのサブシステム](docs/07-会话与聊天子系统.md) · [Claude Code CLI パラメータリファレンス](docs/27-Claude-Code-CLI参数参考.md) |
-| ワークフロー | [グラフモデルと検証](docs/08-工作流-图模型与校验.md) · [スケジューリングと実行](docs/09-工作流-调度与执行.md) · [レビュー、再開、成果物](docs/10-工作流-审核续跑与产物.md) |
-| 能力アセット | [デジタル社員と能力バインディング](docs/11-数字员工与能力绑定.md) · [MCP サービス管理](docs/12-MCP服务管理.md) · [Skill スキル管理](docs/13-Skill技能管理.md) · [ナレッジベースと全文検索](docs/14-知识库与全文检索.md) · [タスクセンターとトリガー](docs/16-任务中心与触发器.md) |
-| 個人の仕事 | [ToDo、プロンプト、週報](docs/26-待办提示词与周报.md) |
-| ワークスペースと UI | [ワークスペース：ファイル、Git、ターミナル](docs/15-工作区-文件-Git-终端.md) · [フロントエンドアーキテクチャと状態管理](docs/17-前端架构与状态管理.md) · [ページとインタラクション仕様](docs/18-页面与交互规格.md) · [デザインシステムとスキン](docs/19-设计系统与皮肤.md) · [設定と Agent 構成](docs/20-设置与Agent配置.md) · [ワークスペースのデザイン言語](docs/25-工作区设计语言.md) |
-| エンジニアリング保証 | [セキュリティとデータ分離](docs/21-安全与数据隔离.md) · [ビルド、パッケージ、リリース、更新](docs/22-构建打包发布与更新.md) · [テストと品質保証](docs/23-测试与质量保障.md) · [複製実装ガイド](docs/24-复刻实施指南.md) |
+| 製品とアーキテクチャ | [製品ポジショニングと機能全景](../design/00-产品定位与功能全景.md) · [技術スタックとプロジェクト構成](../design/01-技术栈与工程结构.md) · [システムアーキテクチャと主要な意思決定](../design/02-系统架构与关键决策.md) · [データモデルとデータベース](../design/03-数据模型与数据库.md) · [IPC 契約リファレンス](../design/04-IPC契约参考.md) |
+| ランタイム | [Agent ランタイム抽象](../design/05-Agent运行时抽象.md) · [Claude Code アダプター層](../design/06-Claude-Code适配层.md) · [セッションとチャットのサブシステム](../design/07-会话与聊天子系统.md) · [Claude Code CLI パラメータリファレンス](../design/27-Claude-Code-CLI参数参考.md) |
+| ワークフロー | [グラフモデルと検証](../design/08-工作流-图模型与校验.md) · [スケジューリングと実行](../design/09-工作流-调度与执行.md) · [レビュー、再開、成果物](../design/10-工作流-审核续跑与产物.md) |
+| 能力アセット | [デジタル社員と能力バインディング](../design/11-数字员工与能力绑定.md) · [MCP サービス管理](../design/12-MCP服务管理.md) · [Skill スキル管理](../design/13-Skill技能管理.md) · [ナレッジベースと全文検索](../design/14-知识库与全文检索.md) · [タスクセンターとトリガー](../design/16-任务中心与触发器.md) |
+| 個人の仕事 | [ToDo、プロンプト、週報](../design/26-待办提示词与周报.md) |
+| ワークスペースと UI | [ワークスペース：ファイル、Git、ターミナル](../design/15-工作区-文件-Git-终端.md) · [フロントエンドアーキテクチャと状態管理](../design/17-前端架构与状态管理.md) · [ページとインタラクション仕様](../design/18-页面与交互规格.md) · [デザインシステムとスキン](../design/19-设计系统与皮肤.md) · [設定と Agent 構成](../design/20-设置与Agent配置.md) · [ワークスペースのデザイン言語](../design/25-工作区设计语言.md) |
+| エンジニアリング保証 | [セキュリティとデータ分離](../design/21-安全与数据隔离.md) · [ビルド、パッケージ、リリース、更新](../design/22-构建打包发布与更新.md) · [テストと品質保証](../design/23-测试与质量保障.md) · [複製実装ガイド](../design/24-复刻实施指南.md) |
 
 ## ロードマップ
 
@@ -197,11 +197,11 @@ npm run package:linux # Linux の AppImage / deb を release/ へパッケージ
 
 - **WeChat**：QR コードをスキャンして作者の WeChat を追加し、問題の報告や使用感の共有をお願いします。
 
-  <img src="resources/preview/wechat-qr.png" alt="作者の WeChat QR コード" width="160" />
+  <img src="../../resources/preview/wechat-qr.png" alt="作者の WeChat QR コード" width="160" />
 
 - **フィードバックとアイデア**：使用中に問題が発生した、または機能の提案がありますか？[Issue を送信](https://github.com/yangshunling/NovaStudio/issues)をお待ちしています。
 - **応援**：このリポジトリに [Star](https://github.com/yangshunling/NovaStudio) を付け、今後のアップデートをフォローしてください。
 
 ## ライセンス
 
-Nova Studio は自由かつオープンソースのソフトウェアで、[MIT ライセンス](LICENSE) に従います。
+Nova Studio は自由かつオープンソースのソフトウェアで、[MIT ライセンス](../../LICENSE) に従います。

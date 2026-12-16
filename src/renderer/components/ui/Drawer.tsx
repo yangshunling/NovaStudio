@@ -127,7 +127,13 @@ export function Drawer({
     });
     // 只有最顶层浮层响应 Esc，避免一次按键关掉抽屉和它上面的确认框
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isTopOverlay(layer)) dismiss();
+      if (
+        e.key === "Escape" &&
+        !e.defaultPrevented &&
+        isTopOverlay(layer)
+      ) {
+        dismiss();
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => {
@@ -240,6 +246,7 @@ export function DrawerCloseButton({ onClose }: { onClose: () => void }) {
       type="button"
       onClick={dismiss ?? onClose}
       title="关闭"
+      aria-label="关闭"
       className="rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
     >
       <X className="h-4 w-4" />

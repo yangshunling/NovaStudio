@@ -92,6 +92,8 @@
   --color-text: var(--c-text);
   --color-text-secondary: var(--c-text-secondary);
   --color-text-muted: var(--c-text-muted);
+  --color-text-faint: var(--c-text-faint);
+  --color-placeholder: var(--c-placeholder);
 
   /* 强调色 */
   --color-accent: var(--c-accent);
@@ -246,9 +248,12 @@ body {
 /* === 键盘焦点（全局兜底） ===
  *
  * 组件里大量 `outline-none` 是为了去掉鼠标点击时的系统描边，但键盘用户因此
- * 完全看不到焦点位置。这里给所有可交互元素补一个统一焦点环：本文件未分层，
+ * 完全看不到焦点位置。这里给按钮 / 链接 / 菜单项补一个统一焦点环：本文件未分层，
  * 优先级高于 Tailwind 的 utilities 层，因此能覆盖 `outline-none`；
  * 组件自己的 `.ui-btn:focus-visible` 仍可覆盖颜色与偏移。
+ *
+ * 表单控件（input / textarea / select）不在此列：文本输入常驻聚焦，
+ * 统一由所在 `.ui-ring` 容器描边变色提示焦点，避免多出一圈强调色外框。
  */
 :where(
   button,
@@ -260,6 +265,15 @@ body {
 ):focus-visible {
   outline: 2px solid var(--c-accent);
   outline-offset: 2px;
+}
+
+/*
+ * 带 .ui-ring 外壳的输入容器（搜索框、带前置图标/附加按钮的输入组）
+ * 获得焦点但焦点落在内部输入框时，让外框同步高亮。
+ * 对 input/textarea/select 自身带 .ui-ring 的情况，focus-within 同样命中自己。
+ */
+.ui-ring:focus-within {
+  border-color: var(--c-input-border-focus, var(--c-accent));
 }
 
 /* === 减少动效 ===
@@ -275,6 +289,12 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  /* 仅压缩时长不够：stagger 的 animation-delay 仍会让卡片分批「晚出现」 */
+  .ui-stagger > * {
+    animation: none !important;
+    animation-delay: 0ms !important;
+    transition-delay: 0ms !important;
   }
 }
 
@@ -1186,20 +1206,17 @@ select.ui-ring {
   }
 }
 
-/* 输入区：抬起的书写纸，聚焦时画一圈柔和光谱环 */
+/* 输入区：与工作区 Git 提交框共用同一套外观（纸面 / 1px 描边 / 聚焦时描边转强调色） */
 .ui-composer {
-  background: var(--c-card-gradient, var(--c-input-bg));
-  box-shadow: var(--c-raised-shadow, var(--c-shadow-sm));
-  transition: border-color var(--c-motion-fast) var(--c-ease-standard),
-    box-shadow var(--c-motion-fast) var(--c-ease-standard);
+  background: var(--c-input-bg);
+  border: 1px solid var(--c-border);
+  transition: border-color var(--c-motion-fast) var(--c-ease-standard);
 }
 .ui-composer:focus-within {
-  border-color: var(--c-input-border-focus);
-  box-shadow: var(--c-glow, 0 0 0 3px var(--c-accent-soft)),
-    var(--c-raised-shadow, var(--c-shadow-sm));
+  border-color: color-mix(in srgb, var(--c-accent) 60%, transparent);
 }
 
-/* 文件拖到输入区上方：极淡强调色底 + 外框同步转强调色，不改变布局 */
+/* 文件拖到输入区上方：极淡强调色底提示可释放，不改变布局 */
 .ui-composer-drop {
   background: color-mix(in srgb, var(--c-accent) 7%, transparent);
 }

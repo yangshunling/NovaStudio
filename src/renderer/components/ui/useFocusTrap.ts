@@ -8,7 +8,7 @@
  */
 
 import { useEffect, type RefObject } from "react";
-import { isTopOverlay } from "./overlayStack";
+import { isTopModal } from "./overlayStack";
 
 const FOCUSABLE = [
   "a[href]",
@@ -28,7 +28,7 @@ export function useFocusTrap(
     if (!active) return;
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Tab" || !isTopOverlay(layer)) return;
+      if (event.key !== "Tab" || !isTopModal(layer)) return;
 
       const panel = panelRef.current;
       if (!panel) return;

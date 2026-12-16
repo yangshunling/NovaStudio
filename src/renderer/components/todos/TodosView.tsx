@@ -26,6 +26,7 @@ import type { TodoDraft, TodoItem } from "@shared/types";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { useLoad } from "../../hooks/useLoad";
+import { usePersistentState } from "../../hooks/usePersistentState";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
 import { Page, PageBody, PageHeader } from "../ui/Page";
@@ -78,7 +79,15 @@ export function TodosView() {
     setData,
   } = useLoad(() => ipc.listTodos(), [] as TodoItem[]);
 
-  const [filter, setFilter] = useState<TodoFilter>("pending");
+  const [filter, setFilter] = usePersistentState<TodoFilter>(
+    "nova-todo-filter",
+    "pending",
+    {
+      parse: (raw) =>
+        raw === "all" || raw === "done" ? raw : "pending",
+      serialize: (value) => value,
+    },
+  );
   const [sort, setSort] = useState<TodoSort>("manual");
   const [query, setQuery] = useState("");
   const [activeTags, setActiveTags] = useState<string[]>([]);
@@ -367,6 +376,30 @@ export function TodosView() {
     }
   };
 
+  /** 键盘替代拖拽：Alt+↑/↓ 在当前分组内移动一格（复用拖拽落点逻辑） */
+  const moveTodoByKeyboard = (
+    id: string,
+    direction: "up" | "down",
+  ) => {
+    if (sort !== "manual") return;
+    const todo = todos.find((item) => item.id === id);
+    if (!todo || todo.done) return;
+    const siblings = sortTodos(
+      todos.filter((item) => !item.done && isSameGroup(item, todo)),
+      "manual",
+    );
+    const index = siblings.findIndex((item) => item.id === id);
+    if (index < 0) return;
+    const target = siblings[direction === "up" ? index - 1 : index + 1];
+    if (!target) return;
+    // 借用拖拽落点：上移放到前一项之前，下移放到后一项之后
+    setDraggingId(id);
+    void handleDrop(
+      target.id,
+      direction === "up" ? "before" : "after",
+    );
+  };
+
   const renderRow = (todo: TodoItem, manualSort: boolean) => (
     <TodoRow
       key={todo.id}
@@ -387,6 +420,7 @@ export function TodosView() {
       onDragOver={handleDragOver}
       onDrop={(id, position) => void handleDrop(id, position)}
       onDragEnd={resetDrag}
+      onMove={moveTodoByKeyboard}
     />
   );
 
@@ -586,6 +620,7 @@ export function TodosView() {
                           <button
                             key={tag}
                             type="button"
+                            aria-pressed={active}
                             onClick={() => toggleTagFilter(tag)}
                             className={`rounded-md border px-2 py-0.5 ui-type-sub transition-colors ${
                               active

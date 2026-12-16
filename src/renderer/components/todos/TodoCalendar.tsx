@@ -10,7 +10,7 @@
  * - 灰：只有已完成
  */
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { TodoItem } from "@shared/types";
 import { startOfDay } from "@shared/time";
@@ -40,6 +40,7 @@ export function TodoCalendar({
   const [viewMonth, setViewMonth] = useState(() =>
     startOfMonth(selectedDate ?? now),
   );
+  const gridRef = useRef<HTMLDivElement>(null);
 
   /** 按天汇总截止任务，供日期下方的小圆点使用 */
   const dayMarks = useMemo(() => {
@@ -82,6 +83,58 @@ export function TodoCalendar({
 
   const monthDate = new Date(viewMonth);
   const monthLabel = `${monthDate.getFullYear()}年${monthDate.getMonth() + 1}月`;
+
+  /*
+   * roving tabindex：只保留一个 Tab 停靠点（选中日 → 今天 → 当月第一天），
+   * 其余日期通过方向键在网格内移动，避免 42 个按钮把键盘用户困在日历里。
+   */
+  const selectedIndex =
+    selectedDate !== null ? cells.indexOf(startOfDay(selectedDate)) : -1;
+  const todayIndex = cells.indexOf(today);
+  const firstInMonthIndex = cells.findIndex((ts) => {
+    const date = new Date(ts);
+    return (
+      date.getMonth() === monthDate.getMonth() &&
+      date.getFullYear() === monthDate.getFullYear()
+    );
+  });
+  const tabStopIndex =
+    selectedIndex >= 0
+      ? selectedIndex
+      : todayIndex >= 0
+        ? todayIndex
+        : Math.max(0, firstInMonthIndex);
+
+  const focusCell = (index: number) => {
+    requestAnimationFrame(() => {
+      gridRef.current
+        ?.querySelector<HTMLElement>(`[data-cal-index="${index}"]`)
+        ?.focus();
+    });
+  };
+
+  const handleCellKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    let next = index;
+    if (event.key === "ArrowRight") next = index + 1;
+    else if (event.key === "ArrowLeft") next = index - 1;
+    else if (event.key === "ArrowDown") next = index + 7;
+    else if (event.key === "ArrowUp") next = index - 7;
+    else if (event.key === "Home") next = index - (index % 7);
+    else if (event.key === "End") next = index - (index % 7) + 6;
+    else return;
+    event.preventDefault();
+    if (next < 0 || next >= cells.length) return;
+    const targetTs = cells[next];
+    const target = new Date(targetTs);
+    const targetInMonth =
+      target.getMonth() === monthDate.getMonth() &&
+      target.getFullYear() === monthDate.getFullYear();
+    if (!targetInMonth) setViewMonth(startOfMonth(targetTs));
+    focusCell(next);
+  };
 
   const shiftMonth = (delta: number) => {
     const next = new Date(viewMonth);
@@ -136,8 +189,8 @@ export function TodoCalendar({
         ))}
       </div>
 
-      <div className="grid grid-cols-7 gap-y-0.5">
-        {cells.map((ts) => {
+      <div ref={gridRef} role="grid" aria-label={monthLabel} className="grid grid-cols-7 gap-y-0.5">
+        {cells.map((ts, index) => {
           const date = new Date(ts);
           const inMonth =
             date.getMonth() === monthDate.getMonth() &&
@@ -150,7 +203,7 @@ export function TodoCalendar({
               ? "bg-error"
               : mark.pending > 0
                 ? "bg-accent"
-                : "bg-text-muted/40"
+                : "bg-text-faint"
             : null;
           // 选中日是蓝底，圆点改用前景色，否则会与底色糊在一起
           const dotClass = isSelected ? "bg-accent-foreground/80" : dot;
@@ -161,7 +214,7 @@ export function TodoCalendar({
               ? "bg-accent-soft font-medium text-accent ring-1 ring-accent/30"
               : inMonth
                 ? "text-text-secondary hover:bg-surface-hover hover:text-text"
-                : "text-text-muted/40 hover:bg-surface-hover/60";
+                : "text-text-faint hover:bg-surface-hover/60";
 
           const taskCount = mark ? mark.pending + mark.done : 0;
 
@@ -169,6 +222,10 @@ export function TodoCalendar({
             <button
               key={ts}
               type="button"
+              role="gridcell"
+              data-cal-index={index}
+              tabIndex={index === tabStopIndex ? 0 : -1}
+              onKeyDown={(event) => handleCellKeyDown(event, index)}
               onClick={() => {
                 if (!inMonth) setViewMonth(startOfMonth(ts));
                 onSelectDate(isSelected ? null : ts);
@@ -176,7 +233,7 @@ export function TodoCalendar({
               aria-label={`${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日${
                 taskCount > 0 ? `，${taskCount} 件任务` : ""
               }`}
-              aria-pressed={isSelected}
+              aria-selected={isSelected}
               className={`relative mx-auto flex h-8 w-8 items-center justify-center rounded-md ui-type-note transition-colors ${stateClass}`}
             >
               {date.getDate()}

@@ -11,9 +11,14 @@ import { useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import {
+  Clipboard,
+  Copy,
+  Eraser,
   PanelRightOpen,
   RotateCcw,
   SquareTerminal,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import "@xterm/xterm/css/xterm.css";
 import { useTerminalStore, type TerminalSession } from "../../stores/terminal";
@@ -21,6 +26,8 @@ import { ipc } from "../../lib/ipc";
 import { copyText, readText } from "../../lib/clipboard";
 import { newId } from "../../lib/utils";
 import { useSkin } from "../../hooks/useTheme";
+import { useContextMenu } from "../../hooks/useContextMenu";
+import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import { Button } from "../ui/Button";
 import { PageHeader } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
@@ -34,8 +41,34 @@ import { IconButton } from "../ui/IconButton";
 const SYSTEM_MONO_FONT =
   'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
 
-/** 终端字号固定，不跟随界面字号设置，保证各平台列宽与行高一致 */
-const TERMINAL_FONT_SIZE = 15;
+/** 终端字号：默认 15，可手动缩放并持久化；不跟随界面字号设置 */
+const DEFAULT_TERMINAL_FONT_SIZE = 15;
+const MIN_TERMINAL_FONT_SIZE = 11;
+const MAX_TERMINAL_FONT_SIZE = 24;
+const FONT_SIZE_KEY = "nova-terminal-font-size";
+
+function readStoredFontSize(): number {
+  try {
+    const raw = localStorage.getItem(FONT_SIZE_KEY);
+    const size = raw ? Number(raw) : NaN;
+    if (Number.isFinite(size)) {
+      return Math.min(
+        MAX_TERMINAL_FONT_SIZE,
+        Math.max(MIN_TERMINAL_FONT_SIZE, Math.round(size)),
+      );
+    }
+  } catch {
+    // localStorage 不可用时使用默认字号
+  }
+  return DEFAULT_TERMINAL_FONT_SIZE;
+}
+
+function clampFontSize(size: number): number {
+  return Math.min(
+    MAX_TERMINAL_FONT_SIZE,
+    Math.max(MIN_TERMINAL_FONT_SIZE, Math.round(size)),
+  );
+}
 
 export function TerminalView({
   tab,
@@ -52,6 +85,9 @@ export function TerminalView({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
+  const fitRef = useRef<FitAddon | null>(null);
+  /** 当前 PTY 的进程 id（随 generation 变化）；输入 / 输出以它为准 */
+  const processIdRef = useRef<string | null>(null);
   const [runtime, setRuntime] = useState<{
     id: string;
     shell: string;
@@ -59,28 +95,49 @@ export function TerminalView({
   } | null>(null);
   const skin = useSkin();
   /** PTY 退出后置为退出码，用于在顶栏给出「重新启动」入口 */
-  const [exited, setExited] = useState<number | null>(null);
+  const [exited, setExited] = useState<number | null>(tab.exited ?? null);
+  const [fontSize, setFontSize] = useState(readStoredFontSize);
+  const fontSizeRef = useRef(fontSize);
+  fontSizeRef.current = fontSize;
   const restart = useTerminalStore((s) => s.restart);
+  const setStoreExited = useTerminalStore((s) => s.setExited);
 
+  const {
+    menu,
+    closing: menuClosing,
+    openAt: openMenu,
+    close: closeMenu,
+    ref: menuRef,
+  } = useContextMenu<null>(MENU_WIDTH, 200);
+
+  const changeFontSize = (next: number) => {
+    const clamped = clampFontSize(next);
+    if (clamped === fontSizeRef.current) return;
+    setFontSize(clamped);
+    try {
+      localStorage.setItem(FONT_SIZE_KEY, String(clamped));
+    } catch {
+      // 仅影响下次启动的默认字号
+    }
+  };
+
+  /*
+   * 终端实例只在标签创建时建一次：重启 PTY（generation 变化）复用同一个
+   * xterm 实例，保留之前的回滚缓冲与输出日志，只重建 shell 进程。
+   */
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    setExited(null);
-    setRuntime(null);
-    const processId = `${tab.id}:${tab.generation}:${newId()}`;
-    // 换肤不会重建终端（见下方依赖说明），所以这里取挂载时的皮肤明暗；
-    // 之后的皮肤切换由专门的 effect 更新 options.theme。
+    // 换肤不会重建终端（见下方主题 effect），这里取挂载时的皮肤明暗
     const theme = terminalTheme(skin.appearance);
     // 先写容器背景：.xterm-viewport 会继承它，避免首帧出现默认黑边
     container.style.setProperty("--c-terminal-bg", theme.background);
     const term = new Terminal({
       cursorBlink: true,
       convertEol: false,
-      // 字体与字号都固定：不跟随界面设置，换肤/改字号也不重建组件，
-      // 避免重启 PTY、丢掉正在运行的 claude 会话。
       fontFamily: SYSTEM_MONO_FONT,
-      fontSize: TERMINAL_FONT_SIZE,
+      fontSize: fontSizeRef.current,
       lineHeight: 1.25,
       scrollback: 10000,
       // FitAddon 会从可用宽度里扣掉 overviewRuler.width（未设置时默认 14px），
@@ -93,20 +150,23 @@ export function TerminalView({
     term.loadAddon(fit);
     term.open(container);
     terminalRef.current = term;
+    fitRef.current = fit;
 
     let disposed = false;
     const dataSub = ipc.on.terminalData((payload) => {
-      if (payload.id === processId) term.write(payload.data);
+      if (payload.id === processIdRef.current) term.write(payload.data);
     });
     const exitSub = ipc.on.terminalExit((payload) => {
-      if (payload.id !== processId) return;
+      if (payload.id !== processIdRef.current) return;
       setExited(payload.exitCode);
+      setStoreExited(tab.id, payload.exitCode);
       term.writeln(
         `\r\n\x1b[90m[process exited with code ${payload.exitCode}]\x1b[0m`,
       );
     });
     const inputSub = term.onData((data) => {
-      void ipc.writeTerminal(processId, data);
+      const id = processIdRef.current;
+      if (id) void ipc.writeTerminal(id, data);
     });
 
     /**
@@ -126,8 +186,8 @@ export function TerminalView({
         term.paste(text);
         return;
       }
-      // 读不到剪贴板时退回到「把按键交给终端程序」，保留它的图片粘贴能力
-      void ipc.writeTerminal(processId, "\x16");
+      const id = processIdRef.current;
+      if (id) void ipc.writeTerminal(id, "\x16");
     };
 
     term.attachCustomKeyEventHandler((event) => {
@@ -157,6 +217,26 @@ export function TerminalView({
         }
       }
 
+      // 字号缩放快捷键：Ctrl/Cmd + = / - / 0
+      if (event.ctrlKey || event.metaKey) {
+        const current = fontSizeRef.current;
+        if (key === "=" || key === "+") {
+          event.preventDefault();
+          changeFontSize(current + 1);
+          return false;
+        }
+        if (key === "-") {
+          event.preventDefault();
+          changeFontSize(current - 1);
+          return false;
+        }
+        if (key === "0") {
+          event.preventDefault();
+          changeFontSize(DEFAULT_TERMINAL_FONT_SIZE);
+          return false;
+        }
+      }
+
       return true;
     });
 
@@ -167,7 +247,8 @@ export function TerminalView({
       if (!container.clientWidth || !container.clientHeight) return;
       try {
         fit.fit();
-        void ipc.resizeTerminal(processId, term.cols, term.rows);
+        const id = processIdRef.current;
+        if (id) void ipc.resizeTerminal(id, term.cols, term.rows);
       } catch {
         // 容器在切换标签时可能暂时无尺寸。
       }
@@ -178,27 +259,6 @@ export function TerminalView({
     observer.observe(container);
     requestAnimationFrame(fitTerminal);
 
-    void ipc
-      .createTerminal(processId, tab.cwd, term.cols, term.rows)
-      .then((result) => {
-        if (disposed) {
-          void ipc.killTerminal(processId);
-          return;
-        }
-        setRuntime(result);
-        // createTerminal 是异步的：第一帧的 fit 可能先于 PTY 创建发出，
-        // 主进程会因找不到会话而忽略。这里在创建完成后再同步一次尺寸。
-        requestAnimationFrame(fitTerminal);
-        term.focus();
-      })
-      .catch((error) => {
-        if (disposed) return;
-        setExited(-1);
-        term.writeln(
-          `\x1b[31mFailed to start terminal: ${String(error)}\x1b[0m`,
-        );
-      });
-
     return () => {
       disposed = true;
       observer.disconnect();
@@ -207,24 +267,115 @@ export function TerminalView({
       inputSub.dispose();
       term.dispose();
       terminalRef.current = null;
+      fitRef.current = null;
+      const id = processIdRef.current;
+      processIdRef.current = null;
+      if (id) void ipc.killTerminal(id);
+    };
+    // 字体 / 字号变化走单独 effect，不销毁终端；generation 由下一个 effect 处理
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab.id]);
+
+  /** 启动 / 重启 PTY：复用已有 xterm 实例，保留之前的输出缓冲 */
+  useEffect(() => {
+    const term = terminalRef.current;
+    if (!term) return;
+
+    setRuntime(null);
+    setExited(null);
+    setStoreExited(tab.id, null);
+    if (tab.generation > 0) {
+      term.writeln("\r\n\x1b[90m[正在重新启动终端…]\x1b[0m");
+    }
+
+    const processId = `${tab.id}:${tab.generation}:${newId()}`;
+    processIdRef.current = processId;
+    let cancelled = false;
+
+    const fitNow = () => {
+      const container = containerRef.current;
+      const fit = fitRef.current;
+      if (!container || !fit || !container.clientWidth || !container.clientHeight) {
+        return;
+      }
+      try {
+        fit.fit();
+        void ipc.resizeTerminal(processId, term.cols, term.rows);
+      } catch {
+        // 容器暂时无尺寸
+      }
+    };
+
+    void ipc
+      .createTerminal(processId, tab.cwd, term.cols, term.rows)
+      .then((result) => {
+        if (cancelled) {
+          void ipc.killTerminal(processId);
+          return;
+        }
+        setRuntime(result);
+        // createTerminal 是异步的：第一帧的 fit 可能先于 PTY 创建发出，
+        // 主进程会因找不到会话而忽略。这里在创建完成后再同步一次尺寸。
+        requestAnimationFrame(fitNow);
+        term.focus();
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setExited(-1);
+        setStoreExited(tab.id, -1);
+        term.writeln(
+          `\x1b[31mFailed to start terminal: ${String(error)}\x1b[0m`,
+        );
+      });
+
+    return () => {
+      cancelled = true;
+      if (processIdRef.current === processId) processIdRef.current = null;
       void ipc.killTerminal(processId);
     };
-    // 字体与字号固定，不放进依赖；改字号不应销毁并重建 PTY。
-    // generation 变化表示用户点了「重新启动」，需要重开一个 PTY。
-  }, [tab.cwd, tab.id, tab.generation]);
+  }, [tab.id, tab.cwd, tab.generation, setStoreExited]);
 
+  // 皮肤切换：只更新终端配色，不重建 PTY
   useEffect(() => {
     const term = terminalRef.current;
     if (!term) return;
     const theme = terminalTheme(skin.appearance);
     term.options.theme = theme;
-    // 把终端背景色写到容器变量上：.xterm-viewport 残留 xterm.css 的 #000 背景，
-    // 需要用同一变量覆盖，否则字符区四周留白会被涂成黑/灰边。
     containerRef.current?.style.setProperty(
       "--c-terminal-bg",
       theme.background,
     );
   }, [skin.id, skin.appearance]);
+
+  // 字号变化：更新 xterm 并重新适配列宽
+  useEffect(() => {
+    const term = terminalRef.current;
+    if (!term) return;
+    term.options.fontSize = fontSize;
+    const fit = fitRef.current;
+    const container = containerRef.current;
+    if (fit && container && container.clientWidth && container.clientHeight) {
+      requestAnimationFrame(() => {
+        try {
+          fit.fit();
+          const id = processIdRef.current;
+          if (id) void ipc.resizeTerminal(id, term.cols, term.rows);
+        } catch {
+          // 容器暂时无尺寸
+        }
+      });
+    }
+  }, [fontSize]);
+
+  const copySelection = () => {
+    const selection = terminalRef.current?.getSelection() ?? "";
+    if (selection) void copyText(selection);
+  };
+
+  const paste = async () => {
+    const text = await readText();
+    if (text) terminalRef.current?.paste(text);
+  };
 
   return (
     <main className="flex h-full min-h-0 flex-col overflow-hidden">
@@ -237,29 +388,105 @@ export function TerminalView({
         hue="blue"
         subtitle={`${runtime?.shell ?? "shell"} · ${runtime?.cwd ?? tab.cwd}`}
         actions={
-          exited !== null ? (
-            <>
-              <span className="ui-type-note text-text-muted">
-                {exited === -1 ? "启动失败" : `终端已退出（${exited}）`}
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<RotateCcw className="h-3.5 w-3.5" />}
-                onClick={() => restart(tab.id)}
-              >
-                重新启动
-              </Button>
-            </>
-          ) : onToggleWorkspace && !showWorkspace ? (
-            /* 面板打开时由面板自身的关闭按钮收起，这里只保留「重新打开」入口 */
-            <WorkspaceToggleButton onToggle={onToggleWorkspace} />
-          ) : undefined
+          <>
+            <IconButton
+              icon={<ZoomOut className="h-3.5 w-3.5" />}
+              label="缩小终端字号"
+              size="sm"
+              tone="muted"
+              disabled={fontSize <= MIN_TERMINAL_FONT_SIZE}
+              onClick={() => changeFontSize(fontSize - 1)}
+            />
+            <IconButton
+              icon={<ZoomIn className="h-3.5 w-3.5" />}
+              label="放大终端字号"
+              size="sm"
+              tone="muted"
+              disabled={fontSize >= MAX_TERMINAL_FONT_SIZE}
+              onClick={() => changeFontSize(fontSize + 1)}
+            />
+            {exited !== null ? (
+              <>
+                <span className="ui-type-note text-text-muted">
+                  {exited === -1 ? "启动失败" : `终端已退出（${exited}）`}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={<RotateCcw className="h-3.5 w-3.5" />}
+                  onClick={() => restart(tab.id)}
+                >
+                  重新启动
+                </Button>
+              </>
+            ) : onToggleWorkspace && !showWorkspace ? (
+              /* 面板打开时由面板自身的关闭按钮收起，这里只保留「重新打开」入口 */
+              <WorkspaceToggleButton onToggle={onToggleWorkspace} />
+            ) : null}
+          </>
         }
       />
       {/* 内边距由 .ui-terminal .xterm 提供：FitAddon 会从可用尺寸里扣除
           .xterm 自身的 padding，放在容器上则不会被扣，终端会被裁掉。 */}
-      <div ref={containerRef} className="ui-terminal min-h-0 flex-1 overflow-hidden" />
+      <div
+        ref={containerRef}
+        className="ui-terminal min-h-0 flex-1 overflow-hidden"
+        onContextMenu={(event) => {
+          event.preventDefault();
+          openMenu(null, event);
+        }}
+      />
+
+      {menu && (
+        <MenuPanel
+          x={menu.x}
+          y={menu.y}
+          menuRef={menuRef}
+          closing={menuClosing}
+        >
+          <MenuItem
+            icon={Copy}
+            label="复制选中"
+            onClick={() => {
+              closeMenu();
+              copySelection();
+            }}
+          />
+          <MenuItem
+            icon={Clipboard}
+            label="粘贴"
+            onClick={() => {
+              closeMenu();
+              void paste();
+            }}
+          />
+          <MenuItem
+            icon={Eraser}
+            label="清屏"
+            onClick={() => {
+              closeMenu();
+              terminalRef.current?.clear();
+            }}
+          />
+          <MenuSeparator />
+          <MenuItem
+            icon={ZoomIn}
+            label="放大字号"
+            onClick={() => {
+              closeMenu();
+              changeFontSize(fontSize + 1);
+            }}
+          />
+          <MenuItem
+            icon={ZoomOut}
+            label="缩小字号"
+            onClick={() => {
+              closeMenu();
+              changeFontSize(fontSize - 1);
+            }}
+          />
+        </MenuPanel>
+      )}
     </main>
   );
 }
@@ -354,4 +581,3 @@ function readCssValue(name: string, fallback: string): string {
     .trim();
   return value || fallback;
 }
-

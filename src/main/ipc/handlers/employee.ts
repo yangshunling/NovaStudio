@@ -9,6 +9,7 @@
 import * as db from "../../db/sqlite";
 import { handle } from "../register";
 import { removeEmployeeRuntime } from "../../employees/runtime";
+import { sanitizeSkillKey } from "../../employees/assets";
 import { EMPLOYEE_SESSION_IN_USE } from "../../../shared/contracts/ipc";
 import type { DigitalEmployeeDraft } from "../../../shared/types";
 import type { AgentService } from "../../agents/agent-service";
@@ -19,6 +20,13 @@ function normalizeDraft(draft: DigitalEmployeeDraft): DigitalEmployeeDraft {
   const name = draft.name.trim();
   if (!name) throw new Error("数字员工名称不能为空");
   if (name.length > 60) throw new Error("数字员工名称不能超过 60 个字符");
+  // 技能引用键会被拼进员工 home 的目录名，入口即拒绝路径越界字符
+  for (const skill of draft.skills ?? []) {
+    const raw = skill.assetId || skill.name || "";
+    if (!sanitizeSkillKey(raw)) {
+      throw new Error(`非法的技能引用：${skill.name || raw || "未命名"}`);
+    }
+  }
   return { ...draft, name };
 }
 
