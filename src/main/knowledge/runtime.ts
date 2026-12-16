@@ -9,6 +9,7 @@
  */
 
 import { listKnowledgeBases, listKnowledgeFilesForAsset } from "./catalog";
+import { t } from "../i18n";
 import type { EmployeeKnowledge } from "../../shared/types";
 
 /** 提示词里每个知识库最多列出的文件数，超出部分让 Agent 自行浏览目录 */
@@ -77,16 +78,17 @@ export async function resolveEmployeeKnowledge(
 
   for (const binding of enabled) {
     const asset = binding.assetId ? byId.get(binding.assetId) : undefined;
-    const label = binding.name || binding.assetId || "未命名知识库";
+    const label =
+      binding.name || binding.assetId || t("assets.main.kb.untitled");
 
     if (!asset) {
-      warnings.push(`知识库「${label}」不存在（可能已被删除），已跳过`);
+      warnings.push(t("assets.main.kb.runtimeMissing", { name: label }));
       continue;
     }
 
     const files = await listKnowledgeFilesForAsset(asset);
     if (files.length === 0) {
-      warnings.push(`知识库「${asset.name}」没有任何文件，已跳过`);
+      warnings.push(t("assets.main.kb.runtimeEmpty", { name: asset.name }));
       continue;
     }
 

@@ -9,18 +9,21 @@
  * 颜色跟随 currentColor，尺寸由外部 className 控制。
  */
 
+import { useT } from "../../i18n";
+
 export function Spinner({
   className = "",
-  label = "正在加载",
+  label,
 }: {
   className?: string;
   label?: string;
 }) {
+  const t = useT();
   return (
     <svg
       viewBox="0 0 24 24"
       role="status"
-      aria-label={label}
+      aria-label={label ?? t("empty.loading")}
       className={`ui-spinner ${className}`.trim()}
       fill="none"
       stroke="currentColor"

@@ -26,6 +26,7 @@ import { stripPreTag } from "../../lib/utils";
 import { copyText } from "../../lib/clipboard";
 import { toast } from "../../stores/toast";
 import { useSkin } from "../../hooks/useTheme";
+import { useT } from "../../i18n";
 import { ipc } from "../../lib/ipc";
 import {
   MARKDOWN_BLOCK_THRESHOLD,
@@ -73,6 +74,7 @@ function MarkdownImage({
   node: _node,
   ...props
 }: React.ImgHTMLAttributes<HTMLImageElement> & { node?: unknown }) {
+  const t = useT();
   const context = useContext(MarkdownImageContext);
   const external = !src || EXTERNAL_SRC.test(src);
   const [resolved, setResolved] = useState<string | null>(external ? src ?? null : null);
@@ -117,7 +119,7 @@ function MarkdownImage({
         title={src}
         className="ui-type-sub my-2 inline-flex items-center rounded-sm border border-border bg-surface px-2 py-1 text-text-muted"
       >
-        图片无法加载：{alt || src}
+        {t("shell.markdown.imageLoadFailed", { target: alt || src || "" })}
       </span>
     );
   }
@@ -140,6 +142,7 @@ function MarkdownImage({
 
 /** 代码块组件 — Shiki 高亮（主题取自当前皮肤） */
 function CodeBlock({ code, lang }: { code: string; lang: string }) {
+  const t = useT();
   const { codeTheme } = useSkin();
   const streaming = useContext(MarkdownStreamingContext);
   const [highlighted, setHighlighted] = useState<string | null>(null);
@@ -160,7 +163,7 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
   const copy = () => {
     void copyText(code).then((ok) => {
       if (!ok) {
-        toast.error("复制失败，请手动选择代码");
+        toast.error(t("shell.markdown.copyFailed"));
         return;
       }
       setCopied(true);
@@ -226,8 +229,8 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
       <button
         type="button"
         onClick={copy}
-        title={copied ? "已复制" : "复制代码"}
-        aria-label={copied ? "已复制" : "复制代码"}
+        title={copied ? t("shell.action.copied") : t("shell.action.copyCode")}
+        aria-label={copied ? t("shell.action.copied") : t("shell.action.copyCode")}
         className="absolute right-2 top-2 rounded-md border border-border/70 bg-surface/90 p-1.5 text-text-muted opacity-0 shadow-[var(--c-shadow-sm)] backdrop-blur-sm transition-[opacity,color] hover:text-text focus-visible:opacity-100 group-hover/code:opacity-100"
       >
         {copied ? (

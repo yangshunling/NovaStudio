@@ -22,6 +22,7 @@ import {
   type TriggerScheduler,
 } from "../workflow/trigger-scheduler";
 import { flushEvents, getMainWindow, push, setMainWindow } from "./push";
+import { t } from "../i18n";
 import { registerAgentHandlers } from "./handlers/agent";
 import { registerSessionHandlers } from "./handlers/session";
 import { registerProjectHandlers } from "./handlers/project";
@@ -85,7 +86,7 @@ export function stopTerminals(): void {
 export function denyPendingPermissions(): void {
   attachMainWindow(null);
   agentService?.denyAllPending(
-    "Nova 窗口已关闭，无法确认工具授权，已自动拒绝该工具调用。",
+    t("shell.main.ipc.windowClosedDeny"),
     "window-closed",
   );
 }

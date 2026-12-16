@@ -11,6 +11,7 @@ import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
 import { useIpcSubscription } from "../../hooks/useIpcSubscription";
+import { t } from "../../i18n";
 
 export interface AgentInstallState {
   installing: boolean;
@@ -69,7 +70,7 @@ export function useAgentInstall({
       if (result.output) setLog(result.output);
 
       if (!result.ok) {
-        const message = result.error ?? "安装失败";
+        const message = result.error ?? t("agents.install.failed");
         setError(message);
         toast.error(message);
         return;
@@ -78,8 +79,8 @@ export function useAgentInstall({
       setInstalledVersion(result.version ?? null);
       toast.success(
         result.version
-          ? `Claude Code ${result.version} 安装完成`
-          : "Claude Code 安装完成",
+          ? t("agents.install.successWithVersion", { version: result.version })
+          : t("agents.install.success"),
       );
 
       // 刷新失败不应把一次成功的安装误报成失败

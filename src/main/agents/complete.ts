@@ -9,6 +9,7 @@
 import type { AgentProvider } from "./types";
 import { getProvider, listProviders } from "./registry";
 import * as db from "../db/sqlite";
+import { t } from "../i18n";
 
 /** 已确认具备一次性生成能力的 provider */
 type CompletionProvider = AgentProvider & {
@@ -24,11 +25,18 @@ export function resolveCompletionProvider(purpose: string): CompletionProvider {
     const preferred = getProvider(configured);
     if (preferred?.complete) return preferred as CompletionProvider;
     if (preferred) {
-      throw new Error(`${preferred.manifest.displayName} 不支持${purpose}`);
+      throw new Error(
+        t("agents.error.unsupportedPurpose", {
+          name: preferred.manifest.displayName,
+          purpose,
+        }),
+      );
     }
   }
 
   const fallback = listProviders().find((provider) => provider.complete);
-  if (!fallback) throw new Error(`当前 Agent 不支持${purpose}`);
+  if (!fallback) {
+    throw new Error(t("agents.error.currentAgentUnsupportedPurpose", { purpose }));
+  }
   return fallback as CompletionProvider;
 }

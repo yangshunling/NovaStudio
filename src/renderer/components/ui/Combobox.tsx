@@ -13,6 +13,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { FORM_INPUT_CLASS } from "./Field";
 import { estimateMenuHeight, placePopup } from "../../lib/popup";
 import { useDismissableLayer } from "../../hooks/useDismissableLayer";
+import { useT } from "../../i18n";
 
 export interface ComboboxOption {
   value: string;
@@ -63,6 +64,7 @@ export function Combobox({
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
 }: ComboboxProps) {
+  const t = useT();
   const listboxId = useId();
   const optionId = (index: number) => `${listboxId}-option-${index}`;
   const [open, setOpen] = useState(false);
@@ -232,7 +234,7 @@ export function Combobox({
       <button
         type="button"
         tabIndex={-1}
-        aria-label="展开候选项"
+        aria-label={t("shell.action.expandOptions")}
         onClick={() => {
           if (open) close();
           else openMenu();
@@ -264,7 +266,7 @@ export function Combobox({
           >
             {visibleOptions.length === 0 ? (
               <div className="px-2.5 py-2 ui-type-note text-text-muted">
-                {freeText ? "无匹配项，可直接输入自定义值" : "无匹配项"}
+                {freeText ? t("shell.combobox.noMatchFreeText") : t("shell.combobox.noMatch")}
               </div>
             ) : (
               visibleOptions.map((option, index) => {

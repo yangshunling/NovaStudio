@@ -17,6 +17,7 @@ import { useEmployeesStore } from "../../stores/employees";
 import type { AutomationTask, Project } from "@shared/types";
 import type { AgentInfo } from "@shared/contracts/agent";
 import { Spinner } from "../ui/Spinner";
+import { useT } from "../../i18n";
 
 export function TaskCard({
   task,
@@ -38,6 +39,7 @@ export function TaskCard({
   /** 当前任务正在提交的操作：按钮禁用并显示进行中，防止重复点击 */
   pending?: "retry" | "stop" | "delete" | null;
 }) {
+  const t = useT();
   const employees = useEmployeesStore((s) => s.employees);
   const employee = task.employeeId
     ? employees.find((item) => item.id === task.employeeId)
@@ -54,7 +56,11 @@ export function TaskCard({
     <div
       role={canViewDetail ? "button" : undefined}
       tabIndex={canViewDetail ? 0 : undefined}
-      aria-label={canViewDetail ? `查看任务详情：${task.prompt}` : undefined}
+      aria-label={
+        canViewDetail
+          ? t("automation.card.viewDetailAria", { prompt: task.prompt })
+          : undefined
+      }
       aria-busy={pending ? true : undefined}
       onKeyDown={(event) => {
         if (!canViewDetail) return;
@@ -116,11 +122,17 @@ export function TaskCard({
       <div className="mt-2 flex items-center gap-1 ui-type-sub text-text-muted">
         <Clock className="h-3 w-3" />
         {isRunning && task.startedAt
-          ? `执行中 · ${timeAgo(task.startedAt)}`
+          ? t("automation.card.statusRunning", {
+              time: timeAgo(task.startedAt),
+            })
           : isCompleted && task.completedAt
-            ? `完成 · ${timeAgo(task.completedAt)}`
+            ? t("automation.card.statusCompleted", {
+                time: timeAgo(task.completedAt),
+              })
             : isFailed && task.completedAt
-              ? `失败 · ${timeAgo(task.completedAt)}`
+              ? t("automation.card.statusFailed", {
+                  time: timeAgo(task.completedAt),
+                })
               : timeAgo(task.createdAt)}
       </div>
 
@@ -137,12 +149,19 @@ export function TaskCard({
             <IconButton
               icon={
                 pending === "retry" ? (
-                  <Spinner className="h-4 w-4" label="正在重试" />
+                  <Spinner
+ className="h-4 w-4"
+                    label={t("automation.card.retrying")}
+                  />
                 ) : (
                   <RotateCcw className="h-4 w-4" />
                 )
               }
-              label={isCompleted ? "重新执行任务" : "重试任务"}
+              label={
+                isCompleted
+                  ? t("automation.card.rerun")
+                  : t("automation.card.retry")
+              }
               tone="accent"
               disabled={Boolean(pending)}
               onClick={(e) => { e.stopPropagation(); if (!pending) onRetry(); }}
@@ -158,13 +177,16 @@ export function TaskCard({
       {isRunning && (
         <div className="absolute right-2 top-2 flex items-center gap-1">
           {pending === "stop" ? (
-            <Spinner className="h-4 w-4 text-accent" label="正在停止" />
+            <Spinner
+              className="h-4 w-4 text-accent"
+              label={t("automation.card.stopping")}
+            />
           ) : (
             <Spinner className="h-4 w-4 text-accent" />
           )}
           <IconButton
             icon={<Square className="h-3.5 w-3.5" />}
-            label="停止执行"
+            label={t("automation.card.stop")}
             tone="danger"
             disabled={Boolean(pending)}
             onClick={(e) => { e.stopPropagation(); if (!pending) onStop(); }}

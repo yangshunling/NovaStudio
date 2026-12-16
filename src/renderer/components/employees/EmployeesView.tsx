@@ -29,8 +29,10 @@ import {
 import { EmployeeAvatar } from "./EmployeeAvatar";
 import { EmployeeDrawer } from "./EmployeeDrawer";
 import type { DigitalEmployee } from "@shared/types";
+import { useT, t } from "../../i18n";
 
 export function EmployeesView() {
+  const tr = useT();
   // 员工列表以全局 store 为唯一来源（其他资产页也读同一份）
   const employees = useEmployeesStore((s) => s.employees);
   const loading = useEmployeesStore((s) => s.loading);
@@ -68,9 +70,12 @@ export function EmployeesView() {
       if (!updated) return;
       upsert(updated);
       toast.success(
-        enabled
-          ? `已启用「${employee.name}」`
-          : `已停用「${employee.name}」`,
+        t(
+          enabled
+            ? "assets.empView.enabledToast"
+            : "assets.empView.disabledToast",
+          { name: employee.name },
+        ),
       );
     } catch (err) {
       toast.error(errorMessage(err), 5000);
@@ -81,17 +86,17 @@ export function EmployeesView() {
     <Page>
       {/* 顶栏：标题 / 搜索 / 新建 */}
       <PageHeader
-        title="数字员工"
+        title={tr("assets.empView.title")}
         hue="blue"
         count={employees.length}
-        countSuffix=" 位"
+        countSuffix={tr("assets.empView.countSuffix")}
         icon={<Users className="h-4 w-4" />}
         actions={
           <>
             <SearchInput
               value={query}
               onChange={setQuery}
-              placeholder="搜索名称 / 职位"
+              placeholder={tr("assets.empView.searchPlaceholder")}
             />
 
             <Button
@@ -99,7 +104,7 @@ export function EmployeesView() {
               onClick={openCreate}
               icon={<Plus className="h-4 w-4" />}
             >
-              新建员工
+              {tr("assets.empView.create")}
             </Button>
           </>
         }
@@ -108,14 +113,14 @@ export function EmployeesView() {
       {/* 画廊 */}
       <PageBody>
           {loading ? (
-            <SkeletonCardGrid label="正在加载数字员工" />
+            <SkeletonCardGrid label={tr("assets.empView.loading")} />
           ) : error ? (
             <ErrorState message={error} onRetry={() => void load(true)} />
           ) : employees.length === 0 ? (
             <EmptyEmployees onCreate={openCreate} />
           ) : filtered.length === 0 ? (
             <FilterEmpty
-              title={`没有匹配「${query}」的数字员工`}
+              title={tr("assets.empView.filterEmpty", { query })}
               onClear={() => setQuery("")}
             />
           ) : (
@@ -158,6 +163,7 @@ function EmployeeCard({
   onOpen: () => void;
   onToggle: (enabled: boolean) => void;
 }) {
+  const tr = useT();
   const mcpCount = employee.mcpServers.filter((server) => server.enabled).length;
   const skillCount = employee.skills.filter((skill) => skill.enabled).length;
   const knowledgeCount = employee.knowledgeBases.filter(
@@ -196,18 +202,18 @@ function EmployeeCard({
               <Toggle
                 checked={employee.enabled}
                 onChange={onToggle}
-                label={`启用数字员工 ${employee.name}`}
+                label={tr("assets.empView.toggleAria", { name: employee.name })}
               />
             </span>
           </div>
           <p className="mt-0.5 truncate ui-type-note text-text-muted">
-            {employee.role || "未设置职位"}
+            {employee.role || tr("assets.empView.noRole")}
           </p>
         </div>
       </div>
 
       <p className={`mt-2.5 ${CARD_DESCRIPTION}`}>
-        {employee.description.trim() || "暂无简介"}
+        {employee.description.trim() || tr("assets.empView.noDesc")}
       </p>
 
       {/* mt-auto 把工具标签顶到卡片底部，保证卡片上、下、左、右的 padding 一致。
@@ -215,11 +221,11 @@ function EmployeeCard({
           无论是否绑定都保持同一种颜色。 */}
       <div className={CARD_META}>
         <UsageChip icon={Plug} count={mcpCount} label="MCP" tone="sky" />
-        <UsageChip icon={Sparkles} count={skillCount} label="技能" tone="moss" />
+        <UsageChip icon={Sparkles} count={skillCount} label={tr("assets.empView.skill")} tone="moss" />
         <UsageChip
           icon={Library}
           count={knowledgeCount}
-          label="知识库"
+          label={tr("assets.empView.knowledge")}
           tone="teal"
         />
       </div>
@@ -253,9 +259,14 @@ function UsageChip({
   label: string;
   tone: UsageTone;
 }) {
+  const tr = useT();
   return (
     <span
-      title={count === 0 ? `未绑定${label}` : `已绑定 ${count} 个${label}`}
+      title={
+        count === 0
+          ? tr("assets.empView.unbound", { label })
+          : tr("assets.empView.bound", { count, label })
+      }
       className={`flex items-center gap-1 rounded-md border px-1.5 py-0.5 ${USAGE_TONES[tone]}`}
     >
       <Icon className="h-3 w-3" />
@@ -271,12 +282,13 @@ function UsageChip({
 // ============================================================================
 
 function EmptyEmployees({ onCreate }: { onCreate?: () => void }) {
+  const tr = useT();
   return (
     <EmptyState
       hue="blue"
       icon={<Users />}
-      title="组建你的数字团队"
-      description="每位数字员工都可以拥有独立的头像、职位、系统提示词、MCP 服务、技能与知识库。"
+      title={tr("assets.empView.emptyTitle")}
+      description={tr("assets.empView.emptyDesc")}
       action={
         onCreate && (
           <Button
@@ -285,7 +297,7 @@ function EmptyEmployees({ onCreate }: { onCreate?: () => void }) {
             onClick={onCreate}
             icon={<Plus className="h-4 w-4" />}
           >
-            新建员工
+            {tr("assets.empView.create")}
           </Button>
         )
       }

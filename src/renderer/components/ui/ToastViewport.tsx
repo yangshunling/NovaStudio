@@ -15,6 +15,7 @@ import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { useToastStore, type ToastTone } from "../../stores/toast";
 import { Tooltip } from "./Tooltip";
 import { platform } from "../../lib/ipc";
+import { useT } from "../../i18n";
 
 /**
  * 顶部偏移：Windows 自绘标题栏（--c-layout-titlebar）在页面页头之上，
@@ -39,6 +40,7 @@ const TONE_STYLE: Record<
 };
 
 export function ToastViewport() {
+  const t = useT();
   const toasts = useToastStore((state) => state.toasts);
   const dismiss = useToastStore((state) => state.dismiss);
   const pause = useToastStore((state) => state.pause);
@@ -87,11 +89,11 @@ export function ToastViewport() {
                 {item.action.label}
               </button>
             )}
-            <Tooltip content="关闭提醒">
+            <Tooltip content={t("shell.action.dismissToast")}>
               <button
                 type="button"
                 onClick={() => dismiss(item.id)}
-                aria-label="关闭提醒"
+                aria-label={t("shell.action.dismissToast")}
                 className="shrink-0 rounded-sm p-0.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
               >
                 <X className="h-3.5 w-3.5" />

@@ -9,8 +9,10 @@
 import { useEffect, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import { findChatViewport, scrollChatToBottom } from "../../lib/chat-scroll";
+import { useT } from "../../i18n";
 
 export function ChatScrollOverlay({ sessionId }: { sessionId: string | null }) {
+  const t = useT();
   const [scrolled, setScrolled] = useState(false);
   const [awayFromBottom, setAwayFromBottom] = useState(false);
 
@@ -67,7 +69,7 @@ export function ChatScrollOverlay({ sessionId }: { sessionId: string | null }) {
           }`}
         >
           <ArrowDown className="h-3.5 w-3.5" />
-          回到底部
+          {t("chat.scroll.toBottom")}
         </button>
       </div>
     </>

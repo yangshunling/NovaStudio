@@ -96,6 +96,16 @@ import type {
  */
 export const EMPLOYEE_SESSION_IN_USE = "会话仍在使用该员工";
 
+/** 英文界面下的同义前缀：渲染层判断错误类型时两种语言都要认 */
+export const EMPLOYEE_SESSION_IN_USE_EN = "Sessions are still using this employee";
+
+export function isEmployeeSessionInUseError(message: string): boolean {
+  return (
+    message.includes(EMPLOYEE_SESSION_IN_USE) ||
+    message.includes(EMPLOYEE_SESSION_IN_USE_EN)
+  );
+}
+
 /**
  * 渲染层登记的一条「未保存改动」。
  *

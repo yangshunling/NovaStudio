@@ -55,6 +55,7 @@ import {
 } from "./gitUi";
 import { Spinner } from "../ui/Spinner";
 import { WorkspaceEmptyState as GitEmptyState } from "./workspaceUi";
+import { useT } from "../../i18n";
 
 interface GitTabProps {
   project: Project;
@@ -146,6 +147,7 @@ export function GitTab({
   onAfterMutation,
   onOpenFile,
 }: GitTabProps) {
+  const t = useT();
   const [selected, setSelected] = useState<SelectedFile | null>(null);
   const [diff, setDiff] = useState("");
   const [diffBinary, setDiffBinary] = useState(false);
@@ -318,7 +320,10 @@ export function GitTab({
               if (cancelled) return;
               if (!result.ok) {
                 setDiff("");
-                setDiffError(result.error ?? "无法读取该提交的文件 diff");
+                setDiffError(
+                  result.error ??
+                    t("workspaces.git.errors.commitDiffReadFailed"),
+                );
                 return;
               }
               setDiff(result.diff);
@@ -348,7 +353,10 @@ export function GitTab({
                 if (cancelled) return;
                 if (!result.ok) {
                   setDiff("");
-                  setDiffError(result.error ?? "无法读取 diff");
+                  setDiffError(
+                    result.error ??
+                      t("workspaces.git.errors.diffReadFailed"),
+                  );
                   return;
                 }
                 setDiff(result.diff);
@@ -415,10 +423,13 @@ export function GitTab({
     try {
       const result = await ipc.checkoutGitBranch(project.id, branch);
       if (!result.ok) {
-        toast.error(result.error ?? "切换分支失败", 6000);
+        toast.error(
+          result.error ?? t("workspaces.git.errors.checkoutFailed"),
+          6000,
+        );
         return;
       }
-      toast.success(`已切换到 ${branch}`);
+      toast.success(t("workspaces.git.switchedTo", { branch }));
       setSelected(null);
       clearCommitText();
       setCommitError(null);
@@ -448,10 +459,17 @@ export function GitTab({
         newBranchName.trim(),
       );
       if (!result.ok) {
-        toast.error(result.error ?? "创建分支失败", 6000);
+        toast.error(
+          result.error ?? t("workspaces.git.errors.createBranchFailed"),
+          6000,
+        );
         return;
       }
-      toast.success(`已创建并切换到 ${newBranchName.trim()}`);
+      toast.success(
+        t("workspaces.git.createdAndSwitched", {
+          branch: newBranchName.trim(),
+        }),
+      );
       setNewBranchOpen(false);
       setNewBranchName("");
       setSelected(null);
@@ -470,7 +488,7 @@ export function GitTab({
     try {
       const result = await ipc.stageGitPaths(project.id, paths);
       if (!result.ok) {
-        toast.error(result.error ?? "暂存失败", 6000);
+        toast.error(result.error ?? t("workspaces.git.stageFailed"), 6000);
         return;
       }
       setStagePicks((prev) => dropPaths(prev, paths));
@@ -499,7 +517,7 @@ export function GitTab({
     try {
       const result = await ipc.unstageGitPaths(project.id, paths);
       if (!result.ok) {
-        toast.error(result.error ?? "取消暂存失败", 6000);
+        toast.error(result.error ?? t("workspaces.git.unstageFailed"), 6000);
         return;
       }
       setUnstagePicks((prev) => dropPaths(prev, paths));
@@ -525,7 +543,7 @@ export function GitTab({
   const discard = async (files: GitFileStatus[]) => {
     if (files.length === 0 || busy) return;
     if (status?.inProgress) {
-      toast.info("请先继续或中止当前 Git 操作");
+      toast.info(t("workspaces.git.operationInProgressHint"));
       return;
     }
 
@@ -540,16 +558,22 @@ export function GitTab({
     const target =
       uniquePaths.length === 1
         ? (uniquePaths[0].split("/").pop() ?? uniquePaths[0])
-        : `${uniquePaths.length} 个文件`;
+        : t("workspaces.git.fileCount", { count: uniquePaths.length });
 
     const confirmed = await confirmDialog({
-      title: deleteOnly ? `删除「${target}」？` : `放弃「${target}」的修改？`,
+      title: deleteOnly
+        ? t("workspaces.git.discardDeleteTitle", { name: target })
+        : t("workspaces.git.discardTitle", { name: target }),
       message: deleteOnly
-        ? "文件会从磁盘删除，无法恢复。"
+        ? t("workspaces.git.discardDeleteOnly")
         : hasDelete
-          ? "选中的未跟踪文件会从磁盘删除，其余修改会还原到最近一次提交（HEAD）的内容。无法恢复。"
-          : "工作区修改会还原到最近一次提交（HEAD）的内容，无法恢复。",
-      confirmLabel: deleteOnly ? "删除" : hasDelete ? "放弃并删除" : "放弃",
+          ? t("workspaces.git.discardMixed")
+          : t("workspaces.git.discardTracked"),
+      confirmLabel: deleteOnly
+        ? t("workspaces.git.discardButtonDelete")
+        : hasDelete
+          ? t("workspaces.git.discardButtonAndDelete")
+          : t("workspaces.git.discardButton"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -558,12 +582,16 @@ export function GitTab({
     try {
       const result = await ipc.discardGitPaths(project.id, uniquePaths);
       if (!result.ok) {
-        toast.error(result.error ?? "放弃失败", 8000);
+        toast.error(result.error ?? t("workspaces.git.discardFailed"), 8000);
         setSelected(null);
         onRefresh();
         return;
       }
-      toast.success(deleteOnly ? "已删除文件" : "已放弃修改");
+      toast.success(
+        deleteOnly
+          ? t("workspaces.git.discardedFiles")
+          : t("workspaces.git.discardedChanges"),
+      );
       setSelected(null);
       clearCommitText();
       setCommitError(null);
@@ -584,13 +612,16 @@ export function GitTab({
     try {
       const result = await ipc.continueGitOperation(project.id);
       if (!result.ok) {
-        toast.error(result.error ?? "继续操作失败", 8000);
+        toast.error(
+          result.error ?? t("workspaces.git.errors.continueFailed"),
+          8000,
+        );
         // rebase / cherry-pick 可能推进到下一个冲突：刷新让横幅与文件列表跟上
         setSelected(null);
         onAfterMutation();
         return;
       }
-      toast.success("已继续 Git 操作");
+      toast.success(t("workspaces.git.continued"));
       setSelected(null);
       clearCommitText();
       setCommitError(null);
@@ -609,11 +640,15 @@ export function GitTab({
     if (busy || !status?.inProgress) return;
     const isBisect = status.inProgress.kind === "bisect";
     const confirmed = await confirmDialog({
-      title: isBisect ? "结束二分查找？" : "中止当前 Git 操作？",
+      title: isBisect
+        ? t("workspaces.git.bisectEndTitle")
+        : t("workspaces.git.abortTitle"),
       message: isBisect
-        ? "会回到二分查找开始前的分支。"
-        : "已解决的冲突与暂存状态会回退到操作开始前，无法恢复。",
-      confirmLabel: isBisect ? "结束" : "中止",
+        ? t("workspaces.git.bisectEndMessage")
+        : t("workspaces.git.abortMessage"),
+      confirmLabel: isBisect
+        ? t("workspaces.git.end")
+        : t("workspaces.git.abort"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -622,12 +657,16 @@ export function GitTab({
     try {
       const result = await ipc.abortGitOperation(project.id);
       if (!result.ok) {
-        toast.error(result.error ?? "中止操作失败", 8000);
+        toast.error(result.error ?? t("workspaces.git.errors.abortFailed"), 8000);
         setSelected(null);
         onAfterMutation();
         return;
       }
-      toast.success(isBisect ? "已结束二分查找" : "已中止 Git 操作");
+      toast.success(
+        isBisect
+          ? t("workspaces.git.bisectEnded")
+          : t("workspaces.git.aborted"),
+      );
       setSelected(null);
       clearCommitText();
       setCommitError(null);
@@ -647,9 +686,9 @@ export function GitTab({
     if (!canGenerate) return;
     if ((commitTextRef.current?.getText() ?? "").trim()) {
       const confirmed = await confirmDialog({
-        title: "替换当前提交信息？",
-        message: "自动生成的内容会覆盖已经输入的文字。",
-        confirmLabel: "生成并替换",
+        title: t("workspaces.git.replaceMessageTitle"),
+        message: t("workspaces.git.replaceMessageBody"),
+        confirmLabel: t("workspaces.git.generateAndReplace"),
       });
       if (!confirmed) return;
     }
@@ -662,7 +701,10 @@ export function GitTab({
       // 生成期间可能已切换到别的工作区：结果不能落进当前面板
       if (projectIdRef.current !== projectId) return;
       if (!result.ok || !result.message) {
-        toast.error(result.error ?? "生成提交信息失败", 6000);
+        toast.error(
+          result.error ?? t("workspaces.git.generateFailed"),
+          6000,
+        );
         return;
       }
       commitTextRef.current?.setText(result.message);
@@ -688,11 +730,11 @@ export function GitTab({
     try {
       const result = await ipc.commitGit(project.id, message);
       if (!result.ok) {
-        setCommitError(result.error ?? "提交失败");
+        setCommitError(result.error ?? t("workspaces.git.commitFailedToast"));
         setCommitOutput(result.output ?? null);
         return;
       }
-      toast.success("提交成功");
+      toast.success(t("workspaces.git.committed"));
       clearCommitText();
       setSelected(null);
       onRefresh();
@@ -715,10 +757,10 @@ export function GitTab({
     try {
       const result = await ipc.pushGitBranch(project.id, status.branch);
       if (!result.ok) {
-        toast.error(result.error ?? "推送失败", 6000);
+        toast.error(result.error ?? t("workspaces.git.errors.pushFailed"), 6000);
         return;
       }
-      toast.success("已推送到远端");
+      toast.success(t("workspaces.git.pushed"));
       onRefresh();
     } catch (err) {
       toast.error(toMessage(err), 5000);
@@ -733,10 +775,10 @@ export function GitTab({
     try {
       const result = await ipc.pullGitBranch(project.id);
       if (!result.ok) {
-        toast.error(result.error ?? "拉取失败", 6000);
+        toast.error(result.error ?? t("workspaces.git.errors.pullFailed"), 6000);
         return;
       }
-      toast.success("已拉取远端更新");
+      toast.success(t("workspaces.git.pulled"));
       setSelected(null);
       onAfterMutation();
     } catch (err) {
@@ -751,10 +793,10 @@ export function GitTab({
     try {
       const result = await ipc.initGitRepository(project.id);
       if (!result.ok) {
-        toast.error(result.error ?? "初始化 Git 失败", 6000);
+        toast.error(result.error ?? t("workspaces.git.errors.initFailed"), 6000);
         return;
       }
-      toast.success("Git 仓库已初始化");
+      toast.success(t("workspaces.git.initialized"));
       onAfterMutation();
     } catch (err) {
       toast.error(toMessage(err), 5000);
@@ -777,15 +819,20 @@ export function GitTab({
 
   if (!status.available) {
     const gitMissing =
-      Boolean(status.error?.includes("未检测到 git")) ||
+           Boolean(status.error?.includes("未检测到 git")) ||
+      Boolean(status.error?.includes("Git command not found")) ||
       Boolean(status.error?.toLowerCase().includes("not found"));
     return (
       <div className="h-full">
         <GitEmptyState
           icon={<GitBranch className="h-5 w-5" />}
-          title={gitMissing ? "未检测到 Git" : "该工作区还不是 Git 仓库"}
+          title={
+            gitMissing
+              ? t("workspaces.git.notDetectedTitle")
+              : t("workspaces.git.notRepoTitle")
+          }
           description={
-            status.error ?? "初始化后可以在这里查看变更、切换分支并提交。"
+            status.error ?? t("workspaces.git.initDesc")
           }
         >
           {!gitMissing && (
@@ -796,7 +843,7 @@ export function GitTab({
               loading={busy === "init"}
               onClick={() => void init()}
             >
-              初始化 Git 仓库
+              {t("workspaces.git.initButton")}
             </Button>
           )}
         </GitEmptyState>
@@ -806,7 +853,9 @@ export function GitTab({
 
   const branchOptions = branches.map((branch) => ({
     value: branch.name,
-    label: branch.current ? `${branch.name}（当前）` : branch.name,
+    label: branch.current
+      ? t("workspaces.git.currentBranch", { branch: branch.name })
+      : branch.name,
   }));
 
   /** 当前分支是否已有 upstream；没有时「推送」会顺带建立跟踪 */
@@ -897,8 +946,8 @@ export function GitTab({
             </p>
             <p className="ws-op-desc">
               {status.inProgress.kind === "bisect"
-                ? "请在终端标记 good / bad，或中止回到起点。"
-                : "解决冲突后继续，或中止这次操作。"}
+                ? t("workspaces.git.bisectHint")
+                : t("workspaces.git.conflictHint")}
             </p>
           </div>
           <div className="ws-op-actions">
@@ -912,7 +961,7 @@ export function GitTab({
                 {busy === "continue" ? (
                   <Spinner className="h-3 w-3" />
                 ) : null}
-                继续
+                {t("workspaces.git.continueAction")}
               </button>
             )}
             <button
@@ -922,7 +971,9 @@ export function GitTab({
               onClick={() => void abortOperation()}
             >
               {busy === "abort" ? <Spinner className="h-3 w-3" /> : null}
-              {status.inProgress.kind === "bisect" ? "结束" : "中止"}
+              {status.inProgress.kind === "bisect"
+                ? t("workspaces.git.end")
+                : t("workspaces.git.abort")}
             </button>
           </div>
         </div>
@@ -940,11 +991,13 @@ export function GitTab({
               disabled={Boolean(busy) || Boolean(status.inProgress)}
               className="ws-branch-name max-w-44 text-text-secondary"
               minMenuWidth={200}
-              aria-label="切换分支"
-              title="切换分支"
+              aria-label={t("workspaces.git.switchBranch")}
+              title={t("workspaces.git.switchBranch")}
             />
           ) : (
-            <span className="ws-branch-name text-text-muted">尚无分支</span>
+            <span className="ws-branch-name text-text-muted">
+ {t("workspaces.git.noBranches")}
+            </span>
           )}
           {(status.ahead > 0 || status.behind > 0) && (
             <span className="ws-branch-meta">
@@ -975,10 +1028,12 @@ export function GitTab({
                   className="ws-tool ws-tool-accent"
                   onClick={() => void stage([...stagePicks])}
                   disabled={Boolean(busy)}
-                  title={`将选中的 ${stagePicks.size} 个文件加入暂存`}
+                  title={t("workspaces.git.stageSelectedTitle", {
+                    count: stagePicks.size,
+                  })}
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  加入暂存
+                  {t("workspaces.git.addToStage")}
                   <span className="ws-tool-count">{stagePicks.size}</span>
                 </button>
               )}
@@ -988,10 +1043,12 @@ export function GitTab({
                   className="ws-tool ws-tool-accent"
                   onClick={() => void unstage([...unstagePicks])}
                   disabled={Boolean(busy)}
-                  title={`将选中的 ${unstagePicks.size} 个文件取消暂存`}
+                  title={t("workspaces.git.unstageSelectedTitle", {
+                    count: unstagePicks.size,
+                  })}
                 >
                   <Minus className="h-3.5 w-3.5" />
-                  取消暂存
+                  {t("workspaces.git.unstage")}
                   <span className="ws-tool-count">{unstagePicks.size}</span>
                 </button>
               )}
@@ -1001,10 +1058,12 @@ export function GitTab({
                   className="ws-tool ws-tool-danger"
                   onClick={discardPicked}
                   disabled={Boolean(busy) || Boolean(status.inProgress)}
-                  title={`放弃选中的 ${discardablePicks.size} 个未暂存 / 未跟踪文件的修改（已暂存的文件请先取消暂存）`}
+                  title={t("workspaces.git.discardSelectedTitle", {
+                    count: discardablePicks.size,
+                  })}
                 >
                   <Undo2 className="h-3.5 w-3.5" />
-                  放弃修改
+                  {t("workspaces.git.discardChanges")}
                 </button>
               )}
             </div>
@@ -1018,10 +1077,10 @@ export function GitTab({
             className="ws-tool"
             onClick={() => setNewBranchOpen(true)}
             disabled={Boolean(busy) || Boolean(status.inProgress)}
-            title="基于当前 HEAD 创建并切换"
+            title={t("workspaces.git.newBranchTitleAttr")}
           >
             <GitBranchPlus className="h-3.5 w-3.5" />
-            新建分支
+            {t("workspaces.git.newBranch")}
           </button>
           <button
             type="button"
@@ -1030,8 +1089,8 @@ export function GitTab({
             disabled={!canPull}
             title={
               hasUpstream || branches.length === 0
-                ? "拉取远端更新（仅 fast-forward）"
-                : "当前分支没有 upstream，请先推送一次"
+                ? t("workspaces.git.pullTitle")
+                : t("workspaces.git.pullNoUpstreamTitle")
             }
           >
             {busy === "pull" ? (
@@ -1039,7 +1098,7 @@ export function GitTab({
             ) : (
               <ArrowDown className="h-3.5 w-3.5" />
             )}
-            拉取
+            {t("workspaces.git.pull")}
           </button>
           <button
             type="button"
@@ -1048,8 +1107,8 @@ export function GitTab({
             disabled={!canPush}
             title={
               hasUpstream
-                ? "推送本地提交到远端"
-                : "首次推送并建立 upstream 跟踪"
+                ? t("workspaces.git.pushTitle")
+                : t("workspaces.git.pushUpstreamTitle")
             }
           >
             {busy === "push" ? (
@@ -1057,7 +1116,7 @@ export function GitTab({
             ) : (
               <ArrowUp className="h-3.5 w-3.5" />
             )}
-            推送
+            {t("workspaces.git.push")}
           </button>
         </div>
 
@@ -1072,10 +1131,10 @@ export function GitTab({
               )
             }
             disabled={Boolean(busy) || unstaged.length + untracked.length === 0}
-            title="将所有未暂存与未跟踪文件加入暂存"
+            title={t("workspaces.git.stageAllTitle")}
           >
             <Plus className="h-3.5 w-3.5" />
-            全部加入暂存
+            {t("workspaces.git.stageAll")}
           </button>
           <button
             type="button"
@@ -1084,16 +1143,16 @@ export function GitTab({
               void unstage(staged.map((file) => file.relativePath))
             }
             disabled={Boolean(busy) || staged.length === 0}
-            title="取消暂存所有文件"
+            title={t("workspaces.git.unstageAllTitle")}
           >
             <Minus className="h-3.5 w-3.5" />
-            全部取消暂存
+            {t("workspaces.git.unstageAll")}
           </button>
         </div>
         <div className="ws-toolbar-divider" />
         <RefreshButton
           loading={loading}
-          label="刷新 Git 状态"
+          label={t("workspaces.git.refreshStatus")}
           size="xs"
           tone="muted"
           iconClassName="h-3.5 w-3.5"
@@ -1112,16 +1171,16 @@ export function GitTab({
                 <span className="ws-empty-icon">
                   <CheckCircle2 className="h-5 w-5 text-success" />
                 </span>
-                <p className="ws-empty-title">工作区干净</p>
+                <p className="ws-empty-title">{t("workspaces.git.cleanTitle")}</p>
                 <p className="ws-empty-desc">
-                  没有未提交变更，切换分支或提交都会很安全。
+                  {t("workspaces.git.cleanDesc")}
                 </p>
               </div>
             ) : (
               <div className="space-y-3">
                 {conflicted.length > 0 && (
                   <ChangeGroup
-                    title="冲突"
+                    title={t("workspaces.git.groupConflict")}
                     files={conflicted}
                     kind="conflict"
                     selected={worktreeSelected}
@@ -1137,7 +1196,7 @@ export function GitTab({
                 )}
                 {staged.length > 0 && (
                   <ChangeGroup
-                    title="已暂存"
+                    title={t("workspaces.git.groupStaged")}
                     files={staged}
                     kind="staged"
                     selected={worktreeSelected}
@@ -1166,7 +1225,7 @@ export function GitTab({
                 )}
                 {workingFiles.length > 0 && (
                   <ChangeGroup
-                    title="未暂存"
+                    title={t("workspaces.git.groupUnstaged")}
                     files={workingFiles}
                     kind="unstaged"
                     selected={worktreeSelected}
@@ -1212,7 +1271,9 @@ export function GitTab({
                   isCollapsed("commits") ? "-rotate-90" : ""
                 }`}
               />
-              <span className="ws-group-title">最近提交</span>
+              <span className="ws-group-title">
+                {t("workspaces.git.recentCommits")}
+              </span>
               <span className="ws-counter">{commits.length}</span>
             </button>
             <div
@@ -1222,7 +1283,9 @@ export function GitTab({
             >
               {commits.length === 0 ? (
                 <p className="my-0 px-1 py-2 ui-type-sub text-text-muted">
-                  {status.hasHead ? "还没有提交记录" : "仓库还没有第一次提交"}
+                  {status.hasHead
+                    ? t("workspaces.git.noCommits")
+                    : t("workspaces.git.noFirstCommit")}
                 </p>
               ) : (
                 <CommitGraph
@@ -1247,7 +1310,7 @@ export function GitTab({
                 className="ws-diff-path"
                 title={selectionLabel ?? undefined}
               >
-                {selectionLabel ?? "选择左侧变更文件查看 diff"}
+                {selectionLabel ?? t("workspaces.git.selectFileForDiff")}
               </span>
               {selected?.kind === "worktree" && !selectedDeleted && (
                 <button
@@ -1255,7 +1318,7 @@ export function GitTab({
                   className="ws-tool"
                   onClick={() => onOpenFile(selected.relativePath)}
                 >
-                  打开文件
+                  {t("workspaces.git.openFile")}
                 </button>
               )}
             </div>
@@ -1265,14 +1328,14 @@ export function GitTab({
                 changes === 0 ? (
                   <GitEmptyState
                     icon={<CheckCircle2 className="h-5 w-5 text-success" />}
-                    title="没有未提交变更"
-                    description="工作区是干净的。可以切换分支，或从左侧查看最近的提交记录。"
+                    title={t("workspaces.git.noChangesTitle")}
+                    description={t("workspaces.git.noChangesDesc")}
                   />
                 ) : (
                   <GitEmptyState
                     icon={<GitBranch className="h-5 w-5" />}
-                    title="选择一个变更文件"
-                    description="点击左侧文件查看 diff；勾选文件可以加入暂存、取消暂存或放弃修改。"
+                    title={t("workspaces.git.pickFileTitle")}
+                    description={t("workspaces.git.pickFileDesc")}
                   />
                 )
               ) : diffLoading ? (
@@ -1286,14 +1349,14 @@ export function GitTab({
               ) : diffBinary ? (
                 <GitEmptyState
                   icon={<AlertTriangle className="h-5 w-5 text-agent-amber" />}
-                  title="二进制文件"
-                  description="无法以文本方式显示 diff，请用系统程序打开查看。"
+                  title={t("workspaces.git.binaryTitle")}
+                  description={t("workspaces.git.binaryDesc")}
                 />
               ) : !hasDiff ? (
                 <GitEmptyState
                   icon={<GitBranch className="h-5 w-5" />}
-                  title="没有可显示的 diff"
-                  description="文件可能已删除或内容未变化。"
+                  title={t("workspaces.git.noDiffTitle")}
+                  description={t("workspaces.git.noDiffDesc")}
                 />
               ) : (
                 <DiffView
@@ -1322,13 +1385,15 @@ export function GitTab({
 
                   {checkoutAfterCommit && (
                     <p className="my-1 flex items-center gap-2 px-1.5 ui-type-sub text-agent-amber">
-                      提交成功后将自动切换到 {checkoutAfterCommit}。
+                      {t("workspaces.git.switchAfterCommit", {
+                        branch: checkoutAfterCommit,
+                      })}
                       <button
                         type="button"
                         onClick={() => setCheckoutAfterCommit(null)}
                         className="font-medium underline underline-offset-2"
                       >
-                        取消
+                        {t("common.cancel")}
                       </button>
                     </p>
                   )}
@@ -1347,12 +1412,14 @@ export function GitTab({
                   <div className="mt-0 flex items-center justify-between gap-3 border-t border-border/60 pt-1">
                     <span className="min-w-0 truncate px-1.5 ui-type-sub text-text-muted">
                       {generatingMessage
-                        ? "正在根据暂存差异生成提交信息…"
+                        ? t("workspaces.git.generatingMessage")
                         : staged.length === 0
-                          ? "勾选左侧文件后点击「加入暂存」，暂存后再提交"
+                          ? t("workspaces.git.commitHintStage")
                           : hasMessage
-                            ? `将提交 ${staged.length} 个文件`
-                            : "填写提交信息后即可提交"}
+                            ? t("workspaces.git.commitHintCount", {
+                                count: staged.length,
+                              })
+                            : t("workspaces.git.commitHintWrite")}
                     </span>
                     <div className="flex shrink-0 items-center gap-2">
                       <Button
@@ -1364,15 +1431,15 @@ export function GitTab({
                         onClick={() => void generateMessage()}
                         title={
                           staged.length === 0
-                            ? "暂存文件后可根据差异自动生成提交信息"
-                            : "根据已暂存的差异自动生成提交信息"
+                            ? t("workspaces.git.generateTitleDisabled")
+                            : t("workspaces.git.generateTitle")
                         }
-                      >
-                        生成提交信息
+                                           >
+                        {t("workspaces.git.generateButton")}
                       </Button>
                       <span
                         className="ui-type-sub text-text-muted"
-                        title="Ctrl / ⌘ + Enter 提交"
+                        title={t("workspaces.git.ctrlEnterTitle")}
                       >
                         Ctrl/⌘ + ↵
                       </span>
@@ -1383,7 +1450,7 @@ export function GitTab({
                         disabled={!canCommit}
                         onClick={() => void commit()}
                       >
-                        提交
+                        {t("workspaces.git.commitButton")}
                       </Button>
                     </div>
                   </div>
@@ -1398,20 +1465,18 @@ export function GitTab({
       <Dialog
         open={Boolean(branchToCheckout)}
         onClose={() => setBranchToCheckout(null)}
-        title="切换分支"
+        title={t("workspaces.git.switchBranch")}
         width="sm"
       >
         <p className="ui-type-note text-text-secondary">
-          当前有 <strong className="text-text">{changes}</strong>{" "}
-          个未提交变更。直接切换会把变更带到新分支；如果与目标分支冲突，
-          Git 会拒绝切换。
+          {t("workspaces.git.switchDialogMessage", { count: changes })}
         </p>
         <DialogActions>
           <Button
             onClick={() => setBranchToCheckout(null)}
             disabled={Boolean(busy)}
           >
-            取消
+            {t("common.cancel")}
           </Button>
           <Button
             onClick={() => {
@@ -1421,7 +1486,7 @@ export function GitTab({
             }}
             disabled={Boolean(busy)}
           >
-            提交后切换
+            {t("workspaces.git.commitThenSwitch")}
           </Button>
           <Button
             variant="primary"
@@ -1432,7 +1497,7 @@ export function GitTab({
               if (branch) void checkout(branch);
             }}
           >
-            仍然切换
+            {t("workspaces.git.stillSwitch")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1441,11 +1506,11 @@ export function GitTab({
       <Dialog
         open={newBranchOpen}
         onClose={() => setNewBranchOpen(false)}
-        title="新建分支"
+        title={t("workspaces.git.newBranch")}
         width="sm"
-        description="将基于当前 HEAD 创建并立即切换。"
+        description={t("workspaces.git.newBranchDesc")}
       >
-        <Field label="分支名称" required>
+        <Field label={t("workspaces.git.branchNameLabel")} required>
           <TextInput
             value={newBranchName}
             onChange={(event) => setNewBranchName(event.target.value)}
@@ -1464,15 +1529,15 @@ export function GitTab({
             }}
             disabled={Boolean(busy)}
           >
-            取消
+            {t("common.cancel")}
           </Button>
           <Button
             variant="primary"
             loading={busy === "createBranch"}
             disabled={!newBranchName.trim() || Boolean(busy)}
             onClick={() => void createBranch()}
-          >
-            创建并切换
+                   >
+            {t("workspaces.git.createAndSwitch")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1521,6 +1586,7 @@ function ChangeGroup({
   onQuickUnstage?: (file: GitFileStatus) => void;
   onQuickDiscard?: (file: GitFileStatus) => void;
 }) {
+  const t = useT();
   const pickedCount = files.reduce(
     (count, file) => count + (picked.has(file.relativePath) ? 1 : 0),
     0,
@@ -1542,12 +1608,20 @@ function ChangeGroup({
                   ? "mixed"
                   : false
             }
-            aria-label={pickState === "all" ? "取消选择此分组" : "选择此分组"}
+            aria-label={
+              pickState === "all"
+                ? t("workspaces.git.selectGroupOff")
+                : t("workspaces.git.selectGroupOn")
+            }
             className="ws-group-check"
             data-state={pickState}
             disabled={Boolean(busy)}
             onClick={onTogglePickAll}
-            title={pickState === "all" ? "取消选择此分组" : "选择此分组"}
+            title={
+              pickState === "all"
+                ? t("workspaces.git.selectGroupOff")
+                : t("workspaces.git.selectGroupOn")
+            }
           >
             {pickState === "all" ? (
               <Check className="h-2.5 w-2.5" strokeWidth={3.2} />
@@ -1606,8 +1680,16 @@ function ChangeGroup({
                   aria-checked={isPicked}
                   disabled={Boolean(busy)}
                   onClick={() => onTogglePick(file)}
-                  title={isPicked ? "取消选择" : "选择此文件"}
-                  aria-label={isPicked ? "取消选择" : "选择此文件"}
+                  title={
+                    isPicked
+                      ? t("workspaces.git.selectFileOff")
+                      : t("workspaces.git.selectFileOn")
+                  }
+                  aria-label={
+                    isPicked
+                      ? t("workspaces.git.selectFileOff")
+                      : t("workspaces.git.selectFileOn")
+                  }
                   data-checked={isPicked}
                   className="ws-check disabled:opacity-40"
                 >
@@ -1637,7 +1719,7 @@ function ChangeGroup({
                 <span
                   className="ws-status ml-auto"
                   data-status={status}
-                  title={meta.text}
+                  title={t(meta.textKey)}
                 >
                   {meta.label}
                 </span>
@@ -1651,8 +1733,8 @@ function ChangeGroup({
                     event.stopPropagation();
                     onQuickStage(file);
                   }}
-                  title="加入暂存"
-                  aria-label="加入暂存"
+                  title={t("workspaces.git.addToStage")}
+                  aria-label={t("workspaces.git.addToStage")}
                   className="shrink-0 rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-surface-hover hover:text-text focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40"
                 >
                   <Plus className="h-3 w-3" />
@@ -1668,8 +1750,8 @@ function ChangeGroup({
                       event.stopPropagation();
                       onQuickDiscard(file);
                     }}
-                    title="放弃修改"
-                    aria-label="放弃修改"
+                    title={t("workspaces.git.discardChanges")}
+                    aria-label={t("workspaces.git.discardChanges")}
                     className="shrink-0 rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-error-bg hover:text-error focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40"
                   >
                     <Undo2 className="h-3 w-3" />
@@ -1683,8 +1765,8 @@ function ChangeGroup({
                     event.stopPropagation();
                     onQuickUnstage(file);
                   }}
-                  title="取消暂存"
-                  aria-label="取消暂存"
+                  title={t("workspaces.git.unstage")}
+                  aria-label={t("workspaces.git.unstage")}
                   className="shrink-0 rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-surface-hover hover:text-text focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40"
                 >
                   <Minus className="h-3 w-3" />
@@ -1696,8 +1778,8 @@ function ChangeGroup({
                   className="ws-file-resolve"
                   disabled={Boolean(busy)}
                   onClick={() => onResolve?.(file)}
-                  title="标记为已解决（git add）"
-                  aria-label="标记为已解决"
+                  title={t("workspaces.git.markResolvedTitle")}
+                  aria-label={t("workspaces.git.markResolvedAria")}
                 >
                   <Check className="h-3 w-3" />
                 </button>
@@ -1776,6 +1858,7 @@ function CommitGraph({
   selected: CommitFileSelection | null;
   onSelectFile: (commit: GitCommitSummary, file: GitCommitFile) => void;
 }) {
+  const t = useT();
   const localBranches = new Set(branches.map((item) => item.name));
   const outgoing = clamp(ahead, 0, commits.length);
   const showOutgoing = outgoing > 0 && Boolean(branch);
@@ -1905,7 +1988,7 @@ function CommitGraph({
             isLast={rowCount === 1}
           />
           <span className="shrink-0 ui-type-sub font-medium text-text-secondary">
-            传出的更改
+            {t("workspaces.git.outgoingChanges")}
           </span>
           <span className="min-w-0 truncate ui-type-sub text-text-muted">
             {branch}
@@ -1992,16 +2075,22 @@ function CommitGraph({
             <div className="ws-commit-card-head">
               <span className="ws-commit-card-kicker" data-tone={hovered.tone}>
                 <span className="ws-commit-card-dot" />
-                {hovered.tone === "outgoing" ? "未推送" : "已推送"}
+                {hovered.tone === "outgoing"
+                  ? t("workspaces.git.unpushed")
+                  : t("workspaces.git.pushedBadge")}
               </span>
             </div>
             <p className="ws-commit-card-subject">{hovered.commit.subject}</p>
             <div className="ws-commit-card-rows">
-              <span className="ws-commit-card-label">提交人：</span>
+              <span className="ws-commit-card-label">
+                {t("workspaces.git.authorLabel")}
+              </span>
               <span className="ws-commit-card-value">
                 {hovered.commit.author || "—"}
               </span>
-              <span className="ws-commit-card-label">时间：</span>
+              <span className="ws-commit-card-label">
+                {t("workspaces.git.timeLabel")}
+              </span>
               <span className="ws-commit-card-value">
                 {timeAgo(hovered.commit.date)}
                 <span className="ws-commit-card-abs">
@@ -2009,7 +2098,9 @@ function CommitGraph({
                   {formatDateTime(hovered.commit.date)}
                 </span>
               </span>
-              <span className="ws-commit-card-label">哈希：</span>
+              <span className="ws-commit-card-label">
+                {t("workspaces.git.hashLabel")}
+              </span>
               <span className="ws-commit-card-value ws-commit-card-hash-value">
                 {hovered.commit.hash}
               </span>
@@ -2039,12 +2130,13 @@ function CommitFileList({
   onSelect: (file: GitCommitFile) => void;
   onRetry: () => void;
 }) {
+  const t = useT();
   return (
     <div className="ws-commit-files" data-tone={tone} data-last={isLast}>
       {!entry || entry.state === "loading" ? (
         <div className="ws-commit-files-state">
           <Spinner className="h-3 w-3" />
-          正在读取文件…
+          {t("workspaces.git.loadingFiles")}
         </div>
       ) : entry.state === "error" ? (
         <div className="ws-commit-files-state">
@@ -2057,11 +2149,13 @@ function CommitFileList({
               onRetry();
             }}
           >
-            重试
+            {t("common.retry")}
           </button>
         </div>
       ) : entry.files.length === 0 ? (
-        <div className="ws-commit-files-state">本次提交没有文件变更</div>
+        <div className="ws-commit-files-state">
+          {t("workspaces.git.noCommitFiles")}
+        </div>
       ) : (
         entry.files.map((file) => {
           const meta = GIT_STATUS_META[file.status];
@@ -2080,13 +2174,13 @@ function CommitFileList({
               className="ws-commit-file"
               data-active={active}
               aria-pressed={active}
-              title={`${title} · 查看该提交对这个文件的修改`}
+              title={t("workspaces.git.commitFileTitle", { title })}
               onClick={() => onSelect(file)}
             >
               <span
                 className="ws-status"
                 data-status={file.status}
-                title={meta.text}
+                title={t(meta.textKey)}
               >
                 {meta.label}
               </span>
@@ -2243,6 +2337,7 @@ const DiffView = memo(function DiffView({
   /** 文件读取被截断（仅未跟踪预览会出现） */
   truncated?: boolean;
 }) {
+  const t = useT();
   const lines = diff.split(/\r?\n/);
   // 新文件以换行结尾时会多出一个空元素，它不是实际的一行
   if (newFile && lines.length > 0 && lines[lines.length - 1] === "") {
@@ -2294,13 +2389,13 @@ const DiffView = memo(function DiffView({
         <span className="ws-diff-stat ws-diff-add">+{added}</span>
         <span className="ws-diff-stat ws-diff-del">-{removed}</span>
         <span className="ml-auto ui-type-sub ui-num text-text-muted">
-          {visibleCount} 行
+          {t("workspaces.git.diffLines", { count: visibleCount })}
         </span>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         {visibleCount === 0 ? (
           <p className="m-0 px-3 py-2 ui-type-sub text-text-muted">
-            该文件只有模式 / 重命名等元信息变更，没有可显示的代码差异。
+            {t("workspaces.git.diffMetaOnly")}
           </p>
         ) : (
           <pre className="ws-diff-body min-w-max py-2">
@@ -2364,7 +2459,7 @@ const DiffView = memo(function DiffView({
         )}
         {truncated && (
           <p className="m-0 border-t border-border px-3 py-2 ui-type-sub text-text-muted">
-            文件过大，仅显示前一部分。
+            {t("workspaces.git.diffTruncated")}
           </p>
         )}
       </div>
@@ -2400,6 +2495,7 @@ const CommitTextarea = memo(
       onNonEmptyChange: (nonEmpty: boolean) => void;
     }
   >(function CommitTextarea({ storageKey, onSubmit, onNonEmptyChange }, ref) {
+    const t = useT();
     const [value, setValue] = useState(() => {
       try {
         return localStorage.getItem(storageKey) ?? "";
@@ -2465,7 +2561,7 @@ const CommitTextarea = memo(
             onSubmit();
           }
         }}
-        placeholder="描述这次变更…"
+        placeholder={t("workspaces.git.commitPlaceholder")}
         rows={1}
         className="max-h-48 min-h-[40px] w-full resize-none bg-transparent px-1.5 py-1 ui-type-item text-text placeholder-text-muted outline-none"
       />

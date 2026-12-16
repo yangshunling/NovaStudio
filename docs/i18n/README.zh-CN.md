@@ -6,6 +6,8 @@
   <a href="https://github.com/yangshunling/NovaStudio/releases"><img src="https://img.shields.io/github/v/release/yangshunling/NovaStudio?style=flat&amp;label=version&amp;color=2EA44F" alt="最新版本" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="平台：Windows、macOS、Linux" />
   <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="许可：MIT" />
+  <img src="https://img.shields.io/badge/Electron-31-47848F?style=flat&amp;logo=electron&amp;logoColor=white" alt="Electron：31" />
+  <img src="https://img.shields.io/badge/React-18-61DAFB?style=flat&amp;logo=react&amp;logoColor=white" alt="React：18" />
 </p>
 
 <p align="center">
@@ -175,23 +177,25 @@ npm run package:linux # 打包 Linux AppImage / deb 到 release/
 
 ## 路线图
 
+> Nova Studio 已发布 v1.0.0。以下为已落地能力与后续探索方向；「接下来」不代表版本承诺。
+
 ### 已完成
 
-- [x] Claude Code 统一会话工作台
-- [x] 数字员工：人设、MCP、Skill 与知识库
-- [x] 工作流可视化编排、并行分支与人工审核
-- [x] 画布内调试、运行记录与产物追溯
-- [x] MCP、Skill、知识库与提示词统一管理
-- [x] 触发器与自然语言任务中心
-- [x] 工作区文件、Git 与终端
-- [x] 中断恢复与断点续跑
-- [x] 知识库文档在线编辑
+- **会话**：多会话并行工作台，支持流式输出、工具授权、图片与历史回放。
+- **工作流**：可视化编排、并行分支、人工审核、多实例运行与断点续跑。
+- **数字员工**：可复用人设，绑定 MCP、Skill 与知识库。
+- **资产**：统一管理 MCP、Skill、知识库与提示词。
+- **自动化**：定时触发器、任务看板、待办与周报。
+- **工作区**：文件编辑、Git 与终端。
+- **可观测性**：本地用量账本、统计与 Excel 导出。
+- **交付**：Windows / macOS / Linux 打包、CI 发布与更新检测。
+- **国际化**：客户端界面支持中英文切换。
 
 ### 接下来
 
-- [ ] 员工记忆
-- [ ] AI 团队
-- [ ] 智能组织
+- **员工记忆**：跨会话记住项目背景与偏好。
+- **AI 团队**：多员工分工协作、互相评审。
+- **智能组织**：以团队结构与分派规则让重复工作自动流转。
 
 ## 社区与支持
 

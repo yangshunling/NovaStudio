@@ -13,11 +13,13 @@ import { Field, TextArea, TextInput } from "../ui/Field";
 import { OptionChips } from "../ui/OptionChips";
 import { TagInput } from "./TagInput";
 import {
-  PRIORITY_OPTIONS,
   formatDateLabel,
   fromDateInputValue,
+  priorityOptions,
   toDateInputValue,
 } from "./todoUtils";
+import { useT } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
 import { useUnsavedGuard } from "../../lib/unsaved-guard";
@@ -43,6 +45,8 @@ export function TodoEditorDialog({
   onClose,
   onSubmit,
 }: TodoEditorDialogProps) {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
   const [priority, setPriority] = useState<TodoPriority>("normal");
@@ -82,7 +86,7 @@ export function TodoEditorDialog({
 
   useUnsavedGuard({
     id: "todo-editor",
-    label: todo ? "待办编辑" : "新建待办",
+ label: todo ? t("todos.editor.titleEdit") : t("todos.editor.titleNew"),
     dirty: dirty && !busy,
   });
 
@@ -94,9 +98,9 @@ export function TodoEditorDialog({
       return;
     }
     const confirmed = await confirmDialog({
-      title: "放弃未保存的修改？",
-      message: "待办内容尚未保存。",
-      confirmLabel: "放弃修改",
+      title: t("common.discardTitle"),
+      message: t("todos.editor.discardMessage"),
+      confirmLabel: t("common.discardConfirm"),
       tone: "danger",
     });
     if (confirmed) onClose();
@@ -105,7 +109,7 @@ export function TodoEditorDialog({
   const submit = async () => {
     const value = title.trim();
     if (!value) {
-      setTitleError("请填写待办内容");
+      setTitleError(t("todos.editor.titleRequired"));
       return;
     }
     if (busy) return;
@@ -130,12 +134,14 @@ export function TodoEditorDialog({
       open={open}
       onClose={onClose}
       requestClose={requestClose}
-      title={todo ? "编辑待办" : "新建待办"}
+      title={
+        todo ? t("todos.editor.titleEdit") : t("todos.editor.titleNew")
+      }
       width="md"
     >
       <div className="space-y-3">
         <Field
-          label="待办内容"
+          label={t("todos.editor.contentLabel")}
           required
           hint={
             titleError ? (
@@ -155,33 +161,39 @@ export function TodoEditorDialog({
               if (event.nativeEvent.isComposing || event.keyCode === 229) return;
               if (event.key === "Enter") void submit();
             }}
-            placeholder="例如：整理周报的数据"
+                       placeholder={t("todos.editor.titlePlaceholder")}
           />
         </Field>
 
-        <Field label="备注" hint="补充背景、链接或需要留意的细节。">
+ <Field
+          label={t("todos.editor.noteLabel")}
+          hint={t("todos.editor.noteHint")}
+        >
           <TextArea
             value={note}
             onChange={(event) => setNote(event.target.value)}
             rows={3}
-            placeholder="可选"
+            placeholder={t("todos.editor.notePlaceholder")}
             className="resize-none"
           />
         </Field>
 
         <div className="grid grid-cols-2 gap-3">
-          <Field label="优先级">
+          <Field label={t("todos.editor.priorityLabel")}>
             <OptionChips
               mode="single"
               variant="rect"
               size="md"
-              items={PRIORITY_OPTIONS}
+              items={priorityOptions(locale)}
               selected={priority}
               onSelect={(id) => setPriority(id as TodoPriority)}
             />
           </Field>
 
-          <Field label="截止日期" hint="留空表示没有截止日期。">
+          <Field
+            label={t("todos.editor.dueLabel")}
+            hint={t("todos.editor.dueHint")}
+          >
             <TextInput
               type="date"
               value={dueDate}
@@ -192,7 +204,7 @@ export function TodoEditorDialog({
 
         <div>
           <div className="mb-1.5 ui-type-label text-text-secondary">
-            标签
+                        {t("todos.editor.tagsLabel")}
           </div>
           <TagInput
             value={tags}
@@ -203,20 +215,24 @@ export function TodoEditorDialog({
 
         {todo && (
           <p className="ui-type-sub text-text-muted">
-            创建于 {formatDateLabel(todo.createdAt)}
+            {t("todos.editor.createdAt", {
+              date: formatDateLabel(todo.createdAt, Date.now(), locale),
+            })}
           </p>
         )}
       </div>
 
       <DialogActions>
-        <Button onClick={() => void requestClose()}>取消</Button>
+        <Button onClick={() => void requestClose()}>
+          {t("common.cancel")}
+        </Button>
         <Button
           variant="primary"
           loading={busy}
           disabled={!title.trim()}
           onClick={() => void submit()}
         >
-          保存
+ {t("common.save")}
         </Button>
       </DialogActions>
     </Dialog>

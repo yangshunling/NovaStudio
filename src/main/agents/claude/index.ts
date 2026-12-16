@@ -57,6 +57,7 @@ import {
   readHistory as readHistoryFile,
 } from "./sessions";
 import { errorMessage } from "../../../shared/error";
+import { t } from "../../i18n";
 
 const BIN = "claude";
 
@@ -155,7 +156,9 @@ function completeOnce(opts: CompleteOptions): Promise<string> {
         transport?.kill();
         reject(
           new Error(
-            `生成超时（${Math.round(limit / 1000)} 秒），请稍后重试`,
+            t("agents.error.generateTimeout", {
+              seconds: Math.round(limit / 1000),
+            }),
           ),
         );
       });
@@ -202,7 +205,10 @@ function completeOnce(opts: CompleteOptions): Promise<string> {
           } else {
             settle(() =>
               reject(
-                new Error(stderr.trim() || `Claude 进程退出码 ${code}`),
+                new Error(
+                stderr.trim() ||
+                  t("agents.error.claudeExitCode", { code }),
+              ),
               ),
             );
           }
@@ -219,16 +225,16 @@ function completeOnce(opts: CompleteOptions): Promise<string> {
     const signal = opts.signal;
     if (signal) {
       if (signal.aborted) {
-        settle(() => {
+               settle(() => {
           transport.kill();
-          reject(new Error("已取消"));
+          reject(new Error(t("agents.error.canceled")));
         });
         return;
       }
       const onAbort = () => {
         settle(() => {
           transport?.kill();
-          reject(new Error("已取消"));
+          reject(new Error(t("agents.error.canceled")));
         });
       };
       signal.addEventListener("abort", onAbort);
@@ -256,7 +262,7 @@ export const provider: AgentProvider = {
     return {
       configPath,
       configExists: existsSync(configPath),
-      configNote: "直接使用本机 Claude Code 配置（登录、MCP、Skill、插件等）",
+      configNote: t("agents.runtimeConfig.configNote"),
     };
   },
 
@@ -265,15 +271,21 @@ export const provider: AgentProvider = {
     try {
       const view = getClaudeSettingsView();
       const config: Record<string, string> = {
-        "配置文件": view.settingsPath,
-        "默认模型": formatModelEntry(view.defaultModel) || "（未设置，使用 CLI 默认）",
-        "权限模式": view.permissionMode,
-        "Base URL": view.baseUrl || "（官方默认）",
-        "API Key": view.hasApiKey ? view.apiKeyHint : "未配置",
+        [t("agents.runtimeConfig.settingsFile")]: view.settingsPath,
+        [t("agents.runtimeConfig.defaultModel")]:
+          formatModelEntry(view.defaultModel) ||
+          t("agents.runtimeConfig.defaultModelUnset"),
+        [t("agents.runtimeConfig.permissionMode")]: view.permissionMode,
+        "Base URL": view.baseUrl || t("agents.runtimeConfig.officialDefault"),
+        "API Key": view.hasApiKey
+          ? view.apiKeyHint
+          : t("agents.runtimeConfig.notConfigured"),
       };
       for (const [alias, entry] of Object.entries(view.modelAliases)) {
         const formatted = formatModelEntry(entry);
-        if (formatted) config[`模型别名 ${alias}`] = formatted;
+        if (formatted) {
+          config[t("agents.runtimeConfig.modelAlias", { alias })] = formatted;
+        }
       }
 
       /*
@@ -283,14 +295,14 @@ export const provider: AgentProvider = {
       const secret = /(token|secret|password|passwd|auth|api[-_]?key|access[-_]?key|credential)/i;
       for (const [key, value] of Object.entries(process.env)) {
         if (!value || !/^(ANTHROPIC|CLAUDE|MCP)_/i.test(key)) continue;
-        config[`宿主环境 ${key}`] = secret.test(key)
-          ? `（已隐藏，长度 ${value.length}）`
+        config[t("agents.runtimeConfig.hostEnv", { key })] = secret.test(key)
+          ? t("agents.runtimeConfig.hidden", { length: value.length })
           : value;
       }
       return config;
     } catch (err) {
       return {
-        "配置读取失败": errorMessage(err),
+        [t("agents.runtimeConfig.readFailed")]: errorMessage(err),
       };
     }
   },
@@ -381,27 +393,23 @@ export const provider: AgentProvider = {
       args: [...args],
       cwd: opts.cwd,
       stdin: streamInput
-        ? "任务输入（stream-json 用户消息；内容见「任务输入」章节）"
-        : "任务输入（prompt 通过 stdin 传入，内容见「任务输入」章节）",
+        ? t("agents.invocation.stdinStreamJson")
+        : t("agents.invocation.stdinPrompt"),
       env: opts.env,
       envRemove: opts.envRemove,
       notes: [
-        "prompt 通过 stdin 传入，不在命令行参数中（避免 Windows cmd.exe 截断换行）",
-        streamInput
-          ? "使用 --input-format stream-json 传入用户消息"
-          : "",
-        interactive
-          ? "本轮启用交互式工具授权：--permission-prompt-tool stdio（控制应答写回 stdin）"
-          : "",
-        systemPromptFile
-          ? "系统提示词写入临时文件后通过 --append-system-prompt-file 传入"
-          : "",
+        t("agents.invocation.promptViaStdinNote"),
+        streamInput ? t("agents.invocation.streamInputNote") : "",
+        interactive ? t("agents.invocation.interactiveNote") : "",
+        systemPromptFile ? t("agents.invocation.systemPromptNote") : "",
         model
-          ? `模型来自会话配置：${model}（不写回 settings.json）`
-          : "未传 --model：模型由本机 Claude settings.json 决定",
+          ? t("agents.invocation.modelFromSession", { model })
+          : t("agents.invocation.defaultModelNote"),
         cliPermissionMode
-          ? `权限模式来自会话级配置：${cliPermissionMode}`
-          : "未传 --permission-mode：权限由本机 Claude settings.json 决定",
+          ? t("agents.invocation.permissionFromSession", {
+              mode: cliPermissionMode,
+            })
+          : t("agents.invocation.defaultPermissionNote"),
       ].filter(Boolean) as string[],
     });
 

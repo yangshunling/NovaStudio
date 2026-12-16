@@ -16,6 +16,7 @@ import {
 } from "../../skills/catalog";
 import { handle } from "../register";
 import { pickPaths, revealPath } from "../nativeUi";
+import { t } from "../../i18n";
 
 export function registerSkillHandlers(): void {
   handle("skills:list", () => listSkills());
@@ -24,11 +25,11 @@ export function registerSkillHandlers(): void {
     const picked = await pickPaths(
       kind === "directory"
         ? {
-            title: "选择技能文件夹（包含 SKILL.md）",
+            title: t("assets.skills.dialog.pickFolder"),
             properties: ["openDirectory"],
           }
         : {
-            title: "选择 SKILL.md 文件",
+            title: t("assets.skills.dialog.pickFile"),
             properties: ["openFile"],
             filters: [{ name: "Markdown", extensions: ["md"] }],
           },

@@ -6,6 +6,8 @@
   <a href="https://github.com/yangshunling/NovaStudio/releases"><img src="https://img.shields.io/github/v/release/yangshunling/NovaStudio?style=flat&amp;label=version&amp;color=2EA44F" alt="최신 버전" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="플랫폼: Windows, macOS, Linux" />
   <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="라이선스: MIT" />
+  <img src="https://img.shields.io/badge/Electron-31-47848F?style=flat&amp;logo=electron&amp;logoColor=white" alt="Electron: 31" />
+  <img src="https://img.shields.io/badge/React-18-61DAFB?style=flat&amp;logo=react&amp;logoColor=white" alt="React: 18" />
 </p>
 
 <p align="center">
@@ -175,23 +177,25 @@ npm run package:linux # Linux AppImage / deb를 release/에 패키징
 
 ## 로드맵
 
+> Nova Studio는 v1.0.0을 출시했습니다. 「다음」 항목은 탐색 중인 방향이며 릴리스 약속이 아닙니다.
+
 ### 완료
 
-- [x] Claude Code 통합 세션 워크벤치
-- [x] 디지털 직원: 페르소나, MCP, Skill, 지식 베이스
-- [x] 워크플로 시각화 오케스트레이션, 병렬 분기, 사람 검토
-- [x] 캔버스 내 디버깅, 실행 기록, 산출물 추적
-- [x] MCP, Skill, 지식 베이스, 프롬프트 통합 관리
-- [x] 트리거와 자연어 태스크 센터
-- [x] 워크스페이스 파일, Git, 터미널
-- [x] 중단 복구와 체크포인트 이어서 실행
-- [x] 지식 베이스 문서 온라인 편집
+- **세션**: 스트리밍 출력, 도구 승인, 이미지, 기록 재생을 지원하는 멀티 세션 워크벤치.
+- **워크플로**: 시각적 편집, 병렬 분기, 사람 검토, 다중 인스턴스 실행, 이어서 실행.
+- **디지털 직원**: MCP, Skill, 지식 베이스를 연결한 재사용 가능한 페르소나.
+- **자산**: MCP, Skill, 지식 베이스, 프롬프트 통합 관리.
+- **자동화**: 트리거, 태스크 보드, 할 일, 주간 보고서.
+- **워크스페이스**: 파일 편집, Git, 터미널.
+- **관측성**: 로컬 사용량 원장, 통계, Excel 내보내기.
+- **배포**: Windows / macOS / Linux 패키징, CI 릴리스, 업데이트 확인.
+- **국제화**: 클라이언트 UI의 중국어 / 영어 전환 지원.
 
 ### 다음
 
-- [ ] 직원 기억
-- [ ] AI 팀
-- [ ] 지능형 조직
+- **직원 기억**: 세션을 넘어 프로젝트 배경과 선호도를 기억.
+- **AI 팀**: 여러 직원이 역할을 나누고 상호 검토하며 협업.
+- **지능형 조직**: 팀 구조와 분배 규칙으로 반복 작업을 자동화.
 
 ## 커뮤니티와 지원
 

@@ -14,7 +14,7 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import type { GitStatusKind } from "../../shared/types";
 import { clamp } from "../../shared/math";
 import {
-  GIT_OPERATION_LABELS,
+  gitOperationLabel,
   type GitBranchInfo,
   type GitCommitFile,
   type GitCommitSummary,
@@ -26,6 +26,7 @@ import {
 } from "../../shared/git";
 import { isInside } from "../utils/paths";
 import { errorMessage } from "../../shared/error";
+import { getMainLocale, t } from "../i18n";
 
 const GIT_TIMEOUT_MS = 20_000;
 /** 推送 / 拉取 / 获取要等网络，超时放宽 */
@@ -156,7 +157,7 @@ async function detectOperation(cwd: string): Promise<DetectedOperation | null> {
     ]);
     return {
       kind: "rebase",
-      label: GIT_OPERATION_LABELS.rebase,
+      label: gitOperationLabel("rebase", getMainLocale()),
       step: formatStep(current, total),
       canContinue: true,
       canAbort: true,
@@ -173,7 +174,9 @@ async function detectOperation(cwd: string): Promise<DetectedOperation | null> {
     ]);
     return {
       kind: "rebase",
-      label: applying ? "正在应用补丁" : GIT_OPERATION_LABELS.rebase,
+      label: applying
+        ? t("workspaces.git.operation.applying")
+        : gitOperationLabel("rebase", getMainLocale()),
       step: formatStep(current, total),
       canContinue: true,
       canAbort: true,
@@ -184,7 +187,7 @@ async function detectOperation(cwd: string): Promise<DetectedOperation | null> {
   if (await pathExists(join(gitDir, "CHERRY_PICK_HEAD"))) {
     return {
       kind: "cherry-pick",
-      label: GIT_OPERATION_LABELS["cherry-pick"],
+      label: gitOperationLabel("cherry-pick", getMainLocale()),
       canContinue: true,
       canAbort: true,
       command: "cherry-pick",
@@ -194,7 +197,7 @@ async function detectOperation(cwd: string): Promise<DetectedOperation | null> {
   if (await pathExists(join(gitDir, "REVERT_HEAD"))) {
     return {
       kind: "revert",
-      label: GIT_OPERATION_LABELS.revert,
+      label: gitOperationLabel("revert", getMainLocale()),
       canContinue: true,
       canAbort: true,
       command: "revert",
@@ -204,7 +207,7 @@ async function detectOperation(cwd: string): Promise<DetectedOperation | null> {
   if (await pathExists(join(gitDir, "MERGE_HEAD"))) {
     return {
       kind: "merge",
-      label: GIT_OPERATION_LABELS.merge,
+      label: gitOperationLabel("merge", getMainLocale()),
       canContinue: true,
       canAbort: true,
       command: "merge",
@@ -214,7 +217,7 @@ async function detectOperation(cwd: string): Promise<DetectedOperation | null> {
   if (await pathExists(join(gitDir, "BISECT_LOG"))) {
     return {
       kind: "bisect",
-      label: GIT_OPERATION_LABELS.bisect,
+      label: gitOperationLabel("bisect", getMainLocale()),
       canContinue: false,
       canAbort: true,
       command: "bisect",
@@ -230,13 +233,13 @@ export async function readStatusDetail(cwd: string): Promise<GitStatusDetail> {
   if (!root.ok) {
     const reason =
       root.message.includes("ENOENT") || root.message.includes("not found")
-        ? "未检测到 git 命令"
-        : "该工作区不是 Git 仓库";
+        ? t("workspaces.git.errors.notInstalled")
+        : t("workspaces.git.errors.notRepo");
     return emptyStatus(reason);
   }
 
   const repoRoot = root.stdout.trim();
-  if (!repoRoot) return emptyStatus("无法定位 Git 仓库");
+  if (!repoRoot) return emptyStatus(t("workspaces.git.errors.cannotLocateRepo"));
 
   /*
    * Windows 下 cwd 可能是 8.3 短路径（如 YANGSL~1），而 git 返回的是长路径；
@@ -257,7 +260,7 @@ export async function readStatusDetail(cwd: string): Promise<GitStatusDetail> {
     .replace(/\\/g, "/")
     .replace(/\/+$/, "");
   if (prefix === ".." || prefix.startsWith("../")) {
-    return emptyStatus("工作区不在仓库目录内");
+    return emptyStatus(t("workspaces.git.errors.workspaceOutsideRepo"));
   }
 
   const [status, head, operation] = await Promise.all([
@@ -273,7 +276,7 @@ export async function readStatusDetail(cwd: string): Promise<GitStatusDetail> {
   ]);
 
   if (!status.ok) {
-    return emptyStatus(status.stderr.trim() || "无法读取 Git 状态");
+    return emptyStatus(status.stderr.trim() || t("workspaces.git.errors.statusReadFailed"));
   }
 
   const parsed = parsePorcelain(status.stdout, prefix);
@@ -550,7 +553,7 @@ export async function readCommitFileDiff(
       diff: "",
       binary: false,
       truncated: false,
-      error: "提交哈希不合法",
+      error: t("workspaces.git.errors.invalidCommitHash"),
     };
   }
 
@@ -594,7 +597,7 @@ export async function readCommitFileDiff(
       diff: "",
       binary: false,
       truncated: false,
-      error: result.stderr.trim() || "无法读取该提交的文件 diff",
+      error: result.stderr.trim() || t("workspaces.git.errors.commitDiffReadFailed"),
     };
   }
 
@@ -606,7 +609,7 @@ export async function readCommitFileDiff(
   return {
     ok: true,
     diff: truncated
-      ? `${diff.slice(0, MAX_DIFF_CHARS)}\n\n…（diff 过大，已截断）`
+      ? `${diff.slice(0, MAX_DIFF_CHARS)}\n\n${t("workspaces.git.errors.diffTruncated")}`
       : diff,
     binary,
     truncated,
@@ -643,7 +646,7 @@ export async function readDiff(
       diff: "",
       binary: false,
       truncated: false,
-      error: result.stderr.trim() || "无法读取 diff",
+      error: result.stderr.trim() || t("workspaces.git.errors.diffReadFailed"),
     };
   }
 
@@ -655,7 +658,7 @@ export async function readDiff(
   return {
     ok: true,
     diff: truncated
-      ? `${diff.slice(0, MAX_DIFF_CHARS)}\n\n…（diff 过大，已截断）`
+      ? `${diff.slice(0, MAX_DIFF_CHARS)}\n\n${t("workspaces.git.errors.diffTruncated")}`
       : diff,
     binary,
     truncated,
@@ -684,7 +687,7 @@ export async function readStagedDiff(cwd: string): Promise<GitDiffResult> {
       diff: "",
       binary: false,
       truncated: false,
-      error: result.stderr.trim() || "无法读取暂存区 diff",
+      error: result.stderr.trim() || t("workspaces.git.errors.stagedDiffReadFailed"),
     };
   }
 
@@ -723,18 +726,18 @@ export async function discardPaths(
 
   const status = await readStatusDetail(cwd);
   if (!status.available) {
-    return { ok: false, error: status.error ?? "无法读取 Git 状态" };
+    return { ok: false, error: status.error ?? t("workspaces.git.errors.statusReadFailed") };
   }
   if (status.inProgress) {
     return {
       ok: false,
-      error: "请先继续或中止当前 Git 操作，再放弃文件修改",
+      error: t("workspaces.git.errors.discardInProgress"),
     };
   }
 
   const byPath = new Map(status.files.map((file) => [file.relativePath, file]));
   if (requested.some((path) => !byPath.has(path))) {
-    return { ok: false, error: "文件状态已变化，请刷新后重试" };
+    return { ok: false, error: t("workspaces.git.errors.statusChanged") };
   }
 
   const tracked = new Set<string>();
@@ -746,7 +749,7 @@ export async function discardPaths(
     if (file.conflicted) {
       return {
         ok: false,
-        error: `「${file.relativePath}」处于冲突状态，请先解决冲突`,
+        error: t("workspaces.git.errors.fileConflicted", { path: file.relativePath }),
       };
     }
     if (file.untracked) {
@@ -761,7 +764,7 @@ export async function discardPaths(
       if (!file.originalPath) {
         return {
           ok: false,
-          error: "无法确定重命名的原路径，请刷新后重试",
+          error: t("workspaces.git.errors.renameOriginalMissing"),
         };
       }
       removeAdded.add(file.relativePath);
@@ -805,7 +808,7 @@ export async function discardPaths(
       return {
         ok: false,
         error:
-          result.stderr.trim() || result.stdout.trim() || "放弃修改失败",
+          result.stderr.trim() || result.stdout.trim() || t("workspaces.git.errors.discardFailed"),
         output: outputs.filter(Boolean).join("\n") || undefined,
       };
     }
@@ -862,7 +865,7 @@ async function runPathOperation(
   const result = await runGit(cwd, buildArgs(safePaths));
   return {
     ok: result.ok,
-    error: result.ok ? undefined : result.stderr.trim() || "Git 操作失败",
+    error: result.ok ? undefined : result.stderr.trim() || t("workspaces.git.errors.operationFailed"),
     output: `${result.stdout}${result.stderr}`.trim() || undefined,
   };
 }
@@ -873,7 +876,7 @@ export async function commitChanges(
   message: string,
 ): Promise<GitOperationResult> {
   const trimmed = message.trim();
-  if (!trimmed) return { ok: false, error: "提交信息不能为空" };
+  if (!trimmed) return { ok: false, error: t("workspaces.git.errors.commitMessageEmpty") };
 
   const result = await runGit(cwd, ["commit", "-m", trimmed]);
   if (result.ok) {
@@ -884,7 +887,7 @@ export async function commitChanges(
     error:
       result.stderr.trim() ||
       result.stdout.trim() ||
-      "提交失败，请检查是否有已暂存变更",
+      t("workspaces.git.errors.commitFailed"),
     output: `${result.stdout}${result.stderr}`.trim() || undefined,
   };
 }
@@ -912,7 +915,7 @@ export async function pushBranch(
   branch: string,
 ): Promise<GitOperationResult> {
   if (branch === "HEAD") {
-    return { ok: false, error: "detached HEAD 状态下无法推送" };
+    return { ok: false, error: t("workspaces.git.errors.detachedPush") };
   }
   try {
     validateBranch(branch);
@@ -924,14 +927,19 @@ export async function pushBranch(
   }
 
   if (await readUpstream(cwd)) {
-    return runGitOperation(cwd, ["push"], "推送失败", GIT_REMOTE_TIMEOUT_MS);
+    return runGitOperation(
+      cwd,
+      ["push"],
+      t("workspaces.git.errors.pushFailed"),
+      GIT_REMOTE_TIMEOUT_MS,
+    );
   }
 
   const remotes = await runGit(cwd, ["remote"]);
   if (!remotes.ok) {
     return {
       ok: false,
-      error: remotes.stderr.trim() || "无法读取远端列表",
+      error: remotes.stderr.trim() || t("workspaces.git.errors.remoteListReadFailed"),
     };
   }
   const names = remotes.stdout
@@ -939,7 +947,7 @@ export async function pushBranch(
     .map((name) => name.trim())
     .filter(Boolean);
   if (names.length === 0) {
-    return { ok: false, error: "仓库没有配置远端（remote）" };
+    return { ok: false, error: t("workspaces.git.errors.noRemote") };
   }
 
   const remote = names.includes("origin") ? "origin" : names[0];
@@ -955,7 +963,7 @@ export async function pushBranch(
   return runGitOperation(
     cwd,
     ["push", "-u", remote, branch],
-    "推送失败",
+    t("workspaces.git.errors.pushFailed"),
     GIT_REMOTE_TIMEOUT_MS,
   );
 }
@@ -965,13 +973,13 @@ export async function pullBranch(cwd: string): Promise<GitOperationResult> {
   if (!(await readUpstream(cwd))) {
     return {
       ok: false,
-      error: "当前分支没有 upstream，请先推送一次建立跟踪",
+      error: t("workspaces.git.errors.noUpstream"),
     };
   }
   return runGitOperation(
     cwd,
     ["pull", "--ff-only"],
-    "拉取失败",
+    t("workspaces.git.errors.pullFailed"),
     GIT_REMOTE_TIMEOUT_MS,
   );
 }
@@ -982,19 +990,19 @@ export async function continueOperation(
 ): Promise<GitOperationResult> {
   const operation = await detectOperation(cwd);
   if (!operation) {
-    return { ok: false, error: "当前没有进行中的 Git 操作" };
+    return { ok: false, error: t("workspaces.git.errors.noOperationInProgress") };
   }
   if (!operation.canContinue) {
     return {
       ok: false,
-      error: "二分查找没有 continue，请用 good / bad 标记提交，或中止后重来",
+      error: t("workspaces.git.errors.bisectNoContinue"),
     };
   }
 
   return runGitOperation(
     cwd,
     [operation.command, "--continue"],
-    "继续操作失败",
+    t("workspaces.git.errors.continueFailed"),
     GIT_TIMEOUT_MS,
     { GIT_EDITOR: "true", GIT_SEQUENCE_EDITOR: "true" },
   );
@@ -1004,7 +1012,7 @@ export async function continueOperation(
 export async function abortOperation(cwd: string): Promise<GitOperationResult> {
   const operation = await detectOperation(cwd);
   if (!operation) {
-    return { ok: false, error: "当前没有进行中的 Git 操作" };
+    return { ok: false, error: t("workspaces.git.errors.noOperationInProgress") };
   }
 
   return runGitOperation(
@@ -1012,7 +1020,7 @@ export async function abortOperation(cwd: string): Promise<GitOperationResult> {
     operation.command === "bisect"
       ? ["bisect", "reset"]
       : [operation.command, "--abort"],
-    "中止操作失败",
+    t("workspaces.git.errors.abortFailed"),
   );
 }
 
@@ -1035,7 +1043,7 @@ export async function checkoutBranch(
     ok: result.ok,
     error: result.ok
       ? undefined
-      : result.stderr.trim() || "切换分支失败（可能有未提交变更）",
+      : result.stderr.trim() || t("workspaces.git.errors.checkoutFailed"),
   };
 }
 
@@ -1058,7 +1066,7 @@ export async function createBranch(
     ok: result.ok,
     error: result.ok
       ? undefined
-      : result.stderr.trim() || "创建分支失败",
+      : result.stderr.trim() || t("workspaces.git.errors.createBranchFailed"),
   };
 }
 
@@ -1067,7 +1075,9 @@ export async function initRepository(cwd: string): Promise<GitOperationResult> {
   const result = await runGit(cwd, ["init"]);
   return {
     ok: result.ok,
-    error: result.ok ? undefined : result.stderr.trim() || "初始化 Git 失败",
+    error: result.ok
+      ? undefined
+      : result.stderr.trim() || t("workspaces.git.errors.initFailed"),
   };
 }
 
@@ -1079,19 +1089,19 @@ export async function initRepository(cwd: string): Promise<GitOperationResult> {
 function validatePath(root: string, relativePath: string): string {
   const normalized = relativePath.replace(/\\/g, "/").trim();
   if (!normalized || normalized.includes("\0")) {
-    throw new Error("文件路径不合法");
+    throw new Error(t("workspaces.git.errors.invalidPath"));
   }
   if (normalized.startsWith("/") || /^[A-Za-z]:/.test(normalized)) {
-    throw new Error("文件路径必须相对工作区");
+    throw new Error(t("workspaces.git.errors.pathMustBeRelative"));
   }
   // 拒绝 pathspec 魔法前缀（`:...`）：路径只应指向工作区内具体文件
   if (normalized.startsWith(":")) {
-    throw new Error("文件路径不合法");
+    throw new Error(t("workspaces.git.errors.invalidPath"));
   }
 
   const target = resolve(root, normalized);
   if (!isInside(resolve(root), target)) {
-    throw new Error("文件路径超出工作区");
+    throw new Error(t("workspaces.git.errors.pathOutsideWorkspace"));
   }
   return normalized;
 }
@@ -1124,7 +1134,7 @@ function validateRemote(remote: string): string {
     /[\s~^:?*\[\]\\]/.test(name) ||
     name.includes("\0")
   ) {
-    throw new Error("远端名称不合法");
+    throw new Error(t("workspaces.git.errors.invalidRemote"));
   }
   return name;
 }
@@ -1132,7 +1142,7 @@ function validateRemote(remote: string): string {
 /** 分支名不做复杂推断，但拦住明显的命令行注入与非法字符 */
 function validateBranch(branch: string): string {
   const name = branch.trim();
-  if (!name) throw new Error("分支名称不能为空");
+  if (!name) throw new Error(t("workspaces.git.errors.branchNameEmpty"));
   if (
     name.startsWith("-") ||
     name.endsWith("/") ||
@@ -1142,7 +1152,7 @@ function validateBranch(branch: string): string {
     /[\s~^:?*\[\]\\]/.test(name) ||
     name.includes("\0")
   ) {
-    throw new Error("分支名称不合法");
+    throw new Error(t("workspaces.git.errors.branchNameInvalid"));
   }
   return name;
 }

@@ -12,6 +12,7 @@ import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
 import { useIpcSubscription } from "../../hooks/useIpcSubscription";
+import { t } from "../../i18n";
 
 interface AgentUpgradeState {
   /** 最近一次检查结果；未检查 / 检查失败时为 null */
@@ -65,11 +66,16 @@ export function useAgentUpgrade({
             toast.info(result.error);
           } else if (result.updateAvailable) {
             toast.info(
-              `发现新版本 ${result.latestVersion}，当前 ${result.installedVersion}`,
+              t("agents.upgrade.foundToast", {
+                latest: result.latestVersion ?? "",
+                installed: result.installedVersion ?? t("common.unknown"),
+              }),
             );
           } else {
             toast.success(
-              `Claude Code 已是最新版本（${result.installedVersion ?? "未知"}）`,
+              t("agents.upgrade.latestToast", {
+                version: result.installedVersion ?? t("common.unknown"),
+              }),
             );
           }
         }
@@ -119,11 +125,14 @@ export function useAgentUpgrade({
           result.previousVersion &&
             result.version &&
             result.previousVersion !== result.version
-            ? `Claude Code 已从 ${result.previousVersion} 升级到 ${result.version}`
-            : "Claude Code 已是最新版本",
+            ? t("agents.upgrade.upgraded", {
+                previous: result.previousVersion,
+                version: result.version,
+              })
+            : t("agents.upgrade.latest"),
         );
       } else {
-        const message = result.error ?? "升级失败";
+        const message = result.error ?? t("agents.upgrade.failed");
         setError(message);
         toast.error(message);
       }
@@ -147,16 +156,21 @@ export function useAgentUpgrade({
 
   const statusText = useMemo(() => {
     if (!installed) {
-      return "未检测到 Claude Code，安装后可检查更新。";
+      return t("agents.upgrade.notInstalledStatus");
     }
     if (error) return error;
-    if (checking && !check) return "正在检查最新版本…";
-    if (!check) return "尚未检查最新版本。";
+    if (checking && !check) return t("agents.upgrade.checkingStatus");
+    if (!check) return t("agents.upgrade.notCheckedStatus");
     if (check.error) return check.error;
     if (check.updateAvailable) {
-      return `发现新版本 ${check.latestVersion}，当前 ${check.installedVersion}。`;
+      return t("agents.upgrade.foundStatus", {
+        latest: check.latestVersion ?? "",
+        installed: check.installedVersion ?? t("common.unknown"),
+      });
     }
-    return `已是最新版本（${check.installedVersion ?? "未知"}）。`;
+    return t("agents.upgrade.latestStatus", {
+      version: check.installedVersion ?? t("common.unknown"),
+    });
   }, [installed, error, checking, check]);
 
   const disabled =

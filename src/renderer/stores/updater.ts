@@ -8,6 +8,7 @@
 import { create } from "zustand";
 import { ipc } from "../lib/ipc";
 import { toast } from "./toast";
+import { t } from "../i18n";
 import type { UpdaterState } from "@shared/types";
 
 interface UpdaterStore {
@@ -37,7 +38,7 @@ export function setUpdaterState(next: UpdaterState): void {
   if (notifiedVersion === next.version) return;
 
   notifiedVersion = next.version;
-  toast.info(`发现新版本 v${next.version}，可在「设置 → 关于与更新」中下载。`, 6000);
+  toast.info(t("shell.updater.available", { version: next.version }), 6000);
 }
 
 /** 应用启动时调用一次：读取快照并订阅主进程推送 */

@@ -26,10 +26,11 @@ import {
 } from "../../git/detail";
 import { generateCommitMessage } from "../../git/message";
 import { handle } from "../register";
+import { t } from "../../i18n";
 
 function projectCwd(projectId: string): string {
   const project = db.getProject(projectId);
-  if (!project?.cwd) throw new Error("工作区不存在");
+  if (!project?.cwd) throw new Error(t("workspaces.errors.workspaceNotFound"));
   return project.cwd;
 }
 

@@ -13,6 +13,7 @@
 import { errorMessage } from "@shared/error";
 import { useChatStore } from "../stores/chat";
 import { toast } from "../stores/toast";
+import { t } from "../i18n";
 
 /**
  * 默认回答者（通用助手）。
@@ -21,14 +22,17 @@ import { toast } from "../stores/toast";
  * 无论有没有数字员工都必须存在，因此名称与副标题集中在这里，供选择器
  * 与 `@` 弹窗共用，避免两处文案不一致。
  */
-export const DEFAULT_ASSISTANT = {
-  name: "通用助手",
-  detail: "默认对话 · Agent 全局配置",
-} as const;
-
-/** 运行中切换时给用户看的说明：本轮不会变，下一轮生效 */
-const EMPLOYEE_DEFERRED_HINT =
-  "已切换回答者，本轮运行结束后生效";
+export const DEFAULT_ASSISTANT: {
+  readonly name: string;
+  readonly detail: string;
+} = {
+  get name() {
+    return t("assets.emp.defaultAssistantName");
+  },
+  get detail() {
+    return t("assets.emp.defaultAssistantDetail");
+  },
+};
 
 /** 当前会话是否正在运行（仅用于给「下一轮生效」的提示） */
 function isSessionStreaming(): boolean {
@@ -67,7 +71,7 @@ export async function chooseEmployee(id: string | null): Promise<boolean> {
      * 重选当前员工（no-op）不提示，避免「明明没换也弹出已切换」。
      */
     if (previous !== id && isSessionStreaming()) {
-      toast.info(EMPLOYEE_DEFERRED_HINT, 3000);
+      toast.info(t("assets.emp.switchDeferred"), 3000);
     }
     return true;
   } catch (err) {

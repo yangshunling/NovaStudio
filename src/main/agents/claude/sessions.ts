@@ -20,6 +20,7 @@
 import { cp, mkdir, readFile, readdir, rm, rmdir, stat } from "fs/promises";
 import { basename, dirname, join } from "path";
 import type { AgentEvent, Message } from "../../../shared/types";
+import { t } from "../../i18n";
 import {
   mapAssistantBlocks,
   mapSystemRecord,
@@ -370,7 +371,7 @@ function assistantErrorText(entry: ClaudeSessionEntry): string {
     if (text) return text;
   }
   return typeof entry.error === "string" && entry.error
-    ? `API 错误（${entry.error}）`
+    ? t("agents.error.apiError", { error: entry.error })
     : "";
 }
 

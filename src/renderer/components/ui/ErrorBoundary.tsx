@@ -7,6 +7,7 @@
 
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Button } from "./Button";
+import { t } from "../../i18n";
 
 interface Props {
   children: ReactNode;
@@ -41,19 +42,19 @@ export class ErrorBoundary extends Component<Props, State> {
 
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-bg px-8 text-text">
-        <h1 className="ui-type-title">界面出现异常</h1>
+        <h1 className="ui-type-title">{t("shell.errorBoundary.title")}</h1>
         <p className="max-w-lg text-center ui-type-note text-text-muted">
-          这是界面层的渲染错误，会话与设置数据都保存在主进程，重新加载即可恢复。
+          {t("shell.errorBoundary.description")}
         </p>
         <pre className="max-h-40 max-w-2xl overflow-auto rounded-md border border-error bg-error-bg px-4 py-3 ui-type-sub text-error">
           {error.message}
         </pre>
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="sm" onClick={this.handleReset}>
-            重试
+            {t("common.retry")}
           </Button>
           <Button variant="primary" size="sm" onClick={this.handleReload}>
-            重新加载
+            {t("empty.reload")}
           </Button>
         </div>
       </div>

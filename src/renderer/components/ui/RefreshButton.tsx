@@ -10,6 +10,7 @@
 
 import { RefreshCw } from "lucide-react";
 import { IconButton } from "./IconButton";
+import { useT } from "../../i18n";
 
 interface RefreshButtonProps {
   /** 加载中：图标旋转；按钮本身保持可点，重复请求由调用方合并 */
@@ -28,13 +29,14 @@ interface RefreshButtonProps {
 export function RefreshButton({
   loading = false,
   onClick,
-  label = "刷新",
+  label,
   size = "md",
   tone = "default",
   iconClassName = "h-4 w-4",
   disabled,
   className,
 }: RefreshButtonProps) {
+  const t = useT();
   return (
     <IconButton
       icon={
@@ -42,7 +44,7 @@ export function RefreshButton({
           className={`${iconClassName} ${loading ? "animate-spin" : ""}`}
         />
       }
-      label={label}
+      label={label ?? t("shell.action.refresh")}
       size={size}
       tone={tone}
       onClick={onClick}

@@ -34,6 +34,8 @@ import { syncKnowledgeIndex } from "./knowledge/catalog";
 import { initUpdater } from "./updater";
 import { purgeStaleTempDirs } from "./utils/fs";
 import { logLifecycle } from "./utils/lifecycle-log";
+import { setMainLocale, t as tMain } from "./i18n";
+import { normalizeLocale } from "../shared/i18n";
 import { appLifecycle } from "./lifecycle";
 import { onActivityChanged } from "./lifecycle/activity";
 import { installWindowCloseGuard } from "./lifecycle/unsaved";
@@ -279,14 +281,21 @@ function createWindow(): BrowserWindow {
   win.webContents.on("context-menu", (_event, params) => {
     const hasSelection = params.selectionText.trim().length > 0;
     const items: MenuItemConstructorOptions[] = [];
-    if (hasSelection) items.push({ label: "复制", role: "copy" });
+    if (hasSelection) {
+      items.push({ label: tMain("shell.main.contextMenu.copy"), role: "copy" });
+    }
     if (params.isEditable) {
-      if (hasSelection) items.push({ label: "剪切", role: "cut" });
-      items.push({ label: "粘贴", role: "paste" });
+      if (hasSelection) {
+        items.push({ label: tMain("shell.main.contextMenu.cut"), role: "cut" });
+      }
+      items.push({ label: tMain("shell.main.contextMenu.paste"), role: "paste" });
     }
     if (hasSelection || params.isEditable) {
       if (items.length > 0) items.push({ type: "separator" });
-      items.push({ label: "全选", role: "selectAll" });
+      items.push({
+        label: tMain("shell.main.contextMenu.selectAll"),
+        role: "selectAll",
+      });
     }
     if (items.length === 0) return;
     Menu.buildFromTemplate(items).popup({ window: win });
@@ -369,6 +378,7 @@ async function bootstrap(): Promise<void> {
   installApplicationMenu();
 
   initDatabase();
+  setMainLocale(normalizeLocale(getSetting("language") ?? undefined));
   // 会话图片附件协议：渲染层通过 nova-attachment:// 按需读取
   registerAttachmentProtocol();
   // 工作区文件预览协议：图片 / PDF 通过 nova-preview:// 流式读取，
@@ -483,7 +493,10 @@ if (!app.requestSingleInstanceLock()) {
     .catch((err) => {
       const message = errorMessage(err);
       console.error("[nova] 启动失败：", err);
-      dialog.showErrorBox("Nova Studio 启动失败", message);
+      dialog.showErrorBox(
+        tMain("main.startupFailedTitle"),
+        message,
+      );
       app.quit();
     });
 

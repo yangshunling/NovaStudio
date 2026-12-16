@@ -11,6 +11,8 @@
  * 见 src/main/agents/types.ts。
  */
 
+import { DEFAULT_LOCALE, type Locale } from "./i18n";
+
 // ============================================================================
 // Agent 调用参数
 // ============================================================================
@@ -1083,6 +1085,8 @@ export interface AppSettings {
   agentTimeoutMinutes: number;
   /** 会话需要人工授权 / 任务执行成功时发送操作系统级通知 */
   desktopNotifications: boolean;
+  /** 界面与导出内容语言；默认 zh-CN，可在设置中切换为 en */
+  language: Locale;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -1096,6 +1100,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   automationPollIntervalSec: 30,
   agentTimeoutMinutes: 30,
   desktopNotifications: true,
+  language: DEFAULT_LOCALE,
 };
 
 // ============================================================================

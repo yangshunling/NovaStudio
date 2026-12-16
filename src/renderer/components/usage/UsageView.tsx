@@ -29,13 +29,16 @@ import type {
   UsageSummary,
 } from "@shared/usage";
 import {
-  USAGE_RANGE_LABELS,
   USAGE_SOURCES,
   USAGE_WEEKDAY_ORDER,
   usageModelLabel,
+  usageRangeLabel,
   usageSourceLabel,
 } from "@shared/usage";
-import { DAY_MS, WEEKDAY_LABELS } from "@shared/time";
+import { DAY_MS, weekdayNarrow } from "@shared/time";
+import type { TranslationKey } from "@shared/i18n";
+import { useT } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
@@ -75,30 +78,19 @@ const FILTER_ALL = "all";
 const FILTER_NONE = "__none__";
 const FILTER_DEFAULT_MODEL = "__default__";
 
-const RANGE_OPTIONS: ReadonlyArray<{ id: UsageRange; label: string }> = [
-  { id: "today", label: USAGE_RANGE_LABELS.today },
-  { id: "7d", label: USAGE_RANGE_LABELS["7d"] },
-  { id: "30d", label: USAGE_RANGE_LABELS["30d"] },
-  { id: "90d", label: USAGE_RANGE_LABELS["90d"] },
-  { id: "all", label: USAGE_RANGE_LABELS.all },
-];
+const RANGE_IDS: readonly UsageRange[] = ["today", "7d", "30d", "90d", "all"];
 
 /** 工具条筛选框：和卡片同一套表面 + 发丝线，选中 / 展开时提亮 */
 const FILTER_TRIGGER =
   "h-8 min-w-[112px] max-w-[180px] rounded-lg border border-border bg-surface-2 px-2.5 ui-type-note text-text-secondary transition-colors hover:border-border-strong hover:text-text aria-expanded:border-accent/60 aria-expanded:text-text";
 
-const SOURCE_OPTIONS: SelectOption[] = [
-  { value: FILTER_ALL, label: "全部来源" },
-  ...USAGE_SOURCES.map((source) => ({
-    value: source,
-    label: usageSourceLabel(source),
-  })),
-];
-
 type ViewMode = "chart" | "table";
-const VIEW_OPTIONS: ReadonlyArray<{ id: ViewMode; label: string }> = [
-  { id: "chart", label: "图表" },
-  { id: "table", label: "表格" },
+const VIEW_OPTIONS: ReadonlyArray<{
+  id: ViewMode;
+  labelKey: TranslationKey;
+}> = [
+  { id: "chart", labelKey: "usage.view.chart" },
+  { id: "table", labelKey: "usage.view.table" },
 ];
 
 /** 单格指标：标签 + 数值，只展示当前筛选范围内的总数 */
@@ -142,18 +134,19 @@ function InlineMetric({ label, value }: { label: string; value: string }) {
 function MetricGrid({
   children,
   columns = 4,
-  ariaLabel = "本期概览",
+  ariaLabel,
 }: {
   children: ReactNode;
   columns?: 2 | 4;
   ariaLabel?: string;
 }) {
+  const t = useT();
   return (
     <section
       className={`grid min-w-0 grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border ${
         columns === 4 ? "lg:grid-cols-4" : ""
       }`}
-      aria-label={ariaLabel}
+      aria-label={ariaLabel ?? t("usage.metric.overviewAria")}
     >
       {children}
     </section>
@@ -229,29 +222,42 @@ function HeatmapCard({
 }: {
   matrix: UsageSummary["hourMatrix"];
 }) {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   const cellTitle = (weekday: number, hour: number, value: number) => {
     const range = `${String(hour).padStart(2, "0")}:00–${String(
       (hour + 1) % 24,
     ).padStart(2, "0")}:00`;
-    return `周${WEEKDAY_LABELS[weekday]} ${range} · ${
-      value > 0 ? formatTokens(value) : "无用量"
-    }`;
+    return t("usage.heatmap.cellTitle", {
+      weekday: weekdayNarrow(
+        new Date(2023, 0, 1 + weekday).getTime(),
+        locale,
+      ),
+      range,
+      value: value > 0 ? formatTokens(value) : t("usage.heatmap.noUsage"),
+    });
   };
   return (
     <section className={`${CARD} flex flex-col`}>
       <div>
-        <h2 className="ui-type-title text-text">时段分布</h2>
+        <h2 className="ui-type-title text-text">{t("usage.heatmap.title")}</h2>
         <p className="mt-0.5 ui-type-note text-text-muted">
-          星期 × 24 小时（00–23 时）的 token 密度
+          {t("usage.heatmap.subtitle")}
         </p>
       </div>
       <div className="mt-4 flex flex-col gap-1" role="img"
-        aria-label={`一周各时段用量热力图，峰值 ${formatTokens(matrix.max)}，合计 ${formatTokens(matrix.total)}`}
+        aria-label={t("usage.heatmap.aria", {
+          max: formatTokens(matrix.max),
+          total: formatTokens(matrix.total),
+        })}
       >
         {USAGE_WEEKDAY_ORDER.map((weekday) => (
           <div key={weekday} className="flex items-center gap-2">
             <span className="w-5 shrink-0 text-right ui-type-micro tabular-nums text-text-muted">
-              {WEEKDAY_LABELS[weekday]}
+              {weekdayNarrow(
+                new Date(2023, 0, 1 + weekday).getTime(),
+                locale,
+              )}
             </span>
             <div className="grid min-w-0 flex-1 grid-cols-24 gap-0.5">
               {matrix.cells[weekday].map((value, hour) => {
@@ -290,7 +296,7 @@ function HeatmapCard({
         </div>
       </div>
       <div className="mt-auto pt-4 ui-type-note text-text-muted">
-        颜色越亮表示该时段用量越大
+        {t("usage.heatmap.hint")}
       </div>
     </section>
   );
@@ -308,17 +314,18 @@ function TopSessionsCard({
     turns: number;
   }>;
 }) {
+  const t = useT();
   return (
     <section className={`${CARD} flex flex-col`}>
       <div>
-        <h2 className="ui-type-title text-text">会话 Top 榜</h2>
+        <h2 className="ui-type-title text-text">{t("usage.topSessions.title")}</h2>
         <p className="mt-0.5 ui-type-note text-text-muted">
-          按区间 token 总量排序
+          {t("usage.topSessions.subtitle")}
         </p>
       </div>
       {rows.length === 0 ? (
         <div className="mt-4 ui-type-note text-text-muted">
-          当前筛选下没有会话数据
+          {t("usage.topSessions.empty")}
         </div>
       ) : (
         <div className="mt-3 flex flex-col">
@@ -351,7 +358,7 @@ function TopSessionsCard({
         </div>
       )}
       <div className="mt-auto pt-4 ui-type-note text-text-muted">
-        费用为该会话在区间内的合计
+        {t("usage.topSessions.note")}
       </div>
     </section>
   );
@@ -372,6 +379,7 @@ function BreakdownSection({
     color: string;
   }>;
 }) {
+  const t = useT();
   return (
     <section>
       <div className="flex items-baseline justify-between gap-3">
@@ -386,11 +394,12 @@ function BreakdownSection({
         aria-label={items
           .map(
             (item) =>
-              `${item.name} ${formatPct(
-                total > 0 ? item.value / total : 0,
-              )}`,
+              t("usage.composition.ariaItem", {
+                name: item.name,
+                pct: formatPct(total > 0 ? item.value / total : 0),
+              }),
           )
-          .join("，")}
+          .join(t("usage.listSeparator"))}
       >
         {items.map((item) => (
           <span
@@ -433,6 +442,8 @@ function BucketDrawer({
   bucket: UsageBucket;
   onClose: () => void;
 }) {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   const sourceTotal = USAGE_SOURCES.reduce(
     (sum, source) => sum + bucket.sources[source],
     0,
@@ -443,34 +454,45 @@ function BucketDrawer({
     "source",
   );
   return (
-    <Drawer onClose={onClose} ariaLabel="用量明细" width="sm">
+    <Drawer onClose={onClose} ariaLabel={t("usage.metric.drawerAria")} width="sm">
       <DrawerHeader>
         <div className="min-w-0 flex-1">
-          <div className="truncate ui-type-title text-text">区间用量明细</div>
+          <div className="truncate ui-type-title text-text">
+            {t("usage.metric.bucketTitle")}
+          </div>
           <div className="truncate ui-type-note text-text-muted">
-            {bucket.title} · 本地时区
+            {t("usage.metric.drawerSubtitle", { title: bucket.title })}
           </div>
         </div>
         <DrawerCloseButton onClose={onClose} />
       </DrawerHeader>
       <DrawerBody className="space-y-5">
-        <MetricGrid columns={2} ariaLabel="区间指标">
+        <MetricGrid columns={2} ariaLabel={t("usage.metric.bucketAria")}>
           <MetricCell
-            label="总消耗"
+            label={t("usage.metric.totalTokens")}
             value={formatTokens(bucket.tokens.total)}
             unit="tokens"
           />
-          <MetricCell label="费用" value={formatMoney(bucket.costUsd)} />
-          <MetricCell label="轮次" value={formatInt(bucket.turns)} />
-          <MetricCell label="会话" value={formatInt(bucket.sessions)} />
+          <MetricCell
+            label={t("usage.metric.cost")}
+            value={formatMoney(bucket.costUsd)}
+          />
+          <MetricCell
+            label={t("usage.metric.turns")}
+            value={formatInt(bucket.turns, locale)}
+          />
+          <MetricCell
+            label={t("usage.metric.sessions")}
+            value={formatInt(bucket.sessions, locale)}
+          />
         </MetricGrid>
 
         <BreakdownSection
-          title="Token 构成"
+          title={t("usage.breakdown.tokenTitle")}
           total={bucket.tokens.total}
           items={USAGE_SERIES.map((series) => ({
             key: series.key,
-            name: series.name,
+            name: t(series.nameKey),
             value: bucket.tokens[series.key],
             color: series.color,
           }))}
@@ -479,18 +501,18 @@ function BucketDrawer({
         <div className="border-t border-border/70" />
 
         <BreakdownSection
-          title="来源构成"
+          title={t("usage.breakdown.sourceTitle")}
           total={sourceTotal}
           items={USAGE_SOURCES.map((source, index) => ({
             key: source,
-            name: usageSourceLabel(source),
+            name: usageSourceLabel(source, locale),
             value: bucket.sources[source],
             color: sourceColors[index],
           }))}
         />
 
         <div className="border-t border-border/70 pt-3 ui-type-note leading-relaxed text-text-muted">
-          用量来自 Agent 结束行回报；费用以 CLI 回报为准，未回报时按模型价目估算。
+          {t("usage.breakdown.note")}
         </div>
       </DrawerBody>
     </Drawer>
@@ -498,6 +520,8 @@ function BucketDrawer({
 }
 
 export function UsageView() {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   // 时间范围与图表/表格视图属于界面偏好：切走再回来保持上次选择
   const [range, setRange] = usePersistentState<UsageRange>(
     "nova-usage-range",
@@ -609,7 +633,9 @@ export function UsageView() {
     ? Math.max(1, Math.round((summary.to - summary.from) / DAY_MS))
     : 1;
   const shownRangeLabel =
-    shownRange === "all" ? "全部时间" : USAGE_RANGE_LABELS[shownRange];
+    shownRange === "all"
+      ? t("usage.range.allTime")
+      : usageRangeLabel(shownRange, locale);
   const cacheShare =
     totalTokens > 0 ? (totals?.tokens.cacheRead ?? 0) / totalTokens : 0;
 
@@ -622,7 +648,7 @@ export function UsageView() {
 
   const employeeOptions = useMemo<SelectOption[]>(() => {
     const options: SelectOption[] = [
-      { value: FILTER_ALL, label: "全部数字员工" },
+      { value: FILTER_ALL, label: t("usage.filter.allEmployees") },
       ...facets.employees.map((item) => ({
         value: item.value,
         label: item.label,
@@ -634,15 +660,18 @@ export function UsageView() {
     ) {
       options.push({
         value: employeeId,
-        label: employeeId === FILTER_NONE ? "通用助手" : "已删除员工",
+        label:
+          employeeId === FILTER_NONE
+            ? t("usage.filter.genericAssistant")
+            : t("usage.filter.deletedEmployee"),
       });
     }
     return options;
-  }, [facets.employees, employeeId]);
+  }, [facets.employees, employeeId, t]);
 
   const modelOptions = useMemo<SelectOption[]>(() => {
     const options: SelectOption[] = [
-      { value: FILTER_ALL, label: "全部模型" },
+      { value: FILTER_ALL, label: t("usage.filter.allModels") },
       ...facets.models.map((item) => ({
         value: item.value,
         label: item.label,
@@ -653,17 +682,43 @@ export function UsageView() {
         value: model,
         label: usageModelLabel(
           model === FILTER_DEFAULT_MODEL ? null : model,
+          locale,
         ),
       });
     }
     return options;
-  }, [facets.models, model]);
+  }, [facets.models, model, t, locale]);
+
+  const rangeOptions = useMemo(
+    () =>
+      RANGE_IDS.map((id) => ({
+        id,
+        label: usageRangeLabel(id, locale),
+      })),
+    [locale],
+  );
+
+  const sourceOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: FILTER_ALL, label: t("usage.filter.allSources") },
+      ...USAGE_SOURCES.map((source) => ({
+        value: source,
+        label: usageSourceLabel(source, locale),
+      })),
+    ],
+    [locale, t],
+  );
+
+  const viewOptions = useMemo(
+    () => VIEW_OPTIONS.map((option) => ({ id: option.id, label: t(option.labelKey) })),
+    [t],
+  );
 
   const exportExcel = useCallback(() => {
     if (!summary) return;
     /* 文件名带上筛选上下文：不同筛选导出的文件不会互相覆盖语义 */
     const filterTags = [
-      source !== FILTER_ALL ? usageSourceLabel(source) : null,
+      source !== FILTER_ALL ? usageSourceLabel(source, locale) : null,
       employeeId !== FILTER_ALL
         ? (employeeOptions.find((o) => o.value === employeeId)?.label ??
           employeeId)
@@ -677,6 +732,7 @@ export function UsageView() {
       .replace(/[\\/:*?"<>|]/g, "-");
     const buffer = buildUsageWorkbook({
       buckets: summary.buckets,
+      locale,
       meta: {
         rangeLabel: shownRangeLabel,
         filters: filterTags,
@@ -697,9 +753,12 @@ export function UsageView() {
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1200);
     toast.info(
-      `已导出${shownRangeLabel}${
-        filterTags ? `（${filterTags}）` : ""
-      }用量明细（Excel）`,
+      filterTags
+        ? t("usage.exportToast", {
+            range: shownRangeLabel,
+            filters: filterTags,
+          })
+        : t("usage.exportToastNoFilters", { range: shownRangeLabel }),
     );
   }, [
     summary,
@@ -710,6 +769,8 @@ export function UsageView() {
     model,
     employeeOptions,
     modelOptions,
+    locale,
+    t,
   ]);
 
   const sourceRows = useMemo(
@@ -729,9 +790,14 @@ export function UsageView() {
 
   const sourceNote =
     source !== FILTER_ALL
-      ? `当前筛选 · ${usageSourceLabel(source)}`
+      ? t("usage.note.currentFilter", {
+          label: usageSourceLabel(source, locale),
+        })
       : sourceRows.length > 0
-        ? `主要 · ${sourceRows[0].label} ${formatPct(topShare(sourceRows), 0)}`
+        ? t("usage.note.primary", {
+            label: sourceRows[0].label,
+            pct: formatPct(topShare(sourceRows), 0),
+          })
         : "—";
   const employeeLabel =
     employeeId === FILTER_ALL
@@ -739,34 +805,44 @@ export function UsageView() {
       : employeeOptions.find((option) => option.value === employeeId)?.label ??
         "—";
   const employeeNote = employeeLabel
-    ? `当前筛选 · ${employeeLabel}`
+    ? t("usage.note.currentFilter", { label: employeeLabel })
     : employeeRows.length > 0
-      ? `最高 · ${employeeRows[0].label} ${formatPct(topShare(employeeRows), 0)}`
+      ? t("usage.note.highest", {
+          label: employeeRows[0].label,
+          pct: formatPct(topShare(employeeRows), 0),
+        })
       : "—";
   const modelLabel =
     model === FILTER_ALL
       ? null
       : modelOptions.find((option) => option.value === model)?.label ?? "—";
   const modelNote = modelLabel
-    ? `当前筛选 · ${modelLabel}`
+    ? t("usage.note.currentFilter", { label: modelLabel })
     : modelRows.length > 0
-      ? `主要 · ${modelRows[0].label} ${formatPct(topShare(modelRows), 0)}`
+      ? t("usage.note.primary", {
+          label: modelRows[0].label,
+          pct: formatPct(topShare(modelRows), 0),
+        })
       : "—";
   const projectNote =
     projectRows.length > 0
-      ? `最高 · ${projectRows[0].label} ${formatPct(topShare(projectRows), 0)}`
+      ? t("usage.note.highest", {
+          label: projectRows[0].label,
+          pct: formatPct(topShare(projectRows), 0),
+        })
       : "—";
 
   const composition = USAGE_SERIES.map((series) => ({
     ...series,
+    name: t(series.nameKey),
     value: totals?.tokens[series.key] ?? 0,
   }));
   const chartTitle =
     summary?.granularity === "hour"
-      ? "每小时 token 消耗"
+      ? t("usage.chart.titleHour")
       : summary?.granularity === "week"
-        ? "每周 token 消耗"
-        : "每日 token 消耗";
+        ? t("usage.chart.titleWeek")
+        : t("usage.chart.titleDay");
 
   const hasFilters =
     source !== FILTER_ALL ||
@@ -784,13 +860,17 @@ export function UsageView() {
     <>
       <Page>
         <PageHeader
-        title="用量统计"
+        title={t("usage.title")}
         hue="blue"
         icon={<ChartNoAxesCombined className="h-4 w-4" />}
-        subtitle="按区间统计 token 消耗与费用"
+        subtitle={t("usage.subtitle")}
         actions={
           <>
-            <RefreshButton loading={refreshing} label="刷新数据" onClick={reload} />
+            <RefreshButton
+              loading={refreshing}
+              label={t("usage.refresh")}
+              onClick={reload}
+            />
             <Button
               variant="primary"
               size="sm"
@@ -798,7 +878,7 @@ export function UsageView() {
               onClick={exportExcel}
               disabled={!summary || summary.totals.turns === 0}
             >
-              导出 Excel
+              {t("usage.exportExcel")}
             </Button>
           </>
         }
@@ -806,23 +886,23 @@ export function UsageView() {
 
       <PageToolbar>
         <SegmentedTabs
-          options={RANGE_OPTIONS}
+          options={rangeOptions}
           value={range}
           onChange={setRange}
         />
         <Select
           value={source}
           onChange={(value) => setSource(value as UsageSource | "all")}
-          options={SOURCE_OPTIONS}
+          options={sourceOptions}
           className={FILTER_TRIGGER}
-          aria-label="按来源筛选"
+          aria-label={t("usage.filter.bySource")}
         />
         <Select
           value={employeeId}
           onChange={setEmployeeId}
           options={employeeOptions}
           className={FILTER_TRIGGER}
-          aria-label="按数字员工筛选"
+          aria-label={t("usage.filter.byEmployee")}
           minMenuWidth={180}
         />
         <Select
@@ -830,35 +910,39 @@ export function UsageView() {
           onChange={setModel}
           options={modelOptions}
           className={FILTER_TRIGGER}
-          aria-label="按模型筛选"
+          aria-label={t("usage.filter.byModel")}
           minMenuWidth={180}
         />
       </PageToolbar>
 
       <PageBody>
         {!summary && loading ? (
-          <LoadingState text="正在读取用量账本" />
+          <LoadingState text={t("usage.loading")} />
         ) : !summary && error ? (
           <ErrorState message={error} onRetry={reload} />
         ) : !summary ? null : summary.totals.turns === 0 ? (
           <EmptyState
             icon={<ChartNoAxesCombined />}
             hue="blue"
-            title={hasFilters ? "当前筛选下没有用量记录" : "还没有用量数据"}
+            title={
+              hasFilters
+                ? t("usage.empty.filteredTitle")
+                : t("usage.empty.title")
+            }
             description={
               hasFilters
-                ? "换一个时间范围或筛选条件试试。"
-                : "发起一次对话、运行工作流或自动化任务后，这里会开始累计；升级前的历史会话不会回溯补录。"
+                ? t("usage.empty.filteredDesc")
+                : t("usage.empty.desc")
             }
             action={
               <div className="flex items-center gap-2">
                 {hasFilters && (
                   <Button variant="primary" size="sm" onClick={clearFilters}>
-                    清除筛选
+                    {t("usage.clearFilters")}
                   </Button>
                 )}
                 <Button variant="ghost" size="sm" onClick={reload}>
-                  刷新
+                  {t("usage.refresh")}
                 </Button>
               </div>
             }
@@ -871,7 +955,7 @@ export function UsageView() {
           >
             {error && (
               <div className="rounded-lg border border-error/30 bg-error-bg px-3 py-2 ui-type-note text-error">
-                刷新失败：{error}
+                {t("usage.refreshFailed", { error })}
               </div>
             )}
 
@@ -879,7 +963,7 @@ export function UsageView() {
               <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
                 <div className="min-w-0">
                   <div className="ui-type-note text-text-secondary">
-                    {shownRangeLabel}总消耗
+                    {t("usage.hero.totalLabel", { range: shownRangeLabel })}
                   </div>
                   <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <span className="ui-type-hero font-semibold tabular-nums text-text">
@@ -889,24 +973,36 @@ export function UsageView() {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-y-3">
-                  <InlineMetric label="费用" value={formatMoney(totals?.costUsd ?? 0)} />
-                  <InlineMetric label="对话轮次" value={formatInt(totals?.turns ?? 0)} />
-                  <InlineMetric label="平均每轮" value={formatTokens(avgPerTurn)} />
-                  <InlineMetric label="活跃会话" value={formatInt(totals?.sessions ?? 0)} />
+                  <InlineMetric
+                    label={t("usage.metric.cost")}
+                    value={formatMoney(totals?.costUsd ?? 0)}
+                  />
+                  <InlineMetric
+                    label={t("usage.metric.turnsHero")}
+                    value={formatInt(totals?.turns ?? 0, locale)}
+                  />
+                  <InlineMetric
+                    label={t("usage.metric.avgPerTurn")}
+                    value={formatTokens(avgPerTurn)}
+                  />
+                  <InlineMetric
+                    label={t("usage.metric.activeSessions")}
+                    value={formatInt(totals?.sessions ?? 0, locale)}
+                  />
                 </div>
               </div>
               <div className="mt-4 flex flex-wrap items-baseline gap-x-5 gap-y-1 border-t border-border/70 pt-3 ui-type-note text-text-muted">
                 {shownRange === "today" && peakBucket ? (
                   <>
                     <span>
-                      分时峰值{" "}
+                      {t("usage.hero.peakHour")}{" "}
                       <span className="ui-type-body font-medium tabular-nums text-text-secondary">
                         {formatTokens(peakBucket.tokens.total)} ·{" "}
                         {peakBucket.label}
                       </span>
                     </span>
                     <span>
-                      缓存读占{" "}
+                      {t("usage.hero.cacheReadShare")}{" "}
                       <span className="ui-type-body font-medium tabular-nums text-text-secondary">
                         {formatPct(cacheShare)}
                       </span>
@@ -915,13 +1011,13 @@ export function UsageView() {
                 ) : (
                   <>
                     <span>
-                      日均{" "}
+                      {t("usage.hero.dailyAvg")}{" "}
                       <span className="ui-type-body font-medium tabular-nums text-text-secondary">
                         {formatTokens(totalTokens / rangeDays)}
                       </span>
                     </span>
                     <span>
-                      峰值{" "}
+                      {t("usage.hero.peak")}{" "}
                       <span className="ui-type-body font-medium tabular-nums text-text-secondary">
                         {peakBucket
                           ? `${formatTokens(peakBucket.tokens.total)} · ${peakBucket.label}`
@@ -929,7 +1025,7 @@ export function UsageView() {
                       </span>
                     </span>
                     <span>
-                      缓存读占{" "}
+                      {t("usage.hero.cacheReadShare")}{" "}
                       <span className="ui-type-body font-medium tabular-nums text-text-secondary">
                         {formatPct(cacheShare)}
                       </span>
@@ -945,12 +1041,12 @@ export function UsageView() {
                   <div className="min-w-0">
                     <h2 className="ui-type-title text-text">{chartTitle}</h2>
                     <p className="mt-0.5 ui-type-note text-text-muted">
-                      按 token 类型堆叠 · 点击柱体查看明细
+                      {t("usage.chart.subtitle")}
                     </p>
                   </div>
                   <SegmentedTabs
                     size="sm"
-                    options={VIEW_OPTIONS}
+                    options={viewOptions}
                     value={view}
                     onChange={setView}
                   />
@@ -976,9 +1072,11 @@ export function UsageView() {
 
               <div className={`${CARD} flex flex-col`}>
                 <div>
-                  <h2 className="ui-type-title text-text">Token 构成</h2>
+                  <h2 className="ui-type-title text-text">
+                    {t("usage.composition.title")}
+                  </h2>
                   <p className="mt-0.5 ui-type-note text-text-muted">
-                    各类型占区间总消耗
+                    {t("usage.composition.subtitle")}
                   </p>
                 </div>
 
@@ -986,13 +1084,15 @@ export function UsageView() {
                   className="mt-4 flex h-8 gap-0.5"
                   role="img"
                   aria-label={composition
-                    .map(
-                      (item) =>
-                        `${item.name} ${formatPct(
+                    .map((item) =>
+                      t("usage.composition.ariaItem", {
+                        name: item.name,
+                        pct: formatPct(
                           totalTokens > 0 ? item.value / totalTokens : 0,
-                        )}`,
+                        ),
+                      }),
                     )
-                    .join("，")}
+                    .join(t("usage.listSeparator"))}
                 >
                   {composition.map((item) => {
                     const share =
@@ -1046,7 +1146,7 @@ export function UsageView() {
                 <div className="mt-auto border-t border-border/70 pt-3">
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="ui-type-note text-text-secondary">
-                      缓存命中率
+                      {t("usage.cacheHitRate")}
                     </span>
                     <span className="ui-type-display font-semibold tabular-nums text-text">
                       {formatPct(summary.cache.hitRate)}
@@ -1063,35 +1163,35 @@ export function UsageView() {
 
             <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-4">
               <RankCard
-                title="来源分布"
-                subtitle="对话 / 工作流 / 自动化"
+                title={t("usage.rank.source.title")}
+                subtitle={t("usage.rank.source.subtitle")}
                 rows={sourceRows}
                 note={sourceNote}
-                emptyText="当前筛选下没有来源数据"
+                emptyText={t("usage.rank.source.empty")}
                 kind="source"
               />
               <RankCard
-                title="数字员工用量"
-                subtitle="按区间 token 总量排序"
+                title={t("usage.rank.employee.title")}
+                subtitle={t("usage.rank.sortByTokens")}
                 rows={employeeRows}
                 note={employeeNote}
-                emptyText="当前筛选下没有员工数据"
+                emptyText={t("usage.rank.employee.empty")}
                 kind="employee"
               />
               <RankCard
-                title="模型分布"
-                subtitle="按区间 token 总量排序"
+                title={t("usage.rank.model.title")}
+                subtitle={t("usage.rank.sortByTokens")}
                 rows={modelRows}
                 note={modelNote}
-                emptyText="当前筛选下没有模型数据"
+                emptyText={t("usage.rank.model.empty")}
                 kind="model"
               />
               <RankCard
-                title="工作区用量"
-                subtitle="按区间 token 总量排序"
+                title={t("usage.rank.project.title")}
+                subtitle={t("usage.rank.sortByTokens")}
                 rows={projectRows}
                 note={projectNote}
-                emptyText="当前筛选下没有工作区数据"
+                emptyText={t("usage.rank.project.empty")}
                 kind="project"
               />
             </section>

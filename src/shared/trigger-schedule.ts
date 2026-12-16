@@ -6,17 +6,18 @@
  */
 
 import type { WorkflowTriggerSchedule } from "./types";
+import {
+  translate,
+  type Locale,
+  type TranslationKey,
+} from "./i18n/index.ts";
 
 /** 星期展示顺序：周一在前，符合中文习惯 */
-export const TRIGGER_WEEKDAYS: ReadonlyArray<{ value: number; label: string }> = [
-  { value: 1, label: "周一" },
-  { value: 2, label: "周二" },
-  { value: 3, label: "周三" },
-  { value: 4, label: "周四" },
-  { value: 5, label: "周五" },
-  { value: 6, label: "周六" },
-  { value: 0, label: "周日" },
-];
+export const TRIGGER_WEEKDAYS: ReadonlyArray<{ value: number; label: string }> =
+  [1, 2, 3, 4, 5, 6, 0].map((value) => ({
+    value,
+    label: translate("zh-CN", `trigger.weekday.${value}` as TranslationKey),
+  }));
 
 /** 间隔触发的上下限（分钟）：下限避免把应用打成死循环，上限一天的分钟数 */
 export const TRIGGER_INTERVAL_MIN = 1;
@@ -121,23 +122,30 @@ export function nextTriggerFireAt(
 /** 生成规则摘要，例如「每天 09:00」「每周（周一、周三）18:30」「每隔 30 分钟」 */
 export function describeTriggerSchedule(
   schedule: WorkflowTriggerSchedule,
+  locale: Locale = "zh-CN",
 ): string {
   if (schedule.kind === "interval") {
     if (schedule.minutes % 60 === 0) {
-      return `每隔 ${schedule.minutes / 60} 小时`;
+      return translate(locale, "trigger.schedule.everyHours", {
+        hours: schedule.minutes / 60,
+      });
     }
-    return `每隔 ${schedule.minutes} 分钟`;
+    return translate(locale, "trigger.schedule.everyMinutes", {
+      minutes: schedule.minutes,
+    });
   }
 
   if (schedule.kind === "daily") {
-    return `每天 ${schedule.time}`;
+    return translate(locale, "trigger.schedule.daily", { time: schedule.time });
   }
 
   const labels = sortWeekdays(schedule.weekdays)
-    .map(
-      (day) =>
-        TRIGGER_WEEKDAYS.find((item) => item.value === day)?.label ?? "周一",
+    .map((day) =>
+      translate(locale, `trigger.weekday.${day}` as TranslationKey),
     )
-    .join("、");
-  return `每周（${labels}）${schedule.time}`;
+    .join(translate(locale, "common.joiner"));
+  return translate(locale, "trigger.schedule.weekly", {
+    days: labels,
+    time: schedule.time,
+  });
 }

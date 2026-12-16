@@ -18,6 +18,7 @@
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "i18n:scan": "node scripts/i18n-scan.mjs",
     "verify:skins": "node scripts/verify-skin-tokens.mjs",
     "verify:type": "node scripts/verify-typography.mjs",
     "verify:type:strict": "node scripts/verify-typography.mjs --strict",

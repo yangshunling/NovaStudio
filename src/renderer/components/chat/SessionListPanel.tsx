@@ -48,6 +48,9 @@ import { confirmDialog } from "../../stores/confirm";
 import { toast } from "../../stores/toast";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
+import { useT } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
+import { translate, type Locale } from "@shared/i18n";
 import { requestComposerFocus } from "../../lib/chat-events";
 import { useContextMenu } from "../../hooks/useContextMenu";
 import { usePersistentState } from "../../hooks/usePersistentState";
@@ -63,7 +66,6 @@ import {
   formatHm,
   startOfDay,
   startOfWeek,
-  WEEKDAY_LABELS,
 } from "@shared/time";
 
 /** 会话操作菜单尺寸：用于贴近视口边缘时收拢位置（置顶 / 重命名 / 分享 / 终端 / 多选 / 删除） */
@@ -78,26 +80,42 @@ const COLLAPSED_KEY = "nova-session-groups-collapsed";
  * 分组已经写明「今天 / 昨天 / 本周」，行内再重复一遍没有信息量，
  * 因此这两组统一只显示 HH:mm；「更早」才需要完整日期。
  */
-function sessionTimeLabel(ts: number, groupId: string): string {
+function sessionTimeLabel(
+  ts: number,
+  groupId: string,
+  locale: Locale,
+): string {
   if (groupId === "today" || groupId === "yesterday") return formatHm(ts);
   // 置顶组横跨所有时间：当天更新的仍显示时刻，其余显示日期
   if (groupId === "pinned" && startOfDay(ts) >= startOfDay(Date.now())) {
     return formatHm(ts);
   }
-  return shortDate(ts);
+  return shortDate(ts, locale);
 }
 
 /** 组外时间：周三 / 11月3日 / 2025年11月3日 */
-function shortDate(ts: number, now = Date.now()): string {
+function shortDate(
+  ts: number,
+  locale: Locale,
+  now = Date.now(),
+): string {
   const date = new Date(ts);
   if (startOfDay(ts) >= startOfWeek(now)) {
-    return `周${WEEKDAY_LABELS[date.getDay()]}`;
+    return translate(
+      locale,
+      `chat.weekday.${date.getDay()}` as `chat.weekday.${0 | 1 | 2 | 3 | 4 | 5 | 6}`,
+    );
   }
-  const prefix =
-    date.getFullYear() === new Date(now).getFullYear()
-      ? ""
-      : `${date.getFullYear()}年`;
-  return `${prefix}${date.getMonth() + 1}月${date.getDate()}日`;
+  const month = date.getMonth() + 1;
+  const day = date.getDate();
+  if (date.getFullYear() === new Date(now).getFullYear()) {
+    return translate(locale, "chat.session.date.withoutYear", { month, day });
+  }
+  return translate(locale, "chat.session.date.withYear", {
+    year: date.getFullYear(),
+    month,
+    day,
+  });
 }
 
 interface SessionGroup {
@@ -110,7 +128,11 @@ interface SessionGroup {
  * 置顶组固定在最上方（按置顶时间倒序），其余按最近更新时间分组。
  * 置顶会话不再出现在时间组里，避免同一行同时出现在两个分组。
  */
-function groupSessions(sessions: Session[], now = Date.now()): SessionGroup[] {
+function groupSessions(
+  sessions: Session[],
+  now = Date.now(),
+  locale: Locale = "zh-CN",
+): SessionGroup[] {
   const today = startOfDay(now);
   const weekStart = startOfWeek(now);
 
@@ -118,14 +140,36 @@ function groupSessions(sessions: Session[], now = Date.now()): SessionGroup[] {
     .filter((session) => session.pinnedAt)
     .sort((a, b) => (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0));
   const groups: SessionGroup[] = pinned.length
-    ? [{ id: "pinned", label: "置顶", items: pinned }]
+    ? [
+        {
+          id: "pinned",
+          label: translate(locale, "chat.session.group.pinned"),
+          items: pinned,
+        },
+      ]
     : [];
 
   const timeGroups: SessionGroup[] = [
-    { id: "today", label: "今天", items: [] },
-    { id: "yesterday", label: "昨天", items: [] },
-    { id: "week", label: "本周", items: [] },
-    { id: "earlier", label: "更早", items: [] },
+    {
+      id: "today",
+      label: translate(locale, "chat.session.group.today"),
+      items: [],
+    },
+    {
+      id: "yesterday",
+      label: translate(locale, "chat.session.group.yesterday"),
+      items: [],
+    },
+    {
+      id: "week",
+      label: translate(locale, "chat.session.group.week"),
+      items: [],
+    },
+    {
+      id: "earlier",
+      label: translate(locale, "chat.session.group.earlier"),
+      items: [],
+    },
   ];
 
   for (const session of sessions
@@ -150,6 +194,8 @@ function groupSessions(sessions: Session[], now = Date.now()): SessionGroup[] {
 }
 
 export function SessionListPanel() {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   const sessions = useChatStore((s) => s.sessions);
   const sessionsLoaded = useChatStore((s) => s.sessionsLoaded);
   const sessionsError = useChatStore((s) => s.sessionsError);
@@ -190,9 +236,9 @@ export function SessionListPanel() {
         (composer.referencesByKey[NEW_SESSION_DRAFT_KEY]?.length ?? 0) > 0;
       if (hasDraft) {
         const confirmed = await confirmDialog({
-          title: "放弃未发送的草稿？",
-          message: "新建会话会清空当前输入框里的正文、图片与引用。",
-          confirmLabel: "放弃并新建",
+          title: t("chat.session.discardDraftTitle"),
+          message: t("chat.session.discardDraftMessage"),
+          confirmLabel: t("chat.session.discardDraftConfirm"),
           tone: "danger",
         });
         if (!confirmed) return;
@@ -214,8 +260,8 @@ export function SessionListPanel() {
     );
   }, [sessions, query]);
   const groups = useMemo(
-    () => groupSessions(filteredSessions),
-    [filteredSessions],
+    () => groupSessions(filteredSessions, Date.now(), locale),
+    [filteredSessions, locale],
   );
   /** 键盘导航的 roving 焦点：只有一行（或上次聚焦的那行）可 Tab 进入 */
   const [focusedSessionId, setFocusedSessionId] = useState<string | null>(null);
@@ -344,9 +390,9 @@ export function SessionListPanel() {
     const ids = [...selection];
     const count = ids.length;
     const confirmed = await confirmDialog({
-      title: `删除 ${count} 个会话？`,
-      message: "此操作不可恢复。",
-      confirmLabel: "删除",
+      title: t("chat.session.batchDeleteTitle", { count }),
+      message: t("chat.session.deleteIrreversible"),
+      confirmLabel: t("chat.session.delete"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -357,10 +403,13 @@ export function SessionListPanel() {
       const deletedSet = new Set(deleted);
       const remaining = ids.filter((id) => !deletedSet.has(id));
       if (deleted.length > 0) {
-        toast.success(`已删除 ${deleted.length} 个会话`);
+        toast.success(t("chat.session.batchDeleted", { count: deleted.length }));
       }
       if (remaining.length > 0) {
-        toast.error(`${remaining.length} 个会话删除失败，请重试`, 6000);
+        toast.error(
+          t("chat.session.batchDeleteFailed", { count: remaining.length }),
+          6000,
+        );
         setSelection(new Set(remaining));
       } else {
         selectionAnchorRef.current = null;
@@ -431,7 +480,7 @@ export function SessionListPanel() {
   const shareSession = async (session: Session) => {
     try {
       const path = await ipc.exportSession(session.id);
-      if (path) toast.success(`会话已导出到 ${path}`, 5000);
+      if (path) toast.success(t("chat.session.exported", { path }), 5000);
     } catch (err) {
       toast.error(toMessage(err), 6000);
     }
@@ -441,12 +490,12 @@ export function SessionListPanel() {
   const openSessionTerminal = (session: Session) => {
     const usedNames = new Set(terminals.map((tab) => tab.name));
     let index = terminals.length + 1;
-    while (usedNames.has(`终端 ${index}`)) index += 1;
+    while (usedNames.has(t("chat.tabs.terminalName", { index }))) index += 1;
 
     const id = openTerminal({
       workspaceId: session.projectId,
       cwd: session.cwd,
-      name: `终端 ${index}`,
+      name: t("chat.tabs.terminalName", { index }),
       forceNew: true,
     });
     activateCenterTab(id);
@@ -454,7 +503,14 @@ export function SessionListPanel() {
 
   return (
     <ListPane
-      title={selection ? `已选 ${selection.size} / ${sessions.length}` : "会话"}
+      title={
+        selection
+          ? t("chat.session.selectedCount", {
+              selected: selection.size,
+              total: sessions.length,
+            })
+          : t("chat.session.title")
+      }
       count={selection ? undefined : sessions.length}
       action={
         selection ? (
@@ -465,17 +521,21 @@ export function SessionListPanel() {
               disabled={deleting}
               className="rounded-md px-1.5 py-1 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {allSelected ? "取消全选" : "全选"}
+              {allSelected
+                ? t("chat.session.deselectAll")
+                : t("chat.session.selectAll")}
             </button>
             <IconButton
               icon={
                 deleting ? (
-                  <Spinner label="正在删除" className="h-4 w-4" />
+                  <Spinner label={t("chat.session.deleting")} className="h-4 w-4" />
                 ) : (
                   <Trash2 className="h-4 w-4" />
                 )
               }
-              label={`删除所选 ${selection.size} 个会话`}
+              label={t("chat.session.deleteSelected", {
+                count: selection.size,
+              })}
               tone="danger"
               size="sm"
               disabled={selection.size === 0 || deleting}
@@ -483,7 +543,7 @@ export function SessionListPanel() {
             />
             <IconButton
               icon={<X className="h-4 w-4" />}
-              label="退出多选"
+              label={t("chat.session.exitSelection")}
               tone="muted"
               size="sm"
               disabled={deleting}
@@ -493,7 +553,7 @@ export function SessionListPanel() {
         ) : (
           <IconButton
             icon={<MessageSquarePlus className="h-4 w-4" />}
-            label="新建会话"
+            label={t("chat.session.newSession")}
             tone="accent"
             onClick={startNewSession}
           />
@@ -506,7 +566,7 @@ export function SessionListPanel() {
         <EmptyState
           size="compact"
           icon={<MessageSquarePlus />}
-          title="会话列表加载失败"
+          title={t("chat.session.loadFailed")}
           description={sessionsError}
           action={
             <button
@@ -518,7 +578,7 @@ export function SessionListPanel() {
                 });
               }}
             >
-              重试
+              {t("common.retry")}
             </button>
           }
         />
@@ -526,8 +586,8 @@ export function SessionListPanel() {
         <EmptyState
           size="compact"
           icon={<MessageSquarePlus />}
-          title="还没有会话"
-          description="直接在右侧输入消息即可开始。需要读写本地文件时，在输入框旁选择一个工作区。"
+          title={t("chat.session.emptyTitle")}
+          description={t("chat.session.emptyDescription")}
         />
       ) : (
         <div
@@ -541,22 +601,24 @@ export function SessionListPanel() {
               widthClass="w-full"
               value={query}
               onChange={setQuery}
-              placeholder="搜索会话标题"
+              placeholder={t("chat.session.searchPlaceholder")}
             />
           </div>
           {filteredSessions.length === 0 ? (
             <EmptyState
               size="compact"
               icon={<MessageSquarePlus />}
-              title="没有匹配的会话"
-              description={`没有标题包含「${query.trim()}」的会话。`}
+              title={t("chat.session.noMatchesTitle")}
+              description={t("chat.session.noMatchesDescription", {
+                query: query.trim(),
+              })}
               action={
                 <button
                   type="button"
                   className="ui-btn ui-btn-sm"
                   onClick={() => setQuery("")}
                 >
-                  清除搜索
+                  {t("chat.session.clearSearch")}
                 </button>
               }
             />
@@ -579,7 +641,9 @@ export function SessionListPanel() {
                     onClick={() => toggleGroup(group.id)}
                     aria-expanded={!collapsed}
                     title={
-                      collapsed ? `展开${group.label}` : `收起${group.label}`
+                      collapsed
+                        ? t("chat.session.expandGroup", { label: group.label })
+                        : t("chat.session.collapseGroup", { label: group.label })
                     }
                     className="ui-group-seam group/header flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 pb-2 pt-4 text-left text-text-muted transition-colors hover:text-text"
                   >
@@ -594,12 +658,14 @@ export function SessionListPanel() {
                     <span className="ui-count-badge">{group.items.length}</span>
                     {collapsed && pendingCount > 0 && (
                       <span className="ui-type-sub text-error">
-                        {pendingCount} 待授权
+                        {t("chat.session.pendingPermissionBadge", {
+                          count: pendingCount,
+                        })}
                       </span>
                     )}
                     {collapsed && runningCount > 0 && (
                       <span className="ui-type-sub text-accent">
-                        {runningCount} 执行中
+                        {t("chat.session.runningBadge", { count: runningCount })}
                       </span>
                     )}
                   </button>
@@ -725,6 +791,8 @@ function SessionRow({
   /** 在会话工作目录中打开终端 */
   onNewTerminal: () => void;
 }) {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -753,9 +821,9 @@ function SessionRow({
   const requestDelete = async () => {
     closeMenu();
     const confirmed = await confirmDialog({
-      title: `删除会话「${session.title}」？`,
-      message: "此操作不可恢复。",
-      confirmLabel: "删除",
+      title: t("chat.session.deleteTitle", { title: session.title }),
+      message: t("chat.session.deleteIrreversible"),
+      confirmLabel: t("chat.session.delete"),
       tone: "danger",
     });
     if (confirmed) onDelete();
@@ -781,7 +849,7 @@ function SessionRow({
         <input
           ref={inputRef}
           autoFocus
-          aria-label="会话标题"
+          aria-label={t("chat.session.renameInputAria")}
           value={editTitle}
           onChange={(e) => setEditTitle(e.target.value)}
           onBlur={() => {
@@ -803,8 +871,8 @@ function SessionRow({
         />
         <button
           onClick={submitEdit}
-          title="确认"
-          aria-label="确认重命名"
+          title={t("common.confirm")}
+          aria-label={t("chat.session.confirmRenameAria")}
           className="shrink-0 rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-success"
         >
           <Check className="h-3.5 w-3.5" />
@@ -816,7 +884,9 @@ function SessionRow({
   const meta: string[] = [];
   if (!isStreaming) {
     if (projectName) meta.push(projectName);
-    if (session.messageCount) meta.push(`${session.messageCount} 条`);
+    if (session.messageCount) {
+      meta.push(t("chat.session.messageCount", { count: session.messageCount }));
+    }
   }
 
   const rowTone = selectionMode
@@ -911,7 +981,7 @@ function SessionRow({
           {permissionCount > 0 && (
             <span className="flex shrink-0 items-center gap-1.5 text-error">
               <span className="h-1.5 w-1.5 rounded-full bg-error" />
-              等待授权
+              {t("chat.session.waitingPermission")}
             </span>
           )}
           {isStreaming && (
@@ -919,8 +989,11 @@ function SessionRow({
               {permissionCount > 0 && (
                 <span className="text-text-muted">·</span>
               )}
-              <Spinner label="正在执行" className="h-3.5 w-3.5" />
-              执行中
+              <Spinner
+                label={t("chat.session.runningLabel")}
+                className="h-3.5 w-3.5"
+              />
+              {t("chat.session.running")}
             </span>
           )}
           {queuedCount > 0 && (
@@ -929,7 +1002,7 @@ function SessionRow({
                 <span className="shrink-0 text-text-muted">·</span>
               )}
               <span className="shrink-0 text-accent">
-                {queuedCount} 条待发送
+                {t("chat.session.queuedCount", { count: queuedCount })}
               </span>
             </span>
           )}
@@ -945,7 +1018,7 @@ function SessionRow({
             </span>
           ))}
           <span className="ml-auto flex shrink-0 items-center tabular-nums">
-            {sessionTimeLabel(session.updatedAt, group)}
+            {sessionTimeLabel(session.updatedAt, group, locale)}
           </span>
         </div>
       </div>
@@ -960,16 +1033,20 @@ function SessionRow({
         >
           <MenuItem
             icon={session.pinnedAt ? PinOff : Pin}
-            label={session.pinnedAt ? "取消置顶" : "置顶"}
+            label={
+              session.pinnedAt
+                ? t("chat.session.unpin")
+                : t("chat.session.pin")
+            }
             onClick={() => {
               closeMenu();
               onTogglePin();
             }}
           />
-          <MenuItem icon={PenLine} label="重命名" onClick={startEdit} />
+          <MenuItem icon={PenLine} label={t("chat.session.rename")} onClick={startEdit} />
           <MenuItem
             icon={Share2}
-            label="分享会话"
+            label={t("chat.session.share")}
             onClick={() => {
               closeMenu();
               onShare();
@@ -977,7 +1054,7 @@ function SessionRow({
           />
           <MenuItem
             icon={SquareTerminal}
-            label="新建终端"
+            label={t("chat.tabs.newTerminal")}
             onClick={() => {
               closeMenu();
               onNewTerminal();
@@ -986,7 +1063,7 @@ function SessionRow({
           <MenuSeparator />
           <MenuItem
             icon={ListChecks}
-            label="多选"
+            label={t("chat.session.multiSelect")}
             onClick={() => {
               closeMenu();
               onStartSelection();
@@ -994,7 +1071,7 @@ function SessionRow({
           />
           <MenuItem
             icon={Trash2}
-            label="删除会话"
+            label={t("chat.session.deleteSession")}
             danger
             onClick={requestDelete}
           />
@@ -1006,8 +1083,12 @@ function SessionRow({
 
 /** 首屏加载占位：避免冷启动时先闪一下「还没有会话」 */
 function SessionListSkeleton() {
+  const t = useT();
   return (
-    <div className="space-y-1.5 px-1 py-2" aria-label="正在加载会话列表">
+    <div
+      className="space-y-1.5 px-1 py-2"
+      aria-label={t("chat.session.loadingAria")}
+    >
       {[0, 1, 2, 3, 4].map((item) => (
         <div
           key={item}

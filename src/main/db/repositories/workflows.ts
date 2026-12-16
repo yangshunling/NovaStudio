@@ -9,6 +9,7 @@ import { getDb, prepare } from "../connection";
 import type { Workflow, WorkflowDraft, WorkflowGraph, WorkflowNode } from "../../../shared/types";
 import { clamp } from "../../../shared/math";
 import { parseJsonSafe } from "../../../shared/json";
+import { t } from "../../i18n";
 
 // ============================================================================
 // 工作流操作
@@ -32,7 +33,10 @@ function normalizeWorkflowNode(raw: any, index: number): WorkflowNode {
   return {
     id: typeof raw?.id === "string" ? raw.id : `n_${index}`,
     type,
-    name: typeof raw?.name === "string" ? raw.name : `节点 ${index + 1}`,
+    name:
+      typeof raw?.name === "string"
+        ? raw.name
+        : t("shell.main.db.defaultNodeName", { index: index + 1 }),
     position: {
       x: Number.isFinite(px) ? px : 120 + (index % 3) * 300,
       y: Number.isFinite(py) ? py : 140 + Math.floor(index / 3) * 160,

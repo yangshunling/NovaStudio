@@ -19,6 +19,7 @@ import type {
 } from "../../shared/contracts/ipc";
 import { logLifecycle } from "../utils/lifecycle-log";
 import { appLifecycle } from "./index";
+import { t } from "../i18n";
 
 /**
  * 询问渲染层的上限：正常应答在毫秒级。
@@ -117,7 +118,7 @@ function requestSaveAll(
   window: BrowserWindow | null,
 ): Promise<{ ok: boolean; error: string | null }> {
   if (!windowUsable(window)) {
-    return Promise.resolve({ ok: false, error: "窗口已关闭，无法保存" });
+    return Promise.resolve({ ok: false, error: t("unsaved.windowClosed") });
   }
 
   const requestId = randomUUID();
@@ -125,7 +126,7 @@ function requestSaveAll(
     const timer = setTimeout(() => {
       pendingSaves.delete(requestId);
       logLifecycle("保存并退出：渲染层未在时限内应答");
-      resolve({ ok: false, error: "保存超时" });
+      resolve({ ok: false, error: t("unsaved.timeout") });
     }, SAVE_TIMEOUT_MS);
 
     pendingSaves.set(requestId, (result) => {
@@ -140,11 +141,11 @@ function requestSaveAll(
 
 function summarize(entries: UnsavedEntry[]): string {
   const labels = entries.map((entry) => entry.label).filter(Boolean);
-  if (labels.length === 0) return "还有未保存的修改。";
-  const shown = labels.slice(0, 3).join("、");
+  if (labels.length === 0) return t("unsaved.nothing");
+  const shown = labels.slice(0, 3).join(t("unsaved.listSeparator"));
   return labels.length > 3
-    ? `${shown} 等 ${labels.length} 处还有未保存的修改。`
-    : `${shown}还有未保存的修改。`;
+    ? t("unsaved.summaryMany", { shown, count: labels.length })
+    : t("unsaved.summaryOne", { shown });
 }
 
 /**
@@ -167,16 +168,20 @@ export function confirmUnsaved(
     const options: MessageBoxOptions = {
       type: "warning",
       buttons: canSave
-        ? ["取消", "不保存并退出", "保存并退出"]
-        : ["取消", "不保存并退出"],
+        ? [
+            t("unsaved.buttons.cancel"),
+            t("unsaved.buttons.discard"),
+            t("unsaved.buttons.save"),
+          ]
+        : [t("unsaved.buttons.cancel"), t("unsaved.buttons.discard")],
       defaultId: 0,
       cancelId: 0,
       noLink: true,
-      title: "有未保存的更改",
+      title: t("unsaved.title"),
       message: summarize(entries),
       detail: canSave
-        ? "保存后继续退出；选择「不保存并退出」会丢失这些修改。"
-        : "直接退出会丢失这些修改。",
+        ? t("unsaved.detailCanSave")
+        : t("unsaved.detailNoSave"),
     };
 
     const { response } = windowUsable(window)
@@ -198,8 +203,8 @@ export function confirmUnsaved(
         logLifecycle(`未保存确认：保存失败，取消退出（${result.error ?? "未知错误"}）`);
         const failure: MessageBoxOptions = {
           type: "error",
-          title: "保存失败",
-          message: "未保存的修改没有写入，已取消退出。",
+          title: t("unsaved.saveFailedTitle"),
+          message: t("unsaved.saveFailedMessage"),
           detail: result.error ?? "",
         };
         if (windowUsable(window)) {

@@ -23,6 +23,9 @@ import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { formatHm, isSameDay, pad2 } from "@shared/time";
 import { useLoad } from "../../hooks/useLoad";
+import { useT } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
+import type { TranslationKey } from "@shared/i18n";
 import { useIpcSubscription } from "../../hooks/useIpcSubscription";
 import { EmptyBlock, EmptyState, ErrorState } from "../ui/EmptyState";
 import { SkeletonCardGrid } from "../ui/Skeleton";
@@ -63,18 +66,31 @@ type ScheduleKind = WorkflowTriggerSchedule["kind"];
 
 const KIND_OPTIONS: ReadonlyArray<{
   kind: ScheduleKind;
-  label: string;
-  hint: string;
+  labelKey: TranslationKey;
+  hintKey: TranslationKey;
 }> = [
-  { kind: "daily", label: "每天", hint: "每天固定时刻触发一次" },
-  { kind: "weekly", label: "每周", hint: "每周选定的星期触发" },
-  { kind: "interval", label: "每隔", hint: "按固定间隔循环触发" },
+  {
+    kind: "daily",
+    labelKey: "triggers.kind.daily",
+    hintKey: "triggers.kind.dailyHint",
+  },
+  {
+    kind: "weekly",
+    labelKey: "triggers.kind.weekly",
+    hintKey: "triggers.kind.weeklyHint",
+  },
+  {
+    kind: "interval",
+    labelKey: "triggers.kind.interval",
+    hintKey: "triggers.kind.intervalHint",
+  },
 ];
 
 /** 间隔的常用预设（分钟） */
 const INTERVAL_PRESETS = [15, 30, 60, 180, 720];
 
 export function TriggersView() {
+  const t = useT();
   // 三份数据一次拉齐：触发器是主体，bindings/workflows 用于展示「绑定了哪些工作流」
   const { data, loading, error, reload, setData } = useLoad(
     async () => {
@@ -142,14 +158,14 @@ export function TriggersView() {
     if (editing === "new") {
       const created = await ipc.createTrigger(draft);
       setTriggers((current) => [created, ...current]);
-      toast.success("触发器已创建");
+      toast.success(t("triggers.created"));
     } else if (editing) {
       const updated = await ipc.updateTrigger(editing.id, draft);
       if (updated) {
         setTriggers((current) =>
           current.map((item) => (item.id === updated.id ? updated : item)),
         );
-        toast.success("触发器已保存");
+        toast.success(t("triggers.saved"));
       }
     }
     setEditing(null);
@@ -167,14 +183,16 @@ export function TriggersView() {
         enabled,
       });
       if (!updated) {
-        toast.error("触发器状态已变化，请刷新后重试", 4000);
+        toast.error(t("triggers.stateChanged"), 4000);
         return;
       }
       setTriggers((current) =>
         current.map((item) => (item.id === updated.id ? updated : item)),
       );
       toast.success(
-        enabled ? `已启用「${trigger.title}」` : `已停用「${trigger.title}」`,
+        t(enabled ? "triggers.enabledToast" : "triggers.disabledToast", {
+          title: trigger.title,
+        }),
       );
     } catch (err) {
       // 保持原状态（未乐观更新），只需提示失败原因
@@ -192,14 +210,14 @@ export function TriggersView() {
   const deleteTrigger = async (trigger: WorkflowTrigger) => {
     const boundCount = boundWorkflowNames.get(trigger.id)?.length ?? 0;
     const confirmed = await confirmDialog({
-      title: `删除触发器「${trigger.title}」？`,
+      title: t("triggers.deleteTitle", { title: trigger.title }),
       message: [
         boundCount > 0
-          ? `它绑定了 ${boundCount} 条工作流，删除后将不再定时启动这些工作流（工作流本身不受影响）。`
-          : "该触发器尚未绑定任何工作流。",
-        "此操作不可恢复。",
+          ? t("triggers.deleteBound", { count: boundCount })
+          : t("triggers.deleteUnbound"),
+        t("triggers.deleteIrreversible"),
       ].join("\n"),
-      confirmLabel: "删除",
+      confirmLabel: t("common.delete"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -210,7 +228,7 @@ export function TriggersView() {
       setBindings((current) =>
         current.filter((item) => item.triggerId !== trigger.id),
       );
-      toast.success(`触发器「${trigger.title}」已删除`);
+      toast.success(t("triggers.deleted", { title: trigger.title }));
     } catch (err) {
       toast.error(toMessage(err), 5000);
     }
@@ -256,7 +274,9 @@ export function TriggersView() {
         await ipc.setWorkflowTriggers(workflow.id, next);
       }
       setBindings(await ipc.listTriggerBindings());
-      toast.success(`已更新「${bindingTarget.title}」的绑定`);
+      toast.success(
+        t("triggers.bindingsUpdated", { title: bindingTarget.title }),
+      );
       setBindingTarget(null);
     } catch (err) {
       toast.error(toMessage(err), 5000);
@@ -287,10 +307,10 @@ export function TriggersView() {
   return (
     <Page>
       <PageHeader
-        title="触发器"
+        title={t("triggers.title")}
         hue="blue"
         count={triggers.length}
-        countSuffix=" 个"
+        countSuffix={t("triggers.countSuffix")}
         icon={<Zap className="h-4 w-4" />}
         actions={
           <Button
@@ -298,14 +318,14 @@ export function TriggersView() {
             onClick={() => setEditing("new")}
             icon={<Plus className="h-4 w-4" />}
           >
-            新建触发器
+            {t("triggers.new")}
           </Button>
         }
       />
 
       <PageBody>
         {loading ? (
-          <SkeletonCardGrid label="正在加载触发器" />
+          <SkeletonCardGrid label={t("triggers.loading")} />
         ) : error ? (
           <ErrorState message={error} onRetry={reload} />
         ) : triggers.length === 0 ? (
@@ -339,29 +359,35 @@ export function TriggersView() {
       <Dialog
         open={bindingTarget !== null}
         onClose={() => setBindingTarget(null)}
-        title={bindingTarget ? `绑定工作流 · ${bindingTarget.title}` : "绑定工作流"}
+        title={
+          bindingTarget
+            ? t("triggers.bindTitleWithName", { title: bindingTarget.title })
+            : t("triggers.bindTitle")
+        }
         width="md"
-        description="勾选要由这个触发器定时启动的工作流；一个触发器可以驱动多条工作流。"
+        description={t("triggers.bindDesc")}
       >
         {workflows.length === 0 ? (
           <EmptyBlock
             icon={<WorkflowIcon />}
-            title="还没有工作流"
-            description="先创建一个工作流，再回来绑定。"
+            title={t("triggers.noWorkflows")}
+            description={t("triggers.noWorkflowsDesc")}
           />
         ) : (
           <>
             <SearchInput
               value={bindingQuery}
               onChange={setBindingQuery}
-              placeholder="搜索工作流名称或说明"
+              placeholder={t("triggers.bindSearchPlaceholder")}
               size="sm"
               widthClass="w-full"
               className="mb-2"
             />
             {filteredWorkflows.length === 0 ? (
               <p className="py-6 text-center ui-type-note text-text-muted">
-                没有匹配「{bindingQuery.trim()}」的工作流
+                {t("triggers.bindFilterEmpty", {
+                  query: bindingQuery.trim(),
+                })}
               </p>
             ) : (
               <div className="max-h-[320px] space-y-1.5 overflow-y-auto pr-0.5">
@@ -402,14 +428,16 @@ export function TriggersView() {
         )}
 
         <DialogActions>
-          <Button onClick={() => setBindingTarget(null)}>取消</Button>
+          <Button onClick={() => setBindingTarget(null)}>
+            {t("common.cancel")}
+          </Button>
           <Button
             variant="primary"
             onClick={() => void saveBindings()}
             disabled={workflows.length === 0}
             loading={bindingSaving}
           >
-            保存
+            {t("common.save")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -439,6 +467,8 @@ function TriggerCard({
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   const enabled = trigger.enabled;
 
   return (
@@ -471,7 +501,7 @@ function TriggerCard({
                 onChange={(next) => {
                   if (!pending) onToggle(next);
                 }}
-                label={`启用触发器 ${trigger.title}`}
+                label={t("triggers.toggleAria", { title: trigger.title })}
               />
             </span>
           </div>
@@ -479,7 +509,7 @@ function TriggerCard({
       </div>
 
       <p className={`mt-2.5 ${CARD_DESCRIPTION}`}>
-        {trigger.description || "暂无说明"}
+        {trigger.description || t("triggers.noDesc")}
       </p>
 
       {/*
@@ -491,7 +521,7 @@ function TriggerCard({
           <span className="flex min-w-0 items-center gap-1.5 ui-type-sub text-text-muted">
             <AlarmClock className="h-3.5 w-3.5 shrink-0 text-accent" />
             <span className="truncate">
-              {describeTriggerSchedule(trigger.schedule)}
+              {describeTriggerSchedule(trigger.schedule, locale)}
             </span>
           </span>
           <span
@@ -505,12 +535,16 @@ function TriggerCard({
                 enabled ? "bg-accent" : "bg-text-muted/30"
               }`}
             />
-            {pending ? "切换中…" : enabled ? "启用中" : "已停用"}
+            {pending
+              ? t("triggers.statusToggling")
+              : enabled
+                ? t("triggers.statusEnabled")
+                : t("triggers.statusDisabled")}
           </span>
         </div>
         <div className="mt-1.5 flex min-w-0 items-baseline gap-2">
           <span className="shrink-0 ui-type-sub text-text-muted">
-            下次执行
+            {t("triggers.nextRun")}
           </span>
           <span
             className={`min-w-0 truncate ${
@@ -520,8 +554,8 @@ function TriggerCard({
             }`}
           >
             {enabled
-              ? formatFireTime(trigger.nextFireAt) ?? "待计算"
-              : "停用期间不会触发"}
+              ? formatFireTime(trigger.nextFireAt, t) ?? t("triggers.pendingCalc")
+              : t("triggers.disabledNoFire")}
           </span>
         </div>
       </div>
@@ -531,7 +565,7 @@ function TriggerCard({
           className="mt-2 line-clamp-2 break-words rounded-md bg-error-bg/60 px-2 py-1 ui-type-note text-error"
           title={trigger.lastError}
         >
-          最近一次触发失败：{trigger.lastError}
+          {t("triggers.lastError", { error: trigger.lastError })}
         </p>
       )}
 
@@ -557,38 +591,42 @@ function TriggerCard({
             )}
           </>
         ) : (
-          <span className="ui-type-sub text-text-muted">尚未绑定工作流</span>
+          <span className="ui-type-sub text-text-muted">
+            {t("triggers.noBoundWorkflow")}
+          </span>
         )}
       </div>
 
       <div className={CARD_FOOTER}>
         <span className="min-w-0 truncate">
           {trigger.lastFiredAt !== null
-            ? `上次触发 ${formatFireTime(trigger.lastFiredAt)}`
-            : "从未触发"}
+            ? t("triggers.lastFired", {
+                time: formatFireTime(trigger.lastFiredAt, t) ?? "",
+              })
+            : t("triggers.neverFired")}
         </span>
         <div className="flex shrink-0 items-center gap-1">
           <Button
             size="xs"
             onClick={onBind}
-            title="绑定工作流"
+            title={t("triggers.bindWorkflow")}
             icon={<WorkflowIcon className="h-3.5 w-3.5" />}
           >
-            绑定
+            {t("triggers.bind")}
           </Button>
           <Button
             size="xs"
             onClick={onEdit}
-            title="编辑触发器"
+            title={t("triggers.editTrigger")}
             icon={<Pencil className="h-3.5 w-3.5" />}
           >
-            编辑
+            {t("triggers.edit")}
           </Button>
           <IconButton
             size="xs"
             tone="danger"
             icon={<Trash2 className="h-3.5 w-3.5" />}
-            label="删除触发器"
+            label={t("triggers.deleteTrigger")}
             onClick={onDelete}
           />
         </div>
@@ -612,6 +650,7 @@ function TriggerDialog({
   onClose: () => void;
   onSubmit: (draft: WorkflowTriggerDraft) => Promise<void>;
 }) {
+  const t = useT();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [kind, setKind] = useState<ScheduleKind>("daily");
@@ -683,14 +722,19 @@ function TriggerDialog({
     (!Number.isInteger(minutes) ||
       minutes < TRIGGER_INTERVAL_MIN ||
       minutes > TRIGGER_INTERVAL_MAX)
-      ? `请输入 ${TRIGGER_INTERVAL_MIN} - ${TRIGGER_INTERVAL_MAX} 之间的整数分钟`
+      ? t("triggers.minutesError", {
+          min: TRIGGER_INTERVAL_MIN,
+          max: TRIGGER_INTERVAL_MAX,
+        })
       : null;
   const timeError =
     kind !== "interval" && !/^\d{2}:\d{2}$/.test(time)
-      ? "请选择触发时刻"
+      ? t("triggers.timeError")
       : null;
   const weekdaysError =
-    kind === "weekly" && weekdays.length === 0 ? "至少选择一天" : null;
+    kind === "weekly" && weekdays.length === 0
+      ? t("triggers.weekdaysError")
+      : null;
 
   const schedule: WorkflowTriggerSchedule = useMemo(() => {
     if (kind === "interval") {
@@ -722,7 +766,7 @@ function TriggerDialog({
   const submit = async () => {
     if (busy) return;
     if (!title.trim()) {
-      setTitleError("请填写标题");
+      setTitleError(t("triggers.titleError"));
       return;
     }
     if (minutesError || timeError || weekdaysError) return;
@@ -750,28 +794,31 @@ function TriggerDialog({
       return;
     }
     const confirmed = await confirmDialog({
-      title: "放弃未保存的修改？",
-      message: "触发器配置尚未保存，关闭后将丢失。",
-      confirmLabel: "放弃修改",
+      title: t("common.discardTitle"),
+      message: t("triggers.discardMessage"),
+      confirmLabel: t("common.discardConfirm"),
       tone: "danger",
     });
     if (confirmed) onClose();
   };
 
   const kindHint =
-    KIND_OPTIONS.find((item) => item.kind === kind)?.hint ?? "";
+    KIND_OPTIONS.find((item) => item.kind === kind)?.hintKey ?? null;
+  const locale = useAppSettingsStore((s) => s.language);
 
   return (
     <Dialog
       open={open}
       onClose={onClose}
       requestClose={requestClose}
-      title={trigger ? "编辑触发器" : "新建触发器"}
+      title={trigger
+        ? t("triggers.editTitle")
+        : t("triggers.new")}
       width="md"
     >
         <div className="space-y-3">
           <Field
-            label="标题"
+            label={t("triggers.fieldTitle")}
             required
             hint={titleError ?? undefined}
           >
@@ -787,42 +834,50 @@ function TriggerDialog({
                 if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                 if (event.key === "Enter") void submit();
               }}
-              placeholder="例如：每日站会汇总"
+              placeholder={t("triggers.titlePlaceholder")}
               className={titleError ? "border-error" : ""}
             />
           </Field>
 
-          <Field label="描述" hint="说明这条触发器在什么场景下使用，便于团队辨认。">
+          <Field
+            label={t("triggers.fieldDesc")}
+            hint={t("triggers.fieldDescHint")}
+          >
             <TextArea
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               rows={2}
-              placeholder="例如：每天上班前汇总昨天的待办与风险"
+              placeholder={t("triggers.descPlaceholder")}
               className="resize-none"
             />
           </Field>
 
           <div>
             <div className="mb-1.5 ui-type-label text-text-secondary">
-              定时方式
+              {t("triggers.scheduleKind")}
             </div>
             <OptionChips
               mode="single"
               variant="rect"
               items={KIND_OPTIONS.map((option) => ({
                 id: option.kind,
-                label: option.label,
+                label: t(option.labelKey),
               }))}
               selected={kind}
               onSelect={(id) => setKind(id as ScheduleKind)}
             />
-            <p className="mt-1 ui-type-note text-text-muted">{kindHint}</p>
+            <p className="mt-1 ui-type-note text-text-muted">
+              {kindHint ? t(kindHint) : ""}
+            </p>
           </div>
 
           {kind === "interval" ? (
             <Field
-              label="每隔多少分钟"
-              hint={`范围 ${TRIGGER_INTERVAL_MIN} - ${TRIGGER_INTERVAL_MAX} 分钟；应用运行期间按此间隔循环触发。`}
+              label={t("triggers.intervalLabel")}
+              hint={t("triggers.intervalHint", {
+                min: TRIGGER_INTERVAL_MIN,
+                max: TRIGGER_INTERVAL_MAX,
+              })}
             >
               <div className="flex items-center gap-2">
                 <div className="w-32">
@@ -842,7 +897,9 @@ function TriggerDialog({
                     className={minutesError ? "border-error" : ""}
                   />
                 </div>
-                <span className="ui-type-body text-text-muted">分钟</span>
+                <span className="ui-type-body text-text-muted">
+                  {t("triggers.unitMinutes")}
+                </span>
               </div>
               {minutesError && (
                 <p className="mt-1.5 ui-type-note text-error" role="alert">
@@ -855,7 +912,10 @@ function TriggerDialog({
                 className="mt-2"
                 items={INTERVAL_PRESETS.map((preset) => ({
                   id: preset,
-                  label: preset >= 60 ? `${preset / 60} 小时` : `${preset} 分钟`,
+                  label:
+                    preset >= 60
+                      ? t("triggers.presetHours", { hours: preset / 60 })
+                      : t("triggers.presetMinutes", { minutes: preset }),
                 }))}
                 selected={minutes}
                 onSelect={(id) => setMinutes(Number(id))}
@@ -866,14 +926,16 @@ function TriggerDialog({
               {kind === "weekly" && (
                 <div>
                   <div className="mb-1.5 ui-type-label text-text-secondary">
-                    星期
+                    {t("triggers.weekday")}
                   </div>
                   <OptionChips
                     mode="multi"
                     size="md"
                     items={TRIGGER_WEEKDAYS.map((day) => ({
                       id: day.value,
-                      label: day.label,
+                      label: t(
+                        `trigger.weekday.${day.value}` as TranslationKey,
+                      ),
                     }))}
                     selected={weekdays}
                     onToggle={(id) => toggleWeekday(Number(id))}
@@ -886,7 +948,10 @@ function TriggerDialog({
                 </div>
               )}
 
-              <Field label="触发时刻" hint="使用本机时间；应用需保持运行。">
+              <Field
+                label={t("triggers.fireTime")}
+                hint={t("triggers.fireTimeHint")}
+              >
                 <div className="w-36">
                   <TextInput
                     type="time"
@@ -907,15 +972,17 @@ function TriggerDialog({
 
           <div className="flex items-center justify-between rounded-lg bg-surface-2/40 px-3 py-2.5">
             <div className="min-w-0">
-              <p className="ui-type-body font-medium text-text">启用触发器</p>
+              <p className="ui-type-body font-medium text-text">
+                {t("triggers.enable")}
+              </p>
               <p className="mt-0.5 ui-type-note text-text-muted">
-                停用后保留配置，但不会自动启动工作流
+                {t("triggers.enableHint")}
               </p>
             </div>
             <Toggle
               checked={enabled}
               onChange={setEnabled}
-              label="启用触发器"
+              label={t("triggers.enable")}
             />
           </div>
 
@@ -925,19 +992,21 @@ function TriggerDialog({
               role="alert"
             >
               <Repeat className="h-3.5 w-3.5 shrink-0" />
-              请先修正上方标红的定时设置再保存
+              {t("triggers.fixScheduleError")}
             </div>
           ) : (
             <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2/40 px-3 py-2 ui-type-note text-text-secondary">
               <Repeat className="h-3.5 w-3.5 shrink-0 text-accent" />
-              将按「{describeTriggerSchedule(schedule)}」触发
+              {t("triggers.willTrigger", {
+                schedule: describeTriggerSchedule(schedule, locale),
+              })}
             </div>
           )}
         </div>
 
         <DialogActions>
           <Button onClick={() => void requestClose()} disabled={busy}>
-            取消
+            {t("common.cancel")}
           </Button>
           <Button
             variant="primary"
@@ -950,7 +1019,7 @@ function TriggerDialog({
             }
             loading={busy}
           >
-            保存
+            {t("common.save")}
           </Button>
         </DialogActions>
     </Dialog>
@@ -962,21 +1031,22 @@ function TriggerDialog({
 // ============================================================================
 
 function EmptyTriggers() {
+  const t = useT();
   const steps = [
     {
       icon: AlarmClock,
-      title: "设置时间",
-      description: "每天、每周或按固定间隔",
+      title: t("triggers.emptyStepTime"),
+      description: t("triggers.emptyStepTimeDesc"),
     },
     {
       icon: WorkflowIcon,
-      title: "绑定工作流",
-      description: "一个触发器可驱动多条",
+      title: t("triggers.emptyStepBind"),
+      description: t("triggers.emptyStepBindDesc"),
     },
     {
       icon: Play,
-      title: "自动运行",
-      description: "应用保持运行即可",
+      title: t("triggers.emptyStepRun"),
+      description: t("triggers.emptyStepRunDesc"),
     },
   ];
 
@@ -984,8 +1054,8 @@ function EmptyTriggers() {
     <EmptyState
       hue="blue"
       icon={<Zap />}
-      title="让工作流按时自己跑起来"
-      description="设置每天几点、每周哪几天或每隔多久触发，再把工作流绑上去；到点后自动启动。"
+      title={t("triggers.emptyTitle")}
+      description={t("triggers.emptyDesc")}
     >
       <div className="mt-6 grid grid-cols-1 gap-2.5 text-left sm:grid-cols-3">
         {steps.map(({ icon: Icon, title, description }) => (
@@ -1008,16 +1078,21 @@ function EmptyTriggers() {
 }
 
 /** 把时间戳格式化为「今天 / 明天 HH:mm」或「MM-DD HH:mm」 */
-function formatFireTime(timestamp: number | null): string | null {
+function formatFireTime(
+  timestamp: number | null,
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string,
+): string | null {
   if (timestamp === null) return null;
   const clock = formatHm(timestamp);
   const now = Date.now();
 
-  if (isSameDay(timestamp, now)) return `今天 ${clock}`;
+  if (isSameDay(timestamp, now)) return t("triggers.today", { time: clock });
 
   const tomorrow = new Date(now);
   tomorrow.setDate(tomorrow.getDate() + 1);
-  if (isSameDay(timestamp, tomorrow.getTime())) return `明天 ${clock}`;
+  if (isSameDay(timestamp, tomorrow.getTime())) {
+    return t("triggers.tomorrow", { time: clock });
+  }
 
   const date = new Date(timestamp);
   return `${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${clock}`;

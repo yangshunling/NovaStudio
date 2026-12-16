@@ -17,6 +17,7 @@ import { existsSync } from "fs";
 import { join } from "path";
 import { DEFAULT_SETTINGS } from "../../shared/types";
 import * as db from "../db/sqlite";
+import { t } from "../i18n";
 
 /** 工具说明在通知里的截断长度：够判断是哪次调用即可 */
 const DESCRIPTION_LIMIT = 120;
@@ -130,10 +131,12 @@ function summarize(text: string, limit: number): string {
 function durationLabel(durationMs: number): string {
   if (!Number.isFinite(durationMs) || durationMs <= 0) return "";
   const seconds = Math.max(1, Math.round(durationMs / 1000));
-  if (seconds < 60) return `${seconds} 秒`;
+  if (seconds < 60) return t("notify.duration.seconds", { seconds });
   const minutes = Math.floor(seconds / 60);
   const rest = seconds % 60;
-  return rest > 0 ? `${minutes} 分 ${rest} 秒` : `${minutes} 分钟`;
+  return rest > 0
+    ? t("notify.duration.minutesSeconds", { minutes, seconds: rest })
+    : t("notify.duration.minutes", { minutes });
 }
 
 /** 工具授权询问：需要用户回到 Nova 选择允许 / 拒绝 */
@@ -146,12 +149,17 @@ export function notifyPermissionRequired(input: {
   description: string;
 }): void {
   const title = input.sessionTitle
-    ? `「${summarize(input.sessionTitle, 40)}」需要授权`
-    : "会话需要人工授权";
+    ? t("notify.permission.titleWithSession", {
+        title: summarize(input.sessionTitle, 40),
+      })
+    : t("notify.permission.title");
   const detail = summarize(input.description, DESCRIPTION_LIMIT);
   const body = detail
-    ? `${input.toolName}：${detail}`
-    : `Agent 请求使用工具「${input.toolName}」，请回到 Nova 允许或拒绝。`;
+    ? t("notify.permission.bodyWithDetail", {
+        tool: input.toolName,
+        detail,
+      })
+    : t("notify.permission.body", { tool: input.toolName });
 
   // 同一会话可能连续请求多个工具：关掉旧通知，只保留最新一条
   const previous = permissionNotifications.get(input.sessionId);
@@ -207,18 +215,32 @@ export function notifyRunSucceeded(input: {
   title: string;
   durationMs: number;
 }): void {
-  const name = summarize(input.title || "未命名会话", 40);
+  const name = summarize(
+    input.title || t("notify.runSucceeded.untitledSession"),
+    40,
+  );
   const duration = durationLabel(input.durationMs);
-  const success =
-    input.source === "automation"
-      ? { title: "自动化任务执行成功", subject: "任务" }
-      : { title: "会话回复完成", subject: "会话" };
+  const isAutomation = input.source === "automation";
+  const title = t(
+    isAutomation
+      ? "notify.runSucceeded.automationTitle"
+      : "notify.runSucceeded.chatTitle",
+  );
+  const subject = t(
+    isAutomation
+      ? "notify.runSucceeded.subjectAutomation"
+      : "notify.runSucceeded.subjectChat",
+  );
 
   show({
-    title: success.title,
-    body: `${success.subject}「${name}」已成功完成${
-      duration ? `，用时 ${duration}` : ""
-    }。`,
+    title,
+    body: duration
+      ? t("notify.runSucceeded.bodyWithDuration", {
+          subject,
+          name,
+          duration,
+        })
+      : t("notify.runSucceeded.body", { subject, name }),
   });
 }
 
@@ -227,19 +249,25 @@ export function notifyWorkflowApprovalRequired(input: {
   workflowName: string;
   nodeName: string;
 }): void {
-  const workflow = summarize(input.workflowName || "未命名工作流", 40);
-  const node = summarize(input.nodeName || "未命名节点", 40);
+  const workflow = summarize(
+    input.workflowName || t("notify.untitledWorkflow"),
+    40,
+  );
+  const node = summarize(input.nodeName || t("notify.untitledNode"), 40);
   show({
-    title: "工作流等待人工审核",
-    body: `「${workflow}」的节点「${node}」已产出结果，等待你审核。`,
+    title: t("notify.workflow.approvalTitle"),
+    body: t("notify.workflow.approvalBody", { workflow, node }),
   });
 }
 
 /** 整条工作流运行成功 */
 export function notifyWorkflowSucceeded(input: { workflowName: string }): void {
-  const workflow = summarize(input.workflowName || "未命名工作流", 40);
+  const workflow = summarize(
+    input.workflowName || t("notify.untitledWorkflow"),
+    40,
+  );
   show({
-    title: "工作流执行成功",
-    body: `「${workflow}」已执行完成。`,
+    title: t("notify.workflow.succeededTitle"),
+    body: t("notify.workflow.succeededBody", { workflow }),
   });
 }

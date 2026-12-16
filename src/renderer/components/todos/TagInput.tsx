@@ -7,6 +7,7 @@
 
 import { useState } from "react";
 import { X } from "lucide-react";
+import { useT } from "../../i18n";
 
 interface TagInputProps {
   value: string[];
@@ -29,9 +30,10 @@ export function TagInput({
   value,
   onChange,
   suggestions = [],
-  placeholder = "添加标签",
+   placeholder,
   max = 8,
 }: TagInputProps) {
+  const t = useT();
   const [draft, setDraft] = useState("");
 
   const add = (raw: string) => {
@@ -72,7 +74,7 @@ export function TagInput({
             <button
               type="button"
               onClick={() => remove(tag)}
-              title={`移除标签 ${tag}`}
+              title={t("todos.tags.remove", { tag })}
               className="rounded-sm p-0.5 transition-colors hover:bg-surface-hover"
             >
               <X className="h-3 w-3" />
@@ -96,14 +98,14 @@ export function TagInput({
               remove(value[value.length - 1]);
             }
           }}
-          placeholder={atLimit ? `最多 ${max} 个标签` : placeholder}
+          placeholder={atLimit ? t("todos.tags.max", { max }) : placeholder ?? t("todos.tags.placeholder")}
           className="min-w-[120px] flex-1 bg-transparent px-0.5 py-0.5 ui-type-body text-text outline-none placeholder-text-muted disabled:cursor-not-allowed"
         />
       </div>
 
       {available.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-border pt-2">
-          <span className="ui-type-sub text-text-muted">已有</span>
+          <span className="ui-type-sub text-text-muted">{t("todos.tags.existing")}</span>
           {available.map((tag) => (
             <button
               key={tag}

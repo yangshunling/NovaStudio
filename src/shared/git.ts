@@ -6,6 +6,7 @@
  */
 
 import type { GitStatusKind } from "./types";
+import { translate, type Locale, type TranslationKey } from "./i18n/index.ts";
 
 export interface GitFileStatus {
   /** 相对工作区根目录的 POSIX 路径 */
@@ -42,12 +43,28 @@ export interface GitInProgress {
   canAbort: boolean;
 }
 
+const GIT_OPERATION_LABEL_KEYS: Record<GitOperationKind, TranslationKey> = {
+  merge: "workspaces.git.operation.merge",
+  rebase: "workspaces.git.operation.rebase",
+  "cherry-pick": "workspaces.git.operation.cherryPick",
+  revert: "workspaces.git.operation.revert",
+  bisect: "workspaces.git.operation.bisect",
+};
+
+/** 进行中的操作展示名；默认 zh-CN 以保持既有调用方与测试兼容 */
+export function gitOperationLabel(
+  kind: GitOperationKind,
+  locale: Locale = "zh-CN",
+): string {
+  return translate(locale, GIT_OPERATION_LABEL_KEYS[kind]);
+}
+
 export const GIT_OPERATION_LABELS: Record<GitOperationKind, string> = {
-  merge: "正在合并",
-  rebase: "正在变基",
-  "cherry-pick": "正在拣选提交",
-  revert: "正在撤销提交",
-  bisect: "正在二分查找",
+  merge: gitOperationLabel("merge"),
+  rebase: gitOperationLabel("rebase"),
+  "cherry-pick": gitOperationLabel("cherry-pick"),
+  revert: gitOperationLabel("revert"),
+  bisect: gitOperationLabel("bisect"),
 };
 
 export interface GitStatusDetail {
@@ -130,14 +147,33 @@ export const GIT_STATUS_LABELS: Record<GitStatusKind, string> = {
   changed: "T",
 };
 
-/** 状态 → 中文名 */
+const GIT_STATUS_TEXT_KEYS: Record<GitStatusKind, TranslationKey> = {
+  untracked: "workspaces.git.status.untracked",
+  added: "workspaces.git.status.added",
+  modified: "workspaces.git.status.modified",
+  deleted: "workspaces.git.status.deleted",
+  renamed: "workspaces.git.status.renamed",
+  copied: "workspaces.git.status.copied",
+  conflicted: "workspaces.git.status.conflicted",
+  changed: "workspaces.git.status.changed",
+};
+
+/** 状态 → 本地化名称；默认 zh-CN 以保持既有调用方与测试兼容 */
+export function gitStatusText(
+  status: GitStatusKind,
+  locale: Locale = "zh-CN",
+): string {
+  return translate(locale, GIT_STATUS_TEXT_KEYS[status]);
+}
+
+/** 状态 → 中文名（兼容旧调用方；新代码请用 gitStatusText） */
 export const GIT_STATUS_TEXT: Record<GitStatusKind, string> = {
-  untracked: "未跟踪",
-  added: "新增",
-  modified: "修改",
-  deleted: "删除",
-  renamed: "重命名",
-  copied: "复制",
-  conflicted: "冲突",
-  changed: "类型变更",
+  untracked: gitStatusText("untracked"),
+  added: gitStatusText("added"),
+  modified: gitStatusText("modified"),
+  deleted: gitStatusText("deleted"),
+  renamed: gitStatusText("renamed"),
+  copied: gitStatusText("copied"),
+  conflicted: gitStatusText("conflicted"),
+  changed: gitStatusText("changed"),
 };

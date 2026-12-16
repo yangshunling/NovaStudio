@@ -6,6 +6,8 @@
   <a href="https://github.com/yangshunling/NovaStudio/releases"><img src="https://img.shields.io/github/v/release/yangshunling/NovaStudio?style=flat&amp;label=version&amp;color=2EA44F" alt="最新版本" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="平台：Windows、macOS、Linux" />
   <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="授權：MIT" />
+  <img src="https://img.shields.io/badge/Electron-31-47848F?style=flat&amp;logo=electron&amp;logoColor=white" alt="Electron：31" />
+  <img src="https://img.shields.io/badge/React-18-61DAFB?style=flat&amp;logo=react&amp;logoColor=white" alt="React：18" />
 </p>
 
 <p align="center">
@@ -175,23 +177,25 @@ npm run package:linux # 打包 Linux AppImage / deb 到 release/
 
 ## 路線圖
 
+> Nova Studio 已發布 v1.0.0。以下為已落地能力與後續探索方向；「接下來」不代表版本承諾。
+
 ### 已完成
 
-- [x] Claude Code 統一工作階段工作台
-- [x] 數位員工：人設、MCP、Skill 與知識庫
-- [x] 工作流程視覺化編排、並行分支與人工審核
-- [x] 畫布內偵錯、執行記錄與產出追溯
-- [x] MCP、Skill、知識庫與提示詞統一管理
-- [x] 觸發器與自然語言任務中心
-- [x] 工作區檔案、Git 與終端機
-- [x] 中斷恢復與斷點續跑
-- [x] 知識庫文件線上編輯
+- **工作階段**：多工作階段並行工作台，支援串流輸出、工具授權、圖片與歷史回放。
+- **工作流程**：視覺化編排、並行分支、人工審核、多執行個體運行與中斷續跑。
+- **數位員工**：可重複使用的人設，綁定 MCP、Skill 與知識庫。
+- **資產**：統一管理 MCP、Skill、知識庫與提示詞。
+- **自動化**：定時觸發器、任務看板、待辦與週報。
+- **工作區**：檔案編輯、Git 與終端機。
+- **可觀測性**：本機用量帳本、統計與 Excel 匯出。
+- **交付**：Windows / macOS / Linux 打包、CI 發布與更新檢查。
+- **國際化**：用戶端介面支援中英文切換。
 
 ### 接下來
 
-- [ ] 員工記憶
-- [ ] AI 團隊
-- [ ] 智慧組織
+- **員工記憶**：跨工作階段記住專案背景與偏好。
+- **AI 團隊**：多員工分工協作、互相評審。
+- **智慧組織**：以團隊結構與分派規則讓重複工作自動流轉。
 
 ## 社群與支援
 

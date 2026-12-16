@@ -10,6 +10,7 @@
  */
 
 import { existsSync } from "fs";
+import { t } from "../i18n";
 import { basename, join, resolve } from "path";
 import { parseKeyValueLines, splitArgs } from "../../shared/mcp";
 import type {
@@ -69,7 +70,9 @@ export function resolveEmployeeSkills(
     const key = sanitizeSkillKey(ref.assetId || ref.name || "");
     if (!key) {
       warnings?.push(
-        `技能引用「${ref.name || ref.assetId || "未命名"}」不合法，已忽略。`,
+        t("assets.main.assets.badSkillRef", {
+          name: ref.name || ref.assetId || t("assets.main.emp.unnamed"),
+        }),
       );
       continue;
     }
@@ -83,7 +86,7 @@ export function resolveEmployeeSkills(
       const candidate = resolve(ref.source);
       if (!isInside(skillsRoot, candidate)) {
         warnings?.push(
-          `技能「${ref.name || key}」的来源不在全局技能目录内，已忽略。`,
+          t("assets.main.assets.skillOutside", { name: ref.name || key }),
         );
         continue;
       }
@@ -92,7 +95,7 @@ export function resolveEmployeeSkills(
 
     const targetKey = ref.assetId ? key : sanitizeSkillKey(basename(source) || key);
     if (!targetKey) {
-      warnings?.push(`技能「${ref.name || key}」目录名不合法，已忽略。`);
+      warnings?.push(t("assets.main.assets.skillBadDir", { name: ref.name || key }));
       continue;
     }
     if (seenTargets.has(targetKey)) continue;

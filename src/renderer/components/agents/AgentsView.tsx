@@ -41,6 +41,8 @@ import { Page, PageHeader } from "../ui/Page";
 import { EmptyState, ErrorState, LoadingState } from "../ui/EmptyState";
 import { ListItem, ListPane } from "../ui/ListPane";
 import { Spinner } from "../ui/Spinner";
+import { useT } from "../../i18n";
+import type { TranslationKey } from "@shared/i18n";
 
 const CLAUDE_ID = "claude";
 
@@ -60,28 +62,35 @@ const MODEL_ALIASES: ReadonlyArray<{
 
 /** 上下文后缀候选；当前配置中的特殊值会自动追加 */
 const CONTEXT_OPTIONS = [
-  { value: "", label: "默认" },
+  { value: "", labelKey: "agents.view.contextDefault" as const },
   { value: "200K", label: "200K" },
   { value: "1M", label: "1M" },
 ];
 
 /** 当前值不在预设内时补进候选项，避免打开下拉时显示为空 */
-function contextOptions(current: string) {
+function contextOptions(current: string, defaultLabel: string) {
+  const base = CONTEXT_OPTIONS.map((option) => ({
+    value: option.value,
+    label: "labelKey" in option ? defaultLabel : option.label,
+  }));
   const value = current.trim();
-  if (!value || CONTEXT_OPTIONS.some((option) => option.value === value)) {
-    return CONTEXT_OPTIONS;
+  if (!value || base.some((option) => option.value === value)) {
+    return base;
   }
-  return [...CONTEXT_OPTIONS, { value, label: value }];
+  return [...base, { value, label: value }];
 }
 
 /** 右侧配置区的分区锚点 */
-const SECTION_NAV = [
-  { id: "connection", label: "连接配置" },
-  { id: "models", label: "模型配置" },
-  { id: "permission", label: "默认权限" },
-  { id: "file", label: "配置文件" },
-  { id: "upgrade", label: "版本升级" },
-] as const;
+const SECTION_NAV: ReadonlyArray<{
+  id: "connection" | "models" | "permission" | "file" | "upgrade";
+  labelKey: TranslationKey;
+}> = [
+  { id: "connection", labelKey: "agents.section.connection" },
+  { id: "models", labelKey: "agents.section.models" },
+  { id: "permission", labelKey: "agents.section.permission" },
+  { id: "file", labelKey: "agents.section.file" },
+  { id: "upgrade", labelKey: "agents.section.upgrade" },
+];
 type SectionId = (typeof SECTION_NAV)[number]["id"];
 
 interface FormState {
@@ -126,6 +135,7 @@ function isSettingsDirty(
 }
 
 export function AgentsView() {
+  const t = useT();
   const agents = useChatStore((state) => state.agents);
   const detectAgents = useChatStore((state) => state.detectAgents);
 
@@ -347,12 +357,12 @@ export function AgentsView() {
   }, [remoteModels, settings]);
 
   const modelListHint = modelsLoading
-    ? "正在按当前 Base URL 与 API Key 获取模型列表…"
+    ? t("agents.view.modelsLoading")
     : modelsUnavailable
       ? modelsUnavailable
       : modelsError
-        ? `模型列表获取失败：${modelsError}`
-        : "模型列表按当前 Base URL 与 API Key 动态获取；也可直接输入自定义模型名。";
+        ? t("agents.view.modelsError", { error: modelsError })
+        : t("agents.view.modelsHint");
 
   const permissionOptions = useMemo(() => {
     if (!form) return [...PERMISSION_MODE_OPTIONS];
@@ -363,18 +373,20 @@ export function AgentsView() {
       : [
           {
             value: form.permissionMode,
-            label: `${form.permissionMode} (current)`,
-            description: "配置文件中的自定义值",
+            label: t("agents.view.permissionCustomLabel", {
+              mode: form.permissionMode,
+            }),
+            description: t("agents.view.permissionCustomDesc"),
           },
           ...PERMISSION_MODE_OPTIONS,
         ];
-  }, [form]);
+  }, [form, t]);
 
   const refreshAgents = async () => {
     setDetecting(true);
     try {
       await detectAgents();
-      toast.success("已重新检测本机 Agent");
+      toast.success(t("agents.toast.detected"));
     } catch (err) {
       toast.error(toMessage(err));
     } finally {
@@ -385,20 +397,20 @@ export function AgentsView() {
   const handleCopyInstall = async () => {
     if (!selected?.installCommand) return;
     const ok = await copyText(selected.installCommand);
-    if (ok) toast.success("安装命令已复制");
-    else toast.error("复制失败，请手动选择命令");
+    if (ok) toast.success(t("agents.toast.installCommandCopied"));
+    else toast.error(t("agents.toast.copyFailed"));
   };
 
   const handleOpenConfig = async () => {
     if (!selected) return;
     if (!selected.configPath && !settings?.settingsPath) {
-      toast.error("该 Agent 没有可打开的本机配置目录");
+      toast.error(t("agents.toast.noConfigDir"));
       return;
     }
     setOpening(true);
     try {
       const opened = await ipc.openAgentConfigDir(selected.id);
-      if (!opened) toast.error("配置目录不存在或无法打开");
+      if (!opened) toast.error(t("agents.toast.configDirFailed"));
     } catch (err) {
       toast.error(toMessage(err));
     } finally {
@@ -410,10 +422,10 @@ export function AgentsView() {
     if (selected?.id !== CLAUDE_ID) return;
     if (dirty) {
       const confirmed = await confirmDialog({
-        title: "放弃未保存的修改？",
-        message: "重新读取本机配置会用磁盘上的配置覆盖当前编辑内容。",
-        confirmLabel: "放弃并重新读取",
-        cancelLabel: "取消",
+        title: t("agents.confirm.reloadTitle"),
+        message: t("agents.confirm.reloadMessage"),
+        confirmLabel: t("agents.confirm.reloadConfirm"),
+        cancelLabel: t("common.cancel"),
         tone: "danger",
       });
       if (!confirmed) return;
@@ -427,7 +439,7 @@ export function AgentsView() {
       setSaveState("saved");
       lastSaveErrorRef.current = null;
       useAgentSettingsStore.getState().setView(CLAUDE_ID, view);
-      toast.success("已重新读取本机配置");
+      toast.success(t("agents.toast.reloaded"));
     } catch (err) {
       const message = toMessage(err);
       setLoadError(message);
@@ -514,37 +526,37 @@ export function AgentsView() {
       currentSettings.defaultModel.name.trim() &&
       !currentForm.defaultModel.name.trim()
     ) {
-      clears.push("默认模型");
+      clears.push(t("agents.clear.defaultModel"));
     }
     for (const alias of MODEL_ALIASES) {
       if (
         currentSettings.modelAliases[alias.key].name.trim() &&
         !currentForm.modelAliases[alias.key].name.trim()
       ) {
-        clears.push(`模型别名 ${alias.label}`);
+        clears.push(t("agents.clear.modelAlias", { label: alias.label }));
       }
     }
     return clears;
-  }, []);
+  }, [t]);
 
   const handleSave = useCallback(async () => {
     if (!formRef.current || !settingsRef.current) return;
     const clears = pendingClears();
     if (clears.length > 0) {
       const confirmed = await confirmDialog({
-        title: "确认清除已有配置？",
-        message: `以下已有配置将被清空：\n${clears
-          .map((item) => `· ${item}`)
-          .join("\n")}`,
-        confirmLabel: "清除并保存",
-        cancelLabel: "返回修改",
+        title: t("agents.confirm.clearTitle"),
+        message: t("agents.confirm.clearMessage", {
+          items: clears.map((item) => `· ${item}`).join("\n"),
+        }),
+        confirmLabel: t("agents.confirm.clearConfirm"),
+        cancelLabel: t("agents.confirm.clearCancel"),
         tone: "danger",
       });
       if (!confirmed) return;
     }
     const ok = await commit();
-    if (ok) toast.success("配置已保存");
-  }, [commit, pendingClears]);
+    if (ok) toast.success(t("agents.toast.saved"));
+  }, [commit, pendingClears, t]);
 
   const handleDiscard = useCallback(async () => {
     const currentForm = formRef.current;
@@ -557,25 +569,25 @@ export function AgentsView() {
       return;
     }
     const confirmed = await confirmDialog({
-      title: "放弃未保存的修改？",
-      message: "尚未保存的配置修改会丢失。",
-      confirmLabel: "放弃修改",
-      cancelLabel: "继续编辑",
+      title: t("agents.confirm.reloadTitle"),
+      message: t("agents.confirm.discardMessage"),
+      confirmLabel: t("agents.confirm.discardConfirm"),
+      cancelLabel: t("agents.confirm.discardCancel"),
       tone: "danger",
     });
     if (!confirmed) return;
     setForm(toForm(currentSettings));
     setSaveState("saved");
     lastSaveErrorRef.current = null;
-    toast.info("已放弃未保存的修改");
-  }, []);
+    toast.info(t("agents.toast.discarded"));
+  }, [t]);
 
   /*
    * 有未保存修改时即登记：切页 / 关窗会提示，关窗确认框可选择「保存并退出」。
    */
   useUnsavedGuard({
     id: `agent-settings:${CLAUDE_ID}`,
-    label: "Agent 配置",
+    label: t("agents.unsaved.label"),
     dirty,
     save: commit,
   });
@@ -609,27 +621,27 @@ export function AgentsView() {
   return (
     <Page>
       <PageHeader
-        title="Agent 配置"
+        title={t("agents.page.title")}
         hue="blue"
         badge={
           selected && !selected.status.installed ? (
-            <span className="ui-type-sub text-error">未安装</span>
+            <span className="ui-type-sub text-error">{t("agents.status.notInstalled")}</span>
           ) : loading ? (
-            <span className="ui-type-sub text-text-muted">读取中…</span>
+            <span className="ui-type-sub text-text-muted">{t("agents.status.loading")}</span>
           ) : dirty && saveState === "error" ? (
             <button
               type="button"
               onClick={() => void handleSave()}
               className="ui-type-sub text-error hover:underline"
             >
-              保存失败 · 重试
+              {t("agents.status.saveFailedRetry")}
             </button>
           ) : saveState === "saving" ? (
-            <span className="ui-type-sub text-text-muted">保存中…</span>
+            <span className="ui-type-sub text-text-muted">{t("agents.status.saving")}</span>
           ) : dirty ? (
-            <span className="ui-type-sub text-accent">未保存</span>
+            <span className="ui-type-sub text-accent">{t("agents.status.unsaved")}</span>
           ) : (
-            <span className="ui-type-sub text-text-muted">已同步</span>
+            <span className="ui-type-sub text-text-muted">{t("agents.status.synced")}</span>
           )
         }
         icon={<Bot className="h-4 w-4" />}
@@ -647,7 +659,7 @@ export function AgentsView() {
               onClick={refreshAgents}
               disabled={detecting || install.installing}
             >
-              检测 Agent
+              {t("agents.action.detect")}
             </Button>
             {/* 先安装、后配置：未安装时不出现任何配置操作 */}
             {selected?.status.installed && (
@@ -661,7 +673,7 @@ export function AgentsView() {
                     !dirty || loading || saveState === "saving"
                   }
                 >
-                  放弃修改
+                  {t("agents.action.discard")}
                 </Button>
                 <Button
                   variant="primary"
@@ -672,7 +684,7 @@ export function AgentsView() {
                   onClick={() => void handleSave()}
                   disabled={!dirty || loading}
                 >
-                  保存修改
+                  {t("agents.action.save")}
                 </Button>
                 <Button
                   variant="ghost"
@@ -690,7 +702,7 @@ export function AgentsView() {
                     selected?.id !== CLAUDE_ID
                   }
                 >
-                  刷新配置
+                  {t("agents.action.refresh")}
                 </Button>
               </>
             )}
@@ -704,8 +716,8 @@ export function AgentsView() {
               <EmptyState
                 size="compact"
                 icon={<Terminal />}
-                title="尚未检测到 Claude Code"
-                description="安装后点击「检测 Agent」，这里会显示可配置的 Agent。"
+                title={t("agents.empty.title")}
+                description={t("agents.empty.desc")}
               />
             ) : (
               agents.map((agent) => (
@@ -724,9 +736,11 @@ export function AgentsView() {
                     >
                       {agent.status.installed
                         ? agent.status.version
-                          ? `已安装 · ${agent.status.version}`
-                          : "已安装"
-                        : "未安装"}
+                          ? t("agents.list.installedWithVersion", {
+                              version: agent.status.version,
+                            })
+                          : t("agents.list.installed")
+                        : t("agents.list.notInstalled")}
                     </span>
                   }
                   onClick={() => setSelectedId(agent.id)}
@@ -756,13 +770,13 @@ export function AgentsView() {
                     onCopy={handleCopyInstall}
                   />
                 ) : loading ? (
-                  <LoadingState text="正在读取 Claude 本机配置" className="h-60" />
+                  <LoadingState text={t("agents.loading.settings")} className="h-60" />
                 ) : loadError ? (
                   <ErrorState
-                    title="读取配置失败"
+                    title={t("agents.error.loadTitle")}
                     message={loadError}
-                    description="请先修复 ~/.claude/settings.json 后重试。"
-                    retryLabel="重新读取"
+                    description={t("agents.error.loadDesc")}
+                    retryLabel={t("agents.action.reload")}
                     onRetry={handleReload}
                     className="mx-auto max-w-md py-20"
                   />
@@ -788,7 +802,7 @@ export function AgentsView() {
                                 : "text-text-muted hover:text-text"
                             }`}
                           >
-                            {item.label}
+                            {t(item.labelKey)}
                           </button>
                         );
                       })}
@@ -796,14 +810,14 @@ export function AgentsView() {
 
                     <SectionCard
                       id="agent-connection"
-                      title="连接配置"
-                      description="写入 Claude 本机 settings.json；Base URL 与 Key 同时供 Claude CLI 与 Nova 使用。"
+                      title={t("agents.connection.title")}
+                      description={t("agents.connection.desc")}
                       icon={KeyRound}
                     >
                       <div className="space-y-4">
                         <Field
                           label="Base URL"
-                          hint="留空使用 Anthropic 官方端点；使用第三方兼容服务时填写其根地址。"
+                          hint={t("agents.connection.baseUrlHint")}
                         >
                           <input
                             value={form.baseUrl}
@@ -818,7 +832,7 @@ export function AgentsView() {
 
                         <Field
                           label="API Key"
-                          hint="官方端点写入 ANTHROPIC_API_KEY，自定义端点写入 ANTHROPIC_AUTH_TOKEN；保存时按端点类型自动归位。"
+                          hint={t("agents.connection.apiKeyHint")}
                         >
                           <div className="relative">
                             <input
@@ -829,8 +843,8 @@ export function AgentsView() {
                               }
                               placeholder={
                                 settings.hasApiKey
-                                  ? "已配置 API Key"
-                                  : "未配置 API Key"
+                                  ? t("agents.connection.apiKeyConfigured")
+                                  : t("agents.connection.apiKeyMissing")
                               }
                               spellCheck={false}
                               autoComplete="off"
@@ -839,7 +853,11 @@ export function AgentsView() {
                             <button
                               type="button"
                               onClick={() => setShowKey((value) => !value)}
-                              title={showKey ? "隐藏密钥" : "显示密钥"}
+                              title={
+                                showKey
+                                  ? t("agents.connection.hideKey")
+                                  : t("agents.connection.showKey")
+                              }
                               className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
                             >
                               {showKey ? (
@@ -852,8 +870,10 @@ export function AgentsView() {
                         </Field>
 
                         <Field
-                          label="默认模型"
-                          hint={`写入 ANTHROPIC_MODEL；${modelListHint}`}
+                          label={t("agents.connection.defaultModel")}
+                          hint={t("agents.connection.defaultModelHint", {
+                            hint: modelListHint,
+                          })}
                         >
                           <div className="flex items-center gap-2">
                             <Combobox
@@ -861,8 +881,8 @@ export function AgentsView() {
                               onChange={(name) => patchDefaultModel({ name })}
                               options={modelNameOptions}
                               onOpen={refreshModelList}
-                              placeholder="选择或输入模型名"
-                              aria-label="默认模型名称"
+                              placeholder={t("agents.connection.modelPlaceholder")}
+                              aria-label={t("agents.connection.modelAria")}
                               className="min-w-0 flex-1"
                             />
                             <Select
@@ -870,8 +890,11 @@ export function AgentsView() {
                               onChange={(context) =>
                                 patchDefaultModel({ context })
                               }
-                              options={contextOptions(form.defaultModel.context)}
-                              aria-label="默认模型上下文"
+                              options={contextOptions(
+                                form.defaultModel.context,
+                                t("agents.view.contextDefault"),
+                              )}
+                              aria-label={t("agents.connection.contextAria")}
                               className={`${SPLIT_INPUT_CLASS} w-28 shrink-0`}
                               minMenuWidth={120}
                             />
@@ -882,15 +905,17 @@ export function AgentsView() {
 
                     <SectionCard
                       id="agent-models"
-                      title="模型配置"
-                      description="模型名与上下文分列选择；上下文（如 1M）会以 [1M] 形式追加到模型 ID。"
+                      title={t("agents.models.title")}
+                      description={t("agents.models.desc")}
                       icon={Sparkles}
                       action={
                         <span
-                          title="按基础模型名去重"
+                          title={t("agents.models.dedupeTitle")}
                           className="shrink-0 ui-type-sub tabular-nums text-text-muted"
                         >
-                          已配置 {liveModelCount} 个模型
+                          {t("agents.models.configuredCount", {
+                            count: liveModelCount,
+                          })}
                         </span>
                       }
                     >
@@ -900,7 +925,9 @@ export function AgentsView() {
                             <Field
                               key={alias.key}
                               label={alias.label}
-                              hint={`${alias.hint} · 模型名 / 上下文`}
+                              hint={t("agents.models.aliasHint", {
+                                env: alias.hint,
+                              })}
                             >
                               <div className="flex items-center gap-2">
                                 <Combobox
@@ -910,8 +937,10 @@ export function AgentsView() {
                                   }
                                   options={modelNameOptions}
                                   onOpen={refreshModelList}
-                                  placeholder="模型名"
-                                  aria-label={`${alias.label} 模型名称`}
+                                  placeholder={t("agents.models.aliasPlaceholder")}
+                                  aria-label={t("agents.models.aliasAria", {
+                                    label: alias.label,
+                                  })}
                                   className="min-w-0 flex-1"
                                 />
                                 <Select
@@ -921,8 +950,11 @@ export function AgentsView() {
                                   }
                                   options={contextOptions(
                                     form.modelAliases[alias.key].context,
+                                    t("agents.view.contextDefault"),
                                   )}
-                                  aria-label={`${alias.label} 上下文`}
+                                  aria-label={t("agents.models.aliasContextAria", {
+                                    label: alias.label,
+                                  })}
                                   className={`${SPLIT_INPUT_CLASS} w-24 shrink-0`}
                                   minMenuWidth={120}
                                 />
@@ -931,22 +963,19 @@ export function AgentsView() {
                           ))}
                         </div>
                         <p className="ui-type-sub text-text-muted">
-                          模型名写入 <code className="font-mono">_MODEL_NAME</code>；
-                          上下文会追加到 <code className="font-mono">_MODEL</code>，
-                          例如 <code className="font-mono">deepseek-flash[1M]</code>。
-                          留空会移除对应配置。
+                          {t("agents.models.note")}
                         </p>
                       </div>
                     </SectionCard>
 
                     <SectionCard
                       id="agent-permission"
-                      title="默认权限"
-                      description="写入 settings.json 的 permissions.defaultMode，作为聊天新会话的初始值；已开会话可在输入框工具栏按会话切换，切换不会写回本文件。工作流与自动化是无人值守运行，固定使用 bypassPermissions，不受此设置影响。"
+                      title={t("agents.permission.title")}
+                      description={t("agents.permission.desc")}
                       icon={ShieldCheck}
                     >
                       <Field
-                        label="权限模式"
+                        label={t("agents.permission.modeLabel")}
                         hint={
                           permissionOptions.find(
                             (option) => option.value === form.permissionMode,
@@ -967,8 +996,8 @@ export function AgentsView() {
 
                     <SectionCard
                       id="agent-file"
-                      title="配置文件"
-                      description="Claude Code 与 Nova 共用同一份本机配置；保存后会直接写回该文件。"
+                      title={t("agents.file.title")}
+                      description={t("agents.file.desc")}
                       icon={FolderOpen}
                     >
                       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-input-bg px-3 py-2.5 ui-type-sub text-text-muted">
@@ -990,25 +1019,27 @@ export function AgentsView() {
                           ) : (
                             <FolderOpen className="h-3.5 w-3.5" />
                           )}
-                          <span className="text-accent">打开所在目录</span>
+                          <span className="text-accent">{t("agents.file.openDir")}</span>
                         </button>
                       </div>
                       <p className="mt-2 ui-type-sub text-text-muted">
                         {settings.exists
-                          ? "修改会直接写回该文件；Claude CLI 与 Nova 共用同一份配置。"
-                          : "配置文件尚未创建，保存后会自动生成。"}
+                          ? t("agents.file.exists")
+                          : t("agents.file.notCreated")}
                       </p>
                     </SectionCard>
 
                     <SectionCard
                       id="agent-upgrade"
-                      title="版本升级"
-                      description="从 npm 获取最新版本号，优先用 Claude Code 自带的 update 命令升级；未生效时回退到 npm 全局安装。"
+                      title={t("agents.upgrade.title")}
+                      description={t("agents.upgrade.desc")}
                       icon={ArrowUpCircle}
                       action={
                         upgrade.check?.updateAvailable ? (
                           <span className="shrink-0 ui-type-sub text-accent">
-                            可升级到 {upgrade.check.latestVersion}
+                            {t("agents.upgrade.available", {
+                              version: upgrade.check.latestVersion ?? "",
+                            })}
                           </span>
                         ) : undefined
                       }
@@ -1016,15 +1047,15 @@ export function AgentsView() {
                       <div className="space-y-4">
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <VersionTile
-                            label="当前版本"
-                            value={selected.status.version ?? "未知"}
+                            label={t("agents.upgrade.currentVersion")}
+                            value={selected.status.version ?? t("common.unknown")}
                           />
                           <VersionTile
-                            label="最新版本"
+                            label={t("agents.upgrade.latestVersion")}
                             value={
                               upgrade.checking
-                                ? "检查中…"
-                                : upgrade.check?.latestVersion ?? "未知"
+                                ? t("agents.upgrade.checking")
+                                : upgrade.check?.latestVersion ?? t("common.unknown")
                             }
                           />
                         </div>
@@ -1048,7 +1079,7 @@ export function AgentsView() {
                             onClick={() => void upgrade.checkUpgrade(true)}
                             disabled={upgrade.checking || upgrade.upgrading}
                           >
-                            检查更新
+                            {t("agents.upgrade.check")}
                           </Button>
                           <Button
                             variant="primary"
@@ -1059,16 +1090,16 @@ export function AgentsView() {
                             onClick={() => void upgrade.runUpgrade()}
                             disabled={upgrade.disabled}
                           >
-                            升级到最新版本
+                            {t("agents.upgrade.upgrade")}
                           </Button>
                           <span className="ui-type-sub text-text-muted">
-                            升级期间请勿关闭 Nova。
+                            {t("agents.upgrade.dontClose")}
                           </span>
                         </div>
 
                         {(upgrade.upgrading || upgrade.log) && (
                           <pre className="max-h-52 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-border bg-input-bg px-3 py-2 ui-type-code text-text-secondary">
-                            {upgrade.log || "正在升级…"}
+                            {upgrade.log || t("agents.upgrade.inProgress")}
                           </pre>
                         )}
                       </div>
@@ -1097,12 +1128,13 @@ function AgentStatusCard({
   form: FormState;
   hasApiKey: boolean;
 }) {
+  const t = useT();
   const hasCustomEndpoint = form.baseUrl.trim() !== "";
   const modelLabel = form.defaultModel.name
     ? `${form.defaultModel.name}${
         form.defaultModel.context ? ` [${form.defaultModel.context}]` : ""
       }`
-    : "跟随默认";
+    : t("agents.statusCard.followDefault");
 
   return (
     <section className="relative overflow-hidden rounded-xl border border-border bg-surface-2/40 p-4">
@@ -1121,28 +1153,47 @@ function AgentStatusCard({
                   agent.status.installed ? "text-success" : "text-error"
                 }`}
               >
-                {agent.status.installed ? "已安装" : "未安装"}
+                {agent.status.installed
+                  ? t("agents.list.installed")
+                  : t("agents.list.notInstalled")}
               </span>
             </div>
             <p className="mt-0.5 truncate ui-type-note text-text-muted">
-              {agent.status.version ? `版本 ${agent.status.version} · ` : ""}
-              配置与 Claude CLI 共用
+              {agent.status.version
+                ? t("agents.statusCard.versionMeta", {
+                    version: agent.status.version,
+                  })
+                : t("agents.statusCard.meta")}
             </p>
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-x-8 gap-y-3">
           <StatusMetric
-            label="端点"
-            value={hasCustomEndpoint ? "自定义" : "官方默认"}
+            label={t("agents.statusCard.endpoint")}
+            value={
+              hasCustomEndpoint
+                ? t("agents.statusCard.endpointCustom")
+                : t("agents.statusCard.endpointOfficial")
+            }
           />
           <StatusMetric
             label="API Key"
-            value={hasApiKey ? "已配置" : "未配置"}
+            value={
+              hasApiKey
+                ? t("agents.statusCard.configured")
+                : t("agents.statusCard.notConfigured")
+            }
             tone={hasApiKey ? "success" : "muted"}
           />
-          <StatusMetric label="默认模型" value={modelLabel} />
-          <StatusMetric label="权限模式" value={form.permissionMode} />
+          <StatusMetric
+            label={t("agents.statusCard.defaultModel")}
+            value={modelLabel}
+          />
+          <StatusMetric
+            label={t("agents.statusCard.permissionMode")}
+            value={form.permissionMode}
+          />
         </div>
       </div>
     </section>
@@ -1251,6 +1302,7 @@ function AgentInstallView({
   detecting: boolean;
   onCopy: () => void;
 }) {
+  const t = useT();
   const installed = Boolean(install.installedVersion);
   const busy = install.installing || detecting;
 
@@ -1272,21 +1324,22 @@ function AgentInstallView({
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             <h2 className="ui-type-heading text-text">
               {installed
-                ? `${agent.displayName} 安装完成`
-                : `安装 ${agent.displayName}`}
+                ? t("agents.install.doneTitle", { name: agent.displayName })
+                : t("agents.install.title", { name: agent.displayName })}
             </h2>
             <span
               className={`ui-type-sub ${
                 installed ? "text-accent" : "text-error"
               }`}
             >
-              {installed ? "待检测" : "未安装"}
+              {installed
+                ? t("agents.install.pendingDetect")
+                : t("agents.install.notInstalled")}
             </span>
           </div>
 
           <p className="mt-2 max-w-lg ui-type-body text-text-secondary">
-            Nova 通过本机 {agent.displayName} 命令行运行。安装并检测通过后，
-            才会显示连接、模型与权限等配置。
+            {t("agents.install.desc", { name: agent.displayName })}
           </p>
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
@@ -1299,10 +1352,10 @@ function AgentInstallView({
               disabled={install.installing}
             >
               {install.installing
-                ? "正在安装…"
+                ? t("agents.install.installing")
                 : installed
-                  ? "重新安装"
-                  : "立即安装"}
+                  ? t("agents.install.reinstall")
+                  : t("agents.install.installNow")}
             </Button>
             <Button
               variant="ghost"
@@ -1315,7 +1368,7 @@ function AgentInstallView({
               onClick={() => void onDetect()}
               disabled={busy}
             >
-              重新检测
+              {t("agents.install.redetect")}
             </Button>
           </div>
         </div>
@@ -1323,20 +1376,20 @@ function AgentInstallView({
         <div className="mt-7 grid grid-cols-1 gap-2 sm:grid-cols-3">
           <InstallStep
             index={1}
-            title="安装命令行"
-            description="自动执行 npm 全局安装"
+            title={t("agents.install.step1.title")}
+            description={t("agents.install.step1.desc")}
             state={installed ? "done" : "active"}
           />
           <InstallStep
             index={2}
-            title="自动检测"
-            description="安装完成立即识别版本"
+            title={t("agents.install.step2.title")}
+            description={t("agents.install.step2.desc")}
             state={installed ? "done" : install.installing ? "active" : "pending"}
           />
           <InstallStep
             index={3}
-            title="配置模型与密钥"
-            description="检测通过后才显示配置"
+            title={t("agents.install.step3.title")}
+            description={t("agents.install.step3.desc")}
             state={installed ? "active" : "pending"}
           />
         </div>
@@ -1345,7 +1398,9 @@ function AgentInstallView({
           <div className="mt-4 flex items-start gap-2 rounded-xl border border-error/30 bg-error-bg/40 px-3.5 py-3 text-left">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-error" />
             <div className="min-w-0">
-              <p className="ui-type-note font-medium text-error">安装未完成</p>
+              <p className="ui-type-note font-medium text-error">
+                {t("agents.install.notCompleted")}
+              </p>
               <p className="mt-0.5 ui-type-sub text-text-secondary">
                 {install.error}
               </p>
@@ -1357,17 +1412,17 @@ function AgentInstallView({
           <div className="mt-4 overflow-hidden rounded-xl border border-border bg-input-bg text-left">
             <div className="flex items-center justify-between border-b border-border px-3 py-2">
               <span className="ui-type-sub font-medium text-text-muted">
-                安装输出
+                {t("agents.install.output")}
               </span>
               {install.installing && (
                 <span className="flex items-center gap-1.5 ui-type-sub text-accent">
                   <Spinner className="h-3 w-3" />
-                  进行中
+                  {t("agents.install.inProgress")}
                 </span>
               )}
             </div>
             <pre className="max-h-52 overflow-auto whitespace-pre-wrap break-all px-3 py-2.5 ui-type-code text-text-secondary">
-              {install.log || "正在准备安装…"}
+              {install.log || t("agents.install.preparing")}
             </pre>
           </div>
         )}
@@ -1376,7 +1431,7 @@ function AgentInstallView({
           <details className="mt-4 rounded-xl border border-border bg-input-bg/50 px-3.5 py-3 text-left">
             <summary className="flex cursor-pointer list-none items-center gap-1.5 ui-type-note text-text-muted transition-colors hover:text-text [&::-webkit-details-marker]:hidden">
               <Terminal className="h-3.5 w-3.5" />
-              或手动执行安装命令
+              {t("agents.install.manualToggle")}
             </summary>
             <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-border bg-surface px-inset py-2">
               <code className="min-w-0 flex-1 truncate ui-type-code text-text">
@@ -1388,23 +1443,22 @@ function AgentInstallView({
                 className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 ui-type-note text-accent transition-colors hover:bg-accent-soft"
               >
                 <Copy className="h-3.5 w-3.5" />
-                复制
+                {t("agents.install.copy")}
               </button>
             </div>
             <p className="mt-2 ui-type-sub text-text-muted">
-              在终端执行后点击「重新检测」；若仍检测不到，请重启 Nova
-              以刷新 PATH。
+              {t("agents.install.manualHint")}
             </p>
           </details>
         ) : (
           <p className="mt-4 text-left ui-type-note text-text-muted">
-            请参考 {agent.displayName} 的官方文档完成安装。
+            {t("agents.install.docsHint", { name: agent.displayName })}
           </p>
         )}
       </section>
 
       <p className="mt-3 text-center ui-type-sub text-text-muted">
-        安装需要联网。公司网络受限时，可展开「手动执行安装命令」在终端完成。
+        {t("agents.install.networkHint")}
       </p>
     </div>
   );
@@ -1455,12 +1509,13 @@ function InstallStep({
 }
 
 function EmptyAgent() {
+  const t = useT();
   return (
     <EmptyState
       size="compact"
       icon={<Terminal />}
-      title="没有可展示的 Claude Code"
-      description="安装 Claude Code 后点击「检测 Agent」。"
+      title={t("agents.emptyAgent.title")}
+      description={t("agents.emptyAgent.desc")}
     />
   );
 }

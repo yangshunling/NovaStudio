@@ -27,6 +27,7 @@ import { FileTypeIcon } from "../ui/FileTypeIcon";
 import { Tooltip } from "../ui/Tooltip";
 import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import { useContextMenu } from "../../hooks/useContextMenu";
+import { useT } from "../../i18n";
 import { confirmDialog } from "../../stores/confirm";
 import {
   confirmDiscardFileChanges,
@@ -39,6 +40,7 @@ import {
 const TAB_MENU_HEIGHT = 224;
 
 export function CenterTabs() {
+  const t = useT();
   const tabs = useFileViewerStore((s) => s.tabs);
   const activeTabId = useFileViewerStore((s) => s.activeTabId);
   const activateTab = useFileViewerStore((s) => s.activateTab);
@@ -68,10 +70,10 @@ export function CenterTabs() {
       terminals[terminals.length - 1];
     const used = new Set(terminals.map((tab) => tab.name));
     let index = terminals.length + 1;
-    let name = `终端 ${index}`;
+    let name = t("chat.tabs.terminalName", { index });
     while (used.has(name)) {
       index += 1;
-      name = `终端 ${index}`;
+      name = t("chat.tabs.terminalName", { index });
     }
     const id = openTerminal({
       workspaceId: base?.workspaceId ?? null,
@@ -137,10 +139,12 @@ export function CenterTabs() {
         const ok = await confirmDialog({
           title:
             running.length === 1
-              ? "关闭这个终端？"
-              : `关闭这 ${running.length} 个终端？`,
-          message: "正在运行的命令会被终止，未保存的交互无法恢复。",
-          confirmLabel: "关闭终端",
+              ? t("chat.tabs.closeTerminalTitleSingle")
+              : t("chat.tabs.closeTerminalTitleMany", {
+                  count: running.length,
+                }),
+          message: t("chat.tabs.closeTerminalMessage"),
+          confirmLabel: t("chat.tabs.closeTerminalConfirm"),
           tone: "danger",
         });
         if (!ok) return;
@@ -215,7 +219,7 @@ export function CenterTabs() {
         className={chipClass(activeTabId === null)}
       >
         <MessageSquare className="h-3.5 w-3.5" />
-        对话
+        {t("chat.tabs.chat")}
       </button>
 
       <div className="mx-1 h-4 w-px shrink-0 bg-border" />
@@ -239,18 +243,18 @@ export function CenterTabs() {
                   <span className="truncate ui-type-note">{tab.name}</span>
                   {isFileTabDirty(tab.id) && (
                     <span
-                      aria-label="未保存"
-                      title="有未保存的修改"
+                      aria-label={t("chat.tabs.unsaved")}
+                      title={t("chat.tabs.unsavedTitle")}
                       className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
                     />
                   )}
                 </button>
               </Tooltip>
-              <Tooltip content={`关闭 ${tab.name}`}>
+              <Tooltip content={t("chat.tabs.closeTabNamed", { name: tab.name })}>
                 <button
                   type="button"
                   onClick={() => closeOne(tab.id)}
-                  aria-label={`关闭 ${tab.name}`}
+                  aria-label={t("chat.tabs.closeTabNamed", { name: tab.name })}
                   className={closeButtonClass}
                 >
                   <X className="h-3.5 w-3.5" />
@@ -285,7 +289,7 @@ export function CenterTabs() {
                       setRenamingId(null);
                     }
                   }}
-                  aria-label="重命名终端"
+                  aria-label={t("chat.tabs.renameTerminal")}
                   className="h-5 w-28 min-w-0 rounded-sm border border-border bg-input-bg px-1.5 ui-type-note text-text outline-none focus:border-accent/60"
                 />
               ) : (
@@ -298,8 +302,16 @@ export function CenterTabs() {
                   >
                     <SquareTerminal className="h-3.5 w-3.5 shrink-0" />
                     <span
-                      aria-label={exited !== null ? "已退出" : "运行中"}
-                      title={exited !== null ? `终端已退出（${exited}）` : "终端运行中"}
+                      aria-label={
+                        exited !== null
+                          ? t("chat.tabs.exited")
+                          : t("chat.tabs.running")
+                      }
+                      title={
+                        exited !== null
+                          ? t("chat.tabs.exitedTooltip", { code: exited })
+                          : t("chat.tabs.runningTooltip")
+                      }
                       className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                         exited !== null ? "bg-text-muted" : "bg-success"
                       }`}
@@ -309,11 +321,11 @@ export function CenterTabs() {
                 </Tooltip>
               )}
               {!renaming && (
-                <Tooltip content={`关闭 ${tab.name}`}>
+                <Tooltip content={t("chat.tabs.closeTabNamed", { name: tab.name })}>
                   <button
                     type="button"
                     onClick={() => closeOne(tab.id)}
-                    aria-label={`关闭 ${tab.name}`}
+                    aria-label={t("chat.tabs.closeTabNamed", { name: tab.name })}
                     className={closeButtonClass}
                   >
                     <X className="h-3.5 w-3.5" />
@@ -324,11 +336,11 @@ export function CenterTabs() {
           );
         })}
         {terminals.length > 0 && (
-          <Tooltip content="新建终端">
+          <Tooltip content={t("chat.tabs.newTerminal")}>
             <button
               type="button"
               onClick={newTerminal}
-              aria-label="新建终端"
+              aria-label={t("chat.tabs.newTerminal")}
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -348,7 +360,7 @@ export function CenterTabs() {
             <>
               <MenuItem
                 icon={Pencil}
-                label="重命名终端"
+                label={t("chat.tabs.renameTerminal")}
                 onClick={() => {
                   const target = terminals.find((tab) => tab.id === menu.value);
                   if (target) startRename(target.id, target.name);
@@ -360,7 +372,7 @@ export function CenterTabs() {
           )}
           <MenuItem
             icon={X}
-            label="关闭"
+            label={t("chat.tabs.close")}
             onClick={() => {
               closeOne(menu.value);
               closeMenu();
@@ -368,7 +380,7 @@ export function CenterTabs() {
           />
           <MenuItem
             icon={XCircle}
-            label="关闭其他"
+            label={t("chat.tabs.closeOthers")}
             disabled={allTabs.length <= 1}
             onClick={() => {
               const others = allTabs
@@ -381,7 +393,7 @@ export function CenterTabs() {
           <MenuSeparator />
           <MenuItem
             icon={ChevronLeft}
-            label="关闭左侧"
+            label={t("chat.tabs.closeLeft")}
             disabled={menuIndex === 0}
             onClick={() => {
               void closeIds(
@@ -392,7 +404,7 @@ export function CenterTabs() {
           />
           <MenuItem
             icon={ChevronRight}
-            label="关闭右侧"
+            label={t("chat.tabs.closeRight")}
             disabled={menuIndex === allTabs.length - 1}
             onClick={() => {
               void closeIds(
@@ -404,7 +416,7 @@ export function CenterTabs() {
           <MenuSeparator />
           <MenuItem
             icon={Trash2}
-            label="全部关闭"
+            label={t("chat.tabs.closeAll")}
             danger
             onClick={() => {
               void closeIds(new Set(allTabs.map((tab) => tab.id)));

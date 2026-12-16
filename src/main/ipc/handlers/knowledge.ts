@@ -6,6 +6,7 @@
  */
 
 import { shell } from "electron";
+import { t } from "../../i18n";
 import {
   createKnowledgeBase,
   createKnowledgeFolder,
@@ -40,7 +41,7 @@ export function registerKnowledgeHandlers(): void {
 
   handle("knowledge:reorder", ({ ids }) => {
     if (!Array.isArray(ids) || ids.length === 0) {
-      throw new Error("知识库排序参数无效");
+      throw new Error(t("assets.main.kb.reorderInvalid"));
     }
     return reorderKnowledgeBases(ids);
   });
@@ -63,10 +64,16 @@ export function registerKnowledgeHandlers(): void {
         ),
       );
     if (users.length > 0) {
-      const names = users.slice(0, 3).map((item) => item.name).join("、");
-      const rest = users.length > 3 ? ` 等 ${users.length} 个` : "";
+      const names = users
+        .slice(0, 3)
+        .map((item) => item.name)
+        .join(t("assets.main.listSep"));
+      const rest =
+        users.length > 3
+          ? t("assets.main.andMore", { count: users.length })
+          : "";
       throw new Error(
-        `无法删除：数字员工「${names}」${rest}正在使用该知识库，请先解除绑定`,
+        t("assets.main.kb.employeeUsing", { names, rest }),
       );
     }
 
@@ -83,10 +90,10 @@ export function registerKnowledgeHandlers(): void {
 
   handle("knowledge:upload", async ({ id, parentPath }) => {
     const picked = await pickPaths({
-      title: "选择要上传的文件（可多选）",
+      title: t("assets.main.kb.pickFiles"),
       properties: ["openFile", "multiSelections"],
       // 不加扩展名过滤：知识库接受任意格式，文本类文件会被索引，其余仅存储
-      filters: [{ name: "所有文件", extensions: ["*"] }],
+      filters: [{ name: t("assets.main.kb.allFiles"), extensions: ["*"] }],
     });
     if (!picked) return { ok: true, uploaded: [], warnings: [] };
 
@@ -95,7 +102,7 @@ export function registerKnowledgeHandlers(): void {
 
   handle("knowledge:uploadFolder", async ({ id, parentPath }) => {
     const picked = await pickPaths({
-      title: "选择要上传的文件夹（可多选）",
+      title: t("assets.main.kb.pickFolders"),
       properties: ["openDirectory", "multiSelections"],
     });
     if (!picked) return { ok: true, uploaded: [], warnings: [] };

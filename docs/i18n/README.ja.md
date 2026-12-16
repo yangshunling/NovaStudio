@@ -6,6 +6,8 @@
   <a href="https://github.com/yangshunling/NovaStudio/releases"><img src="https://img.shields.io/github/v/release/yangshunling/NovaStudio?style=flat&amp;label=version&amp;color=2EA44F" alt="最新バージョン" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="プラットフォーム: Windows、macOS、Linux" />
   <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="ライセンス: MIT" />
+  <img src="https://img.shields.io/badge/Electron-31-47848F?style=flat&amp;logo=electron&amp;logoColor=white" alt="Electron: 31" />
+  <img src="https://img.shields.io/badge/React-18-61DAFB?style=flat&amp;logo=react&amp;logoColor=white" alt="React: 18" />
 </p>
 
 <p align="center">
@@ -175,23 +177,25 @@ npm run package:linux # Linux の AppImage / deb を release/ へパッケージ
 
 ## ロードマップ
 
+> Nova Studio は v1.0.0 をリリース済みです。「次に」は探索中の方向性であり、リリースを約束するものではありません。
+
 ### 完了
 
-- [x] Claude Code の統合セッションワークベンチ
-- [x] デジタル社員：ペルソナ、MCP、Skill、ナレッジベース
-- [x] ワークフローのビジュアル編集、並列分岐、人手レビュー
-- [x] キャンバス内デバッグ、実行記録、成果物の追跡
-- [x] MCP、Skill、ナレッジベース、プロンプトの一元管理
-- [x] トリガーと自然言語タスクセンター
-- [x] ワークスペースのファイル、Git、ターミナル
-- [x] 中断からの復旧とチェックポイントからの再開
-- [x] ナレッジベース文書のオンライン編集
+- **セッション**：マルチセッションの並行ワークベンチ。ストリーミング出力、ツール許可、画像、履歴再生に対応。
+- **ワークフロー**：ビジュアル編集、並列分岐、人手レビュー、複数インスタンスの実行、再開。
+- **デジタル社員**：再利用可能なペルソナに、MCP、Skill、ナレッジベースを紐付け。
+- **アセット**：MCP、Skill、ナレッジベース、プロンプトの一元管理。
+- **自動化**：トリガー、タスクボード、ToDo、週報。
+- **ワークスペース**：ファイル編集、Git、ターミナル。
+- **可観測性**：ローカル使用量台帳、統計、Excel エクスポート。
+- **提供**：Windows / macOS / Linux パッケージ、CI リリース、アップデート確認。
+- **国際化**：クライアント UI の中国語 / 英語切り替えに対応。
 
 ### 次に
 
-- [ ] 社員の記憶
-- [ ] AI チーム
-- [ ] インテリジェント組織
+- **社員の記憶**：セッションをまたいでプロジェクトの背景と好みを記憶。
+- **AI チーム**：複数の社員が役割分担し相互レビューで協働。
+- **インテリジェント組織**：チーム構成と割り当てルールで定型作業を自動化。
 
 ## コミュニティとサポート
 

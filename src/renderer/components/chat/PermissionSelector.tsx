@@ -12,7 +12,7 @@
  * 档位列表与说明来自 @shared/permission，与 Agent 配置页共用一份定义。
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   ShieldAlert,
@@ -21,8 +21,10 @@ import {
 } from "lucide-react";
 import {
   DEFAULT_PERMISSION_MODE,
-  PERMISSION_MODE_OPTIONS,
+  getPermissionModeOptions,
 } from "@shared/permission";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
+import { useT } from "../../i18n";
 import { useChatStore } from "../../stores/chat";
 import { toast } from "../../stores/toast";
 import { errorMessage } from "@shared/error";
@@ -37,6 +39,12 @@ function modeTone(value: string): string {
 }
 
 export function PermissionSelector() {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
+  const permissionModeOptions = useMemo(
+    () => getPermissionModeOptions(locale),
+    [locale],
+  );
   const currentSessionId = useChatStore((s) => s.currentSessionId);
   const sessions = useChatStore((s) => s.sessions);
   const draftMode = useChatStore((s) => s.selectedPermissionMode);
@@ -53,11 +61,15 @@ export function PermissionSelector() {
     : draftMode;
 
   /** 配置文件里可能是未来档位 / 自定义值：补进候选项，避免下拉显示为空 */
-  const options = PERMISSION_MODE_OPTIONS.some((item) => item.value === value)
-    ? PERMISSION_MODE_OPTIONS
+  const options = permissionModeOptions.some((item) => item.value === value)
+    ? permissionModeOptions
     : [
-        { value, label: `${value} (current)`, description: "自定义模式" },
-        ...PERMISSION_MODE_OPTIONS,
+        {
+          value,
+          label: `${value} (current)`,
+          description: t("chat.permission.customDescription"),
+        },
+        ...permissionModeOptions,
       ];
   const selected = options.find((item) => item.value === value);
   const Icon = modeIcon(value);
@@ -139,8 +151,11 @@ export function PermissionSelector() {
         onKeyDown={onKeyDown}
         title={
           streaming
-            ? "本轮运行中，权限切换从下一轮生效"
-            : `当前权限：${selected?.label ?? value} · ${selected?.description ?? ""}`
+            ? t("chat.permission.runningSwitchHint")
+            : t("chat.permission.currentTitle", {
+                label: selected?.label ?? value,
+                description: selected?.description ?? "",
+              })
         }
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -172,13 +187,13 @@ export function PermissionSelector() {
           <div className="flex items-center gap-1 px-2 pb-1 pt-0.5">
             <span className="min-w-0 flex-1 truncate ui-type-sub text-text-muted">
               {streaming
-                ? "本轮运行中，切换从下一轮生效"
+                ? t("chat.selector.runningSwitchHint")
                 : currentSessionId
-                  ? "本次会话的权限模式"
-                  : "新会话的权限模式（也决定后续新会话）"}
+                  ? t("chat.permission.sessionModeHeader")
+                  : t("chat.permission.newSessionModeHeader")}
             </span>
             <span className="shrink-0 ui-type-sub text-text-muted/70">
-              ↑↓ 选择
+              {t("chat.selector.navHint")}
             </span>
           </div>
 

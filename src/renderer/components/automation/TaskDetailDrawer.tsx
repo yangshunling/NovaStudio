@@ -28,8 +28,10 @@ import { useAutomationStore } from "../../stores/automation";
 import { confirmDialog } from "../../stores/confirm";
 import type { AutomationTask, Message } from "@shared/types";
 import { LoadingState } from "../ui/EmptyState";
+import { useT } from "../../i18n";
 
 export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onClose: () => void }) {
+  const t = useT();
   const projects = useChatStore((s) => s.projects);
   const agents = useChatStore((s) => s.agents);
   const employees = useEmployeesStore((s) => s.employees);
@@ -97,10 +99,9 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
   const handleStop = async () => {
     if (acting) return;
     const confirmed = await confirmDialog({
-      title: "停止执行这个任务？",
-      message:
-        "停止会中断当前运行，任务将进入「需处理」列，之后可以手动重试。",
-      confirmLabel: "停止任务",
+           title: t("automation.stopConfirm.title"),
+      message: t("automation.stopConfirm.message"),
+      confirmLabel: t("automation.stopConfirm.confirm"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -115,9 +116,9 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
   const handleDelete = async () => {
     if (acting) return;
     const confirmed = await confirmDialog({
-      title: "删除这个任务？",
-      message: "任务记录与执行会话将被删除，无法恢复。",
-      confirmLabel: "删除",
+      title: t("automation.detail.deleteConfirm.title"),
+      message: t("automation.detail.deleteConfirm.message"),
+      confirmLabel: t("automation.detail.deleteConfirm.confirm"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -167,7 +168,7 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
   const project = projects.find((p) => p.id === task.projectId);
 
   return (
-    <Drawer onClose={onClose} ariaLabel="任务执行详情">
+    <Drawer onClose={onClose} ariaLabel={t("automation.detail.title")}>
       {/* 抽屉头 */}
       <DrawerHeader>
         <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -176,9 +177,13 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
             : task.status === "failed" ? "bg-error"
             : "bg-accent animate-pulse"
           }`} />
-          <span className="truncate ui-type-item font-medium text-text">任务执行详情</span>
+          <span className="truncate ui-type-item font-medium text-text">
+            {t("automation.detail.title")}
+          </span>
           {isRunning && (
-            <span className="ui-type-note text-accent">实时</span>
+            <span className="ui-type-note text-accent">
+              {t("automation.detail.live")}
+            </span>
           )}
         </div>
         <DrawerCloseButton onClose={onClose} />
@@ -202,11 +207,21 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
               </span>
             )}
             {task.startedAt && (
-              <span className="text-text-muted">开始: {timeAgo(task.startedAt)}</span>
+              <span className="text-text-muted">
+                {t("automation.detail.startedAt", {
+                  time: timeAgo(task.startedAt),
+                })}
+              </span>
             )}
             {task.completedAt && (
               <span className="text-text-muted">
-                {task.status === "completed" ? "完成" : "失败"}: {timeAgo(task.completedAt)}
+                {task.status === "completed"
+                  ? t("automation.detail.completedAt", {
+                      time: timeAgo(task.completedAt),
+                    })
+                  : t("automation.detail.failedAt", {
+                      time: timeAgo(task.completedAt),
+                    })}
               </span>
             )}
             {task.error && (
@@ -221,9 +236,9 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
                 icon={<RotateCcw className="h-3 w-3" />}
                 loading={acting === "retry"}
                 disabled={acting !== null}
-                onClick={() => void handleRetry()}
+                               onClick={() => void handleRetry()}
               >
-                重试
+                {t("common.retry")}
               </Button>
             )}
             {isRunning && (
@@ -235,7 +250,7 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
                 disabled={acting !== null}
                 onClick={() => void handleStop()}
               >
-                停止
+ {t("automation.detail.stop")}
               </Button>
             )}
             {(task.status === "pending" ||
@@ -249,7 +264,7 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
                 disabled={acting !== null}
                 onClick={() => void handleDelete()}
               >
-                删除
+                {t("common.delete")}
               </Button>
             )}
           </div>
@@ -258,14 +273,19 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
       {/* 执行记录 */}
       <DrawerBody ref={scrollRef}>
           {!isRunning && loading ? (
-            <LoadingState size="compact" text="加载中" />
+            <LoadingState
+              size="compact"
+              text={t("automation.detail.loading")}
+            />
           ) : !isRunning && loadError ? (
             <div
               role="alert"
               className="flex flex-col items-center gap-2 py-8 text-center"
             >
               <AlertCircle className="h-5 w-5 text-error" />
-              <p className="ui-type-item text-text">执行记录读取失败</p>
+              <p className="ui-type-item text-text">
+                {t("automation.detail.loadErrorTitle")}
+              </p>
               <p className="max-w-sm break-words ui-type-note text-text-muted">
                 {loadError}
               </p>
@@ -274,12 +294,14 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
                 icon={<RotateCcw className="h-3 w-3" />}
                 onClick={() => void loadDetail()}
               >
-                重试
+                                {t("common.retry")}
               </Button>
             </div>
           ) : messages.length === 0 ? (
             <div className="py-8 text-center ui-type-item text-text-muted">
-              {sessionId ? "暂无执行记录" : "任务尚未执行或未创建会话"}
+              {sessionId
+                ? t("automation.detail.noRecords")
+                : t("automation.detail.notStarted")}
             </div>
           ) : (
             <>
@@ -307,7 +329,7 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
             }}
             className="ui-glass-strong ui-ring absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-lg px-3 py-1.5 ui-type-note text-text-secondary transition-colors hover:text-text"
           >
-            回到最新
+                        {t("automation.detail.backToLatest")}
           </button>
         )}
     </Drawer>

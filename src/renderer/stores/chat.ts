@@ -20,6 +20,7 @@ import { ipc } from "../lib/ipc";
 import { confirmLeaveUnsaved } from "../lib/unsaved-guard";
 import { newId } from "../lib/utils";
 import { errorMessage } from "@shared/error";
+import { t } from "../i18n";
 import { toast } from "./toast";
 import { appendEvent } from "@shared/agent-events";
 import { DEFAULT_PERMISSION_MODE } from "@shared/permission";
@@ -913,11 +914,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
 
     if (state.streamingBySession[sessionId]) {
-      throw new Error("会话正在运行，请先停止再切换项目");
+      throw new Error(t("chat.store.error.runningSwitchProject"));
     }
 
     const result = await ipc.setSessionProject(sessionId, projectId);
-    if (!result) throw new Error("会话不存在");
+    if (!result) throw new Error(t("chat.session.error.sessionNotFound"));
     const { session, marker } = result;
     // 切换成功才写入内存：失败的选择不应影响下一个新会话的默认值
     lastUsedProjectId = session.projectId;
@@ -986,7 +987,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     });
 
     if (clearedQueueCount > 0) {
-      toast.info("工作区已切换，暂存消息已清空", 4000);
+      toast.info(t("chat.store.toast.workspaceSwitchedQueueCleared"), 4000);
     }
   },
 
@@ -1238,7 +1239,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   pinSession: async (id, pinned) => {
     const ok = await ipc.setSessionPinned(id, pinned);
-    if (!ok) throw new Error("置顶状态保存失败，请重试");
+    if (!ok) throw new Error(t("chat.store.error.pinFailed"));
     set((s) => ({
       sessions: s.sessions.map((se) =>
         se.id === id ? { ...se, pinnedAt: pinned ? Date.now() : null } : se,
@@ -1251,7 +1252,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     // 主进程逐条返回结果；失败时让调用方拿到错误并提示用户，
     // 而不是像批量删除那样静默保留在列表里。
     if (!deleted.includes(id)) {
-      throw new Error("删除失败，会话仍保留在列表中");
+      throw new Error(t("chat.store.error.deleteFailed"));
     }
   },
 
@@ -1372,7 +1373,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
     try {
       const session = await ipc.setSessionEmployee(currentSessionId, id);
-      if (!session) throw new Error("会话不存在");
+      if (!session) throw new Error(t("chat.session.error.sessionNotFound"));
       set((s) => ({
         sessions: s.sessions.map((item) =>
           item.id === session.id
@@ -1415,7 +1416,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         currentSessionId,
         mode,
       );
-      if (!session) throw new Error("会话不存在");
+      if (!session) throw new Error(t("chat.session.error.sessionNotFound"));
       set((s) => ({
         sessions: s.sessions.map((item) =>
           item.id === session.id
@@ -1453,7 +1454,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }));
     try {
       const session = await ipc.setSessionModel(currentSessionId, value);
-      if (!session) throw new Error("会话不存在");
+      if (!session) throw new Error(t("chat.session.error.sessionNotFound"));
       set((s) => ({
         sessions: s.sessions.map((item) =>
           item.id === session.id
@@ -1507,7 +1508,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       state.selectedAgentId ||
       state.agents.find((a) => a.status.installed)?.id;
     // 抛给调用方：此时还没有会话，无法把错误写进消息流
-    if (!picked) throw new Error("未检测到可用的 Agent，请先完成安装或在 Agent 配置中选择");
+    if (!picked) throw new Error(t("chat.store.error.noAgent"));
 
     // 项目可空：未绑定时主进程会回退到默认目录；员工随会话一起落库
     const employeeId = state.selectedEmployeeId;
@@ -1593,19 +1594,19 @@ export const useChatStore = create<ChatState>((set, get) => ({
   retryTurn: async (assistantMessageId) => {
     const state = get();
     const sessionId = state.currentSessionId;
-    if (!sessionId) throw new Error("当前没有可重试的会话");
+    if (!sessionId) throw new Error(t("chat.store.error.noRetrySession"));
     if (
       state.streamingBySession[sessionId] ||
       state.stoppingBySession[sessionId]
     ) {
-      throw new Error("当前会话仍在运行，请等待本轮结束后再重试");
+      throw new Error(t("chat.store.error.retryWhileRunning"));
     }
 
     const list = state.messagesBySession[sessionId] ?? [];
     const assistantIdx = list.findIndex(
       (item) => item.id === assistantMessageId,
     );
-    if (assistantIdx < 0) throw new Error("找不到要重试的回复");
+    if (assistantIdx < 0) throw new Error(t("chat.store.error.retryReplyNotFound"));
 
     // 这条失败回复所属的用户消息：向前找最近的一条 user，而不是整个会话的最后一条
     let userIdx = -1;
@@ -1615,7 +1616,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         break;
       }
     }
-    if (userIdx < 0) throw new Error("没有找到可重试的用户消息");
+    if (userIdx < 0) throw new Error(t("chat.store.error.retryUserMessageNotFound"));
     const userMsg = list[userIdx];
 
     const textParts: string[] = [];
@@ -1661,7 +1662,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }
     }
     if (imageEvents.length > 0 && images.length === 0) {
-      throw new Error("原消息中的图片无法重新读取，请重新附加图片后再发送");
+      throw new Error(t("chat.store.error.retryImagesUnreadable"));
     }
 
     const prompt = [
@@ -1671,7 +1672,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         .filter((value): value is string => Boolean(value)),
     ].join("\n");
     if (!prompt.trim() && images.length === 0) {
-      throw new Error("没有找到可重试的用户消息");
+      throw new Error(t("chat.store.error.retryUserMessageNotFound"));
     }
 
     // 移除失败回复及之后的消息：保留原用户气泡，重试结果会接在它后面

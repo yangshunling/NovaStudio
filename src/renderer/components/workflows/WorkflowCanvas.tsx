@@ -29,6 +29,7 @@ import type {
 } from "@shared/types";
 import { clamp } from "@shared/math";
 import { EmployeeAvatar } from "../employees/EmployeeAvatar";
+import { useT } from "../../i18n";
 
 export const WF_NODE_W = 240;
 /**
@@ -141,6 +142,7 @@ export function WorkflowCanvas({
   centerOnNode = null,
   nodeIssues = {},
 }: WorkflowCanvasProps) {
+  const t = useT();
   const canvasRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<Viewport>({ x: 80, y: 60, k: 1 });
   const [panning, setPanning] = useState(false);
@@ -197,12 +199,12 @@ export function WorkflowCanvas({
       targetId: string,
       excludeEdgeId?: string,
     ): string | null => {
-      if (sourceId === targetId) return "不能连接到节点自身";
+      if (sourceId === targetId) return t("workflows.canvas.blockSelf");
       const source = nodes.find((n) => n.id === sourceId);
       const target = nodes.find((n) => n.id === targetId);
-      if (!source || !target) return "目标节点不存在";
-      if (target.type === "start") return "开始节点不能有入边";
-      if (source.type === "end") return "结束节点不能有出边";
+      if (!source || !target) return t("workflows.canvas.blockNoTarget");
+      if (target.type === "start") return t("workflows.canvas.blockStartIncoming");
+      if (source.type === "end") return t("workflows.canvas.blockEndOutgoing");
       if (
         edges.some(
           (edge) =>
@@ -211,14 +213,14 @@ export function WorkflowCanvas({
             edge.target === targetId,
         )
       ) {
-        return "这两个节点之间已经存在连线";
+        return t("workflows.canvas.blockDuplicate");
       }
       // 成环检测：若 target 已经能沿现有边走到 source，再加 source → target 会成环
       const visited = new Set<string>();
       const stack = [targetId];
       while (stack.length > 0) {
         const current = stack.pop()!;
-        if (current === sourceId) return "这条连线会形成环，请检查方向";
+        if (current === sourceId) return t("workflows.canvas.blockCycle");
         if (visited.has(current)) continue;
         visited.add(current);
         for (const edge of edges) {
@@ -228,7 +230,7 @@ export function WorkflowCanvas({
       }
       return null;
     },
-    [nodes, edges],
+    [nodes, edges, t],
   );
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(
     null,
@@ -534,7 +536,7 @@ export function WorkflowCanvas({
 
       const reason = edgeBlockedReason(node.id, targetId);
       if (reason) {
-        notifyCanvas(`无法连接：${reason}`);
+        notifyCanvas(t("workflows.canvas.connectFailed", { reason }));
         return;
       }
       onChange(nodes, [
@@ -604,7 +606,7 @@ export function WorkflowCanvas({
 
       const reason = edgeBlockedReason(edge.source, targetId, edge.id);
       if (reason) {
-        notifyCanvas(`无法改连：${reason}`);
+        notifyCanvas(t("workflows.canvas.reconnectFailed", { reason }));
         return;
       }
       onChange(
@@ -747,7 +749,7 @@ export function WorkflowCanvas({
     const pasteFromClipboard = () => {
       const clipboard = clipboardRef.current;
       if (!clipboard || clipboard.nodes.length === 0) {
-        notifyCanvas("剪贴板里没有可粘贴的节点");
+        notifyCanvas(t("workflows.canvas.nothingToPaste"));
         return;
       }
       const offset = PASTE_OFFSET;
@@ -786,7 +788,9 @@ export function WorkflowCanvas({
         nodes: pastedNodes,
         edges: pastedEdges,
       };
-      notifyCanvas(`已粘贴 ${pastedNodes.length} 个节点`);
+      notifyCanvas(
+        t("workflows.canvas.pastedNodes", { count: pastedNodes.length }),
+      );
     };
 
     const copySelection = () => {
@@ -798,7 +802,9 @@ export function WorkflowCanvas({
         (edge) => set.has(edge.source) && set.has(edge.target),
       );
       clipboardRef.current = { nodes: copiedNodes, edges: copiedEdges };
-      notifyCanvas(`已复制 ${copiedNodes.length} 个节点`);
+      notifyCanvas(
+        t("workflows.canvas.copiedNodes", { count: copiedNodes.length }),
+      );
       return true;
     };
 
@@ -932,6 +938,7 @@ export function WorkflowCanvas({
     notifyCanvas,
     fitView,
     zoomBy,
+    t,
   ]);
 
   // 拖动预览期间，连线端点也跟随预览位置
@@ -943,7 +950,7 @@ export function WorkflowCanvas({
       ref={canvasRef}
       tabIndex={0}
       role="application"
-      aria-label="工作流画布：拖拽节点移动，空白拖拽框选，空格或中键平移，滚轮平移，Ctrl 加滚轮缩放"
+      aria-label={t("workflows.canvas.ariaLabel")}
       className={`wf-canvas ${panning || spaceHeld ? "panning" : ""}`}
       style={spaceHeld ? { cursor: "grab" } : undefined}
       onPointerDown={onCanvasPointerDown}
@@ -951,7 +958,7 @@ export function WorkflowCanvas({
       {/* 居中容器负责定位，胶囊自身不再做 translate —— 避免半像素位移让文字发虚 */}
       <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex flex-col items-center gap-1.5 px-4">
         <span className="ui-ring rounded-lg bg-bg px-3 py-1.5 ui-type-sub leading-none text-text-muted">
-          拖拽移动 · 空白拖拽框选 · 空格/中键平移 · 滚轮平移 · Ctrl+滚轮缩放 · Shift 多选
+          {t("workflows.canvas.hintBar")}
         </span>
         {canvasNotice && (
           <span
@@ -1116,7 +1123,7 @@ export function WorkflowCanvas({
                   data-canvas-ui
                   className="wf-edge-delete"
                   style={{ left: geo.mx, top: geo.my }}
-                  title="删除这条连线"
+                  title={t("workflows.canvas.deleteEdge")}
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={() => {
                     onChange(
@@ -1131,7 +1138,7 @@ export function WorkflowCanvas({
                 <div
                   className="wf-reconnect"
                   style={{ left: geo.x2, top: geo.y2 }}
-                  title="拖动改连到其他节点"
+                  title={t("workflows.canvas.dragReconnect")}
                   onPointerDown={(e) => startReconnect(e, edge)}
                 />
               </>
@@ -1142,7 +1149,7 @@ export function WorkflowCanvas({
       {displayNodes.length === 0 && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
           <p className="rounded-xl border border-dashed border-border px-6 py-4 ui-type-item text-text-muted">
-            从左侧点击「节点」或数字员工，开始编排
+            {t("workflows.canvas.emptyHint")}
           </p>
         </div>
       )}
@@ -1154,7 +1161,7 @@ export function WorkflowCanvas({
         <button
           type="button"
           onClick={() => zoomBy(1.15)}
-          title="放大"
+          title={t("workflows.canvas.zoomIn")}
           className="rounded-lg p-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:scale-95"
         >
           <ZoomIn className="h-4 w-4" />
@@ -1162,7 +1169,7 @@ export function WorkflowCanvas({
         <button
           type="button"
           onClick={() => zoomBy(1 / 1.15)}
-          title="缩小"
+          title={t("workflows.canvas.zoomOut")}
           className="rounded-lg p-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:scale-95"
         >
           <ZoomOut className="h-4 w-4" />
@@ -1170,7 +1177,7 @@ export function WorkflowCanvas({
         <button
           type="button"
           onClick={fitView}
-          title="适应画布"
+          title={t("workflows.canvas.fitView")}
           className="rounded-lg p-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:scale-95"
         >
           <Maximize2 className="h-4 w-4" />
@@ -1208,29 +1215,37 @@ function NodeCard({
   onPointerDown: (e: React.PointerEvent, node: WorkflowNode) => void;
   onStartConnect: (e: React.PointerEvent, node: WorkflowNode) => void;
 }) {
+  const t = useT();
   const desc =
     node.type === "start"
-      ? "工作流入口"
+      ? t("workflows.canvas.descStart")
       : node.type === "end"
-        ? "工作流出口"
+        ? t("workflows.canvas.descEnd")
         : employee
-          ? `数字员工 · ${employee.name}`
-          : "通用助手";
+          ? t("workflows.canvas.descEmployee", { name: employee.name })
+          : t("workflows.canvas.descAssistant");
 
   /** 画布上只保留最影响流程走向的两条信息：失败策略 + 是否人工审核 */
   const failureLabel =
     node.config.failureStrategy === "skip"
-      ? "失败跳过"
+      ? t("workflows.canvas.failSkip")
       : node.config.failureStrategy === "retry"
-        ? `重试 ${node.config.maxRetries} 次`
-        : "失败停止";
+        ? t("workflows.canvas.retryCount", { count: node.config.maxRetries })
+        : t("workflows.canvas.failStop");
 
   return (
     <div
       data-node-id={node.id}
       role="button"
       tabIndex={0}
-      aria-label={`${node.type === "start" ? "开始节点" : node.type === "end" ? "结束节点" : "执行节点"}：${node.name}`}
+           aria-label={t(
+        node.type === "start"
+          ? "workflows.canvas.nodeAriaStart"
+          : node.type === "end"
+            ? "workflows.canvas.nodeAriaEnd"
+            : "workflows.canvas.nodeAriaEmployee",
+        { name: node.name },
+      )}
       aria-pressed={selected}
       title={issues && issues.length > 0 ? issues.join("\n") : undefined}
       className={`wf-node ${selected ? "selected" : ""} ${dragging ? "dragging" : ""} ${
@@ -1274,7 +1289,10 @@ function NodeCard({
         <span className="wf-node-title">{node.name}</span>
 
         {node.type === "employee" && node.config.taskDetail.trim() && (
-          <span title="已填写任务详情" className="shrink-0 text-text-muted">
+          <span
+            title={t("workflows.canvas.taskDetailFilled")}
+            className="shrink-0 text-text-muted"
+          >
             <FileText className="h-3.5 w-3.5" />
           </span>
         )}
@@ -1287,20 +1305,26 @@ function NodeCard({
             {employee ? (
               <span className="wf-node-chip">{failureLabel}</span>
             ) : (
-              <span className="wf-node-chip warn">待配置</span>
+              <span className="wf-node-chip warn">
+                {t("workflows.canvas.needsConfig")}
+              </span>
             )}
             {employee && node.config.reviewMode === "manual" && (
-              <span className="wf-node-chip">人工审核</span>
+              <span className="wf-node-chip">
+                {t("workflows.canvas.manualReview")}
+              </span>
             )}
           </div>
         )}
       </div>
 
-      {node.type !== "start" && <div className="wf-port in" title="输入" />}
+      {node.type !== "start" && (
+        <div className="wf-port in" title={t("workflows.canvas.portIn")} />
+      )}
       {node.type !== "end" && (
         <div
           className="wf-port out"
-          title="拖出连线"
+          title={t("workflows.canvas.portOut")}
           onPointerDown={(e) => onStartConnect(e, node)}
         />
       )}

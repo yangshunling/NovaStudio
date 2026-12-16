@@ -67,6 +67,7 @@ import { PageHeader } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
 import { Tooltip } from "../ui/Tooltip";
 import { toast } from "../../stores/toast";
+import { useT } from "../../i18n";
 import { toMessage } from "../../lib/utils";
 import {
   ADD_COMPOSER_REFERENCE_EVENT,
@@ -134,6 +135,7 @@ function ReferenceIcon({ reference }: { reference: MentionReference }) {
 // ============================================================================
 
 export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
+  const t = useT();
   const isStreaming = useChatStore(selectCurrentStreaming);
   /** 已发出停止、但主进程还在收尾：此时发送应进入暂存区，不能开新轮 */
   const isStopping = useChatStore((s) =>
@@ -254,7 +256,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
     );
     if (room === 0) {
       toast.info(
-        `已达到单条消息 ${MAX_PENDING_IMAGES} 张图片上限，请先移除部分图片后再试`,
+        t("chat.composer.images.maxCount", { max: MAX_PENDING_IMAGES }),
         4000,
       );
       return;
@@ -262,7 +264,10 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
     const candidates = files.slice(0, room);
     if (files.length > room) {
       toast.info(
-        `单条消息最多 ${MAX_PENDING_IMAGES} 张图片，其余 ${files.length - room} 张未附加`,
+        t("chat.composer.images.countTrimmed", {
+          max: MAX_PENDING_IMAGES,
+          skipped: files.length - room,
+        }),
         4000,
       );
     }
@@ -303,10 +308,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
         }
 
         if (rejectedByBytes) {
-          toast.info(
-            "图片总大小超过 20MB，部分图片未附加；请压缩或分批发送",
-            5000,
-          );
+          toast.info(t("chat.composer.images.totalSizeExceeded"), 5000);
         }
         if (accepted.length > 0) {
           setPendingImages((previous) => [...previous, ...accepted]);
@@ -316,7 +318,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
       // 只在仍属于同一草稿时复位忙碌态：新草稿可能已开始自己的编码
       if (draftGenerationRef.current === generation) setImagesBusy(false);
     }
-  }, [setPendingImages]);
+  }, [setPendingImages, t]);
 
   const clearImages = useCallback(() => setPendingImages([]), [setPendingImages]);
   /** 发送失败时还原：重新分配本地 key，预览列表才能正常渲染 */
@@ -467,7 +469,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
       for (const file of files) {
         const rawPath = bridge?.getPathForFile?.(file) ?? "";
         if (!rawPath) {
-          toast.info("无法读取该文件的路径，请先绑定工作区后再拖入", 4000);
+          toast.info(t("chat.composer.dropPathUnavailable"), 4000);
           continue;
         }
         const relative = relativePathIn(root, rawPath);
@@ -488,7 +490,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
         requestAnimationFrame(() => textareaRef.current?.focus());
       }
     },
-    [currentProject?.cwd, mention.addReference],
+    [currentProject?.cwd, mention.addReference, t],
   );
 
   /** 输入快捷键帮助：完整说明放在弹层里，避免窄窗口下占位文本被截断 */
@@ -496,22 +498,22 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
   const helpRef = useRef<HTMLDivElement>(null);
   useDismissableLayer(helpOpen, () => setHelpOpen(false), [helpRef]);
   const shortcutRows: Array<[string, string]> = [
-    ["Enter", "发送消息"],
-    ["Shift + Enter", "换行"],
-    ["Ctrl + V", "粘贴图片"],
-    ["@", "选择数字员工"],
-    ["#", "引用文件 / 技能 / 知识库"],
-    ["拖入文件", "添加为文件引用"],
-    ["↑ / ↓", "翻找已发送内容"],
-    ["Esc / Ctrl + .", "输入框为空时停止本轮"],
-    ["Ctrl + Enter", "允许工具授权"],
-    ["Ctrl + Backspace", "拒绝工具授权"],
-    ["Ctrl + K", "打开命令面板"],
+    ["Enter", t("chat.composer.shortcut.send")],
+    ["Shift + Enter", t("chat.composer.shortcut.newline")],
+    ["Ctrl + V", t("chat.composer.shortcut.pasteImage")],
+    ["@", t("chat.composer.shortcut.pickEmployee")],
+    ["#", t("chat.composer.shortcut.reference")],
+    [t("chat.composer.shortcut.dragFile"), t("chat.composer.shortcut.addFileReference")],
+    ["↑ / ↓", t("chat.composer.shortcut.history")],
+    ["Esc / Ctrl + .", t("chat.composer.shortcut.stopWhenEmpty")],
+    ["Ctrl + Enter", t("chat.composer.shortcut.allowPermission")],
+    ["Ctrl + Backspace", t("chat.composer.shortcut.denyPermission")],
+    ["Ctrl + K", t("chat.composer.shortcut.commandPalette")],
   ];
 
   /** 占位提示用独立的一行文本渲染：textarea 原生 placeholder 会自动折行。
    *  快捷键与 @ / # 的用法收在右下角的键盘说明里，输入框只留最短的动词。 */
-  const placeholder = "描述任务";
+  const placeholder = t("chat.composer.placeholder");
 
   const handleSend = useComposerSubmit({
     input,
@@ -533,7 +535,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
    */
   useUnsavedGuard({
     id: "chat-composer",
-    label: "输入框里的未发送草稿",
+    label: t("chat.composer.unsavedDraftLabel"),
     dirty:
       input.trim().length > 0 ||
       pendingImages.length > 0 ||
@@ -555,12 +557,12 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
    */
   const submit = useCallback(() => {
     if (imagesBusy) {
-      toast.info("图片正在处理，请稍候再发送", 3000);
+      toast.info(t("chat.composer.images.processingWait"), 3000);
       return;
     }
     handleSend();
     refocusComposer();
-  }, [imagesBusy, handleSend, refocusComposer]);
+  }, [imagesBusy, handleSend, refocusComposer, t]);
 
   return (
     <main className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden">
@@ -574,7 +576,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
       >
         {/* 顶栏：会话标题 + 绑定的工作目录 */}
         <PageHeader
-          title={currentSession?.title ?? "新会话"}
+          title={currentSession?.title ?? t("chat.session.defaultTitle")}
           hue="blue"
           icon={<MessageSquare className="h-4 w-4" />}
           subtitle={currentProject?.cwd}
@@ -583,7 +585,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
             !showWorkspace && (
               <IconButton
                 icon={<PanelRightOpen className="h-4 w-4" />}
-                label="显示工作区文件"
+                label={t("chat.composer.showWorkspaceFiles")}
                 size="icon"
                 onClick={() => setShowWorkspace(true)}
               />
@@ -650,7 +652,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
               {dragActive && (
                 <div className="ui-composer-drop pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-input">
                   <span className="rounded-full bg-surface px-2.5 py-1 ui-type-sub text-accent shadow-[var(--c-shadow-sm)]">
-                    松开以添加图片或文件
+                    {t("chat.composer.dropHint")}
                   </span>
                 </div>
               )}
@@ -662,7 +664,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                   <div className="flex items-center gap-2 border-b border-border/60 px-2.5 py-1.5">
                     <ListOrdered className="h-3.5 w-3.5 shrink-0 text-text-muted" />
                     <span className="shrink-0 ui-type-sub font-medium text-text-secondary">
-                      暂存区
+                      {t("chat.composer.queue.title")}
                     </span>
                     <span className="shrink-0 ui-type-sub tabular-nums text-text-muted">
                       {queued.length}
@@ -675,20 +677,20 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                       />
                       <span className="truncate">
                         {isStopping
-                          ? "正在停止本轮…"
+                          ? t("chat.composer.queue.stopping")
                           : isStreaming
-                            ? "本轮结束后自动发送"
-                            : "已暂停"}
+                            ? t("chat.composer.queue.autoSendAfterTurn")
+                            : t("chat.composer.queue.paused")}
                       </span>
                     </span>
                     {!isBusy && (
                       <button
                         type="button"
                         onClick={() => resumeQueue()}
-                        title="立即发送暂存区中的下一条"
+                        title={t("chat.composer.queue.sendNextTitle")}
                         className="ml-auto shrink-0 rounded-sm px-1.5 py-0.5 ui-type-sub font-medium text-accent transition-colors hover:bg-surface-hover"
                       >
-                        继续发送
+                        {t("chat.composer.queue.resume")}
                       </button>
                     )}
                   </div>
@@ -698,8 +700,8 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                         item.display ||
                         item.references
                           ?.map((reference) => reference.name)
-                          .join("、") ||
-                        "[图片]";
+                          .join(t("chat.common.listSeparator")) ||
+                        t("chat.common.imagePlaceholder");
                       return (
                         <li
                           key={item.id}
@@ -717,8 +719,8 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                           <button
                             type="button"
                             onClick={() => removeQueuedMessage(item.id)}
-                            title="从暂存区移除"
-                            aria-label="从暂存区移除"
+                            title={t("chat.composer.queue.remove")}
+                            aria-label={t("chat.composer.queue.remove")}
                             className="mt-0.5 shrink-0 rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-surface-hover hover:text-text group-hover:opacity-100 focus-visible:opacity-100"
                           >
                             <X className="h-3 w-3" />
@@ -743,8 +745,12 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                       <button
                         type="button"
                         onClick={() => mention.removeReference(reference.key)}
-                        title={`移除 ${reference.name}`}
-                        aria-label={`移除引用 ${reference.name}`}
+                        title={t("chat.composer.removeReferenceTitle", {
+                          name: reference.name,
+                        })}
+                        aria-label={t("chat.composer.removeReferenceAria", {
+                          name: reference.name,
+                        })}
                         className="rounded-sm p-0.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
                       >
                         <X className="h-3 w-3" />
@@ -764,14 +770,14 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                     >
                       <img
                         src={`data:${image.mediaType};base64,${image.data}`}
-                        alt="待发送图片"
+                        alt={t("chat.composer.pendingImageAlt")}
                         className="h-16 w-16 object-cover"
                       />
                       <button
                         type="button"
                         onClick={() => removeImage(image.id)}
-                        title="移除图片"
-                        aria-label="移除图片"
+                        title={t("chat.composer.removeImage")}
+                        aria-label={t("chat.composer.removeImage")}
                         className="absolute right-0.5 top-0.5 rounded-sm bg-black/55 p-0.5 text-white opacity-0 transition-opacity hover:bg-black/75 group-hover:opacity-100 focus-visible:opacity-100"
                       >
                         <X className="h-3 w-3" />
@@ -780,7 +786,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                   ))}
                   {imagesBusy && (
                     <span className="self-center ui-type-sub text-text-muted">
-                      正在处理图片…
+                      {t("chat.composer.images.processing")}
                     </span>
                   )}
                 </div>
@@ -790,7 +796,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
               <div className="relative">
                 <textarea
                   ref={textareaRef}
-                  aria-label="消息输入"
+                  aria-label={t("chat.composer.inputAria")}
                   role="combobox"
                   aria-autocomplete="list"
                   aria-expanded={mention.active}
@@ -899,11 +905,11 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                   )}
                   <div className="relative" ref={helpRef}>
                     {/* 帮助面板从按钮上方展开，打开时收起提示，避免两者重叠 */}
-                    <Tooltip content="输入快捷键说明" disabled={helpOpen}>
+                    <Tooltip content={t("chat.composer.shortcutsTitle")} disabled={helpOpen}>
                       <button
                         type="button"
                         onClick={() => setHelpOpen((value) => !value)}
-                        aria-label="输入快捷键说明"
+                        aria-label={t("chat.composer.shortcutsTitle")}
                         aria-expanded={helpOpen}
                         className={`rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text ${
                           helpOpen ? "bg-surface-hover text-text" : ""
@@ -915,7 +921,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                     {helpOpen && (
                       <div className="absolute bottom-full left-0 z-50 mb-2 w-72 rounded-xl border border-border bg-surface p-3 shadow-[var(--c-shadow)]">
                         <p className="mb-2 ui-type-sub font-medium text-text-secondary">
-                          输入快捷键
+                          {t("chat.composer.shortcutsHeading")}
                         </p>
                         <dl className="space-y-1.5">
                           {shortcutRows.map(([key, label]) => (
@@ -951,18 +957,24 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                     }
                     title={
                       imagesBusy
-                        ? "图片正在处理中…"
+                        ? t("chat.composer.send.imagesProcessing")
                         : isStopping
-                          ? "本轮正在停止，消息会进入暂存区"
+                          ? t("chat.composer.send.stopping")
                           : isStreaming
-                            ? "加入暂存区，本轮结束后自动发送"
-                            : "发送"
+                            ? t("chat.composer.send.queueHint")
+                            : t("chat.composer.send.send")
                     }
-                    aria-label={isBusy ? "排队发送" : "发送消息"}
+                    aria-label={
+                      isBusy
+                        ? t("chat.composer.send.queueAria")
+                        : t("chat.composer.send.sendAria")
+                    }
                     className="ui-btn ui-btn-sm ui-btn-primary shrink-0 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Send className="h-3.5 w-3.5" />
-                    {isBusy ? "排队" : "发送"}
+                    {isBusy
+                      ? t("chat.composer.send.queue")
+                      : t("chat.composer.send.send")}
                   </button>
                   {(isStreaming || isStopping) && (
                     <button
@@ -976,14 +988,16 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                       disabled={isStopping}
                       title={
                         isStopping
-                          ? "正在等待上一轮收尾"
-                          : "停止本轮运行（暂存区会暂停）"
+                          ? t("chat.composer.stop.waitingPrevious")
+                          : t("chat.composer.stop.title")
                       }
-                      aria-label="停止运行"
+                      aria-label={t("chat.composer.stop.aria")}
                       className="ui-btn ui-btn-sm ui-btn-danger-soft shrink-0 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <Square className="h-3.5 w-3.5" />
-                      {isStopping ? "停止中…" : "停止"}
+                      {isStopping
+                        ? t("chat.composer.stop.stopping")
+                        : t("chat.composer.stop.stop")}
                     </button>
                   )}
                 </div>

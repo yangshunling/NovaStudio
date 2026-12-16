@@ -24,6 +24,7 @@ import { toast } from "../../stores/toast";
 import { ToolDiffView } from "./ToolDiffView";
 import { Collapsible } from "../ui/Collapsible";
 import { Spinner } from "../ui/Spinner";
+import { useT } from "../../i18n";
 
 /**
  * 可展开 / 可复制的长文本块。
@@ -37,6 +38,7 @@ function ExpandablePre({
   text: string;
   className: string;
 }) {
+   const t = useT();
   const [expanded, setExpanded] = useState(false);
   const preview = truncateText(text, 500);
   const clipped = preview !== text;
@@ -52,21 +54,21 @@ function ExpandablePre({
               onClick={() => setExpanded((value) => !value)}
               className="rounded px-1.5 py-0.5 ui-type-sub text-accent transition-colors hover:bg-surface-hover"
             >
-              {expanded ? "收起" : "展开全部"}
+              {expanded ? t("chat.tool.collapse") : t("chat.tool.expandAll")}
             </button>
           )}
           <button
             type="button"
             onClick={() => {
               void copyText(text).then((ok) => {
-                if (ok) toast.success("已复制完整内容");
-                else toast.error("复制失败，请手动选择文本");
+                if (ok) toast.success(t("chat.tool.copiedFull"));
+                else toast.error(t("chat.messages.copyFailedManual"));
               });
             }}
             className="flex items-center gap-1 rounded px-1.5 py-0.5 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
           >
             <Copy className="h-3 w-3" />
-            复制完整内容
+            {t("chat.tool.copyFull")}
           </button>
         </div>
       )}
@@ -117,6 +119,7 @@ export const ToolCallCard = memo(function ToolCallCard({
   running = false,
   changes,
 }: ToolCallCardProps) {
+  const t = useT();
   const done = result !== undefined;
   const failed = isError;
   // 改动类工具与带图片的结果默认展开：diff / 截图本身就是最值得看的内容
@@ -134,12 +137,12 @@ export const ToolCallCard = memo(function ToolCallCard({
   const status = failed ? "error" : done ? "done" : running ? "running" : "pending";
   const statusText =
     status === "error"
-      ? "失败"
+      ? t("chat.tool.status.failed")
       : status === "done"
-        ? "完成"
+        ? t("chat.tool.status.done")
         : status === "running"
-          ? "进行中"
-          : "未完成";
+          ? t("chat.tool.status.running")
+          : t("chat.tool.status.pending");
 
   const Icon = TOOL_ICONS[kind];
   // 一次遍历得到增删行数；changes 引用稳定，不必每次渲染重算
@@ -208,7 +211,7 @@ export const ToolCallCard = memo(function ToolCallCard({
               {adds > 0 && <span className="text-diff-add">+{adds}</span>}
               {dels > 0 && <span className="text-diff-del">-{dels}</span>}
               <span className="text-text-muted">
-                {changes.length} 个文件
+                {t("chat.tool.fileCount", { count: changes.length })}
               </span>
             </span>
           )}
@@ -247,7 +250,7 @@ export const ToolCallCard = memo(function ToolCallCard({
           ) : (
             <div>
               <div className="mb-1 ui-type-sub font-medium text-text-muted">
-                输入
+                {t("chat.tool.input")}
               </div>
               <ExpandablePre
                 text={argsText ?? formatJson(args)}
@@ -260,7 +263,7 @@ export const ToolCallCard = memo(function ToolCallCard({
           {done && result && (changes.length === 0 || failed) && (
             <div className={changes.length > 0 ? "border-t border-border p-3" : ""}>
               <div className="mb-1 ui-type-sub font-medium text-text-muted">
-                {failed ? "错误" : "输出"}
+                {failed ? t("chat.tool.error") : t("chat.tool.output")}
               </div>
               <ExpandablePre
                 text={result}
@@ -277,7 +280,7 @@ export const ToolCallCard = memo(function ToolCallCard({
           {resultImages && resultImages.length > 0 && (
             <div className={changes.length > 0 ? "border-t border-border p-3" : ""}>
               <div className="mb-1 ui-type-sub font-medium text-text-muted">
-                图片
+                {t("chat.tool.images")}
               </div>
               <div className="flex flex-wrap gap-2">
                 {resultImages.map((image, index) => {
@@ -287,7 +290,7 @@ export const ToolCallCard = memo(function ToolCallCard({
                     <img
                       key={index}
                       src={src}
-                      alt={`工具输出图片 ${index + 1}`}
+                      alt={t("chat.tool.imageAlt", { index: index + 1 })}
                       className="max-h-80 max-w-full rounded-lg border border-border/60 object-contain"
                     />
                   );

@@ -26,6 +26,7 @@ import { ToolCallCard } from "./ToolCallCard";
 import { ThinkingCard } from "./ThinkingCard";
 import { ReferenceBlock } from "./ReferenceBlock";
 import type { AgentEvent } from "@shared/types";
+import { useT } from "../../i18n";
 
 // ============================================================================
 // 类型定义
@@ -108,6 +109,7 @@ function ToolGroupBlock({ group }: { group: ToolGroup }) {
 }
 
 function StandaloneResultBlock({ item }: { item: StandaloneResult }) {
+  const t = useT();
   const hasError = isToolResultError(item.ev);
   return (
     <div className="mb-1.5 flex items-center gap-2 rounded-lg border border-border/60 bg-surface-2/40 px-3 py-1.5 ui-type-note text-text-muted">
@@ -117,7 +119,9 @@ function StandaloneResultBlock({ item }: { item: StandaloneResult }) {
         }`}
       />
       <span className="font-mono">{item.ev.name}</span>
-      <span>{hasError ? "失败" : "完成"}</span>
+      <span>
+        {hasError ? t("chat.tool.status.failed") : t("chat.tool.status.done")}
+      </span>
     </div>
   );
 }
@@ -178,6 +182,7 @@ function EventBlock({ event }: { event: AgentEvent }) {
 // ============================================================================
 
 export function MessageGroup({ events, isUser }: { events: AgentEvent[]; isUser: boolean }) {
+  const t = useT();
   if (isUser) {
     const text = firstText(events);
     const images = events.filter(
@@ -206,7 +211,7 @@ export function MessageGroup({ events, isUser }: { events: AgentEvent[]; isUser:
               <img
                 key={index}
                 src={src}
-                alt="图片"
+                alt={t("chat.common.imageAlt")}
                 className="mb-1.5 max-h-64 w-auto max-w-full rounded-lg border border-border/50 object-contain last:mb-0"
               />
             );

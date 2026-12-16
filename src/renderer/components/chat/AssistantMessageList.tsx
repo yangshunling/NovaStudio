@@ -80,39 +80,47 @@ import { markdownInterval, useThrottledValue } from "../../hooks/useThrottledVal
 import { ToolCallCard } from "./ToolCallCard";
 import { ThinkingCard } from "./ThinkingCard";
 import { ReferenceBlock } from "./ReferenceBlock";
+import { useT, type TFunction } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
 
 /**
  * 空会话的起手式：点击后填入输入框，由用户决定是否发送。
  * 每条带自己的分区色，空态不至于只有一种颜色。
  */
-const SUGGESTIONS = [
+const SUGGESTIONS: ReadonlyArray<{
+  icon: typeof FolderTree;
+  labelKey: Parameters<TFunction>[0];
+  descriptionKey: Parameters<TFunction>[0];
+  promptKey: Parameters<TFunction>[0];
+  hue: string;
+}> = [
   {
     icon: FolderTree,
-    label: "了解当前工作区",
-    description: "先看目录结构与主要模块",
+    labelKey: "chat.empty.suggestion.workspace.label",
+    descriptionKey: "chat.empty.suggestion.workspace.description",
+    promptKey: "chat.empty.suggestion.workspace.prompt",
     hue: "text-hue-teal",
-    prompt: "先浏览一下当前工作区，介绍一下项目结构和主要模块。",
   },
   {
     icon: ListChecks,
-    label: "拆解一个需求",
-    description: "把需求拆成可执行的任务",
+    labelKey: "chat.empty.suggestion.requirement.label",
+    descriptionKey: "chat.empty.suggestion.requirement.description",
+    promptKey: "chat.empty.suggestion.requirement.prompt",
     hue: "text-hue-moss",
-    prompt: "我有个需求，帮我拆解成可执行的开发任务。",
   },
   {
     icon: FileText,
-    label: "写一份周报",
-    description: "汇总最近的提交与改动",
+    labelKey: "chat.empty.suggestion.weekly.label",
+    descriptionKey: "chat.empty.suggestion.weekly.description",
+    promptKey: "chat.empty.suggestion.weekly.prompt",
     hue: "text-hue-amber",
-    prompt: "根据我最近的工作，帮我写一份本周周报。",
   },
   {
     icon: Bug,
-    label: "排查一个问题",
-    description: "从日志与报错里找原因",
+    labelKey: "chat.empty.suggestion.troubleshoot.label",
+    descriptionKey: "chat.empty.suggestion.troubleshoot.description",
+    promptKey: "chat.empty.suggestion.troubleshoot.prompt",
     hue: "text-hue-rose",
-    prompt: "帮我排查一个问题，先问我几个关键信息。",
   },
 ];
 
@@ -237,6 +245,7 @@ export function AssistantMessageList({
 }: {
   onSuggestion?: (text: string) => void;
 } = {}) {
+  const t = useT();
   const currentSessionId = useChatStore((s) => s.currentSessionId);
   const messages = useChatStore(selectCurrentMessages);
   const streaming = useChatStore(
@@ -472,10 +481,10 @@ export function AssistantMessageList({
                 className="rounded-lg border border-border bg-transparent px-3 py-1.5 ui-type-note text-text-secondary transition-colors hover:bg-surface-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loadingEarlier
-                  ? "正在载入更早的消息…"
+                  ? t("chat.messages.loadingEarlier")
                   : earlierError
-                    ? "载入失败，点击重试"
-                    : "载入更早的消息"}
+                    ? t("chat.messages.loadEarlierFailed")
+                    : t("chat.messages.loadEarlier")}
               </button>
               {earlierError && !loadingEarlier && (
                 <p className="ui-type-sub text-error break-words">
@@ -499,6 +508,7 @@ function ThreadEmpty({
 }: {
   onSuggestion?: (text: string) => void;
 }) {
+  const t = useT();
   const projects = useChatStore((s) => s.projects);
   const currentProjectId = useChatStore((s) => s.currentProjectId);
   const loadingHistory = useChatStore(
@@ -516,7 +526,7 @@ function ThreadEmpty({
   const agentId = useChatStore(selectEffectiveAgentId);
   const selectedModel = useChatStore((s) => s.selectedModel);
   const agentName = getAgentName(agents, agentId);
-  const modelLabel = selectedModel ?? "跟随默认模型";
+  const modelLabel = selectedModel ?? t("chat.messages.followDefaultModel");
 
   if (loadingHistory) {
     return (
@@ -524,7 +534,9 @@ function ThreadEmpty({
         <div className="history-progress">
           <div className="history-progress-bar" />
         </div>
-        <p className="ui-type-body text-text-secondary">历史记录正在恢复中</p>
+        <p className="ui-type-body text-text-secondary">
+          {t("chat.messages.historyRestoring")}
+        </p>
       </div>
     );
   }
@@ -537,7 +549,9 @@ function ThreadEmpty({
     return (
       <div className="mx-auto mt-24 flex w-full max-w-sm flex-col items-center gap-3 rounded-lg border border-border bg-surface px-6 py-6 text-center">
         <AlertTriangle className="h-5 w-5 text-error" aria-hidden />
-        <p className="ui-type-body font-medium text-text">历史记录加载失败</p>
+        <p className="ui-type-body font-medium text-text">
+          {t("chat.messages.historyLoadFailed")}
+        </p>
         <p className="ui-type-note text-text-muted break-words">{historyError}</p>
         <button
           type="button"
@@ -548,7 +562,7 @@ function ThreadEmpty({
           className="ui-btn ui-btn-sm"
         >
           <RotateCcw className="h-3.5 w-3.5" />
-          重试
+          {t("common.retry")}
         </button>
       </div>
     );
@@ -561,19 +575,23 @@ function ThreadEmpty({
   if (pendingFirstMessage) {
     const preview =
       pendingFirstMessage.display.trim() ||
-      (pendingFirstMessage.hasImages ? "[图片]" : "") ||
+      (pendingFirstMessage.hasImages
+        ? t("chat.common.imagePlaceholder")
+        : "") ||
       pendingFirstMessage.references[0]?.name ||
       "";
     return (
       <div className="mx-auto flex min-h-full w-full max-w-[var(--c-layout-content)] flex-col justify-center gap-3 py-12">
         <div className="flex justify-end">
           <UserBubble>
-            <span className="opacity-80">{preview || "（空消息）"}</span>
+            <span className="opacity-80">
+              {preview || t("chat.messages.emptyMessage")}
+            </span>
           </UserBubble>
         </div>
         <div className="flex items-center justify-end gap-2 ui-type-sub text-text-muted">
           <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-border border-t-accent" />
-          正在创建会话并发送…
+          {t("chat.messages.creatingSession")}
         </div>
       </div>
     );
@@ -585,12 +603,12 @@ function ThreadEmpty({
         <div className="@container max-w-[760px]">
           {/* 标题：主语是任务，不是欢迎语 */}
           <h1 className="ui-type-hero font-medium text-text">
-            从一个任务开始
+            {t("chat.empty.title")}
           </h1>
           <p className="mt-2 max-w-[56ch] ui-type-body text-text-secondary">
             {project
-              ? `在「${project.name}」中开始工作。描述任务，需要读写文件时 Agent 会在该目录里执行。`
-              : "描述任务；在输入框旁绑定工作区后，Agent 才能读写本地文件。"}
+              ? t("chat.empty.subtitleProject", { name: project.name })
+              : t("chat.empty.subtitleNoProject")}
           </p>
 
           {/* 本次会话的真实上下文：工作区 / Agent / 模型 */}
@@ -598,7 +616,7 @@ function ThreadEmpty({
             <span className="flex min-w-0 items-center gap-1.5">
               <FolderTree className="h-3.5 w-3.5 shrink-0 text-hue-teal" />
               <span className="truncate">
-                {project?.name ?? "未绑定工作区"}
+                {project?.name ?? t("chat.empty.noWorkspace")}
               </span>
             </span>
             <span aria-hidden className="text-text-muted/50">·</span>
@@ -617,11 +635,17 @@ function ThreadEmpty({
           {onSuggestion && (
             <div className="ui-stagger mt-7 grid w-full grid-cols-1 gap-2.5 @[560px]:grid-cols-2">
               {SUGGESTIONS.map(
-                ({ icon: Icon, label, description, hue, prompt }) => (
+                ({
+                  icon: Icon,
+                  labelKey,
+                  descriptionKey,
+                  promptKey,
+                  hue,
+                }) => (
                   <button
-                    key={label}
+                    key={labelKey}
                     type="button"
-                    onClick={() => onSuggestion(prompt)}
+                    onClick={() => onSuggestion(t(promptKey))}
                     className="group flex items-start gap-3 rounded-lg border border-border bg-surface-2/40 p-3 text-left transition-[translate,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-shadow-sm)]"
                   >
                     <span
@@ -632,12 +656,12 @@ function ThreadEmpty({
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
                         <span className="min-w-0 truncate ui-type-item font-medium text-text">
-                          {label}
+                          {t(labelKey)}
                         </span>
                         <ChevronRight className="h-3.5 w-3.5 shrink-0 text-text-muted opacity-0 transition-[opacity,translate] group-hover:translate-x-0.5 group-hover:opacity-100" />
                       </span>
                       <span className="mt-0.5 block truncate ui-type-sub text-text-muted">
-                        {description}
+                        {t(descriptionKey)}
                       </span>
                     </span>
                   </button>
@@ -647,7 +671,7 @@ function ThreadEmpty({
           )}
 
           <p className="mt-5 ui-type-sub text-text-muted">
-            Enter 发送 · Shift + Enter 换行 · @ 选数字员工 · # 引用内容
+            {t("chat.empty.shortcutHint")}
           </p>
         </div>
       </div>
@@ -673,6 +697,7 @@ function useFreshMessage(): boolean {
 }
 
 function UserMessage() {
+  const t = useT();
   const fresh = useFreshMessage();
   const text = useAuiState((s) =>
     s.message.content
@@ -709,16 +734,16 @@ function UserMessage() {
             <button
               type="button"
               onClick={editInComposer}
-              title="放回输入框继续编辑"
-              aria-label="编辑这条消息"
+              title={t("chat.messages.editTitle")}
+              aria-label={t("chat.messages.editAria")}
               className={MESSAGE_ACTION_CLASS}
             >
               <Pencil className="h-3.5 w-3.5" />
-              <span>编辑</span>
+              <span>{t("chat.messages.edit")}</span>
             </button>
           </div>
         )}
-        <CopyMessageButton title="复制这条消息" />
+        <CopyMessageButton title={t("chat.messages.copyMessageTitle")} />
       </div>
       <NovaAvatar className="ui-chat-avatar-right" />
     </MessagePrimitive.Root>
@@ -732,11 +757,12 @@ function UserTextPart() {
 }
 
 function UserImagePart() {
+  const t = useT();
   const part = useMessagePartImage();
   return (
     <img
       src={part.image}
-      alt={part.filename ?? "图片"}
+      alt={part.filename ?? t("chat.common.imageAlt")}
       className="mb-1.5 max-h-64 w-auto max-w-full rounded-lg border border-border/50 object-contain last:mb-0"
     />
   );
@@ -777,6 +803,7 @@ function SystemTextPart() {
 }
 
 function AssistantMessage() {
+  const t = useT();
   const agents = useChatStore((s) => s.agents);
   const agentId = useChatStore(selectEffectiveAgentId);
   const employees = useEmployeesStore((s) => s.employees);
@@ -832,7 +859,7 @@ function AssistantMessage() {
         {/* 回复结束后才出现：流式复制到一半的文本没有意义 */}
         {!running && (
           <div className="flex items-center gap-1">
-            <CopyMessageButton title="复制整条回答" />
+            <CopyMessageButton title={t("chat.messages.copyAnswerTitle")} />
             <RegenerateButton messageId={messageId} />
           </div>
         )}
@@ -862,6 +889,7 @@ const MESSAGE_ACTION_REVEAL =
 
 /** 重新生成这条回答：复用该轮用户消息（含图片 / 引用），替换掉当前回复 */
 function RegenerateButton({ messageId }: { messageId: string }) {
+  const t = useT();
   const streaming = useChatStore(selectCurrentStreaming);
   const [busy, setBusy] = useState(false);
   const disabled = streaming || busy;
@@ -881,18 +909,23 @@ function RegenerateButton({ messageId }: { messageId: string }) {
             })
             .finally(() => setBusy(false));
         }}
-        title={streaming ? "当前会话正在运行，结束后可重新生成" : "重新生成这条回答"}
-        aria-label="重新生成这条回答"
+        title={
+          streaming
+            ? t("chat.messages.regenerateRunning")
+            : t("chat.messages.regenerateTitle")
+        }
+        aria-label={t("chat.messages.regenerateTitle")}
         className={MESSAGE_ACTION_CLASS}
       >
         <RotateCcw className="h-3.5 w-3.5" />
-        <span>重新生成</span>
+        <span>{t("chat.messages.regenerate")}</span>
       </button>
     </div>
   );
 }
 
 function CopyMessageButton({ title }: { title: string }) {
+  const t = useT();
   const text = useAuiState((s) =>
     s.message.content
       .map((part) => (part.type === "text" ? part.text : ""))
@@ -914,7 +947,7 @@ function CopyMessageButton({ title }: { title: string }) {
   const copy = () => {
     void copyText(text).then((ok) => {
       if (!ok) {
-        toast.error("复制失败，请手动选择文本");
+        toast.error(t("chat.messages.copyFailedManual"));
         return;
       }
       setCopied(true);
@@ -928,8 +961,8 @@ function CopyMessageButton({ title }: { title: string }) {
       <button
         type="button"
         onClick={copy}
-        title={copied ? "已复制" : title}
-        aria-label={copied ? "已复制" : title}
+        title={copied ? t("chat.messages.copied") : title}
+        aria-label={copied ? t("chat.messages.copied") : title}
         className={MESSAGE_ACTION_CLASS}
       >
         {copied ? (
@@ -937,7 +970,9 @@ function CopyMessageButton({ title }: { title: string }) {
         ) : (
           <Copy className="h-3.5 w-3.5" />
         )}
-        <span>{copied ? "已复制" : "复制"}</span>
+        <span>
+          {copied ? t("chat.messages.copied") : t("chat.messages.copy")}
+        </span>
       </button>
     </div>
   );
@@ -950,6 +985,7 @@ function CopyMessageButton({ title }: { title: string }) {
  * 计时器放在叶子节点里，父组件不跟着每秒重渲染。
  */
 function WorkingIndicator() {
+  const t = useT();
   /*
    * 起始时间取自这条回复的 createdAt，而不是组件挂载时刻。
    *
@@ -980,13 +1016,15 @@ function WorkingIndicator() {
         className="ui-breathe h-1.5 w-1.5 rounded-full bg-accent"
         aria-hidden
       />
-      <span>正在运行</span>
+      <span>{t("chat.messages.running")}</span>
       <span className="tabular-nums">{seconds}s</span>
     </div>
   );
 }
 
 function AnswerPart() {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   /*
    * 直接渲染权威文本，不再套 useSmooth 的打字机动画。
    *
@@ -1024,7 +1062,9 @@ function AnswerPart() {
             onClick={() => setExpanded(true)}
             className="rounded-lg border border-border bg-surface px-3 py-1.5 ui-type-sub text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
           >
-            展开完整回答（共 {text.length.toLocaleString("zh-CN")} 字）
+            {t("chat.messages.expandAnswer", {
+              count: text.length.toLocaleString(locale),
+            })}
           </button>
         </div>
       </div>
@@ -1041,7 +1081,7 @@ function AnswerPart() {
             onClick={() => setExpanded(false)}
             className="rounded-lg border border-border bg-surface px-3 py-1.5 ui-type-sub text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
           >
-            收起回答
+            {t("chat.messages.collapseAnswer")}
           </button>
         </div>
       )}
@@ -1117,6 +1157,7 @@ function ToolPart(props: ToolCallMessagePartProps) {
 }
 
 function ErrorPart(props: DataMessagePartProps<{ message: string }>) {
+  const t = useT();
   const messageId = useAuiState((s) => s.message.id);
   const [retrying, setRetrying] = useState(false);
   const retry = () => {
@@ -1134,8 +1175,8 @@ function ErrorPart(props: DataMessagePartProps<{ message: string }>) {
 
   const copy = () => {
     void copyText(props.data.message).then((ok) => {
-      if (ok) toast.success("错误信息已复制");
-      else toast.error("复制失败");
+      if (ok) toast.success(t("chat.messages.errorCopied"));
+      else toast.error(t("chat.messages.copyFailed"));
     });
   };
 
@@ -1150,8 +1191,8 @@ function ErrorPart(props: DataMessagePartProps<{ message: string }>) {
           type="button"
           onClick={retry}
           disabled={retrying}
-          title="重新执行这一轮"
-          aria-label="重新执行这一轮"
+          title={t("chat.messages.retryTurn")}
+          aria-label={t("chat.messages.retryTurn")}
           className="rounded-sm p-1 text-error/80 transition-colors hover:bg-error/10 hover:text-error disabled:opacity-40"
         >
           <RotateCcw className="h-3.5 w-3.5" />
@@ -1159,8 +1200,8 @@ function ErrorPart(props: DataMessagePartProps<{ message: string }>) {
         <button
           type="button"
           onClick={copy}
-          title="复制错误信息"
-          aria-label="复制错误信息"
+          title={t("chat.messages.copyError")}
+          aria-label={t("chat.messages.copyError")}
           className="rounded-sm p-1 text-error/80 transition-colors hover:bg-error/10 hover:text-error"
         >
           <Copy className="h-3.5 w-3.5" />

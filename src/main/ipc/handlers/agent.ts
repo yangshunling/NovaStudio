@@ -18,6 +18,7 @@ import { BASE_CHAT_NAME } from "../../agents/chat-identity";
 import { prepareSessionChatRun } from "../../sessions/runtime";
 import { generateSessionTitle } from "../../sessions/title";
 import { errorMessage } from "../../../shared/error";
+import { t } from "../../i18n";
 import {
   condenseSessionTitle,
   SESSION_TITLE_MAX_CHARS,
@@ -51,7 +52,7 @@ const MAX_IMAGE_TOTAL_BASE64 = 28 * 1024 * 1024;
 function validateImages(images?: InputImage[]): string | null {
   if (!images || images.length === 0) return null;
   if (images.length > MAX_IMAGES) {
-    return `单条消息最多 ${MAX_IMAGES} 张图片`;
+    return t("agents.error.tooManyImages", { max: MAX_IMAGES });
   }
   let total = 0;
   for (const image of images) {
@@ -62,12 +63,12 @@ function validateImages(images?: InputImage[]): string | null {
       typeof image.data !== "string" ||
       !image.data
     ) {
-      return "图片数据不合法";
+      return t("agents.error.invalidImage");
     }
     total += image.data.length;
   }
   if (total > MAX_IMAGE_TOTAL_BASE64) {
-    return "图片总大小超过限制（约 20MB）";
+    return t("agents.error.imagesTooLarge");
   }
   return null;
 }
@@ -81,7 +82,7 @@ export function registerAgentHandlers(service: AgentService): void {
 
   handle("agent:settings:get", ({ agentId }) => {
     if (agentId !== "claude") {
-      throw new Error(`暂不支持编辑该 Agent 的本机配置：${agentId}`);
+      throw new Error(t("agents.error.unsupportedEditSettings", { agentId }));
     }
     return getClaudeSettingsView();
   });
@@ -93,7 +94,7 @@ export function registerAgentHandlers(service: AgentService): void {
     "agent:models:list",
     ({ agentId, baseUrl, apiKey, authMode, customHeaders }) => {
       if (agentId !== "claude") {
-        throw new Error(`暂不支持获取该 Agent 的模型列表：${agentId}`);
+        throw new Error(t("agents.error.unsupportedListModels", { agentId }));
       }
       return listClaudeModels(baseUrl, apiKey, authMode, customHeaders);
     },
@@ -103,7 +104,7 @@ export function registerAgentHandlers(service: AgentService): void {
   handle("agent:install:run", async ({ agentId }) => {
     const provider = getProvider(agentId);
     if (!provider?.install) {
-      throw new Error(`该 Agent 不支持由 Nova 安装：${agentId}`);
+      throw new Error(t("agents.error.installUnsupported", { agentId }));
     }
     return provider.install((chunk) =>
       push("agent:install:progress", { agentId, chunk }),
@@ -114,7 +115,7 @@ export function registerAgentHandlers(service: AgentService): void {
   handle("agent:upgrade:check", ({ agentId }) => {
     const provider = getProvider(agentId);
     if (!provider?.checkUpgrade) {
-      throw new Error(`该 Agent 不支持升级检测：${agentId}`);
+      throw new Error(t("agents.error.upgradeCheckUnsupported", { agentId }));
     }
     return provider.checkUpgrade();
   });
@@ -123,7 +124,7 @@ export function registerAgentHandlers(service: AgentService): void {
   handle("agent:upgrade:run", async ({ agentId }) => {
     const provider = getProvider(agentId);
     if (!provider?.upgrade) {
-      throw new Error(`该 Agent 不支持升级：${agentId}`);
+      throw new Error(t("agents.error.upgradeUnsupported", { agentId }));
     }
     return provider.upgrade((chunk) =>
       push("agent:upgrade:progress", { agentId, chunk }),
@@ -164,7 +165,11 @@ export function registerAgentHandlers(service: AgentService): void {
     skipUserRecord?: boolean;
   }): Promise<SendAgentResult> => {
     const session = db.getSession(sessionId);
-    if (!session) return { ok: false, error: `会话不存在: ${sessionId}` };
+    if (!session)
+      return {
+        ok: false,
+        error: t("agents.error.sessionNotFound", { sessionId }),
+      };
     const recordUser = !skipUserRecord;
 
     const cwd = service.resolveCwd(session.cwd, db.getSetting("defaultCwd"));
@@ -182,13 +187,13 @@ export function registerAgentHandlers(service: AgentService): void {
       if (!found) {
         return {
           ok: false,
-          error: "本次会话选择的数字员工已不存在，请重新选择员工",
+          error: t("agents.error.employeeNotFound"),
         };
       }
       if (!found.enabled) {
         return {
           ok: false,
-          error: `数字员工「${found.name}」已停用，请启用后再继续本次会话`,
+          error: t("agents.error.employeeDisabled", { name: found.name }),
         };
       }
       employee = found;
@@ -213,7 +218,7 @@ export function registerAgentHandlers(service: AgentService): void {
     } catch (err) {
       return {
         ok: false,
-        error: `会话运行环境准备失败：${errorMessage(err)}`,
+        error: t("agents.error.prepareRunFailed", { error: errorMessage(err) }),
       };
     }
     if (run.configDir) db.setSessionConfigDir(sessionId, run.configDir);
@@ -241,7 +246,10 @@ export function registerAgentHandlers(service: AgentService): void {
      * 否则首条消息带引用时标题会变成「请读取另一个会话的原始记录…」。
      */
     const firstUserText = (display ?? prompt).trim();
-    const titleSource = firstUserText || references?.[0]?.name || "[图片]";
+    const titleSource =
+      firstUserText ||
+      references?.[0]?.name ||
+      t("agents.title.imageFallback");
     const isFirstMessage = (session.messageCount ?? 0) === 0;
     /*
      * 首条消息先写一个本地压缩的临时标题，避免侧栏直接显示整段原始问题；
@@ -325,7 +333,7 @@ export function registerAgentHandlers(service: AgentService): void {
       // 运行没起来：把刚才记的用户消息撤回，避免消息数虚增导致
       // 「首条消息自动命名」和侧栏计数都失真。
       if (recordUser) db.touchSession(sessionId, { countDelta: -1 });
-      return { ok: false, error: outcome.error ?? "运行失败" };
+      return { ok: false, error: outcome.error ?? t("agents.error.runFailed") };
     }
 
     flushEvents();
@@ -353,7 +361,7 @@ export function registerAgentHandlers(service: AgentService): void {
     const imageError = validateImages(input.images);
     if (imageError) return { ok: false, error: imageError };
     if (pendingSends.has(input.sessionId)) {
-      return { ok: false, error: "会话正在运行，请等待本次执行结束" };
+      return { ok: false, error: t("agents.error.sessionBusy") };
     }
     pendingSends.add(input.sessionId);
     try {
@@ -376,7 +384,7 @@ export function registerAgentHandlers(service: AgentService): void {
   /** 回答工具授权询问；请求已超时或被中断时返回 ok:false */
   handle("agent:permission:respond", ({ sessionId, requestId, decision }) => {
     if (decision.behavior !== "allow" && decision.behavior !== "deny") {
-      return { ok: false, error: "非法的授权结果" };
+      return { ok: false, error: t("agents.error.invalidPermissionDecision") };
     }
     return service.respondPermission(sessionId, requestId, decision);
   });

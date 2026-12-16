@@ -13,6 +13,7 @@ import { Trash2 } from "lucide-react";
 import { Toggle } from "../ui/Toggle";
 import { Spinner } from "../ui/Spinner";
 import { BindAction, EmptyTab } from "./BindUi";
+import { useT } from "../../i18n";
 
 type BindChipTone = "muted" | "warn" | "error" | "success";
 
@@ -116,6 +117,7 @@ export function AssetBindTab<TAsset, TBinding extends { enabled: boolean }>({
   renderOrphanNote,
   renderOrphanActions,
 }: AssetBindTabProps<TAsset, TBinding>) {
+  const t = useT();
   const byId = useMemo(
     () => new Map(catalog.map((asset) => [getAssetId(asset), asset])),
     [catalog, getAssetId],
@@ -232,7 +234,7 @@ export function AssetBindTab<TAsset, TBinding extends { enabled: boolean }>({
                       <button
                         type="button"
                         onClick={() => remove(index)}
-                        title="从员工中移除"
+                        title={t("assets.bind.removeFromEmployee")}
                         className="shrink-0 rounded-lg p-2 text-text-muted transition-colors hover:bg-error-bg hover:text-error"
                       >
                         <Trash2 className="h-4 w-4" />

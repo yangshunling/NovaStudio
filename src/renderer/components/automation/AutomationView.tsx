@@ -41,12 +41,14 @@ import { TaskCreateModal } from "./TaskCreateModal";
 import { TaskDetailDrawer } from "./TaskDetailDrawer";
 import type { AutomationTask } from "@shared/types";
 import { Spinner } from "../ui/Spinner";
+import { useT } from "../../i18n";
 
 // ============================================================================
 // 自动化看板主组件
 // ============================================================================
 
 export function AutomationView() {
+  const t = useT();
   const tasks = useAutomationStore((s) => s.tasks);
   const loading = useAutomationStore((s) => s.loading);
   const error = useAutomationStore((s) => s.error);
@@ -98,10 +100,9 @@ export function AutomationView() {
   const handleStop = async (id: string) => {
     if (pendingRef.current[id]) return;
     const confirmed = await confirmDialog({
-      title: "停止执行这个任务？",
-      message:
-        "停止会中断当前运行，任务将进入「需处理」列，之后可以手动重试。",
-      confirmLabel: "停止任务",
+      title: t("automation.stopConfirm.title"),
+      message: t("automation.stopConfirm.message"),
+      confirmLabel: t("automation.stopConfirm.confirm"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -153,10 +154,10 @@ export function AutomationView() {
     <>
       <Page>
         <PageHeader
-          title="自动化任务"
+          title={t("automation.title")}
           hue="blue"
           count={tasks.length}
-          countSuffix=" 个任务"
+          countSuffix={t("automation.countSuffix")}
           icon={<ListChecks className="h-4 w-4" />}
           actions={
             <>
@@ -167,9 +168,9 @@ export function AutomationView() {
                 loading={refreshing}
                 disabled={refreshing}
                 onClick={() => void handleRefresh()}
-                title="刷新任务列表"
+                               title={t("automation.refreshTitle")}
               >
-                刷新
+                {t("automation.refresh")}
               </Button>
               <Button
                 variant="primary"
@@ -177,7 +178,7 @@ export function AutomationView() {
                 icon={<Plus className="h-4 w-4" />}
                 onClick={() => setShowCreate(true)}
               >
-                新建任务
+ {t("automation.newTask")}
               </Button>
             </>
           }
@@ -186,10 +187,13 @@ export function AutomationView() {
         {/* 四列看板：列是独立圆角卡片，窄窗口横向滚动 */}
         <div className="relative z-10 flex min-h-0 flex-1 gap-3 overflow-x-auto p-4">
           {loading && tasks.length === 0 ? (
-            <LoadingState text="正在加载任务" className="flex-1" />
+                       <LoadingState
+              text={t("automation.loading")}
+              className="flex-1"
+            />
           ) : error && tasks.length === 0 ? (
             <ErrorState
-              title="任务列表加载失败"
+              title={t("automation.loadFailed")}
               message={error}
               onRetry={() => {
                 void loadTasks().catch(() => {
@@ -201,7 +205,7 @@ export function AutomationView() {
           ) : (
             <>
             <BoardColumn
-              title="待执行"
+ title={t("automation.column.pending")}
               count={pending.length}
               icon={<Clock className="h-3.5 w-3.5" />}
               tone="pending"
@@ -213,11 +217,11 @@ export function AutomationView() {
               onStop={handleStop}
               onViewDetail={setDetailTask}
               pendingByTask={pendingByTask}
-              emptyHint="暂无待执行任务"
+ emptyHint={t("automation.empty.pending")}
             />
             {/* 没有任务在跑时不用静止的转圈图标：那看起来像卡住的加载态 */}
             <BoardColumn
-              title="执行中"
+              title={t("automation.column.running")}
               count={running.length}
               icon={
                 hasRunning ? (
@@ -235,10 +239,10 @@ export function AutomationView() {
               onStop={handleStop}
               onViewDetail={setDetailTask}
               pendingByTask={pendingByTask}
-              emptyHint="当前无执行中任务"
+              emptyHint={t("automation.empty.running")}
             />
             <BoardColumn
-              title="需处理"
+              title={t("automation.column.failed")}
               count={failed.length}
               icon={<AlertTriangle className="h-3.5 w-3.5" />}
               tone="failed"
@@ -250,7 +254,7 @@ export function AutomationView() {
               onStop={handleStop}
               onViewDetail={setDetailTask}
               pendingByTask={pendingByTask}
-              emptyHint="没有失败任务"
+              emptyHint={t("automation.empty.failed")}
               footer={
                 failed.length > failedLimit ? (
                   <button
@@ -258,13 +262,15 @@ export function AutomationView() {
                     className={moreButtonClass}
                     onClick={() => setFailedLimit((value) => value + COLUMN_PAGE_SIZE)}
                   >
-                    加载更多（剩余 {failed.length - failedLimit}）
+                    {t("automation.loadMore", {
+                      count: failed.length - failedLimit,
+                    })}
                   </button>
                 ) : undefined
               }
             />
             <BoardColumn
-              title="已完成"
+              title={t("automation.column.done")}
               count={done.length}
               icon={<Check className="h-3.5 w-3.5" />}
               tone="done"
@@ -276,7 +282,7 @@ export function AutomationView() {
               onStop={handleStop}
               onViewDetail={setDetailTask}
               pendingByTask={pendingByTask}
-              emptyHint="尚无已完成任务"
+              emptyHint={t("automation.empty.done")}
               footer={
                 done.length > doneLimit ? (
                   <button
@@ -284,7 +290,9 @@ export function AutomationView() {
                     className={moreButtonClass}
                     onClick={() => setDoneLimit((value) => value + COLUMN_PAGE_SIZE)}
                   >
-                    加载更多（剩余 {done.length - doneLimit}）
+                    {t("automation.loadMore", {
+                      count: done.length - doneLimit,
+                    })}
                   </button>
                 ) : undefined
               }

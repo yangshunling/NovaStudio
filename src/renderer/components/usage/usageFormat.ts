@@ -14,8 +14,8 @@ export function formatTokens(value: number): string {
   return String(n);
 }
 
-export function formatInt(value: number): string {
-  return Math.round(value || 0).toLocaleString("zh-CN");
+export function formatInt(value: number, locale = "zh-CN"): string {
+  return Math.round(value || 0).toLocaleString(locale);
 }
 
 export function formatMoney(value: number): string {

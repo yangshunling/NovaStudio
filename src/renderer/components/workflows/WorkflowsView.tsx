@@ -62,6 +62,9 @@ import {
   validateGraph,
 } from "@shared/workflow-graph";
 import { errorMessage } from "@shared/error";
+import { t, useT } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
+import type { Locale } from "@shared/i18n";
 import type {
   DigitalEmployee,
   Project,
@@ -80,9 +83,10 @@ const ORPHAN_ID = "__orphan__";
 function defaultRunLabel(): string {
   const now = new Date();
   const pad = (value: number) => String(value).padStart(2, "0");
-  return `手动运行 · ${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(
+  const time = `${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(
     now.getHours(),
   )}:${pad(now.getMinutes())}`;
+  return t("workflows.list.defaultRunLabel", { time });
 }
 
 /**
@@ -93,11 +97,12 @@ function collectGraphIssues(
   workflow: Workflow,
   employees: DigitalEmployee[],
   employeesLoaded: boolean,
+  locale: Locale,
 ): string[] {
   if (!employeesLoaded) return [];
   const employeeMap = new Map(employees.map((item) => [item.id, item]));
   try {
-    validateGraph(workflow.graph, employeeMap);
+    validateGraph(workflow.graph, employeeMap, locale);
     return [];
   } catch (err) {
     if (err instanceof GraphValidationError) return err.issues;
@@ -123,14 +128,14 @@ function seedGraph(): WorkflowGraph {
       {
         id: newId(),
         type: "start",
-        name: "开始",
+        name: t("workflows.node.startName"),
         position: { x: 120, y: 140 },
         config: defaultNodeConfig(),
       },
       {
         id: newId(),
         type: "end",
-        name: "结束",
+        name: t("workflows.node.endName"),
         position: { x: 720, y: 140 },
         config: defaultNodeConfig(),
       },
@@ -140,6 +145,8 @@ function seedGraph(): WorkflowGraph {
 }
 
 export function WorkflowsView() {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   // 工作区列表复用 chat store（与工作区页、会话绑定共用同一份）
   const workspaces = useChatStore((s) => s.projects);
   const loadProjects = useChatStore((s) => s.loadProjects);
@@ -282,7 +289,7 @@ export function WorkflowsView() {
       ...workspaces,
       {
         id: ORPHAN_ID,
-        name: "未归属",
+        name: t("workflows.list.orphan"),
         cwd: "",
         createdAt: 0,
         updatedAt: 0,
@@ -335,7 +342,7 @@ export function WorkflowsView() {
         // 读取失败时保留上一次快照，但要让用户知道状态可能已过期
         if (alive && !runsErrorReported.current) {
           runsErrorReported.current = true;
-          toast.error("运行状态刷新失败，正在显示上次结果", 5000);
+          toast.error(t("workflows.list.runsRefreshFailed"), 5000);
         }
       }
     };
@@ -502,7 +509,7 @@ export function WorkflowsView() {
       setEditingId(workflow.id);
     } catch (err) {
       const message = toMessage(err);
-      toast.error(`创建工作流失败：${message}`);
+      toast.error(t("workflows.list.createFailed", { message }));
     } finally {
       setBusy(false);
     }
@@ -510,12 +517,12 @@ export function WorkflowsView() {
 
   const deleteWorkflow = async (workflow: Workflow) => {
     const confirmed = await confirmDialog({
-      title: `删除工作流「${workflow.name}」？`,
+      title: t("workflows.list.deleteTitle", { name: workflow.name }),
       message: [
-        "将同时删除它的运行记录、节点会话与 .novastudio 产物。",
-        "此操作不可恢复。",
+        t("workflows.list.deleteMessage1"),
+        t("workflows.list.deleteMessage2"),
       ].join("\n"),
-      confirmLabel: "删除",
+      confirmLabel: t("common.delete"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -546,6 +553,7 @@ export function WorkflowsView() {
         workflow,
         employees,
         useEmployeesStore.getState().loaded,
+        locale,
       ),
     });
   };
@@ -557,9 +565,14 @@ export function WorkflowsView() {
       runDialog.workflow,
       employees,
       useEmployeesStore.getState().loaded,
+      locale,
     );
     if (issues.length > 0) {
-      setRunDialog({ ...runDialog, issues, error: "工作流配置存在阻断问题，修复后才能运行" });
+      setRunDialog({
+        ...runDialog,
+        issues,
+        error: t("workflows.list.graphBlockedRun"),
+      });
       return;
     }
     setRunDialog({ ...runDialog, busy: true, error: null, issues });
@@ -617,8 +630,10 @@ export function WorkflowsView() {
       setTriggerBindings(await ipc.listTriggerBindings());
       toast.success(
         selectedTriggerIds.length > 0
-          ? `已绑定 ${selectedTriggerIds.length} 个触发器`
-          : "已取消全部触发器",
+          ? t("workflows.list.triggersBound", {
+              count: selectedTriggerIds.length,
+            })
+          : t("workflows.list.triggersCleared"),
       );
       setTriggerTarget(null);
     } catch (err) {
@@ -632,12 +647,12 @@ export function WorkflowsView() {
     try {
       const copy = await ipc.createWorkflow({
         workspaceId: workflow.workspaceId,
-        name: `${workflow.name} 副本`,
+        name: t("workflows.list.copyName", { name: workflow.name }),
         description: workflow.description,
         graph: JSON.parse(JSON.stringify(workflow.graph)),
       });
       setWorkflows((current) => [copy, ...current]);
-      toast.success("已复制工作流");
+      toast.success(t("workflows.list.copied"));
     } catch (err) {
       toast.error(toMessage(err));
     }
@@ -664,7 +679,7 @@ export function WorkflowsView() {
           current.map((item) => (item.id === updated.id ? updated : item)),
         );
         setRenameTarget(null);
-        toast.success("工作流已更新");
+        toast.success(t("workflows.list.updated"));
       }
     } catch (err) {
       toast.error(toMessage(err));
@@ -702,8 +717,12 @@ export function WorkflowsView() {
       <WorkflowRunHistoryView
         title={
           scopedWorkflow
-            ? `运行记录 · ${scopedWorkflow.name}`
-            : `运行记录 · ${scopedWorkspace?.name ?? ""}`
+            ? t("workflows.list.historyTitleWorkflow", {
+                name: scopedWorkflow.name,
+              })
+            : t("workflows.list.historyTitleWorkspace", {
+                name: scopedWorkspace?.name ?? "",
+              })
         }
         workflowId={
           "workflowId" in historyScope ? historyScope.workflowId : undefined
@@ -746,24 +765,24 @@ export function WorkflowsView() {
   return (
     <Page>
         {loading || !storesReady ? (
-          <LoadingState text="正在加载工作区" className="h-full" />
+          <LoadingState text={t("workflows.list.loadingWorkspaces")} className="h-full" />
         ) : error ? (
           <ErrorState message={error} onRetry={reload} />
         ) : workspaceOptions.length === 0 ? (
           <NoWorkspaceState
-            description="工作区是一个根目录。工作流、运行产物和 Agent 的工作目录都会落在里面。工作区统一在「工作区」页面登记，这里直接选用即可。"
+            description={t("workflows.list.noWorkspaceDesc")}
             onManage={manageWorkspaces}
           />
         ) : (
           <div className="flex min-h-0 flex-1">
             {/* 左：工作区列表 */}
             <ListPane
-              title="工作区"
+              title={t("workflows.list.workspacesTitle")}
               hue="blue"
               action={
                 <IconButton
                   icon={<FolderKanban className="h-4 w-4" />}
-                  label="管理工作区"
+                  label={t("workflows.list.manageWorkspaces")}
                   tone="muted"
                   onClick={manageWorkspaces}
                 />
@@ -775,12 +794,14 @@ export function WorkflowsView() {
                   widthClass="w-full"
                   value={workspaceQuery}
                   onChange={setWorkspaceQuery}
-                  placeholder="搜索工作区名称 / 路径"
+                  placeholder={t("workflows.list.searchWorkspacePlaceholder")}
                 />
               </div>
               {filteredWorkspaces.length === 0 ? (
                 <FilterEmpty
-                  title={`没有匹配「${workspaceQuery.trim()}」的工作区`}
+                  title={t("workflows.list.workspaceFilterEmpty", {
+                    query: workspaceQuery.trim(),
+                  })}
                   onClear={() => setWorkspaceQuery("")}
                 />
               ) : (
@@ -796,7 +817,9 @@ export function WorkflowsView() {
                       icon={<Folder className="h-4 w-4" />}
                       title={workspace.name}
                       subtitle={
-                        isOrphan ? "旧数据，待归入工作区" : workspace.cwd
+                        isOrphan
+                          ? t("workflows.list.legacyOrphan")
+                          : workspace.cwd
                       }
                       monoSubtitle
                       titleAttr={workspace.cwd}
@@ -832,10 +855,10 @@ export function WorkflowsView() {
             {/* 右：当前工作区的工作流 */}
             <div className="flex min-w-0 flex-1 flex-col">
               <PageHeader
-                title={selectedWorkspace?.name ?? "工作流"}
+                title={selectedWorkspace?.name ?? t("workflows.list.workflowsTitle")}
                 hue="blue"
                 count={selectedWorkflows.length}
-                countSuffix=" 个"
+                countSuffix={t("workflows.list.countSuffix")}
                 icon={<WorkflowIcon className="h-4 w-4" />}
                 subtitle={
                   selectedWorkspace && selectedWorkspace.id !== ORPHAN_ID
@@ -853,16 +876,16 @@ export function WorkflowsView() {
                       disabled={
                         !selectedWorkspace || selectedWorkspace.id === ORPHAN_ID
                       }
-                      title="查看该工作区的运行记录"
+                      title={t("workflows.list.viewWorkspaceHistory")}
                       icon={<History className="h-4 w-4" />}
                     >
-                      运行记录
+                      {t("workflows.list.history")}
                     </Button>
 
                     <SearchInput
                       value={query}
                       onChange={setQuery}
-                      placeholder="搜索名称 / 描述"
+                      placeholder={t("workflows.list.searchPlaceholder")}
                     />
 
                     <Button
@@ -873,7 +896,7 @@ export function WorkflowsView() {
                       }
                       icon={<Plus className="h-4 w-4" />}
                     >
-                      新建工作流
+                      {t("workflows.list.newWorkflow")}
                     </Button>
                   </>
                 }
@@ -884,8 +907,8 @@ export function WorkflowsView() {
                   <EmptyState
                     hue="blue"
                     icon={<Folder />}
-                    title="工作流还没有归属工作区"
-                    description="这些工作流创建于「工作区」功能之前。请先到「工作区」页面登记目录，再把它们重新归入。"
+                    title={t("workflows.list.orphanEmptyTitle")}
+                    description={t("workflows.list.orphanEmptyDesc")}
                     action={
                       <Button
                         variant="primary"
@@ -893,7 +916,7 @@ export function WorkflowsView() {
                         icon={<FolderKanban className="h-4 w-4" />}
                         onClick={manageWorkspaces}
                       >
-                        去管理工作区
+                        {t("workflows.list.goManageWorkspaces")}
                       </Button>
                     }
                   />
@@ -901,7 +924,7 @@ export function WorkflowsView() {
                   <EmptyWorkflows />
                 ) : filtered.length === 0 ? (
                   <FilterEmpty
-                    title={`没有匹配「${query}」的工作流`}
+                    title={t("workflows.list.workflowFilterEmpty", { query })}
                     onClear={() => setQuery("")}
                   />
                 ) : (
@@ -929,12 +952,14 @@ export function WorkflowsView() {
       <Dialog
         open={creatingWorkflow}
         onClose={() => setCreatingWorkflow(false)}
-        title="新建工作流"
+        title={t("workflows.list.newWorkflow")}
         width="sm"
-        description={`将在工作区「${selectedWorkspace?.name}」下创建。创建后进入画布，从左侧点击节点或数字员工，把它们连成一条流水线。`}
+        description={t("workflows.list.createDesc", {
+          name: selectedWorkspace?.name ?? "",
+        })}
       >
         <div className="space-y-3">
-          <Field label="名称" required>
+          <Field label={t("workflows.list.fieldName")} required>
             <TextInput
               autoFocus
               value={newName}
@@ -942,30 +967,32 @@ export function WorkflowsView() {
               onKeyDown={(event) => {
                 if (event.key === "Enter") void createWorkflow();
               }}
-              placeholder="例如：需求分析到代码修改"
+              placeholder={t("workflows.list.namePlaceholder")}
             />
           </Field>
 
-          <Field label="说明（可选）">
+          <Field label={t("workflows.list.fieldDescription")}>
             <TextArea
               value={newDescription}
               onChange={(event) => setNewDescription(event.target.value)}
               rows={2}
-              placeholder="这条流水线解决什么问题"
+              placeholder={t("workflows.list.descriptionPlaceholder")}
               className="resize-none"
             />
           </Field>
         </div>
 
         <DialogActions>
-          <Button onClick={() => setCreatingWorkflow(false)}>取消</Button>
+          <Button onClick={() => setCreatingWorkflow(false)}>
+            {t("common.cancel")}
+          </Button>
           <Button
             variant="primary"
             onClick={() => void createWorkflow()}
             disabled={!newName.trim()}
             loading={busy}
           >
-            创建
+            {t("workflows.list.create")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -973,11 +1000,11 @@ export function WorkflowsView() {
       <Dialog
         open={renameTarget !== null}
         onClose={() => setRenameTarget(null)}
-        title="编辑工作流信息"
+        title={t("workflows.list.editInfoTitle")}
         width="sm"
       >
         <div className="space-y-3">
-          <Field label="名称" required>
+          <Field label={t("workflows.list.fieldName")} required>
             <TextInput
               autoFocus
               value={renameName}
@@ -988,26 +1015,28 @@ export function WorkflowsView() {
             />
           </Field>
 
-          <Field label="说明（可选）">
+          <Field label={t("workflows.list.fieldDescription")}>
             <TextArea
               value={renameDescription}
               onChange={(event) => setRenameDescription(event.target.value)}
               rows={3}
-              placeholder="这条流水线解决什么问题"
+              placeholder={t("workflows.list.descriptionPlaceholder")}
               className="resize-none"
             />
           </Field>
         </div>
 
         <DialogActions>
-          <Button onClick={() => setRenameTarget(null)}>取消</Button>
+          <Button onClick={() => setRenameTarget(null)}>
+            {t("common.cancel")}
+          </Button>
           <Button
             variant="primary"
             onClick={() => void saveRename()}
             disabled={!renameName.trim()}
             loading={renameBusy}
           >
-            保存
+            {t("common.save")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1016,20 +1045,26 @@ export function WorkflowsView() {
       <Dialog
         open={triggerTarget !== null}
         onClose={() => setTriggerTarget(null)}
-        title={triggerTarget ? `触发器 · ${triggerTarget.name}` : "触发器"}
+        title={
+          triggerTarget
+            ? t("workflows.list.triggerDialogTitleWithName", {
+                name: triggerTarget.name,
+              })
+            : t("workflows.list.triggerDialogTitle")
+        }
         width="md"
-        description="勾选后，触发器到点会自动启动这条工作流。触发器可在左侧「触发器」页面统一创建与编辑，一个触发器也可以绑定多条工作流。"
+        description={t("workflows.list.triggerDialogDesc")}
       >
           {triggerDialogLoading ? (
             <div className="flex h-40 items-center justify-center gap-2 ui-type-body text-text-muted">
               <Spinner className="h-4 w-4" />
-              正在加载触发器
+              {t("workflows.list.triggersLoading")}
             </div>
           ) : allTriggers.length === 0 ? (
             <EmptyBlock
               icon={<Zap />}
-              title="还没有触发器"
-              description="先创建一个定时规则，再回来把它绑定到这条工作流。"
+              title={t("workflows.list.triggersEmptyTitle")}
+              description={t("workflows.list.triggersEmptyDesc")}
               action={
                 <Button
                   size="sm"
@@ -1040,7 +1075,7 @@ export function WorkflowsView() {
                     useChatStore.getState().setViewMode("triggers");
                   }}
                 >
-                  去创建触发器
+                  {t("workflows.list.goCreateTriggers")}
                 </Button>
               }
             />
@@ -1071,12 +1106,12 @@ export function WorkflowsView() {
                         </span>
                         {!trigger.enabled && (
                           <span className="shrink-0 ui-type-sub text-text-muted">
-                            已停用
+                            {t("workflows.list.triggerDisabled")}
                           </span>
                         )}
                       </span>
                       <span className="mt-0.5 block truncate ui-type-note text-text-muted">
-                        {describeTriggerSchedule(trigger.schedule)}
+                        {describeTriggerSchedule(trigger.schedule, locale)}
                         {trigger.description ? ` · ${trigger.description}` : ""}
                       </span>
                     </span>
@@ -1087,14 +1122,16 @@ export function WorkflowsView() {
           )}
 
           <DialogActions>
-            <Button onClick={() => setTriggerTarget(null)}>取消</Button>
+            <Button onClick={() => setTriggerTarget(null)}>
+              {t("common.cancel")}
+            </Button>
             <Button
               variant="primary"
               onClick={() => void saveWorkflowTriggers()}
               disabled={triggerDialogLoading}
               loading={triggerSaving}
             >
-              保存
+              {t("common.save")}
             </Button>
           </DialogActions>
       </Dialog>
@@ -1105,17 +1142,21 @@ export function WorkflowsView() {
         onClose={() => {
           if (!runDialog?.busy) setRunDialog(null);
         }}
-        title={
-          runDialog ? `运行「${runDialog.workflow.name}」` : "新建运行"
+               title={
+          runDialog
+            ? t("workflows.list.runDialogTitleWithName", {
+                name: runDialog.workflow.name,
+              })
+            : t("workflows.list.runDialogTitle")
         }
         width="sm"
-        description="每次运行都是一个独立实例：同一套工作流可以同时处理多个问题。"
+        description={t("workflows.list.runDialogDesc")}
       >
         {runDialog && (
           <div className="space-y-3">
             <Field
-              label="实例标识"
-              hint="用于在运行记录里区分不同的实例"
+              label={t("workflows.list.instanceLabel")}
+              hint={t("workflows.list.instanceHint")}
             >
               <TextInput
                 autoFocus
@@ -1127,13 +1168,13 @@ export function WorkflowsView() {
                   if (event.key === "Enter") void submitRun();
                 }}
                 maxLength={120}
-                placeholder="例如：需求 2024-123"
+                placeholder={t("workflows.list.instancePlaceholder")}
               />
             </Field>
 
             <Field
-              label="运行输入（可选）"
-              hint="会注入每个节点的任务提示词，不同实例可以处理不同数据"
+              label={t("workflows.list.runInputLabel")}
+              hint={t("workflows.list.runInputHint")}
             >
               <TextArea
                 value={runDialog.input}
@@ -1142,24 +1183,26 @@ export function WorkflowsView() {
                 }
                 rows={4}
                 maxLength={4000}
-                placeholder="需求号、客户号、文件路径或要处理的具体问题…"
+                placeholder={t("workflows.list.runInputPlaceholder")}
                 className="resize-none"
               />
             </Field>
 
             {runDialogActiveCount > 0 && (
               <p className="ui-type-note text-text-muted">
-                该工作流当前有 {runDialogActiveCount} /{" "}
-                {MAX_ACTIVE_RUNS_PER_WORKFLOW} 个实例正在运行。
+                {t("workflows.list.activeInstances", {
+                  active: runDialogActiveCount,
+                  max: MAX_ACTIVE_RUNS_PER_WORKFLOW,
+                })}
               </p>
             )}
             {runDialogActiveCount >= MAX_ACTIVE_RUNS_PER_WORKFLOW && (
               <p className="ui-type-note text-agent-amber">
-                已达该工作流的并发上限，请等待其中一个实例结束。
+                {t("workflows.list.concurrencyLimit")}
               </p>
             )}
             <p className="ui-type-note text-text-muted">
-              多个实例会共用工作区目录，请确保它们不会改同一个文件。
+              {t("workflows.list.sharedWorkspaceNotice")}
             </p>
 
             {runDialog.issues.length > 0 && (
@@ -1168,14 +1211,20 @@ export function WorkflowsView() {
                 className="rounded-lg border border-error/40 bg-error-bg px-3 py-2"
               >
                 <p className="ui-type-note font-medium text-error">
-                  当前工作流存在 {runDialog.issues.length} 个问题，暂不能运行：
+                  {t("workflows.list.issuesSummary", {
+                    count: runDialog.issues.length,
+                  })}
                 </p>
                 <ul className="mt-1 list-disc space-y-0.5 pl-4 ui-type-note text-error">
                   {runDialog.issues.slice(0, 4).map((issue, index) => (
                     <li key={index}>{issue}</li>
                   ))}
                   {runDialog.issues.length > 4 && (
-                    <li>…另有 {runDialog.issues.length - 4} 个问题</li>
+                    <li>
+                      {t("workflows.list.moreIssues", {
+                        count: runDialog.issues.length - 4,
+                      })}
+                    </li>
                   )}
                 </ul>
               </div>
@@ -1197,14 +1246,14 @@ export function WorkflowsView() {
                 openEditor(target);
               }}
             >
-              去编辑器修复
+              {t("workflows.list.goFixInEditor")}
             </Button>
           )}
           <Button
             onClick={() => setRunDialog(null)}
             disabled={runDialog?.busy}
           >
-            取消
+            {t("common.cancel")}
           </Button>
           <Button
             variant="primary"
@@ -1216,7 +1265,7 @@ export function WorkflowsView() {
               (runDialog?.issues.length ?? 0) > 0
             }
           >
-            开始运行
+            {t("workflows.list.startRun")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1233,7 +1282,7 @@ export function WorkflowsView() {
             <>
               <MenuItem
                 icon={SquarePen}
-                label="编辑"
+                label={t("common.edit")}
                 onClick={() => {
                   if (!menuWorkflow) return;
                   closeContextMenu();
@@ -1242,7 +1291,7 @@ export function WorkflowsView() {
               />
               <MenuItem
                 icon={Play}
-                label="运行"
+                label={t("workflows.list.menuRun")}
                 onClick={() => {
                   if (!menuWorkflow) return;
                   closeContextMenu();
@@ -1251,7 +1300,7 @@ export function WorkflowsView() {
               />
               <MenuItem
                 icon={Zap}
-                label="触发器"
+                label={t("workflows.list.menuTriggers")}
                 onClick={() => {
                   if (!menuWorkflow) return;
                   closeContextMenu();
@@ -1260,7 +1309,7 @@ export function WorkflowsView() {
               />
               <MenuItem
                 icon={History}
-                label="运行记录"
+                label={t("workflows.list.menuHistory")}
                 onClick={() => {
                   if (!menuWorkflow) return;
                   closeContextMenu();
@@ -1269,7 +1318,7 @@ export function WorkflowsView() {
               />
               <MenuItem
                 icon={PenLine}
-                label="重命名 / 说明"
+                label={t("workflows.list.menuRename")}
                 onClick={() => {
                   if (!menuWorkflow) return;
                   closeContextMenu();
@@ -1278,7 +1327,7 @@ export function WorkflowsView() {
               />
               <MenuItem
                 icon={Copy}
-                label="复制工作流"
+                label={t("workflows.list.menuDuplicate")}
                 onClick={() => {
                   if (!menuWorkflow) return;
                   closeContextMenu();
@@ -1288,7 +1337,7 @@ export function WorkflowsView() {
               <MenuSeparator />
               <MenuItem
                 icon={Trash2}
-                label="删除工作流"
+                label={t("workflows.list.menuDelete")}
                 danger
                 onClick={() => {
                   if (!menuWorkflow) return;
@@ -1335,6 +1384,7 @@ function WorkflowCard({
   onOpen: () => void;
   onContextMenu: (event: React.MouseEvent) => void;
 }) {
+  const t = useT();
   const nodeCount = workflow.graph.nodes.length;
   const employeeIds = new Set(
     workflow.graph.nodes
@@ -1379,26 +1429,28 @@ function WorkflowCard({
       </div>
 
       <p className={`mt-2.5 ${CARD_DESCRIPTION}`}>
-        {workflow.description || "暂无说明"}
+        {workflow.description || t("workflows.list.noDescription")}
       </p>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 ui-type-note text-text-muted">
         {runMeta && RunIcon && (
           <span className={`flex items-center gap-1 ${runMeta.className}`}>
             <RunIcon className={`h-3 w-3 ${active ? "animate-spin" : ""}`} />
-            {runMeta.label}
+            {t(runMeta.labelKey)}
             <span className="text-text-muted/50">·</span>
           </span>
         )}
-        <span>{nodeCount} 个节点</span>
+        <span>{t("workflows.list.nodeCount", { count: nodeCount })}</span>
         <span className="text-text-muted/50">·</span>
-        <span>{employeeIds.size} 位数字员工</span>
+        <span>
+          {t("workflows.list.employeeCount", { count: employeeIds.size })}
+        </span>
         {triggerCount > 0 && (
           <>
             <span className="text-text-muted/50">·</span>
             <span className="flex items-center gap-1 text-accent">
               <Zap className="h-3 w-3" />
-              {triggerCount} 个触发器
+              {t("workflows.list.triggerCount", { count: triggerCount })}
             </span>
           </>
         )}
@@ -1407,15 +1459,20 @@ function WorkflowCard({
       <div className={CARD_FOOTER}>
         <span className="min-w-0 truncate ui-type-note text-text-muted">
           {activeCount > 0
-            ? `${activeCount} 个运行中${
-                awaitingCount > 0 ? ` · ${awaitingCount} 待审核` : ""
-              }`
+            ? awaitingCount > 0
+              ? t("workflows.list.activeFooterWithAwaiting", {
+                  active: activeCount,
+                  awaiting: awaitingCount,
+                })
+              : t("workflows.list.activeFooter", { active: activeCount })
             : latestRun
-              ? `最近运行 ${timeAgo(latestRun.createdAt)}`
-              : "尚未运行"}
+              ? t("workflows.list.latestRun", {
+                  time: timeAgo(latestRun.createdAt),
+                })
+              : t("workflows.list.neverRun")}
         </span>
         <span className="shrink-0 ui-type-note text-text-muted/70">
-          右键查看更多
+          {t("workflows.list.rightClickHint")}
         </span>
       </div>
     </div>
@@ -1427,12 +1484,13 @@ function WorkflowCard({
 // ============================================================================
 
 function EmptyWorkflows() {
+  const t = useT();
   return (
     <EmptyState
       hue="blue"
       icon={<WorkflowIcon />}
-      title="把数字员工串成流水线"
-      description="一个工作流由开始、执行节点和结束组成，执行节点可指定数字员工或通用助手。在画布上连线，就能定义任务在团队之间的流转顺序。"
+      title={t("workflows.list.emptyTitle")}
+      description={t("workflows.list.emptyDesc")}
     />
   );
 }

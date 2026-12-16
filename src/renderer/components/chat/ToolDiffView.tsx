@@ -9,6 +9,7 @@
  */
 
 import type { DiffLine, FileChange } from "../../lib/tool-diff";
+import { useT } from "../../i18n";
 
 const ROW_CLASS: Record<DiffLine["type"], string> = {
   add: "bg-diff-add-bg",
@@ -35,6 +36,7 @@ const TEXT_CLASS: Record<DiffLine["type"], string> = {
 };
 
 export function ToolDiffView({ changes }: { changes: FileChange[] }) {
+  const t = useT();
   if (changes.length === 0) return null;
   // 工具行已经展示了文件路径：只有多段变更落在不同文件时才需要再标一次
   const showPath = new Set(changes.map((change) => change.path)).size > 1;
@@ -48,7 +50,7 @@ export function ToolDiffView({ changes }: { changes: FileChange[] }) {
         >
           {showPath && (
             <div className="min-w-0 truncate border-b border-border px-3 py-1.5 font-mono text-micro text-text-muted">
-              {change.path || "变更"}
+              {change.path || t("chat.toolDiff.changedFallback")}
             </div>
           )}
           <div className="max-h-80 overflow-auto">
@@ -64,7 +66,9 @@ export function ToolDiffView({ changes }: { changes: FileChange[] }) {
               ))}
               {change.hiddenLines > 0 && (
                 <div className="px-3 py-1 text-text-muted">
-                  … 已折叠 {change.hiddenLines} 行
+                  {t("chat.toolDiff.hiddenLines", {
+                    count: change.hiddenLines,
+                  })}
                 </div>
               )}
             </div>

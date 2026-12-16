@@ -13,7 +13,9 @@
 import { useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { TodoItem } from "@shared/types";
+import type { TranslationKey } from "@shared/i18n";
 import { startOfDay } from "@shared/time";
+import { useT } from "../../i18n";
 
 interface TodoCalendarProps {
   todos: TodoItem[];
@@ -21,7 +23,7 @@ interface TodoCalendarProps {
   onSelectDate: (date: number | null) => void;
 }
 
-const WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"];
+const WEEKDAY_INDEXES = [1, 2, 3, 4, 5, 6, 0] as const;
 
 function startOfMonth(ts: number): number {
   const date = new Date(ts);
@@ -35,6 +37,7 @@ export function TodoCalendar({
   selectedDate,
   onSelectDate,
 }: TodoCalendarProps) {
+  const t = useT();
   const now = Date.now();
   const today = startOfDay(now);
   const [viewMonth, setViewMonth] = useState(() =>
@@ -82,7 +85,10 @@ export function TodoCalendar({
   }, [viewMonth]);
 
   const monthDate = new Date(viewMonth);
-  const monthLabel = `${monthDate.getFullYear()}年${monthDate.getMonth() + 1}月`;
+ const monthLabel = t("todos.calendar.monthLabel", {
+    year: monthDate.getFullYear(),
+    month: monthDate.getMonth() + 1,
+  });
 
   /*
    * roving tabindex：只保留一个 Tab 停靠点（选中日 → 今天 → 当月第一天），
@@ -155,7 +161,7 @@ export function TodoCalendar({
           <button
             type="button"
             onClick={() => shiftMonth(-1)}
-            aria-label="上个月"
+                       aria-label={t("todos.calendar.prevMonth")}
             className="flex h-7 w-7 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
           >
             <ChevronLeft className="h-4 w-4" />
@@ -166,7 +172,7 @@ export function TodoCalendar({
           <button
             type="button"
             onClick={() => shiftMonth(1)}
-            aria-label="下个月"
+            aria-label={t("todos.calendar.nextMonth")}
             className="flex h-7 w-7 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
           >
             <ChevronRight className="h-4 w-4" />
@@ -177,14 +183,14 @@ export function TodoCalendar({
           onClick={goToday}
           className="shrink-0 rounded-md px-2 py-1 ui-type-sub text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
         >
-          今天
+                    {t("todos.date.today")}
         </button>
       </div>
 
       <div className="mt-3 grid grid-cols-7 text-center">
-        {WEEKDAYS.map((day) => (
+ {WEEKDAY_INDEXES.map((day) => (
           <span key={day} className="pb-1 ui-type-sub text-text-muted">
-            {day}
+            {t(`todos.weekday.narrow.${day}` as TranslationKey)}
           </span>
         ))}
       </div>
@@ -230,9 +236,22 @@ export function TodoCalendar({
                 if (!inMonth) setViewMonth(startOfMonth(ts));
                 onSelectDate(isSelected ? null : ts);
               }}
-              aria-label={`${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日${
-                taskCount > 0 ? `，${taskCount} 件任务` : ""
-              }`}
+ aria-label={
+                taskCount > 0
+                  ? t("todos.calendar.dayAriaWithTasks", {
+                      date: t("todos.date.ymd", {
+                        year: date.getFullYear(),
+                        month: date.getMonth() + 1,
+                        day: date.getDate(),
+                      }),
+                      count: taskCount,
+                    })
+                  : t("todos.date.ymd", {
+                      year: date.getFullYear(),
+                      month: date.getMonth() + 1,
+                      day: date.getDate(),
+                    })
+              }
               aria-selected={isSelected}
               className={`relative mx-auto flex h-8 w-8 items-center justify-center rounded-md ui-type-note transition-colors ${stateClass}`}
             >
@@ -249,7 +268,7 @@ export function TodoCalendar({
       </div>
 
       <p className="mt-3 border-t border-border pt-3 ui-type-sub text-text-muted">
-        圆点表示当天有截止任务；点日期可只看当天。
+        {t("todos.calendar.legend")}
       </p>
     </section>
   );

@@ -6,6 +6,8 @@
   <a href="https://github.com/yangshunling/NovaStudio/releases"><img src="https://img.shields.io/github/v/release/yangshunling/NovaStudio?style=flat&amp;label=version&amp;color=2EA44F" alt="Latest version" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="Platform: Windows, macOS, Linux" />
   <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="License: MIT" />
+  <img src="https://img.shields.io/badge/Electron-31-47848F?style=flat&amp;logo=electron&amp;logoColor=white" alt="Electron: 31" />
+  <img src="https://img.shields.io/badge/React-18-61DAFB?style=flat&amp;logo=react&amp;logoColor=white" alt="React: 18" />
 </p>
 
 <p align="center">
@@ -175,23 +177,25 @@ npm run package:linux # Package the Linux AppImage / deb into release/
 
 ## Roadmap
 
+> Nova Studio is at v1.0.0. Items under "Next" are exploratory and do not imply a release commitment.
+
 ### Done
 
-- [x] Unified session workbench for Claude Code
-- [x] Digital employees: persona, MCP, Skill, and knowledge bases
-- [x] Visual workflow orchestration, parallel branches, and human review
-- [x] In-canvas debugging, run records, and artifact traceability
-- [x] Unified management of MCP, Skill, knowledge bases, and prompts
-- [x] Triggers and a natural-language task center
-- [x] Workspace files, Git, and terminal
-- [x] Interruption recovery and checkpoint resume
-- [x] Online editing of knowledge-base documents
+- **Sessions**: multi-session workbench with streaming output, tool permissions, images, and history replay.
+- **Workflows**: visual editor, parallel branches, human review, multi-instance runs, and resume.
+- **Digital employees**: reusable personas bound to MCP, Skill, and knowledge bases.
+- **Assets**: unified management of MCP, Skill, knowledge bases, and prompts.
+- **Automation**: triggers, task board, to-dos, and weekly reports.
+- **Workspace**: file editing, Git, and terminal.
+- **Observability**: local usage ledger, statistics, and Excel export.
+- **Delivery**: Windows / macOS / Linux packages, CI releases, and update checks.
+- **Internationalization**: client UI with Chinese / English language switching.
 
 ### Next
 
-- [ ] Employee memory
-- [ ] AI teams
-- [ ] Intelligent organization
+- **Employee memory**: remember project context and preferences across sessions.
+- **AI teams**: multiple employees working together with roles, handoffs, and mutual review.
+- **Intelligent organization**: team structure and routing rules that automate recurring work.
 
 ## Community & Support
 

@@ -1,0 +1,3158 @@
+{
+  "summary": {
+    "scannedAt": "2026-12-16T04:16:27.837Z",
+    "fileCount": 359,
+    "entries": 150,
+    "uniqueTexts": 86,
+    "byCategory": {
+      "system": 45,
+      "content": 61,
+      "error": 19,
+      "ui": 23,
+      "shared": 2
+    },
+    "byModule": {
+      "main/workflow": 25,
+      "renderer/skins": 19,
+      "main/agents": 13,
+      "main/git": 13,
+      "main/lifecycle": 13,
+      "shared": 12,
+      "main/employees": 9,
+      "main/index.ts": 7,
+      "main/ipc": 7,
+      "renderer/stores": 6,
+      "main/knowledge": 5,
+      "renderer/App.tsx": 4,
+      "main/automation": 3,
+      "main/db": 3,
+      "main/sessions": 2,
+      "main/system": 2,
+      "renderer/app": 1,
+      "renderer/automation": 1,
+      "renderer/files": 1,
+      "renderer/todos": 1,
+      "renderer/ui": 1,
+      "renderer/workspaces": 1,
+      "shared/contracts": 1
+    },
+    "byModuleCategory": {
+      "main/workflow::content": 22,
+      "renderer/skins::ui": 15,
+      "main/git::content": 12,
+      "shared::content": 11,
+      "main/lifecycle::system": 10,
+      "main/agents::system": 9,
+      "main/employees::content": 7,
+      "main/ipc::system": 7,
+      "main/index.ts::system": 6,
+      "main/knowledge::content": 5,
+      "main/agents::content": 4,
+      "renderer/App.tsx::error": 4,
+      "renderer/skins::error": 4,
+      "renderer/stores::ui": 4,
+      "main/automation::system": 3,
+      "main/db::system": 3,
+      "main/lifecycle::error": 3,
+      "main/workflow::error": 3,
+      "main/employees::system": 2,
+      "main/sessions::system": 2,
+      "main/system::system": 2,
+      "renderer/stores::error": 2,
+      "main/git::system": 1,
+      "main/index.ts::error": 1,
+      "renderer/app::ui": 1,
+      "renderer/automation::ui": 1,
+      "renderer/files::ui": 1,
+      "renderer/todos::ui": 1,
+      "renderer/ui::error": 1,
+      "renderer/workspaces::error": 1,
+      "shared/contracts::shared": 1,
+      "shared::shared": 1
+    }
+  },
+  "entries": [
+    {
+      "file": "src/main/agents/agent-service.ts",
+      "line": 325,
+      "col": 20,
+      "kind": "string",
+      "text": "[agent] 授权结束通知回调失败：",
+      "raw": "[agent] 授权结束通知回调失败：",
+      "params": [],
+      "category": "system",
+      "context": "createAgentService",
+      "module": "main/agents",
+      "id": "src/main/agents/agent-service.ts:325:20"
+    },
+    {
+      "file": "src/main/agents/agent-service.ts",
+      "line": 495,
+      "col": 20,
+      "kind": "template",
+      "text": "[agent] 会话 {{p0:sessionId}} 未在 {{p1:timeoutMs}}ms 内结束，继续清理",
+      "raw": "`[agent] 会话 ${sessionId} 未在 ${timeoutMs}ms 内结束，继续清理`",
+      "params": [
+        "sessionId",
+        "timeoutMs"
+      ],
+      "category": "system",
+      "context": "createAgentService",
+      "module": "main/agents",
+      "id": "src/main/agents/agent-service.ts:495:20"
+    },
+    {
+      "file": "src/main/agents/agent-service.ts",
+      "line": 802,
+      "col": 28,
+      "kind": "string",
+      "text": "[agent] 授权通知回调失败：",
+      "raw": "[agent] 授权通知回调失败：",
+      "params": [],
+      "category": "system",
+      "context": "createAgentService",
+      "module": "main/agents",
+      "id": "src/main/agents/agent-service.ts:802:28"
+    },
+    {
+      "file": "src/main/agents/agent-service.ts",
+      "line": 932,
+      "col": 26,
+      "kind": "string",
+      "text": "[agent] 运行成功通知回调失败：",
+      "raw": "[agent] 运行成功通知回调失败：",
+      "params": [],
+      "category": "system",
+      "context": "createAgentService",
+      "module": "main/agents",
+      "id": "src/main/agents/agent-service.ts:932:26"
+    },
+    {
+      "file": "src/main/agents/agent-service.ts",
+      "line": 980,
+      "col": 26,
+      "kind": "string",
+      "text": "[usage] 记录用量失败：",
+      "raw": "[usage] 记录用量失败：",
+      "params": [],
+      "category": "system",
+      "context": "createAgentService",
+      "module": "main/agents",
+      "id": "src/main/agents/agent-service.ts:980:26"
+    },
+    {
+      "file": "src/main/agents/agent-service.ts",
+      "line": 1173,
+      "col": 11,
+      "kind": "template",
+      "text": "[agent] 退出时仍有 {{p0:pending}} 个会话未在 {{p1:SHUTDOWN_TIMEOUT_MS}}ms 内收尾，继续退出",
+      "raw": "`[agent] 退出时仍有 ${pending} 个会话未在 ${SHUTDOWN_TIMEOUT_MS}ms 内收尾，继续退出`",
+      "params": [
+        "pending",
+        "SHUTDOWN_TIMEOUT_MS"
+      ],
+      "category": "system",
+      "context": "createAgentService",
+      "module": "main/agents",
+      "id": "src/main/agents/agent-service.ts:1173:11"
+    },
+    {
+      "file": "src/main/agents/chat-identity.ts",
+      "line": 9,
+      "col": 31,
+      "kind": "string",
+      "text": "通用助手",
+      "raw": "通用助手",
+      "params": [],
+      "category": "system",
+      "context": "BASE_CHAT_NAME",
+      "module": "main/agents",
+      "id": "src/main/agents/chat-identity.ts:9:31"
+    },
+    {
+      "file": "src/main/agents/claude/chat-runtime.ts",
+      "line": 114,
+      "col": 9,
+      "kind": "template",
+      "text": "[session] 未找到旧会话文件，将开启新的 CLI 上下文：{{p0:session.id}}",
+      "raw": "`[session] 未找到旧会话文件，将开启新的 CLI 上下文：${session.id}`",
+      "params": [
+        "session.id"
+      ],
+      "category": "system",
+      "context": "ensureSessionRuntime",
+      "module": "main/agents",
+      "id": "src/main/agents/claude/chat-runtime.ts:114:9"
+    },
+    {
+      "file": "src/main/agents/claude/chat-runtime.ts",
+      "line": 206,
+      "col": 3,
+      "kind": "template",
+      "text": "你是「{{p0:BASE_CHAT_NAME}}」，使用本机 Claude Code 的全局配置回答。",
+      "raw": "`你是「${BASE_CHAT_NAME}」，使用本机 Claude Code 的全局配置回答。`",
+      "params": [
+        "BASE_CHAT_NAME"
+      ],
+      "category": "content",
+      "context": "BASE_CHAT_PROMPT",
+      "module": "main/agents",
+      "id": "src/main/agents/claude/chat-runtime.ts:206:3"
+    },
+    {
+      "file": "src/main/agents/claude/chat-runtime.ts",
+      "line": 207,
+      "col": 3,
+      "kind": "string",
+      "text": "本会话可能由多位数字员工先后发言；他们的自我介绍不代表你，不要沿用其他角色的身份或职责。",
+      "raw": "本会话可能由多位数字员工先后发言；他们的自我介绍不代表你，不要沿用其他角色的身份或职责。",
+      "params": [],
+      "category": "content",
+      "context": "BASE_CHAT_PROMPT",
+      "module": "main/agents",
+      "id": "src/main/agents/claude/chat-runtime.ts:207:3"
+    },
+    {
+      "file": "src/main/agents/claude/chat-runtime.ts",
+      "line": 208,
+      "col": 3,
+      "kind": "string",
+      "text": "上下文里每条用户消息都以「@回答者」开头；前缀只用于区分发言者，不是你回复的一部分。",
+      "raw": "上下文里每条用户消息都以「@回答者」开头；前缀只用于区分发言者，不是你回复的一部分。",
+      "params": [],
+      "category": "content",
+      "context": "BASE_CHAT_PROMPT",
+      "module": "main/agents",
+      "id": "src/main/agents/claude/chat-runtime.ts:208:3"
+    },
+    {
+      "file": "src/main/agents/claude/chat-runtime.ts",
+      "line": 209,
+      "col": 3,
+      "kind": "template",
+      "text": "当用户问「你是谁」时，以「{{p0:BASE_CHAT_NAME}}」自称；只有被明确询问底层模型或运行平台时，才说明由 Claude Code 驱动。",
+      "raw": "`当用户问「你是谁」时，以「${BASE_CHAT_NAME}」自称；只有被明确询问底层模型或运行平台时，才说明由 Claude Code 驱动。`",
+      "params": [
+        "BASE_CHAT_NAME"
+      ],
+      "category": "content",
+      "context": "BASE_CHAT_PROMPT",
+      "module": "main/agents",
+      "id": "src/main/agents/claude/chat-runtime.ts:209:3"
+    },
+    {
+      "file": "src/main/agents/transport.ts",
+      "line": 108,
+      "col": 11,
+      "kind": "template",
+      "text": "[transport] 单行输出超过 {{p0:MAX_LINE_CHARS}} 字符，已丢弃该行",
+      "raw": "`[transport] 单行输出超过 ${MAX_LINE_CHARS} 字符，已丢弃该行`",
+      "params": [
+        "MAX_LINE_CHARS"
+      ],
+      "category": "system",
+      "context": "createLineBuffer",
+      "module": "main/agents",
+      "id": "src/main/agents/transport.ts:108:11"
+    },
+    {
+      "file": "src/main/automation/scheduler.ts",
+      "line": 160,
+      "col": 24,
+      "kind": "string",
+      "text": "[automation] 任务收尾失败：",
+      "raw": "[automation] 任务收尾失败：",
+      "params": [],
+      "category": "system",
+      "context": "createScheduler",
+      "module": "main/automation",
+      "id": "src/main/automation/scheduler.ts:160:24"
+    },
+    {
+      "file": "src/main/automation/scheduler.ts",
+      "line": 225,
+      "col": 9,
+      "kind": "template",
+      "text": "[automation] 会话运行时警告： {{p0:run.warnings.join(\"\\n\")}}",
+      "raw": "`[automation] 会话运行时警告：\\n${run.warnings.join(\"\\n\")}`",
+      "params": [
+        "run.warnings.join(\"\\n\")"
+      ],
+      "category": "system",
+      "context": "createScheduler",
+      "module": "main/automation",
+      "id": "src/main/automation/scheduler.ts:225:9"
+    },
+    {
+      "file": "src/main/automation/scheduler.ts",
+      "line": 329,
+      "col": 26,
+      "kind": "string",
+      "text": "[automation] 轮询失败：",
+      "raw": "[automation] 轮询失败：",
+      "params": [],
+      "category": "system",
+      "context": "createScheduler",
+      "module": "main/automation",
+      "id": "src/main/automation/scheduler.ts:329:26"
+    },
+    {
+      "file": "src/main/db/schema.ts",
+      "line": 51,
+      "col": 16,
+      "kind": "template",
+      "text": "[db] 旧版本数据库已备份至 {{p0:backup}}，按当前 schema 重建",
+      "raw": "`[db] 旧版本数据库已备份至 ${backup}，按当前 schema 重建`",
+      "params": [
+        "backup"
+      ],
+      "category": "system",
+      "context": "resetLegacyDatabase",
+      "module": "main/db",
+      "id": "src/main/db/schema.ts:51:16"
+    },
+    {
+      "file": "src/main/db/schema.ts",
+      "line": 114,
+      "col": 13,
+      "kind": "template",
+      "text": "CREATE TABLE IF NOT EXISTS projects ( id TEXT PRIMARY KEY, name TEXT NOT NULL, cwd TEXT NOT NULL, -- 手动排序值：工作区页拖动后按该值升序展示； -- 新建工作区取当前最小值 - 1，因此默认排在最前。 sort_order INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL ); CREATE TABLE IF NOT EXISTS sessions ( id TEXT PRIMARY KEY, project_id TEXT, -- 会话绑定的数字员工；NULL 表示普通会话（走 Agent 全局配置） employee_id TEXT, agent_id TEXT NOT NULL, agent_session_id TEXT, title TEXT NOT NULL, cwd TEXT NOT NULL, config_dir TEXT, -- 会话级权限模式；NULL 表示沿用 Agent 配置的默认值 permission_mode TEXT, -- 会话级模型覆盖（完整 ID）；NULL 表示沿用 Agent 配置的默认模型 model TEXT, source TEXT NOT NULL DEFAULT 'chat', message_count INTEGER NOT NULL DEFAULT 0, -- 本地 messages 是否已经覆盖完整历史。 -- 0 表示会话可能还有 CLI 侧历史未被导入，下一次运行前会先补全。 history_complete INTEGER NOT NULL DEFAULT 0, -- 置顶时间；NULL 表示未置顶。只影响列表顺序，不改 updated_at。 pinned_at INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL ); CREATE TABLE IF NOT EXISTS messages ( id TEXT PRIMARY KEY, session_id TEXT NOT NULL, role TEXT NOT NULL, -- 本条回复的数字员工；NULL 表示 Agent 全局配置 employee_id TEXT, content_json TEXT NOT NULL, timestamp INTEGER NOT NULL, FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE ); -- 消息按会话回放时始终是 (session_id, timestamp) 有序读取 CREATE INDEX IF NOT EXISTS idx_messages_session_time ON messages (session_id, timestamp); -- 用量账本：每次 Agent 运行结束追加一行（一轮 = 一行）。 -- 只记录 result 行的整轮汇总；scope=\"context\" 的快照不进入这里。 -- 会话删除后账本保留，统计页仍能看到历史消耗。 CREATE TABLE IF NOT EXISTS usage_events ( id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, project_id TEXT, -- chat / workflow / automation source TEXT NOT NULL, employee_id TEXT, agent_id TEXT, model TEXT, input_tokens INTEGER NOT NULL DEFAULT 0, cache_read_tokens INTEGER NOT NULL DEFAULT 0, cache_write_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0, cost_usd REAL NOT NULL DEFAULT 0, -- 1 表示 CLI 没有回报 cost，这一行是按模型价目估算的 cost_estimated INTEGER NOT NULL DEFAULT 0, duration_ms INTEGER, created_at INTEGER NOT NULL ); CREATE INDEX IF NOT EXISTS idx_usage_events_created ON usage_events (created_at); CREATE INDEX IF NOT EXISTS idx_usage_events_source_created ON usage_events (source, created_at); CREATE INDEX IF NOT EXISTS idx_usage_events_employee_created ON usage_events (employee_id, created_at); CREATE INDEX IF NOT EXISTS idx_usage_events_model_created ON usage_events (model, created_at); CREATE TABLE IF NOT EXISTS settings ( key TEXT PRIMARY KEY, value TEXT NOT NULL ); CREATE TABLE IF NOT EXISTS automation_tasks ( id TEXT PRIMARY KEY, prompt TEXT NOT NULL, project_id TEXT NOT NULL, agent_id TEXT NOT NULL, -- 指定执行任务的数字员工；NULL 表示通用助手（Agent 全局配置） employee_id TEXT, status TEXT NOT NULL DEFAULT 'pending', session_id TEXT, created_at INTEGER NOT NULL, started_at INTEGER, completed_at INTEGER, error TEXT ); -- 个人待办：与应用内其它实体完全独立，只服务「记录 → 完成」这一条链路。 -- tags_json 存字符串数组；sort_order 为手动排序值，新条目取当前最小值 - 1， -- 因此默认排在最前面。 CREATE TABLE IF NOT EXISTS todos ( id TEXT PRIMARY KEY, title TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', priority TEXT NOT NULL DEFAULT 'normal', due_at INTEGER, tags_json TEXT NOT NULL DEFAULT '[]', done INTEGER NOT NULL DEFAULT 0, completed_at INTEGER, sort_order INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL ); CREATE INDEX IF NOT EXISTS idx_todos_done_completed ON todos (done, completed_at DESC); -- 常用提示词：独立资产，只服务「收藏 → 查找 → 复用」。 -- tags_json 存字符串数组；收藏条目在列表里固定排在前面。 CREATE TABLE IF NOT EXISTS prompts ( id TEXT PRIMARY KEY, title TEXT NOT NULL, content TEXT NOT NULL DEFAULT '', tags_json TEXT NOT NULL DEFAULT '[]', favorite INTEGER NOT NULL DEFAULT 0, -- 手动排序值：提示词页拖动 / 右键排序后按该值升序展示 sort_order INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL ); CREATE INDEX IF NOT EXISTS idx_prompts_favorite_updated ON prompts (favorite DESC, updated_at DESC); CREATE TABLE IF NOT EXISTS workflows ( id TEXT PRIMARY KEY, workspace_id TEXT, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', graph_json TEXT NOT NULL DEFAULT '{\"nodes\":[],\"edges\":[]}', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL ); -- 触发器与工作流是多对多：一个触发器可定时启动多条工作流， -- 一条工作流也可以被多个触发器驱动。 CREATE TABLE IF NOT EXISTS workflow_triggers ( id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', schedule_json TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, last_fired_at INTEGER, next_fire_at INTEGER, last_error TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL ); CREATE TABLE IF NOT EXISTS workflow_trigger_bindings ( trigger_id TEXT NOT NULL, workflow_id TEXT NOT NULL, PRIMARY KEY (trigger_id, workflow_id) ); CREATE INDEX IF NOT EXISTS idx_workflow_trigger_bindings_workflow ON workflow_trigger_bindings (workflow_id); CREATE TABLE IF NOT EXISTS workflow_runs ( id TEXT PRIMARY KEY, workflow_id TEXT NOT NULL, workspace_id TEXT NOT NULL, workflow_name TEXT NOT NULL, workspace_path TEXT NOT NULL, graph_json TEXT NOT NULL, artifact_dir TEXT NOT NULL, status TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'manual', trigger_id TEXT, label TEXT, input TEXT, error TEXT, created_at INTEGER NOT NULL, started_at INTEGER, finished_at INTEGER ); CREATE TABLE IF NOT EXISTS workflow_node_runs ( id TEXT PRIMARY KEY, run_id TEXT NOT NULL, node_id TEXT NOT NULL, node_name TEXT NOT NULL, node_type TEXT NOT NULL, employee_id TEXT, employee_name TEXT, agent_id TEXT, status TEXT NOT NULL, attempt INTEGER NOT NULL DEFAULT 1, round INTEGER NOT NULL DEFAULT 1, max_retries INTEGER NOT NULL DEFAULT 0, session_id TEXT, artifact_dir TEXT, input_path TEXT, output_path TEXT, output_summary TEXT, error TEXT, decision TEXT, decision_note TEXT, decided_at INTEGER, started_at INTEGER, finished_at INTEGER ); CREATE TABLE IF NOT EXISTS workflow_run_events ( seq INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL, node_run_id TEXT, type TEXT NOT NULL, payload_json TEXT NOT NULL, created_at INTEGER NOT NULL ); CREATE TABLE IF NOT EXISTS workflow_node_attempts ( id TEXT PRIMARY KEY, run_id TEXT NOT NULL, node_run_id TEXT NOT NULL, attempt INTEGER NOT NULL, -- 同一 attempt 内人工要求修改会复用会话，用 round 区分每一轮调用 round INTEGER NOT NULL DEFAULT 1, -- initial / retry / revise kind TEXT NOT NULL DEFAULT 'initial', session_id TEXT, artifact_dir TEXT, -- 本轮在 messages 表里的起止消息，运行详情据此切分对话 user_message_id TEXT, assistant_message_id TEXT, created_at INTEGER NOT NULL ); CREATE INDEX IF NOT EXISTS idx_workflow_node_runs_run ON workflow_node_runs (run_id); CREATE INDEX IF NOT EXISTS idx_workflow_node_attempts_run ON workflow_node_attempts (run_id); CREATE INDEX IF NOT EXISTS idx_workflow_run_events_run ON workflow_run_events (run_id, seq); -- 节点详情 / 告警列表按 node_run_id 过滤并按 seq 排序 CREATE INDEX IF NOT EXISTS idx_workflow_run_events_node ON workflow_run_events (node_run_id, seq); -- 运行记录列表按工作流 / 工作区过滤并按创建时间倒序，三条路径都要走索引 CREATE INDEX IF NOT EXISTS idx_workflow_runs_workflow ON workflow_runs (workflow_id, created_at DESC); CREATE INDEX IF NOT EXISTS idx_workflow_runs_workspace ON workflow_runs (workspace_id, created_at DESC); CREATE INDEX IF NOT EXISTS idx_workflow_runs_created ON workflow_runs (created_at DESC); CREATE TABLE IF NOT EXISTS digital_employees ( id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', avatar TEXT, system_prompt TEXT NOT NULL DEFAULT '', mcp_servers_json TEXT NOT NULL DEFAULT '[]', skills_json TEXT NOT NULL DEFAULT '[]', knowledge_json TEXT NOT NULL DEFAULT '[]', enabled INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL ); CREATE TABLE IF NOT EXISTS knowledge_documents ( id INTEGER PRIMARY KEY AUTOINCREMENT, kb_id TEXT NOT NULL, relative_path TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, updated_at INTEGER NOT NULL, content TEXT NOT NULL, UNIQUE (kb_id, relative_path) ); CREATE INDEX IF NOT EXISTS idx_knowledge_documents_kb ON knowledge_documents (kb_id);",
+      "raw": "\n    CREATE TABLE IF NOT EXISTS projects (\n      id TEXT PRIMARY KEY,\n      name TEXT NOT NULL,\n      cwd TEXT NOT NULL,\n      -- 手动排序值：工作区页拖动后按该值升序展示；\n      -- 新建工作区取当前最小值 - 1，因此默认排在最前。\n      sort_order INTEGER NOT NULL DEFAULT 0,\n      created_at INTEGER NOT NULL,\n      updated_at INTEGER NOT NULL\n    );\n\n    CREATE TABLE IF NOT EXISTS sessions (\n      id TEXT PRIMARY KEY,\n      project_id TEXT,\n      -- 会话绑定的数字员工；NULL 表示普通会话（走 Agent 全局配置）\n      employee_id TEXT,\n      agent_id TEXT NOT NULL,\n      agent_session_id TEXT,\n      title TEXT NOT NULL,\n      cwd TEXT NOT NULL,\n      config_dir TEXT,\n      -- 会话级权限模式；NULL 表示沿用 Agent 配置的默认值\n      permission_mode TEXT,\n      -- 会话级模型覆盖（完整 ID）；NULL 表示沿用 Agent 配置的默认模型\n      model TEXT,\n      source TEXT NOT NULL DEFAULT 'chat',\n      message_count INTEGER NOT NULL DEFAULT 0,\n      -- 本地 messages 是否已经覆盖完整历史。\n      -- 0 表示会话可能还有 CLI 侧历史未被导入，下一次运行前会先补全。\n      history_complete INTEGER NOT NULL DEFAULT 0,\n      -- 置顶时间；NULL 表示未置顶。只影响列表顺序，不改 updated_at。\n      pinned_at INTEGER,\n      created_at INTEGER NOT NULL,\n      updated_at INTEGER NOT NULL\n    );\n\n    CREATE TABLE IF NOT EXISTS messages (\n      id TEXT PRIMARY KEY,\n      session_id TEXT NOT NULL,\n      role TEXT NOT NULL,\n      -- 本条回复的数字员工；NULL 表示 Agent 全局配置\n      employee_id TEXT,\n      content_json TEXT NOT NULL,\n      timestamp INTEGER NOT NULL,\n      FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE\n    );\n\n    -- 消息按会话回放时始终是 (session_id, timestamp) 有序读取\n    CREATE INDEX IF NOT EXISTS idx_messages_session_time\n      ON messages (session_id, timestamp);\n\n    -- 用量账本：每次 Agent 运行结束追加一行（一轮 = 一行）。\n    -- 只记录 result 行的整轮汇总；scope=\"context\" 的快照不进入这里。\n    -- 会话删除后账本保留，统计页仍能看到历史消耗。\n    CREATE TABLE IF NOT EXISTS usage_events (\n      id INTEGER PRIMARY KEY AUTOINCREMENT,\n      session_id TEXT,\n      project_id TEXT,\n      -- chat / workflow / automation\n      source TEXT NOT NULL,\n      employee_id TEXT,\n      agent_id TEXT,\n      model TEXT,\n      input_tokens INTEGER NOT NULL DEFAULT 0,\n      cache_read_tokens INTEGER NOT NULL DEFAULT 0,\n      cache_write_tokens INTEGER NOT NULL DEFAULT 0,\n      output_tokens INTEGER NOT NULL DEFAULT 0,\n      cost_usd REAL NOT NULL DEFAULT 0,\n      -- 1 表示 CLI 没有回报 cost，这一行是按模型价目估算的\n      cost_estimated INTEGER NOT NULL DEFAULT 0,\n      duration_ms INTEGER,\n      created_at INTEGER NOT NULL\n    );\n\n    CREATE INDEX IF NOT EXISTS idx_usage_events_created\n      ON usage_events (created_at);\n    CREATE INDEX IF NOT EXISTS idx_usage_events_source_created\n      ON usage_events (source, created_at);\n    CREATE INDEX IF NOT EXISTS idx_usage_events_employee_created\n      ON usage_events (employee_id, created_at);\n    CREATE INDEX IF NOT EXISTS idx_usage_events_model_created\n      ON usage_events (model, created_at);\n\n    CREATE TABLE IF NOT EXISTS settings (\n      key TEXT PRIMARY KEY,\n      value TEXT NOT NULL\n    );\n\n    CREATE TABLE IF NOT EXISTS automation_tasks (\n      id TEXT PRIMARY KEY,\n      prompt TEXT NOT NULL,\n      project_id TEXT NOT NULL,\n      agent_id TEXT NOT NULL,\n      -- 指定执行任务的数字员工；NULL 表示通用助手（Agent 全局配置）\n      employee_id TEXT,\n      status TEXT NOT NULL DEFAULT 'pending',\n      session_id TEXT,\n      created_at INTEGER NOT NULL,\n      started_at INTEGER,\n      completed_at INTEGER,\n      error TEXT\n    );\n\n    -- 个人待办：与应用内其它实体完全独立，只服务「记录 → 完成」这一条链路。\n    -- tags_json 存字符串数组；sort_order 为手动排序值，新条目取当前最小值 - 1，\n    -- 因此默认排在最前面。\n    CREATE TABLE IF NOT EXISTS todos (\n      id TEXT PRIMARY KEY,\n      title TEXT NOT NULL,\n      note TEXT NOT NULL DEFAULT '',\n      priority TEXT NOT NULL DEFAULT 'normal',\n      due_at INTEGER,\n      tags_json TEXT NOT NULL DEFAULT '[]',\n      done INTEGER NOT NULL DEFAULT 0,\n      completed_at INTEGER,\n      sort_order INTEGER NOT NULL DEFAULT 0,\n      created_at INTEGER NOT NULL,\n      updated_at INTEGER NOT NULL\n    );\n\n    CREATE INDEX IF NOT EXISTS idx_todos_done_completed\n      ON todos (done, completed_at DESC);\n\n    -- 常用提示词：独立资产，只服务「收藏 → 查找 → 复用」。\n    -- tags_json 存字符串数组；收藏条目在列表里固定排在前面。\n    CREATE TABLE IF NOT EXISTS prompts (\n      id TEXT PRIMARY KEY,\n      title TEXT NOT NULL,\n      content TEXT NOT NULL DEFAULT '',\n      tags_json TEXT NOT NULL DEFAULT '[]',\n      favorite INTEGER NOT NULL DEFAULT 0,\n      -- 手动排序值：提示词页拖动 / 右键排序后按该值升序展示\n      sort_order INTEGER NOT NULL DEFAULT 0,\n      created_at INTEGER NOT NULL,\n      updated_at INTEGER NOT NULL\n    );\n\n    CREATE INDEX IF NOT EXISTS idx_prompts_favorite_updated\n      ON prompts (favorite DESC, updated_at DESC);\n\n    CREATE TABLE IF NOT EXISTS workflows (\n      id TEXT PRIMARY KEY,\n      workspace_id TEXT,\n      name TEXT NOT NULL,\n      description TEXT NOT NULL DEFAULT '',\n      graph_json TEXT NOT NULL DEFAULT '{\"nodes\":[],\"edges\":[]}',\n      created_at INTEGER NOT NULL,\n      updated_at INTEGER NOT NULL\n    );\n\n    -- 触发器与工作流是多对多：一个触发器可定时启动多条工作流，\n    -- 一条工作流也可以被多个触发器驱动。\n    CREATE TABLE IF NOT EXISTS workflow_triggers (\n      id TEXT PRIMARY KEY,\n      title TEXT NOT NULL,\n      description TEXT NOT NULL DEFAULT '',\n      schedule_json TEXT NOT NULL,\n      enabled INTEGER NOT NULL DEFAULT 1,\n      last_fired_at INTEGER,\n      next_fire_at INTEGER,\n      last_error TEXT,\n      created_at INTEGER NOT NULL,\n      updated_at INTEGER NOT NULL\n    );\n\n    CREATE TABLE IF NOT EXISTS workflow_trigger_bindings (\n      trigger_id TEXT NOT NULL,\n      workflow_id TEXT NOT NULL,\n      PRIMARY KEY (trigger_id, workflow_id)\n    );\n\n    CREATE INDEX IF NOT EXISTS idx_workflow_trigger_bindings_workflow\n      ON workflow_trigger_bindings (workflow_id);\n\n    CREATE TABLE IF NOT EXISTS workflow_runs (\n      id TEXT PRIMARY KEY,\n      workflow_id TEXT NOT NULL,\n      workspace_id TEXT NOT NULL,\n      workflow_name TEXT NOT NULL,\n      workspace_path TEXT NOT NULL,\n      graph_json TEXT NOT NULL,\n      artifact_dir TEXT NOT NULL,\n      status TEXT NOT NULL,\n      source TEXT NOT NULL DEFAULT 'manual',\n      trigger_id TEXT,\n      label TEXT,\n      input TEXT,\n      error TEXT,\n      created_at INTEGER NOT NULL,\n      started_at INTEGER,\n      finished_at INTEGER\n    );\n\n    CREATE TABLE IF NOT EXISTS workflow_node_runs (\n      id TEXT PRIMARY KEY,\n      run_id TEXT NOT NULL,\n      node_id TEXT NOT NULL,\n      node_name TEXT NOT NULL,\n      node_type TEXT NOT NULL,\n      employee_id TEXT,\n      employee_name TEXT,\n      agent_id TEXT,\n      status TEXT NOT NULL,\n      attempt INTEGER NOT NULL DEFAULT 1,\n      round INTEGER NOT NULL DEFAULT 1,\n      max_retries INTEGER NOT NULL DEFAULT 0,\n      session_id TEXT,\n      artifact_dir TEXT,\n      input_path TEXT,\n      output_path TEXT,\n      output_summary TEXT,\n      error TEXT,\n      decision TEXT,\n      decision_note TEXT,\n      decided_at INTEGER,\n      started_at INTEGER,\n      finished_at INTEGER\n    );\n\n    CREATE TABLE IF NOT EXISTS workflow_run_events (\n      seq INTEGER PRIMARY KEY AUTOINCREMENT,\n      run_id TEXT NOT NULL,\n      node_run_id TEXT,\n      type TEXT NOT NULL,\n      payload_json TEXT NOT NULL,\n      created_at INTEGER NOT NULL\n    );\n\n    CREATE TABLE IF NOT EXISTS workflow_node_attempts (\n      id TEXT PRIMARY KEY,\n      run_id TEXT NOT NULL,\n      node_run_id TEXT NOT NULL,\n      attempt INTEGER NOT NULL,\n      -- 同一 attempt 内人工要求修改会复用会话，用 round 区分每一轮调用\n      round INTEGER NOT NULL DEFAULT 1,\n      -- initial / retry / revise\n      kind TEXT NOT NULL DEFAULT 'initial',\n      session_id TEXT,\n      artifact_dir TEXT,\n      -- 本轮在 messages 表里的起止消息，运行详情据此切分对话\n      user_message_id TEXT,\n      assistant_message_id TEXT,\n      created_at INTEGER NOT NULL\n    );\n\n    CREATE INDEX IF NOT EXISTS idx_workflow_node_runs_run\n      ON workflow_node_runs (run_id);\n    CREATE INDEX IF NOT EXISTS idx_workflow_node_attempts_run\n      ON workflow_node_attempts (run_id);\n    CREATE INDEX IF NOT EXISTS idx_workflow_run_events_run\n      ON workflow_run_events (run_id, seq);\n    -- 节点详情 / 告警列表按 node_run_id 过滤并按 seq 排序\n    CREATE INDEX IF NOT EXISTS idx_workflow_run_events_node\n      ON workflow_run_events (node_run_id, seq);\n    -- 运行记录列表按工作流 / 工作区过滤并按创建时间倒序，三条路径都要走索引\n    CREATE INDEX IF NOT EXISTS idx_workflow_runs_workflow\n      ON workflow_runs (workflow_id, created_at DESC);\n    CREATE INDEX IF NOT EXISTS idx_workflow_runs_workspace\n      ON workflow_runs (workspace_id, created_at DESC);\n    CREATE INDEX IF NOT EXISTS idx_workflow_runs_created\n      ON workflow_runs (created_at DESC);\n\n    CREATE TABLE IF NOT EXISTS digital_employees (\n      id TEXT PRIMARY KEY,\n      name TEXT NOT NULL,\n      role TEXT NOT NULL DEFAULT '',\n      description TEXT NOT NULL DEFAULT '',\n      avatar TEXT,\n      system_prompt TEXT NOT NULL DEFAULT '',\n      mcp_servers_json TEXT NOT NULL DEFAULT '[]',\n      skills_json TEXT NOT NULL DEFAULT '[]',\n      knowledge_json TEXT NOT NULL DEFAULT '[]',\n      enabled INTEGER NOT NULL DEFAULT 1,\n      created_at INTEGER NOT NULL,\n      updated_at INTEGER NOT NULL\n    );\n\n    CREATE TABLE IF NOT EXISTS knowledge_documents (\n      id INTEGER PRIMARY KEY AUTOINCREMENT,\n      kb_id TEXT NOT NULL,\n      relative_path TEXT NOT NULL,\n      name TEXT NOT NULL,\n      size INTEGER NOT NULL,\n      updated_at INTEGER NOT NULL,\n      content TEXT NOT NULL,\n      UNIQUE (kb_id, relative_path)\n    );\n\n    CREATE INDEX IF NOT EXISTS idx_knowledge_documents_kb\n      ON knowledge_documents (kb_id);\n  ",
+      "params": [],
+      "category": "system",
+      "context": "initDatabase",
+      "module": "main/db",
+      "id": "src/main/db/schema.ts:114:13"
+    },
+    {
+      "file": "src/main/db/schema.ts",
+      "line": 470,
+      "col": 13,
+      "kind": "template",
+      "text": "-- 旧索引的谓词是 source <> 'workflow'，会把自动化会话也算进聊天列表， -- 因此必须删掉重建；仅改 CREATE 语句不会更新已存在的索引。 DROP INDEX IF EXISTS idx_sessions_chat_updated; CREATE INDEX IF NOT EXISTS idx_sessions_chat_updated ON sessions (updated_at DESC) WHERE source = 'chat'; CREATE INDEX IF NOT EXISTS idx_sessions_project ON sessions (project_id); CREATE INDEX IF NOT EXISTS idx_sessions_employee ON sessions (employee_id); -- 自动化任务详情 / 旧数据反查会话 CREATE INDEX IF NOT EXISTS idx_automation_tasks_session ON automation_tasks (session_id); -- 节点详情 / 尝试列表按节点过滤 CREATE INDEX IF NOT EXISTS idx_workflow_node_attempts_node ON workflow_node_attempts (node_run_id, attempt, round);",
+      "raw": "\n    -- 旧索引的谓词是 source <> 'workflow'，会把自动化会话也算进聊天列表，\n    -- 因此必须删掉重建；仅改 CREATE 语句不会更新已存在的索引。\n    DROP INDEX IF EXISTS idx_sessions_chat_updated;\n    CREATE INDEX IF NOT EXISTS idx_sessions_chat_updated\n      ON sessions (updated_at DESC) WHERE source = 'chat';\n    CREATE INDEX IF NOT EXISTS idx_sessions_project\n      ON sessions (project_id);\n    CREATE INDEX IF NOT EXISTS idx_sessions_employee\n      ON sessions (employee_id);\n    -- 自动化任务详情 / 旧数据反查会话\n    CREATE INDEX IF NOT EXISTS idx_automation_tasks_session\n      ON automation_tasks (session_id);\n    -- 节点详情 / 尝试列表按节点过滤\n    CREATE INDEX IF NOT EXISTS idx_workflow_node_attempts_node\n      ON workflow_node_attempts (node_run_id, attempt, round);\n  ",
+      "params": [],
+      "category": "system",
+      "context": "initDatabase",
+      "module": "main/db",
+      "id": "src/main/db/schema.ts:470:13"
+    },
+    {
+      "file": "src/main/employees/runtime.ts",
+      "line": 102,
+      "col": 11,
+      "kind": "template",
+      "text": "[employee] 运行时目录迁移未完成（{{p0:errorMessage(err)}}），已复制到 {{p1:runtimeHome}}",
+      "raw": "`[employee] 运行时目录迁移未完成（${errorMessage(err)}），已复制到 ${runtimeHome}`",
+      "params": [
+        "errorMessage(err)",
+        "runtimeHome"
+      ],
+      "category": "system",
+      "context": "migrateLegacyRuntime",
+      "module": "main/employees",
+      "id": "src/main/employees/runtime.ts:102:11"
+    },
+    {
+      "file": "src/main/employees/runtime.ts",
+      "line": 260,
+      "col": 7,
+      "kind": "template",
+      "text": "[employee] 无法创建链接 {{p0:path}} -> {{p1:target}}：{{p2:errorMessage(err)}}",
+      "raw": "`[employee] 无法创建链接 ${path} -> ${target}：${errorMessage(err)}`",
+      "params": [
+        "path",
+        "target",
+        "errorMessage(err)"
+      ],
+      "category": "system",
+      "context": "createDirLink",
+      "module": "main/employees",
+      "id": "src/main/employees/runtime.ts:260:7"
+    },
+    {
+      "file": "src/main/employees/runtime.ts",
+      "line": 530,
+      "col": 7,
+      "kind": "template",
+      "text": "你是「{{p0:employee.name}}」，职位：{{p1:employee.role}}。",
+      "raw": "`你是「${employee.name}」，职位：${employee.role}。`",
+      "params": [
+        "employee.name",
+        "employee.role"
+      ],
+      "category": "content",
+      "context": "composeEmployeeChatPrompt",
+      "module": "main/employees",
+      "id": "src/main/employees/runtime.ts:530:7"
+    },
+    {
+      "file": "src/main/employees/runtime.ts",
+      "line": 531,
+      "col": 7,
+      "kind": "template",
+      "text": "你是「{{p0:employee.name}}」。",
+      "raw": "`你是「${employee.name}」。`",
+      "params": [
+        "employee.name"
+      ],
+      "category": "content",
+      "context": "composeEmployeeChatPrompt",
+      "module": "main/employees",
+      "id": "src/main/employees/runtime.ts:531:7"
+    },
+    {
+      "file": "src/main/employees/runtime.ts",
+      "line": 534,
+      "col": 5,
+      "kind": "template",
+      "text": "「{{p0:employee.name}}」是你的唯一对外身份。",
+      "raw": "`「${employee.name}」是你的唯一对外身份。`",
+      "params": [
+        "employee.name"
+      ],
+      "category": "content",
+      "context": "composeEmployeeChatPrompt",
+      "module": "main/employees",
+      "id": "src/main/employees/runtime.ts:534:5"
+    },
+    {
+      "file": "src/main/employees/runtime.ts",
+      "line": 535,
+      "col": 5,
+      "kind": "template",
+      "text": "当用户问「你是谁」「你能做什么」时，以「{{p0:employee.name}}」的身份和职责回答，不要自称 Claude、Claude Code 或通用助手。",
+      "raw": "`当用户问「你是谁」「你能做什么」时，以「${employee.name}」的身份和职责回答，不要自称 Claude、Claude Code 或通用助手。`",
+      "params": [
+        "employee.name"
+      ],
+      "category": "content",
+      "context": "composeEmployeeChatPrompt",
+      "module": "main/employees",
+      "id": "src/main/employees/runtime.ts:535:5"
+    },
+    {
+      "file": "src/main/employees/runtime.ts",
+      "line": 536,
+      "col": 5,
+      "kind": "string",
+      "text": "只有用户明确询问底层模型或运行平台时，才说明由 Claude Code 驱动，并给出实际模型名称。",
+      "raw": "只有用户明确询问底层模型或运行平台时，才说明由 Claude Code 驱动，并给出实际模型名称。",
+      "params": [],
+      "category": "content",
+      "context": "composeEmployeeChatPrompt",
+      "module": "main/employees",
+      "id": "src/main/employees/runtime.ts:536:5"
+    },
+    {
+      "file": "src/main/employees/runtime.ts",
+      "line": 537,
+      "col": 5,
+      "kind": "string",
+      "text": "本会话可能由多位角色先后发言；其他角色的自我介绍与你无关，你始终是当前身份。",
+      "raw": "本会话可能由多位角色先后发言；其他角色的自我介绍与你无关，你始终是当前身份。",
+      "params": [],
+      "category": "content",
+      "context": "composeEmployeeChatPrompt",
+      "module": "main/employees",
+      "id": "src/main/employees/runtime.ts:537:5"
+    },
+    {
+      "file": "src/main/employees/runtime.ts",
+      "line": 538,
+      "col": 5,
+      "kind": "string",
+      "text": "上下文里每条用户消息都以「@回答者」开头，前缀只用于区分发言者，不是你回复的一部分；只有正文才是本轮任务。",
+      "raw": "上下文里每条用户消息都以「@回答者」开头，前缀只用于区分发言者，不是你回复的一部分；只有正文才是本轮任务。",
+      "params": [],
+      "category": "content",
+      "context": "composeEmployeeChatPrompt",
+      "module": "main/employees",
+      "id": "src/main/employees/runtime.ts:538:5"
+    },
+    {
+      "file": "src/main/git/message.ts",
+      "line": 37,
+      "col": 7,
+      "kind": "template",
+      "text": "（原路径：{{p0:file.originalPath}}）",
+      "raw": "`（原路径：${file.originalPath}）`",
+      "params": [
+        "file.originalPath"
+      ],
+      "category": "system",
+      "context": "describeFile",
+      "module": "main/git",
+      "id": "src/main/git/message.ts:37:7"
+    },
+    {
+      "file": "src/main/git/message.ts",
+      "line": 49,
+      "col": 5,
+      "kind": "string",
+      "text": "你是 Git 提交信息生成助手。请根据下面已暂存的代码变更，生成一条概括性的提交信息。",
+      "raw": "你是 Git 提交信息生成助手。请根据下面已暂存的代码变更，生成一条概括性的提交信息。",
+      "params": [],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/git",
+      "id": "src/main/git/message.ts:49:5"
+    },
+    {
+      "file": "src/main/git/message.ts",
+      "line": 51,
+      "col": 5,
+      "kind": "string",
+      "text": "要求：",
+      "raw": "要求：",
+      "params": [],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/git",
+      "id": "src/main/git/message.ts:51:5"
+    },
+    {
+      "file": "src/main/git/message.ts",
+      "line": 52,
+      "col": 5,
+      "kind": "string",
+      "text": "1. 只输出提交信息本身，不要解释、不要前缀、不要代码块标记、不要加引号。",
+      "raw": "1. 只输出提交信息本身，不要解释、不要前缀、不要代码块标记、不要加引号。",
+      "params": [],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/git",
+      "id": "src/main/git/message.ts:52:5"
+    },
+    {
+      "file": "src/main/git/message.ts",
+      "line": 53,
+      "col": 5,
+      "kind": "string",
+      "text": "2. 第一行是摘要，使用祈使句，从功能层面概括这次改动做了什么；中文或英文均可，尽量与「最近提交」的语言和风格保持一致，不超过 50 个字符。",
+      "raw": "2. 第一行是摘要，使用祈使句，从功能层面概括这次改动做了什么；中文或英文均可，尽量与「最近提交」的语言和风格保持一致，不超过 50 个字符。",
+      "params": [],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/git",
+      "id": "src/main/git/message.ts:53:5"
+    },
+    {
+      "file": "src/main/git/message.ts",
+      "line": 54,
+      "col": 5,
+      "kind": "string",
+      "text": "3. 只讲大块的功能变化，不要展开实现细节：不要罗列文件、函数、变量、字段名或具体代码逻辑。",
+      "raw": "3. 只讲大块的功能变化，不要展开实现细节：不要罗列文件、函数、变量、字段名或具体代码逻辑。",
+      "params": [],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/git",
+      "id": "src/main/git/message.ts:54:5"
+    },
+    {
+      "file": "src/main/git/message.ts",
+      "line": 55,
+      "col": 5,
+      "kind": "string",
+      "text": "4. 只有当改动跨多个互不相关的功能时，才在摘要后空一行，用「- 」列出大块改动，最多 3 条；单一功能不需要写正文。",
+      "raw": "4. 只有当改动跨多个互不相关的功能时，才在摘要后空一行，用「- 」列出大块改动，最多 3 条；单一功能不需要写正文。",
+      "params": [],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/git",
+      "id": "src/main/git/message.ts:55:5"
+    },
+    {
+      "file": "src/main/git/message.ts",
+      "line": 56,
+      "col": 5,
+      "kind": "string",
+      "text": "5. 只依据下面的文件列表与 diff，不要臆测未出现的改动。",
+      "raw": "5. 只依据下面的文件列表与 diff，不要臆测未出现的改动。",
+      "params": [],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/git",
+      "id": "src/main/git/message.ts:56:5"
+    },
+    {
+      "file": "src/main/git/message.ts",
+      "line": 57,
+      "col": 5,
+      "kind": "string",
+      "text": "6. 不要调用任何工具，不要修改任何文件。",
+      "raw": "6. 不要调用任何工具，不要修改任何文件。",
+      "params": [],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/git",
+      "id": "src/main/git/message.ts:57:5"
+    },
+    {
+      "file": "src/main/git/message.ts",
+      "line": 63,
+      "col": 7,
+      "kind": "string",
+      "text": "## 最近提交（仅用于参考语言与风格）",
+      "raw": "## 最近提交（仅用于参考语言与风格）",
+      "params": [],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/git",
+      "id": "src/main/git/message.ts:63:7"
+    },
+    {
+      "file": "src/main/git/message.ts",
+      "line": 68,
+      "col": 21,
+      "kind": "string",
+      "text": "## 暂存文件",
+      "raw": "## 暂存文件",
+      "params": [],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/git",
+      "id": "src/main/git/message.ts:68:21"
+    },
+    {
+      "file": "src/main/git/message.ts",
+      "line": 68,
+      "col": 52,
+      "kind": "string",
+      "text": "## 变更 diff",
+      "raw": "## 变更 diff",
+      "params": [],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/git",
+      "id": "src/main/git/message.ts:68:52"
+    },
+    {
+      "file": "src/main/git/message.ts",
+      "line": 72,
+      "col": 23,
+      "kind": "string",
+      "text": "（diff 过长已截断，请基于可见部分概括整体改动。）",
+      "raw": "（diff 过长已截断，请基于可见部分概括整体改动。）",
+      "params": [],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/git",
+      "id": "src/main/git/message.ts:72:23"
+    },
+    {
+      "file": "src/main/index.ts",
+      "line": 130,
+      "col": 5,
+      "kind": "string",
+      "text": "[nova] 未找到窗口图标，回退到可执行文件内嵌图标。候选路径：",
+      "raw": "[nova] 未找到窗口图标，回退到可执行文件内嵌图标。候选路径：",
+      "params": [],
+      "category": "system",
+      "context": "resolveWindowIcon",
+      "module": "main/index.ts",
+      "id": "src/main/index.ts:130:5"
+    },
+    {
+      "file": "src/main/index.ts",
+      "line": 266,
+      "col": 18,
+      "kind": "string",
+      "text": "忽略渲染层 beforeunload 拦截（正常不应出现）",
+      "raw": "忽略渲染层 beforeunload 拦截（正常不应出现）",
+      "params": [],
+      "category": "system",
+      "context": "createWindow",
+      "module": "main/index.ts",
+      "id": "src/main/index.ts:266:18"
+    },
+    {
+      "file": "src/main/index.ts",
+      "line": 393,
+      "col": 18,
+      "kind": "string",
+      "text": "[viewer] 查看器服务启动失败：",
+      "raw": "[viewer] 查看器服务启动失败：",
+      "params": [],
+      "category": "system",
+      "context": "bootstrap",
+      "module": "main/index.ts",
+      "id": "src/main/index.ts:393:18"
+    },
+    {
+      "file": "src/main/index.ts",
+      "line": 415,
+      "col": 7,
+      "kind": "string",
+      "text": "[knowledge] 启动索引失败：",
+      "raw": "[knowledge] 启动索引失败：",
+      "params": [],
+      "category": "system",
+      "context": "bootstrap",
+      "module": "main/index.ts",
+      "id": "src/main/index.ts:415:7"
+    },
+    {
+      "file": "src/main/index.ts",
+      "line": 426,
+      "col": 20,
+      "kind": "string",
+      "text": "[knowledge] 后台索引同步失败：",
+      "raw": "[knowledge] 后台索引同步失败：",
+      "params": [],
+      "category": "system",
+      "context": "bootstrap",
+      "module": "main/index.ts",
+      "id": "src/main/index.ts:426:20"
+    },
+    {
+      "file": "src/main/index.ts",
+      "line": 479,
+      "col": 20,
+      "kind": "string",
+      "text": "second-instance：没有存活窗口，重新创建",
+      "raw": "second-instance：没有存活窗口，重新创建",
+      "params": [],
+      "category": "system",
+      "context": "",
+      "module": "main/index.ts",
+      "id": "src/main/index.ts:479:20"
+    },
+    {
+      "file": "src/main/index.ts",
+      "line": 495,
+      "col": 21,
+      "kind": "string",
+      "text": "[nova] 启动失败：",
+      "raw": "[nova] 启动失败：",
+      "params": [],
+      "category": "error",
+      "context": "",
+      "module": "main/index.ts",
+      "id": "src/main/index.ts:495:21"
+    },
+    {
+      "file": "src/main/ipc/handlers/agent.ts",
+      "line": 227,
+      "col": 9,
+      "kind": "template",
+      "text": "[agent:send] 会话运行时警告： {{p0:run.warnings.join(\"\\n\")}}",
+      "raw": "`[agent:send] 会话运行时警告：\\n${run.warnings.join(\"\\n\")}`",
+      "params": [
+        "run.warnings.join(\"\\n\")"
+      ],
+      "category": "system",
+      "context": "registerAgentHandlers",
+      "module": "main/ipc",
+      "id": "src/main/ipc/handlers/agent.ts:227:9"
+    },
+    {
+      "file": "src/main/ipc/handlers/session.ts",
+      "line": 131,
+      "col": 20,
+      "kind": "string",
+      "text": "[session] 创建会话运行时失败，将在首次发送时重试：",
+      "raw": "[session] 创建会话运行时失败，将在首次发送时重试：",
+      "params": [],
+      "category": "system",
+      "context": "registerSessionHandlers",
+      "module": "main/ipc",
+      "id": "src/main/ipc/handlers/session.ts:131:20"
+    },
+    {
+      "file": "src/main/ipc/handlers/session.ts",
+      "line": 262,
+      "col": 22,
+      "kind": "template",
+      "text": "[session] 删除会话失败（{{p0:id}}）：",
+      "raw": "`[session] 删除会话失败（${id}）：`",
+      "params": [
+        "id"
+      ],
+      "category": "system",
+      "context": "registerSessionHandlers",
+      "module": "main/ipc",
+      "id": "src/main/ipc/handlers/session.ts:262:22"
+    },
+    {
+      "file": "src/main/ipc/handlers/session.ts",
+      "line": 316,
+      "col": 13,
+      "kind": "template",
+      "text": "[session] 员工「{{p0:employee.name}}」运行时警告： {{p1:warnings.join(\"\\n\")}}",
+      "raw": "`[session] 员工「${employee.name}」运行时警告：\\n${warnings.join(\"\\n\")}`",
+      "params": [
+        "employee.name",
+        "warnings.join(\"\\n\")"
+      ],
+      "category": "system",
+      "context": "registerSessionHandlers",
+      "module": "main/ipc",
+      "id": "src/main/ipc/handlers/session.ts:316:13"
+    },
+    {
+      "file": "src/main/ipc/handlers/session.ts",
+      "line": 320,
+      "col": 22,
+      "kind": "string",
+      "text": "[session] 创建员工运行时失败，将在发送时重试：",
+      "raw": "[session] 创建员工运行时失败，将在发送时重试：",
+      "params": [],
+      "category": "system",
+      "context": "registerSessionHandlers",
+      "module": "main/ipc",
+      "id": "src/main/ipc/handlers/session.ts:320:22"
+    },
+    {
+      "file": "src/main/ipc/handlers/session.ts",
+      "line": 433,
+      "col": 22,
+      "kind": "string",
+      "text": "[session] 切换工作区前导入 CLI 历史失败：",
+      "raw": "[session] 切换工作区前导入 CLI 历史失败：",
+      "params": [],
+      "category": "system",
+      "context": "registerSessionHandlers",
+      "module": "main/ipc",
+      "id": "src/main/ipc/handlers/session.ts:433:22"
+    },
+    {
+      "file": "src/main/ipc/index.ts",
+      "line": 185,
+      "col": 18,
+      "kind": "string",
+      "text": "[workflow] 清理遗留会话文件失败：",
+      "raw": "[workflow] 清理遗留会话文件失败：",
+      "params": [],
+      "category": "system",
+      "context": "initIpcHandlers",
+      "module": "main/ipc",
+      "id": "src/main/ipc/index.ts:185:18"
+    },
+    {
+      "file": "src/main/knowledge/runtime.ts",
+      "line": 38,
+      "col": 5,
+      "kind": "string",
+      "text": "## 知识库",
+      "raw": "## 知识库",
+      "params": [],
+      "category": "content",
+      "context": "buildPromptSection",
+      "module": "main/knowledge",
+      "id": "src/main/knowledge/runtime.ts:38:5"
+    },
+    {
+      "file": "src/main/knowledge/runtime.ts",
+      "line": 40,
+      "col": 5,
+      "kind": "string",
+      "text": "以下是本员工可用的知识库资料文件。任务涉及相关知识时，请先读取对应文件，",
+      "raw": "以下是本员工可用的知识库资料文件。任务涉及相关知识时，请先读取对应文件，",
+      "params": [],
+      "category": "content",
+      "context": "buildPromptSection",
+      "module": "main/knowledge",
+      "id": "src/main/knowledge/runtime.ts:40:5"
+    },
+    {
+      "file": "src/main/knowledge/runtime.ts",
+      "line": 41,
+      "col": 5,
+      "kind": "string",
+      "text": "引用时注明来源文件名；不要修改知识库中的文件。",
+      "raw": "引用时注明来源文件名；不要修改知识库中的文件。",
+      "params": [],
+      "category": "content",
+      "context": "buildPromptSection",
+      "module": "main/knowledge",
+      "id": "src/main/knowledge/runtime.ts:41:5"
+    },
+    {
+      "file": "src/main/knowledge/runtime.ts",
+      "line": 46,
+      "col": 36,
+      "kind": "template",
+      "text": "目录：{{p0:base.path}}",
+      "raw": "`目录：${base.path}`",
+      "params": [
+        "base.path"
+      ],
+      "category": "content",
+      "context": "buildPromptSection",
+      "module": "main/knowledge",
+      "id": "src/main/knowledge/runtime.ts:46:36"
+    },
+    {
+      "file": "src/main/knowledge/runtime.ts",
+      "line": 51,
+      "col": 9,
+      "kind": "template",
+      "text": "- …（共 {{p0:base.fileCount}} 个文件，其余请直接浏览上述目录）",
+      "raw": "`- …（共 ${base.fileCount} 个文件，其余请直接浏览上述目录）`",
+      "params": [
+        "base.fileCount"
+      ],
+      "category": "content",
+      "context": "buildPromptSection",
+      "module": "main/knowledge",
+      "id": "src/main/knowledge/runtime.ts:51:9"
+    },
+    {
+      "file": "src/main/lifecycle/machine.ts",
+      "line": 124,
+      "col": 11,
+      "kind": "string",
+      "text": "应用启动完成",
+      "raw": "应用启动完成",
+      "params": [],
+      "category": "system",
+      "context": "createLifecycle",
+      "module": "main/lifecycle",
+      "id": "src/main/lifecycle/machine.ts:124:11"
+    },
+    {
+      "file": "src/main/lifecycle/machine.ts",
+      "line": 148,
+      "col": 13,
+      "kind": "template",
+      "text": "开始退出清理（{{p0:reason}}），共 {{p1:ordered.length}} 步",
+      "raw": "`开始退出清理（${reason}），共 ${ordered.length} 步`",
+      "params": [
+        "reason",
+        "ordered.length"
+      ],
+      "category": "error",
+      "context": "createLifecycle",
+      "module": "main/lifecycle",
+      "id": "src/main/lifecycle/machine.ts:148:13"
+    },
+    {
+      "file": "src/main/lifecycle/machine.ts",
+      "line": 161,
+      "col": 15,
+      "kind": "template",
+      "text": "退出步骤 {{p0:step.name}} 失败或超时（{{p1:Date.now() - stepStartedAt}}ms）：{{p2:errorMessage(err)}}",
+      "raw": "`退出步骤 ${step.name} 失败或超时（${Date.now() - stepStartedAt}ms）：${errorMessage(err)}`",
+      "params": [
+        "step.name",
+        "Date.now() - stepStartedAt",
+        "errorMessage(err)"
+      ],
+      "category": "error",
+      "context": "createLifecycle",
+      "module": "main/lifecycle",
+      "id": "src/main/lifecycle/machine.ts:161:15"
+    },
+    {
+      "file": "src/main/lifecycle/machine.ts",
+      "line": 167,
+      "col": 13,
+      "kind": "template",
+      "text": "退出清理完成，用时 {{p0:Date.now() - startedAt}}ms",
+      "raw": "`退出清理完成，用时 ${Date.now() - startedAt}ms`",
+      "params": [
+        "Date.now() - startedAt"
+      ],
+      "category": "error",
+      "context": "createLifecycle",
+      "module": "main/lifecycle",
+      "id": "src/main/lifecycle/machine.ts:167:13"
+    },
+    {
+      "file": "src/main/lifecycle/quit.ts",
+      "line": 56,
+      "col": 20,
+      "kind": "template",
+      "text": "退出已取消（{{p0:reason}}）",
+      "raw": "`退出已取消（${reason}）`",
+      "params": [
+        "reason"
+      ],
+      "category": "system",
+      "context": "requestQuit",
+      "module": "main/lifecycle",
+      "id": "src/main/lifecycle/quit.ts:56:20"
+    },
+    {
+      "file": "src/main/lifecycle/quit.ts",
+      "line": 64,
+      "col": 20,
+      "kind": "string",
+      "text": "force exit：清理完成后进程仍未退出",
+      "raw": "force exit：清理完成后进程仍未退出",
+      "params": [],
+      "category": "system",
+      "context": "requestQuit",
+      "module": "main/lifecycle",
+      "id": "src/main/lifecycle/quit.ts:64:20"
+    },
+    {
+      "file": "src/main/lifecycle/unsaved.ts",
+      "line": 103,
+      "col": 18,
+      "kind": "string",
+      "text": "未保存询问超时：按“无未保存改动”处理",
+      "raw": "未保存询问超时：按“无未保存改动”处理",
+      "params": [],
+      "category": "system",
+      "context": "queryUnsaved",
+      "module": "main/lifecycle",
+      "id": "src/main/lifecycle/unsaved.ts:103:18"
+    },
+    {
+      "file": "src/main/lifecycle/unsaved.ts",
+      "line": 128,
+      "col": 20,
+      "kind": "string",
+      "text": "保存并退出：渲染层未在时限内应答",
+      "raw": "保存并退出：渲染层未在时限内应答",
+      "params": [],
+      "category": "system",
+      "context": "requestSaveAll",
+      "module": "main/lifecycle",
+      "id": "src/main/lifecycle/unsaved.ts:128:20"
+    },
+    {
+      "file": "src/main/lifecycle/unsaved.ts",
+      "line": 196,
+      "col": 20,
+      "kind": "string",
+      "text": "未保存确认：用户取消",
+      "raw": "未保存确认：用户取消",
+      "params": [],
+      "category": "system",
+      "context": "confirmUnsaved",
+      "module": "main/lifecycle",
+      "id": "src/main/lifecycle/unsaved.ts:196:20"
+    },
+    {
+      "file": "src/main/lifecycle/unsaved.ts",
+      "line": 203,
+      "col": 22,
+      "kind": "template",
+      "text": "未保存确认：保存失败，取消退出（{{p0:result.error ?? \"未知错误\"}}）",
+      "raw": "`未保存确认：保存失败，取消退出（${result.error ?? \"未知错误\"}）`",
+      "params": [
+        "result.error ?? \"未知错误\""
+      ],
+      "category": "system",
+      "context": "confirmUnsaved",
+      "module": "main/lifecycle",
+      "id": "src/main/lifecycle/unsaved.ts:203:22"
+    },
+    {
+      "file": "src/main/lifecycle/unsaved.ts",
+      "line": 203,
+      "col": 57,
+      "kind": "string",
+      "text": "未知错误",
+      "raw": "未知错误",
+      "params": [],
+      "category": "system",
+      "context": "confirmUnsaved",
+      "module": "main/lifecycle",
+      "id": "src/main/lifecycle/unsaved.ts:203:57"
+    },
+    {
+      "file": "src/main/lifecycle/unsaved.ts",
+      "line": 217,
+      "col": 20,
+      "kind": "string",
+      "text": "未保存确认：保存并退出",
+      "raw": "未保存确认：保存并退出",
+      "params": [],
+      "category": "system",
+      "context": "confirmUnsaved",
+      "module": "main/lifecycle",
+      "id": "src/main/lifecycle/unsaved.ts:217:20"
+    },
+    {
+      "file": "src/main/lifecycle/unsaved.ts",
+      "line": 222,
+      "col": 20,
+      "kind": "string",
+      "text": "未保存确认：不保存并退出",
+      "raw": "未保存确认：不保存并退出",
+      "params": [],
+      "category": "system",
+      "context": "confirmUnsaved",
+      "module": "main/lifecycle",
+      "id": "src/main/lifecycle/unsaved.ts:222:20"
+    },
+    {
+      "file": "src/main/sessions/title.ts",
+      "line": 43,
+      "col": 18,
+      "kind": "string",
+      "text": "[session] 无法自动生成标题：",
+      "raw": "[session] 无法自动生成标题：",
+      "params": [],
+      "category": "system",
+      "context": "generateSessionTitle",
+      "module": "main/sessions",
+      "id": "src/main/sessions/title.ts:43:18"
+    },
+    {
+      "file": "src/main/sessions/title.ts",
+      "line": 69,
+      "col": 18,
+      "kind": "string",
+      "text": "[session] 自动生成标题失败，保留临时标题：",
+      "raw": "[session] 自动生成标题失败，保留临时标题：",
+      "params": [],
+      "category": "system",
+      "context": "generateSessionTitle",
+      "module": "main/sessions",
+      "id": "src/main/sessions/title.ts:69:18"
+    },
+    {
+      "file": "src/main/system/fonts.ts",
+      "line": 132,
+      "col": 20,
+      "kind": "string",
+      "text": "[fonts] 枚举系统字体失败，回退内置预设",
+      "raw": "[fonts] 枚举系统字体失败，回退内置预设",
+      "params": [],
+      "category": "system",
+      "context": "listSystemFonts",
+      "module": "main/system",
+      "id": "src/main/system/fonts.ts:132:20"
+    },
+    {
+      "file": "src/main/system/notifications.ts",
+      "line": 119,
+      "col": 18,
+      "kind": "string",
+      "text": "[notification] 发送系统通知失败：",
+      "raw": "[notification] 发送系统通知失败：",
+      "params": [],
+      "category": "system",
+      "context": "show",
+      "module": "main/system",
+      "id": "src/main/system/notifications.ts:119:18"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 40,
+      "col": 11,
+      "kind": "template",
+      "text": "你是「{{p0:employee.name}}」，职位：{{p1:employee.role}}。",
+      "raw": "`你是「${employee.name}」，职位：${employee.role}。`",
+      "params": [
+        "employee.name",
+        "employee.role"
+      ],
+      "category": "content",
+      "context": "buildSystemPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:40:11"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 41,
+      "col": 11,
+      "kind": "template",
+      "text": "你是「{{p0:employee.name}}」。",
+      "raw": "`你是「${employee.name}」。`",
+      "params": [
+        "employee.name"
+      ],
+      "category": "content",
+      "context": "buildSystemPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:41:11"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 42,
+      "col": 9,
+      "kind": "template",
+      "text": "你是「{{p0:BASE_CHAT_NAME}}」，使用本机 Agent 的全局配置执行工作流节点。",
+      "raw": "`你是「${BASE_CHAT_NAME}」，使用本机 Agent 的全局配置执行工作流节点。`",
+      "params": [
+        "BASE_CHAT_NAME"
+      ],
+      "category": "content",
+      "context": "buildSystemPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:42:9"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 47,
+      "col": 7,
+      "kind": "string",
+      "text": "## 工作流协作约定",
+      "raw": "## 工作流协作约定",
+      "params": [],
+      "category": "content",
+      "context": "buildSystemPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:47:7"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 48,
+      "col": 7,
+      "kind": "string",
+      "text": "你的最终回复会作为该节点的产物，交给下游节点使用。",
+      "raw": "你的最终回复会作为该节点的产物，交给下游节点使用。",
+      "params": [],
+      "category": "content",
+      "context": "buildSystemPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:48:7"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 49,
+      "col": 7,
+      "kind": "string",
+      "text": "请只输出最终结论或交付物说明，不要重复分析过程；",
+      "raw": "请只输出最终结论或交付物说明，不要重复分析过程；",
+      "params": [],
+      "category": "content",
+      "context": "buildSystemPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:49:7"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 50,
+      "col": 7,
+      "kind": "string",
+      "text": "如果需要下游读取文件，请写出文件的完整路径。",
+      "raw": "如果需要下游读取文件，请写出文件的完整路径。",
+      "params": [],
+      "category": "content",
+      "context": "buildSystemPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:50:7"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 64,
+      "col": 7,
+      "kind": "template",
+      "text": "请完成节点「{{p0:node.name}}」分配给你的任务。",
+      "raw": "`请完成节点「${node.name}」分配给你的任务。`",
+      "params": [
+        "node.name"
+      ],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:64:7"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 70,
+      "col": 16,
+      "kind": "template",
+      "text": "## 本次运行输入 {{p0:input}}",
+      "raw": "`## 本次运行输入\\n\\n${input}`",
+      "params": [
+        "input"
+      ],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:70:16"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 84,
+      "col": 16,
+      "kind": "template",
+      "text": "### 上游节点：{{p0:predecessor?.name ?? predecessorId}} 状态：已跳过，无产物。",
+      "raw": "`### 上游节点：${predecessor?.name ?? predecessorId}\\n状态：已跳过，无产物。`",
+      "params": [
+        "predecessor?.name ?? predecessorId"
+      ],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:84:16"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 87,
+      "col": 9,
+      "kind": "template",
+      "text": "### 上游节点：{{p0:predecessor?.name ?? predecessorId}}",
+      "raw": "`### 上游节点：${predecessor?.name ?? predecessorId}`",
+      "params": [
+        "predecessor?.name ?? predecessorId"
+      ],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:87:9"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 88,
+      "col": 9,
+      "kind": "template",
+      "text": "状态：{{p0:nodeRun.status}}",
+      "raw": "`状态：${nodeRun.status}`",
+      "params": [
+        "nodeRun.status"
+      ],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:88:9"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 89,
+      "col": 30,
+      "kind": "template",
+      "text": "产物文件：{{p0:nodeRun.outputPath}}",
+      "raw": "`产物文件：${nodeRun.outputPath}`",
+      "params": [
+        "nodeRun.outputPath"
+      ],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:89:30"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 90,
+      "col": 31,
+      "kind": "template",
+      "text": "产物目录：{{p0:nodeRun.artifactDir}}",
+      "raw": "`产物目录：${nodeRun.artifactDir}`",
+      "params": [
+        "nodeRun.artifactDir"
+      ],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:90:31"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 92,
+      "col": 13,
+      "kind": "template",
+      "text": "输出摘要： {{p0:nodeRun.outputSummary}}",
+      "raw": "`输出摘要：\\n${nodeRun.outputSummary}`",
+      "params": [
+        "nodeRun.outputSummary"
+      ],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:92:13"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 93,
+      "col": 13,
+      "kind": "string",
+      "text": "输出摘要：无",
+      "raw": "输出摘要：无",
+      "params": [],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:93:13"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 94,
+      "col": 9,
+      "kind": "string",
+      "text": "需要完整内容时，请直接读取上面的产物文件。",
+      "raw": "需要完整内容时，请直接读取上面的产物文件。",
+      "params": [],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:94:9"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 99,
+      "col": 16,
+      "kind": "template",
+      "text": "## 上游产物 {{p0:blocks.filter(Boolean).join(\"\\n\\n\")}}",
+      "raw": "`## 上游产物\\n\\n${blocks.filter(Boolean).join(\"\\n\\n\")}`",
+      "params": [
+        "blocks.filter(Boolean).join(\"\\n\\n\")"
+      ],
+      "category": "content",
+      "context": "buildPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:99:16"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 114,
+      "col": 5,
+      "kind": "string",
+      "text": "上一次输出未通过人工审核，请基于你上一次的产物直接修改，不要从头重做。",
+      "raw": "上一次输出未通过人工审核，请基于你上一次的产物直接修改，不要从头重做。",
+      "params": [],
+      "category": "content",
+      "context": "buildRevisionPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:114:5"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 115,
+      "col": 12,
+      "kind": "template",
+      "text": "审核意见：{{p0:note}}",
+      "raw": "`审核意见：${note}`",
+      "params": [
+        "note"
+      ],
+      "category": "content",
+      "context": "buildRevisionPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:115:12"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 115,
+      "col": 29,
+      "kind": "string",
+      "text": "审核人未填写具体意见，请自行复核并改进。",
+      "raw": "审核人未填写具体意见，请自行复核并改进。",
+      "params": [],
+      "category": "content",
+      "context": "buildRevisionPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:115:29"
+    },
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "line": 116,
+      "col": 5,
+      "kind": "string",
+      "text": "修改完成后，只输出最终的完整版本。",
+      "raw": "修改完成后，只输出最终的完整版本。",
+      "params": [],
+      "category": "content",
+      "context": "buildRevisionPrompt",
+      "module": "main/workflow",
+      "id": "src/main/workflow/prompts.ts:116:5"
+    },
+    {
+      "file": "src/main/workflow/trigger-scheduler.ts",
+      "line": 156,
+      "col": 13,
+      "kind": "template",
+      "text": "[trigger] 工作流 {{p0:item.workflowId}} 等待运行名额超时，本次触发已放弃",
+      "raw": "`[trigger] 工作流 ${item.workflowId} 等待运行名额超时，本次触发已放弃`",
+      "params": [
+        "item.workflowId"
+      ],
+      "category": "error",
+      "context": "createTriggerScheduler",
+      "module": "main/workflow",
+      "id": "src/main/workflow/trigger-scheduler.ts:156:13"
+    },
+    {
+      "file": "src/main/workflow/trigger-scheduler.ts",
+      "line": 167,
+      "col": 13,
+      "kind": "template",
+      "text": "[trigger] 触发器 {{p0:item.triggerId}} 启动工作流 {{p1:item.workflowId}} 失败：{{p2:message}}",
+      "raw": "`[trigger] 触发器 ${item.triggerId} 启动工作流 ${item.workflowId} 失败：${message}`",
+      "params": [
+        "item.triggerId",
+        "item.workflowId",
+        "message"
+      ],
+      "category": "error",
+      "context": "createTriggerScheduler",
+      "module": "main/workflow",
+      "id": "src/main/workflow/trigger-scheduler.ts:167:13"
+    },
+    {
+      "file": "src/main/workflow/trigger-scheduler.ts",
+      "line": 231,
+      "col": 29,
+      "kind": "template",
+      "text": "[trigger] 扫描触发器失败：{{p0:String(err)}}",
+      "raw": "`[trigger] 扫描触发器失败：${String(err)}`",
+      "params": [
+        "String(err)"
+      ],
+      "category": "error",
+      "context": "createTriggerScheduler",
+      "module": "main/workflow",
+      "id": "src/main/workflow/trigger-scheduler.ts:231:29"
+    },
+    {
+      "file": "src/renderer/App.tsx",
+      "line": 217,
+      "col": 21,
+      "kind": "string",
+      "text": "[nova] Agent 检测失败：",
+      "raw": "[nova] Agent 检测失败：",
+      "params": [],
+      "category": "error",
+      "context": "App",
+      "module": "renderer/App.tsx",
+      "id": "src/renderer/App.tsx:217:21"
+    },
+    {
+      "file": "src/renderer/App.tsx",
+      "line": 221,
+      "col": 21,
+      "kind": "string",
+      "text": "[nova] 皮肤设置加载失败：",
+      "raw": "[nova] 皮肤设置加载失败：",
+      "params": [],
+      "category": "error",
+      "context": "App",
+      "module": "renderer/App.tsx",
+      "id": "src/renderer/App.tsx:221:21"
+    },
+    {
+      "file": "src/renderer/App.tsx",
+      "line": 229,
+      "col": 23,
+      "kind": "string",
+      "text": "[nova] 工作区 / 会话加载失败：",
+      "raw": "[nova] 工作区 / 会话加载失败：",
+      "params": [],
+      "category": "error",
+      "context": "App",
+      "module": "renderer/App.tsx",
+      "id": "src/renderer/App.tsx:229:23"
+    },
+    {
+      "file": "src/renderer/App.tsx",
+      "line": 234,
+      "col": 21,
+      "kind": "string",
+      "text": "[nova] 自动化任务加载失败：",
+      "raw": "[nova] 自动化任务加载失败：",
+      "params": [],
+      "category": "error",
+      "context": "App",
+      "module": "renderer/App.tsx",
+      "id": "src/renderer/App.tsx:234:21"
+    },
+    {
+      "file": "src/renderer/components/app/Sidebar.tsx",
+      "line": 166,
+      "col": 18,
+      "kind": "template",
+      "text": "px-3 {{p0:PAD_TRANSITION}} {{p1:collapsed ? \"pt-3\" : first ? /* 第一组上方没有上一组的内容，单独补足与组间一致的 24px 呼吸 */ \"pb-2 pt-6\" : \"pb-2 pt-4\"}}",
+      "raw": "`px-3 ${PAD_TRANSITION} ${\r\n        collapsed\r\n          ? \"pt-3\"\r\n          : first\r\n            ? /* 第一组上方没有上一组的内容，单独补足与组间一致的 24px 呼吸 */\r\n              \"pb-2 pt-6\"\r\n            : \"pb-2 pt-4\"\r\n      }`",
+      "params": [
+        "PAD_TRANSITION",
+        "collapsed ? \"pt-3\" : first ? /* 第一组上方没有上一组的内容，单独补足与组间一致的 24px 呼吸 */ \"pb-2 pt-6\" : \"pb-2 pt-4\""
+      ],
+      "category": "ui",
+      "context": "SidebarGroup",
+      "module": "renderer/app",
+      "id": "src/renderer/components/app/Sidebar.tsx:166:18"
+    },
+    {
+      "file": "src/renderer/components/automation/TaskDetailDrawer.tsx",
+      "line": 82,
+      "col": 20,
+      "kind": "string",
+      "text": "[automation] 任务执行记录读取失败：",
+      "raw": "[automation] 任务执行记录读取失败：",
+      "params": [],
+      "category": "ui",
+      "context": "TaskDetailDrawer",
+      "module": "renderer/automation",
+      "id": "src/renderer/components/automation/TaskDetailDrawer.tsx:82:20"
+    },
+    {
+      "file": "src/renderer/components/files/PreviewExtras.tsx",
+      "line": 23,
+      "col": 20,
+      "kind": "string",
+      "text": "永和九年，岁在癸丑，暮春之初，会于会稽山阴之兰亭。",
+      "raw": "永和九年，岁在癸丑，暮春之初，会于会稽山阴之兰亭。",
+      "params": [],
+      "category": "ui",
+      "context": "SAMPLE_CJK",
+      "module": "renderer/files",
+      "id": "src/renderer/components/files/PreviewExtras.tsx:23:20"
+    },
+    {
+      "file": "src/renderer/components/todos/TagInput.tsx",
+      "line": 92,
+      "col": 77,
+      "kind": "string",
+      "text": "，",
+      "raw": "，",
+      "params": [],
+      "category": "ui",
+      "context": "TagInput",
+      "module": "renderer/todos",
+      "id": "src/renderer/components/todos/TagInput.tsx:92:77"
+    },
+    {
+      "file": "src/renderer/components/ui/ErrorBoundary.tsx",
+      "line": 28,
+      "col": 19,
+      "kind": "string",
+      "text": "[nova] 界面渲染异常：",
+      "raw": "[nova] 界面渲染异常：",
+      "params": [],
+      "category": "error",
+      "context": "ErrorBoundary",
+      "module": "renderer/ui",
+      "id": "src/renderer/components/ui/ErrorBoundary.tsx:28:19"
+    },
+    {
+      "file": "src/renderer/components/workspaces/GitTab.tsx",
+      "line": 822,
+      "col": 43,
+      "kind": "string",
+      "text": "未检测到 git",
+      "raw": "未检测到 git",
+      "params": [],
+      "category": "error",
+      "context": "GitTab",
+      "module": "renderer/workspaces",
+      "id": "src/renderer/components/workspaces/GitTab.tsx:822:43"
+    },
+    {
+      "file": "src/renderer/skins/nova-lapis/index.ts",
+      "line": 12,
+      "col": 16,
+      "kind": "string",
+      "text": "Nova · 青金",
+      "raw": "Nova · 青金",
+      "params": [],
+      "category": "ui",
+      "context": "variant",
+      "module": "renderer/skins",
+      "id": "src/renderer/skins/nova-lapis/index.ts:12:16"
+    },
+    {
+      "file": "src/renderer/skins/nova-lapis/index.ts",
+      "line": 13,
+      "col": 16,
+      "kind": "string",
+      "text": "青金石深蓝、金色矿脉、冷青结构",
+      "raw": "青金石深蓝、金色矿脉、冷青结构",
+      "params": [],
+      "category": "ui",
+      "context": "variant",
+      "module": "renderer/skins",
+      "id": "src/renderer/skins/nova-lapis/index.ts:13:16"
+    },
+    {
+      "file": "src/renderer/skins/nova-linen/index.ts",
+      "line": 14,
+      "col": 16,
+      "kind": "string",
+      "text": "Nova · 亚麻",
+      "raw": "Nova · 亚麻",
+      "params": [],
+      "category": "ui",
+      "context": "variant",
+      "module": "renderer/skins",
+      "id": "src/renderer/skins/nova-linen/index.ts:14:16"
+    },
+    {
+      "file": "src/renderer/skins/nova-linen/index.ts",
+      "line": 15,
+      "col": 16,
+      "kind": "string",
+      "text": "暖灰亚麻、藏青、低饱和商务",
+      "raw": "暖灰亚麻、藏青、低饱和商务",
+      "params": [],
+      "category": "ui",
+      "context": "variant",
+      "module": "renderer/skins",
+      "id": "src/renderer/skins/nova-linen/index.ts:15:16"
+    },
+    {
+      "file": "src/renderer/skins/nova-obsidian/index.ts",
+      "line": 14,
+      "col": 16,
+      "kind": "string",
+      "text": "Nova · 曜石",
+      "raw": "Nova · 曜石",
+      "params": [],
+      "category": "ui",
+      "context": "variant",
+      "module": "renderer/skins",
+      "id": "src/renderer/skins/nova-obsidian/index.ts:14:16"
+    },
+    {
+      "file": "src/renderer/skins/nova-obsidian/index.ts",
+      "line": 15,
+      "col": 16,
+      "kind": "string",
+      "text": "纯黑 OLED、零色偏石墨、蓝色",
+      "raw": "纯黑 OLED、零色偏石墨、蓝色",
+      "params": [],
+      "category": "ui",
+      "context": "variant",
+      "module": "renderer/skins",
+      "id": "src/renderer/skins/nova-obsidian/index.ts:15:16"
+    },
+    {
+      "file": "src/renderer/skins/nova-porcelain/index.ts",
+      "line": 12,
+      "col": 16,
+      "kind": "string",
+      "text": "Nova · 素瓷",
+      "raw": "Nova · 素瓷",
+      "params": [],
+      "category": "ui",
+      "context": "variant",
+      "module": "renderer/skins",
+      "id": "src/renderer/skins/nova-porcelain/index.ts:12:16"
+    },
+    {
+      "file": "src/renderer/skins/nova-porcelain/index.ts",
+      "line": 13,
+      "col": 16,
+      "kind": "string",
+      "text": "高亮白瓷、品牌蓝、暖砂气泡",
+      "raw": "高亮白瓷、品牌蓝、暖砂气泡",
+      "params": [],
+      "category": "ui",
+      "context": "variant",
+      "module": "renderer/skins",
+      "id": "src/renderer/skins/nova-porcelain/index.ts:13:16"
+    },
+    {
+      "file": "src/renderer/skins/registry.ts",
+      "line": 25,
+      "col": 19,
+      "kind": "string",
+      "text": "未加载到任何皮肤，请检查 src/renderer/skins/<id>/index.ts",
+      "raw": "未加载到任何皮肤，请检查 src/renderer/skins/<id>/index.ts",
+      "params": [],
+      "category": "error",
+      "context": "",
+      "module": "renderer/skins",
+      "id": "src/renderer/skins/registry.ts:25:19"
+    },
+    {
+      "file": "src/renderer/skins/registry.ts",
+      "line": 35,
+      "col": 5,
+      "kind": "template",
+      "text": "皮肤 id 已退役、禁止复用：{{p0:retired.map((skin) => skin.id).join(\", \")}}",
+      "raw": "`皮肤 id 已退役、禁止复用：${retired.map((skin) => skin.id).join(\", \")}`",
+      "params": [
+        "retired.map((skin) => skin.id).join(\", \")"
+      ],
+      "category": "error",
+      "context": "",
+      "module": "renderer/skins",
+      "id": "src/renderer/skins/registry.ts:35:5"
+    },
+    {
+      "file": "src/renderer/skins/registry.ts",
+      "line": 49,
+      "col": 5,
+      "kind": "template",
+      "text": "默认皮肤不一致：registry 排首位的是 {{p0:skins[0].id}}，",
+      "raw": "`默认皮肤不一致：registry 排首位的是 ${skins[0].id}，`",
+      "params": [
+        "skins[0].id"
+      ],
+      "category": "error",
+      "context": "",
+      "module": "renderer/skins",
+      "id": "src/renderer/skins/registry.ts:49:5"
+    },
+    {
+      "file": "src/renderer/skins/registry.ts",
+      "line": 50,
+      "col": 7,
+      "kind": "template",
+      "text": "shared/skin-default 声明的是 {{p0:DEFAULT_SKIN_ID}}",
+      "raw": "`shared/skin-default 声明的是 ${DEFAULT_SKIN_ID}`",
+      "params": [
+        "DEFAULT_SKIN_ID"
+      ],
+      "category": "error",
+      "context": "",
+      "module": "renderer/skins",
+      "id": "src/renderer/skins/registry.ts:50:7"
+    },
+    {
+      "file": "src/renderer/skins/typography.ts",
+      "line": 36,
+      "col": 12,
+      "kind": "string",
+      "text": "系统默认",
+      "raw": "系统默认",
+      "params": [],
+      "category": "ui",
+      "context": "FONT_PRESETS",
+      "module": "renderer/skins",
+      "id": "src/renderer/skins/typography.ts:36:12"
+    },
+    {
+      "file": "src/renderer/skins/typography.ts",
+      "line": 42,
+      "col": 12,
+      "kind": "string",
+      "text": "微软雅黑",
+      "raw": "微软雅黑",
+      "params": [],
+      "category": "ui",
+      "context": "FONT_PRESETS",
+      "module": "renderer/skins",
+      "id": "src/renderer/skins/typography.ts:42:12"
+    },
+    {
+      "file": "src/renderer/skins/typography.ts",
+      "line": 48,
+      "col": 12,
+      "kind": "string",
+      "text": "等宽",
+      "raw": "等宽",
+      "params": [],
+      "category": "ui",
+      "context": "FONT_PRESETS",
+      "module": "renderer/skins",
+      "id": "src/renderer/skins/typography.ts:48:12"
+    },
+    {
+      "file": "src/renderer/skins/typography.ts",
+      "line": 54,
+      "col": 12,
+      "kind": "string",
+      "text": "思源黑体",
+      "raw": "思源黑体",
+      "params": [],
+      "category": "ui",
+      "context": "FONT_PRESETS",
+      "module": "renderer/skins",
+      "id": "src/renderer/skins/typography.ts:54:12"
+    },
+    {
+      "file": "src/renderer/skins/typography.ts",
+      "line": 60,
+      "col": 12,
+      "kind": "string",
+      "text": "宋体",
+      "raw": "宋体",
+      "params": [],
+      "category": "ui",
+      "context": "FONT_PRESETS",
+      "module": "renderer/skins",
+      "id": "src/renderer/skins/typography.ts:60:12"
+    },
+    {
+      "file": "src/renderer/skins/typography.ts",
+      "line": 66,
+      "col": 12,
+      "kind": "string",
+      "text": "楷体",
+      "raw": "楷体",
+      "params": [],
+      "category": "ui",
+      "context": "FONT_PRESETS",
+      "module": "renderer/skins",
+      "id": "src/renderer/skins/typography.ts:66:12"
+    },
+    {
+      "file": "src/renderer/skins/validate.ts",
+      "line": 40,
+      "col": 18,
+      "kind": "template",
+      "text": "[skin] 以下皮肤缺少必填 token： {{p0:failures.join(\"\\n\")}}",
+      "raw": "`[skin] 以下皮肤缺少必填 token：\\n${failures.join(\"\\n\")}`",
+      "params": [
+        "failures.join(\"\\n\")"
+      ],
+      "category": "ui",
+      "context": "validateSkins",
+      "module": "renderer/skins",
+      "id": "src/renderer/skins/validate.ts:40:18"
+    },
+    {
+      "file": "src/renderer/stores/chat.ts",
+      "line": 1145,
+      "col": 21,
+      "kind": "string",
+      "text": "[chat] 历史回放失败",
+      "raw": "[chat] 历史回放失败",
+      "params": [],
+      "category": "error",
+      "context": "useChatStore",
+      "module": "renderer/stores",
+      "id": "src/renderer/stores/chat.ts:1145:21"
+    },
+    {
+      "file": "src/renderer/stores/chat.ts",
+      "line": 1215,
+      "col": 21,
+      "kind": "string",
+      "text": "[chat] 载入更早消息失败",
+      "raw": "[chat] 载入更早消息失败",
+      "params": [],
+      "category": "error",
+      "context": "useChatStore",
+      "module": "renderer/stores",
+      "id": "src/renderer/stores/chat.ts:1215:21"
+    },
+    {
+      "file": "src/renderer/stores/chat.ts",
+      "line": 1563,
+      "col": 42,
+      "kind": "string",
+      "text": "[chat] 会话列表刷新失败",
+      "raw": "[chat] 会话列表刷新失败",
+      "params": [],
+      "category": "ui",
+      "context": "useChatStore",
+      "module": "renderer/stores",
+      "id": "src/renderer/stores/chat.ts:1563:42"
+    },
+    {
+      "file": "src/renderer/stores/chat.ts",
+      "line": 1870,
+      "col": 38,
+      "kind": "string",
+      "text": "[chat] 会话列表刷新失败",
+      "raw": "[chat] 会话列表刷新失败",
+      "params": [],
+      "category": "ui",
+      "context": "useChatStore",
+      "module": "renderer/stores",
+      "id": "src/renderer/stores/chat.ts:1870:38"
+    },
+    {
+      "file": "src/renderer/stores/chat.ts",
+      "line": 1910,
+      "col": 38,
+      "kind": "string",
+      "text": "[chat] 会话列表刷新失败",
+      "raw": "[chat] 会话列表刷新失败",
+      "params": [],
+      "category": "ui",
+      "context": "useChatStore",
+      "module": "renderer/stores",
+      "id": "src/renderer/stores/chat.ts:1910:38"
+    },
+    {
+      "file": "src/renderer/stores/chat.ts",
+      "line": 1936,
+      "col": 36,
+      "kind": "string",
+      "text": "[chat] 会话列表刷新失败",
+      "raw": "[chat] 会话列表刷新失败",
+      "params": [],
+      "category": "ui",
+      "context": "useChatStore",
+      "module": "renderer/stores",
+      "id": "src/renderer/stores/chat.ts:1936:36"
+    },
+    {
+      "file": "src/shared/contracts/ipc.ts",
+      "line": 97,
+      "col": 40,
+      "kind": "string",
+      "text": "会话仍在使用该员工",
+      "raw": "会话仍在使用该员工",
+      "params": [],
+      "category": "shared",
+      "context": "EMPLOYEE_SESSION_IN_USE",
+      "module": "shared/contracts",
+      "id": "src/shared/contracts/ipc.ts:97:40"
+    },
+    {
+      "file": "src/shared/report.ts",
+      "line": 78,
+      "col": 20,
+      "kind": "string",
+      "text": "周报",
+      "raw": "周报",
+      "params": [],
+      "category": "shared",
+      "context": "REPORT_TAG",
+      "module": "shared",
+      "id": "src/shared/report.ts:78:20"
+    },
+    {
+      "file": "src/shared/session-title.ts",
+      "line": 27,
+      "col": 20,
+      "kind": "template",
+      "text": "会话标题，不超过 {{p0:SESSION_TITLE_MAX_CHARS}} 个字",
+      "raw": "`会话标题，不超过 ${SESSION_TITLE_MAX_CHARS} 个字`",
+      "params": [
+        "SESSION_TITLE_MAX_CHARS"
+      ],
+      "category": "content",
+      "context": "SESSION_TITLE_SCHEMA",
+      "module": "shared",
+      "id": "src/shared/session-title.ts:27:20"
+    },
+    {
+      "file": "src/shared/session-title.ts",
+      "line": 65,
+      "col": 5,
+      "kind": "string",
+      "text": "你负责给聊天会话起标题。",
+      "raw": "你负责给聊天会话起标题。",
+      "params": [],
+      "category": "content",
+      "context": "buildSessionTitlePrompt",
+      "module": "shared",
+      "id": "src/shared/session-title.ts:65:5"
+    },
+    {
+      "file": "src/shared/session-title.ts",
+      "line": 66,
+      "col": 5,
+      "kind": "template",
+      "text": "把下面用户的第一条问题概括成不超过 {{p0:SESSION_TITLE_MAX_CHARS}} 个字的标题。",
+      "raw": "`把下面用户的第一条问题概括成不超过 ${SESSION_TITLE_MAX_CHARS} 个字的标题。`",
+      "params": [
+        "SESSION_TITLE_MAX_CHARS"
+      ],
+      "category": "content",
+      "context": "buildSessionTitlePrompt",
+      "module": "shared",
+      "id": "src/shared/session-title.ts:66:5"
+    },
+    {
+      "file": "src/shared/session-title.ts",
+      "line": 67,
+      "col": 5,
+      "kind": "string",
+      "text": "只保留关键对象和动作，去掉寒暄、称呼和语气词。",
+      "raw": "只保留关键对象和动作，去掉寒暄、称呼和语气词。",
+      "params": [],
+      "category": "content",
+      "context": "buildSessionTitlePrompt",
+      "module": "shared",
+      "id": "src/shared/session-title.ts:67:5"
+    },
+    {
+      "file": "src/shared/session-title.ts",
+      "line": 68,
+      "col": 5,
+      "kind": "string",
+      "text": "不要标点、引号、书名号，也不要解释或输出多个候选。",
+      "raw": "不要标点、引号、书名号，也不要解释或输出多个候选。",
+      "params": [],
+      "category": "content",
+      "context": "buildSessionTitlePrompt",
+      "module": "shared",
+      "id": "src/shared/session-title.ts:68:5"
+    },
+    {
+      "file": "src/shared/session-title.ts",
+      "line": 69,
+      "col": 5,
+      "kind": "string",
+      "text": "只输出标题本身。",
+      "raw": "只输出标题本身。",
+      "params": [],
+      "category": "content",
+      "context": "buildSessionTitlePrompt",
+      "module": "shared",
+      "id": "src/shared/session-title.ts:69:5"
+    },
+    {
+      "file": "src/shared/session-title.ts",
+      "line": 71,
+      "col": 5,
+      "kind": "string",
+      "text": "用户问题：",
+      "raw": "用户问题：",
+      "params": [],
+      "category": "content",
+      "context": "buildSessionTitlePrompt",
+      "module": "shared",
+      "id": "src/shared/session-title.ts:71:5"
+    },
+    {
+      "file": "src/shared/session-title.ts",
+      "line": 150,
+      "col": 22,
+      "kind": "string",
+      "text": "，",
+      "raw": "，",
+      "params": [],
+      "category": "content",
+      "context": "limitTitleChars",
+      "module": "shared",
+      "id": "src/shared/session-title.ts:150:22"
+    },
+    {
+      "file": "src/shared/session-title.ts",
+      "line": 152,
+      "col": 22,
+      "kind": "string",
+      "text": "；",
+      "raw": "；",
+      "params": [],
+      "category": "content",
+      "context": "limitTitleChars",
+      "module": "shared",
+      "id": "src/shared/session-title.ts:152:22"
+    },
+    {
+      "file": "src/shared/session-title.ts",
+      "line": 154,
+      "col": 22,
+      "kind": "string",
+      "text": "、",
+      "raw": "、",
+      "params": [],
+      "category": "content",
+      "context": "limitTitleChars",
+      "module": "shared",
+      "id": "src/shared/session-title.ts:154:22"
+    },
+    {
+      "file": "src/shared/session-title.ts",
+      "line": 155,
+      "col": 22,
+      "kind": "string",
+      "text": "：",
+      "raw": "：",
+      "params": [],
+      "category": "content",
+      "context": "limitTitleChars",
+      "module": "shared",
+      "id": "src/shared/session-title.ts:155:22"
+    }
+  ],
+  "unique": [
+    {
+      "text": "[chat] 会话列表刷新失败",
+      "count": 4,
+      "categories": [
+        "ui"
+      ],
+      "files": [
+        "src/renderer/stores/chat.ts"
+      ]
+    },
+    {
+      "text": "，",
+      "count": 2,
+      "categories": [
+        "content",
+        "ui"
+      ],
+      "files": [
+        "src/renderer/components/todos/TagInput.tsx",
+        "src/shared/session-title.ts"
+      ]
+    },
+    {
+      "text": "[agent] 授权结束通知回调失败：",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/agents/agent-service.ts"
+      ]
+    },
+    {
+      "text": "[agent] 会话 {{p0:sessionId}} 未在 {{p1:timeoutMs}}ms 内结束，继续清理",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/agents/agent-service.ts"
+      ]
+    },
+    {
+      "text": "[agent] 授权通知回调失败：",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/agents/agent-service.ts"
+      ]
+    },
+    {
+      "text": "[agent] 运行成功通知回调失败：",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/agents/agent-service.ts"
+      ]
+    },
+    {
+      "text": "[usage] 记录用量失败：",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/agents/agent-service.ts"
+      ]
+    },
+    {
+      "text": "[agent] 退出时仍有 {{p0:pending}} 个会话未在 {{p1:SHUTDOWN_TIMEOUT_MS}}ms 内收尾，继续退出",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/agents/agent-service.ts"
+      ]
+    },
+    {
+      "text": "通用助手",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/agents/chat-identity.ts"
+      ]
+    },
+    {
+      "text": "[session] 未找到旧会话文件，将开启新的 CLI 上下文：{{p0:session.id}}",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/agents/claude/chat-runtime.ts"
+      ]
+    },
+    {
+      "text": "[transport] 单行输出超过 {{p0:MAX_LINE_CHARS}} 字符，已丢弃该行",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/agents/transport.ts"
+      ]
+    },
+    {
+      "text": "[automation] 任务收尾失败：",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/automation/scheduler.ts"
+      ]
+    },
+    {
+      "text": "[automation] 会话运行时警告： {{p0:run.warnings.join(\"\\n\")}}",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/automation/scheduler.ts"
+      ]
+    },
+    {
+      "text": "[automation] 轮询失败：",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/automation/scheduler.ts"
+      ]
+    },
+    {
+      "text": "[db] 旧版本数据库已备份至 {{p0:backup}}，按当前 schema 重建",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/db/schema.ts"
+      ]
+    },
+    {
+      "text": "CREATE TABLE IF NOT EXISTS projects ( id TEXT PRIMARY KEY, name TEXT NOT NULL, cwd TEXT NOT NULL, -- 手动排序值：工作区页拖动后按该值升序展示； -- 新建工作区取当前最小值 - 1，因此默认排在最前。 sort_order INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL ); CREATE TABLE IF NOT EXISTS sessions ( id TEXT PRIMARY KEY, project_id TEXT, -- 会话绑定的数字员工；NULL 表示普通会话（走 Agent 全局配置） employee_id TEXT, agent_id TEXT NOT NULL, agent_session_id TEXT, title TEXT NOT NULL, cwd TEXT NOT NULL, config_dir TEXT, -- 会话级权限模式；NULL 表示沿用 Agent 配置的默认值 permission_mode TEXT, -- 会话级模型覆盖（完整 ID）；NULL 表示沿用 Agent 配置的默认模型 model TEXT, source TEXT NOT NULL DEFAULT 'chat', message_count INTEGER NOT NULL DEFAULT 0, -- 本地 messages 是否已经覆盖完整历史。 -- 0 表示会话可能还有 CLI 侧历史未被导入，下一次运行前会先补全。 history_complete INTEGER NOT NULL DEFAULT 0, -- 置顶时间；NULL 表示未置顶。只影响列表顺序，不改 updated_at。 pinned_at INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL ); CREATE TABLE IF NOT EXISTS messages ( id TEXT PRIMARY KEY, session_id TEXT NOT NULL, role TEXT NOT NULL, -- 本条回复的数字员工；NULL 表示 Agent 全局配置 employee_id TEXT, content_json TEXT NOT NULL, timestamp INTEGER NOT NULL, FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE ); -- 消息按会话回放时始终是 (session_id, timestamp) 有序读取 CREATE INDEX IF NOT EXISTS idx_messages_session_time ON messages (session_id, timestamp); -- 用量账本：每次 Agent 运行结束追加一行（一轮 = 一行）。 -- 只记录 result 行的整轮汇总；scope=\"context\" 的快照不进入这里。 -- 会话删除后账本保留，统计页仍能看到历史消耗。 CREATE TABLE IF NOT EXISTS usage_events ( id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, project_id TEXT, -- chat / workflow / automation source TEXT NOT NULL, employee_id TEXT, agent_id TEXT, model TEXT, input_tokens INTEGER NOT NULL DEFAULT 0, cache_read_tokens INTEGER NOT NULL DEFAULT 0, cache_write_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0, cost_usd REAL NOT NULL DEFAULT 0, -- 1 表示 CLI 没有回报 cost，这一行是按模型价目估算的 cost_estimated INTEGER NOT NULL DEFAULT 0, duration_ms INTEGER, created_at INTEGER NOT NULL ); CREATE INDEX IF NOT EXISTS idx_usage_events_created ON usage_events (created_at); CREATE INDEX IF NOT EXISTS idx_usage_events_source_created ON usage_events (source, created_at); CREATE INDEX IF NOT EXISTS idx_usage_events_employee_created ON usage_events (employee_id, created_at); CREATE INDEX IF NOT EXISTS idx_usage_events_model_created ON usage_events (model, created_at); CREATE TABLE IF NOT EXISTS settings ( key TEXT PRIMARY KEY, value TEXT NOT NULL ); CREATE TABLE IF NOT EXISTS automation_tasks ( id TEXT PRIMARY KEY, prompt TEXT NOT NULL, project_id TEXT NOT NULL, agent_id TEXT NOT NULL, -- 指定执行任务的数字员工；NULL 表示通用助手（Agent 全局配置） employee_id TEXT, status TEXT NOT NULL DEFAULT 'pending', session_id TEXT, created_at INTEGER NOT NULL, started_at INTEGER, completed_at INTEGER, error TEXT ); -- 个人待办：与应用内其它实体完全独立，只服务「记录 → 完成」这一条链路。 -- tags_json 存字符串数组；sort_order 为手动排序值，新条目取当前最小值 - 1， -- 因此默认排在最前面。 CREATE TABLE IF NOT EXISTS todos ( id TEXT PRIMARY KEY, title TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', priority TEXT NOT NULL DEFAULT 'normal', due_at INTEGER, tags_json TEXT NOT NULL DEFAULT '[]', done INTEGER NOT NULL DEFAULT 0, completed_at INTEGER, sort_order INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL ); CREATE INDEX IF NOT EXISTS idx_todos_done_completed ON todos (done, completed_at DESC); -- 常用提示词：独立资产，只服务「收藏 → 查找 → 复用」。 -- tags_json 存字符串数组；收藏条目在列表里固定排在前面。 CREATE TABLE IF NOT EXISTS prompts ( id TEXT PRIMARY KEY, title TEXT NOT NULL, content TEXT NOT NULL DEFAULT '', tags_json TEXT NOT NULL DEFAULT '[]', favorite INTEGER NOT NULL DEFAULT 0, -- 手动排序值：提示词页拖动 / 右键排序后按该值升序展示 sort_order INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL ); CREATE INDEX IF NOT EXISTS idx_prompts_favorite_updated ON prompts (favorite DESC, updated_at DESC); CREATE TABLE IF NOT EXISTS workflows ( id TEXT PRIMARY KEY, workspace_id TEXT, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', graph_json TEXT NOT NULL DEFAULT '{\"nodes\":[],\"edges\":[]}', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL ); -- 触发器与工作流是多对多：一个触发器可定时启动多条工作流， -- 一条工作流也可以被多个触发器驱动。 CREATE TABLE IF NOT EXISTS workflow_triggers ( id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', schedule_json TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, last_fired_at INTEGER, next_fire_at INTEGER, last_error TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL ); CREATE TABLE IF NOT EXISTS workflow_trigger_bindings ( trigger_id TEXT NOT NULL, workflow_id TEXT NOT NULL, PRIMARY KEY (trigger_id, workflow_id) ); CREATE INDEX IF NOT EXISTS idx_workflow_trigger_bindings_workflow ON workflow_trigger_bindings (workflow_id); CREATE TABLE IF NOT EXISTS workflow_runs ( id TEXT PRIMARY KEY, workflow_id TEXT NOT NULL, workspace_id TEXT NOT NULL, workflow_name TEXT NOT NULL, workspace_path TEXT NOT NULL, graph_json TEXT NOT NULL, artifact_dir TEXT NOT NULL, status TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'manual', trigger_id TEXT, label TEXT, input TEXT, error TEXT, created_at INTEGER NOT NULL, started_at INTEGER, finished_at INTEGER ); CREATE TABLE IF NOT EXISTS workflow_node_runs ( id TEXT PRIMARY KEY, run_id TEXT NOT NULL, node_id TEXT NOT NULL, node_name TEXT NOT NULL, node_type TEXT NOT NULL, employee_id TEXT, employee_name TEXT, agent_id TEXT, status TEXT NOT NULL, attempt INTEGER NOT NULL DEFAULT 1, round INTEGER NOT NULL DEFAULT 1, max_retries INTEGER NOT NULL DEFAULT 0, session_id TEXT, artifact_dir TEXT, input_path TEXT, output_path TEXT, output_summary TEXT, error TEXT, decision TEXT, decision_note TEXT, decided_at INTEGER, started_at INTEGER, finished_at INTEGER ); CREATE TABLE IF NOT EXISTS workflow_run_events ( seq INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL, node_run_id TEXT, type TEXT NOT NULL, payload_json TEXT NOT NULL, created_at INTEGER NOT NULL ); CREATE TABLE IF NOT EXISTS workflow_node_attempts ( id TEXT PRIMARY KEY, run_id TEXT NOT NULL, node_run_id TEXT NOT NULL, attempt INTEGER NOT NULL, -- 同一 attempt 内人工要求修改会复用会话，用 round 区分每一轮调用 round INTEGER NOT NULL DEFAULT 1, -- initial / retry / revise kind TEXT NOT NULL DEFAULT 'initial', session_id TEXT, artifact_dir TEXT, -- 本轮在 messages 表里的起止消息，运行详情据此切分对话 user_message_id TEXT, assistant_message_id TEXT, created_at INTEGER NOT NULL ); CREATE INDEX IF NOT EXISTS idx_workflow_node_runs_run ON workflow_node_runs (run_id); CREATE INDEX IF NOT EXISTS idx_workflow_node_attempts_run ON workflow_node_attempts (run_id); CREATE INDEX IF NOT EXISTS idx_workflow_run_events_run ON workflow_run_events (run_id, seq); -- 节点详情 / 告警列表按 node_run_id 过滤并按 seq 排序 CREATE INDEX IF NOT EXISTS idx_workflow_run_events_node ON workflow_run_events (node_run_id, seq); -- 运行记录列表按工作流 / 工作区过滤并按创建时间倒序，三条路径都要走索引 CREATE INDEX IF NOT EXISTS idx_workflow_runs_workflow ON workflow_runs (workflow_id, created_at DESC); CREATE INDEX IF NOT EXISTS idx_workflow_runs_workspace ON workflow_runs (workspace_id, created_at DESC); CREATE INDEX IF NOT EXISTS idx_workflow_runs_created ON workflow_runs (created_at DESC); CREATE TABLE IF NOT EXISTS digital_employees ( id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', avatar TEXT, system_prompt TEXT NOT NULL DEFAULT '', mcp_servers_json TEXT NOT NULL DEFAULT '[]', skills_json TEXT NOT NULL DEFAULT '[]', knowledge_json TEXT NOT NULL DEFAULT '[]', enabled INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL ); CREATE TABLE IF NOT EXISTS knowledge_documents ( id INTEGER PRIMARY KEY AUTOINCREMENT, kb_id TEXT NOT NULL, relative_path TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, updated_at INTEGER NOT NULL, content TEXT NOT NULL, UNIQUE (kb_id, relative_path) ); CREATE INDEX IF NOT EXISTS idx_knowledge_documents_kb ON knowledge_documents (kb_id);",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/db/schema.ts"
+      ]
+    },
+    {
+      "text": "-- 旧索引的谓词是 source <> 'workflow'，会把自动化会话也算进聊天列表， -- 因此必须删掉重建；仅改 CREATE 语句不会更新已存在的索引。 DROP INDEX IF EXISTS idx_sessions_chat_updated; CREATE INDEX IF NOT EXISTS idx_sessions_chat_updated ON sessions (updated_at DESC) WHERE source = 'chat'; CREATE INDEX IF NOT EXISTS idx_sessions_project ON sessions (project_id); CREATE INDEX IF NOT EXISTS idx_sessions_employee ON sessions (employee_id); -- 自动化任务详情 / 旧数据反查会话 CREATE INDEX IF NOT EXISTS idx_automation_tasks_session ON automation_tasks (session_id); -- 节点详情 / 尝试列表按节点过滤 CREATE INDEX IF NOT EXISTS idx_workflow_node_attempts_node ON workflow_node_attempts (node_run_id, attempt, round);",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/db/schema.ts"
+      ]
+    },
+    {
+      "text": "[employee] 运行时目录迁移未完成（{{p0:errorMessage(err)}}），已复制到 {{p1:runtimeHome}}",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/employees/runtime.ts"
+      ]
+    },
+    {
+      "text": "[employee] 无法创建链接 {{p0:path}} -> {{p1:target}}：{{p2:errorMessage(err)}}",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/employees/runtime.ts"
+      ]
+    },
+    {
+      "text": "（原路径：{{p0:file.originalPath}}）",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/git/message.ts"
+      ]
+    },
+    {
+      "text": "[nova] 未找到窗口图标，回退到可执行文件内嵌图标。候选路径：",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/index.ts"
+      ]
+    },
+    {
+      "text": "忽略渲染层 beforeunload 拦截（正常不应出现）",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/index.ts"
+      ]
+    },
+    {
+      "text": "[viewer] 查看器服务启动失败：",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/index.ts"
+      ]
+    },
+    {
+      "text": "[knowledge] 启动索引失败：",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/index.ts"
+      ]
+    },
+    {
+      "text": "[knowledge] 后台索引同步失败：",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/index.ts"
+      ]
+    },
+    {
+      "text": "second-instance：没有存活窗口，重新创建",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/index.ts"
+      ]
+    },
+    {
+      "text": "[nova] 启动失败：",
+      "count": 1,
+      "categories": [
+        "error"
+      ],
+      "files": [
+        "src/main/index.ts"
+      ]
+    },
+    {
+      "text": "[agent:send] 会话运行时警告： {{p0:run.warnings.join(\"\\n\")}}",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/ipc/handlers/agent.ts"
+      ]
+    },
+    {
+      "text": "[session] 创建会话运行时失败，将在首次发送时重试：",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/ipc/handlers/session.ts"
+      ]
+    },
+    {
+      "text": "[session] 删除会话失败（{{p0:id}}）：",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/ipc/handlers/session.ts"
+      ]
+    },
+    {
+      "text": "[session] 员工「{{p0:employee.name}}」运行时警告： {{p1:warnings.join(\"\\n\")}}",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/ipc/handlers/session.ts"
+      ]
+    },
+    {
+      "text": "[session] 创建员工运行时失败，将在发送时重试：",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/ipc/handlers/session.ts"
+      ]
+    },
+    {
+      "text": "[session] 切换工作区前导入 CLI 历史失败：",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/ipc/handlers/session.ts"
+      ]
+    },
+    {
+      "text": "[workflow] 清理遗留会话文件失败：",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/ipc/index.ts"
+      ]
+    },
+    {
+      "text": "应用启动完成",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/lifecycle/machine.ts"
+      ]
+    },
+    {
+      "text": "开始退出清理（{{p0:reason}}），共 {{p1:ordered.length}} 步",
+      "count": 1,
+      "categories": [
+        "error"
+      ],
+      "files": [
+        "src/main/lifecycle/machine.ts"
+      ]
+    },
+    {
+      "text": "退出步骤 {{p0:step.name}} 失败或超时（{{p1:Date.now() - stepStartedAt}}ms）：{{p2:errorMessage(err)}}",
+      "count": 1,
+      "categories": [
+        "error"
+      ],
+      "files": [
+        "src/main/lifecycle/machine.ts"
+      ]
+    },
+    {
+      "text": "退出清理完成，用时 {{p0:Date.now() - startedAt}}ms",
+      "count": 1,
+      "categories": [
+        "error"
+      ],
+      "files": [
+        "src/main/lifecycle/machine.ts"
+      ]
+    },
+    {
+      "text": "退出已取消（{{p0:reason}}）",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/lifecycle/quit.ts"
+      ]
+    },
+    {
+      "text": "force exit：清理完成后进程仍未退出",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/lifecycle/quit.ts"
+      ]
+    },
+    {
+      "text": "未保存询问超时：按“无未保存改动”处理",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/lifecycle/unsaved.ts"
+      ]
+    },
+    {
+      "text": "保存并退出：渲染层未在时限内应答",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/lifecycle/unsaved.ts"
+      ]
+    },
+    {
+      "text": "未保存确认：用户取消",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/lifecycle/unsaved.ts"
+      ]
+    },
+    {
+      "text": "未保存确认：保存失败，取消退出（{{p0:result.error ?? \"未知错误\"}}）",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/lifecycle/unsaved.ts"
+      ]
+    },
+    {
+      "text": "未知错误",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/lifecycle/unsaved.ts"
+      ]
+    },
+    {
+      "text": "未保存确认：保存并退出",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/lifecycle/unsaved.ts"
+      ]
+    },
+    {
+      "text": "未保存确认：不保存并退出",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/lifecycle/unsaved.ts"
+      ]
+    },
+    {
+      "text": "[session] 无法自动生成标题：",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/sessions/title.ts"
+      ]
+    },
+    {
+      "text": "[session] 自动生成标题失败，保留临时标题：",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/sessions/title.ts"
+      ]
+    },
+    {
+      "text": "[fonts] 枚举系统字体失败，回退内置预设",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/system/fonts.ts"
+      ]
+    },
+    {
+      "text": "[notification] 发送系统通知失败：",
+      "count": 1,
+      "categories": [
+        "system"
+      ],
+      "files": [
+        "src/main/system/notifications.ts"
+      ]
+    },
+    {
+      "text": "[trigger] 工作流 {{p0:item.workflowId}} 等待运行名额超时，本次触发已放弃",
+      "count": 1,
+      "categories": [
+        "error"
+      ],
+      "files": [
+        "src/main/workflow/trigger-scheduler.ts"
+      ]
+    },
+    {
+      "text": "[trigger] 触发器 {{p0:item.triggerId}} 启动工作流 {{p1:item.workflowId}} 失败：{{p2:message}}",
+      "count": 1,
+      "categories": [
+        "error"
+      ],
+      "files": [
+        "src/main/workflow/trigger-scheduler.ts"
+      ]
+    },
+    {
+      "text": "[trigger] 扫描触发器失败：{{p0:String(err)}}",
+      "count": 1,
+      "categories": [
+        "error"
+      ],
+      "files": [
+        "src/main/workflow/trigger-scheduler.ts"
+      ]
+    },
+    {
+      "text": "[nova] Agent 检测失败：",
+      "count": 1,
+      "categories": [
+        "error"
+      ],
+      "files": [
+        "src/renderer/App.tsx"
+      ]
+    },
+    {
+      "text": "[nova] 皮肤设置加载失败：",
+      "count": 1,
+      "categories": [
+        "error"
+      ],
+      "files": [
+        "src/renderer/App.tsx"
+      ]
+    },
+    {
+      "text": "[nova] 工作区 / 会话加载失败：",
+      "count": 1,
+      "categories": [
+        "error"
+      ],
+      "files": [
+        "src/renderer/App.tsx"
+      ]
+    },
+    {
+      "text": "[nova] 自动化任务加载失败：",
+      "count": 1,
+      "categories": [
+        "error"
+      ],
+      "files": [
+        "src/renderer/App.tsx"
+      ]
+    },
+    {
+      "text": "px-3 {{p0:PAD_TRANSITION}} {{p1:collapsed ? \"pt-3\" : first ? /* 第一组上方没有上一组的内容，单独补足与组间一致的 24px 呼吸 */ \"pb-2 pt-6\" : \"pb-2 pt-4\"}}",
+      "count": 1,
+      "categories": [
+        "ui"
+      ],
+      "files": [
+        "src/renderer/components/app/Sidebar.tsx"
+      ]
+    },
+    {
+      "text": "[automation] 任务执行记录读取失败：",
+      "count": 1,
+      "categories": [
+        "ui"
+      ],
+      "files": [
+        "src/renderer/components/automation/TaskDetailDrawer.tsx"
+      ]
+    },
+    {
+      "text": "永和九年，岁在癸丑，暮春之初，会于会稽山阴之兰亭。",
+      "count": 1,
+      "categories": [
+        "ui"
+      ],
+      "files": [
+        "src/renderer/components/files/PreviewExtras.tsx"
+      ]
+    },
+    {
+      "text": "[nova] 界面渲染异常：",
+      "count": 1,
+      "categories": [
+        "error"
+      ],
+      "files": [
+        "src/renderer/components/ui/ErrorBoundary.tsx"
+      ]
+    },
+    {
+      "text": "未检测到 git",
+      "count": 1,
+      "categories": [
+        "error"
+      ],
+      "files": [
+        "src/renderer/components/workspaces/GitTab.tsx"
+      ]
+    },
+    {
+      "text": "Nova · 青金",
+      "count": 1,
+      "categories": [
+        "ui"
+      ],
+      "files": [
+        "src/renderer/skins/nova-lapis/index.ts"
+      ]
+    },
+    {
+      "text": "青金石深蓝、金色矿脉、冷青结构",
+      "count": 1,
+      "categories": [
+        "ui"
+      ],
+      "files": [
+        "src/renderer/skins/nova-lapis/index.ts"
+      ]
+    },
+    {
+      "text": "Nova · 亚麻",
+      "count": 1,
+      "categories": [
+        "ui"
+      ],
+      "files": [
+        "src/renderer/skins/nova-linen/index.ts"
+      ]
+    },
+    {
+      "text": "暖灰亚麻、藏青、低饱和商务",
+      "count": 1,
+      "categories": [
+        "ui"
+      ],
+      "files": [
+        "src/renderer/skins/nova-linen/index.ts"
+      ]
+    },
+    {
+      "text": "Nova · 曜石",
+      "count": 1,
+      "categories": [
+        "ui"
+      ],
+      "files": [
+        "src/renderer/skins/nova-obsidian/index.ts"
+      ]
+    },
+    {
+      "text": "纯黑 OLED、零色偏石墨、蓝色",
+      "count": 1,
+      "categories": [
+        "ui"
+      ],
+      "files": [
+        "src/renderer/skins/nova-obsidian/index.ts"
+      ]
+    },
+    {
+      "text": "Nova · 素瓷",
+      "count": 1,
+      "categories": [
+        "ui"
+      ],
+      "files": [
+        "src/renderer/skins/nova-porcelain/index.ts"
+      ]
+    },
+    {
+      "text": "高亮白瓷、品牌蓝、暖砂气泡",
+      "count": 1,
+      "categories": [
+        "ui"
+      ],
+      "files": [
+        "src/renderer/skins/nova-porcelain/index.ts"
+      ]
+    },
+    {
+      "text": "未加载到任何皮肤，请检查 src/renderer/skins/<id>/index.ts",
+      "count": 1,
+      "categories": [
+        "error"
+      ],
+      "files": [
+        "src/renderer/skins/registry.ts"
+      ]
+    },
+    {
+      "text": "皮肤 id 已退役、禁止复用：{{p0:retired.map((skin) => skin.id).join(\", \")}}",
+      "count": 1,
+      "categories": [
+        "error"
+      ],
+      "files": [
+        "src/renderer/skins/registry.ts"
+      ]
+    },
+    {
+      "text": "默认皮肤不一致：registry 排首位的是 {{p0:skins[0].id}}，",
+      "count": 1,
+      "categories": [
+        "error"
+      ],
+      "files": [
+        "src/renderer/skins/registry.ts"
+      ]
+    },
+    {
+      "text": "shared/skin-default 声明的是 {{p0:DEFAULT_SKIN_ID}}",
+      "count": 1,
+      "categories": [
+        "error"
+      ],
+      "files": [
+        "src/renderer/skins/registry.ts"
+      ]
+    },
+    {
+      "text": "系统默认",
+      "count": 1,
+      "categories": [
+        "ui"
+      ],
+      "files": [
+        "src/renderer/skins/typography.ts"
+      ]
+    },
+    {
+      "text": "微软雅黑",
+      "count": 1,
+      "categories": [
+        "ui"
+      ],
+      "files": [
+        "src/renderer/skins/typography.ts"
+      ]
+    },
+    {
+      "text": "等宽",
+      "count": 1,
+      "categories": [
+        "ui"
+      ],
+      "files": [
+        "src/renderer/skins/typography.ts"
+      ]
+    },
+    {
+      "text": "思源黑体",
+      "count": 1,
+      "categories": [
+        "ui"
+      ],
+      "files": [
+        "src/renderer/skins/typography.ts"
+      ]
+    },
+    {
+      "text": "宋体",
+      "count": 1,
+      "categories": [
+        "ui"
+      ],
+      "files": [
+        "src/renderer/skins/typography.ts"
+      ]
+    },
+    {
+      "text": "楷体",
+      "count": 1,
+      "categories": [
+        "ui"
+      ],
+      "files": [
+        "src/renderer/skins/typography.ts"
+      ]
+    },
+    {
+      "text": "[skin] 以下皮肤缺少必填 token： {{p0:failures.join(\"\\n\")}}",
+      "count": 1,
+      "categories": [
+        "ui"
+      ],
+      "files": [
+        "src/renderer/skins/validate.ts"
+      ]
+    },
+    {
+      "text": "[chat] 历史回放失败",
+      "count": 1,
+      "categories": [
+        "error"
+      ],
+      "files": [
+        "src/renderer/stores/chat.ts"
+      ]
+    },
+    {
+      "text": "[chat] 载入更早消息失败",
+      "count": 1,
+      "categories": [
+        "error"
+      ],
+      "files": [
+        "src/renderer/stores/chat.ts"
+      ]
+    },
+    {
+      "text": "会话仍在使用该员工",
+      "count": 1,
+      "categories": [
+        "shared"
+      ],
+      "files": [
+        "src/shared/contracts/ipc.ts"
+      ]
+    },
+    {
+      "text": "周报",
+      "count": 1,
+      "categories": [
+        "shared"
+      ],
+      "files": [
+        "src/shared/report.ts"
+      ]
+    }
+  ],
+  "files": [
+    {
+      "file": "src/main/workflow/prompts.ts",
+      "count": 22
+    },
+    {
+      "file": "src/main/git/message.ts",
+      "count": 13
+    },
+    {
+      "file": "src/shared/session-title.ts",
+      "count": 11
+    },
+    {
+      "file": "src/main/employees/runtime.ts",
+      "count": 9
+    },
+    {
+      "file": "src/main/index.ts",
+      "count": 7
+    },
+    {
+      "file": "src/main/lifecycle/unsaved.ts",
+      "count": 7
+    },
+    {
+      "file": "src/main/agents/agent-service.ts",
+      "count": 6
+    },
+    {
+      "file": "src/renderer/skins/typography.ts",
+      "count": 6
+    },
+    {
+      "file": "src/renderer/stores/chat.ts",
+      "count": 6
+    },
+    {
+      "file": "src/main/agents/claude/chat-runtime.ts",
+      "count": 5
+    },
+    {
+      "file": "src/main/ipc/handlers/session.ts",
+      "count": 5
+    },
+    {
+      "file": "src/main/knowledge/runtime.ts",
+      "count": 5
+    },
+    {
+      "file": "src/main/lifecycle/machine.ts",
+      "count": 4
+    },
+    {
+      "file": "src/renderer/App.tsx",
+      "count": 4
+    },
+    {
+      "file": "src/renderer/skins/registry.ts",
+      "count": 4
+    },
+    {
+      "file": "src/main/automation/scheduler.ts",
+      "count": 3
+    },
+    {
+      "file": "src/main/db/schema.ts",
+      "count": 3
+    },
+    {
+      "file": "src/main/workflow/trigger-scheduler.ts",
+      "count": 3
+    },
+    {
+      "file": "src/main/lifecycle/quit.ts",
+      "count": 2
+    },
+    {
+      "file": "src/main/sessions/title.ts",
+      "count": 2
+    },
+    {
+      "file": "src/renderer/skins/nova-lapis/index.ts",
+      "count": 2
+    },
+    {
+      "file": "src/renderer/skins/nova-linen/index.ts",
+      "count": 2
+    },
+    {
+      "file": "src/renderer/skins/nova-obsidian/index.ts",
+      "count": 2
+    },
+    {
+      "file": "src/renderer/skins/nova-porcelain/index.ts",
+      "count": 2
+    },
+    {
+      "file": "src/main/agents/chat-identity.ts",
+      "count": 1
+    },
+    {
+      "file": "src/main/agents/transport.ts",
+      "count": 1
+    },
+    {
+      "file": "src/main/ipc/handlers/agent.ts",
+      "count": 1
+    },
+    {
+      "file": "src/main/ipc/index.ts",
+      "count": 1
+    },
+    {
+      "file": "src/main/system/fonts.ts",
+      "count": 1
+    },
+    {
+      "file": "src/main/system/notifications.ts",
+      "count": 1
+    },
+    {
+      "file": "src/renderer/components/app/Sidebar.tsx",
+      "count": 1
+    },
+    {
+      "file": "src/renderer/components/automation/TaskDetailDrawer.tsx",
+      "count": 1
+    },
+    {
+      "file": "src/renderer/components/files/PreviewExtras.tsx",
+      "count": 1
+    },
+    {
+      "file": "src/renderer/components/todos/TagInput.tsx",
+      "count": 1
+    },
+    {
+      "file": "src/renderer/components/ui/ErrorBoundary.tsx",
+      "count": 1
+    },
+    {
+      "file": "src/renderer/components/workspaces/GitTab.tsx",
+      "count": 1
+    },
+    {
+      "file": "src/renderer/skins/validate.ts",
+      "count": 1
+    },
+    {
+      "file": "src/shared/contracts/ipc.ts",
+      "count": 1
+    },
+    {
+      "file": "src/shared/report.ts",
+      "count": 1
+    }
+  ]
+}

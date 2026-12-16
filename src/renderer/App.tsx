@@ -22,6 +22,9 @@ import { useAgentStream } from "./hooks/useAgentStream";
 import { useEverOpened } from "./hooks/useEverOpened";
 import { loadSkinSettings } from "./hooks/useTheme";
 import { platform } from "./lib/ipc";
+import { loadAppSettings, useAppSettingsStore } from "./hooks/useAppSettings";
+import { t, useT } from "./i18n";
+import type { TranslationKey } from "@shared/i18n";
 import { Sidebar } from "./components/app/Sidebar";
 import { WindowTitleBar } from "./components/app/WindowTitleBar";
 import { SessionsView } from "./components/chat/SessionsView";
@@ -117,6 +120,8 @@ function ViewFallback() {
 
 export default function App() {
   useAgentStream();
+  const tr = useT();
+  const language = useAppSettingsStore((s) => s.language);
 
   const detectAgents = useChatStore((s) => s.detectAgents);
   const viewMode = useChatStore((s) => s.viewMode);
@@ -144,27 +149,33 @@ export default function App() {
    * 会话页显示当前会话标题，其它页面显示功能名；页面组件不再各自改写。
    */
   useEffect(() => {
-    const VIEW_TITLES: Record<string, string> = {
-      chat: "",
-      todos: "待办事项",
-      automation: "自动化任务",
-      employees: "数字员工",
-      workflow: "工作流",
-      triggers: "触发器",
-      skills: "SKILL",
-      mcp: "MCP",
-      prompts: "提示词",
-      knowledge: "知识库",
-      workspaces: "工作区",
-      agents: "Agent 配置",
-      usage: "用量统计",
+    const VIEW_TITLES: Partial<Record<string, TranslationKey>> = {
+      todos: "app.views.todos",
+      automation: "app.views.automation",
+      employees: "app.views.employees",
+      workflow: "app.views.workflow",
+      triggers: "app.views.triggers",
+      skills: "app.views.skills",
+      mcp: "app.views.mcp",
+      prompts: "app.views.prompts",
+      knowledge: "app.views.knowledge",
+      workspaces: "app.views.workspaces",
+      agents: "app.views.agents",
+      usage: "app.views.usage",
     };
+    const titleKey = VIEW_TITLES[viewMode];
     const pageTitle =
       viewMode === "chat"
         ? currentSessionTitle || ""
-        : (VIEW_TITLES[viewMode] ?? "");
+        : titleKey
+          ? tr(titleKey)
+          : "";
     document.title = pageTitle ? `${pageTitle} — NovaStudio` : "NovaStudio";
-  }, [viewMode, currentSessionTitle]);
+  }, [viewMode, currentSessionTitle, tr]);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
   const loadSessions = useChatStore((s) => s.loadSessions);
   const loadProjects = useChatStore((s) => s.loadProjects);
   const showSettings = useChatStore((s) => s.showSettings);
@@ -193,6 +204,9 @@ export default function App() {
   const settingsMounted = useEverOpened(showSettings);
 
   useEffect(() => {
+    // 运行设置（含界面语言）在首屏加载：语言切换后所有使用 useT() 的组件自动重渲染
+    void loadAppSettings();
+
     // 更新状态全局常驻：侧栏红点不依赖关于页是否打开过
     initUpdaterSync();
 
@@ -201,7 +215,7 @@ export default function App() {
 
     detectAgents().catch((err) => {
       console.error("[nova] Agent 检测失败：", err);
-      toast.error("Agent 检测失败，请检查本机 CLI 是否可用", 5000);
+      toast.error(t("app.errors.agentDetect"), 5000);
     });
     void loadSkinSettings().catch((err) => {
       console.error("[nova] 皮肤设置加载失败：", err);
@@ -213,12 +227,12 @@ export default function App() {
           (result) => result.status === "rejected",
         ) as PromiseRejectedResult | undefined;
         console.error("[nova] 工作区 / 会话加载失败：", failed?.reason);
-        toast.error("工作区或会话加载失败，请稍后重试", 5000);
+        toast.error(t("app.errors.loadWorkspaceOrSessions"), 5000);
       }
     });
     loadTasks().catch((err) => {
       console.error("[nova] 自动化任务加载失败：", err);
-      toast.error("自动化任务加载失败，请稍后重试", 5000);
+      toast.error(t("app.errors.loadAutomationTasks"), 5000);
     });
     // 资产目录扫描一次即可：后续页面切换读缓存，外部变更由刷新按钮触发重扫
     preloadAssets();

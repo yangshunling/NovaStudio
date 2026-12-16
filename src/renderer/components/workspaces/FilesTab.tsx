@@ -45,6 +45,7 @@ import { Spinner } from "../ui/Spinner";
 import { LoadingState } from "../ui/EmptyState";
 import { SearchInput } from "../ui/SearchInput";
 import { IconButton } from "../ui/IconButton";
+import { useT } from "../../i18n";
 
 const TREE_EXPANSION_SOURCE = "files-tab" as const;
 const FILES_TAB_ID_PREFIX = "files:";
@@ -68,6 +69,7 @@ interface FilesTabProps {
 }
 
 export function FilesTab({ project, git, request, revision }: FilesTabProps) {
+  const t = useT();
   const [rootItems, setRootItems] = useState<FileEntry[]>([]);
   const [childrenByPath, setChildrenByPath] = useState<
     Record<string, FileEntry[]>
@@ -416,34 +418,52 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
       promptText: `@${entry.relativePath}`,
       isDirectory: entry.isDirectory,
     });
-    toast.success("已引用到对话输入框", 2500);
+    toast.success(t("workspaces.files.referenced"), 2500);
   };
 
   /** 右键：在文件夹中显示 */
   const revealEntry = async (entry: FileEntry) => {
     const result = await ipc.revealFile(project.id, entry.relativePath);
     if (!result.ok) {
-      toast.error(result.error ?? "无法在文件夹中显示该文件", 5000);
+      toast.error(
+        result.error ?? t("workspaces.files.revealFailed"),
+        5000,
+      );
     }
   };
 
   /** 右键：删除文件 / 文件夹（移入回收站），删除前检查未保存草稿 */
   const deleteEntry = async (entry: FileEntry) => {
-    const target = entry.isDirectory ? "文件夹" : "文件";
+    const target = entry.isDirectory
+      ? t("workspaces.common.folder")
+      : t("workspaces.common.file");
     const dirtyNames = dirtyFileNamesUnder(project.id, entry.relativePath);
+    const dirtyList = dirtyNames
+      .slice(0, 3)
+      .map((name) => t("workspaces.files.deleteDirtyName", { name }))
+      .join(t("common.joiner"));
+    const dirty = dirtyNames.length > 0
+      ? t("workspaces.files.deleteDirtyNote", {
+          names:
+            dirtyList +
+            (dirtyNames.length > 3
+              ? t("workspaces.files.deleteMoreSuffix")
+              : ""),
+        })
+      : "";
     const confirmed = await confirmDialog({
-      title: `删除${target}「${entry.name}」？`,
-      message: `${entry.relativePath}\n\n${
-        entry.isDirectory ? "文件夹及其中所有内容" : "文件"
-      }会移入系统回收站。${
-        dirtyNames.length > 0
-          ? `\n\n注意：${dirtyNames
-              .slice(0, 3)
-              .map((name) => `「${name}」`)
-              .join("、")}${dirtyNames.length > 3 ? " 等" : ""}还有未保存的修改，删除后也会一并丢失。`
-          : ""
-      }`,
-      confirmLabel: "删除",
+      title: t("workspaces.files.deleteTitle", {
+        target,
+        name: entry.name,
+      }),
+      message: t("workspaces.files.deleteMessage", {
+        path: entry.relativePath,
+        target: entry.isDirectory
+          ? t("workspaces.files.deleteDirContents")
+          : t("workspaces.common.file"),
+        dirty,
+      }),
+      confirmLabel: t("common.delete"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -496,7 +516,7 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
         setActiveTabId(remaining[remaining.length - 1]?.id ?? null);
       }
     }
-    toast.success(`已删除 ${entry.name}`, 4000);
+    toast.success(t("workspaces.files.deleted", { name: entry.name }), 4000);
   };
 
   // Git 页「打开文件」等外部跳转
@@ -621,7 +641,7 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
               widthClass="min-w-0 flex-1"
               value={query}
               onChange={setQuery}
-              placeholder="筛选已加载的文件"
+              placeholder={t("workspaces.files.filterPlaceholder")}
             />
             <IconButton
               icon={
@@ -629,7 +649,7 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
                   className={`h-3.5 w-3.5 ${loadingPaths.has("") ? "animate-spin" : ""}`}
                 />
               }
-              label="刷新文件树"
+              label={t("workspaces.files.refreshTree")}
               size="sm"
               tone="muted"
               onClick={() => setReloadKey((value) => value + 1)}
@@ -644,15 +664,19 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
                   onClick={() => setReloadKey((value) => value + 1)}
                   className="ml-2 font-medium underline"
                 >
-                  重试
+                  {t("common.retry")}
                 </button>
               </div>
             ) : loadingPaths.has("") ? (
-              <LoadingState size="compact" text="正在读取目录" className="h-40" />
+              <LoadingState
+                size="compact"
+                text={t("workspaces.files.loadingDir")}
+                className="h-40"
+              />
             ) : searchResults ? (
               searchResults.length === 0 ? (
                 <div className="px-3 py-8 text-center ui-type-sub text-text-muted">
-                  已加载的目录中没有匹配「{query.trim()}」的文件
+                  {t("workspaces.files.filterEmpty", { query: query.trim() })}
                 </div>
               ) : (
                 <div className="space-y-0.5">
@@ -688,7 +712,7 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
               )
             ) : rootItems.length === 0 ? (
               <div className="px-3 py-8 text-center ui-type-note text-text-muted">
-                空目录
+                {t("workspaces.files.emptyDir")}
               </div>
             ) : (
               <TreeNodes
@@ -720,12 +744,12 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
         <div
           role="separator"
           aria-orientation="vertical"
-          aria-label="调整文件树宽度"
+          aria-label={t("workspaces.files.resizeTreeAria")}
           aria-valuemin={220}
           aria-valuemax={560}
           aria-valuenow={Math.round(treeWidth)}
           tabIndex={0}
-          title="拖动调整文件树宽度"
+          title={t("workspaces.files.resizeTreeTitle")}
           onPointerDown={startTreeResize}
           onPointerMove={moveTreeResize}
           onPointerUp={endTreeResize}
@@ -766,8 +790,8 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
             ) : (
               <WorkspaceEmptyState
                 icon={<FolderOpen className="h-5 w-5" />}
-                title="选择左侧文件预览"
-                description="文本、Markdown、CSV、图片和 PDF 可以直接在应用内查看；Office 等二进制文件会交给系统程序。"
+                title={t("workspaces.files.emptyPreviewTitle")}
+                description={t("workspaces.files.emptyPreviewDesc")}
                 className="h-full"
               />
             )}
@@ -808,10 +832,11 @@ function TreeNodes({
   entries: FileEntry[];
   depth: number;
 } & TreeSharedProps) {
+  const t = useT();
   return (
     <div
       role={depth === 0 ? "tree" : "group"}
-      aria-label={depth === 0 ? "工作区文件" : undefined}
+      aria-label={depth === 0 ? t("workspaces.files.treeAria") : undefined}
       className="space-y-0.5"
     >
       {entries.map((entry) => (
@@ -850,6 +875,7 @@ function TreeNode({
   entry: FileEntry;
   depth: number;
 } & TreeSharedProps) {
+  const t = useT();
   const {
     menu,
     closing: menuClosing,
@@ -938,8 +964,8 @@ function TreeNode({
       closing={menuClosing}
     >
       <MenuItem
-        icon={AtSign}
-        label="引用到输入框"
+               icon={AtSign}
+        label={t("workspaces.files.referenceToInput")}
         onClick={() => {
           closeMenu();
           onReference(entry);
@@ -947,7 +973,7 @@ function TreeNode({
       />
       <MenuItem
         icon={FolderOpen}
-        label="在文件夹中显示"
+        label={t("workspaces.files.revealInFolder")}
         disabled={status === "deleted"}
         onClick={() => {
           closeMenu();
@@ -957,7 +983,11 @@ function TreeNode({
       <MenuSeparator />
       <MenuItem
         icon={Trash2}
-        label={entry.isDirectory ? "删除文件夹" : "删除文件"}
+        label={
+          entry.isDirectory
+            ? t("workspaces.files.deleteFolder")
+            : t("workspaces.files.deleteFile")
+        }
         danger
         disabled={status === "deleted"}
         onClick={() => {
@@ -994,7 +1024,9 @@ function TreeNode({
           <span className="ws-tree-name">{entry.name}</span>
           {directoryChangeCount > 0 && (
             <span
-              title={`${directoryChangeCount} 个文件有变更`}
+              title={t("workspaces.files.dirChangeCount", {
+                count: directoryChangeCount,
+              })}
               className="ws-counter"
               data-tone="warning"
             >
@@ -1012,14 +1044,14 @@ function TreeNode({
             style={{ paddingLeft: 24 + depth * 14 }}
           >
             <span className="min-w-0 flex-1 truncate" title={dirError}>
-              读取失败：{dirError}
+              {t("workspaces.files.readFailed", { error: dirError })}
             </span>
             <button
               type="button"
               onClick={() => onRetry(entry)}
               className="shrink-0 underline underline-offset-2"
             >
-              重试
+              {t("common.retry")}
             </button>
           </div>
         )}
@@ -1072,14 +1104,14 @@ function TreeNode({
         <span className="ws-tree-name">{entry.name}</span>
         {dirty && (
           <span
-            aria-label="未保存"
-            title="有未保存的修改"
+            aria-label={t("workspaces.files.unsaved")}
+            title={t("workspaces.files.unsavedTitle")}
             className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
           />
         )}
         {statusMeta && (
           <span
-            title={statusMeta.text}
+                       title={t(statusMeta.textKey)}
             className="ws-status"
             data-status={status ?? "changed"}
           >
@@ -1121,6 +1153,7 @@ function PreviewTabs({
 
   // 订阅脏状态：标签上的未保存圆点随之更新
   useSyncExternalStore(subscribeFileDirty, getFileDirtyVersion);
+  const t = useT();
 
   if (tabs.length === 0) return null;
   const menuIndex = menu ? tabs.findIndex((tab) => tab.id === menu.value.id) : -1;
@@ -1159,8 +1192,8 @@ function PreviewTabs({
               <span className="ws-preview-name">{tab.name}</span>
               {dirty && (
                 <span
-                  aria-label="未保存"
-                  title="有未保存的修改"
+                  aria-label={t("workspaces.files.unsaved")}
+                  title={t("workspaces.files.unsavedTitle")}
                   className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
                 />
               )}
@@ -1168,8 +1201,10 @@ function PreviewTabs({
             <button
               type="button"
               onClick={() => onClose(tab.id)}
-              title="关闭"
-              aria-label={`关闭 ${tab.name}`}
+              title={t("workspaces.files.close")}
+              aria-label={t("workspaces.files.closeTabAria", {
+                name: tab.name,
+              })}
               className="shrink-0 rounded-sm p-0.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
             >
               <X className="h-3 w-3" />
@@ -1182,7 +1217,7 @@ function PreviewTabs({
         onClick={onCloseAll}
         className="ml-auto shrink-0 px-1.5 ui-type-sub text-text-muted hover:text-text"
       >
-        全部关闭
+        {t("workspaces.files.closeAll")}
       </button>
 
       {menu && menuIndex >= 0 && (
@@ -1194,7 +1229,7 @@ function PreviewTabs({
         >
           <MenuItem
             icon={X}
-            label="关闭"
+            label={t("workspaces.files.close")}
             onClick={() => {
               onClose(menu.value.id);
               closeMenu();
@@ -1202,7 +1237,7 @@ function PreviewTabs({
           />
           <MenuItem
             icon={XCircle}
-            label="关闭其他"
+            label={t("workspaces.files.closeOthers")}
             disabled={tabs.length <= 1}
             onClick={() => {
               onCloseMany(
@@ -1214,7 +1249,7 @@ function PreviewTabs({
           <MenuSeparator />
           <MenuItem
             icon={ChevronLeft}
-            label="关闭左侧"
+            label={t("workspaces.files.closeLeft")}
             disabled={menuIndex === 0}
             onClick={() => {
               onCloseMany(tabs.slice(0, menuIndex).map((tab) => tab.id));
@@ -1223,7 +1258,7 @@ function PreviewTabs({
           />
           <MenuItem
             icon={ChevronRight}
-            label="关闭右侧"
+            label={t("workspaces.files.closeRight")}
             disabled={menuIndex === tabs.length - 1}
             onClick={() => {
               onCloseMany(tabs.slice(menuIndex + 1).map((tab) => tab.id));
@@ -1233,7 +1268,7 @@ function PreviewTabs({
           <MenuSeparator />
           <MenuItem
             icon={Trash2}
-            label="全部关闭"
+            label={t("workspaces.files.closeAll")}
             danger
             onClick={() => {
               onCloseAll();

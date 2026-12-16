@@ -10,6 +10,7 @@
 import { createRoot } from "react-dom/client";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Button } from "../ui/Button";
+import { useT } from "../../i18n";
 
 export type FileChangeAction = "save" | "discard" | "cancel";
 
@@ -26,12 +27,13 @@ function FileChangeDialog({
   tabs: FileChangeDialogTab[];
   onResult: (action: FileChangeAction) => void;
 }) {
+  const t = useT();
   const canSave = tabs.some((tab) => tab.canSave);
   const blocked = tabs.filter((tab) => !tab.canSave);
   const title =
     tabs.length === 1
-      ? `保存对「${tabs[0].name}」的修改吗？`
-      : `${tabs.length} 个文件有未保存的修改`;
+      ? t("workspaces.fileChange.saveTitle", { name: tabs[0].name })
+      : t("workspaces.fileChange.multiTitle", { count: tabs.length });
 
   return (
     <Dialog
@@ -42,22 +44,25 @@ function FileChangeDialog({
       width="sm"
     >
       <p className="ui-type-item text-text-secondary">
-        这些修改尚未保存。关闭或切换后未保存的内容会丢失。
+        {t("workspaces.fileChange.description")}
       </p>
       {tabs.length > 1 && (
         <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto rounded-lg border border-border bg-surface-2/50 px-3 py-2 ui-type-sub text-text-muted">
           {tabs.map((tab) => (
             <li key={tab.id} className="truncate">
               {tab.name}
-              {!tab.canSave && "（无法直接保存）"}
+              {!tab.canSave && t("workspaces.fileChange.cannotSaveInline")}
             </li>
           ))}
         </ul>
       )}
       {blocked.length > 0 && (
         <p className="mt-2 ui-type-sub text-text-muted">
-          {blocked.map((tab) => `「${tab.name}」`).join("、")}
-          当前无法直接保存，请先取消并在编辑器中处理。
+          {t("workspaces.fileChange.blocked", {
+            names: blocked
+              .map((tab) => t("workspaces.fileChange.name", { name: tab.name }))
+              .join(t("common.joiner")),
+          })}
         </p>
       )}
       <DialogActions>
@@ -65,14 +70,14 @@ function FileChangeDialog({
           onClick={() => onResult("cancel")}
           autoFocus
         >
-          取消
+          {t("common.cancel")}
         </Button>
         <Button variant="danger" onClick={() => onResult("discard")}>
-          不保存
+          {t("workspaces.fileChange.discard")}
         </Button>
         {canSave && blocked.length === 0 && (
           <Button variant="primary" onClick={() => onResult("save")}>
-            保存并关闭
+            {t("workspaces.fileChange.saveAndClose")}
           </Button>
         )}
       </DialogActions>

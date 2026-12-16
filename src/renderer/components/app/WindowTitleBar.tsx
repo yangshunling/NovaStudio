@@ -15,8 +15,10 @@ import { useEffect, useState } from "react";
 import { Copy, Minus, Square, X } from "lucide-react";
 import logoUrl from "../../assets/logo-mark.png";
 import { ipc } from "../../lib/ipc";
+import { useT } from "../../i18n";
 
 export function WindowTitleBar() {
+  const t = useT();
   const [maximized, setMaximized] = useState(false);
 
   // 最大化状态：初始读一次，之后跟随主进程推送
@@ -56,8 +58,8 @@ export function WindowTitleBar() {
           <button
             type="button"
             className="ui-window-btn"
-            title="最小化"
-            aria-label="最小化"
+            title={t("titlebar.minimize")}
+            aria-label={t("titlebar.minimize")}
             onClick={() => void ipc.minimizeWindow()}
           >
             <Minus className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -65,8 +67,12 @@ export function WindowTitleBar() {
           <button
             type="button"
             className="ui-window-btn"
-            title={maximized ? "还原" : "最大化"}
-            aria-label={maximized ? "还原" : "最大化"}
+            title={
+              maximized ? t("titlebar.restore") : t("titlebar.maximize")
+            }
+            aria-label={
+              maximized ? t("titlebar.restore") : t("titlebar.maximize")
+            }
             onClick={() => {
               void ipc.toggleMaximizeWindow().then((state) => {
                 setMaximized(state.maximized);
@@ -82,8 +88,8 @@ export function WindowTitleBar() {
           <button
             type="button"
             className="ui-window-btn ui-window-btn--close"
-            title="关闭"
-            aria-label="关闭"
+            title={t("titlebar.close")}
+            aria-label={t("titlebar.close")}
             onClick={() => void ipc.closeWindow()}
           >
             <X className="h-3.5 w-3.5" strokeWidth={1.5} />

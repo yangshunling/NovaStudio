@@ -15,9 +15,14 @@
  *   3. 本文件加一行 id / label / token。
  */
 
+import type { TranslationKey } from "@shared/i18n";
+
 interface FontPreset {
   id: string;
+  /** 兜底展示名（也是旧版本 / 测试的源语言默认值） */
   label: string;
+  /** 界面展示用的翻译 key */
+  labelKey: TranslationKey;
   /**
    * 该选项对应的 CSS 变量。
    * 系统默认直接用基础 token，切换时清掉内联覆盖即可。
@@ -26,16 +31,42 @@ interface FontPreset {
 }
 
 export const FONT_PRESETS: readonly FontPreset[] = [
-  { id: "system", label: "系统默认", token: "--c-font-preset-system" },
-  { id: "yahei", label: "微软雅黑", token: "--c-font-preset-yahei" },
-  { id: "mono", label: "等宽", token: "--c-font-preset-mono" },
+  {
+    id: "system",
+    label: "系统默认",
+    labelKey: "shell.fontPreset.system",
+    token: "--c-font-preset-system",
+  },
+  {
+    id: "yahei",
+    label: "微软雅黑",
+    labelKey: "shell.fontPreset.yahei",
+    token: "--c-font-preset-yahei",
+  },
+  {
+    id: "mono",
+    label: "等宽",
+    labelKey: "shell.fontPreset.mono",
+    token: "--c-font-preset-mono",
+  },
   {
     id: "source-han",
     label: "思源黑体",
+    labelKey: "shell.fontPreset.sourceHan",
     token: "--c-font-preset-source-han",
   },
-  { id: "simsun", label: "宋体", token: "--c-font-preset-simsun" },
-  { id: "kaiti", label: "楷体", token: "--c-font-preset-kaiti" },
+  {
+    id: "simsun",
+    label: "宋体",
+    labelKey: "shell.fontPreset.simsun",
+    token: "--c-font-preset-simsun",
+  },
+  {
+    id: "kaiti",
+    label: "楷体",
+    labelKey: "shell.fontPreset.kaiti",
+    token: "--c-font-preset-kaiti",
+  },
 ];
 
 /** 字体名进入 CSS 字符串前转义反斜杠、双引号与换行 */

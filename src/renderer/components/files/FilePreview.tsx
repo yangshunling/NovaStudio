@@ -64,6 +64,7 @@ import {
   writeFileDraft,
 } from "../../lib/file-draft-cache";
 import { CodeTextarea, EditorBar } from "../asset/EditorUi";
+import { useT } from "../../i18n";
 
 /** 可以在 Nova 内编辑的预览类型：都带有完整文本内容 */
 const EDITABLE_KINDS = new Set<FilePreviewData["kind"]>([
@@ -82,6 +83,7 @@ export function FilePreview({
   /** 传入时在标题栏末尾展示关闭按钮 */
   onClose?: () => void;
 }) {
+  const t = useT();
   const [file, setFile] = useState<FilePreviewData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -278,13 +280,21 @@ export function FilePreview({
   const openExternal = async () => {
     setExternalError(null);
     const result = await ipc.openFileExternal(tab.projectId, tab.relativePath);
-    if (!result.ok) setExternalError(result.error ?? "无法使用系统程序打开文件");
+    if (!result.ok) {
+      setExternalError(
+        result.error ?? t("workspaces.filePreview.openExternalFailed"),
+      );
+    }
   };
 
   const revealInFolder = async () => {
     setExternalError(null);
     const result = await ipc.revealFile(tab.projectId, tab.relativePath);
-    if (!result.ok) setExternalError(result.error ?? "无法在文件夹中显示该文件");
+    if (!result.ok) {
+      setExternalError(
+        result.error ?? t("workspaces.filePreview.revealFailed"),
+      );
+    }
   };
 
   /**
@@ -342,7 +352,7 @@ export function FilePreview({
       setExternalError(null);
       forgetFileTab(tab.id);
       clearFileDraft(tab.id);
-      toast.success("已重新加载磁盘内容");
+      toast.success(t("workspaces.filePreview.reloadedDisk"));
     } catch (err) {
       toast.error(toMessage(err), 5000);
     }
@@ -409,7 +419,7 @@ export function FilePreview({
         truncated: false,
         mtimeMs: result.mtimeMs,
       });
-      toast.success(`${file.name} 已保存`);
+      toast.success(t("workspaces.filePreview.saved", { name: file.name }));
       return true;
     } catch (err) {
       const message = toMessage(err);
@@ -479,16 +489,20 @@ export function FilePreview({
             {file && (
               <span className="mr-1 ui-type-note text-text-muted">
                 {formatBytes(file.size)}
-                {file.truncated ? " · 已截断" : ""}
+                {file.truncated ? t("workspaces.filePreview.truncatedSuffix") : ""}
               </span>
             )}
             {editing ? (
               <>
                 <span className="mr-1 ui-type-note text-text-muted">
-                  {saving ? "正在保存…" : dirty ? "未保存" : "已保存"}
+                  {saving
+                    ? t("workspaces.filePreview.saving")
+                    : dirty
+                      ? t("workspaces.filePreview.unsaved")
+                      : t("workspaces.filePreview.savedState")}
                 </span>
                 <Button size="sm" className="mr-1" onClick={exitEditing}>
-                  退出编辑
+                  {t("workspaces.filePreview.exitEdit")}
                 </Button>
               </>
             ) : editable ? (
@@ -498,7 +512,7 @@ export function FilePreview({
                 className="mr-1"
                 onClick={startEditing}
               >
-                编辑
+                {t("common.edit")}
               </Button>
             ) : null}
             {documentKind && (
@@ -515,41 +529,41 @@ export function FilePreview({
                         {
                           id: "source",
                           label: <FileCode2 className="h-3.5 w-3.5" />,
-                          title: "编辑源码",
+                          title: t("workspaces.filePreview.editSource"),
                         },
                         {
                           id: "preview",
                           label: <Eye className="h-3.5 w-3.5" />,
-                          title: "预览当前草稿",
+                          title: t("workspaces.filePreview.previewDraft"),
                         },
                         {
                           id: "split",
-                          label: "分屏",
-                          title: "左侧编辑、右侧实时预览",
+                          label: t("workspaces.filePreview.split"),
+                          title: t("workspaces.filePreview.splitTitle"),
                         },
                       ]
                     : [
                         {
                           id: "preview",
                           label: <Eye className="h-3.5 w-3.5" />,
-                          title: `预览 ${
+                          title: t(
                             documentKind === "html"
-                              ? "HTML 页面"
+                              ? "workspaces.filePreview.previewHtml"
                               : documentKind === "svg"
-                                ? "SVG 图片"
-                                : "Markdown"
-                          }`,
+                                ? "workspaces.filePreview.previewSvg"
+                                : "workspaces.filePreview.previewMarkdown",
+                          ),
                         },
                         {
                           id: "source",
                           label: <FileCode2 className="h-3.5 w-3.5" />,
-                          title: `查看 ${
+                          title: t(
                             documentKind === "html"
-                              ? "HTML"
+                              ? "workspaces.filePreview.viewSourceHtml"
                               : documentKind === "svg"
-                                ? "SVG"
-                                : "Markdown"
-                          } 源码`,
+                                ? "workspaces.filePreview.viewSourceSvg"
+                                : "workspaces.filePreview.viewSourceMarkdown",
+                          ),
                         },
                       ]
                 }
@@ -558,27 +572,27 @@ export function FilePreview({
             {!editing && (
               <IconButton
                 icon={<RotateCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />}
-                label="重新读取文件"
+                label={t("workspaces.filePreview.reread")}
                 tone="muted"
                 onClick={() => setReloadKey((value) => value + 1)}
               />
             )}
             <IconButton
               icon={<FolderOpen className="h-4 w-4" />}
-              label="在文件夹中显示"
+              label={t("workspaces.filePreview.revealInFolder")}
               tone="muted"
               onClick={() => void revealInFolder()}
             />
             <IconButton
               icon={<ExternalLink className="h-4 w-4" />}
-              label="用系统默认程序打开"
+              label={t("workspaces.filePreview.openExternal")}
               tone="muted"
               onClick={openExternal}
             />
             {onClose && (
               <IconButton
                 icon={<X className="h-4 w-4" />}
-                label="关闭预览"
+                label={t("workspaces.filePreview.closePreview")}
                 tone="muted"
                 onClick={requestClose}
               />
@@ -602,15 +616,15 @@ export function FilePreview({
             <AlertCircle className="h-3.5 w-3.5 shrink-0 text-agent-amber" />
             <span className="min-w-0 flex-1">
               {saveConflict
-                ? "磁盘上的文件已被外部修改，保存已取消，没有覆盖外部内容。"
-                : "磁盘上的文件已被外部修改。"}
+                ? t("workspaces.filePreview.externalModifiedSaveCancelled")
+                : t("workspaces.filePreview.externalModified")}
             </span>
             <button
               type="button"
               onClick={() => void reloadFromDisk()}
               className="shrink-0 rounded-md border border-border bg-surface px-2 py-0.5 text-text transition-colors hover:bg-surface-hover"
             >
-              重新加载（放弃我的修改）
+              {t("workspaces.filePreview.reloadDiscard")}
             </button>
             <button
               type="button"
@@ -618,7 +632,7 @@ export function FilePreview({
               disabled={saving}
               className="shrink-0 rounded-md border border-border bg-surface px-2 py-0.5 text-text transition-colors hover:bg-surface-hover disabled:opacity-40"
             >
-              保留我的修改并覆盖
+              {t("workspaces.filePreview.keepOverwrite")}
             </button>
           </div>
         </div>
@@ -626,7 +640,7 @@ export function FilePreview({
 
       {file?.truncated && (
         <div className="shrink-0 border-b border-border bg-surface-2/60 px-4 py-1.5 ui-type-sub text-text-muted">
-          文件较大，当前仅预览前 2MB 内容；完整内容请用系统默认程序打开。
+          {t("workspaces.filePreview.truncatedBanner")}
         </div>
       )}
 
@@ -634,12 +648,12 @@ export function FilePreview({
         {loading ? (
           <PreviewState
             icon={<Spinner className="h-6 w-6" />}
-            title="正在读取文件"
+            title={t("workspaces.filePreview.loadingFile")}
           />
         ) : error ? (
           <PreviewState
             icon={<AlertCircle className="h-7 w-7" />}
-            title="无法打开文件"
+            title={t("workspaces.filePreview.openFailed")}
             detail={error}
           />
         ) : editing ? (
@@ -660,9 +674,9 @@ export function FilePreview({
                     <EditorBar
                       label={
                         <>
-                          编辑内容
+                          {t("workspaces.filePreview.editContent")}
                           <span className="ui-type-note font-normal text-text-muted">
-                            Ctrl+S 保存
+                            {t("workspaces.filePreview.ctrlSSave")}
                           </span>
                         </>
                       }
@@ -693,9 +707,9 @@ export function FilePreview({
                   <EditorBar
                     label={
                       <>
-                        编辑内容
+                        {t("workspaces.filePreview.editContent")}
                         <span className="ui-type-note font-normal text-text-muted">
-                          Ctrl+S 保存
+                          {t("workspaces.filePreview.ctrlSSave")}
                         </span>
                       </>
                     }
@@ -754,11 +768,16 @@ export function FilePreview({
           mediaError ? (
             <PreviewState
               icon={<AlertCircle className="h-7 w-7" />}
-              title={`无法播放该${file.kind === "audio" ? "音频" : "视频"}`}
-              detail="Chromium 可能不支持该文件使用的编码（如 HEVC / AC-3），可以换用系统默认程序播放。"
+              title={t("workspaces.filePreview.mediaPlayFailed", {
+                kind:
+                  file.kind === "audio"
+                    ? t("workspaces.filePreview.mediaAudio")
+                    : t("workspaces.filePreview.mediaVideo"),
+              })}
+              detail={t("workspaces.filePreview.mediaCodecHint")}
               action={
                 <Button variant="primary" size="sm" onClick={openExternal}>
-                  用系统默认程序打开
+                  {t("workspaces.filePreview.openExternal")}
                 </Button>
               }
             />
@@ -798,15 +817,15 @@ export function FilePreview({
           imageError ? (
             <PreviewState
               icon={<AlertCircle className="h-7 w-7" />}
-              title="无法加载图片"
-              detail="图片可能已损坏，或读取协议的临时故障。可以重试或换用系统默认程序打开。"
+              title={t("workspaces.filePreview.imageLoadFailed")}
+              detail={t("workspaces.filePreview.imageLoadFailedDetail")}
               action={
                 <div className="flex items-center gap-2">
                   <Button size="sm" onClick={() => setReloadKey((value) => value + 1)}>
-                    重试
+                    {t("common.retry")}
                   </Button>
                   <Button variant="primary" size="sm" onClick={openExternal}>
-                    用系统默认程序打开
+                    {t("workspaces.filePreview.openExternal")}
                   </Button>
                 </div>
               }
@@ -835,11 +854,14 @@ export function FilePreview({
             fallback={(viewerError) => (
               <PreviewState
                 icon={<FileTypeIcon name={tab.name} size={36} />}
-                title="无法内置预览该文档"
+                title={t("workspaces.filePreview.officePreviewFailed")}
                 detail={
                   viewerError
-                    ? `文档查看器未能加载：${viewerError}`
-                    : "文档查看器未能加载，可以换用系统默认程序打开。"
+                    ? t(
+                        "workspaces.filePreview.officeViewerLoadFailedWithError",
+                        { error: viewerError },
+                      )
+                    : t("workspaces.filePreview.officeViewerLoadFailed")
                 }
                 action={
                   <div className="flex items-center gap-2">
@@ -847,10 +869,10 @@ export function FilePreview({
                       size="sm"
                       onClick={() => setReloadKey((value) => value + 1)}
                     >
-                      重试
+                      {t("common.retry")}
                     </Button>
                     <Button variant="primary" size="sm" onClick={openExternal}>
-                      用系统默认程序打开
+                      {t("workspaces.filePreview.openExternal")}
                     </Button>
                   </div>
                 }
@@ -888,11 +910,13 @@ export function FilePreview({
         ) : (
           <PreviewState
             icon={<FileTypeIcon name={tab.name} size={36} />}
-            title="该文件暂不支持内置预览"
-            detail={file?.note ?? "可以使用系统默认程序打开"}
+            title={t("workspaces.filePreview.noBuiltinPreview")}
+            detail={
+              file?.note ?? t("workspaces.filePreview.canOpenExternal")
+            }
             action={
               <Button variant="primary" size="sm" onClick={openExternal}>
-                用系统默认程序打开
+                {t("workspaces.filePreview.openExternal")}
               </Button>
             }
           />
@@ -922,6 +946,7 @@ function DocumentPreview({
   reloadKey: number;
   live?: boolean;
 }) {
+  const t = useT();
   const [imageError, setImageError] = useState(false);
 
   if (kind === "markdown") {
@@ -944,8 +969,8 @@ function DocumentPreview({
       return (
         <PreviewState
           icon={<AlertCircle className="h-7 w-7" />}
-          title="无法渲染 SVG"
-          detail="SVG 源码可能包含错误；可以切回源码视图检查。"
+          title={t("workspaces.filePreview.svgRenderFailed")}
+          detail={t("workspaces.filePreview.svgRenderFailedDetail")}
         />
       );
     }
@@ -1010,6 +1035,7 @@ function PdfEmbed({
   reloadKey: number;
   onOpenExternal: () => void;
 }) {
+  const t = useT();
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -1041,11 +1067,11 @@ function PdfEmbed({
     return (
       <PreviewState
         icon={<AlertCircle className="h-7 w-7" />}
-        title="无法加载 PDF"
+        title={t("workspaces.filePreview.pdfLoadFailed")}
         detail={error}
         action={
           <Button variant="primary" size="sm" onClick={onOpenExternal}>
-            用系统默认程序打开
+            {t("workspaces.filePreview.openExternal")}
           </Button>
         }
       />
@@ -1056,8 +1082,8 @@ function PdfEmbed({
     return (
       <PreviewState
         icon={<Spinner className="h-6 w-6" />}
-        title="正在加载 PDF"
-        detail="文档查看器不可用，正在回落到内置查看器"
+        title={t("workspaces.filePreview.pdfLoading")}
+        detail={t("workspaces.filePreview.pdfFallbackDetail")}
       />
     );
   }

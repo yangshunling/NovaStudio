@@ -12,17 +12,20 @@ import { ShieldAlert } from "lucide-react";
 import { Button } from "../ui/Button";
 import { useChatStore } from "../../stores/chat";
 import { usePermissionPromptStore } from "../../stores/permissionPrompt";
+import { useT, type TFunction } from "../../i18n";
 
 /** 入参预览上限：足够判断命令/路径，又不会把整份文件内容铺满输入区 */
 const INPUT_PREVIEW_LIMIT = 3000;
 
-function formatInput(input: unknown): string {
+function formatInput(input: unknown, t: TFunction): string {
   try {
     const text =
       typeof input === "string" ? input : JSON.stringify(input, null, 2);
     if (!text) return "";
     return text.length > INPUT_PREVIEW_LIMIT
-      ? `${text.slice(0, INPUT_PREVIEW_LIMIT)}\n…（已截断）`
+      ? `${text.slice(0, INPUT_PREVIEW_LIMIT)}\n${t(
+          "chat.permissionPrompt.inputTruncated",
+        )}`
       : text;
   } catch {
     return String(input);
@@ -30,6 +33,7 @@ function formatInput(input: unknown): string {
 }
 
 export function PermissionPromptBanner() {
+  const t = useT();
   const sessionId = useChatStore((s) => s.currentSessionId);
 
   // 当前会话最早的一条待处理请求
@@ -78,7 +82,7 @@ export function PermissionPromptBanner() {
 
   if (!view) return null;
 
-  const inputText = formatInput(view.input);
+  const inputText = formatInput(view.input, t);
 
   return (
     <div
@@ -89,7 +93,7 @@ export function PermissionPromptBanner() {
       <div className="flex items-center gap-2">
         <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-error" />
         <span className="shrink-0 ui-type-sub font-medium text-error">
-          需要授权
+          {t("chat.permissionPrompt.title")}
         </span>
         <span className="shrink-0 ui-type-note font-medium text-text">
           {view.displayName}
@@ -104,7 +108,9 @@ export function PermissionPromptBanner() {
         )}
         {pendingForSession > 1 && (
           <span className="shrink-0 ui-type-sub text-text-muted">
-            还有 {pendingForSession - 1} 个
+            {t("chat.permissionPrompt.morePending", {
+              count: pendingForSession - 1,
+            })}
           </span>
         )}
 
@@ -116,7 +122,9 @@ export function PermissionPromptBanner() {
               aria-expanded={showInput}
               className="rounded px-1.5 py-0.5 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
             >
-              {showInput ? "收起入参" : "查看入参"}
+              {showInput
+                ? t("chat.permissionPrompt.hideInput")
+                : t("chat.permissionPrompt.showInput")}
             </button>
           )}
           <Button
@@ -124,25 +132,27 @@ export function PermissionPromptBanner() {
             size="xs"
             onClick={() => void answer(view.requestId, "deny")}
             loading={submitting}
-            title="拒绝本次工具调用（Ctrl+Backspace）"
+            title={t("chat.permissionPrompt.denyTitle")}
           >
-            拒绝
+            {t("chat.permissionPrompt.deny")}
           </Button>
           <Button
             variant="primary"
             size="xs"
             onClick={() => void answer(view.requestId, "allow")}
             disabled={submitting}
-            title="允许本次工具调用（Ctrl+Enter）"
+            title={t("chat.permissionPrompt.allowTitle")}
           >
-            {error ? "重试允许" : "允许"}
+            {error
+              ? t("chat.permissionPrompt.retryAllow")
+              : t("chat.permissionPrompt.allow")}
           </Button>
         </div>
       </div>
 
       {error && (
         <p className="mt-1.5 pl-5 ui-type-sub text-error">
-          授权未送达：{error}。请求仍然有效，请点击按钮重试。
+          {t("chat.permissionPrompt.deliveryError", { error })}
         </p>
       )}
 

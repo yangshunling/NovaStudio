@@ -35,6 +35,7 @@
  */
 
 import type { AgentEvent, ToolResultImage } from "../../../shared/types";
+import { t } from "../../i18n";
 import type {
   PermissionPromptRequest,
   PermissionSuggestion,
@@ -135,7 +136,9 @@ function assistantErrorText(content: unknown, error: unknown): string {
   }
   const text = parts.join("\n").trim();
   if (text) return text;
-  return typeof error === "string" && error ? `API 错误（${error}）` : "";
+  return typeof error === "string" && error
+    ? t("agents.error.apiError", { error })
+    : "";
 }
 
 /**
@@ -234,7 +237,7 @@ export function mapSystemRecord(obj: {
         ? (error as { message: string }).message
         : typeof obj.content === "string" && obj.content.trim()
           ? obj.content.trim()
-          : "API 请求失败";
+          : t("agents.error.apiRequestFailed");
     return { type: "error", message };
   }
 
@@ -732,7 +735,9 @@ function decodeObject(
     const message =
       errors.join("\n").trim() ||
       (typeof obj.result === "string" ? obj.result.trim() : "") ||
-      `Agent 执行失败（${subtype || "unknown"}）`;
+      t("agents.error.agentExecutionFailed", {
+        subtype: subtype || "unknown",
+      });
     // result 行是终态：error_* 表示本轮已失败，即使产出了部分正文
     const error: AgentEvent = { type: "error", message, fatal: true };
     // 失败轮次也可能已经产生了 token 消耗，两者一并上报

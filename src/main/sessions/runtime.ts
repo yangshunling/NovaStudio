@@ -19,6 +19,7 @@ import { createSerialQueue } from "../utils/serial-queue";
 import { RUNTIME_ROOT } from "../utils/runtime-paths";
 import { getProvider } from "../agents/registry";
 import type { AgentProvider, ChatRuntimePaths } from "../agents/types";
+import { t } from "../i18n";
 
 /**
  * 会话运行时根目录：~/.novastudio/runtime/<sessionId>/
@@ -28,7 +29,7 @@ import type { AgentProvider, ChatRuntimePaths } from "../agents/types";
  */
 /** 会话运行时根目录 */
 export function sessionRuntimeDir(sessionId: string): string {
-  assertId(sessionId, "会话");
+  assertId(sessionId, t("shell.main.ids.label.session"));
   return join(RUNTIME_ROOT, sessionId);
 }
 
@@ -47,7 +48,9 @@ function chatRuntimePaths(sessionId: string): ChatRuntimePaths {
 
 function providerFor(agentId: string): AgentProvider {
   const provider = getProvider(agentId);
-  if (!provider) throw new Error(`未知 Agent：${agentId}`);
+  if (!provider) {
+    throw new Error(t("shell.main.session.unknownAgent", { agentId }));
+  }
   return provider;
 }
 

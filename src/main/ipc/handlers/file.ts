@@ -14,6 +14,7 @@ import {
 import { setWatchDirs } from "../../files/watcher";
 import { handle } from "../register";
 import { errorMessage } from "../../../shared/error";
+import { t } from "../../i18n";
 
 export function registerFileHandlers(): void {
   handle("file:read", ({ projectId, relativePath }) =>
@@ -40,7 +41,9 @@ export function registerFileHandlers(): void {
    */
   handle("project:deleteFile", async ({ projectId, relativePath }) => {
     // 空路径会被解析成工作区根目录：删根目录等同清空整个工作区，直接拒绝
-    if (!relativePath.trim()) throw new Error("不能删除工作区根目录");
+    if (!relativePath.trim()) {
+      throw new Error(t("workspaces.errors.deleteRootForbidden"));
+    }
 
     let fullPath: string;
     try {
@@ -48,17 +51,24 @@ export function registerFileHandlers(): void {
     } catch (err) {
       // 目录树会把 Git 里已删除但尚未提交的路径画成占位行：它们没有实体
       if (errorMessage(err).includes("ENOENT")) {
-        throw new Error("文件或文件夹已不存在");
+        throw new Error(t("workspaces.errors.fileGone"));
       }
       throw err;
     }
     // realpath 已确认路径存在；stat 只用于区分「文件 / 目录」写提示文案
     const fileStat = await stat(fullPath);
-    const target = fileStat.isDirectory() ? "文件夹" : "文件";
+    const target = fileStat.isDirectory()
+      ? t("workspaces.common.folder")
+      : t("workspaces.common.file");
     try {
       await shell.trashItem(fullPath);
     } catch (err) {
-      throw new Error(`无法删除${target}：${errorMessage(err)}`);
+      throw new Error(
+        t("workspaces.errors.deleteFailed", {
+          target,
+          error: errorMessage(err),
+        }),
+      );
     }
     return true;
   });

@@ -40,6 +40,7 @@ import type {
 import * as db from "../db/sqlite";
 import { externalizeImageEvents } from "../attachments/store";
 import { errorMessage } from "../../shared/error";
+import { t } from "../i18n";
 
 /** 历史缓存容量上限（超出后淘汰最久未使用的条目） */
 const HISTORY_CACHE_LIMIT = 32;
@@ -351,7 +352,7 @@ export function createAgentService(
   const clearSessionPermissions = (
     sessionId: string,
     reason: PermissionResolvedReason,
-    message = "运行已结束，工具授权请求已失效。",
+    message = t("agents.permission.runEnded"),
   ): void => {
     for (const [key, pending] of [...pendingPermissions]) {
       if (pending.sessionId !== sessionId) continue;
@@ -505,7 +506,7 @@ export function createAgentService(
     const runSession = running.get(sessionId);
     if (!runSession) return false;
     // 中断前先清掉待授权询问：进程即将被杀，界面不应继续等待
-    clearSessionPermissions(sessionId, "aborted", "运行已中断，工具授权请求已失效。");
+    clearSessionPermissions(sessionId, "aborted", t("agents.permission.runAborted"));
     // 不在此处移除表项：由 run() 的 finally 统一清理，
     // 这样 run() 才能读到 runSession.aborted 来判断是否被中断
     runSession.abort();
@@ -560,16 +561,16 @@ export function createAgentService(
       });
 
       const session = db.getSession(sessionId);
-      if (!session) return failed(`会话不存在: ${sessionId}`);
+      if (!session) return failed(t("agents.error.sessionNotFound", { sessionId }));
 
       // 同一会话只允许一个运行：running / preparing 表按 sessionId 存放句柄，
       // 并发进入会互相覆盖，中断 / 状态判断都会错乱。
       if (isBusy(sessionId)) {
-        return failed("会话正在运行，请等待本次执行结束");
+        return failed(t("agents.error.sessionBusy"));
       }
 
       const provider = getProvider(session.agentId);
-      if (!provider) return failed(`未知 Agent: ${session.agentId}`);
+      if (!provider) return failed(t("agents.error.unknownAgent", { agentId: session.agentId }));
 
       /*
        * 同步占位：从下面的第一个 await 开始，直到 provider.start 返回把
@@ -755,8 +756,8 @@ export function createAgentService(
               (options.canAskUser?.() ?? true);
             if (!canAsk) {
               const message = params.interactivePermissions
-                ? "当前没有可用的授权界面，已自动拒绝该工具调用。"
-                : "当前运行无人值守，未授权的工具调用已自动拒绝。";
+                ? t("agents.permission.noUiAutoDeny")
+                : t("agents.permission.unattendedAutoDeny");
               runRef.current?.respondPermission?.(request.requestId, {
                 behavior: "deny",
                 message,
@@ -773,7 +774,7 @@ export function createAgentService(
                 request.requestId,
                 {
                   behavior: "deny",
-                  message: "等待人工授权超时，已自动拒绝该工具调用。",
+                  message: t("agents.permission.timeoutAutoDeny"),
                   interrupt: false,
                 },
                 "timeout",
@@ -871,8 +872,7 @@ export function createAgentService(
 
           const warning: AgentEvent = {
             type: "warning",
-            message:
-              "上一次的会话上下文已失效（CLI 找不到该会话），已清除旧引用。下一次发送会开启新的上下文。",
+            message: t("agents.warning.contextExpired"),
           };
           assistantContent = appendEvent(assistantContent, warning);
           // 工作流会话只在引擎内部使用，不往聊天界面推
@@ -1032,7 +1032,7 @@ export function createAgentService(
       const key = permissionKey(sessionId, requestId);
       const pending = pendingPermissions.get(key);
       if (!pending) {
-        return { ok: false, error: "该授权请求已失效" };
+        return { ok: false, error: t("agents.error.permissionExpired") };
       }
       pendingPermissions.delete(key);
       clearTimeout(pending.timer);
@@ -1060,7 +1060,7 @@ export function createAgentService(
       emitResolved(sessionId, requestId, "answered", finalDecision.behavior);
       return written
         ? { ok: true }
-        : { ok: false, error: "运行已结束，授权未送达" };
+        : { ok: false, error: t("agents.error.permissionNotDelivered") };
     },
 
     listPendingPermissions(): PermissionPromptView[] {

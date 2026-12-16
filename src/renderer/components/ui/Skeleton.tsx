@@ -13,6 +13,7 @@
  */
 
 import type { CSSProperties, ReactNode } from "react";
+import { useT } from "../../i18n";
 
 /** 单个灰块；宽高与圆角由调用方用工具类给出 */
 export function Skeleton({
@@ -32,18 +33,19 @@ export function Skeleton({
  */
 export function SkeletonList({
   rows = 6,
-  label = "正在加载",
+  label,
   className = "",
 }: {
   rows?: number;
   label?: string;
   className?: string;
 }) {
+  const t = useT();
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label={label}
+      aria-label={label ?? t("empty.loading")}
       className={`space-y-0.5 ${className}`.trim()}
     >
       {Array.from({ length: rows }, (_, index) => (
@@ -85,7 +87,7 @@ export function SkeletonHeader() {
  */
 export function SkeletonCardGrid({
   count = 8,
-  label = "正在加载",
+  label,
   className = "",
   children,
 }: {
@@ -95,11 +97,12 @@ export function SkeletonCardGrid({
   /** 卡片内的结构差异较大时，用自定义占位替换默认内容 */
   children?: ReactNode;
 }) {
+  const t = useT();
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label={label}
+      aria-label={label ?? t("empty.loading")}
       className={`ui-skeleton-delay grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 ${className}`.trim()}
     >
       {Array.from({ length: count }, (_, index) => (

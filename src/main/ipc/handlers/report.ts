@@ -11,18 +11,21 @@ import { push } from "../push";
 import { saveTextFile } from "../nativeUi";
 import { errorMessage } from "../../../shared/error";
 import { generateWeeklyReport } from "../../reports/weekly";
+import { t } from "../../i18n";
 
 /** requestId → 取消句柄。允许不同周期并发生成，互相之间互不干扰 */
 const controllers = new Map<string, AbortController>();
 
 export function registerReportHandlers(): void {
   handle("report:generate", async ({ requestId, start, end, options }) => {
-    if (!requestId) return { ok: false, error: "缺少生成任务标识" };
+ if (!requestId) {
+      return { ok: false, error: t("todos.report.errorMissingRequestId") };
+    }
     if (controllers.has(requestId)) {
-      return { ok: false, error: "该生成任务已在运行" };
+      return { ok: false, error: t("todos.report.errorAlreadyRunning") };
     }
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
-      return { ok: false, error: "周报周期无效" };
+      return { ok: false, error: t("todos.report.errorInvalidRange") };
     }
 
     const controller = new AbortController();
@@ -38,7 +41,9 @@ export function registerReportHandlers(): void {
     } catch (err) {
       return {
         ok: false,
-        error: controller.signal.aborted ? "已取消生成" : errorMessage(err),
+        error: controller.signal.aborted
+          ? t("todos.report.errorAborted")
+          : errorMessage(err),
       };
     } finally {
       controllers.delete(requestId);
@@ -53,7 +58,9 @@ export function registerReportHandlers(): void {
   });
 
   handle("report:export", ({ content, defaultName }) => {
-    if (!content.trim()) throw new Error("没有可导出的内容");
+       if (!content.trim()) {
+      throw new Error(t("todos.report.errorNoExportContent"));
+    }
     return saveTextFile(content, defaultName);
   });
 }

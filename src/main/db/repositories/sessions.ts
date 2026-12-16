@@ -8,6 +8,7 @@ import { randomUUID } from "crypto";
 import { getDb, prepare } from "../connection";
 import { parseJsonSafe } from "../../../shared/json";
 import type { Message, Session, SessionSource } from "../../../shared/types";
+import { t } from "../../i18n";
 
 // ============================================================================
 // 会话操作
@@ -30,7 +31,7 @@ export function createSession(
 ): Session {
   const id = randomUUID();
   const now = Date.now();
-  const resolvedTitle = title || "新会话";
+  const resolvedTitle = title || t("shell.main.db.newSessionTitle");
 
   prepare(
     "INSERT INTO sessions (id, project_id, employee_id, agent_id, agent_session_id, title, cwd, config_dir, permission_mode, model, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",

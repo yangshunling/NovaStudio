@@ -338,7 +338,12 @@ export function listUsageByProject(
   }));
 }
 
-/** 按会话聚合（取 token 最多的前 N 条）；会话被删除后标题为 NULL */
+/**
+ * 按会话聚合（取 token 最多的前 N 条）。
+ * 已删除的会话不再参与排行：INNER JOIN 后 LIMIT 在过滤后的集合上生效，
+ * 空出的名额由仍然存在的会话按用量顺延补上。
+ * 账本本身不删，区间总量 / 来源 / 员工等汇总仍包含已删除会话的历史消耗。
+ */
 export function listUsageBySession(
   from: number,
   to: number,
@@ -355,7 +360,7 @@ export function listUsageBySession(
          COALESCE(SUM(ue.cost_usd), 0) AS costUsd,
          COUNT(*) AS turns
        FROM usage_events ue
-       LEFT JOIN sessions s ON s.id = ue.session_id
+       INNER JOIN sessions s ON s.id = ue.session_id
        WHERE ${where.sql}
        GROUP BY ue.session_id
        ORDER BY tokens DESC

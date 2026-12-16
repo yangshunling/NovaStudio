@@ -12,6 +12,7 @@ import {
   USAGE_FILTER_NONE,
 } from "../../db/repositories/usage";
 import type { UsageAggregateRow } from "../../db/repositories/usage";
+import { getMainLocale, t } from "../../i18n";
 import {
   aggregateUsageBuckets,
   aggregateUsageBySource,
@@ -47,12 +48,14 @@ function employeeNameMap(): Map<string, string> {
 
 function buildSummary(query: UsageQuery): UsageSummary {
   const now = Date.now();
+  const locale = getMainLocale();
   const ledgerStartedAt = db.usageLedgerStartedAt();
   const window = usageRangeWindow(query.range, now, ledgerStartedAt);
   const { granularity, plans } = usageBucketPlans(
     query.range,
     now,
     ledgerStartedAt,
+    locale,
   );
   const filters = {
     source: query.source ?? null,
@@ -78,8 +81,8 @@ function buildSummary(query: UsageQuery): UsageSummary {
       id: row.id ?? USAGE_FILTER_NONE,
       label:
         row.id === null
-          ? "通用助手"
-          : names.get(row.id) ?? "已删除员工",
+          ? t("usage.filter.genericAssistant")
+          : names.get(row.id) ?? t("usage.filter.deletedEmployee"),
       tokens: row.tokens,
       costUsd: row.costUsd,
       turns: row.turns,
@@ -89,7 +92,7 @@ function buildSummary(query: UsageQuery): UsageSummary {
     .listUsageByModel(window.from, window.to, filters)
     .map((row) => ({
       id: row.id ?? USAGE_FILTER_DEFAULT_MODEL,
-      label: usageModelLabel(row.id),
+           label: usageModelLabel(row.id, locale),
       tokens: row.tokens,
       costUsd: row.costUsd,
       turns: row.turns,
@@ -99,7 +102,7 @@ function buildSummary(query: UsageQuery): UsageSummary {
     .listUsageByProject(window.from, window.to, filters)
     .map((row) => ({
       id: row.id ?? "__no_project__",
-      label: row.label ?? "未关联工作区",
+      label: row.label ?? t("usage.filter.noProject"),
       tokens: row.tokens,
       costUsd: row.costUsd,
       turns: row.turns,
@@ -110,7 +113,8 @@ function buildSummary(query: UsageQuery): UsageSummary {
     .filter((row) => row.id !== null)
     .map((row) => ({
       id: row.id as string,
-      label: row.label ?? "已删除的会话",
+      // 查询已过滤掉被删除的会话；标题缺失（如空标题）时显示「未命名会话」
+      label: row.label ?? t("shell.transcript.untitledSession"),
       tokens: row.tokens,
       costUsd: row.costUsd,
       turns: row.turns,
@@ -134,7 +138,7 @@ function buildSummary(query: UsageQuery): UsageSummary {
     to: window.to,
     totals,
     buckets,
-    bySource: aggregateUsageBySource(groups),
+    bySource: aggregateUsageBySource(groups, locale),
     byEmployee,
     byModel,
     byProject,
@@ -148,6 +152,7 @@ function buildSummary(query: UsageQuery): UsageSummary {
 }
 
 function buildFacets(range: UsageRange): UsageFacets {
+  const locale = getMainLocale();
   const ledgerStartedAt = db.usageLedgerStartedAt();
   const window = usageRangeWindow(range, Date.now(), ledgerStartedAt);
   const names = employeeNameMap();
@@ -155,15 +160,15 @@ function buildFacets(range: UsageRange): UsageFacets {
   return {
     models: db.usageFacetModels(window.from, window.to).map((row) => ({
       value: row.value ?? USAGE_FILTER_DEFAULT_MODEL,
-      label: usageModelLabel(row.value),
+      label: usageModelLabel(row.value, locale),
       tokens: row.tokens,
     })),
     employees: db.usageFacetEmployees(window.from, window.to).map((row) => ({
       value: row.value ?? USAGE_FILTER_NONE,
       label:
         row.value === null
-          ? "通用助手"
-          : names.get(row.value) ?? "已删除员工",
+          ? t("usage.filter.genericAssistant")
+          : names.get(row.value) ?? t("usage.filter.deletedEmployee"),
       tokens: row.tokens,
     })),
   };

@@ -21,11 +21,13 @@ import { DEFAULT_ASSISTANT } from "../../lib/employee-switch";
 import { confirmDialog } from "../../stores/confirm";
 import { toast } from "../../stores/toast";
 import { toMessage } from "../../lib/utils";
+import { useT } from "../../i18n";
 
 /** 自动化任务当前固定使用的 Agent（仅支持 Claude） */
 const AGENT_ID = "claude";
 
 export function TaskCreateModal({ onClose }: { onClose: () => void }) {
+  const t = useT();
   const projects = useChatStore((s) => s.projects);
   const createTask = useAutomationStore((s) => s.createTask);
 
@@ -68,7 +70,8 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
       .map((employee) => ({
         value: employee.id,
         label: employee.name,
-        description: employee.role || "数字员工",
+        description:
+          employee.role || t("automation.create.employeeDefaultDesc"),
         icon: <EmployeeAvatar employee={employee} size={20} />,
       })),
   ];
@@ -77,11 +80,11 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
     const trimmed = prompt.trim();
     if (submitting) return;
     if (!trimmed) {
-      setPromptError("请填写任务描述");
+      setPromptError(t("automation.create.promptRequired"));
       return;
     }
     if (!projectId) {
-      setPromptError("请先选择工作区");
+      setPromptError(t("automation.create.projectRequired"));
       return;
     }
     setPromptError(null);
@@ -103,9 +106,9 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
       return;
     }
     const confirmed = await confirmDialog({
-      title: "放弃未下发的任务？",
-      message: "任务描述尚未提交，关闭后将丢失。",
-      confirmLabel: "放弃",
+      title: t("automation.create.discardTitle"),
+      message: t("automation.create.discardMessage"),
+      confirmLabel: t("automation.create.discardConfirm"),
       tone: "danger",
     });
     if (confirmed) onClose();
@@ -116,14 +119,14 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
       open
       onClose={onClose}
       requestClose={requestClose}
-      title="新建自动化任务"
+      title={t("automation.create.title")}
       width="md"
     >
       <div className="space-y-3">
         <Field
-          label="任务描述"
+                   label={t("automation.create.promptLabel")}
           required
-          hint={promptError ?? "描述任务目标与期望输出；Ctrl/Cmd + Enter 可快捷提交。"}
+          hint={promptError ?? t("automation.create.promptHint")}
         >
           <TextArea
             autoFocus
@@ -137,16 +140,20 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
               if (e.nativeEvent.isComposing || e.keyCode === 229) return;
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleSubmit();
             }}
-            placeholder="描述任务"
+            placeholder={t("automation.create.promptPlaceholder")}
             rows={4}
             className={`resize-none ${promptError ? "border-error" : ""}`}
           />
         </Field>
 
         <Field
-          label="指定工作区"
+          label={t("automation.create.projectLabel")}
           required
-          hint={projects.length === 0 ? "还没有工作区，请先到「工作区」创建。" : undefined}
+          hint={
+            projects.length === 0
+              ? t("automation.create.projectEmptyHint")
+              : undefined
+          }
         >
           <Select
             value={projectId}
@@ -154,11 +161,15 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
               setProjectId(next);
               setPromptError(null);
             }}
-            placeholder={projects.length === 0 ? "无可用工作区" : "选择工作区"}
+            placeholder={
+              projects.length === 0
+                ? t("automation.create.projectNoOptions")
+                : t("automation.create.projectPlaceholder")
+            }
             className={FORM_INPUT_CLASS}
             minMenuWidth={420}
             title={projects.find((project) => project.id === projectId)?.cwd}
-            aria-label="指定工作区"
+            aria-label={t("automation.create.projectLabel")}
             options={projects.map((project) => ({
               value: project.id,
               label: project.name,
@@ -168,7 +179,7 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
           />
         </Field>
 
-        <Field label="执行人">
+        <Field label={t("automation.create.employeeLabel")}>
           <Select
             value={employeeId}
             onChange={setEmployeeId}
@@ -180,7 +191,9 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
       </div>
 
       <DialogActions>
-        <Button onClick={() => void requestClose()}>取消</Button>
+        <Button onClick={() => void requestClose()}>
+          {t("common.cancel")}
+        </Button>
         <Button
           variant="primary"
           onClick={handleSubmit}
@@ -188,7 +201,7 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
           loading={submitting}
           icon={<Plus className="h-4 w-4" />}
         >
-          下发任务
+          {t("automation.create.submit")}
         </Button>
       </DialogActions>
     </Dialog>

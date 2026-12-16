@@ -8,6 +8,7 @@ import type { AgentEvent } from "@shared/types";
 import type { AgentInfo, AgentTone } from "@shared/contracts/agent";
 import { normalizeNewlines } from "@shared/text";
 import { errorMessage } from "@shared/error";
+import { t } from "../i18n";
 
 /** 生成随机 ID（crypto.randomUUID 包装） */
 export function newId(): string {
@@ -40,7 +41,7 @@ export function stripPreTag(html: string): string {
 
 /** 取路径最后一段作为名称（兼容 Windows 反斜杠） */
 export function dirName(path: string): string {
-  if (!path) return "未命名";
+  if (!path) return t("shell.utils.untitled");
   const parts = path.replace(/\\/g, "/").split("/").filter(Boolean);
   return parts[parts.length - 1] || path;
 }
@@ -88,18 +89,18 @@ export function formatJson(value: unknown): string {
 export function timeAgo(ts: number): string {
   const diff = Date.now() - ts;
   const m = Math.floor(diff / 60000);
-  if (m < 1) return "刚刚";
-  if (m < 60) return `${m}分钟前`;
+  if (m < 1) return t("shell.utils.justNow");
+  if (m < 60) return t("shell.utils.minutesAgo", { count: m });
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}小时前`;
+  if (h < 24) return t("shell.utils.hoursAgo", { count: h });
   const d = Math.floor(h / 24);
-  return `${d}天前`;
+  return t("shell.utils.daysAgo", { count: d });
 }
 
 /** 截断长文本，超过 max 追加折叠提示（主要用于代码/输出展示） */
 export function truncateText(text: string, max: number): string {
   if (text.length <= max) return text;
-  return `${text.slice(0, max)}\n\n…（共 ${text.length} 字符，已截断）`;
+  return t("shell.utils.truncated", { text: text.slice(0, max), count: text.length });
 }
 
 /** 从 AgentEvent 数组中取第一个 text 块（用户消息展示用） */
@@ -173,7 +174,10 @@ function stripIpcWrapper(message: string): string {
     .replace(/^Error:\s*/, "");
 }
 
-export function toMessage(err: unknown, fallback = "发生未知错误"): string {
+export function toMessage(
+  err: unknown,
+  fallback = t("shell.errors.unknown"),
+): string {
   if (err == null) return fallback;
   const message = errorMessage(err);
   if (!message || message === "[object Object]") return fallback;

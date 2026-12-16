@@ -9,6 +9,7 @@
 import * as db from "../../db/sqlite";
 import type { TerminalManager } from "../../terminal/manager";
 import { handle } from "../register";
+import { t } from "../../i18n";
 
 /** 路径归一化：Windows 下大小写与分隔符都不敏感 */
 function normalizePath(value: string): string {
@@ -19,14 +20,14 @@ function normalizePath(value: string): string {
 /** 校验 cwd 属于某个已登记的工作区；不存在时直接拒绝 */
 function resolveWorkspaceCwd(cwd: string | undefined): string {
   if (typeof cwd !== "string" || !cwd.trim()) {
-    throw new Error("终端工作目录未指定");
+    throw new Error(t("workspaces.terminal.errors.cwdMissing"));
   }
   const target = normalizePath(cwd);
   const project = db
     .listProjects()
     .find((item) => normalizePath(item.cwd) === target);
   if (!project) {
-    throw new Error("终端工作目录不属于任何已登记的工作区");
+    throw new Error(t("workspaces.terminal.errors.cwdNotWorkspace"));
   }
   return project.cwd;
 }
@@ -34,7 +35,7 @@ function resolveWorkspaceCwd(cwd: string | undefined): string {
 export function registerTerminalHandlers(terminals: TerminalManager): void {
   handle("terminal:create", ({ id, cwd, cols, rows }) => {
     if (typeof id !== "string" || !id.trim()) {
-      throw new Error("终端标识无效");
+      throw new Error(t("workspaces.terminal.errors.invalidId"));
     }
     return terminals.create(id, resolveWorkspaceCwd(cwd), cols, rows);
   });

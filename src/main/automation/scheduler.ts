@@ -25,6 +25,7 @@ import type { AgentService } from "../agents/agent-service";
 import { BASE_CHAT_NAME } from "../agents/chat-identity";
 import { prepareSessionChatRun } from "../sessions/runtime";
 import * as db from "../db/sqlite";
+import { t } from "../i18n";
 
 /**
  * 调度器的对外出口，由装配层注入。
@@ -47,7 +48,9 @@ const DEFAULT_CONCURRENCY = 3;
 /** 并发上限的硬上限：防止设置被写入异常值时把机器打爆 */
 const MAX_CONCURRENCY = 10;
 /** 用户手动停止时写入的错误信息（与执行失败区分开） */
-const STOPPED_ERROR = "已手动停止";
+function stoppedError(): string {
+  return t("automation.error.stopped");
+}
 
 export interface AutomationScheduler {
   /** 启动轮询；重复调用无副作用 */
@@ -111,7 +114,7 @@ export function createScheduler(
       if (task.status !== "running") continue;
       patchTask(task.id, {
         status: "failed",
-        error: "应用已退出，执行被中断",
+        error: t("automation.error.appExited"),
         completedAt: Date.now(),
       });
     }
@@ -168,7 +171,7 @@ export function createScheduler(
     patchTask(task.id, { status: "running", startedAt: Date.now() });
 
     const project = db.getProject(task.projectId);
-    if (!project) throw new Error("项目不存在");
+    if (!project) throw new Error(t("automation.error.projectNotFound"));
 
     const cwd = agentService.resolveCwd(project.cwd, db.getSetting("defaultCwd"));
 
@@ -179,9 +182,11 @@ export function createScheduler(
     let employee: DigitalEmployee | null = null;
     if (task.employeeId) {
       const found = db.getDigitalEmployee(task.employeeId);
-      if (!found) throw new Error("任务指定的数字员工已不存在，请重新创建任务");
+      if (!found) throw new Error(t("automation.error.employeeMissing"));
       if (!found.enabled) {
-        throw new Error(`任务指定的数字员工「${found.name}」已停用，请启用后重试`);
+        throw new Error(
+          t("automation.error.employeeDisabled", { name: found.name }),
+        );
       }
       employee = found;
     }
@@ -208,7 +213,11 @@ export function createScheduler(
     try {
       run = await prepareSessionChatRun(session, employee);
     } catch (err) {
-      throw new Error(`会话运行环境准备失败：${errorMessage(err)}`);
+           throw new Error(
+        t("automation.error.runtimePrepareFailed", {
+          error: errorMessage(err),
+        }),
+      );
     }
     if (run.configDir) db.setSessionConfigDir(session.id, run.configDir);
     if (run.warnings.length > 0) {
@@ -267,11 +276,17 @@ export function createScheduler(
     // 用户已手动停止：状态在 stopTask 里已落库，这里不再覆写
     if (stopping.has(task.id)) return;
 
-    if (!outcome.ok) throw new Error(outcome.error ?? "运行失败");
+       if (!outcome.ok) {
+      throw new Error(outcome.error ?? t("automation.error.runFailed"));
+    }
 
     // 被动中断（非用户发起）同样属于失败，不能留在 running
     if (outcome.aborted) {
-      patchTask(task.id, { status: "failed", error: STOPPED_ERROR, completedAt: Date.now() });
+      patchTask(task.id, {
+        status: "failed",
+        error: stoppedError(),
+        completedAt: Date.now(),
+      });
       return;
     }
 
@@ -286,7 +301,11 @@ export function createScheduler(
       task.id,
       outcome.exitCode === 0
         ? { status: "completed", completedAt: Date.now() }
-        : { status: "failed", error: `退出码 ${outcome.exitCode}`, completedAt: Date.now() },
+ : {
+            status: "failed",
+            error: t("automation.error.exitCode", { code: outcome.exitCode }),
+            completedAt: Date.now(),
+          },
     );
   }
 
@@ -344,7 +363,7 @@ export function createScheduler(
       if (task.sessionId) agentService.abort(task.sessionId);
       patchTask(taskId, {
         status: "failed",
-        error: STOPPED_ERROR,
+        error: stoppedError(),
         completedAt: Date.now(),
       });
       return true;

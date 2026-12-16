@@ -55,11 +55,15 @@ import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
 import type { FileEntry, PromptItem, Session } from "@shared/types";
+import type { TranslationKey } from "@shared/i18n";
 import { EmployeeAvatar } from "../employees/EmployeeAvatar";
 import claudeAvatarUrl from "../../assets/claude.png";
 import { FileTypeIcon } from "../ui/FileTypeIcon";
 import { FolderTypeIcon } from "../ui/FolderTypeIcon";
 import { Spinner } from "../ui/Spinner";
+import { useT } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
+import { translate, type Locale } from "@shared/i18n";
 
 // ============================================================================
 // 类型与常量
@@ -126,30 +130,46 @@ interface MentionEntry {
 
 const CATEGORY_META: Record<
   MentionCategory,
-  { label: string; description: string; icon: LucideIcon }
+  {
+    icon: LucideIcon;
+    labelKey: TranslationKey;
+    descriptionKey: TranslationKey;
+  }
 > = {
-  file: { label: "文件", description: "工作区中的文件，或从本机选择", icon: FileText },
+  file: {
+    icon: FileText,
+    labelKey: "chat.mention.category.file.label",
+    descriptionKey: "chat.mention.category.file.description",
+  },
   session: {
-    label: "会话",
-    description: "引用另一个会话的完整过程",
     icon: MessagesSquare,
+    labelKey: "chat.mention.category.session.label",
+    descriptionKey: "chat.mention.category.session.description",
   },
   employee: {
-    label: "数字员工",
-    description: "指定本次会话由谁执行",
     icon: UserRound,
+    labelKey: "chat.mention.category.employee.label",
+    descriptionKey: "chat.mention.category.employee.description",
   },
-  tool: { label: "工具", description: "已接入的 MCP 服务", icon: Wrench },
-  skill: { label: "技能", description: "已安装的 skill 技能", icon: Sparkles },
+  tool: {
+    icon: Wrench,
+    labelKey: "chat.mention.category.tool.label",
+    descriptionKey: "chat.mention.category.tool.description",
+  },
+  skill: {
+    icon: Sparkles,
+    labelKey: "chat.mention.category.skill.label",
+    descriptionKey: "chat.mention.category.skill.description",
+  },
   prompt: {
-    label: "提示词",
-    description: "常用提示词模板",
     icon: MessageSquareText,
+    labelKey: "chat.mention.category.prompt.label",
+    descriptionKey: "chat.mention.category.prompt.description",
   },
   knowledge: {
-    label: "知识库",
-    description: "本地知识库资料",
     icon: Library,
+    labelKey: "chat.mention.category.knowledge.label",
+    descriptionKey: "chat.mention.category.knowledge.description",
   },
 };
 
@@ -176,13 +196,19 @@ function snippet(text: string): string {
 }
 
 /** 会话副标题：消息数 + 最近更新时间 */
-function sessionDetail(session: Session): string {
+function sessionDetail(session: Session, locale: Locale): string {
   const date = new Date(session.updatedAt);
   const pad = (value: number) => String(value).padStart(2, "0");
-  const time = `${date.getMonth() + 1}月${date.getDate()}日 ${pad(
-    date.getHours(),
-  )}:${pad(date.getMinutes())}`;
-  return `${session.messageCount ?? 0} 条 · ${time}`;
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const dateText = translate(locale, "chat.mention.session.dateTime", {
+    month: date.getMonth() + 1,
+    day: date.getDate(),
+    time,
+  });
+  return translate(locale, "chat.mention.session.detail", {
+    count: session.messageCount ?? 0,
+    time: dateText,
+  });
 }
 
 // ============================================================================
@@ -256,6 +282,8 @@ export function useMention({
   setInput,
   textareaRef,
 }: UseMentionOpts) {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [mentionStart, setMentionStart] = useState(-1);
   const [trigger, setTrigger] = useState<MentionTrigger | null>(null);
@@ -494,12 +522,19 @@ export function useMention({
           key: `employee:${employee.id}`,
           category: "employee",
           name: employee.name,
-          detail: employee.role || "数字员工",
+          detail: employee.role || t("chat.employee.fallbackRole"),
           employeeId: employee.id,
           avatar: employee.avatar,
         }));
       // 默认项：不绑定员工，由 Agent 全局配置（通用助手）作答
-      if (hit(DEFAULT_ASSISTANT.name, "助手", "默认", "default")) {
+      if (
+        hit(
+          DEFAULT_ASSISTANT.name,
+          t("chat.mention.defaultAliasAssistant"),
+          t("chat.mention.defaultAliasDefault"),
+          "default",
+        )
+      ) {
         list.push({
           key: "employee:default",
           category: "employee",
@@ -518,14 +553,14 @@ export function useMention({
         const meta = CATEGORY_META[key];
         return (
           key.includes(keyword) ||
-          meta.label.includes(keyword) ||
-          meta.description.toLowerCase().includes(keyword)
+          t(meta.labelKey).includes(keyword) ||
+          t(meta.descriptionKey).toLowerCase().includes(keyword)
         );
       }).map((key) => ({
         key: `category:${key}`,
         category: key,
-        name: CATEGORY_META[key].label,
-        detail: CATEGORY_META[key].description,
+        name: t(CATEGORY_META[key].labelKey),
+        detail: t(CATEGORY_META[key].descriptionKey),
       }));
 
       // 外部文件入口不在类型层：进入「文件」分类后，它排在列表最上方
@@ -553,8 +588,8 @@ export function useMention({
           list.unshift({
             key: "action:pick-external-files",
             category: "file",
-            name: "引用外部文件",
-            detail: "从本机选择，可多选",
+            name: t("chat.mention.action.pickExternalFiles"),
+            detail: t("chat.mention.action.pickExternalFilesDetail"),
             action: "pick-external-files",
           });
         }
@@ -567,8 +602,8 @@ export function useMention({
           .map((session) => ({
             key: `session:${session.id}`,
             category: "session",
-            name: session.title || "未命名会话",
-            detail: sessionDetail(session),
+            name: session.title || t("chat.mention.untitledSession"),
+            detail: sessionDetail(session, locale),
             sessionId: session.id,
           }));
         break;
@@ -581,8 +616,10 @@ export function useMention({
             server.description ||
             server.url ||
             server.command ||
-            "MCP 服务",
-          promptText: `请使用 MCP 服务「${server.name || server.slug}」中的工具。`,
+            t("chat.mention.mcpFallbackDetail"),
+          promptText: t("chat.mention.prompt.useMcp", {
+            name: server.name || server.slug,
+          }),
         }));
         break;
       case "skill":
@@ -593,7 +630,7 @@ export function useMention({
             category: "skill",
             name: skill.name,
             detail: skill.description || skill.path,
-            promptText: `请使用技能「${skill.name}」。`,
+            promptText: t("chat.mention.prompt.useSkill", { name: skill.name }),
           }));
         break;
       case "prompt":
@@ -612,8 +649,14 @@ export function useMention({
           name: asset.name,
           detail:
             asset.description ||
-            `${asset.documentCount} 个文件 · ${asset.path}`,
-          promptText: `请参考知识库「${asset.name}」（目录：${asset.path}）。`,
+            t("chat.mention.knowledgeDetail", {
+              count: asset.documentCount,
+              path: asset.path,
+            }),
+          promptText: t("chat.mention.prompt.useKnowledge", {
+            name: asset.name,
+            path: asset.path,
+          }),
         }));
         break;
       default:
@@ -638,6 +681,8 @@ export function useMention({
     skills,
     promptItems,
     knowledgeBases,
+    t,
+    locale,
   ]);
 
   const loading = employeeMode
@@ -655,43 +700,47 @@ export function useMention({
               : false;
 
   const emptyHint = useMemo(() => {
-    if (employeeMode) {
+       if (employeeMode) {
       return keywordHint(parsed.filter)
-        ? "没有匹配的数字员工"
-        : "没有已启用的数字员工，请先在「数字员工」页面启用";
+        ? t("chat.mention.empty.employeeFiltered")
+        : t("chat.employee.emptyDisabled");
     }
-    if (!parsed.category) return "没有匹配的引用类型";
+    if (!parsed.category) return t("chat.mention.empty.categoryFiltered");
     if (parsed.filter) {
-      return `没有匹配的${CATEGORY_META[parsed.category].label}`;
+      return t("chat.mention.empty.categoryItemFiltered", {
+        label: t(CATEGORY_META[parsed.category].labelKey),
+      });
     }
     switch (parsed.category) {
       case "file":
-        if (fileError) return `文件列表加载失败：${fileError}`;
+        if (fileError) {
+          return t("chat.mention.empty.fileLoadFailed", { error: fileError });
+        }
         return projectId
-          ? "工作区中没有可引用的文件"
-          : "绑定工作区后，才能引用文件";
+          ? t("chat.mention.empty.noFiles")
+          : t("chat.mention.empty.bindWorkspace");
       case "session":
-        return "没有其它可引用的会话";
+        return t("chat.mention.empty.noSessions");
       case "tool":
-        return "还没有接入 MCP 服务";
+        return t("chat.mention.empty.noMcp");
       case "skill":
-        return "还没有安装可用的技能";
+        return t("chat.mention.empty.noSkills");
       case "prompt":
-        return "提示词库还是空的";
+        return t("chat.mention.empty.noPrompts");
       case "knowledge":
-        return "还没有创建知识库";
+        return t("chat.mention.empty.noKnowledge");
       case "employee":
-        return "没有已启用的数字员工，请先在「数字员工」页面启用";
+        return t("chat.employee.emptyDisabled");
     }
-  }, [employeeMode, parsed, projectId, fileError]);
+  }, [employeeMode, parsed, projectId, fileError, t]);
 
   const headerLabel = employeeMode
-    ? "选择回答者"
+    ? t("chat.mention.header.chooseAnswerer")
     : parsed.category
-      ? [CATEGORY_META[parsed.category].label, parsed.subPath]
+      ? [t(CATEGORY_META[parsed.category].labelKey), parsed.subPath]
           .filter(Boolean)
           .join(" / ")
-      : "选择引用类型";
+      : t("chat.mention.header.chooseCategory");
 
   // ---- items 变化时重置 hover ----
   useEffect(() => {
@@ -883,7 +932,7 @@ export function useMention({
             if (draftKeyRef.current !== draftAtSelect) return;
             if (!path) {
               toast.error(
-                "找不到该会话的原始记录文件，可能还没有开始对话或已被清理",
+                t("chat.mention.error.sessionFileNotFound"),
                 5000,
               );
               return;
@@ -894,9 +943,9 @@ export function useMention({
               category: "session",
               name: entry.name,
               detail: normalized,
-              promptText:
-                `请读取另一个会话的原始记录文件（JSONL），` +
-                `并把它作为本次对话的上下文：@${normalized}`,
+              promptText: t("chat.mention.prompt.useSession", {
+                path: normalized,
+              }),
             };
             setReferences((current) =>
               current.some((item) => item.key === reference.key)
@@ -928,7 +977,14 @@ export function useMention({
       );
       closeMention();
     },
-    [parsed.category, replaceMention, writeQuery, closeMention, pickExternalFiles],
+    [
+      parsed.category,
+      replaceMention,
+      writeQuery,
+      closeMention,
+      pickExternalFiles,
+      t,
+    ],
   );
 
   // ---- textarea onChange：检测 @ / 触发 ----
@@ -1149,6 +1205,7 @@ export function MentionPopup({
   popupRef: React.RefObject<HTMLDivElement>;
   itemRefs: React.MutableRefObject<(HTMLButtonElement | null)[]>;
 }) {
+  const t = useT();
   const isCategoryLevel = kind === "category";
 
   return (
@@ -1156,7 +1213,11 @@ export function MentionPopup({
       ref={popupRef}
       id="nova-mention-popup"
       role="listbox"
-      aria-label={isCategoryLevel ? "选择引用类型" : "选择引用条目"}
+      aria-label={
+        isCategoryLevel
+          ? t("chat.mention.header.chooseCategory")
+          : t("chat.mention.header.chooseEntry")
+      }
       className="ui-dropdown-in ui-ring absolute bottom-full left-0 z-50 mb-2 max-h-72 w-dropdown max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl bg-surface p-1.5"
       style={{ boxShadow: "var(--c-shadow)" }}
     >
@@ -1166,8 +1227,8 @@ export function MentionPopup({
           <button
             type="button"
             onClick={onBack}
-            title="返回上一级"
-            aria-label="返回上一级"
+            title={t("chat.mention.backTitle")}
+            aria-label={t("chat.mention.backTitle")}
             className="rounded-sm p-0.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
@@ -1177,14 +1238,14 @@ export function MentionPopup({
           {headerLabel}
         </span>
         <span className="shrink-0 ui-type-sub text-text-muted/70">
-          ↑↓ 选择
+          {t("chat.selector.navHint")}
         </span>
       </div>
 
       {loading && entries.length === 0 ? (
         <div className="flex items-center gap-2 px-2.5 py-2 ui-type-note text-text-muted">
           <Spinner className="h-3.5 w-3.5" />
-          加载中...
+          {t("chat.mention.loading")}
         </div>
       ) : entries.length === 0 ? (
         <div className="px-2.5 py-2 ui-type-note text-text-muted">{emptyHint}</div>

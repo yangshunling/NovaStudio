@@ -23,6 +23,7 @@ import {
   type WorkflowRunner,
 } from "./runner";
 import { errorMessage } from "../../shared/error";
+import { t } from "../i18n";
 
 /** 扫描周期（毫秒） */
 const POLL_INTERVAL_MS = 15_000;
@@ -155,9 +156,10 @@ export function createTriggerScheduler(
             `[trigger] 工作流 ${item.workflowId} 等待运行名额超时，本次触发已放弃`,
           );
           const updated = db.updateWorkflowTriggerRuntime(item.triggerId, {
-            lastError: `等待运行名额超时（${Math.round(
-              MAX_BUSY_WAIT_MS / 60_000,
-            )} 分钟）：${message}`,
+            lastError: t("workflows.trigger.busyTimeout", {
+              minutes: Math.round(MAX_BUSY_WAIT_MS / 60_000),
+              message,
+            }),
           });
           if (updated) deps.emit(updated);
         } else {

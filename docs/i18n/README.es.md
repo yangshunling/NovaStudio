@@ -6,6 +6,8 @@
   <a href="https://github.com/yangshunling/NovaStudio/releases"><img src="https://img.shields.io/github/v/release/yangshunling/NovaStudio?style=flat&amp;label=version&amp;color=2EA44F" alt="Última versión" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="Plataforma: Windows, macOS, Linux" />
   <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="Licencia: MIT" />
+  <img src="https://img.shields.io/badge/Electron-31-47848F?style=flat&amp;logo=electron&amp;logoColor=white" alt="Electron: 31" />
+  <img src="https://img.shields.io/badge/React-18-61DAFB?style=flat&amp;logo=react&amp;logoColor=white" alt="React: 18" />
 </p>
 
 <p align="center">
@@ -175,23 +177,25 @@ npm run package:linux # Empaquetar AppImage / deb de Linux en release/
 
 ## Hoja de ruta
 
+> Nova Studio ha publicado la versión v1.0.0. Los elementos de «Próximamente» son orientativos y no suponen un compromiso de versión.
+
 ### Hecho
 
-- [x] Entorno de sesión unificado para Claude Code
-- [x] Empleados digitales: persona, MCP, Skill y bases de conocimiento
-- [x] Orquestación visual de flujos, ramas paralelas y revisión humana
-- [x] Depuración en el lienzo, registros de ejecución y trazabilidad de artefactos
-- [x] Gestión unificada de MCP, Skill, bases de conocimiento y prompts
-- [x] Disparadores y centro de tareas en lenguaje natural
-- [x] Archivos, Git y terminal del espacio de trabajo
-- [x] Recuperación tras interrupciones y reanudación desde checkpoints
-- [x] Edición en línea de documentos de la base de conocimiento
+- **Sesiones**: entorno multisesión con salida en streaming, permisos de herramientas, imágenes y reproducción del historial.
+- **Flujos de trabajo**: editor visual, ramas paralelas, revisión humana, ejecuciones de varias instancias y reanudación.
+- **Empleados digitales**: personas reutilizables con MCP, Skill y bases de conocimiento vinculados.
+- **Recursos**: gestión unificada de MCP, Skill, bases de conocimiento y prompts.
+- **Automatización**: disparadores, tablero de tareas, pendientes e informes semanales.
+- **Espacio de trabajo**: edición de archivos, Git y terminal.
+- **Observabilidad**: libro de uso local, estadísticas y exportación a Excel.
+- **Entrega**: paquetes para Windows / macOS / Linux, lanzamientos con CI y comprobación de actualizaciones.
+- **Internacionalización**: interfaz del cliente con cambio entre chino e inglés.
 
 ### Próximamente
 
-- [ ] Memoria de empleados
-- [ ] Equipos de IA
-- [ ] Organización inteligente
+- **Memoria de empleados**: recordar el contexto del proyecto y las preferencias entre sesiones.
+- **Equipos de IA**: varios empleados colaboran con roles, traspasos y revisión mutua.
+- **Organización inteligente**: estructura de equipo y reglas de asignación para automatizar el trabajo recurrente.
 
 ## Comunidad y soporte
 

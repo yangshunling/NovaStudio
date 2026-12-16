@@ -9,8 +9,10 @@ import { useEffect, useRef } from "react";
 import { Dialog, DialogActions } from "./Dialog";
 import { Button } from "./Button";
 import { useConfirmStore } from "../../stores/confirm";
+import { useT } from "../../i18n";
 
 export function ConfirmDialog() {
+  const t = useT();
   const request = useConfirmStore((s) => s.request);
   const settle = useConfirmStore((s) => s.settle);
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -33,8 +35,8 @@ export function ConfirmDialog() {
   const {
     title,
     message,
-    confirmLabel = "确定",
-    cancelLabel = "取消",
+    confirmLabel = t("common.confirm"),
+    cancelLabel = t("common.cancel"),
     tone = "default",
   } = request;
 

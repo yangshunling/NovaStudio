@@ -31,6 +31,7 @@ import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import { Button } from "../ui/Button";
 import { PageHeader } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
+import { t as translate, useT } from "../../i18n";
 
 /**
  * 终端默认使用操作系统自带的等宽字体。
@@ -83,6 +84,9 @@ export function TerminalView({
   showWorkspace?: boolean;
   onToggleWorkspace?: () => void;
 }) {
+  const t = useT();
+  const tRef = useRef(t);
+  tRef.current = t;
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
@@ -285,7 +289,9 @@ export function TerminalView({
     setExited(null);
     setStoreExited(tab.id, null);
     if (tab.generation > 0) {
-      term.writeln("\r\n\x1b[90m[正在重新启动终端…]\x1b[0m");
+      term.writeln(
+ `\r\n\x1b[90m${tRef.current("workspaces.terminal.restarting")}\x1b[0m`,
+    );
     }
 
     const processId = `${tab.id}:${tab.generation}:${newId()}`;
@@ -324,7 +330,7 @@ export function TerminalView({
         setExited(-1);
         setStoreExited(tab.id, -1);
         term.writeln(
-          `\x1b[31mFailed to start terminal: ${String(error)}\x1b[0m`,
+          `\x1b[31m${translate("workspaces.terminal.startError", { error: String(error) })}\x1b[0m`,
         );
       });
 
@@ -391,7 +397,7 @@ export function TerminalView({
           <>
             <IconButton
               icon={<ZoomOut className="h-3.5 w-3.5" />}
-              label="缩小终端字号"
+              label={t("workspaces.terminal.zoomOut")}
               size="sm"
               tone="muted"
               disabled={fontSize <= MIN_TERMINAL_FONT_SIZE}
@@ -399,7 +405,7 @@ export function TerminalView({
             />
             <IconButton
               icon={<ZoomIn className="h-3.5 w-3.5" />}
-              label="放大终端字号"
+              label={t("workspaces.terminal.zoomIn")}
               size="sm"
               tone="muted"
               disabled={fontSize >= MAX_TERMINAL_FONT_SIZE}
@@ -408,15 +414,17 @@ export function TerminalView({
             {exited !== null ? (
               <>
                 <span className="ui-type-note text-text-muted">
-                  {exited === -1 ? "启动失败" : `终端已退出（${exited}）`}
+                  {exited === -1
+                    ? t("workspaces.terminal.startFailed")
+                    : t("workspaces.terminal.exited", { code: exited })}
                 </span>
                 <Button
                   variant="ghost"
                   size="sm"
                   icon={<RotateCcw className="h-3.5 w-3.5" />}
                   onClick={() => restart(tab.id)}
-                >
-                  重新启动
+                               >
+                  {t("workspaces.terminal.restart")}
                 </Button>
               </>
             ) : onToggleWorkspace && !showWorkspace ? (
@@ -446,7 +454,7 @@ export function TerminalView({
         >
           <MenuItem
             icon={Copy}
-            label="复制选中"
+            label={t("workspaces.terminal.copySelection")}
             onClick={() => {
               closeMenu();
               copySelection();
@@ -454,7 +462,7 @@ export function TerminalView({
           />
           <MenuItem
             icon={Clipboard}
-            label="粘贴"
+            label={t("workspaces.terminal.paste")}
             onClick={() => {
               closeMenu();
               void paste();
@@ -462,7 +470,7 @@ export function TerminalView({
           />
           <MenuItem
             icon={Eraser}
-            label="清屏"
+            label={t("workspaces.terminal.clear")}
             onClick={() => {
               closeMenu();
               terminalRef.current?.clear();
@@ -471,7 +479,7 @@ export function TerminalView({
           <MenuSeparator />
           <MenuItem
             icon={ZoomIn}
-            label="放大字号"
+            label={t("workspaces.terminal.menuZoomIn")}
             onClick={() => {
               closeMenu();
               changeFontSize(fontSize + 1);
@@ -479,7 +487,7 @@ export function TerminalView({
           />
           <MenuItem
             icon={ZoomOut}
-            label="缩小字号"
+            label={t("workspaces.terminal.menuZoomOut")}
             onClick={() => {
               closeMenu();
               changeFontSize(fontSize - 1);
@@ -493,10 +501,11 @@ export function TerminalView({
 
 /** 顶栏右侧的工作区文件面板开关：与对话页 ChatArea 顶栏同一套交互 */
 function WorkspaceToggleButton({ onToggle }: { onToggle: () => void }) {
+  const t = useT();
   return (
     <IconButton
       icon={<PanelRightOpen className="h-4 w-4" />}
-      label="显示工作区文件"
+      label={t("workspaces.terminal.showWorkspaceFiles")}
       size="icon"
       onClick={onToggle}
     />

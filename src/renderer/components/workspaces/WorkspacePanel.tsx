@@ -56,6 +56,7 @@ import type {
 import { clamp } from "@shared/math";
 import { Spinner } from "../ui/Spinner";
 import { SearchInput } from "../ui/SearchInput";
+import { useT } from "../../i18n";
 
 const WORKSPACE_WIDTH_KEY = "nova-workspace-width";
 const DEFAULT_WORKSPACE_WIDTH = 320;
@@ -270,6 +271,7 @@ export function WorkspacePanel({
   allowReference = true,
   liveRefresh = false,
 }: WorkspacePanelProps = {}) {
+  const t = useT();
   const storeProject = useChatStore(
     (s) => s.projects.find((p) => p.id === s.currentProjectId) ?? null,
   );
@@ -631,21 +633,36 @@ export function WorkspacePanel({
    * 预览标签与展开状态，避免留下打不开的页签和点不开的目录。
    */
   const deleteFile = useCallback(async (entry: FileEntry, owner: Project) => {
-    const target = entry.isDirectory ? "文件夹" : "文件";
+    const target = entry.isDirectory
+      ? t("workspaces.common.folder")
+      : t("workspaces.common.file");
     const dirtyNames = dirtyFileNamesUnder(owner.id, entry.relativePath);
+    const dirtyList = dirtyNames
+      .slice(0, 3)
+      .map((name) => t("workspaces.files.deleteDirtyName", { name }))
+      .join(t("common.joiner"));
+    const dirty = dirtyNames.length > 0
+      ? t("workspaces.files.deleteDirtyNotePanel", {
+          names:
+            dirtyList +
+            (dirtyNames.length > 3
+              ? t("workspaces.files.deleteMoreSuffix")
+              : ""),
+        })
+      : "";
     const confirmed = await confirmDialog({
-      title: `删除${target}「${entry.name}」？`,
-      message: `${entry.relativePath}\n\n${
-        entry.isDirectory ? "文件夹及其中所有内容" : "文件"
-      }会移入系统回收站。${
-        dirtyNames.length > 0
-          ? `\n\n注意：${dirtyNames
-              .slice(0, 3)
-              .map((name) => `「${name}」`)
-              .join("、")}${dirtyNames.length > 3 ? " 等" : ""}还有未保存的修改，删除后这些修改也会一并丢失。`
-          : ""
-      }`,
-      confirmLabel: "删除",
+      title: t("workspaces.files.deleteTitle", {
+        target,
+        name: entry.name,
+      }),
+      message: t("workspaces.files.deleteMessage", {
+        path: entry.relativePath,
+        target: entry.isDirectory
+          ? t("workspaces.files.deleteDirContents")
+          : t("workspaces.common.file"),
+        dirty,
+      }),
+      confirmLabel: t("common.delete"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -713,7 +730,7 @@ export function WorkspacePanel({
       }
     }
 
-    toast.success(`已删除 ${entry.name}`, 4000);
+    toast.success(t("workspaces.files.deleted", { name: entry.name }), 4000);
   }, []);
 
   const isLoadingRoot = loadingPaths.has("");
@@ -723,7 +740,10 @@ export function WorkspacePanel({
   const revealFile = useCallback(async (entry: FileEntry, owner: Project) => {
     const result = await ipc.revealFile(owner.id, entry.relativePath);
     if (!result.ok) {
-      toast.error(result.error ?? "无法在文件夹中显示该文件", 5000);
+           toast.error(
+        result.error ?? t("workspaces.files.revealFailed"),
+        5000,
+      );
     }
   }, []);
 
@@ -732,7 +752,7 @@ export function WorkspacePanel({
     if (!project) return;
     try {
       const opened = await ipc.revealProject(project.id);
-      if (!opened) throw new Error("工作区目录不存在");
+      if (!opened) throw new Error(t("workspaces.list.dirMissing"));
     } catch (err) {
       toast.error(toMessage(err), 5000);
     }
@@ -845,12 +865,12 @@ export function WorkspacePanel({
       <div
         role="separator"
         aria-orientation="vertical"
-        aria-label="调整工作区宽度"
+        aria-label={t("workspaces.panel.resizeAria")}
         aria-valuemin={MIN_WORKSPACE_WIDTH}
         aria-valuemax={MAX_WORKSPACE_WIDTH}
         aria-valuenow={Math.round(effectiveWidth)}
         tabIndex={0}
-        title="拖动调整工作区宽度，双击恢复默认"
+        title={t("workspaces.panel.resizeTitle")}
         onPointerDown={handleResizeStart}
         onPointerMove={handleResizeMove}
         onPointerUp={stopResize}
@@ -896,16 +916,18 @@ export function WorkspacePanel({
             closable ? (
               <IconButton
                 icon={<PanelRightClose className="h-4 w-4" />}
-                label="隐藏工作区文件"
+                label={t("workspaces.panel.hide")}
                 size="sm"
                 onClick={() => setShowWorkspace(false)}
               />
             ) : undefined
           }
-          title={project?.name ?? "工作区"}
+          title={project?.name ?? t("workspaces.list.title")}
           subtitle={
             <span title={cwd || undefined}>
-              {cwd ? compactWorkspacePath(cwd) : "尚未选择工作区"}
+              {cwd
+ ? compactWorkspacePath(cwd)
+                : t("workspaces.panel.noWorkspace")}
             </span>
           }
           actions={
@@ -916,7 +938,7 @@ export function WorkspacePanel({
                     className={`h-4 w-4 ${isLoadingRoot ? "animate-spin" : ""}`}
                   />
                 }
-                label="刷新文件树"
+                label={t("workspaces.files.refreshTree")}
                 size="sm"
                 tone="muted"
                 disabled={!project}
@@ -924,7 +946,7 @@ export function WorkspacePanel({
               />
               <IconButton
                 icon={<FolderOpen className="h-4 w-4" />}
-                label="在资源管理器中打开"
+                label={t("workspaces.panel.openExplorer")}
                 size="sm"
                 tone="muted"
                 disabled={!project}
@@ -935,13 +957,13 @@ export function WorkspacePanel({
         />
 
         {hasWorkspace && !isLoadingRoot && !error && (
-          <div className="shrink-0 px-1.5 pb-1.5">
+          <div className="shrink-0 px-1.5 pb-1.5 pt-2">
             <SearchInput
               size="sm"
               widthClass="w-full"
               value={query}
               onChange={setQuery}
-              placeholder="筛选已加载的文件"
+              placeholder={t("workspaces.files.filterPlaceholder")}
             />
           </div>
         )}
@@ -952,23 +974,23 @@ export function WorkspacePanel({
               size="compact"
               hue="blue"
               icon={<FolderTypeIcon size={16} />}
-              title="尚未选择工作区"
-              description="选择工作区后在这里查看文件"
+              title={t("workspaces.panel.noWorkspace")}
+              description={t("workspaces.panel.noWorkspaceDesc")}
             />
           ) : isLoadingRoot ? (
-            <LoadingState size="compact" text="正在读取工作区" />
+            <LoadingState size="compact" text={t("workspaces.panel.loading")} />
           ) : error ? (
             <ErrorState
               size="compact"
-              title="无法读取工作区文件"
+              title={t("workspaces.panel.loadFailed")}
               message={error}
-              retryLabel="重试"
+              retryLabel={t("common.retry")}
               onRetry={() => setReloadKey((value) => value + 1)}
             />
           ) : searchResults ? (
             searchResults.length === 0 ? (
               <div className="px-3 py-8 text-center ui-type-sub text-text-muted">
-                已加载的目录中没有匹配「{query.trim()}」的文件
+                {t("workspaces.files.filterEmpty", { query: query.trim() })}
               </div>
             ) : (
               <div role="list" className="space-y-0.5">
@@ -1008,7 +1030,7 @@ export function WorkspacePanel({
               size="compact"
               hue="blue"
               icon={<FolderTypeIcon open size={16} />}
-              title="工作区为空"
+              title={t("workspaces.panel.empty")}
             />
           ) : (
             <TreeNodes
@@ -1092,10 +1114,11 @@ function TreeNodes({
   /** 右键：删除文件 / 文件夹（移入系统回收站） */
   onDeleteFile: (entry: FileEntry) => void;
 }) {
+  const t = useT();
   return (
     <div
       role={depth === 0 ? "tree" : "group"}
-      aria-label={depth === 0 ? "工作区文件" : undefined}
+      aria-label={depth === 0 ? t("workspaces.files.treeAria") : undefined}
       className="space-y-0.5"
     >
       {entries.map((entry) => (
@@ -1167,6 +1190,7 @@ function TreeNode({
   onRevealFile: (entry: FileEntry) => void;
   onDeleteFile: (entry: FileEntry) => void;
 }) {
+  const t = useT();
   /** 右键菜单坐标（视口坐标）；null 表示关闭 */
   const {
     menu,
@@ -1291,7 +1315,9 @@ function TreeNode({
           <span className="min-w-0 flex-1 truncate">{entry.name}</span>
           {directoryStatus && (
             <span
-              title={`${directoryStatus.count} 个文件有变更`}
+              title={t("workspaces.files.dirChangeCount", {
+                count: directoryStatus.count,
+              })}
               className={`shrink-0 ui-type-sub tabular-nums leading-4 ${
                 directoryMeta?.textClass ?? "text-text-muted"
               }`}
@@ -1356,14 +1382,16 @@ function TreeNode({
             className="min-w-0 flex-1 truncate"
             title={dirErrors[entry.relativePath]}
           >
-            读取失败：{dirErrors[entry.relativePath]}
+            {t("workspaces.files.readFailed", {
+              error: dirErrors[entry.relativePath],
+            })}
           </span>
           <button
             type="button"
             onClick={() => onRetryDirectory(entry)}
             className="shrink-0 underline underline-offset-2"
           >
-            重试
+            {t("common.retry")}
           </button>
         </div>
       )}
@@ -1382,7 +1410,7 @@ function TreeNode({
           {allowReference && (
             <MenuItem
               icon={AtSign}
-              label="引用到输入框"
+              label={t("workspaces.files.referenceToInput")}
               onClick={() => {
                 closeMenu();
                 onReferenceFile(entry);
@@ -1391,7 +1419,7 @@ function TreeNode({
           )}
           <MenuItem
             icon={FolderOpen}
-            label="在文件夹中显示"
+            label={t("workspaces.files.revealInFolder")}
             disabled={status === "deleted"}
             onClick={() => {
               closeMenu();
@@ -1401,7 +1429,11 @@ function TreeNode({
           <MenuSeparator />
           <MenuItem
             icon={Trash2}
-            label={entry.isDirectory ? "删除文件夹" : "删除文件"}
+            label={
+              entry.isDirectory
+                ? t("workspaces.files.deleteFolder")
+                : t("workspaces.files.deleteFile")
+            }
             danger
             disabled={status === "deleted"}
             onClick={() => {

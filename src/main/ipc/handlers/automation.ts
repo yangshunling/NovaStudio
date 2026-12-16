@@ -12,6 +12,7 @@ import { removeSessionRuntime } from "../../sessions/runtime";
 import * as db from "../../db/sqlite";
 import { push } from "../push";
 import { handle } from "../register";
+import { t } from "../../i18n";
 
 export function registerAutomationHandlers(
   service: AgentService,
@@ -20,9 +21,13 @@ export function registerAutomationHandlers(
   handle("automation:list", () => db.listAutomationTasks());
 
   handle("automation:create", ({ prompt, projectId, agentId, employeeId }) => {
-    if (!prompt.trim()) throw new Error("任务指令不能为空");
-    if (!db.getProject(projectId)) throw new Error("任务必须绑定一个已存在的工作区");
-    if (!getProvider(agentId)) throw new Error(`未知 Agent：${agentId}`);
+    if (!prompt.trim()) throw new Error(t("automation.error.promptEmpty"));
+    if (!db.getProject(projectId)) {
+      throw new Error(t("automation.error.projectRequired"));
+    }
+    if (!getProvider(agentId)) {
+      throw new Error(t("automation.error.unknownAgent", { agentId }));
+    }
 
     /*
      * 执行人：null / 缺省表示通用助手。指定员工时必须在创建阶段就校验，
@@ -31,9 +36,15 @@ export function registerAutomationHandlers(
     let resolvedEmployeeId: string | null = null;
     if (employeeId) {
       const employee = db.getDigitalEmployee(employeeId);
-      if (!employee) throw new Error("指定的数字员工不存在，请重新选择");
+      if (!employee) {
+        throw new Error(t("automation.error.employeeNotFound"));
+      }
       if (!employee.enabled) {
-        throw new Error(`数字员工「${employee.name}」已停用，请启用后再下发任务`);
+        throw new Error(
+          t("automation.error.employeeDisabledSelect", {
+            name: employee.name,
+          }),
+        );
       }
       resolvedEmployeeId = employee.id;
     }

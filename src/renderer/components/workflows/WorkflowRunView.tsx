@@ -43,6 +43,7 @@ import type {
 } from "@shared/types";
 import { errorMessage } from "@shared/error";
 import { Spinner } from "../ui/Spinner";
+import { useT } from "../../i18n";
 
 /*
  * 文件预览会引入 Shiki / Office / PDF 等重资源，只有真正点开文件时才需要。
@@ -187,6 +188,7 @@ export function WorkflowRunView({
   runId: string;
   onBack: () => void;
 }) {
+  const t = useT();
   const [detail, setDetail] = useState<WorkflowRunDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -227,7 +229,7 @@ export function WorkflowRunView({
       const next = await ipc.getWorkflowRun(runId);
       if (!mountedRef.current) return;
       setDetail(next);
-      setError(next ? null : "运行记录不存在");
+      setError(next ? null : t("workflows.runView.notFound"));
       setStaleError(null);
     } catch (err) {
       if (!mountedRef.current) return;
@@ -241,7 +243,7 @@ export function WorkflowRunView({
     } finally {
       if (mountedRef.current) setLoading(false);
     }
-  }, [runId]);
+  }, [runId, t]);
 
   useEffect(() => {
     void reload();
@@ -274,14 +276,22 @@ export function WorkflowRunView({
     const previous = previousStatus.current;
     previousStatus.current = status;
     if (!previous || previous === status) return;
-    if (status === "succeeded") toast.success("工作流运行完成");
+    if (status === "succeeded")
+      toast.success(t("workflows.runView.completed"));
     else if (status === "failed")
-      toast.error(detail?.run.error || "工作流运行失败", 5000);
-    else if (status === "canceled") toast.info("工作流已取消");
+      toast.error(
+        detail?.run.error || t("workflows.runView.failed"),
+        5000,
+      );
+    else if (status === "canceled")
+      toast.info(t("workflows.runView.canceled"));
     // interrupted 有两种来源：应用退出、人工审核超时。原因以后端记录为准
     else if (status === "interrupted")
-      toast.error(detail?.run.error || "运行被中断，可稍后继续", 5000);
-  }, [detail?.run.status, detail?.run.error]);
+      toast.error(
+        detail?.run.error || t("workflows.runView.interrupted"),
+        5000,
+      );
+  }, [detail?.run.status, detail?.run.error, t]);
 
   const nodes = detail?.nodes ?? [];
 
@@ -473,7 +483,7 @@ export function WorkflowRunView({
       off();
       if (timer) clearTimeout(timer);
     };
-  }, [runId]);
+  }, [runId, t]);
 
   /** DAG 并行执行时可能有多个节点同时等待审核 */
   const awaitingNodes = useMemo(
@@ -508,13 +518,15 @@ export function WorkflowRunView({
       );
       // 主进程返回 false：这条审批已失效（运行已结束或被另一处处理过）
       if (!handled) {
-        toast.error("该审核已失效：运行可能已结束或在别处处理过，请刷新后查看", 5000);
+        toast.error(t("workflows.runView.decisionInvalid"), 5000);
         return;
       }
       setApprovalNotes((current) => ({ ...current, [target.id]: "" }));
-      if (action === "approve") toast.success("已通过审核，继续执行下游");
-      else if (action === "revise") toast.success("已提交修改意见");
-      else toast.info("已驳回，本次运行已终止");
+      if (action === "approve")
+        toast.success(t("workflows.runView.approvedToast"));
+      else if (action === "revise")
+        toast.success(t("workflows.runView.reviseSubmitted"));
+      else toast.info(t("workflows.runView.rejectedToast"));
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -534,11 +546,10 @@ export function WorkflowRunView({
   const rejectNode = async (target: WorkflowNodeRun) => {
     if (decidingRef.current.has(target.id)) return;
     const confirmed = await confirmDialog({
-      title: "驳回本次运行？",
-      message:
-        "驳回会立即终止本次运行，且不能继续或重试。\n如需返工，请改用「要求修改」并填写修改意见。",
-      confirmLabel: "驳回并终止",
-      cancelLabel: "取消",
+      title: t("workflows.runView.rejectTitle"),
+      message: t("workflows.runView.rejectMessage"),
+      confirmLabel: t("workflows.runView.rejectConfirm"),
+      cancelLabel: t("common.cancel"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -549,19 +560,21 @@ export function WorkflowRunView({
   const resumeRun = async (nodeRunId?: string) => {
     if (busy) return;
     const confirmed = await confirmDialog({
-      title: nodeRunId ? "从该节点继续执行？" : "继续执行这次运行？",
+      title: nodeRunId
+        ? t("workflows.runView.resumeNodeTitle")
+        : t("workflows.runView.resumeRunTitle"),
       message: nodeRunId
-        ? "会重置该节点及全部下游的状态并重新执行；上游节点的结果保留。"
-        : "会自动选择第一个失败或未完成的节点，重置它及全部下游后重新执行。",
-      confirmLabel: "继续执行",
-      cancelLabel: "取消",
+        ? t("workflows.runView.resumeNodeMessage")
+        : t("workflows.runView.resumeRunMessage"),
+      confirmLabel: t("workflows.runView.resumeConfirm"),
+      cancelLabel: t("common.cancel"),
     });
     if (!confirmed) return;
 
     setBusy(true);
     try {
       await ipc.resumeWorkflowRun(runId, nodeRunId);
-      toast.success("已开始继续执行");
+      toast.success(t("workflows.runView.resumed"));
     } catch (err) {
       toast.error(errorMessage(err), 5000);
     } finally {
@@ -572,10 +585,10 @@ export function WorkflowRunView({
   const cancelRun = async () => {
     if (busy) return;
     const confirmed = await confirmDialog({
-      title: "终止本次运行？",
-      message: "正在执行的节点会被中断，已完成的产物会保留。",
-      confirmLabel: "终止运行",
-      cancelLabel: "继续执行",
+      title: t("workflows.runView.cancelTitle"),
+      message: t("workflows.runView.cancelMessage"),
+      confirmLabel: t("workflows.runView.cancelConfirm"),
+      cancelLabel: t("workflows.runView.resumeConfirm"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -583,7 +596,7 @@ export function WorkflowRunView({
     try {
       const handled = await ipc.cancelWorkflowRun(runId);
       // false：运行已经结束（可能在另一个窗口处理过），提示刷新而不是静默成功
-      if (!handled) toast.error("该运行已结束，无需终止", 4000);
+      if (!handled) toast.error(t("workflows.runView.alreadyEnded"), 4000);
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -594,7 +607,10 @@ export function WorkflowRunView({
   if (loading) {
     return (
       <Page>
-        <LoadingState text="正在读取运行记录" className="h-full" />
+        <LoadingState
+          text={t("workflows.runView.loading")}
+          className="h-full"
+        />
       </Page>
     );
   }
@@ -605,10 +621,10 @@ export function WorkflowRunView({
         <EmptyState
           hue="blue"
           icon={<FileText />}
-          title={error ?? "运行记录不存在"}
+          title={error ?? t("workflows.runView.notFound")}
           action={
             <Button variant="ghost" size="sm" onClick={onBack}>
-              返回
+              {t("workflows.runView.back")}
             </Button>
           }
         />
@@ -639,8 +655,15 @@ export function WorkflowRunView({
   const skippedCount = nodes.filter((node) => node.status === "skipped").length;
   const progressLabel =
     skippedCount > 0
-      ? `${succeededCount}/${nodes.length} 节点 · 跳过 ${skippedCount}`
-      : `${succeededCount}/${nodes.length} 节点`;
+      ? t("workflows.runView.progressWithSkipped", {
+          succeeded: succeededCount,
+          total: nodes.length,
+          skipped: skippedCount,
+        })
+      : t("workflows.runView.progress", {
+          succeeded: succeededCount,
+          total: nodes.length,
+        });
 
   return (
     <Page>
@@ -650,9 +673,9 @@ export function WorkflowRunView({
             size="sm"
             icon={<ArrowLeft className="h-4 w-4" />}
             onClick={onBack}
-            title="返回运行记录"
+            title={t("workflows.runView.backTitle")}
           >
-            返回
+            {t("workflows.runView.back")}
           </Button>
 
           <span className="h-5 w-px shrink-0 bg-border" />
@@ -662,11 +685,15 @@ export function WorkflowRunView({
               {run.workflowName}
             </p>
             <p className="truncate ui-type-code-sm text-text-muted">
-              运行 #{run.id.slice(0, 8)}
+              {t("workflows.runView.runId", { id: run.id.slice(0, 8) })}
               {run.label ? ` · ${run.label}` : ""} ·{" "}
               {run.source === "trigger"
-                ? `触发器${run.triggerId ? ` ${run.triggerId.slice(0, 8)}` : ""}`
-                : "手动"}{" "}
+                ? run.triggerId
+                  ? t("workflows.runView.sourceTriggerWithId", {
+                      id: run.triggerId.slice(0, 8),
+                    })
+                  : t("workflows.runView.sourceTrigger")
+                : t("workflows.runView.sourceManual")}{" "}
               · {run.workspacePath}
             </p>
           </div>
@@ -677,7 +704,7 @@ export function WorkflowRunView({
             <StatusIcon
               className={`h-3.5 w-3.5 ${active ? "animate-spin" : ""}`}
             />
-            {statusMeta.label}
+                       {t(statusMeta.labelKey)}
           </span>
 
           <Elapsed
@@ -704,8 +731,8 @@ export function WorkflowRunView({
             icon={<RefreshCw className="h-3.5 w-3.5" />}
             loading={refreshing}
             onClick={() => void manualRefresh()}
-            title="刷新运行状态"
-            aria-label="刷新运行状态"
+            title={t("workflows.runView.refreshTitle")}
+            aria-label={t("workflows.runView.refreshTitle")}
           />
 
           {active && (
@@ -717,7 +744,7 @@ export function WorkflowRunView({
               onClick={() => void cancelRun()}
               disabled={busy}
             >
-              终止
+              {t("workflows.runView.stop")}
             </Button>
           )}
 
@@ -734,14 +761,16 @@ export function WorkflowRunView({
                 onClick={() => void resumeRun()}
                 disabled={busy}
               >
-                继续运行
+                {t("workflows.runView.resume")}
               </Button>
             )}
         </header>
 
         {run.input && (
           <div className="flex items-start gap-2 border-b border-border bg-surface-hover/40 px-4 py-2 ui-type-note text-text-secondary">
-            <span className="shrink-0 font-medium">运行输入</span>
+            <span className="shrink-0 font-medium">
+              {t("workflows.runView.runInput")}
+            </span>
             <span
               className="line-clamp-3 min-w-0 flex-1 whitespace-pre-wrap break-words"
               title={run.input}
@@ -755,8 +784,9 @@ export function WorkflowRunView({
           <div className="flex items-start gap-2 border-b border-border bg-agent-amber/10 px-4 py-2.5 ui-type-note text-text-secondary">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-agent-amber" />
             <span>
-              节点「{rejectedNode.nodeName}」已被人工驳回，本次运行已终止且不能继续执行。
-              请修改工作流（或重新发起一次运行）后重试。
+              {t("workflows.runView.rejectedBanner", {
+                name: rejectedNode.nodeName,
+              })}
             </span>
           </div>
         )}
@@ -768,7 +798,7 @@ export function WorkflowRunView({
           >
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
             <span className="min-w-0 flex-1 break-words">
-              刷新失败，当前显示的数据可能已过期：{staleError}
+              {t("workflows.runView.staleError", { error: staleError })}
             </span>
             <Button
               variant="ghost"
@@ -777,7 +807,7 @@ export function WorkflowRunView({
               loading={refreshing}
               onClick={() => void manualRefresh()}
             >
-              刷新
+              {t("workflows.runView.refresh")}
             </Button>
           </div>
         )}
@@ -787,7 +817,7 @@ export function WorkflowRunView({
           <aside className="flex w-[300px] shrink-0 flex-col border-r border-border bg-[var(--c-panel-bg)]">
             <div className="flex items-center justify-between px-4 pb-2 pt-4">
               <p className="ui-type-note font-medium text-text-muted">
-                节点
+                {t("workflows.runView.nodes")}
               </p>
               <span className="ui-type-code-sm text-text-muted">
                 {progressLabel}
@@ -804,7 +834,7 @@ export function WorkflowRunView({
               ))}
               {nodes.length === 0 && (
                 <p className="px-1 py-2 ui-type-note text-text-muted">
-                  本次运行没有可执行节点。
+                  {t("workflows.runView.noNodes")}
                 </p>
               )}
             </div>
@@ -833,17 +863,19 @@ export function WorkflowRunView({
                     <div className="flex items-center gap-2">
                       <PauseCircle className="h-4 w-4 shrink-0 text-accent" />
                       <p className="ui-type-item font-medium text-text">
-                        产物待审核 · {awaitingNode.nodeName}
+                        {t("workflows.runView.awaitingTitle", {
+                          name: awaitingNode.nodeName,
+                        })}
                       </p>
                       <span className="ui-type-sub text-text-secondary">
-                        {awaitingNode.employeeName ?? "通用助手"}
+                        {awaitingNode.employeeName ??
+                          t("workflows.runView.genericAssistant")}
                       </span>
                     </div>
                     <p className="mt-2 ui-type-note text-text-secondary">
-                      节点已执行完成，请确认产物。通过则节点完成并继续下游；
-                      「要求修改」会在同一个会话里带着意见重做（当前还可修改{" "}
-                      {remainingRevisions(awaitingNode)} 轮）；
-                      驳回会立即终止本次运行，且不能重试。
+                      {t("workflows.runView.awaitingDesc", {
+                        remaining: remainingRevisions(awaitingNode),
+                      })}
                     </p>
                     {awaitingNode.outputSummary && (
                       <pre className="mt-3 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg bg-surface/60 p-3 ui-type-body text-text">
@@ -858,16 +890,18 @@ export function WorkflowRunView({
                           setPendingDetailScroll((value) => value + 1);
                         }}
                         className="ui-type-sub text-accent underline decoration-dotted underline-offset-2 hover:decoration-solid"
-                        title="查看该节点的完整产物与对话"
+                        title={t("workflows.runView.viewFullTitle")}
                       >
-                        查看完整产物与对话
+                        {t("workflows.runView.viewFull")}
                         {awaitingNode.outputPath
-                          ? `（${awaitingNode.nodeName} · result.md）`
+                          ? t("workflows.runView.viewFullSuffix", {
+                              name: awaitingNode.nodeName,
+                            })
                           : ""}
                       </button>
                       {!isSelected && (
                         <span className="ui-type-sub text-text-muted">
-                          当前下方显示的是左侧选中的其他节点
+                          {t("workflows.runView.otherNodeSelected")}
                         </span>
                       )}
                     </div>
@@ -880,7 +914,7 @@ export function WorkflowRunView({
                         }))
                       }
                       rows={2}
-                      placeholder="审核备注（要求修改时必填，会作为下一轮的评审意见）"
+                      placeholder={t("workflows.runView.reviewNotePlaceholder")}
                       className="ui-ring mt-3 w-full resize-none rounded-lg bg-surface/60 px-3 py-2 ui-type-note text-text placeholder-text-muted outline-none"
                     />
                     <div className="mt-3 flex items-center justify-end gap-2">
@@ -893,7 +927,7 @@ export function WorkflowRunView({
                         disabled={Boolean(pendingAction)}
                         loading={pendingAction === "reject"}
                       >
-                        驳回
+                        {t("workflows.runView.reject")}
                       </Button>
                       {remainingRevisions(awaitingNode) > 0 && (
                         <Button
@@ -906,11 +940,11 @@ export function WorkflowRunView({
                           loading={pendingAction === "revise"}
                           title={
                             note.trim()
-                              ? "在同一个会话里继续修改"
-                              : "请先填写修改意见"
+                              ? t("workflows.runView.reviseEnabledTitle")
+                              : t("workflows.runView.reviseDisabledTitle")
                           }
                         >
-                          要求修改
+                          {t("workflows.runView.revise")}
                         </Button>
                       )}
                       <Button
@@ -922,7 +956,7 @@ export function WorkflowRunView({
                         disabled={Boolean(pendingAction)}
                         loading={pendingAction === "approve"}
                       >
-                        通过
+                        {t("workflows.runView.approve")}
                       </Button>
                     </div>
                   </section>
@@ -944,7 +978,9 @@ export function WorkflowRunView({
                 ) : (
                   <div className="flex flex-col items-center gap-2 py-16 text-center text-text-muted">
                     <FileText className="h-5 w-5 opacity-50" />
-                    <p className="ui-type-body">左侧选择一个节点查看执行详情</p>
+                    <p className="ui-type-body">
+                      {t("workflows.runView.selectNodeHint")}
+                    </p>
                   </div>
                 )}
               </div>
@@ -957,7 +993,7 @@ export function WorkflowRunView({
                 className="ui-glass-strong ui-ring ui-depth absolute bottom-4 right-4 z-20 flex items-center gap-1.5 rounded-full px-3 py-1.5 ui-type-sub text-text-secondary transition-colors hover:text-text"
               >
                 <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
-                已暂停跟随 · 回到最新
+                {t("workflows.runView.pausedFollow")}
               </button>
             )}
           </div>
@@ -986,7 +1022,13 @@ export function WorkflowRunView({
           onClose={() => setPreviewFile(null)}
           widthClass="w-[min(1100px,94vw)]"
           className="h-[80vh]"
-          ariaLabel={previewFile ? `预览 ${previewFile.name}` : "文件预览"}
+          ariaLabel={
+            previewFile
+              ? t("workflows.runView.previewAriaWithName", {
+                  name: previewFile.name,
+                })
+              : t("workflows.runView.previewAria")
+          }
         >
           {previewFile && workspaceProject && (
             <Suspense
@@ -1026,6 +1068,7 @@ function NodeListItem({
   active: boolean;
   onClick: () => void;
 }) {
+  const t = useT();
   const meta = NODE_STATUS[node.status];
   const Icon = meta.icon;
   const spinning = node.status === "running" || node.status === "retrying";
@@ -1049,12 +1092,17 @@ function NodeListItem({
         <span className="flex items-center gap-2">
           <span className="truncate ui-type-item font-medium">{node.nodeName}</span>
           <span className={`shrink-0 ui-type-sub ${meta.className}`}>
-            {meta.label}
+                     {t(meta.labelKey)}
           </span>
         </span>
         <span className="mt-0.5 block truncate ui-type-note text-text-muted">
-          {node.employeeName ?? "通用助手"}
-          {node.attempt > 1 ? ` · 第 ${node.attempt} 次` : ""} ·{" "}
+          {node.employeeName ?? t("workflows.runView.genericAssistant")}
+          {node.attempt > 1
+            ? ` · ${t("workflows.runView.attemptShort", {
+                attempt: node.attempt,
+              })}`
+            : ""}{" "}
+          ·{" "}
           <Elapsed startedAt={node.startedAt} finishedAt={node.finishedAt} />
         </span>
       </span>
@@ -1095,6 +1143,7 @@ function NodeDetailPanel({
   resuming?: boolean;
   onResume: () => void;
 }) {
+  const t = useT();
   const [tab, setTab] = useState<NodeDetailTab>("conversation");
   const [preview, setPreview] = useState<{
     path: string;
@@ -1116,12 +1165,12 @@ function NodeDetailPanel({
 
   const openFile = async (relativePath: string) => {
     const ok = await ipc.openWorkflowNodeFile(runId, node.id, relativePath);
-    if (!ok) toast.error("无法打开产物文件");
+    if (!ok) toast.error(t("workflows.runView.openFileFailed"));
   };
 
   const openDir = async () => {
     const ok = await ipc.openWorkflowNodeArtifacts(runId, node.id);
-    if (!ok) toast.error("无法打开产物目录");
+    if (!ok) toast.error(t("workflows.runView.openDirFailed"));
   };
 
   const previewFile = async (relativePath: string) => {
@@ -1133,7 +1182,7 @@ function NodeDetailPanel({
         relativePath,
       );
       if (content === null) {
-        toast.error("无法预览该文件（可能不是文本或文件过大）");
+        toast.error(t("workflows.runView.previewFailed"));
       } else {
         setPreview({ path: relativePath, content });
       }
@@ -1143,13 +1192,23 @@ function NodeDetailPanel({
   };
 
   const tabs: Array<{ id: NodeDetailTab; label: string; count?: number }> = [
-    { id: "conversation", label: "对话" },
-    { id: "result", label: "结果" },
-    { id: "artifacts", label: "产物文件", count: files.length },
+    { id: "conversation", label: t("workflows.runView.tabConversation") },
+    { id: "result", label: t("workflows.runView.tabResult") },
+    {
+      id: "artifacts",
+      label: t("workflows.runView.tabArtifacts"),
+      count: files.length,
+    },
     ...(notices.length > 0
-      ? [{ id: "notices" as const, label: "提示", count: notices.length }]
+      ? [
+          {
+            id: "notices" as const,
+            label: t("workflows.runView.tabNotices"),
+            count: notices.length,
+          },
+        ]
       : []),
-    { id: "execution", label: "执行信息" },
+    { id: "execution", label: t("workflows.runView.tabExecution") },
   ];
 
   return (
@@ -1158,24 +1217,38 @@ function NodeDetailPanel({
       <section className="rounded-xl border border-border bg-surface-2/50 p-3.5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <span className={`flex items-center gap-1.5 ui-type-item font-medium ${meta.className}`}>
-            {meta.label}
+                     {t(meta.labelKey)}
           </span>
           <span className="ui-type-note text-text-secondary">
-            执行者：{node.employeeName ?? "通用助手"}
+            {t("workflows.runView.executor", {
+              name:
+                node.employeeName ?? t("workflows.runView.genericAssistant"),
+            })}
           </span>
           <span className="ui-type-note text-text-secondary">
-            Agent：{node.agentId ?? "—"}
+            {t("workflows.runView.agent", { id: node.agentId ?? "—" })}
           </span>
           <span className="ui-type-note text-text-secondary">
-            尝试：第 {node.attempt} 次 · 第 {node.round} 轮
+            {t("workflows.runView.attemptRound", {
+              attempt: node.attempt,
+              round: node.round,
+            })}
           </span>
         </div>
 
         <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 ui-type-note text-text-muted">
-          <span>开始：{formatDateTime(node.startedAt)}</span>
-          <span>完成：{formatDateTime(node.finishedAt)}</span>
           <span>
-            耗时：
+            {t("workflows.runView.startedAt", {
+              time: formatDateTime(node.startedAt),
+            })}
+          </span>
+          <span>
+            {t("workflows.runView.finishedAt", {
+              time: formatDateTime(node.finishedAt),
+            })}
+          </span>
+          <span>
+            {t("workflows.runView.duration")}
             <Elapsed startedAt={node.startedAt} finishedAt={node.finishedAt} />
           </span>
         </div>
@@ -1188,7 +1261,9 @@ function NodeDetailPanel({
                 : "bg-error-bg text-error"
             }`}
           >
-            审核{node.decision === "approved" ? "通过" : "驳回"}
+            {node.decision === "approved"
+              ? t("workflows.runView.decidedApproved")
+              : t("workflows.runView.decidedRejected")}
             {node.decidedAt ? ` · ${formatDateTime(node.decidedAt)}` : ""}
             {node.decisionNote ? ` · ${node.decisionNote}` : ""}
           </p>
@@ -1210,9 +1285,9 @@ function NodeDetailPanel({
               onClick={onResume}
               loading={resuming}
               disabled={resuming}
-              title="会重置该节点及全部下游的状态并重新执行；上游节点的结果保留"
+              title={t("workflows.runView.rerunNodeTitle")}
             >
-              从该节点重跑（重置下游）
+              {t("workflows.runView.rerunNode")}
             </Button>
           </div>
         )}
@@ -1223,12 +1298,12 @@ function NodeDetailPanel({
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-10 ui-type-body text-text-muted">
           <Spinner className="h-4 w-4" />
-          正在读取节点详情
+          {t("workflows.runView.loadingNodeDetail")}
         </div>
       ) : tab === "conversation" ? (
         !hasConversation ? (
           <p className="py-10 text-center ui-type-note text-text-muted">
-            （还没有记录到对话）
+            {t("workflows.runView.noConversation")}
           </p>
         ) : (
           <div className="space-y-3">
@@ -1239,25 +1314,30 @@ function NodeDetailPanel({
               >
                 <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2 ui-type-note">
                   <span className="font-medium text-text-secondary">
-                    第 {attempt.attempt} 次尝试 · 第 {attempt.round} 轮
+                    {t("workflows.runView.attemptRoundLong", {
+                      attempt: attempt.attempt,
+                      round: attempt.round,
+                    })}
                     <span className="ml-2 ui-type-sub text-text-muted">
                       {attempt.kind === "revise"
-                        ? "人工要求修改"
+                        ? t("workflows.runView.kindRevise")
                         : attempt.kind === "retry"
-                          ? "失败重试"
-                          : "初次执行"}
+                          ? t("workflows.runView.kindRetry")
+                          : t("workflows.runView.kindInitial")}
                     </span>
                   </span>
                   <span className="truncate ui-type-code-sm text-text-muted">
                     {attempt.sessionId
-                      ? `会话 ${attempt.sessionId.slice(0, 8)}`
-                      : "无会话"}
+                      ? t("workflows.runView.sessionId", {
+                          id: attempt.sessionId.slice(0, 8),
+                        })
+                      : t("workflows.runView.noSession")}
                   </span>
                 </div>
                 <div className="space-y-3 p-3">
                   {attempt.messages.length === 0 ? (
                     <p className="ui-type-note text-text-muted">
-                      （本次尝试没有对话记录）
+                      {t("workflows.runView.noAttemptConversation")}
                     </p>
                   ) : (
                     attempt.messages.map((message) => (
@@ -1275,7 +1355,7 @@ function NodeDetailPanel({
             {live && live.length > 0 && (
               <section className="overflow-hidden rounded-xl border border-accent/30 bg-accent-soft/20">
                 <div className="border-b border-accent/20 px-3 py-2 ui-type-label text-accent">
-                  实时执行
+                  {t("workflows.runView.liveExecution")}
                 </div>
                 <div className="p-3">
                   <MessageGroup events={live} isUser={false} />
@@ -1291,14 +1371,14 @@ function NodeDetailPanel({
           </div>
         ) : (
           <p className="py-10 text-center ui-type-note text-text-muted">
-            （没有结果文件）
+            {t("workflows.runView.noResultFile")}
           </p>
         )
       ) : tab === "artifacts" ? (
         <div className="overflow-hidden rounded-xl border border-border bg-surface-2/50">
           <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
             <span className="ui-type-label text-text-secondary">
-              产物文件（{files.length}）
+              {t("workflows.runView.artifactFiles", { count: files.length })}
             </span>
             <Button
               variant="ghost"
@@ -1307,12 +1387,12 @@ function NodeDetailPanel({
               icon={<FolderOpen className="h-3.5 w-3.5" />}
               onClick={() => void openDir()}
             >
-              打开目录
+              {t("workflows.runView.openDir")}
             </Button>
           </div>
           {files.length === 0 ? (
             <p className="px-3 py-8 text-center ui-type-note text-text-muted">
-              （没有产物文件）
+              {t("workflows.runView.noArtifactFiles")}
             </p>
           ) : (
             <div className="divide-y divide-border">
@@ -1340,7 +1420,7 @@ function NodeDetailPanel({
                     loading={previewLoading === file.relativePath}
                     onClick={() => void previewFile(file.relativePath)}
                   >
-                    预览
+                    {t("workflows.runView.preview")}
                   </Button>
                   <Button
                     variant="ghost"
@@ -1348,7 +1428,7 @@ function NodeDetailPanel({
                     className="shrink-0"
                     onClick={() => void openFile(file.relativePath)}
                   >
-                    打开
+                    {t("workflows.runView.open")}
                   </Button>
                 </div>
               ))}
@@ -1371,10 +1451,10 @@ function NodeDetailPanel({
               <div className="mb-1 flex items-center justify-between gap-2 ui-type-sub text-text-muted">
                 <span>
                   {notice.type === "node_retry"
-                    ? "重试"
+                    ? t("workflows.runView.noticeRetry")
                     : notice.type === "approval_decided"
-                      ? "审核"
-                      : "提示"}
+                      ? t("workflows.runView.noticeApproval")
+                      : t("workflows.runView.noticeInfo")}
                 </span>
                 <span className="tabular-nums">
                   {formatDateTime(notice.createdAt)}
@@ -1386,14 +1466,20 @@ function NodeDetailPanel({
         </div>
       ) : (
         <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-surface-2/50 p-4 ui-type-note text-text-secondary">
-          {detail?.execution || "（没有执行信息）"}
+          {detail?.execution || t("workflows.runView.noExecutionInfo")}
         </pre>
       )}
 
       <Dialog
         open={preview !== null}
         onClose={() => setPreview(null)}
-        title={preview ? `预览 · ${preview.path}` : "预览"}
+        title={
+          preview
+            ? t("workflows.runView.previewTitleWithPath", {
+                path: preview.path,
+              })
+            : t("workflows.runView.preview")
+        }
         width="xl"
       >
         <pre className="max-h-[65vh] overflow-auto whitespace-pre-wrap rounded-lg bg-surface-2/40 p-3 ui-type-code text-text-secondary">

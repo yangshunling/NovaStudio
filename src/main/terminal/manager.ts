@@ -14,6 +14,7 @@ import * as pty from "node-pty";
 import type { TerminalCreateResult } from "../../shared/types";
 import type { Emit } from "../../shared/contracts/ipc";
 import { clamp } from "../../shared/math";
+import { t } from "../i18n";
 
 interface ManagedTerminal {
   pty: pty.IPty;
@@ -99,14 +100,16 @@ export function createTerminalManager(emit: Emit): TerminalManager {
     }
 
     if (terminals.size >= MAX_TERMINALS) {
-      throw new Error(`同时打开的终端已达上限（${MAX_TERMINALS} 个）`);
+      throw new Error(
+        t("workspaces.terminal.errors.limit", { count: MAX_TERMINALS }),
+      );
     }
 
     // 不再静默回退到用户主目录：目录被移动或删除时必须让用户看到原因，
     // 否则终端会在 ~ 下打开，用户以为终端定位错了工作区。
-    if (!cwd) throw new Error("终端工作目录未指定");
+    if (!cwd) throw new Error(t("workspaces.terminal.errors.cwdMissing"));
     if (!existsSync(cwd) || !statSync(cwd).isDirectory()) {
-      throw new Error(`终端工作目录不存在：${cwd}`);
+      throw new Error(t("workspaces.terminal.errors.cwdNotFound", { cwd }));
     }
 
     const shell = resolveShell();

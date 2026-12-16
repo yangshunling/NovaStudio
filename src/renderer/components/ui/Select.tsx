@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 import { estimateMenuHeight, placePopup } from "../../lib/popup";
 import { useDismissableLayer } from "../../hooks/useDismissableLayer";
+import { useT } from "../../i18n";
 
 export interface SelectOption {
   value: string;
@@ -46,7 +47,7 @@ export function Select({
   value,
   onChange,
   options,
-  placeholder = "请选择",
+  placeholder,
   disabled = false,
   className = "",
   minMenuWidth = 180,
@@ -56,6 +57,7 @@ export function Select({
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
 }: SelectProps) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<{
     left: number;
@@ -67,7 +69,7 @@ export function Select({
   const menuRef = useRef<HTMLDivElement>(null);
 
   const selected = options.find((option) => option.value === value);
-  const label = selected?.label ?? placeholder;
+  const label = selected?.label ?? placeholder ?? t("shell.select.placeholder");
 
   const openMenu = () => {
     if (disabled) return;
@@ -204,7 +206,7 @@ export function Select({
           >
             {options.length === 0 ? (
               <div className="px-2.5 py-2 ui-type-note text-text-muted">
-                暂无可选项
+                {t("shell.select.empty")}
               </div>
             ) : (
               options.map((option) => {

@@ -11,6 +11,7 @@
 
 import { create } from "zustand";
 import { newId } from "../lib/utils";
+import { t } from "../i18n";
 
 export interface TerminalSession {
   id: string;
@@ -57,7 +58,12 @@ interface TerminalState {
 export const useTerminalStore = create<TerminalState>((set, get) => ({
   terminals: [],
 
-  open: ({ workspaceId = null, cwd, name = "终端", forceNew = false }) => {
+  open: ({
+    workspaceId = null,
+    cwd,
+    name = t("shell.terminal.defaultName"),
+    forceNew = false,
+  }) => {
     const existing =
       !forceNew && workspaceId
         ? get().terminals.find((item) => item.workspaceId === workspaceId)

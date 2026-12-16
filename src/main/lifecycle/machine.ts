@@ -14,6 +14,10 @@
  */
 
 import { errorMessage } from "../../shared/error";
+import {
+  translate,
+  type Locale,
+} from "../../shared/i18n/index.ts";
 
 /** 应用阶段：只有 ready 才能正常服务；disposing 之后不再接受新工作 */
 type AppPhase = "starting" | "ready" | "disposing" | "disposed";
@@ -47,13 +51,20 @@ interface AppLifecycle {
 function withTimeout(
   run: () => void | Promise<void>,
   timeoutMs: number,
+  getLocale: () => Locale,
 ): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     let settled = false;
     const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
-      reject(new Error(`超过 ${timeoutMs}ms`));
+      reject(
+        new Error(
+          translate(getLocale(), "shell.main.lifecycle.stepTimeout", {
+            ms: timeoutMs,
+          }),
+        ),
+      );
     }, timeoutMs);
 
     Promise.resolve()
@@ -83,6 +94,7 @@ function withTimeout(
  */
 export function createLifecycle(
   log: (message: string) => void = () => {},
+  getLocale: () => Locale = () => "zh-CN",
 ): AppLifecycle {
   let phase: AppPhase = "starting";
   const steps: ShutdownStep[] = [];
@@ -138,7 +150,11 @@ export function createLifecycle(
         for (const step of ordered) {
           const stepStartedAt = Date.now();
           try {
-            await withTimeout(step.run, step.timeoutMs ?? DEFAULT_STEP_TIMEOUT_MS);
+            await withTimeout(
+              step.run,
+              step.timeoutMs ?? DEFAULT_STEP_TIMEOUT_MS,
+              getLocale,
+            );
           } catch (err) {
             // 单步失败/超时只记录，继续后面的步骤（尤其是关库）
             log(

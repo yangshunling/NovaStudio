@@ -30,6 +30,8 @@ import {
 } from "lucide-react";
 import { useChatStore } from "../../stores/chat";
 import { requestComposerFocus } from "../../lib/chat-events";
+import { useT } from "../../i18n";
+import type { TranslationKey } from "@shared/i18n";
 import { Modal } from "../ui/Modal";
 
 interface CommandItem {
@@ -51,6 +53,7 @@ export function CommandPalette({
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const t = useT();
   const setViewMode = useChatStore((s) => s.setViewMode);
   const setShowSettings = useChatStore((s) => s.setShowSettings);
 
@@ -59,26 +62,98 @@ export function CommandPalette({
       void setViewMode(mode);
       onClose();
     };
-    const nav: Array<[string, string, LucideIcon, Parameters<typeof setViewMode>[0]]> = [
-      ["会话管理", "对话与历史会话", MessageSquare, "chat"],
-      ["待办事项", "任务清单与周报", ListTodo, "todos"],
-      ["工作区", "文件、Git 与终端", FolderKanban, "workspaces"],
-      ["工作流", "编排画布与运行记录", Waypoints, "workflow"],
-      ["触发器", "定时与事件绑定", AlarmClock, "triggers"],
-      ["自动化任务", "看板与执行记录", Workflow, "automation"],
-      ["数字员工", "人设、技能与能力绑定", Users, "employees"],
-      ["MCP", "服务定义与导入", Plug, "mcp"],
-      ["SKILL", "技能文件管理", Sparkles, "skills"],
-      ["提示词", "常用提示词库", MessageSquareText, "prompts"],
-      ["知识库", "文档与全文检索", Library, "knowledge"],
-      ["Agent 配置", "模型与运行配置", Bot, "agents"],
-      ["用量统计", "Token 与费用分析", ChartNoAxesCombined, "usage"],
+    const nav: Array<
+      [
+        TranslationKey,
+        TranslationKey,
+        LucideIcon,
+        Parameters<typeof setViewMode>[0],
+      ]
+    > = [
+      [
+        "shell.commandPalette.nav.chat.label",
+        "shell.commandPalette.nav.chat.hint",
+        MessageSquare,
+        "chat",
+      ],
+      [
+        "shell.commandPalette.nav.todos.label",
+        "shell.commandPalette.nav.todos.hint",
+        ListTodo,
+        "todos",
+      ],
+      [
+        "shell.commandPalette.nav.workspaces.label",
+        "shell.commandPalette.nav.workspaces.hint",
+        FolderKanban,
+        "workspaces",
+      ],
+      [
+        "shell.commandPalette.nav.workflow.label",
+        "shell.commandPalette.nav.workflow.hint",
+        Waypoints,
+        "workflow",
+      ],
+      [
+        "shell.commandPalette.nav.triggers.label",
+        "shell.commandPalette.nav.triggers.hint",
+        AlarmClock,
+        "triggers",
+      ],
+      [
+        "shell.commandPalette.nav.automation.label",
+        "shell.commandPalette.nav.automation.hint",
+        Workflow,
+        "automation",
+      ],
+      [
+        "shell.commandPalette.nav.employees.label",
+        "shell.commandPalette.nav.employees.hint",
+        Users,
+        "employees",
+      ],
+      [
+        "shell.commandPalette.nav.mcp.label",
+        "shell.commandPalette.nav.mcp.hint",
+        Plug,
+        "mcp",
+      ],
+      [
+        "shell.commandPalette.nav.skills.label",
+        "shell.commandPalette.nav.skills.hint",
+        Sparkles,
+        "skills",
+      ],
+      [
+        "shell.commandPalette.nav.prompts.label",
+        "shell.commandPalette.nav.prompts.hint",
+        MessageSquareText,
+        "prompts",
+      ],
+      [
+        "shell.commandPalette.nav.knowledge.label",
+        "shell.commandPalette.nav.knowledge.hint",
+        Library,
+        "knowledge",
+      ],
+      [
+        "shell.commandPalette.nav.agents.label",
+        "shell.commandPalette.nav.agents.hint",
+        Bot,
+        "agents",
+      ],
+      [
+        "shell.commandPalette.nav.usage.label",
+        "shell.commandPalette.nav.usage.hint",
+        ChartNoAxesCombined,
+        "usage",
+      ],
     ];
     return [
       {
         id: "action:new-session",
-        label: "新建会话",
-        hint: "回到对话页并聚焦输入框",
+        label: t("shell.commandPalette.newSession.label"),
+        hint: t("shell.commandPalette.newSession.hint"),
         Icon: MessageSquarePlus,
         run: () => {
           const state = useChatStore.getState();
@@ -90,23 +165,23 @@ export function CommandPalette({
       },
       {
         id: "action:settings",
-        label: "打开设置",
-        hint: "通用 / 外观 / 自动化 / 关于与更新",
+        label: t("shell.commandPalette.openSettings.label"),
+        hint: t("shell.commandPalette.openSettings.hint"),
         Icon: Settings,
         run: () => {
           onClose();
           setShowSettings(true);
         },
       },
-      ...nav.map(([label, hint, Icon, mode]) => ({
+      ...nav.map(([labelKey, hintKey, Icon, mode]) => ({
         id: `nav:${mode}`,
-        label,
-        hint,
+        label: t(labelKey),
+        hint: t(hintKey),
         Icon,
         run: go(mode),
       })),
     ];
-  }, [onClose, setShowSettings, setViewMode]);
+  }, [onClose, setShowSettings, setViewMode, t]);
 
   const filtered = useMemo(() => {
     const keyword = query.trim().toLowerCase();
@@ -149,7 +224,7 @@ export function CommandPalette({
       open={open}
       onClose={onClose}
       widthClass="w-[520px] max-w-[92vw]"
-      ariaLabel="命令面板"
+      ariaLabel={t("shell.commandPalette.ariaLabel")}
     >
       <div className="flex flex-col overflow-hidden">
         <div className="flex items-center gap-2 border-b border-border px-4 py-3">
@@ -172,8 +247,8 @@ export function CommandPalette({
                 execute(activeIdx);
               }
             }}
-            aria-label="搜索命令或页面"
-            placeholder="搜索页面或动作…"
+            aria-label={t("shell.commandPalette.searchLabel")}
+            placeholder={t("shell.commandPalette.searchPlaceholder")}
             className="min-w-0 flex-1 bg-transparent ui-type-body text-text outline-none placeholder-text-muted"
           />
           <kbd className="shrink-0 rounded border border-border bg-surface-2 px-1.5 py-0.5 ui-type-code-sm text-text-muted">
@@ -184,12 +259,12 @@ export function CommandPalette({
         <div
           ref={listRef}
           role="listbox"
-          aria-label="命令列表"
+          aria-label={t("shell.commandPalette.listLabel")}
           className="max-h-[320px] overflow-y-auto p-1.5"
         >
           {filtered.length === 0 ? (
             <p className="px-3 py-6 text-center ui-type-note text-text-muted">
-              没有匹配的页面或动作
+              {t("shell.commandPalette.empty")}
             </p>
           ) : (
             filtered.map((item, index) => {

@@ -24,6 +24,7 @@ import {
   type TransportHandlers,
 } from "./transport";
 import { errorMessage } from "../../shared/error";
+import { t } from "../i18n";
 
 /** 默认超时：30 分钟（复杂任务需要较长时间；可在设置-通用里自定义） */
 const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
@@ -123,7 +124,7 @@ export function startLineRun(
     // 用户中断是主动行为，不带错误信息；超时/失败才需要诊断
     const diagnostic =
       exitCode !== 0 && !aborted
-        ? message?.trim() || `Agent 进程退出码 ${exitCode}`
+        ? message?.trim() || t("agents.error.processExitCode", { code: exitCode })
         : undefined;
 
     /*
@@ -226,7 +227,7 @@ export function startLineRun(
   } catch (err) {
     const message = errorMessage(err);
     // 启动失败属于失败（不是用户中断），只是不需要再补一条重复的 error
-    const diagnostic = `启动失败：${message}`;
+    const diagnostic = t("agents.error.startFailed", { message });
     muted = true;
     emit({ type: "error", message: diagnostic, fatal: true });
     finish(-1, diagnostic);

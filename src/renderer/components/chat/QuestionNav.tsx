@@ -14,6 +14,7 @@ import { ChevronsDown, ChevronsUp } from "lucide-react";
 import { selectCurrentMessages, useChatStore } from "../../stores/chat";
 import { firstText } from "../../lib/utils";
 import { requestRevealMessage } from "../../lib/chat-events";
+import { useT } from "../../i18n";
 import {
   findChatViewport,
   findMessageElement,
@@ -29,6 +30,7 @@ const ARROW_CLASS =
   "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border bg-surface/85 text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:scale-95 disabled:pointer-events-none disabled:border-transparent disabled:bg-transparent disabled:text-text-muted/25";
 
 export function QuestionNav() {
+  const t = useT();
   const sessionId = useChatStore((s) => s.currentSessionId);
   const messages = useChatStore(selectCurrentMessages);
 
@@ -60,7 +62,7 @@ export function QuestionNav() {
           id: message.id,
           text:
             firstText(message.content).replace(/\s+/g, " ").trim() ||
-            "[图片]",
+            t("chat.common.imagePlaceholder"),
         })),
     };
   }
@@ -192,13 +194,13 @@ export function QuestionNav() {
 
   return (
     <div
-      aria-label="问题导航"
+      aria-label={t("chat.questionNav.ariaLabel")}
       className="absolute right-2 top-1/2 z-20 flex max-h-full w-7 -translate-y-1/2 flex-col items-center gap-1"
     >
       <button
         type="button"
-        title="回到会话开头"
-        aria-label="回到会话开头"
+        title={t("chat.questionNav.backToStart")}
+        aria-label={t("chat.questionNav.backToStart")}
         disabled={atTop}
         onClick={jumpToTop}
         className={ARROW_CLASS}
@@ -221,8 +223,13 @@ export function QuestionNav() {
                 type="button"
                 data-question-id={question.id}
                 onClick={() => jumpTo(question.id)}
-                title={question.text || `第 ${index + 1} 个问题`}
-                aria-label={`跳转到第 ${index + 1} 个问题`}
+                title={
+                  question.text ||
+                  t("chat.questionNav.questionTitle", { index: index + 1 })
+                }
+                aria-label={t("chat.questionNav.jumpToQuestion", {
+                  index: index + 1,
+                })}
                 aria-current={active ? "true" : undefined}
                 className={`w-full cursor-pointer py-0.5 text-center ui-type-sub font-medium leading-none tabular-nums transition-colors ${
                   active
@@ -239,8 +246,8 @@ export function QuestionNav() {
 
       <button
         type="button"
-        title="滚动到最新消息"
-        aria-label="滚动到最新消息"
+        title={t("chat.questionNav.scrollToLatest")}
+        aria-label={t("chat.questionNav.scrollToLatest")}
         disabled={atBottom}
         onClick={jumpToBottom}
         className={ARROW_CLASS}

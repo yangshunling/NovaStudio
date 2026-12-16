@@ -16,6 +16,8 @@ import { Modal, ModalHeader } from "../ui/Modal";
 import { useChatStore } from "../../stores/chat";
 import { hasUpdateNotice, useUpdaterStore } from "../../stores/updater";
 import { loadAppSettings } from "../../hooks/useAppSettings";
+import { useT } from "../../i18n";
+import type { TranslationKey } from "@shared/i18n";
 import { GeneralPanel } from "../settings/GeneralPanel";
 import { AppearancePanel } from "../settings/AppearancePanel";
 import { AutomationPanel } from "../settings/AutomationPanel";
@@ -30,16 +32,17 @@ type SettingsSection =
 /** 左侧菜单项：新增设置分组只需在这里加一行 */
 const SETTINGS_SECTIONS: Array<{
   id: SettingsSection;
-  label: string;
+  labelKey: TranslationKey;
   Icon: typeof SlidersHorizontal;
 }> = [
-  { id: "general", label: "通用", Icon: SlidersHorizontal },
-  { id: "appearance", label: "外观", Icon: Palette },
-  { id: "automation", label: "自动化", Icon: Workflow },
-  { id: "about", label: "关于与更新", Icon: Info },
+  { id: "general", labelKey: "settings.modal.sections.general", Icon: SlidersHorizontal },
+  { id: "appearance", labelKey: "settings.modal.sections.appearance", Icon: Palette },
+  { id: "automation", labelKey: "settings.modal.sections.automation", Icon: Workflow },
+  { id: "about", labelKey: "settings.modal.sections.about", Icon: Info },
 ];
 
 export function SettingsModal({ open = true }: { open?: boolean }) {
+  const t = useT();
   const setShowSettings = useChatStore((s) => s.setShowSettings);
   const updateNotice = useUpdaterStore((s) => hasUpdateNotice(s.state));
   const [section, setSection] = useState<SettingsSection>("general");
@@ -63,7 +66,7 @@ export function SettingsModal({ open = true }: { open?: boolean }) {
     >
       {/* 弹框头 */}
       <ModalHeader
-        title="设置"
+        title={t("settings.modal.title")}
         onClose={() => setShowSettings(false)}
         className="h-[var(--c-layout-header)] shrink-0 border-b border-border px-section"
       />
@@ -73,9 +76,9 @@ export function SettingsModal({ open = true }: { open?: boolean }) {
         {/* 左侧菜单 */}
         <aside className="flex w-[var(--c-layout-menu)] shrink-0 flex-col gap-1 border-r border-border bg-surface-2/40 p-2.5">
           <p className="px-2 pb-1.5 pt-1 ui-type-sub font-medium text-text-muted">
-            设置
+            {t("settings.modal.title")}
           </p>
-          {SETTINGS_SECTIONS.map(({ id, label, Icon }) => {
+          {SETTINGS_SECTIONS.map(({ id, labelKey, Icon }) => {
             const active = section === id;
             return (
               <button
@@ -98,12 +101,12 @@ export function SettingsModal({ open = true }: { open?: boolean }) {
                 >
                   <Icon className="h-3.5 w-3.5" />
                 </span>
-                {label}
+                {t(labelKey)}
                 {id === "about" && updateNotice && (
                   <span
                     role="img"
-                    aria-label="有可用更新"
-                    title="有可用更新"
+                    aria-label={t("sidebar.updateAvailable")}
+                    title={t("sidebar.updateAvailable")}
                     className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-error"
                   />
                 )}

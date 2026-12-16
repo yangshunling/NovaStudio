@@ -20,6 +20,7 @@ import * as db from "../db/sqlite";
 import { writeFileAtomicBytes } from "../utils/fs";
 import { isInside } from "../utils/paths";
 import { errorMessage } from "../../shared/error";
+import { t } from "../i18n";
 import {
   isHtmlFile,
   isMarkdownFile,
@@ -219,7 +220,7 @@ export async function readProjectFile(
     const fullPath = await resolveProjectFile(projectId, relativePath);
     const fileStat = await stat(fullPath);
     if (!fileStat.isFile()) {
-      return { ok: false, error: "目标不是普通文件" };
+      return { ok: false, error: t("workspaces.files.errors.notRegularFile") };
     }
 
     const name = basename(fullPath);
@@ -329,7 +330,7 @@ export async function readProjectFile(
       if (fileStat.size > MAX_EMBED_BYTES) {
         return {
           ok: true,
-          file: binaryPreview(name, relativePath, mimeType, fileStat.size, "文件过大，未生成预览"),
+          file: binaryPreview(name, relativePath, mimeType, fileStat.size, t("workspaces.files.errors.previewTooLarge")),
         };
       }
       return {
@@ -406,11 +407,13 @@ export async function writeProjectFile(
   expectedMtimeMs?: number,
 ): Promise<WriteFileResult> {
   try {
-    if (!relativePath.trim()) return { ok: false, error: "缺少文件路径" };
+    if (!relativePath.trim()) {
+      return { ok: false, error: t("workspaces.files.errors.missingPath") };
+    }
 
     const fullPath = await resolveProjectFile(projectId, relativePath);
     const fileStat = await stat(fullPath);
-    if (!fileStat.isFile()) return { ok: false, error: "目标不是普通文件" };
+    if (!fileStat.isFile()) return { ok: false, error: t("workspaces.files.errors.notRegularFile") };
     /*
      * 外部变更基线校验：调用方读取文件时记下 mtime，保存时如果磁盘上的
      * 文件已被其他工具 / Agent 改过，拒绝静默覆盖，把冲突交给界面处理。
@@ -422,13 +425,13 @@ export async function writeProjectFile(
       return {
         ok: false,
         conflict: true,
-        error: "文件已被外部修改，请重新读取后再决定是否覆盖",
+        error: t("workspaces.files.errors.externallyModified"),
       };
     }
     if (fileStat.size > MAX_TEXT_BYTES) {
       return {
         ok: false,
-        error: "文件超过 2MB，无法在 Nova 内完整编辑，请使用系统程序打开",
+        error: t("workspaces.files.errors.editTooLarge"),
       };
     }
 
@@ -439,7 +442,7 @@ export async function writeProjectFile(
       format.encoding === "utf8" &&
       raw.subarray(0, 8192).includes(0)
     ) {
-      return { ok: false, error: "二进制文件不可编辑" };
+      return { ok: false, error: t("workspaces.files.errors.binaryNotEditable") };
     }
 
     const normalized = normalizeNewlines(content);
@@ -448,7 +451,10 @@ export async function writeProjectFile(
       : normalized;
     const data = encodeText(body, format);
     if (data.byteLength > MAX_WRITE_BYTES) {
-      return { ok: false, error: "文件超过 10MB，无法在 Nova 内保存" };
+      return {
+        ok: false,
+        error: t("workspaces.files.errors.writeTooLarge"),
+      };
     }
 
     await writeFileAtomicBytes(fullPath, data);
@@ -536,7 +542,7 @@ export async function readEmbeddedImage(
     const raw = src.trim();
     // 远程地址 / data URL / 协议相对地址交由渲染进程自己处理
     if (!raw || /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(raw)) {
-      return { ok: false, error: "不是本地图片路径" };
+      return { ok: false, error: t("workspaces.files.errors.notLocalImage") };
     }
 
     // 去掉 ?query / #hash，并还原 %20 这类转义
@@ -546,7 +552,9 @@ export async function readEmbeddedImage(
     } catch {
       // 非法转义：按原文解析
     }
-    if (!pathPart) return { ok: false, error: "图片路径为空" };
+    if (!pathPart) {
+      return { ok: false, error: t("workspaces.files.errors.emptyImagePath") };
+    }
 
     const root = await projectRoot(projectId);
     const markdownFullPath = await resolveProjectFile(projectId, markdownPath);
@@ -556,14 +564,16 @@ export async function readEmbeddedImage(
     const fullPath = await resolveInside(root, candidate);
 
     const fileStat = await stat(fullPath);
-    if (!fileStat.isFile()) return { ok: false, error: "目标不是普通文件" };
+    if (!fileStat.isFile()) return { ok: false, error: t("workspaces.files.errors.notRegularFile") };
     if (fileStat.size > MAX_EMBED_BYTES) {
-      return { ok: false, error: "图片过大，无法内嵌预览" };
+      return { ok: false, error: t("workspaces.files.errors.imageTooLarge") };
     }
 
     const extension = extname(fullPath).slice(1).toLowerCase();
     const mimeType = IMAGE_MIME_TYPES[extension];
-    if (!mimeType) return { ok: false, error: "不支持的图片格式" };
+    if (!mimeType) {
+      return { ok: false, error: t("workspaces.files.errors.unsupportedImage") };
+    }
 
     const buffer = await readFile(fullPath);
     return {
@@ -578,15 +588,19 @@ export async function readEmbeddedImage(
 
 async function projectRoot(projectId: string): Promise<string> {
   const project = db.getProject(projectId);
-  if (!project?.cwd) throw new Error("项目不存在或未配置工作目录");
+  if (!project?.cwd) throw new Error(t("workspaces.files.errors.projectMissing"));
   return realpath(project.cwd);
 }
 
 /** 校验候选路径（含符号链接解析结果）仍在项目根目录内 */
 async function resolveInside(root: string, candidate: string): Promise<string> {
-  if (!isInside(root, candidate)) throw new Error("文件路径超出项目目录");
+  if (!isInside(root, candidate)) {
+    throw new Error(t("workspaces.files.errors.pathOutsideProject"));
+  }
   const fullPath = await realpath(candidate);
-  if (!isInside(root, fullPath)) throw new Error("文件路径超出项目目录");
+  if (!isInside(root, fullPath)) {
+    throw new Error(t("workspaces.files.errors.pathOutsideProject"));
+  }
   return fullPath;
 }
 
@@ -720,17 +734,21 @@ function binaryPreview(
 
 function formatFileError(err: unknown): string {
   const message = errorMessage(err);
-  if (message.includes("ENOENT")) return "文件不存在";
-  if (message.includes("EACCES") || message.includes("EPERM")) return "没有权限读取该文件";
-  return message || "读取文件失败";
+  if (message.includes("ENOENT")) return t("workspaces.files.errors.notFound");
+  if (message.includes("EACCES") || message.includes("EPERM")) {
+    return t("workspaces.files.errors.noPermissionRead");
+  }
+  return message || t("workspaces.files.errors.readFailed");
 }
 
 function formatWriteError(err: unknown): string {
   const message = errorMessage(err);
-  if (message.includes("ENOENT")) return "文件不存在，可能已被删除";
-  if (message.includes("EACCES") || message.includes("EPERM")) {
-    return "没有权限保存该文件";
+  if (message.includes("ENOENT")) {
+    return t("workspaces.files.errors.notFoundDeleted");
   }
-  if (message.includes("EBUSY")) return "文件正被其它程序占用，请稍后重试";
-  return message || "保存文件失败";
+  if (message.includes("EACCES") || message.includes("EPERM")) {
+    return t("workspaces.files.errors.noPermissionWrite");
+  }
+  if (message.includes("EBUSY")) return t("workspaces.files.errors.busy");
+  return message || t("workspaces.files.errors.writeFailed");
 }

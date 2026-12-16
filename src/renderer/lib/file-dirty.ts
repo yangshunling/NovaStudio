@@ -21,6 +21,7 @@ import {
   writeFileDraft,
 } from "./file-draft-cache";
 import { ipc } from "./ipc";
+import { t } from "../i18n";
 
 interface DirtyTab {
   /** 展示用文件名 */
@@ -157,7 +158,9 @@ export function listDirtyFileEntries(): Array<{
       Boolean(cache?.projectId && cache.relativePath);
     return {
       id: `file:${tabId}`,
-      label: meta.name ? `文件「${meta.name}」` : "文件修改",
+      label: meta.name
+        ? t("workspaces.fileDirty.label", { name: meta.name })
+        : t("workspaces.fileDirty.fallbackLabel"),
       canSave,
     };
   });
@@ -172,7 +175,9 @@ export async function saveDirtyFileTabs(
     const saver = savers.get(tabId);
     if (saver) {
       try {
-        if (!(await saver())) return { ok: false, error: "文件保存失败" };
+        if (!(await saver())) {
+          return { ok: false, error: t("workspaces.fileDirty.saveFailed") };
+        }
       } catch (err) {
         return { ok: false, error: errorMessage(err) };
       }
@@ -183,7 +188,7 @@ export async function saveDirtyFileTabs(
     if (!cache?.projectId || !cache.relativePath) {
       return {
         ok: false,
-        error: "文件草稿已失效，请回到该文件后重试",
+        error: t("workspaces.fileDirty.draftExpired"),
       };
     }
 
@@ -243,7 +248,7 @@ export async function resolveFileChanges(
     const cache = readFileDraft(id);
     return {
       id,
-      name: meta?.name || cache?.name || "未命名文件",
+      name: meta?.name || cache?.name || t("workspaces.fileDirty.untitled"),
       canSave:
         savers.has(id) || Boolean(cache?.projectId && cache?.relativePath),
     };
@@ -259,7 +264,7 @@ export async function resolveFileChanges(
 
   const saved = await saveDirtyFileTabs(dirty);
   if (!saved.ok) {
-    toast.error(saved.error ?? "文件保存失败", 6000);
+    toast.error(saved.error ?? t("workspaces.fileDirty.saveFailed"), 6000);
     return false;
   }
   for (const id of dirty) forgetFileTab(id);

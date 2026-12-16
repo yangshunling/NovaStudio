@@ -73,6 +73,7 @@ import {
   MAX_ACTIVE_RUNS,
   MAX_ACTIVE_RUNS_PER_WORKFLOW,
 } from "../../shared/workflow-run";
+import { getMainLocale, t } from "../i18n";
 
 /** 单节点输出交给下游时的摘要上限 */
 const UPSTREAM_SUMMARY_LIMIT = 4000;
@@ -123,7 +124,10 @@ function normalizeRunLabel(
   if (trimmed) return trimmed.slice(0, RUN_LABEL_LIMIT);
   const now = new Date();
   const pad = (value: number) => String(value).padStart(2, "0");
-  const prefix = source === "trigger" ? "定时运行" : "手动运行";
+  const prefix =
+    source === "trigger"
+      ? t("workflows.runner.labelTrigger")
+      : t("workflows.runner.labelManual");
   return `${prefix} · ${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(
     now.getHours(),
   )}:${pad(now.getMinutes())}`;
@@ -137,7 +141,7 @@ function normalizeRunInput(input: string | undefined): string | null {
 
 class CanceledError extends Error {
   constructor() {
-    super("运行已取消");
+    super(t("workflows.runner.runCanceled"));
     this.name = "CanceledError";
   }
 }
@@ -163,7 +167,7 @@ class ApprovalTimeoutError extends Error {
  */
 export class WorkflowBusyError extends Error {
   constructor(limit: number) {
-    super(`该工作流已有 ${limit} 个实例在运行，请等待其中一个结束`);
+    super(t("workflows.runner.busyWorkflow", { limit }));
     this.name = "WorkflowBusyError";
   }
 }
@@ -171,7 +175,7 @@ export class WorkflowBusyError extends Error {
 /** 全局实例数已达上限：多条工作流同时运行时兜底，避免节点进程数失控 */
 export class RunCapacityError extends Error {
   constructor(limit: number) {
-    super(`同时运行的工作流实例已达上限（${limit}），请等待其中一个结束`);
+    super(t("workflows.runner.capacityGlobal", { limit }));
     this.name = "RunCapacityError";
   }
 }
@@ -424,7 +428,9 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
 
   function nodeRunOf(active: ActiveRun, nodeId: string): WorkflowNodeRun {
     const current = db.getWorkflowNodeRun(active.nodeRuns.get(nodeId)!.id);
-    if (!current) throw new Error(`节点执行记录不存在：${nodeId}`);
+    if (!current) {
+      throw new Error(t("workflows.runner.nodeRunNotFound", { nodeId }));
+    }
     active.nodeRuns.set(nodeId, current);
     return current;
   }
@@ -443,26 +449,30 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     } = {},
   ): Promise<WorkflowRun> {
     if (shutdownStarted) {
-      throw new Error("应用正在退出，无法启动新的工作流");
+      throw new Error(t("workflows.runner.shutdownStart"));
     }
     const workflow = db.getWorkflow(workflowId);
-    if (!workflow) throw new Error("工作流不存在");
+    if (!workflow) throw new Error(t("workflows.runner.workflowNotFound"));
     const source = options.source ?? "manual";
     const label = normalizeRunLabel(options.label, source);
     const input = normalizeRunInput(options.input);
 
     const workspace = db.getProject(workflow.workspaceId);
     if (!workspace) {
-      throw new Error("工作流未指定工作区，请先在编辑器中选一个工作区");
+      throw new Error(t("workflows.runner.workspaceMissingForWorkflow"));
     }
     if (!workspace.cwd || !existsSync(workspace.cwd)) {
-      throw new Error(`工作区目录不存在：${workspace.cwd || "（空）"}`);
+      throw new Error(
+        t("workflows.runner.workspaceDirMissing", {
+          path: workspace.cwd || t("workflows.runner.emptyPath"),
+        }),
+      );
     }
     if (workspaceMaintenanceBusy(workspace.id)) {
-      throw new Error("该工作区正在被删除，请稍后重试");
+      throw new Error(t("workflows.runner.workspaceDeleting"));
     }
     if (workflowMaintenanceBusy(workflow.id)) {
-      throw new Error("该工作流正在被删除，请稍后重试");
+      throw new Error(t("workflows.runner.workflowDeleting"));
     }
     if (
       activeRunCountForWorkflow(workflow.id) >= MAX_ACTIVE_RUNS_PER_WORKFLOW
@@ -488,7 +498,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       await assertAgentReady();
       // 校验期间应用可能已开始退出：不能再挂一条新的运行
       if (shutdownStarted) {
-        throw new Error("应用正在退出，无法启动新的工作流");
+        throw new Error(t("workflows.runner.shutdownStart"));
       }
 
       /*
@@ -502,7 +512,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
 
       let validated;
       try {
-        validated = validateGraph(workflow.graph, employees);
+        validated = validateGraph(workflow.graph, employees, getMainLocale());
       } catch (err) {
         if (err instanceof GraphValidationError) {
           throw new Error(err.issues.join("\n"));
@@ -536,7 +546,9 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
           ? employees.get(node.config.employeeId)
           : undefined;
         if (node.config.employeeId && !employee) {
-          throw new Error(`节点「${node.name}」选择的数字员工已不存在`);
+          throw new Error(
+            t("workflows.runner.employeeMissing", { name: node.name }),
+          );
         }
         db.createWorkflowNodeRun({
           id: randomUUID(),
@@ -657,7 +669,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
   function resolveAgentId(): string {
     const provider = listProviders()[0];
     if (!provider) {
-      throw new Error("未注册任何 Agent，无法执行工作流节点");
+      throw new Error(t("workflows.runner.noAgentRegistered"));
     }
     return provider.manifest.id;
   }
@@ -671,12 +683,14 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     const agentId = resolveAgentId();
     const provider = getProvider(agentId);
     if (!provider) {
-      throw new Error(`Agent「${agentId}」不存在或未注册`);
+      throw new Error(t("workflows.runner.agentNotFound", { agentId }));
     }
     const status = await provider.detect().catch(() => ({ installed: false }));
     if (!status.installed) {
       throw new Error(
-        `Agent「${provider.manifest.displayName}」未安装或不可用。请先完成安装。`,
+        t("workflows.runner.agentNotInstalled", {
+          name: provider.manifest.displayName,
+        }),
       );
     }
   }
@@ -690,29 +704,33 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     nodeRunId?: string,
   ): Promise<WorkflowRun> {
     if (shutdownStarted) {
-      throw new Error("应用正在退出，无法继续运行");
+      throw new Error(t("workflows.runner.shutdownResume"));
     }
     const run = db.getWorkflowRun(runId);
-    if (!run) throw new Error("运行记录不存在");
+    if (!run) throw new Error(t("workflows.runner.runNotFound"));
     // 执行中 / 启动校验中 / 删除中的运行都不允许再次续跑
     if (isRunBusy(runId)) {
-      throw new Error("该运行正在执行或删除，请稍后重试");
+      throw new Error(t("workflows.runner.runBusyOrDeleting"));
     }
     if (run.status === "running" || run.status === "awaiting_approval") {
-      throw new Error("该运行正在执行，请等待结束");
+      throw new Error(t("workflows.runner.runBusyWait"));
     }
 
     const workflow = db.getWorkflow(run.workflowId);
-    if (!workflow) throw new Error("工作流不存在");
+    if (!workflow) throw new Error(t("workflows.runner.workflowNotFound"));
     const workspace = db.getProject(run.workspaceId);
     if (!workspace?.cwd || !existsSync(workspace.cwd)) {
-      throw new Error(`工作区目录不存在：${workspace?.cwd || "（空）"}`);
+      throw new Error(
+        t("workflows.runner.workspaceDirMissing", {
+          path: workspace?.cwd || t("workflows.runner.emptyPath"),
+        }),
+      );
     }
     if (workspaceMaintenanceBusy(workspace.id)) {
-      throw new Error("该工作区正在被删除，请稍后重试");
+      throw new Error(t("workflows.runner.workspaceDeleting"));
     }
     if (workflowMaintenanceBusy(workflow.id)) {
-      throw new Error("该工作流正在被删除，请稍后重试");
+      throw new Error(t("workflows.runner.workflowDeleting"));
     }
     if (
       activeRunCountForWorkflow(workflow.id) >= MAX_ACTIVE_RUNS_PER_WORKFLOW
@@ -728,7 +746,9 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     const rejectedNode = nodeRuns.find((item) => item.decision === "rejected");
     if (rejectedNode) {
       throw new Error(
-        `节点「${rejectedNode.nodeName}」已被人工驳回，该运行不能继续执行`,
+        t("workflows.runner.rejectedCannotResume", {
+          name: rejectedNode.nodeName,
+        }),
       );
     }
     const target = nodeRunId
@@ -737,9 +757,9 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
         nodeRuns.find(
           (item) => item.status === "canceled" || item.status === "skipped",
         ));
-    if (!target) throw new Error("找不到可续跑的节点");
+    if (!target) throw new Error(t("workflows.runner.noResumableNode"));
     if (target.nodeType !== "employee") {
-      throw new Error("只能从执行节点续跑");
+      throw new Error(t("workflows.runner.resumeFromEmployeeOnly"));
     }
 
     reservations.set(runId, {
@@ -751,13 +771,13 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     try {
       await assertAgentReady();
       if (shutdownStarted) {
-        throw new Error("应用正在退出，无法继续运行");
+        throw new Error(t("workflows.runner.shutdownResume"));
       }
 
       const employees = new Map(
         db.listDigitalEmployees().map((employee) => [employee.id, employee]),
       );
-      const validated = validateGraph(run.graph, employees);
+      const validated = validateGraph(run.graph, employees, getMainLocale());
 
       // target 及其全部下游
       const outgoing = new Map<string, string[]>();
@@ -799,7 +819,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
         executionIds.has(node.id),
       );
       if (executionOrder.length === 0) {
-        throw new Error("该节点没有可执行的后续节点");
+        throw new Error(t("workflows.runner.noDownstreamNodes"));
       }
       const seededDone = new Set(
         validated.order
@@ -998,7 +1018,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
         if (running.size === 0) {
           if (failedError || active.canceled) break;
           // 还有节点没执行，但没有任何节点就绪：图 / 运行快照不一致
-          failedError = "工作流调度无法继续：存在未满足的前置节点";
+          failedError = t("workflows.runner.scheduleStuck");
           break;
         }
 
@@ -1028,7 +1048,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
         }
         if (outcome === "canceled") {
           // executeNode 目前用抛错表达取消；这里兜底，避免误判为成功
-          if (!active.canceled) failedError = "节点执行被取消";
+          if (!active.canceled) failedError = t("workflows.runner.nodeCanceled");
           break;
         }
       }
@@ -1071,7 +1091,9 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       ? (active.employees.get(node.config.employeeId) ?? null)
       : null;
     if (node.config.employeeId && !employee) {
-      throw new Error(`节点「${node.name}」选择的数字员工已不存在`);
+      throw new Error(
+            t("workflows.runner.employeeMissing", { name: node.name }),
+          );
     }
 
     const initial = nodeRunOf(active, node.id);
@@ -1202,7 +1224,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
         }
 
         if (outcome.canceled) throw new CanceledError();
-        lastError = outcome.error || "节点执行失败";
+        lastError = outcome.error || t("workflows.runner.nodeFailed");
       }
 
       // ---- 失败处理 ----
@@ -1329,14 +1351,16 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     const agentId = resolveAgentId();
     const provider = getProvider(agentId);
     if (!provider) {
-      throw new Error(`Agent「${agentId}」不存在或未注册`);
+      throw new Error(t("workflows.runner.agentNotFound", { agentId }));
     }
 
     let runtimeConfig: Record<string, string> = {};
     try {
       runtimeConfig = provider.describeRuntimeConfig?.() ?? {};
     } catch (err) {
-      runtimeConfig = { "配置读取失败": errorMessage(err) };
+      runtimeConfig = {
+        [t("workflows.runner.configReadFailed")]: errorMessage(err),
+      };
     }
 
     const warnings: string[] = [];
@@ -1347,12 +1371,18 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       employee?.mcpServers.filter((server) => server.enabled) ?? [];
     if (enabledSkills.length > 0 && !capabilities.skills) {
       warnings.push(
-        `当前 Agent（${agentId}）不支持技能注入，本次已忽略 ${enabledSkills.length} 个技能。`,
+        t("workflows.runner.skillsUnsupported", {
+          agentId,
+          count: enabledSkills.length,
+        }),
       );
     }
     if (enabledMcp.length > 0 && !capabilities.mcp) {
       warnings.push(
-        `当前 Agent（${agentId}）不支持 MCP 注入，本次已忽略 ${enabledMcp.length} 个 MCP 服务。`,
+        t("workflows.runner.mcpUnsupported", {
+          agentId,
+          count: enabledMcp.length,
+        }),
       );
     }
 
@@ -1368,7 +1398,11 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       agentId,
       active.workspaceId,
       active.workspacePath,
-      `工作流「${active.workflow.name}」· ${node.name} · 第 ${attempt} 次`,
+      t("workflows.runner.sessionTitle", {
+        workflow: active.workflow.name,
+        node: node.name,
+        attempt,
+      }),
       null,
       "workflow",
       employee?.id ?? null,
@@ -1420,7 +1454,10 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       sessionId: session.id,
       prepared,
       warnings,
-      agentLabel: `${provider.manifest.displayName}（${provider.manifest.id}）`,
+      agentLabel: t("workflows.runner.agentLabel", {
+        name: provider.manifest.displayName,
+        id: provider.manifest.id,
+      }),
       runtimeConfig,
       systemPrompt,
       knowledge: knowledge.bases.map((base) => ({
@@ -1480,8 +1517,9 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     let reportChain: Promise<void> = Promise.resolve();
     /** 每轮都重写一份完整报告；链式写入保证最终内容是最新的 */
     const writeReport = (): void => {
-      const content = buildExecutionReport({
-        runId: active.id,
+      const content = buildExecutionReport(
+        {
+          runId: active.id,
         workflowId: active.workflow.id,
         workflowName: active.workflow.name,
         workspacePath: active.workspacePath,
@@ -1510,9 +1548,11 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
         warnings: chain.warnings,
         systemPrompt: chain.systemPrompt,
         prompt: reportContext.prompt,
-        outcome: reportState.outcome,
-        error: reportState.error,
-      });
+          outcome: reportState.outcome,
+          error: reportState.error,
+        },
+        getMainLocale(),
+      );
       reportChain = reportChain
         .then(() => writeText(inputPath, content))
         .catch(() => {
@@ -1562,7 +1602,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       // 兄弟节点已经失败停止：不要为新节点再拉起 Agent 进程
       if (active.canceled || active.stopping) {
         return failedAttempt(
-          "运行已停止",
+          t("workflows.runner.runStopped"),
           true,
           chain.sessionId,
           attemptDir,
@@ -1649,7 +1689,9 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
               error: runtimeError || result.error,
             }
           : result;
-      if (active.canceled) reportState.error = "运行已取消";
+      if (active.canceled) {
+        reportState.error = t("workflows.runner.runCanceled");
+      }
       reportState.sessionRef =
         db.getSession(chain.sessionId)?.agentSessionId ?? null;
       writeReport();
@@ -1657,7 +1699,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
 
       if (active.canceled) {
         return failedAttempt(
-          "运行已取消",
+          t("workflows.runner.runCanceled"),
           true,
           chain.sessionId,
           attemptDir,
@@ -1668,7 +1710,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       }
       if (result.aborted) {
         return failedAttempt(
-          "运行被中断",
+          t("workflows.runner.runInterrupted"),
           true,
           chain.sessionId,
           attemptDir,
@@ -1679,7 +1721,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       }
       if (!result.ok) {
         return failedAttempt(
-          result.error ?? "Agent 启动失败",
+          result.error ?? t("workflows.runner.agentStartFailed"),
           false,
           chain.sessionId,
           attemptDir,
@@ -1690,7 +1732,8 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       }
       if (result.exitCode !== 0) {
         return failedAttempt(
-          runtimeError || `Agent 退出码 ${result.exitCode}`,
+          runtimeError ||
+            t("workflows.runner.agentExitCode", { exitCode: result.exitCode }),
           false,
           chain.sessionId,
           attemptDir,
@@ -1702,7 +1745,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       if (result.resumeFailed) {
         // 修改轮没有接上原会话：不能把「全新上下文跑出来的内容」当成修改结果
         return failedAttempt(
-          "修改失败：CLI 已找不到上一轮的会话，无法在同一上下文中继续修改",
+          t("workflows.runner.reviseSessionLost"),
           false,
           chain.sessionId,
           attemptDir,
@@ -1756,7 +1799,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
         result.assistantText?.trim() ||
         texts.join("\n\n").trim() ||
         deltas.join("").trim() ||
-        "（无文本输出）";
+        t("workflows.runner.noTextOutput");
       await writeText(outputPath, output);
 
       return {
@@ -1877,11 +1920,11 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
 
         if (decision.action === "reject") {
           const reason = decision.note
-            ? `人工审核驳回：${decision.note}`
-            : "人工审核驳回";
+            ? t("workflows.runner.rejectedWithNote", { note: decision.note })
+            : t("workflows.runner.rejected");
           emitEvent(active.id, nodeRun.id, "log", {
             level: "warning",
-            message: `${reason}，本次运行已终止`,
+            message: t("workflows.runner.reasonTerminated", { reason }),
             attempt,
             round,
           });
@@ -1897,11 +1940,15 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
         // ---- 要求修改：复用同一会话与配置目录，开始下一轮 ----
         const maxRevisions = effectiveMaxRevisions(node);
         if (round - 1 >= maxRevisions) {
-          const reason = `已达到最大修改轮数（${maxRevisions}），本次运行已终止`;
+          const reason = t("workflows.runner.maxRevisionsTerminated", {
+            maxRevisions,
+          });
           // 与人工驳回一致：终止后不允许再通过「继续运行」绕过轮数限制
           db.updateWorkflowNodeRun(nodeRun.id, {
             decision: "rejected",
-            decisionNote: `已达到最大修改轮数（${maxRevisions}）`,
+            decisionNote: t("workflows.runner.maxRevisionsReached", {
+              maxRevisions,
+            }),
             decidedAt: Date.now(),
           });
           emitEvent(active.id, nodeRun.id, "log", {
@@ -1999,7 +2046,10 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     // 失败也留一份结果文件：用户点开产物目录能看到失败原因，
     // 而不是只有一个空目录或空文件
     if (outputPath) {
-      await writeText(outputPath, `执行失败：${error}`).catch(() => {});
+      await writeText(
+        outputPath,
+        t("workflows.runner.executionFailed", { error }),
+      ).catch(() => {});
     }
     return {
       ok: false,
@@ -2074,7 +2124,10 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     if (decision.action === "timeout") {
       // 超时不是驳回：不写 decision，让这条运行之后还能继续执行
       throw new ApprovalTimeoutError(
-        `节点「${node.name}」等待人工审核超时（${decision.note}），本次运行已中断；继续执行会重新执行该节点并重新审核`,
+        t("workflows.runner.approvalTimeout", {
+          name: node.name,
+          note: decision.note,
+        }),
       );
     }
 
@@ -2200,7 +2253,9 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
 
   function nodeFailureMessage(active: ActiveRun, node: WorkflowNode): string {
     const nodeRun = nodeRunOf(active, node.id);
-    return nodeRun.error || `节点「${node.name}」执行失败`;
+    return (
+      nodeRun.error || t("workflows.runner.nodeFailedNamed", { name: node.name })
+    );
   }
 
   function hasActiveRunForWorkflow(workflowId: string): boolean {
@@ -2303,7 +2358,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       const finishedAt = Date.now();
       db.updateWorkflowRun(active.id, {
         status: "interrupted",
-        error: "应用已退出，运行被中断",
+        error: t("workflows.runner.appExitedInterrupted"),
         finishedAt,
       });
       // 同一会话内也要把节点状态收干净，不能只改 run 状态
@@ -2322,7 +2377,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       }
       emitEvent(active.id, null, "run_finished", {
         status: "interrupted",
-        error: "应用已退出，运行被中断",
+        error: t("workflows.runner.appExitedInterrupted"),
       });
       const finished = db.getWorkflowRun(active.id);
       if (finished) deps.onRunFinished?.(finished);

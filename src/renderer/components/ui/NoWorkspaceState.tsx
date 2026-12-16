@@ -8,6 +8,7 @@
 import { Folder, FolderKanban } from "lucide-react";
 import { Button } from "./Button";
 import { EmptyState } from "./EmptyState";
+import { useT } from "../../i18n";
 
 export function NoWorkspaceState({
   description,
@@ -16,10 +17,11 @@ export function NoWorkspaceState({
   description: string;
   onManage: () => void;
 }) {
+  const t = useT();
   return (
     <EmptyState
       icon={<Folder />}
-      title="还没有工作区"
+      title={t("shell.noWorkspace.title")}
       description={description}
       action={
         <Button
@@ -27,7 +29,7 @@ export function NoWorkspaceState({
           icon={<FolderKanban className="h-4 w-4" />}
           onClick={onManage}
         >
-          去管理工作区
+          {t("shell.action.goManageWorkspaces")}
         </Button>
       }
     />

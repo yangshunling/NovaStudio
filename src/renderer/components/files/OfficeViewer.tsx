@@ -19,6 +19,8 @@ import { Spinner } from "../ui/Spinner";
 import { useSkin } from "../../hooks/useTheme";
 import { getViewerBaseUrl } from "../../lib/ipc";
 import { previewUrl } from "../../lib/preview-url";
+import { useT } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
 
 /**
  * 查看器挂载完成的通知最迟多久到达；超时按失败处理。
@@ -64,6 +66,8 @@ export function OfficeViewer({
   fallback,
 }: OfficeViewerProps) {
   const skin = useSkin();
+  const t = useT();
+  const language = useAppSettingsStore((s) => s.language);
   const [failed, setFailed] = useState<string | null>(null);
   /** ready 之前先盖一层遮罩，避免查看器自身加载前的白屏 */
   const [mounted, setMounted] = useState(false);
@@ -77,8 +81,9 @@ export function OfficeViewer({
     url.searchParams.set("src", previewUrl(projectId, relativePath));
     url.searchParams.set("name", name);
     url.searchParams.set("theme", skin.appearance);
+    url.searchParams.set("lang", language);
     return url.href;
-  }, [page, projectId, relativePath, name, skin.appearance]);
+  }, [page, projectId, relativePath, name, skin.appearance, language]);
 
   useEffect(() => {
     mountedRef.current = false;
@@ -87,7 +92,7 @@ export function OfficeViewer({
     setFailed(null);
 
     if (!src) {
-      failedRef.current = "查看器服务未启动";
+      failedRef.current = t("workspaces.officeViewer.serviceNotStarted");
       setFailed(failedRef.current);
       return;
     }
@@ -115,7 +120,7 @@ export function OfficeViewer({
         const message =
           typeof data.message === "string" && data.message
             ? data.message
-            : "预览组件加载失败";
+            : t("workspaces.officeViewer.loadFailed");
         failedRef.current = message;
         setFailed(message);
       }
@@ -124,7 +129,7 @@ export function OfficeViewer({
     window.addEventListener("message", onMessage);
     const timer = window.setTimeout(() => {
       if (mountedRef.current || failedRef.current) return;
-      failedRef.current = "预览组件加载超时";
+      failedRef.current = t("workspaces.officeViewer.loadTimeout");
       setFailed(failedRef.current);
     }, MOUNT_TIMEOUT_MS);
 
@@ -132,10 +137,13 @@ export function OfficeViewer({
       window.removeEventListener("message", onMessage);
       clearTimeout(timer);
     };
+ // t 仅在失败 / 超时路径使用；语言切换会重建 src，不必加入依赖
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src, reloadKey]);
 
   if (failed || !src) {
-    const reason = failed ?? (!src ? "查看器服务未启动" : null);
+    const reason =
+      failed ?? (!src ? t("workspaces.officeViewer.serviceNotStarted") : null);
     return <>{typeof fallback === "function" ? fallback(reason) : fallback}</>;
   }
 
@@ -144,7 +152,9 @@ export function OfficeViewer({
       {!mounted && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-surface-2 text-text-muted">
           <Spinner className="h-5 w-5" />
-          <span className="ui-type-note">正在解析文档</span>
+          <span className="ui-type-note">
+            {t("workspaces.officeViewer.parsing")}
+          </span>
         </div>
       )}
       <iframe
@@ -156,7 +166,7 @@ export function OfficeViewer({
         // 自身页面决定，它拿不到宿主 DOM 与 IPC
         className="h-full w-full border-0"
         onError={() => {
-          failedRef.current = "无法加载文档查看器";
+          failedRef.current = t("workspaces.officeViewer.unavailable");
           setFailed(failedRef.current);
         }}
       />

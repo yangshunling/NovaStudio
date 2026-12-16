@@ -14,6 +14,7 @@ import {
   extractStructuredTitle,
   normalizeSessionTitle,
 } from "../../shared/session-title";
+import { t } from "../i18n";
 
 /** 标题总结是小任务，失败就保留临时标题，不能让请求长期挂着 */
 const TITLE_TIMEOUT_MS = 30_000;
@@ -37,7 +38,7 @@ export async function generateSessionTitle(
 
   let provider: ReturnType<typeof resolveCompletionProvider>;
   try {
-    provider = resolveCompletionProvider("自动生成会话标题");
+    provider = resolveCompletionProvider(t("shell.main.session.titlePurpose"));
   } catch (err) {
     console.warn("[session] 无法自动生成标题：", err);
     return null;

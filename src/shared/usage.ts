@@ -5,7 +5,12 @@
  * 费用口径以 CLI 回报为准；未回报时按模型价目估算，估算值单独标记。
  */
 
-import { DAY_MS, pad2, startOfDay, WEEKDAY_LABELS } from "./time.ts";
+import { DAY_MS, pad2, startOfDay, weekdayNarrow } from "./time.ts";
+import {
+  translate,
+  type Locale,
+  type TranslationKey,
+} from "./i18n/index.ts";
 
 /** 用量来源：与 SessionSource 对齐（workflow 节点也走同一个账本） */
 export type UsageSource = "chat" | "workflow" | "automation";
@@ -22,12 +27,28 @@ export const USAGE_SOURCES: readonly UsageSource[] = [
   "automation",
 ];
 
+const USAGE_RANGE_KEYS: Record<UsageRange, TranslationKey> = {
+  today: "usage.range.today",
+  "7d": "usage.range.7d",
+  "30d": "usage.range.30d",
+  "90d": "usage.range.90d",
+  all: "usage.range.all",
+};
+
+/** 时间范围展示名；默认 zh-CN 以保持既有调用方与测试兼容 */
+export function usageRangeLabel(
+  range: UsageRange,
+  locale: Locale = "zh-CN",
+): string {
+  return translate(locale, USAGE_RANGE_KEYS[range]);
+}
+
 export const USAGE_RANGE_LABELS: Record<UsageRange, string> = {
-  today: "今日",
-  "7d": "近 7 天",
-  "30d": "近 30 天",
-  "90d": "近 90 天",
-  all: "全部",
+  today: usageRangeLabel("today"),
+  "7d": usageRangeLabel("7d"),
+  "30d": usageRangeLabel("30d"),
+  "90d": usageRangeLabel("90d"),
+  all: usageRangeLabel("all"),
 };
 
 /** 四类 token 计数；total 为四项之和，统一在这里派生 */
@@ -269,11 +290,13 @@ function shortDayLabel(ts: number): string {
 }
 
 /** 抽屉标题：M 月 D 日 · 周X */
-function fullDayLabel(ts: number): string {
+function fullDayLabel(ts: number, locale: Locale = "zh-CN"): string {
   const date = new Date(ts);
-  return `${date.getMonth() + 1} 月 ${date.getDate()} 日 · 周${
-    WEEKDAY_LABELS[date.getDay()]
-  }`;
+  return translate(locale, "usage.bucket.fullDay", {
+    month: date.getMonth() + 1,
+    day: date.getDate(),
+    weekday: weekdayNarrow(ts, locale),
+  });
 }
 
 /** 小时标签：HH:00 */
@@ -291,6 +314,7 @@ export function usageBucketPlans(
   range: UsageRange,
   now = Date.now(),
   earliest?: number | null,
+  locale: Locale = "zh-CN",
 ): { granularity: UsageGranularity; plans: UsageBucketPlan[] } {
   const window = usageRangeWindow(range, now, earliest);
   const span = window.to - window.from;
@@ -307,7 +331,7 @@ export function usageBucketPlans(
       plans.push({
         key: localHourKey(start),
         label: hourLabel(start),
-        title: `${fullDayLabel(start)} ${pad2(
+        title: `${fullDayLabel(start, locale)} ${pad2(
           new Date(start).getHours(),
         )}:00–${pad2(next.getHours())}:00`,
         start,
@@ -350,7 +374,7 @@ export function usageBucketPlans(
     plans.push({
       key: localDayKey(start),
       label: shortDayLabel(start),
-      title: fullDayLabel(start),
+      title: fullDayLabel(start, locale),
       start,
       end,
     });
@@ -418,6 +442,7 @@ export function aggregateUsageBuckets(
 /** 把原始行按来源汇总为排行卡数据 */
 export function aggregateUsageBySource(
   rows: readonly UsageGroupRow[],
+  locale: Locale = "zh-CN",
 ): UsageBreakdownRow[] {
   const acc = new Map<
     UsageSource,
@@ -437,7 +462,7 @@ export function aggregateUsageBySource(
     const item = acc.get(source)!;
     return {
       id: source,
-      label: usageSourceLabel(source),
+      label: usageSourceLabel(source, locale),
       tokens: item.tokens,
       costUsd: item.costUsd,
       turns: item.turns,
@@ -445,12 +470,17 @@ export function aggregateUsageBySource(
   });
 }
 
-export function usageSourceLabel(source: UsageSource): string {
-  return source === "chat"
-    ? "对话"
-    : source === "workflow"
-      ? "工作流"
-      : "自动化";
+export function usageSourceLabel(
+  source: UsageSource,
+  locale: Locale = "zh-CN",
+): string {
+  const key: TranslationKey =
+    source === "chat"
+      ? "usage.source.chat"
+      : source === "workflow"
+        ? "usage.source.workflow"
+        : "usage.source.automation";
+  return translate(locale, key);
 }
 
 /** 周内标签顺序：周一在前，周日最后 */
@@ -492,9 +522,12 @@ export function aggregateUsageHourMatrix(
  * 不属于名字，展示时去掉：hs-deepseek-flash-latest[1m] →
  * hs-deepseek-flash-latest。不做 ID → 短名的映射。
  */
-export function usageModelLabel(model: string | null): string {
+export function usageModelLabel(
+  model: string | null,
+  locale: Locale = "zh-CN",
+): string {
   const raw = model?.trim();
-  if (!raw) return "默认模型";
+  if (!raw) return translate(locale, "usage.model.default");
   return raw.replace(/\[[^\]]*\]$/, "").trim() || raw;
 }
 

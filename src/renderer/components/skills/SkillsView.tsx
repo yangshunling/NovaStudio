@@ -19,6 +19,8 @@ import { confirmDialog } from "../../stores/confirm";
 import { useUnsavedGuard } from "../../lib/unsaved-guard";
 import { countUsage } from "../../stores/employees";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
+import { useT } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import {
   Drawer,
   DrawerBody,
@@ -61,6 +63,7 @@ import { Spinner } from "../ui/Spinner";
 // ============================================================================
 
 export function SkillsView() {
+  const t = useT();
   const { employees } = useEmployeesCatalog();
   // 技能目录在启动时已扫描过一次，切换页面直接读缓存
   const { items: skills, loading, error, reload } =
@@ -88,13 +91,13 @@ export function SkillsView() {
     try {
       const result = await ipc.importSkills(kind);
       if (!result.ok) {
-        toast.error(result.error ?? "导入失败", 5000);
+        toast.error(result.error ?? t("common.importFailed"), 5000);
         return;
       }
       // 用户取消时导入结果为空，不打扰
       if (result.imported.length === 0) return;
       toast.success(
-        `已导入 ${result.imported.length} 个技能到 ~/.claude/skills`,
+        t("skills.imported", { count: result.imported.length }),
       );
       reload();
     } catch (err) {
@@ -108,22 +111,22 @@ export function SkillsView() {
     <Page>
       {/* 顶栏 */}
       <PageHeader
-        title="技能"
+        title={t("skills.title")}
         hue="blue"
         count={skills.length}
-        countSuffix=" 个"
+        countSuffix={t("skills.countSuffix")}
         icon={<Sparkles className="h-4 w-4" />}
         actions={
           <>
             <SearchInput
               value={query}
               onChange={setQuery}
-              placeholder="搜索名称 / 描述"
+              placeholder={t("skills.searchPlaceholder")}
             />
 
             <RefreshButton
               loading={loading}
-              label="重新扫描技能目录"
+              label={t("skills.refresh")}
               onClick={reload}
             />
 
@@ -131,7 +134,7 @@ export function SkillsView() {
               variant="primary"
               onClick={() => handleImport("directory")}
               disabled={importing !== null}
-              title="选择包含 SKILL.md 的技能文件夹；选中父目录可批量导入其下的技能"
+              title={t("skills.importTitle")}
               icon={
                 importing === "directory" ? (
                   <Spinner className="h-4 w-4" />
@@ -140,7 +143,7 @@ export function SkillsView() {
                 )
               }
             >
-              导入技能 SKILL
+              {t("skills.importButton")}
             </Button>
           </>
         }
@@ -149,7 +152,7 @@ export function SkillsView() {
       {/* 列表 */}
       <PageBody>
           {loading && skills.length === 0 ? (
-            <SkeletonCardGrid label="正在扫描技能" />
+            <SkeletonCardGrid label={t("skills.scanning")} />
           ) : error && skills.length === 0 ? (
             <ErrorState message={error} onRetry={reload} />
           ) : skills.length === 0 ? (
@@ -159,7 +162,7 @@ export function SkillsView() {
             />
           ) : filtered.length === 0 ? (
             <FilterEmpty
-              title={`没有匹配「${query}」的技能`}
+              title={t("skills.filterEmpty", { query })}
               onClear={query ? () => setQuery("") : undefined}
             />
           ) : (
@@ -205,6 +208,8 @@ function SkillCard({
   usage: number;
   onOpen: () => void;
 }) {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   return (
     <button
       type="button"
@@ -226,7 +231,7 @@ function SkillCard({
       </div>
 
       <p className={`mt-2.5 ${CARD_DESCRIPTION}`}>
-        {skill.description || "暂无描述"}
+        {skill.description || t("common.noDescription")}
       </p>
 
       {/* 校验问题只放在 tooltip 里等于没提示：把第一条直接写在卡片上 */}
@@ -241,22 +246,33 @@ function SkillCard({
 
       <div className={CARD_META}>
         {skill.hasScripts && (
-          <Tag icon={ShieldAlert} tone="warning" title="技能目录里包含可执行脚本">
-            含脚本
+          <Tag
+            icon={ShieldAlert}
+            tone="warning"
+            title={t("skills.hasScriptsTitle")}
+          >
+            {t("skills.hasScripts")}
           </Tag>
         )}
         {!skill.valid && (
           <Tag icon={AlertTriangle} tone="error" title={skill.problems.join("\n")}>
-            需处理
+            {t("common.needAttention")}
           </Tag>
         )}
         {usage > 0 && (
-          <Tag icon={Users} tone="success" title="启用该技能的数字员工数">
-            {usage} 位员工
+          <Tag
+            icon={Users}
+            tone="success"
+            title={t("skills.usageTitle")}
+          >
+            {t("common.employeeCount", { count: usage })}
           </Tag>
         )}
         <span className="ml-auto shrink-0 ui-type-sub tabular-nums text-text-muted">
-          {skill.fileCount} 个文件 · {formatAssetTime(skill.updatedAt)}
+          {t("skills.filesAndTime", {
+            count: skill.fileCount,
+            time: formatAssetTime(skill.updatedAt, locale),
+          })}
         </span>
       </div>
     </button>
@@ -280,6 +296,8 @@ function SkillDrawer({
   onChanged: () => Promise<void>;
   onDeleted: () => void;
 }) {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   const [files, setFiles] = useState<FileEntry[] | null>(null);
   const [filesError, setFilesError] = useState<string | null>(null);
   const [filesReloadKey, setFilesReloadKey] = useState(0);
@@ -319,7 +337,7 @@ function SkillDrawer({
         if (cancelled) return;
         if (!entries) {
           setFiles([]);
-          setFilesError("技能不存在，可能已被移动或删除");
+          setFilesError(t("skills.notFound"));
           return;
         }
         const list = entries;
@@ -347,7 +365,7 @@ function SkillDrawer({
         setFiles([]);
         setFilesError(
           /no handler registered/i.test(message)
-            ? "主进程还在运行旧代码：请完全退出 Nova 后重新启动（只刷新页面不够）"
+            ? t("skills.oldMain")
             : message,
         );
       });
@@ -418,7 +436,7 @@ function SkillDrawer({
   // 切侧栏 / 关窗时走统一守卫，避免只提示抽屉关闭而漏掉页面切换与退出
   useUnsavedGuard({
     id: `skill-editor:${skill.id}`,
-    label: `技能「${skill.name}」`,
+    label: t("skills.unsavedLabel", { name: skill.name }),
     dirty: dirty || unsavedDraftPaths.length > 0,
   });
 
@@ -450,7 +468,7 @@ function SkillDrawer({
           ? { ...current, content: snapshot }
           : current,
       );
-      toast.success(`${path} 已保存`);
+      toast.success(t("skills.fileSaved", { path }));
       await onChanged();
     } catch (err) {
       toast.error(toMessage(err));
@@ -482,12 +500,12 @@ function SkillDrawer({
 
   const handleDelete = async () => {
     const confirmed = await confirmDialog({
-      title: `从 Claude 技能目录删除「${skill.name}」？`,
+      title: t("skills.deleteTitle", { name: skill.name }),
       message:
         usedBy.length > 0
-          ? `有 ${usedBy.length} 位数字员工正在使用它，删除后这些员工会失去该技能。`
+          ? t("common.usedByDelete", { count: usedBy.length })
           : undefined,
-      confirmLabel: "删除",
+      confirmLabel: t("common.delete"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -495,10 +513,10 @@ function SkillDrawer({
     try {
       const ok = await ipc.deleteSkill(skill.id);
       if (!ok) {
-        toast.error("删除失败：技能可能已不存在");
+        toast.error(t("skills.deleteFailed"));
         return;
       }
-      toast.success("技能已删除");
+      toast.success(t("skills.deleted"));
       onDeleted();
     } catch (err) {
       toast.error(toMessage(err));
@@ -511,7 +529,7 @@ function SkillDrawer({
    */
   const requestClose = async () => {
     if (saving) {
-      toast.info("正在保存，请稍候", 3000);
+      toast.info(t("common.savingWait"), 3000);
       return;
     }
 
@@ -528,12 +546,12 @@ function SkillDrawer({
     }
 
     const confirmed = await confirmDialog({
-      title: "放弃未保存的修改？",
+      title: t("common.discardTitle"),
       message:
         dirtyPaths.length === 1
-          ? `文件「${dirtyPaths[0]}」尚未保存。`
-          : `有 ${dirtyPaths.length} 个文件尚未保存。`,
-      confirmLabel: "放弃修改",
+          ? t("skills.discardOne", { path: dirtyPaths[0] })
+          : t("skills.discardMany", { count: dirtyPaths.length }),
+      confirmLabel: t("common.discardConfirm"),
       tone: "danger",
     });
     if (confirmed) onClose();
@@ -543,7 +561,7 @@ function SkillDrawer({
     <Drawer
       onClose={onClose}
       requestClose={requestClose}
-      ariaLabel="技能详情"
+      ariaLabel={t("skills.drawerAria")}
       widthClass="w-[960px]"
     >
       {/* 头部 */}
@@ -587,15 +605,23 @@ function SkillDrawer({
           )}
 
           <div className="grid grid-cols-2 gap-3 ui-type-body">
-            <Meta label="目录" value={skill.path} mono />
-            <Meta label="最近更新" value={formatAssetTime(skill.updatedAt)} />
-            <Meta label="文件数" value={`${skill.fileCount} 个文件`} />
+            <Meta label={t("skills.meta.path")} value={skill.path} mono />
             <Meta
-              label="使用情况"
+              label={t("skills.meta.updated")}
+              value={formatAssetTime(skill.updatedAt, locale)}
+            />
+            <Meta
+              label={t("skills.meta.files")}
+              value={t("skills.fileCount", { count: skill.fileCount })}
+            />
+            <Meta
+              label={t("skills.meta.usage")}
               value={
                 usedBy.length > 0
-                  ? usedBy.map((employee) => employee.name).join("、")
-                  : "尚未被数字员工绑定"
+                  ? usedBy
+                      .map((employee) => employee.name)
+                      .join(t("common.joiner"))
+                  : t("common.unassigned")
               }
             />
           </div>
@@ -606,7 +632,9 @@ function SkillDrawer({
           {/* 左：技能目录下的全部文件 */}
           <aside className="flex w-60 shrink-0 flex-col overflow-hidden rounded-lg border border-border">
             <div className="flex shrink-0 items-center justify-between border-b border-border px-3 py-2">
-              <span className="ui-type-label text-text-secondary">文件</span>
+              <span className="ui-type-label text-text-secondary">
+                {t("skills.files")}
+              </span>
               <span className="ui-type-code text-text-muted">
                 {files ? files.filter((entry) => !entry.isDirectory).length : "—"}
               </span>
@@ -616,22 +644,24 @@ function SkillDrawer({
               {files === null ? (
                 <div className="flex items-center gap-2 px-2 py-3 ui-type-note text-text-muted">
                   <Spinner className="h-3.5 w-3.5" />
-                  正在读取目录
+                  {t("skills.readingDir")}
                 </div>
               ) : filesError ? (
                 <div className="px-2 py-3 ui-type-note text-error">
-                  <p>读取目录失败：{filesError}</p>
+                  <p>
+                    {t("skills.readDirFailed", { error: filesError })}
+                  </p>
                   <button
                     type="button"
                     onClick={() => setFilesReloadKey((value) => value + 1)}
                     className="mt-2 rounded-md border border-border px-2 py-1 text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
                   >
-                    重试
+                    {t("common.retry")}
                   </button>
                 </div>
               ) : files.length === 0 ? (
                 <div className="px-2 py-3 ui-type-note text-text-muted">
-                  技能目录为空
+                  {t("skills.dirEmpty")}
                 </div>
               ) : (
                 <SkillFileTree
@@ -665,7 +695,7 @@ function SkillDrawer({
                       className="min-w-0 flex-1 truncate font-mono"
                       title={activePath ?? ""}
                     >
-                      {activePath ?? "未选择文件"}
+                      {activePath ?? t("skills.noFileSelected")}
                     </span>
                   </>
                 }
@@ -679,35 +709,40 @@ function SkillDrawer({
             <div className="flex min-h-0 flex-1 flex-col p-2">
               {files === null ? (
                 <div className="flex flex-1 items-center justify-center rounded-lg border border-border bg-input-bg">
-                  <LoadingState size="compact" text="正在读取技能目录" />
+                  <LoadingState
+                    size="compact"
+                    text={t("skills.readingSkillDir")}
+                  />
                 </div>
               ) : filesError ? (
                 <div className="flex flex-1 items-center justify-center rounded-lg border border-error/40 bg-error-bg">
                   <ErrorState
                     size="compact"
-                    title="读取目录失败"
+                    title={t("skills.readDirFailedTitle")}
                     message={filesError}
                     onRetry={() => setFilesReloadKey((value) => value + 1)}
                   />
                 </div>
               ) : !activePath ? (
                 <div className="flex flex-1 items-center justify-center rounded-lg border border-border bg-surface-2/40 p-4 ui-type-body text-text-muted">
-                  技能目录里还没有文件
+                  {t("skills.noFilesInDir")}
                 </div>
               ) : loadingFile ? (
                 <div className="flex flex-1 items-center justify-center rounded-lg border border-border bg-input-bg">
-                  <LoadingState size="compact" text={`正在读取 ${activePath}`} />
+                  <LoadingState
+                    size="compact"
+                    text={t("skills.readingFile", { path: activePath })}
+                  />
                 </div>
               ) : document?.binary ? (
                 <div className="flex flex-1 items-center justify-center rounded-lg border border-border bg-surface-2/40 p-4 ui-type-body text-text-muted">
-                  二进制文件，无法在 Nova 中编辑
+                  {t("skills.binary")}
                 </div>
               ) : document ? (
                 <>
                   {document.truncated && (
                     <p className="mb-1.5 shrink-0 ui-type-note text-agent-amber">
-                      文件超过 1MB，这里只展示前 1MB 内容，已禁止在 Nova 内保存；
-                      请直接编辑原文件。
+                      {t("skills.truncated")}
                     </p>
                   )}
                   <CodeTextarea
@@ -719,7 +754,7 @@ function SkillDrawer({
                 </>
               ) : (
                 <div className="flex flex-1 flex-col items-center justify-center gap-1 rounded-lg border border-border bg-surface-2/40 p-4 text-center ui-type-body text-text-muted">
-                  <span>读取不到该文件。目录可能已被移动或删除，请返回列表重新扫描。</span>
+                  <span>{t("skills.cannotRead")}</span>
                   {fileError && (
                     <span className="max-w-full break-words ui-type-sub text-error">
                       {fileError}
@@ -740,17 +775,17 @@ function SkillDrawer({
           onClick={handleDelete}
           icon={<Trash2 className="h-4 w-4" />}
         >
-          从技能库删除
+          {t("skills.deleteFromLibrary")}
         </Button>
         <Button
           size="sm"
           icon={<FolderOpen className="h-4 w-4" />}
           onClick={async () => {
             const ok = await ipc.revealSkill(skill.id);
-            if (!ok) toast.error("无法打开技能目录，可能已被移动或删除");
+            if (!ok) toast.error(t("skills.openDirFailed"));
           }}
         >
-          打开目录
+          {t("skills.openDir")}
         </Button>
       </DrawerFooter>
     </Drawer>
@@ -812,6 +847,7 @@ function SkillFileTree({
   onToggle: (path: string) => void;
   onSelect: (path: string) => void;
 }) {
+  const t = useT();
   return (
     <div role={depth === 0 ? "tree" : "group"} className="space-y-0.5">
       {nodes.map((node) => {
@@ -827,7 +863,7 @@ function SkillFileTree({
               aria-expanded={node.isDirectory ? open : undefined}
               aria-current={active ? "true" : undefined}
               aria-label={
-                hasDraft ? `${node.name}（有未保存修改）` : undefined
+                hasDraft ? t("skills.treeDirtyAria", { name: node.name }) : undefined
               }
               title={node.relativePath}
               onClick={() =>
@@ -862,7 +898,7 @@ function SkillFileTree({
               {hasDraft && (
                 <span
                   aria-hidden
-                  title="有未保存修改"
+                  title={t("skills.treeDirtyTitle")}
                   className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
                 />
               )}
@@ -897,12 +933,13 @@ function EmptySkills({
   onImport?: () => void;
   importing?: boolean;
 }) {
+  const t = useT();
   return (
     <EmptyState
       hue="blue"
       icon={<Sparkles />}
-      title="管理你的技能资产"
-      description="把包含 SKILL.md 的技能文件夹导入 Claude 全局技能目录（~/.claude/skills），然后在数字员工中勾选绑定。"
+      title={t("skills.emptyTitle")}
+      description={t("skills.emptyDesc")}
       action={
         onImport && (
           <Button
@@ -911,7 +948,7 @@ function EmptySkills({
             loading={importing}
             icon={<Upload className="h-4 w-4" />}
           >
-            导入技能
+            {t("skills.import")}
           </Button>
         )
       }

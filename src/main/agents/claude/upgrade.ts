@@ -20,6 +20,7 @@ import { probeVersion } from "../probe";
 import { execCli, spawnChild, stripAnsi } from "../transport";
 import { trackChildProcess } from "../child-processes";
 import { errorMessage } from "../../../shared/error";
+import { t } from "../../i18n";
 
 const BIN = "claude";
 const NPM_PACKAGE = "@anthropic-ai/claude-code";
@@ -83,7 +84,7 @@ async function fetchLatestVersion(): Promise<LatestVersion> {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const body = (await response.json()) as { version?: unknown };
     if (typeof body.version !== "string" || !body.version.trim()) {
-      throw new Error("registry 未返回版本号");
+      throw new Error(t("agents.error.registryNoVersion"));
     }
     return { version: body.version.trim(), source: "npm registry" };
   } catch (registryError) {
@@ -93,12 +94,15 @@ async function fetchLatestVersion(): Promise<LatestVersion> {
         NPM_VIEW_TIMEOUT_MS,
       );
       const match = stdout.match(/\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/);
-      if (!match) throw new Error("未解析到版本号");
+      if (!match) throw new Error(t("agents.error.versionNotParsed"));
       return { version: match[0], source: "npm view" };
     } catch (npmError) {
       return {
         source: "npm registry",
-        error: `无法获取最新版本：${errorMessage(registryError)}；npm view 也失败：${errorMessage(npmError)}`,
+        error: t("agents.error.latestVersionFetchFailed", {
+          registryError: errorMessage(registryError),
+          npmError: errorMessage(npmError),
+        }),
       };
     }
   }
@@ -176,7 +180,10 @@ function runCommand(
 export async function checkClaudeUpgrade(): Promise<AgentUpgradeCheck> {
   const status = await probeVersion(BIN);
   if (!status.installed) {
-    return { updateAvailable: false, error: "未检测到 Claude Code，请先安装" };
+    return {
+      updateAvailable: false,
+      error: t("agents.error.claudeNotInstalled"),
+    };
   }
 
   const latest = await fetchLatestVersion();
@@ -212,7 +219,7 @@ export async function installClaude(
   onOutput?: (chunk: string) => void,
 ): Promise<AgentInstallResult> {
   if (inFlight) {
-    return { ok: false, error: "已有安装或升级任务正在进行，请稍候" };
+    return { ok: false, error: t("agents.error.taskInProgress") };
   }
   inFlight = true;
 
@@ -223,7 +230,7 @@ export async function installClaude(
       return {
         ok: true,
         version: existing.version,
-        output: "Claude Code 已安装，无需重复安装。",
+        output: t("agents.install.alreadyInstalled"),
       };
     }
 
@@ -233,7 +240,7 @@ export async function installClaude(
       onOutput?.(chunk);
     };
 
-    emit(`正在安装 ${NPM_PACKAGE}…\n> npm install -g ${NPM_PACKAGE}@latest\n`);
+    emit(t("agents.install.installingLog", { pkg: NPM_PACKAGE }));
 
     const result = await runCommand(
       ["npm", "install", "-g", `${NPM_PACKAGE}@latest`],
@@ -245,7 +252,7 @@ export async function installClaude(
       return {
         ok: false,
         output: collected,
-        error: "安装超时，请检查网络后重试",
+        error: t("agents.error.installTimeout"),
       };
     }
 
@@ -254,8 +261,8 @@ export async function installClaude(
         ok: false,
         output: collected,
         error: NPM_NOT_FOUND.test(result.output)
-          ? "未找到 npm，请先安装 Node.js（附带 npm），或按下方命令手动安装"
-          : "安装命令执行失败，详情见上方日志",
+          ? t("agents.error.npmNotFound")
+          : t("agents.error.installCommandFailed"),
       };
     }
 
@@ -268,7 +275,7 @@ export async function installClaude(
       return {
         ok: false,
         output: collected,
-        error: "安装命令已执行，但当前进程还找不到 claude；请重启 Nova 刷新 PATH 后重试",
+        error: t("agents.error.installNotDetected"),
       };
     }
 
@@ -292,14 +299,14 @@ export async function upgradeClaude(
   onOutput?: (chunk: string) => void,
 ): Promise<AgentUpgradeResult> {
   if (inFlight) {
-    return { ok: false, error: "已有安装或升级任务正在进行，请稍候" };
+    return { ok: false, error: t("agents.error.taskInProgress") };
   }
   inFlight = true;
 
   try {
     const before = await probeVersion(BIN);
     if (!before.installed) {
-      return { ok: false, error: "未检测到 Claude Code，请先安装" };
+      return { ok: false, error: t("agents.error.claudeNotInstalled") };
     }
 
     let collected = "";
@@ -308,7 +315,7 @@ export async function upgradeClaude(
       onOutput?.(chunk);
     };
 
-    emit("正在检查并升级 Claude Code…\n");
+    emit(t("agents.upgrade.checkingLog"));
 
     const primary = await runCommand([BIN, "update"], UPGRADE_TIMEOUT_MS, emit);
     let after = await probeVersion(BIN);
@@ -326,7 +333,7 @@ export async function upgradeClaude(
       const managesExternally =
         /package manager|managed by|npm|pnpm|yarn|brew/i.test(primary.output);
       if (primary.code !== 0 || managesExternally) {
-        emit(`\n[回退] npm install -g ${NPM_PACKAGE}@latest\n`);
+        emit(t("agents.upgrade.fallbackLog", { pkg: NPM_PACKAGE }));
         await runCommand(
           ["npm", "install", "-g", `${NPM_PACKAGE}@latest`],
           UPGRADE_TIMEOUT_MS,
@@ -359,10 +366,10 @@ export async function upgradeClaude(
       version,
       output,
       error: primary.timedOut
-        ? "升级超时，请检查网络后重试"
+        ? t("agents.error.upgradeTimeout")
         : primary.code !== 0
-          ? "升级命令执行失败，详情见上方日志"
-          : "升级命令已执行，但版本未发生变化",
+          ? t("agents.error.upgradeCommandFailed")
+          : t("agents.error.upgradeNoChange"),
     };
   } catch (err) {
     return { ok: false, error: errorMessage(err) };

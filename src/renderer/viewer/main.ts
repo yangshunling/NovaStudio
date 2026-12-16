@@ -22,14 +22,26 @@ import { wordRenderer } from "@file-viewer/renderer-word";
 import { spreadsheetRenderer } from "@file-viewer/renderer-spreadsheet";
 import { presentationRenderer } from "@file-viewer/renderer-presentation";
 import { pdfRenderer } from "@file-viewer/renderer-pdf";
+import { normalizeLocale, translate, type Locale } from "@shared/i18n";
 
 const params = new URLSearchParams(window.location.search);
 const source = params.get("src")?.trim() ?? "";
 const name = params.get("name") ?? undefined;
 const theme = params.get("theme") === "light" ? "light" : "dark";
+const locale: Locale = normalizeLocale(params.get("lang"));
+
+function t(
+  key: Parameters<typeof translate>[1],
+  placeholders?: Parameters<typeof translate>[2],
+): string {
+  return translate(locale, key, placeholders);
+}
+
+document.documentElement.lang = locale;
+document.title = t("workspaces.viewer.title");
 
 const container = document.getElementById("app");
-if (!container) throw new Error("查看器容器缺失");
+if (!container) throw new Error(t("workspaces.viewer.errors.containerMissing"));
 
 /**
  * 资源基址：页面在 `/viewer/index.html`，运行时资源在 `/file-viewer/`。
@@ -59,12 +71,14 @@ function isAllowedSource(candidate: string): boolean {
 }
 
 function describeError(error: unknown): string {
-  if (error instanceof Error) return error.message || "预览失败";
+  if (error instanceof Error) {
+    return error.message || t("workspaces.viewer.errors.previewFailed");
+  }
   if (typeof error === "string") return error;
   try {
     return JSON.stringify(error);
   } catch {
-    return "预览失败";
+    return t("workspaces.viewer.errors.previewFailed");
   }
 }
 
@@ -78,9 +92,9 @@ function reportError(message: string): void {
  * 可被任意构造，不能在查询参数里塞 remote URL 让查看器去请求。
  */
 if (!source) {
-  reportError("缺少文件地址");
+  reportError(t("workspaces.viewer.errors.missingSource"));
 } else if (!isAllowedSource(source)) {
-  reportError("不支持的文件地址");
+  reportError(t("workspaces.viewer.errors.unsupportedSource"));
 } else {
   let readySent = false;
   let errorSent = false;
@@ -92,7 +106,7 @@ if (!source) {
         url: source,
         name,
         options: {
-          locale: "zh-CN",
+          locale,
           theme,
           /*
            * 按需装配：只带 Office 三件套 + PDF，避免把整套预设打进包里。

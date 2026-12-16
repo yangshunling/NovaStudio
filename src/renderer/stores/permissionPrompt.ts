@@ -11,6 +11,7 @@ import { create } from "zustand";
 import { ipc } from "../lib/ipc";
 import { toast } from "./toast";
 import { errorMessage } from "@shared/error";
+import { t } from "../i18n";
 import type {
   PermissionPromptResolved,
   PermissionPromptView,
@@ -155,7 +156,7 @@ export const usePermissionPromptStore = create<PermissionPromptState>(
         set((state) => ({
           errors: { ...state.errors, [requestId]: message },
         }));
-        toast.error(`授权未送达：${message}。请重试`, 6000);
+        toast.error(t("chat.permissionPrompt.error.notDelivered", { message }), 6000);
       };
       try {
         const result = await ipc.respondPermission(
@@ -165,7 +166,7 @@ export const usePermissionPromptStore = create<PermissionPromptState>(
             ? { behavior: "allow" }
             : {
                 behavior: "deny",
-                message: "用户在 Nova 中拒绝了这次工具调用",
+                message: t("chat.permissionPrompt.denyMessage"),
                 interrupt: false,
               },
         );
@@ -174,7 +175,7 @@ export const usePermissionPromptStore = create<PermissionPromptState>(
            * 写回失败：请求必须保留，否则 CLI 仍在等待授权而界面已无入口。
            * 若主进程随后推送了 resolved，resolve 会把它正常清掉。
            */
-          fail(result.error || "主进程未接受这次授权回答");
+          fail(result.error || t("chat.permissionPrompt.error.notAccepted"));
           return;
         }
         // 主进程可能已先推 resolved：resolve 幂等，重复调用无副作用

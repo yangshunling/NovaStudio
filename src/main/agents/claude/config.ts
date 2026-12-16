@@ -13,6 +13,7 @@ import { homedir } from "os";
 import { join } from "path";
 import { writeJsonFileAtomicSync } from "../../utils/fs";
 import { parseJsonSafe } from "../../../shared/json";
+import { t } from "../../i18n";
 
 /**
  * 去掉误粘贴的完整接口后缀，只保留服务根路径。
@@ -119,9 +120,7 @@ export function writeClaudeMcpServers(
 
   // 文件存在但无法解析时不能覆盖——那可能是用户其它重要配置
   if (exists && !current) {
-    throw new Error(
-      "~/.claude.json 无法解析，已拒绝写入；请先修复该文件后再试",
-    );
+    throw new Error(t("agents.error.claudeJsonInvalid"));
   }
 
   const config = current ?? {};
