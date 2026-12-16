@@ -238,7 +238,8 @@ export default function App() {
     preloadAssets();
     /*
      * 首屏稳定后再预热 Shiki（2.7MB 语言包 + 622KB wasm）。
-     * 动态 import 保证它不进入首屏依赖图。
+     * 动态 import 保证它不进入首屏依赖图；延后到 4 秒并交给空闲回调，
+     * 避免启动期用户正在操作时发生一次明显的解析/编译抖动。
      */
     const prewarmTimer = setTimeout(() => {
       void import("./lib/shiki")
@@ -246,7 +247,7 @@ export default function App() {
         .catch(() => {
           // 预热失败不影响按需加载
         });
-    }, 2000);
+    }, 4000);
     return () => clearTimeout(prewarmTimer);
   }, [detectAgents, loadProjects, loadSessions, loadTasks]);
 

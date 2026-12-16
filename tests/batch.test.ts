@@ -38,6 +38,25 @@ test("空队列 flush 不触发发送", () => {
   assert.deepEqual(sent, []);
 });
 
+test("mergeLast 命中时与队尾合并，不追加新条目", async () => {
+  const sent: string[] = [];
+  const queue = createBatchQueue<string>(
+    5,
+    (item) => sent.push(item),
+    (previous, incoming) =>
+      previous[0] === incoming[0] ? previous + incoming.slice(1) : null,
+  );
+
+  queue.push("a1");
+  queue.push("a2");
+  queue.push("b1");
+  queue.push("b2");
+  assert.equal(queue.size, 2);
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(sent, ["a12", "b12"]);
+});
+
 test("flush 期间重入入队的内容留到下一批", () => {
   const sent: number[] = [];
   const queue = createBatchQueue<number>(5, (item) => {

@@ -344,7 +344,7 @@ export function HexPreview({
 
   return (
     <div className="h-full overflow-auto bg-surface-2">
-      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border bg-surface/95 px-4 py-2 ui-type-note text-text-muted backdrop-blur">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border bg-surface px-4 py-2 ui-type-note text-text-muted">
         <span className="text-text-secondary">
           {t("workspaces.preview.hexTitle")}
         </span>

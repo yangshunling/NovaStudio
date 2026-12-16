@@ -23,9 +23,52 @@ const EMPTY_STATUS: GitStatusSummary = {
   files: [],
 };
 
+/**
+ * 文件树 Git 状态的短 TTL 缓存 + 并发去重。
+ *
+ * 会话右侧文件树与工作区控制台可能在同一时刻为同一项目各自刷新；每次
+ * 刷新都要 spawn `git rev-parse` / `git status --untracked-files=all`。
+ * 保留 500ms 的短缓存并复用进行中的 Promise，避免重复扫描；写操作后由
+ * IPC 层显式失效。
+ */
+const STATUS_CACHE_TTL_MS = 400;
+const statusCache = new Map<
+  string,
+  { at: number; value: GitStatusSummary }
+>();
+const statusInflight = new Map<string, Promise<GitStatusSummary>>();
+
+export function invalidateGitStatusCache(cwd?: string): void {
+  if (cwd) {
+    statusCache.delete(cwd);
+    return;
+  }
+  statusCache.clear();
+}
+
 export async function readGitStatus(cwd: string): Promise<GitStatusSummary> {
   if (!cwd) return EMPTY_STATUS;
 
+  const cached = statusCache.get(cwd);
+  if (cached && Date.now() - cached.at < STATUS_CACHE_TTL_MS) {
+    return cached.value;
+  }
+  const pending = statusInflight.get(cwd);
+  if (pending) return pending;
+
+  const promise = computeGitStatus(cwd)
+    .then((value) => {
+      statusCache.set(cwd, { at: Date.now(), value });
+      return value;
+    })
+    .finally(() => {
+      statusInflight.delete(cwd);
+    });
+  statusInflight.set(cwd, promise);
+  return promise;
+}
+
+async function computeGitStatus(cwd: string): Promise<GitStatusSummary> {
   try {
     const { stdout: rootOutput } = await runGit(cwd, [
       "rev-parse",

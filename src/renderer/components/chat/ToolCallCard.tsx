@@ -122,10 +122,22 @@ export const ToolCallCard = memo(function ToolCallCard({
   const t = useT();
   const done = result !== undefined;
   const failed = isError;
-  // 改动类工具与带图片的结果默认展开：diff / 截图本身就是最值得看的内容
-  const [collapsed, setCollapsed] = useState(
-    () => changes.length === 0 && !resultImages?.length,
-  );
+  /*
+   * 默认折叠策略：
+   * - 只有小改动（少量 diff 行）自动展开，快速确认；
+   * - 整文件写入 / 大段 diff / 历史编辑卡片默认折叠，避免一屏打开几十张
+   *   400 行 diff 卡片把 DOM 和布局撑爆；
+   * - 带图片的结果仍默认展开（截图本身就是最值得看的内容）。
+   */
+  const DIFF_AUTO_EXPAND_LINES = 24;
+  const [collapsed, setCollapsed] = useState(() => {
+    if (changes.length === 0) return !resultImages?.length;
+    const totalLines = changes.reduce(
+      (sum, change) => sum + change.lines.length,
+      0,
+    );
+    return totalLines > DIFF_AUTO_EXPAND_LINES;
+  });
   /** 用户手动点过折叠按钮后，不再因为图片结果晚到而自动展开 */
   const userToggledRef = useRef(false);
   useEffect(() => {

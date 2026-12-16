@@ -27,6 +27,7 @@ import {
 import { isInside } from "../utils/paths";
 import { errorMessage } from "../../shared/error";
 import { getMainLocale, t } from "../i18n";
+import { invalidateGitStatusCache } from "./status";
 
 const GIT_TIMEOUT_MS = 20_000;
 /** 推送 / 拉取 / 获取要等网络，超时放宽 */
@@ -227,8 +228,51 @@ async function detectOperation(cwd: string): Promise<DetectedOperation | null> {
   return null;
 }
 
-/** 读取工作区（可能是仓库子目录）的完整 Git 状态 */
+/**
+ * Git 面板状态的短 TTL 缓存 + 并发去重。
+ *
+ * `readStatusDetail` 每次会并发执行 rev-parse / status / detectOperation
+ * 等多条 git 命令；文件树与控制台同时刷新、或轮询与手动刷新重叠时很容易
+ * 重复扫描同一工作区。写操作通过 `invalidateGitCaches` 立即失效。
+ */
+const DETAIL_CACHE_TTL_MS = 400;
+const detailCache = new Map<
+  string,
+  { at: number; value: GitStatusDetail }
+>();
+const detailInflight = new Map<string, Promise<GitStatusDetail>>();
+
+export function invalidateGitCaches(cwd?: string): void {
+  invalidateGitStatusCache(cwd);
+  if (cwd) {
+    detailCache.delete(cwd);
+    return;
+  }
+  detailCache.clear();
+}
+
 export async function readStatusDetail(cwd: string): Promise<GitStatusDetail> {
+  if (!cwd) return emptyStatus(t("workspaces.git.errors.workspaceOutsideRepo"));
+  const cached = detailCache.get(cwd);
+  if (cached && Date.now() - cached.at < DETAIL_CACHE_TTL_MS) {
+    return cached.value;
+  }
+  const pending = detailInflight.get(cwd);
+  if (pending) return pending;
+
+  const promise = computeStatusDetail(cwd)
+    .then((value) => {
+      detailCache.set(cwd, { at: Date.now(), value });
+      return value;
+    })
+    .finally(() => {
+      detailInflight.delete(cwd);
+    });
+  detailInflight.set(cwd, promise);
+  return promise;
+}
+
+async function computeStatusDetail(cwd: string): Promise<GitStatusDetail> {
   const root = await runGit(cwd, ["rev-parse", "--show-toplevel"]);
   if (!root.ok) {
     const reason =

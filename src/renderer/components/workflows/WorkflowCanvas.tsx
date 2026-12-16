@@ -11,7 +11,7 @@
  * 因此拖拽时先用 toWorld 把屏幕坐标换算回世界坐标。
  */
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Bot,
   FileText,
@@ -71,6 +71,49 @@ function bindPointer(
   window.addEventListener("pointercancel", onCancelEvent);
   window.addEventListener("blur", onCancelEvent);
   return cleanup;
+}
+
+/**
+ * 把高频指针 / 滚轮回调合并到每帧最多执行一次。
+ * 拖拽、平移、缩放都会触发整张画布重渲染，按事件频率直接 setState 会掉帧。
+ */
+function createRafThrottle<A extends unknown[]>(
+  fn: (...args: A) => void,
+): {
+  schedule: (...args: A) => void;
+  flush: (...args: A) => void;
+  cancel: () => void;
+} {
+  let frame = 0;
+  let pending: A | null = null;
+  const run = () => {
+    frame = 0;
+    if (!pending) return;
+    const args = pending;
+    pending = null;
+    fn(...args);
+  };
+  return {
+    schedule(...args: A) {
+      pending = args;
+      if (!frame) frame = requestAnimationFrame(run);
+    },
+    flush(...args: A) {
+      if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+      pending = null;
+      fn(...args);
+    },
+    cancel() {
+      if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+      pending = null;
+    },
+  };
 }
 
 /** 当前是否正在输入框 / 文本域里（画布快捷键不拦截输入） */
@@ -307,19 +350,23 @@ export function WorkflowCanvas({
     const startX = e.clientX;
     const startY = e.clientY;
     const origin = { ...viewRef.current };
+    const applyMove = (ev: PointerEvent) => {
+      setView({
+        ...origin,
+        x: origin.x + (ev.clientX - startX),
+        y: origin.y + (ev.clientY - startY),
+      });
+    };
+    const throttle = createRafThrottle(applyMove);
     const cleanup = bindPointer(
+      (ev) => throttle.schedule(ev),
       (ev) => {
-        setView({
-          ...origin,
-          x: origin.x + (ev.clientX - startX),
-          y: origin.y + (ev.clientY - startY),
-        });
-      },
-      () => {
+        throttle.flush(ev);
         setPanning(false);
         cleanup();
       },
       () => {
+        throttle.cancel();
         setView(origin);
         setPanning(false);
       },
@@ -352,9 +399,7 @@ export function WorkflowCanvas({
 
     let moved = false;
     let last = { x: startSx, y: startSy };
-    const move = (ev: PointerEvent) => {
-      const sx = ev.clientX - rect.left;
-      const sy = ev.clientY - rect.top;
+    const applyMove = (sx: number, sy: number) => {
       last = { x: sx, y: sy };
       if (!moved && Math.hypot(sx - startSx, sy - startSy) > 4) moved = true;
       if (!moved) return;
@@ -365,7 +410,16 @@ export function WorkflowCanvas({
         h: Math.abs(sy - startSy),
       });
     };
+    const throttle = createRafThrottle(applyMove);
+    const move = (ev: PointerEvent) => {
+      const sx = ev.clientX - rect.left;
+      const sy = ev.clientY - rect.top;
+      last = { x: sx, y: sy };
+      if (!moved && Math.hypot(sx - startSx, sy - startSy) > 4) moved = true;
+      throttle.schedule(sx, sy);
+    };
     const finish = (commit: boolean) => {
+      throttle.cancel();
       setSelectionBox(null);
       cleanup();
       if (!moved) {
@@ -437,7 +491,7 @@ export function WorkflowCanvas({
     const originY = node.position.y;
 
     const others = snapshot.filter((item) => !starts.has(item.id));
-    const move = (ev: PointerEvent) => {
+    const applyMove = (ev: PointerEvent) => {
       const p = toWorld(ev.clientX, ev.clientY);
       const rawX = p.x - offsetX;
       const rawY = p.y - offsetY;
@@ -477,7 +531,9 @@ export function WorkflowCanvas({
       previewRef.current = next;
       setPreviewNodes(next);
     };
+    const throttle = createRafThrottle(applyMove);
     const finishDrag = (commit: boolean) => {
+      throttle.cancel();
       const next = commit ? previewRef.current : null;
       previewRef.current = null;
       setPreviewNodes(null);
@@ -487,8 +543,11 @@ export function WorkflowCanvas({
       if (next) onChange(next, edges);
     };
     const cleanup = bindPointer(
-      move,
-      () => finishDrag(true),
+      (ev) => throttle.schedule(ev),
+      (ev) => {
+        throttle.flush(ev);
+        finishDrag(true);
+      },
       () => finishDrag(false),
     );
   };
@@ -527,7 +586,9 @@ export function WorkflowCanvas({
         setConnectHint(null);
       }
     };
+    const throttle = createRafThrottle(move);
     const up = (ev: PointerEvent) => {
+      throttle.cancel();
       const targetId = targetUnder(ev);
       cleanup();
       setConnecting(null);
@@ -545,9 +606,10 @@ export function WorkflowCanvas({
       ]);
     };
     const cleanup = bindPointer(
-      move,
+      (ev) => throttle.schedule(ev),
       up,
       () => {
+        throttle.cancel();
         setConnecting(null);
         setConnectHint(null);
       },
@@ -597,7 +659,9 @@ export function WorkflowCanvas({
         setConnectHint(null);
       }
     };
+    const throttle = createRafThrottle(move);
     const up = (ev: PointerEvent) => {
+      throttle.cancel();
       const targetId = targetUnder(ev);
       cleanup();
       setReconnect(null);
@@ -617,9 +681,10 @@ export function WorkflowCanvas({
       );
     };
     const cleanup = bindPointer(
-      move,
+      (ev) => throttle.schedule(ev),
       up,
       () => {
+        throttle.cancel();
         setReconnect(null);
         setConnectHint(null);
       },
@@ -653,25 +718,51 @@ export function WorkflowCanvas({
   useEffect(() => {
     const el = canvasRef.current;
     if (!el) return;
+    let frame = 0;
+    let pendingPan = { dx: 0, dy: 0 };
+    let pendingZoom: { factor: number; sx: number; sy: number } | null = null;
+    const flush = () => {
+      frame = 0;
+      if (pendingZoom) {
+        const { factor, sx, sy } = pendingZoom;
+        pendingZoom = null;
+        setZoom(viewRef.current.k * factor, sx, sy);
+        return;
+      }
+      if (pendingPan.dx !== 0 || pendingPan.dy !== 0) {
+        const { dx, dy } = pendingPan;
+        pendingPan = { dx: 0, dy: 0 };
+        setView((current) => ({
+          ...current,
+          x: current.x - dx,
+          y: current.y - dy,
+        }));
+      }
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(flush);
+    };
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       if (e.ctrlKey || e.metaKey) {
         const rect = el.getBoundingClientRect();
-        const sx = e.clientX - rect.left;
-        const sy = e.clientY - rect.top;
-        const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
-        setZoom(viewRef.current.k * factor, sx, sy);
-        return;
+        pendingZoom = {
+          factor: (pendingZoom?.factor ?? 1) * (e.deltaY < 0 ? 1.1 : 1 / 1.1),
+          sx: e.clientX - rect.left,
+          sy: e.clientY - rect.top,
+        };
+      } else {
+        pendingPan.dx += e.deltaX;
+        pendingPan.dy += e.deltaY;
       }
-      setView((current) => ({
-        ...current,
-        x: current.x - e.deltaX,
-        y: current.y - e.deltaY,
-      }));
+      schedule();
     };
     el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
-  }, []);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [setZoom]);
 
   const fitView = useCallback(() => {
     if (nodes.length === 0) {
@@ -944,6 +1035,28 @@ export function WorkflowCanvas({
   // 拖动预览期间，连线端点也跟随预览位置
   const displayNodes = previewNodes ?? nodes;
   const nodeById = (id: string) => displayNodes.find((n) => n.id === id);
+  const employeeById = useMemo(
+    () => new Map(employees.map((employee) => [employee.id, employee])),
+    [employees],
+  );
+  /*
+   * 传给 memo 化 NodeCard 的稳定回调：实现通过 ref 取最新值，
+   * 这样拖拽 / 平移 / 选中变化时未变化的节点卡片不会跟着重渲染。
+   */
+  const nodePointerDownRef = useRef(onNodePointerDown);
+  nodePointerDownRef.current = onNodePointerDown;
+  const stableNodePointerDown = useCallback(
+    (e: React.PointerEvent, node: WorkflowNode) =>
+      nodePointerDownRef.current(e, node),
+    [],
+  );
+  const startConnectRef = useRef(startConnect);
+  startConnectRef.current = startConnect;
+  const stableStartConnect = useCallback(
+    (e: React.PointerEvent, node: WorkflowNode) =>
+      startConnectRef.current(e, node),
+    [],
+  );
 
   return (
     <div
@@ -1089,7 +1202,11 @@ export function WorkflowCanvas({
           <NodeCard
             key={node.id}
             node={node}
-            employee={employees.find((e) => e.id === node.config.employeeId)}
+            employee={
+              node.config.employeeId
+                ? employeeById.get(node.config.employeeId)
+                : undefined
+            }
             selected={selectedNodeIds.includes(node.id)}
             dragging={drag?.id === node.id}
             connectState={
@@ -1100,8 +1217,8 @@ export function WorkflowCanvas({
                 : null
             }
             issues={nodeIssues[node.id]}
-            onPointerDown={onNodePointerDown}
-            onStartConnect={startConnect}
+            onPointerDown={stableNodePointerDown}
+            onStartConnect={stableStartConnect}
           />
         ))}
 
@@ -1194,7 +1311,7 @@ export function WorkflowCanvas({
 // 节点卡片
 // ============================================================================
 
-function NodeCard({
+const NodeCard = memo(function NodeCard({
   node,
   employee,
   selected,
@@ -1330,4 +1447,4 @@ function NodeCard({
       )}
     </div>
   );
-}
+});

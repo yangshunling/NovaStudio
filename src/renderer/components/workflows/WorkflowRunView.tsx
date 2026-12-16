@@ -6,7 +6,7 @@
  * 最右：本次运行工作区的文件树，带 Git 变更标记，始终展示不可收起。
  */
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle, ArrowLeft, Check, FileText, FolderOpen, PauseCircle, Pencil, RefreshCw, RotateCw, Square, X } from "lucide-react";
 import { ipc } from "../../lib/ipc";
@@ -360,6 +360,12 @@ export function WorkflowRunView({
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const [following, setFollowing] = useState(true);
+  const followingRef = useRef(true);
+  const setFollow = useCallback((next: boolean) => {
+    if (followingRef.current === next) return;
+    followingRef.current = next;
+    setFollowing(next);
+  }, []);
   /** 审核卡片点击「查看完整产物」后滚动到节点详情区域 */
   const detailAnchorRef = useRef<HTMLDivElement>(null);
   const [pendingDetailScroll, setPendingDetailScroll] = useState(0);
@@ -369,11 +375,17 @@ export function WorkflowRunView({
     if (followedNodeId.current !== selectedNodeRunId) {
       followedNodeId.current = selectedNodeRunId;
       stickToBottom.current = true;
+      followingRef.current = true;
       setFollowing(true);
     }
-    const el = scrollRef.current;
-    if (!el || !stickToBottom.current) return;
-    el.scrollTop = el.scrollHeight;
+    if (!stickToBottom.current) return;
+    // 滚动跟随合并到帧内：实时事件可能同一帧多次提交，避免反复强制布局
+    const frame = requestAnimationFrame(() => {
+      const el = scrollRef.current;
+      if (!el || !stickToBottom.current) return;
+      el.scrollTop = el.scrollHeight;
+    });
+    return () => cancelAnimationFrame(frame);
   }, [selectedLiveEvents, nodeDetail, selectedNodeRunId]);
   const handleScroll = () => {
     const el = scrollRef.current;
@@ -381,14 +393,19 @@ export function WorkflowRunView({
     const nearBottom =
       el.scrollHeight - el.scrollTop - el.clientHeight < 24;
     stickToBottom.current = nearBottom;
-    setFollowing(nearBottom);
+    setFollow(nearBottom);
   };
   const scrollToLatest = () => {
     stickToBottom.current = true;
-    setFollowing(true);
+    setFollow(true);
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   };
+
+  /** 文件树点击文件的稳定回调：避免实时事件刷新时让 WorkspacePanel 失效 */
+  const openPreviewFile = useCallback((entry: FileEntry) => {
+    setPreviewFile(entry);
+  }, []);
   useEffect(() => {
     if (pendingDetailScroll === 0) return;
     const frame = requestAnimationFrame(() => {
@@ -435,10 +452,9 @@ export function WorkflowRunView({
   /*
    * 节点执行中的实时事件：按 seq 合并。
    *
-   * 主进程的 16ms 批量队列只是「攒够一批再发」，批内仍是逐条 IPC；
-   * 渲染进程每个回调都是独立任务，React 无法跨任务合批。每个 token 一次
-   * setState 时，实时查看运行记录会变成每秒几十次整页重渲染。这里和聊天
-   * 流一样，在渲染侧再把同一个窗口内的事件合成一次更新。
+   * 实时事件更新 `liveMap` 会让整个运行详情页重渲染（含文件树与 Markdown），
+   * 因此渲染侧合并到 64ms 一次，再交给 StreamingMarkdown 的块级复用与
+   * 节流渲染消化；比逐 token 触发整页刷新平滑得多。
    */
   useEffect(() => {
     setLiveMap({});
@@ -452,6 +468,7 @@ export function WorkflowRunView({
     };
     let pending: LivePayload[] = [];
     let timer: ReturnType<typeof setTimeout> | null = null;
+    const LIVE_FLUSH_MS = 64;
 
     const flush = (): void => {
       timer = null;
@@ -476,14 +493,14 @@ export function WorkflowRunView({
     const off = ipc.on.workflowRunAgentEvent((payload) => {
       if (payload.runId !== runId) return;
       pending.push(payload);
-      if (!timer) timer = setTimeout(flush, 16);
+      if (!timer) timer = setTimeout(flush, LIVE_FLUSH_MS);
     });
 
     return () => {
       off();
       if (timer) clearTimeout(timer);
     };
-  }, [runId, t]);
+  }, [runId]);
 
   /** DAG 并行执行时可能有多个节点同时等待审核 */
   const awaitingNodes = useMemo(
@@ -829,7 +846,7 @@ export function WorkflowRunView({
                   key={node.id}
                   node={node}
                   active={node.id === selectedNodeRunId}
-                  onClick={() => pickNode(node.id)}
+                  onPick={pickNode}
                 />
               ))}
               {nodes.length === 0 && (
@@ -1012,7 +1029,7 @@ export function WorkflowRunView({
               allowReference={false}
               closable={false}
               liveRefresh={active}
-              onOpenFile={(entry) => setPreviewFile(entry)}
+              onOpenFile={openPreviewFile}
             />
           </div>
         </div>
@@ -1059,14 +1076,14 @@ export function WorkflowRunView({
 // 左侧节点项
 // ============================================================================
 
-function NodeListItem({
+const NodeListItem = memo(function NodeListItem({
   node,
   active,
-  onClick,
+  onPick,
 }: {
   node: WorkflowNodeRun;
   active: boolean;
-  onClick: () => void;
+  onPick: (id: string) => void;
 }) {
   const t = useT();
   const meta = NODE_STATUS[node.status];
@@ -1076,7 +1093,7 @@ function NodeListItem({
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={() => onPick(node.id)}
       className={`flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
         active
           ? "bg-surface-active text-text"
@@ -1108,7 +1125,7 @@ function NodeListItem({
       </span>
     </button>
   );
-}
+});
 
 // ============================================================================
 // 节点详情
@@ -1358,7 +1375,7 @@ function NodeDetailPanel({
                   {t("workflows.runView.liveExecution")}
                 </div>
                 <div className="p-3">
-                  <MessageGroup events={live} isUser={false} />
+                  <MessageGroup events={live} isUser={false} streaming />
                 </div>
               </section>
             )}

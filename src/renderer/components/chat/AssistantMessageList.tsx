@@ -152,9 +152,24 @@ function messageWeight(message: Message): number {
   for (const event of message.content) {
     if (event.type === "text" || event.type === "thinking") {
       chars += event.content.length;
+    } else if (event.type === "tool_result") {
+      // 工具输出可能很大；未展开时虽被截断展示，仍按原文长度折算成本
+      chars += event.output.length;
+    } else if (event.type === "tool_call") {
+      // 写文件 / 编辑类工具卡片可能带行级 diff，按固定权重估算
+      chars += event.kind === "write" ? 2_000 : EVENT_WEIGHT * 2;
     }
   }
   return chars + message.content.length * EVENT_WEIGHT;
+}
+
+/** 折叠态只渲染前一段正文，避免隐藏内容仍被完整解析成 DOM */
+const COLLAPSED_PREVIEW_CHARS = 4_000;
+
+function collapsedPreview(text: string): string {
+  if (text.length <= COLLAPSED_PREVIEW_CHARS) return text;
+  const cut = text.lastIndexOf("\n", COLLAPSED_PREVIEW_CHARS);
+  return text.slice(0, cut > 2_000 ? cut : COLLAPSED_PREVIEW_CHARS);
 }
 
 /**
@@ -1050,7 +1065,7 @@ function AnswerPart() {
     return (
       <div className="relative w-full text-text">
         <div className="max-h-[28rem] overflow-hidden">
-          <StreamingMarkdown content={text} streaming={false} />
+          <StreamingMarkdown content={collapsedPreview(text)} streaming={false} />
         </div>
         <div
           aria-hidden
@@ -1259,6 +1274,61 @@ function toThreadMessage(message: Message, streaming: boolean): ThreadMessageLik
   };
 }
 
+/*
+ * 事件 → part 对象缓存。
+ *
+ * 流式期间每条 delta 都让最后一条消息的 content 数组换新，assistant-ui 会
+ * 重新调用 convertMessage；但此前的 text / tool_call 事件对象本身没变。
+ * 按事件对象缓存 part，已完成的块在后续刷新里保持同一引用，卡片与文本块
+ * 不会因为外层重建而被连带重渲染。
+ */
+const simplePartCache = new WeakMap<object, any>();
+const toolResultCache = new WeakMap<
+  object,
+  { output: string; isError?: boolean; images?: ToolResultImage[] }
+>();
+const toolCallPartCache = new WeakMap<
+  object,
+  { base: any; linked: WeakMap<object, any> }
+>();
+const partSourceEvent = new WeakMap<object, object>();
+
+function getSimplePart(event: object, build: () => any): any {
+  const cached = simplePartCache.get(event);
+  if (cached) return cached;
+  const part = build();
+  simplePartCache.set(event, part);
+  return part;
+}
+
+function getToolResult(event: {
+  type: "tool_result";
+  output: string;
+  isError?: boolean;
+  images?: ToolResultImage[];
+}): { output: string; isError?: boolean; images?: ToolResultImage[] } {
+  const cached = toolResultCache.get(event);
+  if (cached) return cached;
+  const result = {
+    output: event.output,
+    isError: event.isError,
+    images: event.images,
+  };
+  toolResultCache.set(event, result);
+  return result;
+}
+
+function attachToolResult(part: any, result: object, isError?: boolean): any {
+  const source = partSourceEvent.get(part);
+  const cache = source ? toolCallPartCache.get(source) : undefined;
+  if (!cache) return { ...part, result, isError: !!isError };
+  const cached = cache.linked.get(result);
+  if (cached) return cached;
+  const linked = { ...part, result, isError: !!isError };
+  cache.linked.set(result, linked);
+  return linked;
+}
+
 function assistantParts(
   message: Message,
 ): Extract<ThreadMessageLike["content"], readonly unknown[]> {
@@ -1276,77 +1346,90 @@ function assistantParts(
   >();
   for (const event of message.content) {
     if (event.type === "tool_result" && event.callId && !resultsByCall.has(event.callId)) {
-      resultsByCall.set(event.callId, {
-        output: event.output,
-        isError: event.isError,
-        images: event.images,
-      });
+      resultsByCall.set(event.callId, getToolResult(event));
     }
   }
 
   for (const event of message.content) {
     switch (event.type) {
       case "thinking":
-        parts.push({ type: "reasoning", id: `${message.id}-reason-${parts.length}`, text: event.content });
+        parts.push(
+          getSimplePart(event, () => ({
+            type: "reasoning",
+            id: `${message.id}-reason-${parts.length}`,
+            text: event.content,
+          })),
+        );
         break;
       case "text":
-        parts.push({ type: "text", id: `${message.id}-text-${parts.length}`, text: event.content });
+        parts.push(
+          getSimplePart(event, () => ({
+            type: "text",
+            id: `${message.id}-text-${parts.length}`,
+            text: event.content,
+          })),
+        );
         break;
-      case "tool_call":
-        parts.push({
-          type: "tool-call",
-          toolCallId: event.callId ?? `${message.id}-tool-${parts.length}`,
-          toolName: event.name,
-          args: asJSONObject(event.input),
-          argsText: formatJson(event.input),
-          providerMetadata: {
-            nova: {
-              kind: event.kind,
-              target: event.target,
-              lineStarts: event.lineStarts,
+      case "tool_call": {
+        let cache = toolCallPartCache.get(event);
+        if (!cache) {
+          const base = {
+            type: "tool-call",
+            toolCallId: event.callId ?? `${message.id}-tool-${parts.length}`,
+            toolName: event.name,
+            args: asJSONObject(event.input),
+            argsText: formatJson(event.input),
+            providerMetadata: {
+              nova: {
+                kind: event.kind,
+                target: event.target,
+                lineStarts: event.lineStarts,
+              },
             },
-          },
-        });
+          };
+          cache = { base, linked: new WeakMap() };
+          toolCallPartCache.set(event, cache);
+          partSourceEvent.set(base, event);
+        }
+        parts.push(cache.base);
         break;
+      }
       case "tool_result": {
         const index = findOpenTool(parts, event.name, event.callId);
-        const result = {
-          output: event.output,
-          isError: event.isError,
-          images: event.images,
-        };
+        const result = getToolResult(event);
         if (index >= 0) {
-          const part = parts[index];
-          parts[index] = {
-            ...part,
-            result,
-            isError: !!event.isError,
-          };
+          parts[index] = attachToolResult(parts[index], result, event.isError);
         } else {
-          parts.push({
-            type: "tool-call",
-            toolCallId: `${message.id}-tool-${parts.length}`,
-            toolName: event.name,
-            args: {},
-            result,
-            isError: !!event.isError,
-          });
+          parts.push(
+            getSimplePart(event, () => ({
+              type: "tool-call",
+              toolCallId: `${message.id}-tool-${parts.length}`,
+              toolName: event.name,
+              args: {},
+              result,
+              isError: !!event.isError,
+            })),
+          );
         }
         break;
       }
       case "error":
-        parts.push({
-          type: "data",
-          name: "novaError",
-          data: { message: event.message },
-        });
+        parts.push(
+          getSimplePart(event, () => ({
+            type: "data",
+            name: "novaError",
+            data: { message: event.message },
+          })),
+        );
         break;
       case "warning":
-        parts.push({
-          type: "data",
-          name: "novaWarning",
-          data: { message: event.message },
-        });
+        parts.push(
+          getSimplePart(event, () => ({
+            type: "data",
+            name: "novaWarning",
+            data: { message: event.message },
+          })),
+        );
         break;
       case "message_end":
         parts.push(...assistantParts({ ...message, content: event.blocks }));
@@ -1360,7 +1443,7 @@ function assistantParts(
     const part = parts[i];
     if (part?.type !== "tool-call" || part.result !== undefined) continue;
     const result = resultsByCall.get(part.toolCallId);
-    if (result) parts[i] = { ...part, result, isError: !!result.isError };
+    if (result) parts[i] = attachToolResult(part, result, result.isError);
   }
 
   return parts;

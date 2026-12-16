@@ -10,6 +10,7 @@
 
 import { BrowserWindow } from "electron";
 import type { IpcPushChannel, IpcPushMap } from "../../shared/contracts/ipc";
+import type { AgentEvent } from "../../shared/types";
 import { createBatchQueue, type BatchQueue } from "./batch";
 
 /**
@@ -17,10 +18,42 @@ import { createBatchQueue, type BatchQueue } from "./batch";
  * 未在表里的通道立即发送。
  */
 const BATCH_WINDOWS: Partial<Record<IpcPushChannel, number>> = {
-  // 16ms 内的流式事件合并为一批发送，避免高频 IPC 抖动
+  // 16ms 内到达的流式事件统一发送，避免高频 IPC 抖动
   "agent:event": 16,
   "workflow:run:agentEvent": 16,
 };
+
+type AgentEventPayload = IpcPushMap["agent:event"];
+
+/**
+ * 同一会话的连续文本 / 思考增量合并成一条事件。
+ *
+ * 之前虽然按 16ms 窗口聚批，但批内仍是逐条 webContents.send：窗口只推迟了
+ * 发送时机，没有减少 IPC 次数。这里把相邻的同类 delta 直接拼成一条，跨进程
+ * 消息数可降到原来的 1/3～1/10；与其它事件（工具调用 / 结果）的相对顺序
+ * 仍保持不变。
+ */
+function mergeAgentEventPayload(
+  previous: AgentEventPayload,
+  incoming: AgentEventPayload,
+): AgentEventPayload | null {
+  if (previous.sessionId !== incoming.sessionId) return null;
+  const a: AgentEvent = previous.event;
+  const b: AgentEvent = incoming.event;
+  if (a.type === "text_delta" && b.type === "text_delta") {
+    return {
+      sessionId: previous.sessionId,
+      event: { type: "text_delta", delta: a.delta + b.delta },
+    };
+  }
+  if (a.type === "thinking_delta" && b.type === "thinking_delta") {
+    return {
+      sessionId: previous.sessionId,
+      event: { type: "thinking_delta", delta: a.delta + b.delta },
+    };
+  }
+  return null;
+}
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -50,7 +83,19 @@ function queueOf(channel: IpcPushChannel): BatchQueue<unknown> {
   const windowMs = BATCH_WINDOWS[channel]!;
   let queue = queues.get(channel);
   if (!queue) {
-    queue = createBatchQueue<unknown>(windowMs, (item) => send(channel, item));
+    const mergeLast =
+      channel === "agent:event"
+        ? (previous: unknown, incoming: unknown) =>
+            mergeAgentEventPayload(
+              previous as AgentEventPayload,
+              incoming as AgentEventPayload,
+            )
+        : undefined;
+    queue = createBatchQueue<unknown>(
+      windowMs,
+      (item) => send(channel, item),
+      mergeLast,
+    );
     queues.set(channel, queue);
   }
   return queue;

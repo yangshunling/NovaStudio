@@ -161,8 +161,14 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
 
   useEffect(() => {
     if (!isRunning || !stickToBottom.current) return;
-    const element = scrollRef.current;
-    if (element) element.scrollTop = element.scrollHeight;
+    // 合并到帧内滚动，避免同一帧多次读写 scrollHeight 引发布局抖动
+    const frame = requestAnimationFrame(() => {
+      const element = scrollRef.current;
+      if (element && stickToBottom.current) {
+        element.scrollTop = element.scrollHeight;
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [liveMessages, isRunning]);
 
   const project = projects.find((p) => p.id === task.projectId);
@@ -306,8 +312,18 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
           ) : (
             <>
               <div className="space-y-4">
-                {messages.map((msg) => (
-                  <MessageGroup key={msg.id} events={msg.content} isUser={msg.role === "user"} />
+                {messages.map((msg, index) => (
+                  <MessageGroup
+                    key={msg.id}
+                    events={msg.content}
+                    isUser={msg.role === "user"}
+                    streaming={
+                      isRunning &&
+                      isStreaming &&
+                      msg.role === "assistant" &&
+                      index === messages.length - 1
+                    }
+                  />
                 ))}
               </div>
               {isRunning && isStreaming && (

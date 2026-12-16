@@ -171,7 +171,7 @@ export function Drawer({
         <div
           className={`${
             closing ? "ui-overlay-out" : "ui-overlay-in"
-          } absolute inset-0 bg-bg/60 backdrop-blur-sm`}
+          } absolute inset-0 bg-bg/70`}
         />
         <div
           ref={panelRef}

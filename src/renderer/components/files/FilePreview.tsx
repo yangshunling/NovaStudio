@@ -26,7 +26,7 @@ import type {
 } from "@shared/types";
 import { ipc } from "../../lib/ipc";
 import { useSkin } from "../../hooks/useTheme";
-import { getHighlighter, highlightCodeSync } from "../../lib/shiki";
+import { useThrottledValue } from "../../hooks/useThrottledValue";
 import {
   formatBytes,
   isSameText,
@@ -35,7 +35,7 @@ import {
   toMessage,
 } from "../../lib/utils";
 import { previewUrl } from "../../lib/preview-url";
-import { MarkdownRenderer } from "../ui/MarkdownRenderer";
+import { StreamingMarkdown } from "../ui/MarkdownRenderer";
 import { FontPreview, HexPreview, SubtitlePreview } from "./PreviewExtras";
 import { OfficeViewer } from "./OfficeViewer";
 import { subtitleFormatOf, srtToVtt } from "../../lib/subtitles";
@@ -116,6 +116,12 @@ export function FilePreview({
     file && !file.truncated && file.content !== undefined && EDITABLE_KINDS.has(file.kind),
   );
   const dirty = editing && !isSameText(draft, savedContent);
+  /*
+   * 实时预览（编辑态预览 / 分屏）按 300ms 节流：
+   * Markdown 整篇重解析、HTML iframe 重载、SVG data URL 重建都不该跟着
+   * 每次按键执行；输入框本身仍是即时的。
+   */
+  const previewDraft = useThrottledValue(draft, 300);
 
   /**
    * 标签栏切换 / 关闭前读取；只在编辑态有改动时登记。
@@ -660,7 +666,7 @@ export function FilePreview({
           documentKind && documentMode === "preview" ? (
             <DocumentPreview
               kind={documentKind}
-              content={draft}
+              content={previewDraft}
               tab={tab}
               fileName={file?.name ?? tab.name}
               reloadKey={reloadKey}
@@ -694,7 +700,7 @@ export function FilePreview({
                   <div className="min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-border">
                     <DocumentPreview
                       kind={documentKind}
-                      content={draft}
+                      content={previewDraft}
                       tab={tab}
                       fileName={file?.name ?? tab.name}
                       reloadKey={reloadKey}
@@ -953,7 +959,7 @@ function DocumentPreview({
     return (
       <div className="h-full overflow-y-auto p-section">
         <div className="mx-auto max-w-[var(--c-layout-content)]">
-          <MarkdownRenderer
+          <StreamingMarkdown
             content={content}
             projectId={tab.projectId}
             markdownPath={tab.relativePath}
@@ -1104,19 +1110,34 @@ function CodePreview({ code, language }: { code: string; language: string }) {
 
   useEffect(() => {
     let cancelled = false;
+    let cancelTask: (() => void) | null = null;
 
-    const render = () => {
-      const html = highlightCodeSync(code, language, codeTheme);
-      if (html) setHighlighted(stripPreTag(html));
-    };
-
-    render();
-    getHighlighter().then(() => {
-      if (!cancelled) render();
-    });
+    /*
+     * 动态加载 + 分帧队列高亮：
+     * - 不再静态 import Shiki，打开普通文本/图片预览不会顺带加载 2.7MB 高亮包；
+     * - 超大文件在 highlightCodeScheduled 内部按上限退化为纯文本，避免一次
+     *   同步 tokenize 卡死主线程。
+     */
+    void import("../../lib/shiki")
+      .then((shiki) => {
+        if (cancelled) return;
+        cancelTask = shiki.highlightCodeScheduled(
+          code,
+          language,
+          codeTheme,
+          (html) => {
+            if (cancelled) return;
+            setHighlighted(html ? stripPreTag(html) : null);
+          },
+        );
+      })
+      .catch(() => {
+        // 加载失败保持纯文本
+      });
 
     return () => {
       cancelled = true;
+      cancelTask?.();
     };
   }, [code, language, codeTheme]);
 

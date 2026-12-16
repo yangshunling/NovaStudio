@@ -5,7 +5,7 @@
  * 根目录与每个展开的目录分别走 project:listFiles，避免一次扫描整个工程。
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AtSign,
   ChevronRight,
@@ -263,7 +263,7 @@ interface WorkspacePanelProps {
   liveRefresh?: boolean;
 }
 
-export function WorkspacePanel({
+export const WorkspacePanel = memo(function WorkspacePanel({
   project: projectProp,
   onOpenFile,
   closable = true,
@@ -359,7 +359,9 @@ export function WorkspacePanel({
    */
   useEffect(() => {
     if (!liveRefresh || !panelVisible || !projectId) return;
-    const timer = setInterval(refreshGitStatus, 4000);
+    // 运行中兜底刷新：主进程侧有短 TTL + 并发去重，这里仍放慢到 6 秒，
+    // 避免长时间运行时频繁 spawn git。
+    const timer = setInterval(refreshGitStatus, 6000);
     return () => clearInterval(timer);
   }, [liveRefresh, panelVisible, projectId, refreshGitStatus]);
   const dragRef = useRef<{
@@ -1067,7 +1069,7 @@ export function WorkspacePanel({
       </aside>
     </>
   );
-}
+});
 
 function TreeNodes({
   entries,

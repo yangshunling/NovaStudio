@@ -15,9 +15,9 @@
  * 在 provider 侧，本文件不认识任何具体工具。
  */
 
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { Bug, AlertTriangle } from "lucide-react";
-import { MarkdownRenderer } from "../ui/MarkdownRenderer";
+import { StreamingMarkdown } from "../ui/MarkdownRenderer";
 import { UserBubble } from "../ui/UserBubble";
 import { isToolResultError, firstText } from "../../lib/utils";
 import { imageSrc } from "../../lib/attachment";
@@ -130,12 +130,19 @@ function StandaloneResultBlock({ item }: { item: StandaloneResult }) {
 // 单个事件渲染
 // ============================================================================
 
-function EventBlock({ event }: { event: AgentEvent }) {
+function EventBlock({
+  event,
+  streaming,
+}: {
+  event: AgentEvent;
+  /** 该块仍在实时增长：走流式 Markdown（节流由父级负责） */
+  streaming?: boolean;
+}) {
   switch (event.type) {
     case "thinking":
       return (
         <div className="mb-2">
-          <ThinkingCard text={event.content} running={false} />
+          <ThinkingCard text={event.content} running={!!streaming} />
         </div>
       );
 
@@ -160,7 +167,12 @@ function EventBlock({ event }: { event: AgentEvent }) {
       return (
         <div className="mb-2">
           <div className="w-full">
-            <MarkdownRenderer content={event.content} />
+            {/* 长文本按块切分：历史消息一次解析后不再随父级刷新重跑；
+                实时增长的消息只重解析尾块，避免每批事件全量重解析+重高亮 */}
+            <StreamingMarkdown
+              content={event.content}
+              streaming={!!streaming}
+            />
           </div>
         </div>
       );
@@ -181,7 +193,16 @@ function EventBlock({ event }: { event: AgentEvent }) {
 // 消息块（user / assistant）— 对外导出
 // ============================================================================
 
-export function MessageGroup({ events, isUser }: { events: AgentEvent[]; isUser: boolean }) {
+export const MessageGroup = memo(function MessageGroup({
+  events,
+  isUser,
+  streaming = false,
+}: {
+  events: AgentEvent[];
+  isUser: boolean;
+  /** 消息仍在流式输出（仅影响最后一个事件块的渲染方式） */
+  streaming?: boolean;
+}) {
   const t = useT();
   if (isUser) {
     const text = firstText(events);
@@ -229,8 +250,15 @@ export function MessageGroup({ events, isUser }: { events: AgentEvent[]; isUser:
       {items.map((item, i) => {
         if (item.kind === "tool") return <ToolGroupBlock key={i} group={item} />;
         if (item.kind === "result") return <StandaloneResultBlock key={i} item={item} />;
-        return <EventBlock key={i} event={item.ev} />;
+        const isLast = i === items.length - 1;
+        return (
+          <EventBlock
+            key={i}
+            event={item.ev}
+            streaming={streaming && isLast}
+          />
+        );
       })}
     </div>
   );
-}
+});
