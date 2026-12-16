@@ -88,7 +88,7 @@ function runGit(
   });
 }
 
-function emptyStatus(error: string): GitStatusDetail {
+function emptyStatus(error: string, errorCode?: GitStatusDetail["errorCode"]): GitStatusDetail {
   return {
     available: false,
     repoRoot: null,
@@ -100,6 +100,7 @@ function emptyStatus(error: string): GitStatusDetail {
     inProgress: null,
     files: [],
     error,
+    errorCode,
   };
 }
 
@@ -252,7 +253,7 @@ export function invalidateGitCaches(cwd?: string): void {
 }
 
 export async function readStatusDetail(cwd: string): Promise<GitStatusDetail> {
-  if (!cwd) return emptyStatus(t("workspaces.git.errors.workspaceOutsideRepo"));
+  if (!cwd) return emptyStatus(t("workspaces.git.errors.workspaceOutsideRepo"), "workspace-outside");
   const cached = detailCache.get(cwd);
   if (cached && Date.now() - cached.at < DETAIL_CACHE_TTL_MS) {
     return cached.value;
@@ -275,11 +276,16 @@ export async function readStatusDetail(cwd: string): Promise<GitStatusDetail> {
 async function computeStatusDetail(cwd: string): Promise<GitStatusDetail> {
   const root = await runGit(cwd, ["rev-parse", "--show-toplevel"]);
   if (!root.ok) {
-    const reason =
-      root.message.includes("ENOENT") || root.message.includes("not found")
-        ? t("workspaces.git.errors.notInstalled")
-        : t("workspaces.git.errors.notRepo");
-    return emptyStatus(reason);
+    const notInstalled =
+      root.message.includes("ENOENT") || root.message.includes("not found");
+    return emptyStatus(
+      t(
+        notInstalled
+          ? "workspaces.git.errors.notInstalled"
+          : "workspaces.git.errors.notRepo",
+      ),
+      notInstalled ? "git-not-installed" : "not-repo",
+    );
   }
 
   const repoRoot = root.stdout.trim();
@@ -304,7 +310,7 @@ async function computeStatusDetail(cwd: string): Promise<GitStatusDetail> {
     .replace(/\\/g, "/")
     .replace(/\/+$/, "");
   if (prefix === ".." || prefix.startsWith("../")) {
-    return emptyStatus(t("workspaces.git.errors.workspaceOutsideRepo"));
+    return emptyStatus(t("workspaces.git.errors.workspaceOutsideRepo"), "workspace-outside");
   }
 
   const [status, head, operation] = await Promise.all([

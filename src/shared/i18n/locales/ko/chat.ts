@@ -298,6 +298,14 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.permissionPrompt.error.notDelivered": "권한 응답이 전달되지 않았습니다: {{message}}. 다시 시도하세요",
   "chat.permissionPrompt.denyMessage": "사용자가 Nova에서 이번 도구 호출을 거부했습니다",
   "chat.permissionPrompt.error.notAccepted": "메인 프로세스가 이번 권한 응답을 수락하지 않았습니다",
+  "chat.permissionPrompt.askTitle": "질문에 답해 주세요",
+  "chat.permissionPrompt.askMultiSelect": "여러 개 선택 가능",
+  "chat.permissionPrompt.askCustom": "기타 (직접 입력)",
+  "chat.permissionPrompt.askCustomPlaceholder": "답변을 입력하세요…",
+  "chat.permissionPrompt.askSubmit": "답변 제출",
+  "chat.permissionPrompt.askSkip": "건너뛰기",
+  "chat.permissionPrompt.askSkipTitle":
+    "질문을 건너뛰면 모델에 미응답으로 전달됩니다",
 
   // ---------------------------------------------------------------------------
   // 권한 모드

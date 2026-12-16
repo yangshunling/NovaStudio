@@ -36,9 +36,11 @@
 
 import type { AgentEvent, ToolResultImage } from "../../../shared/types";
 import { t } from "../../i18n";
-import type {
-  PermissionPromptRequest,
-  PermissionSuggestion,
+import {
+  ASK_USER_QUESTION_TOOL,
+  parseAskUserQuestions,
+  type PermissionPromptRequest,
+  type PermissionSuggestion,
 } from "../../../shared/permission-prompt";
 import type { AgentControlMessage } from "../types";
 import { describeTool } from "../tool-display";
@@ -499,6 +501,17 @@ function decodeControlObject(
     }
   }
 
+  /*
+   * AskUserQuestion 走同一条 can_use_tool 控制帧（CLI 带
+   * requires_user_interaction），但它是问卷而不是授权：把 input.questions
+   * 归一化成结构化问题，供界面渲染选项；答案由宿主随 allow 回填
+   * updatedInput.answers。
+   */
+  const questions =
+    toolName === ASK_USER_QUESTION_TOOL
+      ? parseAskUserQuestions(request.input)
+      : [];
+
   const prompt: PermissionPromptRequest = {
     requestId,
     toolName,
@@ -517,6 +530,7 @@ function decodeControlObject(
     ...(typeof request.tool_use_id === "string"
       ? { toolUseId: request.tool_use_id }
       : {}),
+    ...(questions.length > 0 ? { questions } : {}),
   };
   return { type: "permission_request", request: prompt };
 }

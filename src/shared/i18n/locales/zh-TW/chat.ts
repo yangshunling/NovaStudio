@@ -297,6 +297,13 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.permissionPrompt.error.notDelivered": "授權未送達：{{message}}。請重試",
   "chat.permissionPrompt.denyMessage": "使用者在 Nova 中拒絕了這次工具呼叫",
   "chat.permissionPrompt.error.notAccepted": "主程序未接受這次授權回答",
+  "chat.permissionPrompt.askTitle": "需要你回答問題",
+  "chat.permissionPrompt.askMultiSelect": "可多選",
+  "chat.permissionPrompt.askCustom": "其他（自行填寫）",
+  "chat.permissionPrompt.askCustomPlaceholder": "輸入你的回答…",
+  "chat.permissionPrompt.askSubmit": "提交回答",
+  "chat.permissionPrompt.askSkip": "略過",
+  "chat.permissionPrompt.askSkipTitle": "略過問題，模型將得知未作答",
 
   // ---------------------------------------------------------------------------
   // 權限模式

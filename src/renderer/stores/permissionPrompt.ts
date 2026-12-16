@@ -42,7 +42,11 @@ interface PermissionPromptState {
    * 只有主进程确认写回成功后才移除；失败时保留请求并记录错误，
    * 用户可以直接再点一次重试，而不是面对一个「消失但任务仍卡住」的界面。
    */
-  answer: (requestId: string, behavior: "allow" | "deny") => Promise<void>;
+  answer: (
+    requestId: string,
+    behavior: "allow" | "deny",
+    answers?: Record<string, string>,
+  ) => Promise<void>;
 }
 
 export const usePermissionPromptStore = create<PermissionPromptState>(
@@ -140,7 +144,7 @@ export const usePermissionPromptStore = create<PermissionPromptState>(
       });
     },
 
-    answer: async (requestId, behavior) => {
+    answer: async (requestId, behavior, answers) => {
       const { byId, submitting, resolve } = get();
       const view = byId[requestId];
       if (!view || submitting) return;
@@ -163,7 +167,7 @@ export const usePermissionPromptStore = create<PermissionPromptState>(
           view.sessionId,
           view.requestId,
           behavior === "allow"
-            ? { behavior: "allow" }
+            ? { behavior: "allow", ...(answers ? { answers } : {}) }
             : {
                 behavior: "deny",
                 message: t("chat.permissionPrompt.denyMessage"),

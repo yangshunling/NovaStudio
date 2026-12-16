@@ -1040,18 +1040,42 @@ export function createAgentService(
       /*
        * allow 必须回传工具入参：CLI 用 updatedInput 执行本次调用。
        * 界面上没有改写入口时原样回传，避免出现空入参。
+       *
+       * AskUserQuestion 的答案同样走 updatedInput：CLI 读取
+       * `updatedInput.answers`（question → label / 自定义文本）作为问卷结果。
+       * 空 answers 表示用户跳过。这里把 answers 合并进原始 input。
        */
-      const finalDecision: PermissionPromptDecision =
-        decision.behavior === "allow" && !decision.updatedInput
-          ? {
-              ...decision,
-              updatedInput:
-                pending.request.input &&
-                typeof pending.request.input === "object"
-                  ? (pending.request.input as Record<string, unknown>)
-                  : {},
-            }
-          : decision;
+      let finalDecision: PermissionPromptDecision = decision;
+      if (decision.behavior === "allow") {
+        const baseInput =
+          pending.request.input && typeof pending.request.input === "object"
+            ? (pending.request.input as Record<string, unknown>)
+            : {};
+        /*
+         * 只有 AskUserQuestion 请求携带 questions；普通授权即使误带
+         * answers 也不能写进 updatedInput，否则 CLI 会因 schema 不匹配拒绝。
+         */
+        const isQuestionRequest = (pending.request.questions?.length ?? 0) > 0;
+        if (decision.answers && isQuestionRequest) {
+          /*
+           * answers 只留在 updatedInput 里：control_response 的 response
+           * 对象按 CLI 协议只认 behavior / updatedInput（多余的 answers
+           * 顶层字段不能透传，避免被当作非法字段拒绝）。
+           */
+          finalDecision = {
+            behavior: "allow",
+            updatedInput: {
+              ...baseInput,
+              ...(decision.updatedInput ?? {}),
+              answers: decision.answers,
+            },
+          };
+        } else if (!decision.updatedInput) {
+          finalDecision = { behavior: "allow", updatedInput: baseInput };
+        } else {
+          finalDecision = { behavior: "allow", updatedInput: decision.updatedInput };
+        }
+      }
 
       const written =
         running

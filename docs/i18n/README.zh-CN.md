@@ -189,7 +189,7 @@ npm run package:linux # 打包 Linux AppImage / deb 到 release/
 - **工作区**：文件编辑、Git 与终端。
 - **可观测性**：本地用量账本、统计与 Excel 导出。
 - **交付**：Windows / macOS / Linux 打包、CI 发布与更新检测。
-- **国际化**：客户端界面支持中英文切换。
+- **国际化**：客户端界面支持简体中文、繁體中文、English、한국어、日本語、Español、Русский 共 7 种语言切换。
 
 ### 接下来
 

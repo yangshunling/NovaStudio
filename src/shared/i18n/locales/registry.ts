@@ -9,6 +9,8 @@ import { en } from "./en/index.ts";
 import { zhTW } from "./zh-TW/index.ts";
 import { ko } from "./ko/index.ts";
 import { ja } from "./ja/index.ts";
+import { es } from "./es/index.ts";
+import { ru } from "./ru/index.ts";
 
 /**
  * 新增一种语言：
@@ -22,6 +24,8 @@ export const LOCALE_META = [
   { id: "en", label: "English", intl: "en-US" },
   { id: "ko", label: "한국어", intl: "ko-KR" },
   { id: "ja", label: "日本語", intl: "ja-JP" },
+  { id: "es", label: "Español", intl: "es-ES" },
+  { id: "ru", label: "Русский", intl: "ru-RU" },
 ] as const;
 
 export type Locale = (typeof LOCALE_META)[number]["id"];
@@ -43,6 +47,8 @@ export const DICTIONARIES: Record<Locale, Record<TranslationKey, string>> = {
   en,
   ko,
   ja,
+  es,
+  ru,
 };
 
 /** locale id → Intl 地区代码，例如 en → en-US */

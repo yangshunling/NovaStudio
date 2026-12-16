@@ -217,7 +217,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "common.save": "保存",
   "common.delete": "削除",
   "common.edit": "編集",
-  "common.bind": "バインド",
   "common.noDescription": "説明なし",
   "common.noContent": "内容なし",
   "common.savingWait": "保存中です。しばらくお待ちください",
@@ -230,7 +229,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "common.importFailed": "インポートに失敗しました",
   "common.usedByDelete":
     "{{count}} 名のデジタル社員が使用中です。削除するとこれらの社員はこのサービスを利用できなくなります。",
-  "common.noneSelected": "未選択",
   "empty.clearSearch": "検索をクリア",
   "empty.loading": "読み込み中",
   "empty.loadFailed": "読み込みに失敗しました",

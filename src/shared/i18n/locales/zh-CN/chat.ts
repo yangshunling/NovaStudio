@@ -295,6 +295,13 @@ export const chat = {
   "chat.permissionPrompt.error.notDelivered": "授权未送达：{{message}}。请重试",
   "chat.permissionPrompt.denyMessage": "用户在 Nova 中拒绝了这次工具调用",
   "chat.permissionPrompt.error.notAccepted": "主进程未接受这次授权回答",
+  "chat.permissionPrompt.askTitle": "需要你回答问题",
+  "chat.permissionPrompt.askMultiSelect": "可多选",
+  "chat.permissionPrompt.askCustom": "其他（自行填写）",
+  "chat.permissionPrompt.askCustomPlaceholder": "输入你的回答…",
+  "chat.permissionPrompt.askSubmit": "提交回答",
+  "chat.permissionPrompt.askSkip": "跳过",
+  "chat.permissionPrompt.askSkipTitle": "跳过问题，模型将得知未作答",
 
   // ---------------------------------------------------------------------------
   // 权限模式

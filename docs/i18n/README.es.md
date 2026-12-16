@@ -189,7 +189,7 @@ npm run package:linux # Empaquetar AppImage / deb de Linux en release/
 - **Espacio de trabajo**: edición de archivos, Git y terminal.
 - **Observabilidad**: libro de uso local, estadísticas y exportación a Excel.
 - **Entrega**: paquetes para Windows / macOS / Linux, lanzamientos con CI y comprobación de actualizaciones.
-- **Internacionalización**: interfaz del cliente con cambio entre chino e inglés.
+- **Internacionalización**: interfaz del cliente con 7 idiomas: chino simplificado/tradicional, inglés, coreano, japonés, español y ruso.
 
 ### Próximamente
 

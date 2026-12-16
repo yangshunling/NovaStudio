@@ -327,6 +327,14 @@ export const chat: Record<keyof typeof zh, string> = {
     "The user denied this tool call in Nova",
   "chat.permissionPrompt.error.notAccepted":
     "The main process did not accept this permission response",
+  "chat.permissionPrompt.askTitle": "Question for you",
+  "chat.permissionPrompt.askMultiSelect": "Select one or more",
+  "chat.permissionPrompt.askCustom": "Other (type your own)",
+  "chat.permissionPrompt.askCustomPlaceholder": "Type your answer…",
+  "chat.permissionPrompt.askSubmit": "Submit answer",
+  "chat.permissionPrompt.askSkip": "Skip",
+  "chat.permissionPrompt.askSkipTitle":
+    "Skip the question; the model will be told it went unanswered",
 
   // ---------------------------------------------------------------------------
   // Permission modes

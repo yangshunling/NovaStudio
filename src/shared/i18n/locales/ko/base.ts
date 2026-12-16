@@ -233,7 +233,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "common.save": "저장",
   "common.delete": "삭제",
   "common.edit": "편집",
-  "common.bind": "바인딩",
   "common.noDescription": "설명 없음",
   "common.noContent": "내용 없음",
   "common.savingWait": "저장하는 중입니다. 잠시 기다려 주세요",
@@ -246,7 +245,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "common.importFailed": "가져오기 실패",
   "common.usedByDelete":
     "디지털 직원 {{count}}명이 사용 중입니다. 삭제하면 이 직원들은 해당 서비스를 사용할 수 없게 됩니다.",
-  "common.noneSelected": "선택 안 함",
   "empty.clearSearch": "검색 지우기",
   "empty.loading": "불러오는 중",
   "empty.loadFailed": "불러오기 실패",

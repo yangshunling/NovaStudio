@@ -189,7 +189,7 @@ npm run package:linux # 打包 Linux AppImage / deb 到 release/
 - **工作區**：檔案編輯、Git 與終端機。
 - **可觀測性**：本機用量帳本、統計與 Excel 匯出。
 - **交付**：Windows / macOS / Linux 打包、CI 發布與更新檢查。
-- **國際化**：用戶端介面支援中英文切換。
+- **國際化**：用戶端介面支援簡體中文、繁體中文、English、한국어、日本語、Español、Русский 共 7 種語言切換。
 
 ### 接下來
 

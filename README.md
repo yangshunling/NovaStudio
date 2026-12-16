@@ -189,7 +189,7 @@ npm run package:linux # Package the Linux AppImage / deb into release/
 - **Workspace**: file editing, Git, and terminal.
 - **Observability**: local usage ledger, statistics, and Excel export.
 - **Delivery**: Windows / macOS / Linux packages, CI releases, and update checks.
-- **Internationalization**: client UI with Chinese / English language switching.
+- **Internationalization**: client UI with 7 language options: Simplified/Traditional Chinese, English, Korean, Japanese, Spanish, Russian.
 
 ### Next
 

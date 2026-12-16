@@ -301,6 +301,14 @@ export const chat: Record<keyof typeof zh, string> = {
     "承認が届きませんでした：{{message}}。再試行してください",
   "chat.permissionPrompt.denyMessage": "ユーザーが Nova でこのツール呼び出しを拒否しました",
   "chat.permissionPrompt.error.notAccepted": "メインプロセスがこの承認回答を受け付けませんでした",
+  "chat.permissionPrompt.askTitle": "回答をお願いします",
+  "chat.permissionPrompt.askMultiSelect": "複数選択可",
+  "chat.permissionPrompt.askCustom": "その他（自由入力）",
+  "chat.permissionPrompt.askCustomPlaceholder": "回答を入力…",
+  "chat.permissionPrompt.askSubmit": "回答を送信",
+  "chat.permissionPrompt.askSkip": "スキップ",
+  "chat.permissionPrompt.askSkipTitle":
+    "質問をスキップします（未回答としてモデルに伝えられます）",
 
   // ---------------------------------------------------------------------------
   // 権限モード

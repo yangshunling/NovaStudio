@@ -83,6 +83,8 @@ export interface GitStatusDetail {
   files: GitFileStatus[];
   /** 不可用时的原因（未安装 git / 不是仓库） */
   error?: string;
+  /** 不可用原因的结构化代码，避免按本地化错误文案做字符串匹配 */
+  errorCode?: "git-not-installed" | "not-repo" | "workspace-outside";
 }
 
 export interface GitBranchInfo {

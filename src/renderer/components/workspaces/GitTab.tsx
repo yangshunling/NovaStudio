@@ -819,8 +819,7 @@ export function GitTab({
 
   if (!status.available) {
     const gitMissing =
-           Boolean(status.error?.includes("未检测到 git")) ||
-      Boolean(status.error?.includes("Git command not found")) ||
+      status.errorCode === "git-not-installed" ||
       Boolean(status.error?.toLowerCase().includes("not found"));
     return (
       <div className="h-full">

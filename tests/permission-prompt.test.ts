@@ -155,3 +155,86 @@ test("permission: control_response 的 request_id 位于 response 内部", () =>
     },
   });
 });
+
+test("permission: AskUserQuestion 归一化为 questions 且不丢失输入", () => {
+  const decode = parse.createStreamDecoder();
+  const out = decode(
+    controlRequest({
+      tool_name: "AskUserQuestion",
+      display_name: "AskUserQuestion",
+      input: {
+        questions: [
+          {
+            question: "Which color do you prefer?",
+            header: "Color",
+            multiSelect: false,
+            options: [
+              { label: "Red", description: "Prefer the color red" },
+              { label: "Blue", description: "Prefer the color blue" },
+            ],
+          },
+          {
+            question: "Which fruits do you like?",
+            header: "Fruit",
+            multiSelect: true,
+            options: [
+              { label: "Apple", description: "I like apples" },
+              { label: "Banana", description: "I like bananas" },
+            ],
+          },
+        ],
+      },
+      permission_suggestions: [],
+      decision_reason: undefined,
+      decision_reason_type: undefined,
+ tool_use_id: "call-ask",
+    }),
+  );
+  assert.equal(out?.control?.type, "permission_request");
+  if (out?.control?.type !== "permission_request") return;
+
+  const request = out.control.request;
+  assert.equal(request.toolName, "AskUserQuestion");
+  assert.equal(request.questions?.length, 2);
+  assert.equal(request.questions?.[0].question, "Which color do you prefer?");
+  assert.equal(request.questions?.[0].header, "Color");
+  assert.equal(request.questions?.[0].multiSelect, false);
+  assert.equal(request.questions?.[0].options[0].label, "Red");
+  assert.equal(request.questions?.[0].options[1].description, "Prefer the color blue");
+  assert.equal(request.questions?.[1].multiSelect, true);
+});
+
+test("permission: 普通工具的权限请求不带 questions 字段", () => {
+  const decode = parse.createStreamDecoder();
+  const out = decode(controlRequest());
+  if (out?.control?.type !== "permission_request") return;
+  assert.equal(out.control.request.questions, undefined);
+});
+
+test("permission: AskUserQuestion 缺少问题或选项时回退为普通授权", () => {
+  const decode = parse.createStreamDecoder();
+  const out = decode(
+    controlRequest({
+      tool_name: "AskUserQuestion",
+      input: { questions: [{ question: "", options: [] }] },
+    }),
+  );
+  if (out?.control?.type !== "permission_request") return;
+  assert.equal(out.control.request.questions, undefined);
+});
+
+test("permission: parseAskUserQuestions 过滤非结构化条目", async () => {
+   const mod = await import("../src/shared/permission-prompt.ts");
+  const questions = mod.parseAskUserQuestions({
+    questions: [
+      "not-an-object",
+      { question: "Q1?", options: [{ label: "A" }, { description: "no label" }] },
+      { question: "Q2?", header: "H", multiSelect: true, options: [{ label: "B", description: "b" }] },
+    ],
+  });
+  assert.equal(questions.length, 2);
+  assert.equal(questions[0].options.length, 1);
+  assert.equal(questions[0].multiSelect, false);
+  assert.equal(questions[1].header, "H");
+  assert.equal(questions[1].multiSelect, true);
+});

@@ -44,10 +44,7 @@ import { prepareClaudeChatRun } from "./chat-runtime";
 import { prepareClaudeWorkflowRun } from "./prepare";
 import { getClaudeSettingsView } from "./settings";
 import { encodeControlResponse, toCliPermissionMode } from "./permission";
-import {
-  DEFAULT_PERMISSION_MODE,
-  modeMayAsk,
-} from "../../../shared/permission";
+import { DEFAULT_PERMISSION_MODE } from "../../../shared/permission";
 import { formatModelEntry } from "./models";
 import { checkClaudeUpgrade, installClaude, upgradeClaude } from "./upgrade";
 import {
@@ -357,13 +354,18 @@ export const provider: AgentProvider = {
     }
 
     /*
-     * 交互式工具授权：只有带 UI 的聊天运行、且模式可能 ask 时才启用。
+     * 交互式工具授权与用户询问：只要带 UI 的聊天运行就启用。
+     *
+     * 不能再用 modeMayAsk 收窄：`bypassPermissions`（Nova 默认）下普通工具
+     * 仍自动放行，但 CLI 只有在挂上 `--permission-prompt-tool stdio` 后才会
+     * 把 AskUserQuestion 工具暴露给模型，并通过控制通道把问卷发给宿主。
+     * `dontAsk` / `plan` 由 CLI 自己决定是否拒绝或转发。
+     *
      * CLI 会把 can_use_tool 发到 stdout 的控制通道，宿主必须把
      * control_response 写回同一根 stdin，因此还要强制 stream-json 输入
      * 并保持 stdin 打开。
      */
-    const interactive =
-      opts.allowPermissionPrompts === true && modeMayAsk(opts.permissionMode);
+    const interactive = opts.allowPermissionPrompts === true;
     if (interactive) args.push("--permission-prompt-tool", "stdio");
 
     /*
