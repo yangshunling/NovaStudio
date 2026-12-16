@@ -17,57 +17,86 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { WorkflowNodeRunStatus, WorkflowRunStatus } from "@shared/types";
+import type { TranslationKey } from "@shared/i18n";
 
 interface WorkflowStatusMeta {
-  label: string;
+  labelKey: TranslationKey;
   /** 语义色类名（文字 / 图标） */
   className: string;
   icon: LucideIcon;
 }
 
 export const RUN_STATUS: Record<WorkflowRunStatus, WorkflowStatusMeta> = {
-  running: { label: "运行中", className: "text-accent", icon: Loader2 },
+   running: {
+    labelKey: "workflows.status.run.running",
+    className: "text-accent",
+    icon: Loader2,
+  },
   awaiting_approval: {
-    label: "等待审核",
+    labelKey: "workflows.status.run.awaiting_approval",
     className: "text-accent",
     icon: PauseCircle,
   },
   succeeded: {
-    label: "已完成",
+    labelKey: "workflows.status.run.succeeded",
     className: "text-success",
     icon: CheckCircle2,
   },
-  failed: { label: "失败", className: "text-error", icon: XCircle },
-  canceled: { label: "已取消", className: "text-text-muted", icon: MinusCircle },
+  failed: {
+    labelKey: "workflows.status.run.failed",
+    className: "text-error",
+    icon: XCircle,
+  },
+  canceled: {
+    labelKey: "workflows.status.run.canceled",
+    className: "text-text-muted",
+    icon: MinusCircle,
+  },
   interrupted: {
-    label: "已中断",
+    labelKey: "workflows.status.run.interrupted",
     className: "text-error",
     icon: AlertTriangle,
   },
 };
 
 export const NODE_STATUS: Record<WorkflowNodeRunStatus, WorkflowStatusMeta> = {
-  pending: { label: "待执行", className: "text-text-muted", icon: Circle },
-  running: { label: "执行中", className: "text-accent", icon: Loader2 },
-  awaiting_approval: {
-    label: "等待审核",
+  pending: {
+    labelKey: "workflows.status.node.pending",
+    className: "text-text-muted",
+    icon: Circle,
+  },
+  running: {
+    labelKey: "workflows.status.node.running",
+    className: "text-accent",
+    icon: Loader2,
+  },
+   awaiting_approval: {
+    labelKey: "workflows.status.node.awaiting_approval",
     className: "text-accent",
     icon: PauseCircle,
   },
-  retrying: { label: "重试中", className: "text-accent", icon: Loader2 },
+  retrying: {
+    labelKey: "workflows.status.node.retrying",
+    className: "text-accent",
+    icon: Loader2,
+  },
   succeeded: {
-    label: "成功",
+    labelKey: "workflows.status.node.succeeded",
     className: "text-success",
     icon: CheckCircle2,
   },
-  failed: { label: "失败", className: "text-error", icon: XCircle },
+  failed: {
+    labelKey: "workflows.status.node.failed",
+    className: "text-error",
+    icon: XCircle,
+  },
   skipped: {
-    label: "已跳过",
+    labelKey: "workflows.status.node.skipped",
     className: "text-text-muted",
     icon: SkipForward,
   },
   canceled: {
-    label: "已取消",
+    labelKey: "workflows.status.node.canceled",
     className: "text-text-muted",
     icon: MinusCircle,
   },

@@ -30,6 +30,7 @@ import {
 import { formatModelEntry } from "./models";
 import { errorMessage } from "../../../shared/error";
 import { DEFAULT_PERMISSION_MODE } from "../../../shared/permission";
+import { t } from "../../i18n";
 
 const ALIASES = AGENT_MODEL_ALIASES;
 
@@ -40,10 +41,10 @@ function normalizeBaseUrl(raw: string): string {
   try {
     parsed = new URL(trimmed);
   } catch {
-    throw new Error("Base URL 不是合法地址，请填写完整的 http(s) 地址");
+    throw new Error(t("agents.error.baseUrlInvalid"));
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error("Base URL 只支持 http / https");
+    throw new Error(t("agents.error.baseUrlProtocol"));
   }
   // 清掉查询串 / 锚点，并还原误粘贴的完整接口地址
   // （Claude CLI 会自己在根地址后拼 /v1/messages）
@@ -111,7 +112,7 @@ function normalizePositiveInt(
   const trimmed = value.trim();
   if (!trimmed) return "";
   if (!/^\d+$/.test(trimmed) || Number(trimmed) <= 0) {
-    throw new Error(`${label} 必须是正整数（写入 ${envKey}）`);
+    throw new Error(t("agents.error.positiveInt", { label, envKey }));
   }
   return String(Number(trimmed));
 }
@@ -182,14 +183,12 @@ function readSettings(): SettingsFile {
     parsed = JSON.parse(readFileSync(path, "utf8"));
   } catch (err) {
     throw new Error(
-      `~/.claude/settings.json 无法解析：${
-        errorMessage(err)
-      }`,
+      t("agents.error.settingsParseFailed", { error: errorMessage(err) }),
     );
   }
 
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("~/.claude/settings.json 格式不正确，已拒绝写入");
+    throw new Error(t("agents.error.settingsInvalid"));
   }
 
   return { settings: parsed as Record<string, unknown>, exists: true };
@@ -280,7 +279,9 @@ export function saveClaudeSettings(
   draft: AgentSettingsDraft,
 ): AgentSettingsView {
   if (draft.agentId !== "claude") {
-    throw new Error(`当前仅支持编辑 Claude Code 的本机配置（收到：${draft.agentId}）`);
+    throw new Error(
+      t("agents.error.unsupportedAgentSettings", { agentId: draft.agentId }),
+    );
   }
 
   const { settings } = readSettings();
@@ -329,7 +330,7 @@ export function saveClaudeSettings(
     const helper = (draft.apiKeyHelper ?? "").trim();
     if (authMode === "api-key-helper") {
       if (!helper) {
-        throw new Error("选择 apiKeyHelper 时必须填写输出 API Key 的命令");
+        throw new Error(t("agents.error.apiKeyHelperRequired"));
       }
       // apiKeyHelper 是 settings.json 顶层字段，不在 env 里
       settings.apiKeyHelper = helper;
@@ -370,7 +371,11 @@ export function saveClaudeSettings(
   writeEnvString(
     env,
     "API_TIMEOUT_MS",
-    normalizePositiveInt(draft.apiTimeoutMs, "API 超时", "API_TIMEOUT_MS"),
+    normalizePositiveInt(
+      draft.apiTimeoutMs,
+      t("agents.settings.label.apiTimeout"),
+      "API_TIMEOUT_MS",
+    ),
   );
 
   // 运行限制
@@ -379,7 +384,7 @@ export function saveClaudeSettings(
     "CLAUDE_CODE_MAX_OUTPUT_TOKENS",
     normalizePositiveInt(
       draft.maxOutputTokens,
-      "最大输出 token",
+      t("agents.settings.label.maxOutputTokens"),
       "CLAUDE_CODE_MAX_OUTPUT_TOKENS",
     ),
   );
@@ -388,7 +393,7 @@ export function saveClaudeSettings(
     "MAX_THINKING_TOKENS",
     normalizePositiveInt(
       draft.maxThinkingTokens,
-      "最大思考 token",
+      t("agents.settings.label.maxThinkingTokens"),
       "MAX_THINKING_TOKENS",
     ),
   );

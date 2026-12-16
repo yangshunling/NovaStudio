@@ -24,6 +24,7 @@ import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { isTopOverlay, popOverlay, pushOverlay } from "./overlayStack";
 import { useFocusTrap } from "./useFocusTrap";
+import { useT } from "../../i18n";
 
 /**
  * 抽屉内部的关闭入口。
@@ -127,7 +128,13 @@ export function Drawer({
     });
     // 只有最顶层浮层响应 Esc，避免一次按键关掉抽屉和它上面的确认框
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isTopOverlay(layer)) dismiss();
+      if (
+        e.key === "Escape" &&
+        !e.defaultPrevented &&
+        isTopOverlay(layer)
+      ) {
+        dismiss();
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => {
@@ -164,7 +171,7 @@ export function Drawer({
         <div
           className={`${
             closing ? "ui-overlay-out" : "ui-overlay-in"
-          } absolute inset-0 bg-bg/60 backdrop-blur-sm`}
+          } absolute inset-0 bg-bg/70`}
         />
         <div
           ref={panelRef}
@@ -233,13 +240,15 @@ export function DrawerFooter({
 
 /** 抽屉头部的关闭按钮，保证五个抽屉外观一致 */
 export function DrawerCloseButton({ onClose }: { onClose: () => void }) {
+  const t = useT();
   // 优先使用 Drawer 提供的退场关闭；脱离 Drawer 单独使用时退回 onClose
   const dismiss = useDrawerDismiss();
   return (
     <button
       type="button"
       onClick={dismiss ?? onClose}
-      title="关闭"
+      title={t("shell.action.close")}
+      aria-label={t("shell.action.close")}
       className="rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
     >
       <X className="h-4 w-4" />

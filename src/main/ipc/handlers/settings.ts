@@ -9,6 +9,8 @@
 import { nativeTheme } from "electron";
 import type { AppSettings } from "../../../shared/types";
 import { clamp } from "../../../shared/math";
+import { isLocale, normalizeLocale } from "../../../shared/i18n";
+import { setMainLocale, t } from "../../i18n";
 import * as db from "../../db/sqlite";
 import { handle } from "../register";
 import { listSystemFonts } from "../../system/fonts";
@@ -30,6 +32,10 @@ const SETTING_CODECS: {
   automationPollIntervalSec: { encode: String, decode: (raw) => Number(raw) },
   agentTimeoutMinutes: { encode: String, decode: (raw) => Number(raw) },
   desktopNotifications: { encode: String, decode: (raw) => raw !== "false" },
+  language: {
+    encode: String,
+    decode: (raw) => normalizeLocale(raw),
+  },
 };
 
 /** 布尔型设置：只接受真正的 boolean，避免 "1" / "yes" 这类模糊输入 */
@@ -70,6 +76,10 @@ function sanitizeSetting<K extends keyof AppSettings>(
     return value as AppSettings[K];
   }
 
+  if (key === "language") {
+    return (isLocale(value) ? value : undefined) as AppSettings[K] | undefined;
+  }
+
   // 字符串型设置：空串是合法值（表示「未指定」），只做 trim；
   // 类型不对时返回 undefined，由调用方明确报错，而不是悄悄丢掉。
   if (typeof value !== "string") return undefined;
@@ -102,19 +112,23 @@ export function registerSettingsHandlers(): void {
       if (value === undefined) continue;
       const typedKey = key as keyof AppSettings;
       const codec = SETTING_CODECS[typedKey];
-      if (!codec) throw new Error(`未知的设置项：${key}`);
+      if (!codec) throw new Error(t("settings.errors.unknownKey", { key }));
 
       const sanitized = sanitizeSetting(
         typedKey,
         value as AppSettings[typeof typedKey],
       );
       if (sanitized === undefined) {
-        throw new Error(`设置项「${key}」的取值无效`);
+        throw new Error(t("settings.errors.invalidValue", { key }));
       }
       entries.push({ key, value: codec.encode(sanitized as never) });
     }
 
     for (const entry of entries) db.setSetting(entry.key, entry.value);
+    // 主进程原生 UI（对话框 / 通知 / 菜单）立即跟随新语言
+    for (const entry of entries) {
+      if (entry.key === "language") setMainLocale(normalizeLocale(entry.value));
+    }
     return true;
   });
 

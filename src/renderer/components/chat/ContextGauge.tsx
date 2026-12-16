@@ -13,19 +13,14 @@
  * 颜色全部取自现有 accent / agent-amber / error，换肤自动跟随。
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useAgentSettings } from "../../stores/agentSettings";
 import { clamp } from "@shared/math";
+import { parseContextWindow, resolveModelContext } from "@shared/model-context";
+import { modelCatalogKey, useModelCatalogStore } from "../../stores/modelCatalog";
 import type { SessionUsage } from "../../stores/chat";
-
-/** 模型配置里的上下文后缀：1M / 200K / 1m → 具体 token 数 */
-function parseContextWindow(context: string): number | null {
-  const match = context.trim().match(/^(\d+(?:\.\d+)?)\s*([km])$/i);
-  if (!match) return null;
-  const value = Number(match[1]);
-  if (!Number.isFinite(value) || value <= 0) return null;
-  return Math.round(value * (match[2].toUpperCase() === "M" ? 1_000_000 : 1_000));
-}
+import { useT } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
 
 /** 紧凑计数：12400 → 12.4k，1500000 → 1.5m */
 function compact(value: number): string {
@@ -37,9 +32,26 @@ function compact(value: number): string {
 }
 
 /** 完整计数：用于「已用 / 上限」这种需要精确值的读数 */
-function full(value: number): string {
-  return value.toLocaleString("zh-CN");
+function full(value: number, locale: string): string {
+  return value.toLocaleString(locale);
 }
+
+/** 尚未收到任何回复时的空用量：仪表仍显示 0%，而不是整块消失 */
+const EMPTY_USAGE: SessionUsage = {
+  contextUsed: 0,
+  contextMax: 200_000,
+  contextMaxReported: false,
+  contextInputTokens: 0,
+  contextCacheCreationInputTokens: 0,
+  contextCacheReadInputTokens: 0,
+  contextOutputTokens: 0,
+  inputTokens: 0,
+  outputTokens: 0,
+  cacheCreationInputTokens: 0,
+  cacheReadInputTokens: 0,
+  costUsd: 0,
+  turns: 0,
+};
 
 export function ContextGauge({
   usage,
@@ -51,35 +63,56 @@ export function ContextGauge({
   /** 会话级模型覆盖；有值时按它解析上下文窗口，而不是 Agent 默认模型 */
   model?: string | null;
 }) {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
+  const data = usage ?? EMPTY_USAGE;
   /*
    * CLI 的 modelUsage.contextWindow 不是每个版本 / 网关都有。
    * 没有时从本机模型配置的上下文后缀（如 1M）补齐，
    * 否则 1M 模型会被按默认 200k 计算，直接算出 122%。
    */
   const settings = useAgentSettings(agentId);
+  /** 点击 / 键盘展开的明细（hover 也能看；键盘用户不依赖 hover） */
+  const [open, setOpen] = useState(false);
+  /**
+   * 模型列表（/v1/models）里带的 context_window（例如 MiniMax 196000）。
+   * ModelSelector 打开列表时写入；选中具体模型后用它补全上限。
+   */
+  const catalogMax = useModelCatalogStore((s) => {
+    const target = model ?? settings?.defaultModel.name ?? "";
+    if (!target) return null;
+    return s.contextByModel[modelCatalogKey(agentId, target)] ?? null;
+  });
   const configuredMax = useMemo(() => {
     /*
      * 会话指定了模型时，窗口上限跟着会话走：
      * 同一 Agent 下 1M 模型和 200K 模型不能共用一份缓存。
+     *
+     * `/v1/models` 返回的模型 ID 不带 `[1M]` 后缀，而 Agent 配置里
+     * 同一个模型可能配了上下文后缀（如 `deepseek-flash[1M]`）。
+     * 先看 ID 自带后缀 / 配置同名条目，再退回模型列表报告的 context_window，
+     * 否则「跟随默认」与「选中具体模型」会算出 1M / 200K 两个上限。
      */
     if (model) {
-      const suffix = model.match(/\[([^\]]+)\]\s*$/)?.[1] ?? "";
-      return parseContextWindow(suffix);
+      const entries = settings
+        ? [settings.defaultModel, ...Object.values(settings.modelAliases)]
+        : [];
+      const context = resolveModelContext(model, entries);
+      return (context ? parseContextWindow(context) : null) ?? catalogMax;
     }
-    if (!settings) return null;
-    return parseContextWindow(settings.defaultModel.context);
-  }, [model, settings]);
-
-  if (!usage || usage.contextUsed <= 0) return null;
+    if (!settings) return catalogMax;
+    return parseContextWindow(settings.defaultModel.context) ?? catalogMax;
+  }, [model, settings, catalogMax]);
 
   // CLI 明确报告过窗口大小就以它为准；否则用模型配置覆盖默认值
-  const contextMax = usage.contextMaxReported
-    ? usage.contextMax
-    : (configuredMax ?? usage.contextMax);
-  const ratio = contextMax > 0 ? usage.contextUsed / contextMax : 0;
+  const contextMax = data.contextMaxReported
+    ? data.contextMax
+    : (configuredMax ?? data.contextMax);
+  const ratio = contextMax > 0 ? data.contextUsed / contextMax : 0;
   const clamped = clamp(ratio, 0, 1);
-  // 已用但不足 1% 时显示 1%，避免「有占用却写 0%」的观感
-  const percent = Math.max(1, Math.round(ratio * 100));
+  // 已用但不足 1% 时显示 1%，避免「有占用却写 0%」的观感；尚未用则如实显示 0%
+  const percent =
+    data.contextUsed > 0 ? Math.max(1, Math.round(ratio * 100)) : 0;
   const tone =
     ratio >= 0.9
       ? "text-error"
@@ -110,23 +143,43 @@ export function ContextGauge({
         : "stroke-accent";
 
   const latestCache =
-    usage.contextCacheCreationInputTokens + usage.contextCacheReadInputTokens;
-  const hasSnapshot = usage.contextInputTokens + latestCache > 0;
+    data.contextCacheCreationInputTokens + data.contextCacheReadInputTokens;
+  const hasSnapshot = data.contextInputTokens + latestCache > 0;
   const cumulative =
-    usage.inputTokens +
-    usage.outputTokens +
-    usage.cacheCreationInputTokens +
-    usage.cacheReadInputTokens;
+    data.inputTokens +
+    data.outputTokens +
+    data.cacheCreationInputTokens +
+    data.cacheReadInputTokens;
 
   return (
     <div
-      className="group relative flex h-8 shrink-0 items-center gap-2"
+      className="group relative flex h-8 shrink-0 cursor-default items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       role="meter"
+      tabIndex={0}
       aria-valuemin={0}
       aria-valuemax={contextMax}
-      aria-valuenow={usage.contextUsed}
-      aria-label="上下文窗口占用"
-      title={`上下文 ${full(usage.contextUsed)} / ${full(contextMax)} tokens（${percent}%）`}
+      aria-valuenow={data.contextUsed}
+      aria-valuetext={t("chat.context.ariaValue", {
+        percent,
+        used: full(data.contextUsed, locale),
+        max: full(contextMax, locale),
+      })}
+      aria-expanded={open}
+      aria-label={t("chat.context.ariaLabel")}
+      title={t("chat.context.title", {
+        used: full(data.contextUsed, locale),
+        max: full(contextMax, locale),
+        percent,
+      })}
+      onClick={() => setOpen((value) => !value)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          setOpen((value) => !value);
+        } else if (event.key === "Escape") {
+          setOpen(false);
+        }
+      }}
     >
       <svg
         width={ringSize}
@@ -159,21 +212,32 @@ export function ContextGauge({
       <span className={`ui-type-code-sm tabular-nums ${tone}`}>
         {percent}%
       </span>
+      {ratio >= 0.9 && (
+        <span className="hidden ui-type-sub text-error sm:inline">
+          {t("chat.context.startNewSession")}
+        </span>
+      )}
 
-      {/* 悬停明细：不占布局，向上展开 */}
-      <div className="pointer-events-none absolute bottom-full right-0 z-50 mb-2 w-72 rounded-lg border border-border/70 bg-surface p-3 opacity-0 shadow-[var(--c-shadow)] transition-opacity duration-150 group-hover:opacity-100">
+      {/* 明细：不占布局，向上展开；hover / 聚焦 / 点击均可查看 */}
+      <div
+        className={`pointer-events-none absolute bottom-full right-0 z-50 mb-2 w-72 rounded-lg border border-border/70 bg-surface p-3 shadow-[var(--c-shadow)] transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 ${
+          open ? "opacity-100" : "opacity-0"
+        }`}
+      >
         <div className="flex items-baseline justify-between gap-2">
-          <span className="ui-type-sub text-text-muted">上下文窗口</span>
+          <span className="ui-type-sub text-text-muted">
+            {t("chat.context.window")}
+          </span>
           <span className={`ui-type-code-sm tabular-nums ${tone}`}>
             {percent}%
           </span>
         </div>
 
         <div className="mt-1 ui-type-code tabular-nums text-text">
-          {full(usage.contextUsed)}
+          {full(data.contextUsed, locale)}
           <span className="text-text-muted">
             {" / "}
-            {full(contextMax)}
+            {full(contextMax, locale)}
           </span>
         </div>
 
@@ -187,24 +251,36 @@ export function ContextGauge({
         <div className="mt-3 space-y-1 ui-type-sub text-text-muted">
           {hasSnapshot && (
             <div className="flex items-baseline justify-between gap-2">
-              <span className="shrink-0">本轮</span>
+              <span className="shrink-0">{t("chat.context.turn")}</span>
               <span className="whitespace-nowrap font-mono tabular-nums text-text-secondary">
-                {compact(usage.contextInputTokens)} 输入
-                {latestCache > 0 && <> · {compact(latestCache)} 缓存</>}
+                {t("chat.context.inputValue", {
+                  tokens: compact(data.contextInputTokens),
+                })}
+                {latestCache > 0 && (
+                  <>
+                    {" · "}
+                    {t("chat.context.cacheValue", {
+                      tokens: compact(latestCache),
+                    })}
+                  </>
+                )}
               </span>
             </div>
           )}
           <div className="flex items-baseline justify-between gap-2">
-            <span className="shrink-0">会话累计</span>
+            <span className="shrink-0">{t("chat.context.sessionTotal")}</span>
             <span className="whitespace-nowrap font-mono tabular-nums text-text-secondary">
-              {compact(cumulative)} tokens · {usage.turns} 轮
+              {t("chat.context.sessionTotalValue", {
+                tokens: compact(cumulative),
+                turns: data.turns,
+              })}
             </span>
           </div>
-          {usage.costUsd > 0 && (
+          {data.costUsd > 0 && (
             <div className="flex items-baseline justify-between gap-2">
-              <span className="shrink-0">费用</span>
+              <span className="shrink-0">{t("chat.context.cost")}</span>
               <span className="whitespace-nowrap font-mono tabular-nums text-text-secondary">
-                ${usage.costUsd.toFixed(4)}
+                ${data.costUsd.toFixed(4)}
               </span>
             </div>
           )}

@@ -17,6 +17,7 @@ import { errorMessage } from "@shared/error";
 import { confirmDialog } from "../stores/confirm";
 import { ipc } from "./ipc";
 import { listDirtyFileEntries, saveAllDirtyFiles } from "./file-dirty";
+import { t } from "../i18n";
 
 interface Guard {
   label: string;
@@ -97,17 +98,22 @@ export async function confirmLeaveUnsaved(): Promise<boolean> {
   if (dirty.length === 0) return true;
 
   const labels = dirty.map((guard) => guard.label).filter(Boolean);
-  const shown = labels.slice(0, 3).join("、");
+  const shown = labels.slice(0, 3).join(t("common.joiner"));
   const message =
     labels.length > 3
-      ? `${shown} 等 ${labels.length} 处尚未保存，离开会丢失这些修改。`
-      : `${shown || "当前编辑内容"}尚未保存，离开会丢失这些修改。`;
+      ? t("shell.unsavedGuard.summaryMany", {
+          shown,
+          count: labels.length,
+        })
+      : t("shell.unsavedGuard.summaryOne", {
+          shown: shown || t("shell.unsavedGuard.currentContent"),
+        });
 
   return confirmDialog({
-    title: "有未保存的修改",
+    title: t("shell.unsavedGuard.title"),
     message,
-    confirmLabel: "放弃并离开",
-    cancelLabel: "继续编辑",
+    confirmLabel: t("shell.unsavedGuard.confirm"),
+    cancelLabel: t("shell.unsavedGuard.cancel"),
     tone: "danger",
   });
 }
@@ -149,7 +155,7 @@ export function installUnsavedGuardBridge(): void {
       try {
         const ok = await guard.save!();
         if (!ok) {
-          error = "保存失败";
+          error = t("shell.unsavedGuard.saveFailed");
           break;
         }
       } catch (err) {

@@ -10,6 +10,11 @@
  */
 
 import type { DigitalEmployee, WorkflowGraph, WorkflowNode } from "./types";
+import {
+  translate,
+  type Locale,
+  type TranslationKey,
+} from "./i18n/index.ts";
 
 interface ValidatedGraph {
   /** 执行节点（不含开始 / 结束），已按拓扑序排列 */
@@ -51,58 +56,71 @@ function collectReachable(
 export function validateGraph(
   graph: WorkflowGraph,
   employees: Map<string, DigitalEmployee>,
+  locale: Locale = "zh-CN",
 ): ValidatedGraph {
+  const t = (
+    key: TranslationKey,
+    params?: Record<string, string | number>,
+  ) => translate(locale, key, params);
   const issues: string[] = [];
   const warnings: string[] = [];
 
   // ---- 节点 id 唯一性 ----
   const byId = new Map<string, WorkflowNode>();
   for (const node of graph.nodes) {
-    if (byId.has(node.id)) issues.push(`存在重复的节点 id：${node.id}`);
-    else byId.set(node.id, node);
+    if (byId.has(node.id)) {
+      issues.push(t("workflows.graph.duplicateNodeId", { id: node.id }));
+    } else byId.set(node.id, node);
   }
 
   // ---- 连线：端点、自连、重复、起止节点方向 ----
   const edgeIds = new Set<string>();
   const pairs = new Set<string>();
   for (const edge of graph.edges) {
-    if (edgeIds.has(edge.id)) issues.push(`存在重复的连线 id：${edge.id}`);
+    if (edgeIds.has(edge.id)) {
+      issues.push(t("workflows.graph.duplicateEdgeId", { id: edge.id }));
+    }
     edgeIds.add(edge.id);
 
     const source = byId.get(edge.source);
     const target = byId.get(edge.target);
     if (!source || !target) {
-      issues.push(`连线 ${edge.id} 指向了不存在的节点`);
+      issues.push(t("workflows.graph.edgeMissingNode", { id: edge.id }));
       continue;
     }
     if (edge.source === edge.target) {
-      issues.push(`节点「${source.name}」存在自连`);
+      issues.push(t("workflows.graph.selfLoop", { name: source.name }));
     }
 
     const pair = `${edge.source}\u0000${edge.target}`;
     if (pairs.has(pair)) {
-      issues.push(`节点「${source.name}」到「${target.name}」存在重复连线`);
+      issues.push(
+        t("workflows.graph.duplicateEdge", {
+          source: source.name,
+          target: target.name,
+        }),
+      );
     }
     pairs.add(pair);
 
     if (target.type === "start") {
-      issues.push(`开始节点不能有入边（连线 ${edge.id}）`);
+      issues.push(t("workflows.graph.startHasIncoming", { id: edge.id }));
     }
     if (source.type === "end") {
-      issues.push(`结束节点不能有出边（连线 ${edge.id}）`);
+      issues.push(t("workflows.graph.endHasOutgoing", { id: edge.id }));
     }
   }
 
   // ---- 起止节点 ----
   const starts = graph.nodes.filter((node) => node.type === "start");
   if (starts.length !== 1) {
-    issues.push(`工作流必须有且仅有一个开始节点（当前 ${starts.length} 个）`);
+    issues.push(t("workflows.graph.startCount", { count: starts.length }));
   }
   const ends = graph.nodes.filter((node) => node.type === "end");
   if (ends.length === 0) {
-    issues.push("工作流缺少结束节点");
+    issues.push(t("workflows.graph.missingEnd"));
   } else if (ends.length > 1) {
-    issues.push(`工作流必须有且仅有一个结束节点（当前 ${ends.length} 个）`);
+    issues.push(t("workflows.graph.endCount", { count: ends.length }));
   }
 
   // ---- 邻接表 + 入度 ----
@@ -133,7 +151,7 @@ export function validateGraph(
     }
   }
   if (sorted.length !== graph.nodes.length) {
-    issues.push("工作流中存在环，无法确定执行顺序");
+    issues.push(t("workflows.graph.cycle"));
   }
 
   // ---- 从开始节点可达性 ----
@@ -142,12 +160,16 @@ export function validateGraph(
     reachable = collectReachable([starts[0].id], outgoing);
     for (const node of graph.nodes) {
       if (!reachable.has(node.id)) {
-        issues.push(`节点「${node.name}」从开始节点不可达`);
+        issues.push(
+          t("workflows.graph.unreachableFromStart", { name: node.name }),
+        );
       }
     }
     for (const end of ends) {
       if (!reachable.has(end.id)) {
-        issues.push(`结束节点「${end.name}」从开始节点不可达`);
+        issues.push(
+          t("workflows.graph.endUnreachableFromStart", { name: end.name }),
+        );
       }
     }
   }
@@ -171,7 +193,7 @@ export function validateGraph(
 
   for (const node of executable) {
     if (ends.length > 0 && !canReachEnd.has(node.id)) {
-      issues.push(`节点「${node.name}」无法到达结束节点`);
+      issues.push(t("workflows.graph.cannotReachEnd", { name: node.name }));
     }
 
     /*
@@ -181,16 +203,21 @@ export function validateGraph(
     if (!node.config.employeeId) continue;
     const employee = employees.get(node.config.employeeId);
     if (!employee) {
-      issues.push(`节点「${node.name}」选择的数字员工已不存在，请重新选择`);
+      issues.push(t("workflows.graph.employeeMissing", { name: node.name }));
       continue;
     }
     if (!employee.enabled) {
-      issues.push(`节点「${node.name}」选择的数字员工「${employee.name}」已停用`);
+      issues.push(
+        t("workflows.graph.employeeDisabled", {
+          name: node.name,
+          employee: employee.name,
+        }),
+      );
     }
   }
 
   if (executable.length === 0) {
-    issues.push("工作流中没有可执行的节点");
+    issues.push(t("workflows.graph.noExecutableNodes"));
   }
 
   // ---- 不阻断运行、但会让结果不符合直觉的配置 ----
@@ -198,13 +225,19 @@ export function validateGraph(
     const outs = outgoing.get(node.id) ?? [];
     if (outs.length > 1) {
       warnings.push(
-        `节点「${node.name}」有 ${outs.length} 个下游：这些分支会并行执行，请确认它们不会同时写同一个文件。`,
+        t("workflows.graph.parallelDownstream", {
+          name: node.name,
+          count: outs.length,
+        }),
       );
     }
     const ins = incoming.get(node.id) ?? [];
     if (node.type === "employee" && ins.length > 1) {
       warnings.push(
-        `节点「${node.name}」有 ${ins.length} 个上游：需要全部上游完成后才会执行（AND 汇合）。`,
+        t("workflows.graph.parallelUpstream", {
+          name: node.name,
+          count: ins.length,
+        }),
       );
     }
   }
@@ -213,7 +246,7 @@ export function validateGraph(
       const retries = node.config.maxRetries;
       if (!Number.isFinite(retries) || retries < 1 || retries > 5) {
         warnings.push(
-          `节点「${node.name}」的最大重试次数 ${retries} 超出 1-5，运行时将按范围处理。`,
+          t("workflows.graph.retriesRange", { name: node.name, retries }),
         );
       }
     }
@@ -221,12 +254,15 @@ export function validateGraph(
       const revisions = node.config.maxRevisions;
       if (!Number.isFinite(revisions) || revisions < 0 || revisions > 3) {
         warnings.push(
-          `节点「${node.name}」的最大修改轮数 ${revisions} 超出 0-3，运行时将按范围处理。`,
+          t("workflows.graph.revisionsRange", {
+            name: node.name,
+            revisions,
+          }),
         );
       }
     }
     if (!node.config.taskDetail.trim()) {
-      warnings.push(`节点「${node.name}」未填写任务详情，运行时将使用默认指令。`);
+      warnings.push(t("workflows.graph.emptyTaskDetail", { name: node.name }));
     }
   }
 

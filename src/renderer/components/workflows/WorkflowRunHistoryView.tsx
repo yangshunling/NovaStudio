@@ -28,6 +28,7 @@ import {
 } from "../../lib/workflow-run-sync";
 import type { WorkflowRun } from "@shared/types";
 import { errorMessage } from "@shared/error";
+import { useT } from "../../i18n";
 
 export function WorkflowRunHistoryView({
   title,
@@ -44,6 +45,7 @@ export function WorkflowRunHistoryView({
   onBack: () => void;
   onOpenRun: (runId: string, workflowId: string) => void;
 }) {
+  const t = useT();
   const [runs, setRuns] = useState<WorkflowRun[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +55,35 @@ export function WorkflowRunHistoryView({
   const [statusFilter, setStatusFilter] = useState<
     "all" | "active" | "failed" | "succeeded"
   >("all");
-  const [busyRunId, setBusyRunId] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  /** 行级操作忙态：每条运行独立，互不禁用；记录具体动作以便对应按钮显示 loading */
+  const pendingRef = useRef<Record<string, "rerun" | "stop" | "delete">>({});
+  const [pendingByRun, setPendingByRun] = useState<
+    Record<string, "rerun" | "stop" | "delete">
+  >({});
+  const beginRunAction = (id: string, kind: "rerun" | "stop" | "delete") => {
+    if (pendingRef.current[id]) return false;
+    pendingRef.current[id] = kind;
+    setPendingByRun((current) => ({ ...current, [id]: kind }));
+    return true;
+  };
+  const endRunAction = (id: string) => {
+    delete pendingRef.current[id];
+    setPendingByRun((current) => {
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
+  };
+  const handleRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
+  };
   /** 运行记录可能很多，先展示 50 条，按需加载更多 */
   const [visibleCount, setVisibleCount] = useState(50);
   const runsRef = useRef(runs);
@@ -78,12 +108,12 @@ export function WorkflowRunHistoryView({
         setError(message);
       } else if (!loadErrorReported.current) {
         loadErrorReported.current = true;
-        toast.error("运行记录刷新失败，正在显示上次结果", 5000);
+        toast.error(t("workflows.history.refreshFailed"), 5000);
       }
     } finally {
       setLoading(false);
     }
-  }, [workspaceId, workflowId]);
+  }, [workspaceId, workflowId, t]);
 
   useEffect(() => {
     setLoading(true);
@@ -125,70 +155,83 @@ export function WorkflowRunHistoryView({
 
   /** 以相同工作流重新发起一次手动运行 */
   const rerun = async (run: WorkflowRun) => {
-    if (busyRunId) return;
-    setBusyRunId(run.id);
+    if (!beginRunAction(run.id, "rerun")) return;
     try {
-      // 重跑沿用上一次的输入；标识加后缀，避免列表里出现两条同名实例
+      // 重跑沿用上一次的输入；标识加时间后缀，已有的「重跑」后缀先剥掉，避免无限叠加
+      const baseLabel = run.label
+        ?.replace(
+          /(?:\s*(?:（重跑(?: \d{2}:\d{2})?）|\(Rerun(?: \d{2}:\d{2})?\)))+$/g,
+          "",
+        )
+        .trim();
+      const now = new Date();
+      const stamp = `${String(now.getHours()).padStart(2, "0")}:${String(
+        now.getMinutes(),
+      ).padStart(2, "0")}`;
       const next = await ipc.startWorkflowRun(run.workflowId, {
-        label: run.label ? `${run.label}（重跑）` : undefined,
+        label: baseLabel
+          ? t("workflows.history.rerunWithBase", { base: baseLabel, stamp })
+          : t("workflows.history.rerunLabel", { stamp }),
         input: run.input ?? undefined,
       });
       onOpenRun(next.id, next.workflowId);
     } catch (err) {
       toast.error(errorMessage(err), 5000);
     } finally {
-      setBusyRunId(null);
+      endRunAction(run.id);
     }
   };
 
   /** 终止一条正在运行的实例；已产生的产物保留，之后可以继续运行 */
   const stopRun = async (run: WorkflowRun) => {
-    if (busyRunId) return;
+    if (pendingRef.current[run.id]) return;
     const confirmed = await confirmDialog({
-      title: `终止运行「${run.label || `#${run.id.slice(0, 8)}`}」？`,
-      message:
-        "正在执行的节点会被中断，已产生的产物会保留；之后可以从失败节点继续运行。",
-      confirmLabel: "终止",
+      title: t("workflows.history.stopTitle", {
+        label: run.label || `#${run.id.slice(0, 8)}`,
+      }),
+      message: t("workflows.history.stopMessage"),
+      confirmLabel: t("workflows.history.stop"),
       tone: "danger",
     });
     if (!confirmed) return;
+    if (!beginRunAction(run.id, "stop")) return;
 
-    setBusyRunId(run.id);
     try {
       // false：运行已经结束（可能刚被别处处理），提示刷新而不是静默成功
       const handled = await ipc.cancelWorkflowRun(run.id);
       // cancel 只代表终止请求已受理；真正结束会由 run_finished 事件刷新这一行
-      if (handled) toast.info("正在终止运行…");
-      else toast.error("该运行已结束，无需终止", 4000);
+      if (handled) toast.info(t("workflows.history.stopping"));
+      else toast.error(t("workflows.history.alreadyEnded"), 4000);
       await load();
     } catch (err) {
       toast.error(errorMessage(err), 5000);
     } finally {
-      setBusyRunId(null);
+      endRunAction(run.id);
     }
   };
 
   /** 删除单次运行及其会话 / 产物 */
   const removeRun = async (run: WorkflowRun) => {
-    if (busyRunId) return;
+    if (pendingRef.current[run.id]) return;
     const confirmed = await confirmDialog({
-      title: `删除运行 #${run.id.slice(0, 8)}？`,
-      message:
-        "会同时删除本次运行的节点会话、事件记录与产物目录，无法恢复。",
-      confirmLabel: "删除",
+      title: t("workflows.history.deleteTitle", {
+        id: run.id.slice(0, 8),
+      }),
+      message: t("workflows.history.deleteMessage"),
+      confirmLabel: t("common.delete"),
       tone: "danger",
     });
     if (!confirmed) return;
+    if (!beginRunAction(run.id, "delete")) return;
 
-    setBusyRunId(run.id);
     try {
       await ipc.deleteWorkflowRun(run.id);
       await load();
-      toast.success("运行记录已删除");
+      toast.success(t("workflows.history.deleted"));
     } catch (err) {
       toast.error(errorMessage(err), 5000);
     } finally {
-      setBusyRunId(null);
+      endRunAction(run.id);
     }
   };
 
@@ -202,9 +245,9 @@ export function WorkflowRunHistoryView({
             size="sm"
             icon={<ArrowLeft className="h-4 w-4" />}
             onClick={onBack}
-            title="返回"
+            title={t("workflows.history.back")}
           >
-            返回
+            {t("workflows.history.back")}
           </Button>
 
           <span className="h-5 w-px shrink-0 bg-border" />
@@ -214,7 +257,7 @@ export function WorkflowRunHistoryView({
           </p>
 
           <span className="shrink-0 ui-type-sub tabular-nums text-text-muted">
-            共 {runs.length} 次执行
+            {t("workflows.history.totalRuns", { count: runs.length })}
           </span>
 
           <div className="min-w-0 flex-1" />
@@ -224,9 +267,11 @@ export function WorkflowRunHistoryView({
             size="sm"
             className="shrink-0"
             icon={<RefreshCw className="h-4 w-4" />}
-            onClick={() => void load()}
+            loading={refreshing}
+            disabled={refreshing}
+            onClick={() => void handleRefresh()}
           >
-            刷新
+            {t("workflows.history.refresh")}
           </Button>
         </header>
 
@@ -235,18 +280,18 @@ export function WorkflowRunHistoryView({
             <ErrorState
               message={error}
               size="compact"
-              title="无法读取运行记录"
+              title={t("workflows.history.loadErrorTitle")}
               onRetry={() => void load()}
             />
           ) : loading ? (
-            <LoadingState text="正在读取运行记录" size="compact" />
+            <LoadingState text={t("workflows.history.loading")} size="compact" />
           ) : runs.length === 0 ? (
             <EmptyState
               size="compact"
               hue="blue"
               icon={<Circle />}
-              title="还没有运行记录"
-              description="在工作流里运行，或由触发器启动后，会在这里生成记录。"
+              title={t("workflows.history.emptyTitle")}
+              description={t("workflows.history.emptyDesc")}
             />
           ) : (
             <>
@@ -255,19 +300,25 @@ export function WorkflowRunHistoryView({
                   value={sourceFilter}
                   onChange={setSourceFilter}
                   options={[
-                    { id: "all", label: "全部来源" },
-                    { id: "manual", label: "手动" },
-                    { id: "trigger", label: "触发器" },
+                    { id: "all", label: t("workflows.history.sourceAll") },
+                    { id: "manual", label: t("workflows.history.sourceManual") },
+                    {
+                      id: "trigger",
+                      label: t("workflows.history.sourceTrigger"),
+                    },
                   ] as const}
                 />
                 <SegmentedTabs
                   value={statusFilter}
                   onChange={setStatusFilter}
                   options={[
-                    { id: "all", label: "全部状态" },
-                    { id: "active", label: "进行中" },
-                    { id: "failed", label: "失败" },
-                    { id: "succeeded", label: "成功" },
+                    { id: "all", label: t("workflows.history.statusAll") },
+                    { id: "active", label: t("workflows.history.statusActive") },
+                    { id: "failed", label: t("workflows.history.statusFailed") },
+                    {
+                      id: "succeeded",
+                      label: t("workflows.history.statusSucceeded"),
+                    },
                   ] as const}
                 />
                 <span className="ml-auto ui-type-code-sm text-text-muted">
@@ -277,14 +328,20 @@ export function WorkflowRunHistoryView({
 
               {visibleRuns.length === 0 ? (
                 <p className="py-12 text-center ui-type-body text-text-muted">
-                  没有匹配的运行记录
+                  {t("workflows.history.noMatches")}
                 </p>
               ) : (
                 <div className="overflow-hidden rounded-xl border border-border">
                   <div className="flex items-center gap-3 border-b border-border bg-surface-hover/50 px-4 py-2.5 ui-type-label text-text-muted">
-                    <span className="w-24 shrink-0">状态</span>
-                    <span className="min-w-0 flex-1">工作流 / 来源 / 标识</span>
-                    <span className="w-44 shrink-0 text-right">操作</span>
+                    <span className="w-24 shrink-0">
+                      {t("workflows.history.colStatus")}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      {t("workflows.history.colWorkflow")}
+                    </span>
+                    <span className="w-44 shrink-0 text-right">
+                      {t("workflows.history.colActions")}
+                    </span>
                   </div>
 
                   {shownRuns.map((run) => {
@@ -314,7 +371,7 @@ export function WorkflowRunHistoryView({
                       <Icon
                         className={`h-3.5 w-3.5 shrink-0 ${active ? "animate-spin" : ""}`}
                       />
-                      {meta.label}
+                      {t(meta.labelKey)}
                     </span>
 
                     <div className="min-w-0 flex-1">
@@ -337,7 +394,9 @@ export function WorkflowRunHistoryView({
                               : "text-text-muted"
                           }`}
                         >
-                          {run.source === "trigger" ? "触发器" : "手动"}
+                          {run.source === "trigger"
+                            ? t("workflows.history.sourceTrigger")
+                            : t("workflows.history.sourceManual")}
                         </span>
                         {run.source === "trigger" && run.triggerId && (
                           <span
@@ -361,11 +420,19 @@ export function WorkflowRunHistoryView({
 
                       {/* 两个唯一标识始终完整展示，便于和产物目录 / 数据库对账 */}
                       <div className="mt-1 flex flex-col gap-0.5 ui-type-code-sm text-text-muted">
-                        <span className="break-all" title="工作流 ID">
-                          工作流 ID：{run.workflowId}
+                        <span
+                          className="break-all"
+                          title={t("workflows.history.workflowIdLabel")}
+                        >
+                          {t("workflows.history.workflowIdValue", {
+                            id: run.workflowId,
+                          })}
                         </span>
-                        <span className="break-all" title="运行 ID">
-                          运行 ID：{run.id}
+                        <span
+                          className="break-all"
+                          title={t("workflows.history.runIdLabel")}
+                        >
+                          {t("workflows.history.runIdValue", { id: run.id })}
                         </span>
                       </div>
                       {run.input && (
@@ -373,7 +440,9 @@ export function WorkflowRunHistoryView({
                           className="mt-1 line-clamp-2 whitespace-pre-wrap break-words ui-type-sub text-text-secondary"
                           title={run.input}
                         >
-                          输入：{run.input}
+                          {t("workflows.history.inputPreview", {
+                            input: run.input,
+                          })}
                         </p>
                       )}
                       {run.error && (
@@ -397,10 +466,11 @@ export function WorkflowRunHistoryView({
                             event.stopPropagation();
                             void stopRun(run);
                           }}
-                          disabled={busyRunId !== null}
-                          title="终止本次运行，已产生的产物会保留"
+                          disabled={Boolean(pendingByRun[run.id])}
+                          loading={pendingByRun[run.id] === "stop"}
+                          title={t("workflows.history.stopTitleHint")}
                         >
-                          终止
+                          {t("workflows.history.stop")}
                         </Button>
                       ) : (
                         <Button
@@ -411,9 +481,10 @@ export function WorkflowRunHistoryView({
                             event.stopPropagation();
                             void rerun(run);
                           }}
-                          disabled={busyRunId !== null}
+                          disabled={Boolean(pendingByRun[run.id])}
+                          loading={pendingByRun[run.id] === "rerun"}
                         >
-                          重跑
+                          {t("workflows.history.rerun")}
                         </Button>
                       )}
                       <button
@@ -422,16 +493,22 @@ export function WorkflowRunHistoryView({
                           event.stopPropagation();
                           void removeRun(run);
                         }}
-                        disabled={active || busyRunId !== null}
+                        disabled={
+                          active || Boolean(pendingByRun[run.id])
+                        }
                         title={
-                          active ? "运行中不能删除，请先终止" : "删除运行记录"
+                          active
+                            ? t("workflows.history.deleteDisabledActive")
+                            : t("workflows.history.deleteTitleHint")
                         }
                         className="flex h-7 items-center rounded-md px-2 ui-type-label text-error transition-colors hover:bg-error-bg disabled:opacity-40"
                       >
-                        删除
+                        {pendingByRun[run.id] === "delete"
+                          ? t("workflows.history.deleting")
+                          : t("common.delete")}
                       </button>
                       <span className="flex items-center gap-1 ui-type-label text-accent">
-                        详情
+                        {t("workflows.history.details")}
                         <ChevronRight className="h-3.5 w-3.5" />
                       </span>
                     </span>

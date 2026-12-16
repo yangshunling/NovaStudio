@@ -9,12 +9,13 @@ import { ipc } from "../../lib/ipc";
 import { confirmDialog } from "../../stores/confirm";
 import { setUpdaterState, useUpdaterStore } from "../../stores/updater";
 import type { AppInfo } from "@shared/types";
+import { useT, type TFunction } from "../../i18n";
 import { Button } from "../ui/Button";
 import { Pill } from "../ui/Pill";
 import { Spinner } from "../ui/Spinner";
 import { SettingsCard, SettingsPage } from "./SettingsLayout";
 
-function platformLabel(platform: string): string {
+function platformLabel(platform: string, t: TFunction): string {
   switch (platform) {
     case "win32":
       return "Windows";
@@ -23,7 +24,7 @@ function platformLabel(platform: string): string {
     case "linux":
       return "Linux";
     default:
-      return platform || "未知";
+      return platform || t("common.unknown");
   }
 }
 
@@ -51,6 +52,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 }
 
 function UpdateCard() {
+  const t = useT();
   // 更新状态由 App 启动时统一同步，打开设置页不会重新订阅
   const state = useUpdaterStore((s) => s.state);
 
@@ -64,10 +66,9 @@ function UpdateCard() {
 
   const handleInstall = async () => {
     const confirmed = await confirmDialog({
-      title: "重启并安装更新？",
-      message:
-        "应用会立即关闭并安装新版本。正在运行的会话或工作流会被中断，请确认没有重要任务在执行。",
-      confirmLabel: "重启并安装",
+      title: t("settings.about.update.restartTitle"),
+      message: t("settings.about.update.restartMessage"),
+      confirmLabel: t("settings.about.update.restartInstall"),
     });
     if (!confirmed) return;
     await ipc.installUpdate();
@@ -75,76 +76,89 @@ function UpdateCard() {
 
   if (!state) {
     return (
-      <SettingsCard title="应用更新" description="正在读取更新状态…" />
+      <SettingsCard
+        title={t("settings.about.update.title")}
+        description={t("settings.about.update.reading")}
+      />
     );
   }
 
   const { phase, version, percent, message, supported } = state;
-  const versionLabel = version ? `v${version}` : "新版本";
+  const versionLabel = version
+    ? `v${version}`
+    : t("settings.about.update.newVersion");
 
   return (
     <SettingsCard
-      title="应用更新"
+      title={t("settings.about.update.title")}
       description={
         supported
-          ? "通过 GitHub Releases 分发，下载完成后可自行选择何时重启安装。"
-          : "开发模式下不可用，打包安装后生效。"
+          ? t("settings.about.update.description.supported")
+          : t("settings.about.update.description.unsupported")
       }
     >
       {phase === "idle" && (
-        <Row label="更新状态">
+        <Row label={t("settings.about.update.status")}>
           <span className="ui-type-note text-text-muted">
-            {supported ? "尚未检查" : "开发模式下不可用"}
+            {supported
+              ? t("settings.about.update.notChecked")
+              : t("settings.about.update.unsupportedDev")}
           </span>
           {supported && (
             <Button size="xs" onClick={() => void handleCheck()}>
-              检查更新
+              {t("settings.about.update.check")}
             </Button>
           )}
         </Row>
       )}
 
       {phase === "checking" && (
-        <Row label="更新状态">
+        <Row label={t("settings.about.update.status")}>
           <Spinner className="h-3.5 w-3.5 text-text-muted" />
           <span className="ui-type-note text-text-secondary">
-            正在检查更新…
+            {t("settings.about.update.checking")}
           </span>
         </Row>
       )}
 
       {phase === "up-to-date" && (
-        <Row label="更新状态">
-          <Pill toneClassName="border-success/30 text-success">已是最新版本</Pill>
+        <Row label={t("settings.about.update.status")}>
+          <Pill toneClassName="border-success/30 text-success">
+            {t("settings.about.update.upToDate")}
+          </Pill>
           <Button size="xs" onClick={() => void handleCheck()}>
-            检查更新
+            {t("settings.about.update.check")}
           </Button>
         </Row>
       )}
 
       {phase === "available" && (
-        <Row label="更新状态">
-          <span className="ui-type-note text-text-secondary">发现新版本</span>
+        <Row label={t("settings.about.update.status")}>
+          <span className="ui-type-note text-text-secondary">
+            {t("settings.about.update.available")}
+          </span>
           <Pill variant="accent">{versionLabel}</Pill>
           <Button
             size="xs"
             variant="primary"
             onClick={() => void handleDownload()}
           >
-            下载更新
+            {t("settings.about.update.download")}
           </Button>
         </Row>
       )}
 
       {phase === "downloading" && (
         <>
-          <Row label="更新状态">
+          <Row label={t("settings.about.update.status")}>
             <span className="ui-type-note text-text-secondary">
-              正在下载 {versionLabel}
+              {t("settings.about.update.downloading", { version: versionLabel })}
             </span>
           </Row>
           <div className="flex items-center justify-between gap-4 px-4 py-2.5">
-            <span className="ui-type-note text-text-muted">下载进度</span>
+            <span className="ui-type-note text-text-muted">
+              {t("settings.about.update.progress")}
+            </span>
             <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
               <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-active">
                 <div
@@ -161,32 +175,32 @@ function UpdateCard() {
       )}
 
       {phase === "downloaded" && (
-        <Row label="更新状态">
+        <Row label={t("settings.about.update.status")}>
           <Pill toneClassName="border-success/30 text-success">
-            {versionLabel} 已下载
+            {t("settings.about.update.downloaded", { version: versionLabel })}
           </Pill>
           <Button
             size="xs"
             variant="primary"
             onClick={() => void handleInstall()}
           >
-            重启并安装
+            {t("settings.about.update.restartInstall")}
           </Button>
         </Row>
       )}
 
       {phase === "error" && (
         <>
-          <Row label="更新状态">
-            <Pill variant="error">检查失败</Pill>
+          <Row label={t("settings.about.update.status")}>
+            <Pill variant="error">{t("settings.about.update.checkFailed")}</Pill>
             {supported && (
               <Button size="xs" onClick={() => void handleCheck()}>
-                重试
+                {t("settings.about.update.retry")}
               </Button>
             )}
           </Row>
           <p className="px-4 py-2.5 ui-type-note text-error">
-            {message ?? "检查更新失败。"}
+            {message ?? t("settings.about.update.checkFailedMessage")}
           </p>
         </>
       )}
@@ -195,6 +209,7 @@ function UpdateCard() {
 }
 
 export function AboutPanel() {
+  const t = useT();
   const [info, setInfo] = useState<AppInfo | null>(null);
 
   useEffect(() => {
@@ -205,7 +220,10 @@ export function AboutPanel() {
   }, []);
 
   return (
-    <SettingsPage title="关于与更新" description="产品信息、运行环境与版本更新。">
+    <SettingsPage
+      title={t("settings.about.title")}
+      description={t("settings.about.description")}
+    >
       {/* 品牌区 */}
       <div className="flex items-center gap-4 rounded-xl border border-border bg-surface px-4 py-4">
         <img
@@ -216,22 +234,25 @@ export function AboutPanel() {
         <div className="min-w-0">
           <p className="ui-type-item font-medium text-text">Nova Studio</p>
           <p className="mt-0.5 ui-type-note text-text-muted">
-            AI 智能体 CLI 的桌面 GUI 客户端
+            {t("settings.about.tagline")}
           </p>
         </div>
       </div>
 
       <SettingsCard
-        title="版本信息"
-        description="当前安装的客户端与运行环境。"
+        title={t("settings.about.versionInfo.title")}
+        description={t("settings.about.versionInfo.description")}
       >
-        <InfoRow label="版本" value={info ? `v${info.version}` : "—"} />
+        <InfoRow
+          label={t("settings.about.version")}
+          value={info ? `v${info.version}` : "—"}
+        />
         <InfoRow label="Electron" value={info?.electron || "—"} />
         <InfoRow label="Chromium" value={info?.chrome || "—"} />
         <InfoRow label="Node.js" value={info?.node || "—"} />
         <InfoRow
-          label="系统"
-          value={info ? `${platformLabel(info.platform)} · ${info.arch}` : "—"}
+          label={t("settings.about.os")}
+          value={info ? `${platformLabel(info.platform, t)} · ${info.arch}` : "—"}
         />
       </SettingsCard>
 

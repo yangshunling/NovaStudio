@@ -28,13 +28,15 @@ interface ColumnProps {
   onStop: (id: string) => void;
   onViewDetail: (task: AutomationTask) => void;
   emptyHint: string;
+  /** taskId → 正在提交的操作；用于禁用按钮与显示进行中 */
+  pendingByTask?: Record<string, "retry" | "stop" | "delete">;
   /** 列表分页 / 加载更多等列尾操作 */
   footer?: ReactNode;
 }
 
 export function BoardColumn({
   title, count, icon, tone, tasks, projects, agents,
-  onDelete, onRetry, onStop, onViewDetail, emptyHint, footer,
+  onDelete, onRetry, onStop, onViewDetail, emptyHint, pendingByTask, footer,
 }: ColumnProps) {
   return (
     <div
@@ -70,6 +72,7 @@ export function BoardColumn({
             onRetry={() => onRetry(task.id)}
             onStop={() => onStop(task.id)}
             onViewDetail={() => onViewDetail(task)}
+            pending={pendingByTask?.[task.id] ?? null}
           />
         ))}
         {footer}

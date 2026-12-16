@@ -7,6 +7,7 @@
 
 import Database from "better-sqlite3";
 import { DB_PATH } from "../utils/paths";
+import { t } from "../i18n";
 
 let db: Database.Database | null = null;
 
@@ -21,7 +22,7 @@ const stmtCache = new Map<string, Database.Statement>();
 
 /** 取当前连接；未初始化时直接报错，避免出现难以定位的空指针 */
 export function getDb(): Database.Database {
-  if (!db) throw new Error("数据库尚未初始化");
+  if (!db) throw new Error(t("shell.main.db.notInitialized"));
   return db;
 }
 

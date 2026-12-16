@@ -11,12 +11,14 @@ import { Check, Clock, GripVertical, Pencil } from "lucide-react";
 import type { TodoItem, TodoPriority } from "@shared/types";
 import { ConfirmDeleteButton } from "../ui/ConfirmDeleteButton";
 import {
-  PRIORITY_LABEL,
   dueBucket,
   formatCompletedAt,
   formatDueLabel,
   isOverdue,
+  priorityLabel,
 } from "./todoUtils";
+import { useT } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
 
 export type DragPosition = "before" | "after";
 
@@ -38,12 +40,14 @@ interface TodoRowProps {
   onDragOver: (id: string, position: DragPosition) => void;
   onDrop: (id: string, position: DragPosition) => void;
   onDragEnd: () => void;
+  /** 键盘替代拖拽：Alt+↑/↓ 在当前分组内上移 / 下移一格 */
+  onMove?: (id: string, direction: "up" | "down") => void;
 }
 
 const PRIORITY_DOT: Record<TodoPriority, string> = {
   high: "bg-error",
   normal: "bg-text-muted",
-  low: "bg-text-muted/35",
+  low: "bg-text-faint",
 };
 
 export function TodoRow({
@@ -61,7 +65,11 @@ export function TodoRow({
   onDragOver,
   onDrop,
   onDragEnd,
+  onMove,
 }: TodoRowProps) {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
+  const dueText = (ts: number) => formatDueLabel(ts, Date.now(), locale);
   // 只在按住手柄后把行设为 draggable，避免整行都能拖走
   const [armed, setArmed] = useState(false);
 
@@ -128,8 +136,20 @@ export function TodoRow({
             type="button"
             onMouseDown={() => setArmed(true)}
             onMouseUp={() => setArmed(false)}
-            title="拖动调整顺序"
-            aria-label="拖动调整顺序"
+            onKeyDown={(event) => {
+              // 键盘替代拖拽：Alt+↑ / Alt+↓ 在当前分组内移动一格
+              if (
+                !onMove ||
+                !event.altKey ||
+                (event.key !== "ArrowUp" && event.key !== "ArrowDown")
+              ) {
+                return;
+              }
+              event.preventDefault();
+              onMove(todo.id, event.key === "ArrowUp" ? "up" : "down");
+            }}
+ title={t("todos.row.dragTitle")}
+            aria-label={t("todos.row.dragAria")}
             className="pointer-events-none cursor-grab rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:text-text active:cursor-grabbing group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
           >
             <GripVertical className="h-3.5 w-3.5" />
@@ -142,7 +162,9 @@ export function TodoRow({
         role="checkbox"
         aria-checked={todo.done}
         aria-label={
-          todo.done ? `取消完成：${todo.title}` : `标记完成：${todo.title}`
+ todo.done
+            ? t("todos.row.markPendingAria", { title: todo.title })
+            : t("todos.row.markDoneAria", { title: todo.title })
         }
         onClick={() => onToggle(todo)}
         className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-sm border transition-colors ${
@@ -159,7 +181,9 @@ export function TodoRow({
           <div className="flex min-w-0 flex-1 items-start gap-2">
             {!todo.done && (
               <span
-                title={`优先级：${PRIORITY_LABEL[todo.priority]}`}
+                title={t("todos.row.priorityTitle", {
+                  priority: priorityLabel(todo.priority, locale),
+                })}
                 className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${PRIORITY_DOT[todo.priority]}`}
               />
             )}
@@ -179,12 +203,12 @@ export function TodoRow({
               className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 ui-type-sub leading-4 ${dueChip}`}
               title={
                 overdue
-                  ? `已逾期，原定 ${formatDueLabel(todo.dueAt)}`
-                  : `截止：${formatDueLabel(todo.dueAt)}`
+                  ? t("todos.row.overdueTitle", { date: dueText(todo.dueAt) })
+                  : t("todos.row.dueTitle", { date: dueText(todo.dueAt) })
               }
             >
               <Clock className="h-3 w-3" />
-              {formatDueLabel(todo.dueAt)}
+ {dueText(todo.dueAt)}
             </span>
           )}
         </div>
@@ -202,7 +226,7 @@ export function TodoRow({
                 key={tag}
                 type="button"
                 onClick={() => onTagClick?.(tag)}
-                title={`按标签 #${tag} 筛选`}
+                               title={t("todos.row.filterTagTitle", { tag })}
                 className="rounded-md border border-border px-1.5 py-0.5 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
               >
                 #{tag}
@@ -211,7 +235,7 @@ export function TodoRow({
             {todo.done && todo.completedAt !== null && (
               <span className="inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5 ui-type-sub text-text-muted">
                 <Check className="h-3 w-3" />
-                {formatCompletedAt(todo.completedAt)}
+ {formatCompletedAt(todo.completedAt, Date.now(), locale)}
               </span>
             )}
           </div>
@@ -223,8 +247,8 @@ export function TodoRow({
         <button
           type="button"
           onClick={() => onEdit(todo)}
-          title="编辑"
-          aria-label="编辑"
+          title={t("common.edit")}
+          aria-label={t("common.edit")}
           className="flex h-8 w-8 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
         >
           <Pencil className="h-3.5 w-3.5" />

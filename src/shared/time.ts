@@ -6,6 +6,12 @@
  * 由这些基础函数组合而成，避免把文案差异硬塞进共享层。
  */
 
+import {
+  translate,
+  type Locale,
+  type TranslationKey,
+} from "./i18n/index.ts";
+
 /** 一天的毫秒数 */
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -34,11 +40,27 @@ export function isSameDay(a: number, b: number): boolean {
 }
 
 /** 周几的单字标签：日 / 一 / … / 六 */
-export const WEEKDAY_LABELS = ["日", "一", "二", "三", "四", "五", "六"] as const;
+export const WEEKDAY_LABELS: readonly string[] = [0, 1, 2, 3, 4, 5, 6].map((day) =>
+  translate("zh-CN", `todos.weekday.narrow.${day}` as TranslationKey),
+);
+
+/** 周几的单字标签（按当前语言） */
+export function weekdayNarrow(ts: number, locale: Locale = "zh-CN"): string {
+  return translate(
+    locale,
+    `todos.weekday.narrow.${new Date(ts).getDay()}` as TranslationKey,
+  );
+}
 
 /** 周几的完整短标签：周日 / 周一 */
-export function weekdayShort(ts: number): string {
-  return `周${WEEKDAY_LABELS[new Date(ts).getDay()]}`;
+export function weekdayShort(
+  ts: number,
+  locale: Locale = "zh-CN",
+): string {
+  return translate(
+    locale,
+    `todos.weekday.short.${new Date(ts).getDay()}` as TranslationKey,
+  );
 }
 
 /** HH:mm */

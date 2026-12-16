@@ -8,6 +8,7 @@
 import { writeFile } from "node:fs/promises";
 import { dialog, shell, type OpenDialogOptions } from "electron";
 import { getMainWindow } from "./push";
+import { t } from "../i18n";
 
 /**
  * 弹出文件 / 目录选择框；用户取消时返回 null。
@@ -17,7 +18,7 @@ export async function pickPaths(
   options: OpenDialogOptions,
 ): Promise<string[] | null> {
   const window = getMainWindow();
-  if (!window) throw new Error("窗口未就绪");
+  if (!window) throw new Error(t("shell.main.windowNotReady"));
 
   const result = await dialog.showOpenDialog(window, options);
   if (result.canceled || result.filePaths.length === 0) return null;
@@ -38,7 +39,7 @@ export async function saveTextFile(
   ],
 ): Promise<string | null> {
   const window = getMainWindow();
-  if (!window) throw new Error("窗口未就绪");
+  if (!window) throw new Error(t("shell.main.windowNotReady"));
 
   const result = await dialog.showSaveDialog(window, { defaultPath: defaultName, filters });
   if (result.canceled || !result.filePath) return null;

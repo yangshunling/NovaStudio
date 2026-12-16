@@ -6,6 +6,12 @@
  * description 会同时显示在下拉菜单与会话工具栏的提示里，保持单行可读。
  */
 
+import {
+  translate,
+  type Locale,
+  type TranslationKey,
+} from "./i18n/index.ts";
+
 interface PermissionModeOption {
   value: string;
   label: string;
@@ -47,35 +53,63 @@ export function modeMayAsk(mode: string | null | undefined): boolean {
   );
 }
 
+const PERMISSION_DESCRIPTION_KEYS: Record<string, TranslationKey> = {
+  default: "chat.permission.default.description",
+  auto: "chat.permission.auto.description",
+  acceptEdits: "chat.permission.acceptEdits.description",
+  plan: "chat.permission.plan.description",
+  dontAsk: "chat.permission.dontAsk.description",
+  bypassPermissions: "chat.permission.bypassPermissions.description",
+};
+
+/** 权限模式说明文案；未知模式返回空串 */
+export function permissionModeDescription(
+  value: string,
+  locale: Locale = "zh-CN",
+): string {
+  const key = PERMISSION_DESCRIPTION_KEYS[value];
+  return key ? translate(locale, key) : "";
+}
+
+/** 按指定语言生成权限模式候选列表（默认 zh-CN，保持与既有调用方兼容） */
+export function getPermissionModeOptions(
+  locale: Locale = "zh-CN",
+): readonly PermissionModeOption[] {
+  return PERMISSION_MODE_OPTIONS.map((option) => ({
+    ...option,
+    description: permissionModeDescription(option.value, locale),
+  }));
+}
+
 export const PERMISSION_MODE_OPTIONS: readonly PermissionModeOption[] = [
   {
     value: "default",
     label: "default",
-    description: "只读自动放行，写操作先询问",
+    description: permissionModeDescription("default"),
   },
   {
     value: "auto",
     label: "auto",
-    description: "自动判断风险，高风险仍询问",
+    description: permissionModeDescription("auto"),
   },
   {
     value: "acceptEdits",
     label: "acceptEdits",
-    description: "自动接受文件编辑，其余仍询问",
+    description: permissionModeDescription("acceptEdits"),
   },
   {
     value: "plan",
     label: "plan",
-    description: "只读规划，不修改文件",
+    description: permissionModeDescription("plan"),
   },
   {
     value: "dontAsk",
     label: "dontAsk",
-    description: "不弹询问，未授权直接拒绝",
+    description: permissionModeDescription("dontAsk"),
   },
   {
     value: "bypassPermissions",
     label: "bypassPermissions",
-    description: "跳过全部检查，仅受信环境使用",
+    description: permissionModeDescription("bypassPermissions"),
   },
 ];

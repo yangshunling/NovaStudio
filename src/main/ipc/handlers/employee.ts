@@ -7,9 +7,10 @@
  */
 
 import * as db from "../../db/sqlite";
+import { t } from "../../i18n";
 import { handle } from "../register";
 import { removeEmployeeRuntime } from "../../employees/runtime";
-import { EMPLOYEE_SESSION_IN_USE } from "../../../shared/contracts/ipc";
+import { sanitizeSkillKey } from "../../employees/assets";
 import type { DigitalEmployeeDraft } from "../../../shared/types";
 import type { AgentService } from "../../agents/agent-service";
 import type { WorkflowRunner } from "../../workflow/runner";
@@ -17,8 +18,20 @@ import type { WorkflowRunner } from "../../workflow/runner";
 /** 主进程侧的最低校验：UI 之外也可能直接调用 IPC */
 function normalizeDraft(draft: DigitalEmployeeDraft): DigitalEmployeeDraft {
   const name = draft.name.trim();
-  if (!name) throw new Error("数字员工名称不能为空");
-  if (name.length > 60) throw new Error("数字员工名称不能超过 60 个字符");
+  if (!name) throw new Error(t("assets.main.emp.nameEmpty"));
+  if (name.length > 60)
+    throw new Error(t("assets.main.emp.nameTooLong"));
+  // 技能引用键会被拼进员工 home 的目录名，入口即拒绝路径越界字符
+  for (const skill of draft.skills ?? []) {
+    const raw = skill.assetId || skill.name || "";
+    if (!sanitizeSkillKey(raw)) {
+      throw new Error(
+        t("assets.main.emp.badSkillRef", {
+          name: skill.name || raw || t("assets.main.emp.unnamed"),
+        }),
+      );
+    }
+  }
   return { ...draft, name };
 }
 
@@ -65,9 +78,7 @@ export function registerEmployeeHandlers(
      * 必须先拦住。用运行启动时的图快照判断，运行期间改节点也绕不过去。
      */
     if (runner.hasActiveRunUsingEmployee(id)) {
-      throw new Error(
-        "无法删除：该数字员工正在被工作流运行使用，请先终止运行",
-      );
+      throw new Error(t("assets.main.emp.inWorkflow"));
     }
 
     /*
@@ -76,17 +87,20 @@ export function registerEmployeeHandlers(
      * 已经不是本轮实际在用的那个；这里按运行快照（run 启动时的员工）判断。
      */
     if (service.isEmployeeInUse(id)) {
-      throw new Error("无法删除：该数字员工正在被会话使用，请先停止运行");
+      throw new Error(t("assets.main.emp.inSession"));
     }
 
     // 删除前必须确认没有工作流仍在使用：否则这些节点会在下次运行时
     // 直接报「员工不存在」，属于不可感知的静默故障。工作流引用不允许强制删除。
     const workflows = findWorkflowsUsingEmployee(id);
     if (workflows.length > 0) {
-      const shown = workflows.slice(0, 3).join("、");
-      const rest = workflows.length > 3 ? ` 等 ${workflows.length} 个` : "";
+      const shown = workflows.slice(0, 3).join(t("assets.main.listSep"));
+      const rest =
+        workflows.length > 3
+          ? t("assets.main.andMore", { count: workflows.length })
+          : "";
       throw new Error(
-        `无法删除：工作流「${shown}」${rest}正在使用该员工，请先在节点中解除绑定`,
+        t("assets.main.emp.workflowUsing", { shown, rest }),
       );
     }
 
@@ -98,12 +112,20 @@ export function registerEmployeeHandlers(
     if (sessions.length > 0 && !force) {
       const shown = sessions
         .slice(0, 3)
-        .map((session) => `「${session.title}」`)
-        .join("、");
-      const rest = sessions.length > 3 ? " 等" : "";
+        .map((session) =>
+          t("assets.main.emp.sessionTitle", { title: session.title }),
+        )
+        .join(t("assets.main.listSep"));
+      const rest =
+        sessions.length > 3 ? t("assets.main.emp.andMoreShort") : "";
       throw new Error(
-        `${EMPLOYEE_SESSION_IN_USE}：${shown}${rest} ${sessions.length} 个会话正在使用该员工。` +
-          "删除后这些会话会解除绑定并退回普通模式（本地历史保留），确认删除请重试。",
+        t("assets.main.emp.sessionUsing", {
+          marker: t("assets.main.emp.sessionUsingMarker"),
+          shown,
+          rest,
+          count: sessions.length,
+        }) +
+          t("assets.main.emp.sessionUsingHint"),
       );
     }
 

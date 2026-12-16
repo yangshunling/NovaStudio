@@ -19,6 +19,7 @@ import {
   type ReportRange,
   type WeeklyReportOptions,
 } from "../../shared/report";
+import { getMainLocale, t } from "../i18n";
 
 /** 周报通常比提交信息长，但仍要防止无限等待 */
 const GENERATE_TIMEOUT_MS = 120_000;
@@ -36,14 +37,20 @@ interface GenerateWeeklyReportInput {
 export async function generateWeeklyReport(
   input: GenerateWeeklyReportInput,
 ): Promise<string> {
-  const bundle = collectReportBundle(db.listTodos(), input.range, input.options);
+  const locale = getMainLocale();
+  const bundle = collectReportBundle(
+    db.listTodos(),
+    input.range,
+    input.options,
+    locale,
+  );
   if (bundle.entries.length === 0) {
-    throw new Error("所选周期没有符合条件的记录");
+    throw new Error(t("todos.report.errorEmpty"));
   }
 
-  const provider = resolveCompletionProvider("自动生成周报");
+  const provider = resolveCompletionProvider(t("todos.report.purpose"));
   const raw = await provider.complete({
-    prompt: buildWeeklyReportPrompt(bundle, input.range, input.options),
+    prompt: buildWeeklyReportPrompt(bundle, input.range, input.options, locale),
     cwd: db.getSetting("defaultCwd")?.trim() || homedir(),
     timeoutMs: GENERATE_TIMEOUT_MS,
     onChunk: input.onChunk,
@@ -51,6 +58,6 @@ export async function generateWeeklyReport(
   });
 
   const markdown = stripReportMarkdown(raw);
-  if (!markdown) throw new Error("模型没有返回内容，请重试");
+  if (!markdown) throw new Error(t("todos.report.errorNoContent"));
   return markdown;
 }

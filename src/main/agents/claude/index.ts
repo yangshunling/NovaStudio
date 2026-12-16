@@ -33,20 +33,19 @@ import type {
   RunSession,
 } from "../types";
 import { startLineRun } from "../line-run";
-import { spawnChild, type Transport } from "../transport";
+import { execCli, spawnChild, type Transport } from "../transport";
+import { trackChildProcess } from "../child-processes";
 import { probeVersion } from "../probe";
 import { manifest } from "./manifest";
 import { createDecoder, createStreamDecoder, extractSessionId } from "./parse";
-import { buildUserInput, usesStreamJsonInput } from "./input";
+import { buildUserInput } from "./input";
+import { buildAbortControlLines } from "./control";
 import { createLineStartsResolver } from "./file-lines";
 import { prepareClaudeChatRun } from "./chat-runtime";
 import { prepareClaudeWorkflowRun } from "./prepare";
 import { getClaudeSettingsView } from "./settings";
 import { encodeControlResponse, toCliPermissionMode } from "./permission";
-import {
-  DEFAULT_PERMISSION_MODE,
-  modeMayAsk,
-} from "../../../shared/permission";
+import { DEFAULT_PERMISSION_MODE } from "../../../shared/permission";
 import { formatModelEntry } from "./models";
 import { checkClaudeUpgrade, installClaude, upgradeClaude } from "./upgrade";
 import {
@@ -54,10 +53,31 @@ import {
   fileVersion,
   locateSessionFile,
   readHistory as readHistoryFile,
+  readSubagentTranscript as readSubagentTranscriptFile,
 } from "./sessions";
 import { errorMessage } from "../../../shared/error";
+import { t } from "../../i18n";
 
 const BIN = "claude";
+
+/**
+ * 是否支持 --forward-subagent-text（把子代理文本 / 思考 / 工具调用带
+ * parent_tool_use_id 转发到主事件流）。较旧版本没有该开关，传了会直接拒绝启动，
+ * 因此在 detect 时探测一次并缓存；未知时保持保守（不传），子代理仍显示为卡片。
+ */
+let forwardSubagentText = false;
+let forwardProbeStarted = false;
+function probeForwardSubagentText(): void {
+  if (forwardProbeStarted) return;
+  forwardProbeStarted = true;
+  void execCli([BIN, "--help"], 5_000)
+    .then((help) => {
+      forwardSubagentText = help.includes("--forward-subagent-text");
+    })
+    .catch(() => {
+      forwardSubagentText = false;
+    });
+}
 
 /**
  * 系统提示词落成临时文件。
@@ -88,6 +108,8 @@ function writeSystemPromptFile(prompt: string): {
 const COMPLETE_TIMEOUT_MS = 120_000;
 /** 一次性生成只保留诊断尾部，避免异常输出占满内存 */
 const COMPLETE_STDERR_LIMIT = 4000;
+/** stdout 上限：异常刷屏时只保留尾部，避免撑爆内存 */
+const COMPLETE_STDOUT_LIMIT = 2 * 1024 * 1024;
 
 /**
  * 解析 `--output-format json` 的结果。
@@ -134,6 +156,8 @@ function completeOnce(opts: CompleteOptions): Promise<string> {
     let transport: Transport | null = null;
     let timer: NodeJS.Timeout | null = null;
     let removeAbortListener: (() => void) | null = null;
+    /** 注销一次性子进程登记（退出清理表） */
+    let untrack: (() => void) | null = null;
 
     const settle = (action: () => void) => {
       if (settled) return;
@@ -141,17 +165,21 @@ function completeOnce(opts: CompleteOptions): Promise<string> {
       if (timer) clearTimeout(timer);
       removeAbortListener?.();
       action();
+      untrack?.();
+      untrack = null;
     };
 
     timer = setTimeout(() => {
-      settle(() =>
+      settle(() => {
+        transport?.kill();
         reject(
           new Error(
-            `生成超时（${Math.round(limit / 1000)} 秒），请稍后重试`,
+            t("agents.error.generateTimeout", {
+              seconds: Math.round(limit / 1000),
+            }),
           ),
-        ),
-      );
-      transport?.kill();
+        );
+      });
     }, limit);
 
     /*
@@ -179,6 +207,9 @@ function completeOnce(opts: CompleteOptions): Promise<string> {
       {
         onData: (chunk) => {
           stdout += chunk;
+          if (stdout.length > COMPLETE_STDOUT_LIMIT) {
+            stdout = stdout.slice(-COMPLETE_STDOUT_LIMIT);
+          }
           opts.onChunk?.(chunk);
         },
         onStderr: (chunk) => {
@@ -192,13 +223,18 @@ function completeOnce(opts: CompleteOptions): Promise<string> {
           } else {
             settle(() =>
               reject(
-                new Error(stderr.trim() || `Claude 进程退出码 ${code}`),
+                new Error(
+                stderr.trim() ||
+                  t("agents.error.claudeExitCode", { code }),
+              ),
               ),
             );
           }
         },
       },
     );
+
+    untrack = trackChildProcess(transport);
 
     /*
      * 取消信号在 spawn 之后注册：这样 abort 时一定已经拿到真实进程，
@@ -207,13 +243,17 @@ function completeOnce(opts: CompleteOptions): Promise<string> {
     const signal = opts.signal;
     if (signal) {
       if (signal.aborted) {
-        settle(() => reject(new Error("已取消")));
-        transport.kill();
+               settle(() => {
+          transport.kill();
+          reject(new Error(t("agents.error.canceled")));
+        });
         return;
       }
       const onAbort = () => {
-        settle(() => reject(new Error("已取消")));
-        transport?.kill();
+        settle(() => {
+          transport?.kill();
+          reject(new Error(t("agents.error.canceled")));
+        });
       };
       signal.addEventListener("abort", onAbort);
       removeAbortListener = () => signal.removeEventListener("abort", onAbort);
@@ -226,7 +266,11 @@ function completeOnce(opts: CompleteOptions): Promise<string> {
 export const provider: AgentProvider = {
   manifest,
 
-  detect: () => probeVersion(BIN),
+  detect: async () => {
+    const status = await probeVersion(BIN);
+    if (status.installed) probeForwardSubagentText();
+    return status;
+  },
 
   checkUpgrade: () => checkClaudeUpgrade(),
 
@@ -240,7 +284,7 @@ export const provider: AgentProvider = {
     return {
       configPath,
       configExists: existsSync(configPath),
-      configNote: "直接使用本机 Claude Code 配置（登录、MCP、Skill、插件等）",
+      configNote: t("agents.runtimeConfig.configNote"),
     };
   },
 
@@ -249,15 +293,21 @@ export const provider: AgentProvider = {
     try {
       const view = getClaudeSettingsView();
       const config: Record<string, string> = {
-        "配置文件": view.settingsPath,
-        "默认模型": formatModelEntry(view.defaultModel) || "（未设置，使用 CLI 默认）",
-        "权限模式": view.permissionMode,
-        "Base URL": view.baseUrl || "（官方默认）",
-        "API Key": view.hasApiKey ? view.apiKeyHint : "未配置",
+        [t("agents.runtimeConfig.settingsFile")]: view.settingsPath,
+        [t("agents.runtimeConfig.defaultModel")]:
+          formatModelEntry(view.defaultModel) ||
+          t("agents.runtimeConfig.defaultModelUnset"),
+        [t("agents.runtimeConfig.permissionMode")]: view.permissionMode,
+        "Base URL": view.baseUrl || t("agents.runtimeConfig.officialDefault"),
+        "API Key": view.hasApiKey
+          ? view.apiKeyHint
+          : t("agents.runtimeConfig.notConfigured"),
       };
       for (const [alias, entry] of Object.entries(view.modelAliases)) {
         const formatted = formatModelEntry(entry);
-        if (formatted) config[`模型别名 ${alias}`] = formatted;
+        if (formatted) {
+          config[t("agents.runtimeConfig.modelAlias", { alias })] = formatted;
+        }
       }
 
       /*
@@ -267,14 +317,14 @@ export const provider: AgentProvider = {
       const secret = /(token|secret|password|passwd|auth|api[-_]?key|access[-_]?key|credential)/i;
       for (const [key, value] of Object.entries(process.env)) {
         if (!value || !/^(ANTHROPIC|CLAUDE|MCP)_/i.test(key)) continue;
-        config[`宿主环境 ${key}`] = secret.test(key)
-          ? `（已隐藏，长度 ${value.length}）`
+        config[t("agents.runtimeConfig.hostEnv", { key })] = secret.test(key)
+          ? t("agents.runtimeConfig.hidden", { length: value.length })
           : value;
       }
       return config;
     } catch (err) {
       return {
-        "配置读取失败": errorMessage(err),
+        [t("agents.runtimeConfig.readFailed")]: errorMessage(err),
       };
     }
   },
@@ -308,6 +358,8 @@ export const provider: AgentProvider = {
       "--include-partial-messages",
     ];
     if (opts.sessionRef) args.push("--resume", opts.sessionRef);
+    // 子代理详情实时转发（只在支持该开关的新版本 CLI 上启用）
+    if (forwardSubagentText) args.push("--forward-subagent-text");
 
     /*
      * 会话级权限：宿主已把「会话快照 / Agent 默认值」解析成 settings 命名，
@@ -329,13 +381,18 @@ export const provider: AgentProvider = {
     }
 
     /*
-     * 交互式工具授权：只有带 UI 的聊天运行、且模式可能 ask 时才启用。
+     * 交互式工具授权与用户询问：只要带 UI 的聊天运行就启用。
+     *
+     * 不能再用 modeMayAsk 收窄：`bypassPermissions`（Nova 默认）下普通工具
+     * 仍自动放行，但 CLI 只有在挂上 `--permission-prompt-tool stdio` 后才会
+     * 把 AskUserQuestion 工具暴露给模型，并通过控制通道把问卷发给宿主。
+     * `dontAsk` / `plan` 由 CLI 自己决定是否拒绝或转发。
+     *
      * CLI 会把 can_use_tool 发到 stdout 的控制通道，宿主必须把
      * control_response 写回同一根 stdin，因此还要强制 stream-json 输入
      * 并保持 stdin 打开。
      */
-    const interactive =
-      opts.allowPermissionPrompts === true && modeMayAsk(opts.permissionMode);
+    const interactive = opts.allowPermissionPrompts === true;
     if (interactive) args.push("--permission-prompt-tool", "stdio");
 
     /*
@@ -344,8 +401,13 @@ export const provider: AgentProvider = {
      * - 交互授权：控制应答要写回 stdin
      * CLI 要求该输入格式与 stream-json 输出搭配（输出格式本来就是）。
      */
-    const streamInput = usesStreamJsonInput(opts.images, interactive);
-    if (streamInput) args.push("--input-format", "stream-json");
+    /*
+     * 统一使用 stream-json 输入并保持 stdin 打开：
+     * 控制应答（权限询问）和中断控制请求（stop_task / interrupt）都要写回
+     * 同一根 stdin；收到 result 行后仍由 line-run 关闭 stdin 让 CLI 正常退出。
+     */
+    const streamInput = true;
+    args.push("--input-format", "stream-json");
 
     // 系统提示词同样是多行文本，写入临时文件后用 --append-system-prompt-file
     const systemPrompt = opts.opts?.systemPrompt;
@@ -365,27 +427,23 @@ export const provider: AgentProvider = {
       args: [...args],
       cwd: opts.cwd,
       stdin: streamInput
-        ? "任务输入（stream-json 用户消息；内容见「任务输入」章节）"
-        : "任务输入（prompt 通过 stdin 传入，内容见「任务输入」章节）",
+        ? t("agents.invocation.stdinStreamJson")
+        : t("agents.invocation.stdinPrompt"),
       env: opts.env,
       envRemove: opts.envRemove,
       notes: [
-        "prompt 通过 stdin 传入，不在命令行参数中（避免 Windows cmd.exe 截断换行）",
-        streamInput
-          ? "使用 --input-format stream-json 传入用户消息"
-          : "",
-        interactive
-          ? "本轮启用交互式工具授权：--permission-prompt-tool stdio（控制应答写回 stdin）"
-          : "",
-        systemPromptFile
-          ? "系统提示词写入临时文件后通过 --append-system-prompt-file 传入"
-          : "",
+        t("agents.invocation.promptViaStdinNote"),
+        streamInput ? t("agents.invocation.streamInputNote") : "",
+        interactive ? t("agents.invocation.interactiveNote") : "",
+        systemPromptFile ? t("agents.invocation.systemPromptNote") : "",
         model
-          ? `模型来自会话配置：${model}（不写回 settings.json）`
-          : "未传 --model：模型由本机 Claude settings.json 决定",
+          ? t("agents.invocation.modelFromSession", { model })
+          : t("agents.invocation.defaultModelNote"),
         cliPermissionMode
-          ? `权限模式来自会话级配置：${cliPermissionMode}`
-          : "未传 --permission-mode：权限由本机 Claude settings.json 决定",
+          ? t("agents.invocation.permissionFromSession", {
+              mode: cliPermissionMode,
+            })
+          : t("agents.invocation.defaultPermissionNote"),
       ].filter(Boolean) as string[],
     });
 
@@ -397,8 +455,9 @@ export const provider: AgentProvider = {
         // Windows 下由 transport 显式经 cmd.exe 解析 .cmd 入口。
         // stream-json 本身逐行输出，不需要 TTY 也能实时流式。
         stdin: buildUserInput(opts.prompt, opts.images, streamInput),
-        // 交互授权时 stdin 要保持打开，回写 control_response；收到 result 再关
-        keepStdinOpen: interactive,
+        // stdin 保持打开以支持 control_request；收到 result 行再关闭
+        keepStdinOpen: true,
+        abortControlLines: buildAbortControlLines,
         onControlMessage: opts.onControl,
         timeoutMs: opts.timeoutMs,
         env: opts.env,
@@ -470,5 +529,10 @@ export const provider: AgentProvider = {
   /** 原始 JSONL 路径：`#` 会话引用只传路径，由 Agent 自己读取 */
   async sessionFilePath(ref, ctx) {
     return locateSessionFile(ctx.cwd, ref, ctx.configDir);
+  },
+
+  /** 子代理完整对话：详情抽屉懒加载，读取 <sessionId>/subagents/agent-<id>.jsonl */
+  async readSubagentTranscript(ref, ctx, agentId) {
+    return readSubagentTranscriptFile(ref, ctx.cwd, ctx.configDir, agentId);
   },
 };

@@ -18,6 +18,8 @@ import { ChevronDown, Folder } from "lucide-react";
 import { useChatStore } from "../../stores/chat";
 import { switchWorkspace } from "../../lib/workspace-switch";
 import { requestComposerFocus } from "../../lib/chat-events";
+import { useT } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import {
   buildWorkspaceItems,
   useWorkspaceDefaultCwd,
@@ -25,6 +27,8 @@ import {
 } from "./WorkspaceMenu";
 
 export function ProjectSelector() {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   const projects = useChatStore((s) => s.projects);
   const currentProjectId = useChatStore((s) => s.currentProjectId);
   const setViewMode = useChatStore((s) => s.setViewMode);
@@ -48,23 +52,26 @@ export function ProjectSelector() {
    * 键盘高亮与点击共用同一份索引，避免顺序漂移。
    */
   const menuItems = useMemo(
-    () => buildWorkspaceItems({ projects, currentProjectId, defaultCwd }),
-    [projects, currentProjectId, defaultCwd],
+    () =>
+      buildWorkspaceItems({ projects, currentProjectId, defaultCwd, locale }),
+    [projects, currentProjectId, defaultCwd, locale],
   );
 
-  /** 搜索时只过滤工作区，解绑与「管理工作区」始终保留 */
+  /**
+   * 搜索时只匹配工作区；管理入口不进入搜索态的键盘索引，
+   * 避免搜索无结果时按 Enter 误跳到「工作区」页面（鼠标仍可点击底部管理项）。
+   */
   const visibleItems = useMemo(() => {
     const keyword = query.trim().toLowerCase();
     if (!keyword) return menuItems;
     return menuItems.filter(
       (item) =>
-        item.kind === "manage" ||
-        item.name.toLowerCase().includes(keyword) ||
-        item.detail.toLowerCase().includes(keyword) ||
-        (item.title ?? "").toLowerCase().includes(keyword),
+        item.kind !== "manage" &&
+        (item.name.toLowerCase().includes(keyword) ||
+          item.detail.toLowerCase().includes(keyword) ||
+          (item.title ?? "").toLowerCase().includes(keyword)),
     );
   }, [menuItems, query]);
-
   /** 绑定 / 切换 / 解绑。已开始的会话换目录前确认上下文重置 */
   const choose = async (projectId: string | null) => {
     setOpen(false);
@@ -132,6 +139,8 @@ export function ProjectSelector() {
       if (e.key === "Enter") {
         // 阻止聚焦在触发器上的按钮再触发一次 click（否则会先执行再切回关闭）
         e.preventDefault();
+        // 搜索态没有匹配项时不做任何事，不能误触发「管理工作区」
+        if (query.trim() && visibleItems.length === 0) return;
         activateRef.current(hoverIdx);
       }
     };
@@ -141,7 +150,7 @@ export function ProjectSelector() {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open, visibleItems.length, hoverIdx]);
+  }, [open, visibleItems.length, hoverIdx, query]);
 
   // 搜索词变化时把高亮移回第一项
   useEffect(() => {
@@ -171,8 +180,8 @@ export function ProjectSelector() {
         }}
         title={
           currentProject
-            ? `工作目录：${currentProject.cwd}（切换会重置 AI 上下文）`
-            : "为本次会话指定一个工作区（可选）"
+            ? t("chat.project.titleWithCwd", { cwd: currentProject.cwd })
+            : t("chat.project.titleNoProject")
         }
         aria-haspopup="menu"
         aria-expanded={open}
@@ -186,7 +195,7 @@ export function ProjectSelector() {
           }`}
         />
         <span className="min-w-0 truncate text-left font-medium text-text">
-          {currentProject?.name ?? "指定工作区"}
+          {currentProject?.name ?? t("chat.project.placeholder")}
         </span>
         <ChevronDown
           className={`h-icon-sm w-icon-sm shrink-0 text-text-muted transition-transform ${
@@ -204,7 +213,7 @@ export function ProjectSelector() {
           align="left"
           items={visibleItems}
           hoverIdx={hoverIdx}
-          emptyHint="还没有工作区，先到「工作区」页面登记一个本地目录。"
+          emptyHint={t("chat.workspace.emptyHint")}
           query={query}
           onQueryChange={setQuery}
           searchRef={searchRef}

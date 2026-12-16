@@ -10,6 +10,11 @@
  */
 
 import type { UsageBucket } from "@shared/usage";
+import {
+  translate,
+  type Locale,
+  type TranslationKey,
+} from "../../../shared/i18n/index.ts";
 
 interface UsageWorkbookMeta {
   /** 例如「近 30 天」 */
@@ -22,20 +27,21 @@ interface UsageWorkbookMeta {
 interface UsageWorkbookInput {
   buckets: readonly UsageBucket[];
   meta: UsageWorkbookMeta;
+  /** 导出语言；默认 zh-CN 以保持既有测试兼容 */
+  locale?: Locale;
 }
 
-const SHEET_NAME = "用量明细";
-const HEADERS = [
-  "时间",
-  "缓存读取",
-  "输入",
-  "缓存写入",
-  "输出",
-  "合计",
-  "费用（USD）",
-  "轮次",
-  "会话",
-] as const;
+const WORKBOOK_HEADER_KEYS: readonly TranslationKey[] = [
+  "usage.table.time",
+  "usage.series.cacheRead",
+  "usage.series.input",
+  "usage.series.cacheWrite",
+  "usage.series.output",
+  "usage.table.total",
+  "usage.workbook.costUsd",
+  "usage.workbook.turns",
+  "usage.workbook.sessions",
+];
 
 /** 数据从第 4 行开始：1 标题、2 说明、3 表头 */
 const FIRST_DATA_ROW = 4;
@@ -234,9 +240,9 @@ const ROOT_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
 </Relationships>`;
 
-const WORKBOOK = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+const WORKBOOK = (sheetName: string) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheets><sheet name="${SHEET_NAME}" sheetId="1" r:id="rId1"/></sheets>
+<sheets><sheet name="${escapeXml(sheetName)}" sheetId="1" r:id="rId1"/></sheets>
 </workbook>`;
 
 const WORKBOOK_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -296,7 +302,11 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 
 /** 生成 xlsx 字节。纯函数：同样输入得到同样结构（时间戳只影响元信息与 ZIP 时间）。 */
 export function buildUsageWorkbook(input: UsageWorkbookInput): ArrayBuffer {
-  const { buckets, meta } = input;
+  const { buckets, meta, locale = "zh-CN" } = input;
+  const tr = (key: TranslationKey, params?: Record<string, string | number>) =>
+    translate(locale, key, params);
+  const sheetName = tr("usage.workbook.sheetName");
+  const headers = WORKBOOK_HEADER_KEYS.map((key) => tr(key));
   const totals = buckets.reduce(
     (acc, bucket) => {
       acc.cacheRead += bucket.tokens.cacheRead;
@@ -322,7 +332,7 @@ export function buildUsageWorkbook(input: UsageWorkbookInput): ArrayBuffer {
   const headerRow = rowXml(
     3,
     24,
-    HEADERS.map((header, index) =>
+       headers.map((header, index) =>
       textCell(`${columnName(index)}3`, 1, header),
     ),
   );
@@ -349,7 +359,7 @@ export function buildUsageWorkbook(input: UsageWorkbookInput): ArrayBuffer {
   const totalRow = FIRST_DATA_ROW + buckets.length;
   const dataEndRow = FIRST_DATA_ROW + buckets.length - 1;
   const totalXml = rowXml(totalRow, 20, [
-    textCell(`A${totalRow}`, 7, "合计"),
+    textCell(`A${totalRow}`, 7, tr("usage.workbook.total")),
     numberCell(`B${totalRow}`, 8, Math.round(totals.cacheRead)),
     numberCell(`C${totalRow}`, 8, Math.round(totals.input)),
     numberCell(`D${totalRow}`, 8, Math.round(totals.cacheWrite)),
@@ -360,14 +370,16 @@ export function buildUsageWorkbook(input: UsageWorkbookInput): ArrayBuffer {
     textCell(`I${totalRow}`, 7, "—"),
   ]);
 
-  const title = rowXml(1, 30, [textCell("A1", 5, "Nova 用量统计")]);
+  const title = rowXml(1, 30, [textCell("A1", 5, tr("usage.workbook.title"))]);
   const metaRow = rowXml(2, 18, [
     textCell(
       "A2",
       6,
-      `区间：${meta.rangeLabel}　筛选：${meta.filters || "全部"}　导出时间：${formatStamp(
-        meta.generatedAt,
-      )}`,
+      tr("usage.workbook.meta", {
+        range: meta.rangeLabel,
+        filters: meta.filters || tr("usage.workbook.all"),
+        time: formatStamp(meta.generatedAt),
+      }),
     ),
   ]);
 
@@ -391,7 +403,7 @@ export function buildUsageWorkbook(input: UsageWorkbookInput): ArrayBuffer {
   const bytes = zip([
     { name: "[Content_Types].xml", data: encode(CONTENT_TYPES) },
     { name: "_rels/.rels", data: encode(ROOT_RELS) },
-    { name: "xl/workbook.xml", data: encode(WORKBOOK) },
+    { name: "xl/workbook.xml", data: encode(WORKBOOK(sheetName)) },
     { name: "xl/_rels/workbook.xml.rels", data: encode(WORKBOOK_RELS) },
     { name: "xl/styles.xml", data: encode(STYLES) },
     { name: "xl/worksheets/sheet1.xml", data: encode(sheet) },

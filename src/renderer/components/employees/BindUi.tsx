@@ -5,6 +5,7 @@
 import { Plus, Trash2, type LucideIcon } from "lucide-react";
 import { Button } from "../ui/Button";
 import { EmptyBlock } from "../ui/EmptyState";
+import { useT } from "../../i18n";
 
 /**
  * 绑定动作：未绑定显示「添加」，已绑定显示「移除」。
@@ -19,6 +20,7 @@ export function BindAction({
   onAdd: () => void;
   onRemove: () => void;
 }) {
+  const t = useT();
   if (!bound) {
     return (
       <Button
@@ -27,7 +29,7 @@ export function BindAction({
         icon={<Plus className="h-3 w-3" />}
         onClick={onAdd}
       >
-        添加
+        {t("assets.bind.add")}
       </Button>
     );
   }
@@ -36,11 +38,11 @@ export function BindAction({
     <button
       type="button"
       onClick={onRemove}
-      title="从员工中移除"
+      title={t("assets.bind.removeFromEmployee")}
       className="flex shrink-0 items-center gap-1 rounded-lg border border-error/25 bg-error-bg px-2.5 py-1.5 ui-type-label text-error transition-colors hover:bg-error/10"
     >
       <Trash2 className="h-3 w-3" />
-      移除
+      {t("assets.bind.remove")}
     </button>
   );
 }

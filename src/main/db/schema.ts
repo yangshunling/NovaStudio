@@ -11,6 +11,7 @@ import { DB_PATH, ensureDataDirs } from "../utils/paths";
 import { closeDatabase, getDb, openDatabase } from "./connection";
 import { setKnowledgeFtsReady } from "./fts-state";
 import { interruptStaleWorkflowRuns } from "./repositories/workflow-runs";
+import { t } from "../i18n";
 
 const SCHEMA_VERSION = 1;
 
@@ -24,7 +25,10 @@ function resetLegacyDatabase(): void {
   if (version === SCHEMA_VERSION) return;
   if (version > SCHEMA_VERSION) {
     throw new Error(
-      `数据库 schema 版本 ${version} 高于当前应用支持的 ${SCHEMA_VERSION}`,
+      t("shell.main.db.schemaTooNew", {
+        version,
+        supported: SCHEMA_VERSION,
+      }),
     );
   }
 

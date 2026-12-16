@@ -21,6 +21,7 @@
  */
 
 import { existsSync } from "fs";
+import { t } from "../i18n";
 import {
   chmod,
   cp,
@@ -37,7 +38,7 @@ import {
 import { dirname, join, resolve } from "path";
 import type { DigitalEmployee } from "../../shared/types";
 import { errorMessage } from "../../shared/error";
-import { DATA_DIR } from "../utils/paths";
+import { DATA_DIR, isInside } from "../utils/paths";
 import { writeJsonFile } from "../utils/fs";
 import { assertId } from "../utils/ids";
 import { createSerialQueue } from "../utils/serial-queue";
@@ -59,7 +60,7 @@ const LEGACY_RUNTIME_ROOT = join(DATA_DIR, "employee-runtime");
 
 /** 员工运行时根目录：~/.novastudio/runtime/<employeeId>/ */
 function employeeRuntimeDir(employeeId: string): string {
-  assertId(employeeId, "员工");
+  assertId(employeeId, t("assets.main.employee.label"));
   return join(RUNTIME_ROOT, employeeId);
 }
 
@@ -180,7 +181,7 @@ export function syncEmployeeRuntime(
       join(home, "settings.json"),
       0o644,
       warnings,
-      "未找到本机 Claude settings.json，员工会话将使用 Claude 内置默认配置。",
+      t("assets.main.emp.noSettings"),
     );
     await syncFile(
       claudeCredentialsPath(),
@@ -190,7 +191,7 @@ export function syncEmployeeRuntime(
       // 已通过环境变量 / settings.json / apiKeyHelper 认证时，缺凭证文件是正常的
       hasClaudeAuth()
         ? ""
-        : "未检测到 Claude 登录凭证或 API Key，员工会话可能无法完成认证。",
+        : t("assets.main.emp.noAuth"),
     );
 
     const projection = await projectEmployeeAssets(employee, {
@@ -308,20 +309,31 @@ async function projectSkills(
   if (await isLink(skillsDir)) await removePath(skillsDir);
   await mkdir(skillsDir, { recursive: true });
 
-  const skills = resolveEmployeeSkills(employee);
+  const skills = resolveEmployeeSkills(employee, warnings);
   const expected = new Set(skills.map((skill) => skill.targetKey));
   for (const name of await safeReaddir(skillsDir)) {
     // 链接和旧副本都用同一条安全删除路径
     if (!expected.has(name)) await removePath(join(skillsDir, name));
   }
 
+  const skillsRoot = resolve(skillsDir);
   const injected: string[] = [];
   for (const skill of skills) {
-    const target = join(skillsDir, skill.targetKey);
+    /*
+     * 兜底：resolveEmployeeSkills 已校验引用键，这里再确认解析结果确实
+     * 落在 skillsDir 内，避免后续删除 / 建链 / 复制越出员工 home。
+     */
+    const target = resolve(skillsDir, skill.targetKey);
+    if (!isInside(skillsRoot, target) || target === skillsRoot) {
+      warnings.push(
+        t("assets.main.emp.skillBadDir", { name: skill.name }),
+      );
+      continue;
+    }
 
     if (!existsSync(skill.source)) {
       warnings.push(
-        `技能「${skill.name}」在本机 ~/.claude/skills 中不存在，已跳过。`,
+        t("assets.main.emp.skillMissing", { name: skill.name }),
       );
       await removePath(target);
       continue;
@@ -333,7 +345,9 @@ async function projectSkills(
       if (!(await createDirLink(skill.source, target))) {
         // 跨盘 / 权限等原因无法建链：回退复制
         await cp(skill.source, target, { recursive: true, force: true });
-        warnings.push(`技能「${skill.name}」无法创建链接，已复制副本。`);
+        warnings.push(
+          t("assets.main.emp.skillCopied", { name: skill.name }),
+        );
       }
     }
 
@@ -356,7 +370,7 @@ async function projectMcp(
   for (const server of servers) {
     if (!server.definition) {
       warnings.push(
-        `MCP「${server.name}」在本机 Claude 配置中不存在，已跳过。`,
+        t("assets.main.emp.mcpMissing", { name: server.name }),
       );
       continue;
     }
@@ -397,7 +411,9 @@ async function syncFile(
       // Windows 下 chmod 基本无副作用；失败不影响运行
     });
   } catch (err) {
-    warnings.push(`配置同步失败（${errorMessage(err)}），本次沿用旧副本。`);
+    warnings.push(
+      t("assets.main.emp.syncFailed", { error: errorMessage(err) }),
+    );
   }
 }
 
@@ -416,7 +432,7 @@ export async function syncClaudeBaseFiles(
     join(home, "settings.json"),
     0o644,
     warnings,
-    "未找到本机 Claude settings.json，会话将使用 Claude 内置默认配置。",
+    t("assets.main.emp.noSettingsShort"),
   );
   await syncFile(
     claudeCredentialsPath(),
@@ -425,7 +441,7 @@ export async function syncClaudeBaseFiles(
     warnings,
     hasClaudeAuth()
       ? ""
-      : "未检测到 Claude 登录凭证或 API Key，会话可能无法完成认证。",
+      : t("assets.main.emp.noAuthShort"),
   );
 }
 

@@ -13,6 +13,7 @@ import {
   BindChip,
 } from "../AssetBindTab";
 import type { EmployeeSkill, SkillAsset } from "@shared/types";
+import { useT } from "../../../i18n";
 
 export function SkillsTab({
   skills,
@@ -21,21 +22,26 @@ export function SkillsTab({
   skills: EmployeeSkill[];
   onChange: (skills: EmployeeSkill[]) => void;
 }) {
+  const t = useT();
   /** 可添加到员工的候选：Claude 全局技能（与技能页共用同一份缓存） */
   const { items: catalog, loading, error: loadError } =
     useAssetCatalog(useSkillsStore);
 
   return (
     <AssetBindTab<SkillAsset, EmployeeSkill>
-      intro="直接在下方列表中添加这位员工可使用的技能。技能内容统一在「Skill」页面管理，这里只保存引用，修改技能时所有员工同时生效。运行时是否生效取决于工作流节点选择的 Agent，不支持时会忽略并写入运行告警。"
+      intro={t("assets.skillsTab.intro")}
       catalog={catalog}
       loading={loading}
-      error={loadError ? `技能库加载失败：${loadError}` : null}
-      loadingText="正在扫描技能库"
+      error={
+        loadError
+          ? t("assets.skillsTab.loadFailed", { error: loadError })
+          : null
+      }
+      loadingText={t("assets.skillsTab.scanning")}
       empty={{
         icon: Sparkles,
-        text: "技能库还是空的",
-        hint: "请先在「Skill」页面导入技能。",
+        text: t("assets.skillsTab.empty"),
+        hint: t("assets.skillsTab.emptyHint"),
       }}
       bindings={skills}
       onChange={onChange}
@@ -46,8 +52,8 @@ export function SkillsTab({
         name: asset.name,
         enabled: true,
       })}
-      toggleLabel="启用技能"
-      orphanHint="以下绑定来自旧版路径、已删除或不可注入的技能："
+      toggleLabel={t("assets.skillsTab.toggle")}
+      orphanHint={t("assets.skillsTab.orphanHint")}
       renderAssetMeta={(asset) => {
         const problems = asset.valid ? [] : asset.problems;
         return (
@@ -59,7 +65,7 @@ export function SkillsTab({
                   tone="error"
                   title={problems.join("\n")}
                 >
-                  需处理
+                  {t("common.needAttention")}
                 </BindChip>
               )}
             </AssetBindName>
@@ -76,7 +82,7 @@ export function SkillsTab({
         const problems = asset.valid ? [] : asset.problems;
         return problems.length > 0 ? (
           <p className="mt-1.5 ui-type-note text-error">
-            {problems.join("；")}
+            {problems.join(t("assets.skillsTab.sep"))}
           </p>
         ) : null;
       }}
@@ -87,15 +93,19 @@ export function SkillsTab({
         return (
           <>
             <AssetBindName name={asset?.name || skill.name}>
-              {legacy && <BindChip tone="warn">旧版路径</BindChip>}
-              {missing && <BindChip tone="error">已失效</BindChip>}
+              {legacy && (
+                <BindChip tone="warn">{t("assets.skillsTab.legacyPath")}</BindChip>
+              )}
+              {missing && (
+                <BindChip tone="error">{t("assets.skillsTab.invalid")}</BindChip>
+              )}
               {problems.length > 0 && (
                 <BindChip
                   icon={AlertTriangle}
                   tone="error"
                   title={problems.join("\n")}
                 >
-                  需处理
+                  {t("common.needAttention")}
                 </BindChip>
               )}
             </AssetBindName>
@@ -116,18 +126,17 @@ export function SkillsTab({
           <>
             {missing && (
               <p className="mt-1.5 ui-type-note text-error">
-                技能资产已不存在（可能从未入库或已被删除）。请移除后从技能库重新选择。
+                {t("assets.skillsTab.missingNote")}
               </p>
             )}
             {legacy && (
               <p className="mt-1.5 ui-type-note text-text-muted">
-                旧版路径技能：运行时仍按原路径注入，建议移除后从技能库重新绑定，
-                以便统一管理与校验。
+                {t("assets.skillsTab.legacyNote")}
               </p>
             )}
             {problems.length > 0 && (
               <p className="mt-1.5 ui-type-note text-error">
-                {problems.join("；")}
+                {problems.join(t("assets.skillsTab.sep"))}
               </p>
             )}
           </>

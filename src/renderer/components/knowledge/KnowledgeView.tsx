@@ -20,12 +20,14 @@ import { ipc } from "../../lib/ipc";
 import { formatBytes, isSameText, normalizeNewlines, toMessage } from "../../lib/utils";
 import { useContextMenu } from "../../hooks/useContextMenu";
 import { moveKey, useListReorder } from "../../hooks/useListReorder";
+import { useFilteredList } from "../../hooks/useFilteredList";
 import {
   useAssetCatalog,
   useKnowledgeBasesStore,
 } from "../../stores/assets";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
+import { useUnsavedGuard } from "../../lib/unsaved-guard";
 import { countUsage } from "../../stores/employees";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { formatAssetTime } from "../asset/AssetUi";
@@ -40,6 +42,7 @@ import {
   EmptyBlock,
   EmptyState,
   ErrorState,
+  FilterEmpty,
   LoadingState,
 } from "../ui/EmptyState";
 import {
@@ -65,6 +68,8 @@ import type {
 } from "@shared/types";
 import { errorMessage } from "@shared/error";
 import { Spinner } from "../ui/Spinner";
+import { useT } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
 
 // ============================================================================
 // 工具
@@ -80,6 +85,8 @@ type UploadKind = "files" | "folders";
 // ============================================================================
 
 export function KnowledgeView() {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   const { employees } = useEmployeesCatalog();
   // 知识库目录在启动时已扫描过一次，切换页面直接读缓存
   const { items: bases, loading, error, reload, setItems: setBases } =
@@ -97,11 +104,16 @@ export function KnowledgeView() {
   const visibleDocuments = documents.slice(0, visibleDocCount);
 
   const [query, setQuery] = useState("");
+  /** 左侧知识库列表搜索（与右侧文档全文检索 query 相互独立） */
+  const [baseQuery, setBaseQuery] = useState("");
   const [scopeAll, setScopeAll] = useState(false);
   const [searching, setSearching] = useState(false);
   const [searchResult, setSearchResult] = useState<KnowledgeSearchResult | null>(
     null,
   );
+  /** 全文检索失败原因：失败时不展示旧结果，改为错误态 + 重试 */
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchTick, setSearchTick] = useState(0);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -148,7 +160,12 @@ export function KnowledgeView() {
       return;
     }
     if (selectedId && !bases.some((asset) => asset.id === selectedId)) {
+      // 选中项被外部删除后回退到第一个知识库：必须同时清空目录与检索状态，
+      // 否则新库会接着查询旧库的 subPath，看起来像是空目录 / 错误目录
       setSelectedId(bases[0]?.id ?? null);
+      setSubPath("");
+      setQuery("");
+      setSearchResult(null);
     }
   }, [bases, selectedId]);
 
@@ -191,12 +208,17 @@ export function KnowledgeView() {
     const keyword = query.trim();
     if (!keyword) {
       setSearchResult(null);
+      setSearchError(null);
       setSearching(false);
       return;
     }
 
     let cancelled = false;
     setSearching(true);
+    // 立即清掉上一次结果与错误：新关键词防抖 / 请求期间不展示旧命中，
+    // 避免用户把旧结果当成新查询的结果点开
+    setSearchResult(null);
+    setSearchError(null);
     const timer = setTimeout(async () => {
       try {
         const result = await ipc.searchKnowledge(
@@ -205,7 +227,11 @@ export function KnowledgeView() {
         );
         if (!cancelled) setSearchResult(result);
       } catch (err) {
-        if (!cancelled) toast.error(toMessage(err), 5000);
+        if (!cancelled) {
+          // 失败时清空旧结果并由结果区展示错误态；重试通过 searchTick 重新触发
+          setSearchResult(null);
+          setSearchError(toMessage(err));
+        }
       } finally {
         if (!cancelled) setSearching(false);
       }
@@ -215,10 +241,15 @@ export function KnowledgeView() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, scopeAll, selectedId]);
+  }, [query, scopeAll, selectedId, searchTick]);
 
   const selected = bases.find((asset) => asset.id === selectedId) ?? null;
   const searchingNow = query.trim().length > 0;
+  const filteredBases = useFilteredList(bases, baseQuery, (asset) => [
+    asset.name,
+    asset.description,
+  ]);
+  const searchingBases = baseQuery.trim().length > 0;
 
   /** 乐观应用新顺序并持久化到 .order.json；失败回滚 */
   const reorderBases = async (ids: string[]) => {
@@ -232,7 +263,7 @@ export function KnowledgeView() {
     setBases(next);
     try {
       const ok = await ipc.reorderKnowledgeBases(ids);
-      if (!ok) throw new Error("保存知识库排序失败");
+      if (!ok) throw new Error(t("assets.kb.saveOrderFailed"));
     } catch (err) {
       setBases(prev);
       toast.error(toMessage(err), 5000);
@@ -302,12 +333,12 @@ export function KnowledgeView() {
     try {
       const result = await upload(selected.id, subPath);
       if (result.uploaded.length > 0) {
-        toast.success(`已上传 ${result.uploaded.length} 个文件`);
+        toast.success(t("assets.kb.uploaded", { count: result.uploaded.length }));
       }
       if (!result.ok && result.error) {
         toast.error(result.error, 5000);
       } else if (result.warnings.length > 0) {
-        toast.info(result.warnings.join("；"), 6000);
+        toast.info(result.warnings.join(t("assets.kb.warningSeparator")), 6000);
       }
       // 空文件夹也会创建目录，ok 即刷新
       if (result.ok) await refresh();
@@ -326,11 +357,13 @@ export function KnowledgeView() {
   const handleDeleteDocuments = async (paths: string[]) => {
     if (!selected || paths.length === 0) return;
     const label =
-      paths.length === 1 ? `「${paths[0]}」` : `选中的 ${paths.length} 项`;
+      paths.length === 1
+        ? t("assets.kb.selectedOne", { path: paths[0] })
+        : t("assets.kb.selectedMany", { count: paths.length });
     const confirmed = await confirmDialog({
-      title: `删除${label}？`,
-      message: "文档会从知识库目录中永久删除，此操作不可恢复。",
-      confirmLabel: "删除",
+      title: t("assets.kb.deleteTitle", { label }),
+      message: t("assets.kb.deleteDocMsg"),
+      confirmLabel: t("common.delete"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -338,9 +371,13 @@ export function KnowledgeView() {
     try {
       const ok = await ipc.deleteKnowledgeDocuments(selected.id, paths);
       if (!ok) {
-        toast.error("部分条目删除失败，请重试");
+        toast.error(t("assets.kb.deletePartialFailed"));
       } else {
-        toast.success(paths.length === 1 ? "已删除" : `已删除 ${paths.length} 项`);
+        toast.success(
+          paths.length === 1
+            ? t("assets.kb.deletedOne")
+            : t("assets.kb.deletedMany", { count: paths.length }),
+        );
       }
       setSelectedPaths(new Set());
       await refresh();
@@ -352,17 +389,18 @@ export function KnowledgeView() {
   const handleDeleteBase = async (asset: KnowledgeBaseAsset) => {
     const users = usageCount.get(asset.id) ?? 0;
     const confirmed = await confirmDialog({
-      title: `删除知识库「${asset.name}」？`,
+      title: t("assets.kb.deleteBaseTitle", { name: asset.name }),
       message: [
-        `将删除其中全部 ${asset.documentCount} 个文件（${formatBytes(asset.totalBytes)}）。`,
-        users > 0
-          ? `有 ${users} 位数字员工正在引用它，删除后这些引用会显示为「已失效」。`
-          : "",
-        "此操作不可恢复。",
+        t("assets.kb.deleteBaseFiles", {
+          count: asset.documentCount,
+          size: formatBytes(asset.totalBytes),
+        }),
+        users > 0 ? t("assets.kb.deleteBaseUsers", { count: users }) : "",
+        t("assets.kb.deleteIrreversible"),
       ]
         .filter(Boolean)
         .join("\n"),
-      confirmLabel: "删除",
+      confirmLabel: t("common.delete"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -370,10 +408,10 @@ export function KnowledgeView() {
     try {
       const ok = await ipc.deleteKnowledgeBase(asset.id);
       if (!ok) {
-        toast.error("删除失败，知识库可能已不存在");
+        toast.error(t("assets.kb.deleteFailed"));
         return;
       }
-      toast.success("知识库已删除");
+      toast.success(t("assets.kb.deleted"));
       setSubPath("");
       setQuery("");
       reload();
@@ -386,7 +424,7 @@ export function KnowledgeView() {
   const openFolder = async (asset: KnowledgeBaseAsset) => {
     closeContextMenu();
     const ok = await ipc.revealKnowledgeBase(asset.id);
-    if (!ok) toast.error("无法打开知识库目录");
+    if (!ok) toast.error(t("assets.kb.openDirFailed"));
   };
 
   return (
@@ -394,8 +432,8 @@ export function KnowledgeView() {
         {loading && bases.length === 0 ? (
           /* 骨架屏与真实布局同构：左侧知识库列表 + 右侧文档区，数据到达时只换内容 */
           <div className="ui-skeleton-delay flex min-h-0 flex-1">
-            <ListPane title="知识库" hue="blue">
-              <SkeletonList rows={6} label="正在扫描知识库" />
+            <ListPane title={t("assets.kb.title")} hue="blue">
+              <SkeletonList rows={6} label={t("assets.kb.scanning")} />
             </ListPane>
             <div className="flex min-w-0 flex-1 flex-col">
               <SkeletonHeader />
@@ -412,46 +450,66 @@ export function KnowledgeView() {
           <div className="flex min-h-0 flex-1">
             {/* 左：知识库列表 */}
             <ListPane
-              title="知识库"
+              title={t("assets.kb.title")}
               hue="blue"
               count={bases.length}
               action={
                 <IconButton
                   icon={<FolderPlus className="h-4 w-4" />}
-                  label="新建知识库"
+                  label={t("assets.kb.new")}
                   tone="muted"
                   onClick={() => setCreateOpen(true)}
                 />
               }
             >
-              {bases.map((asset) => (
-                <ListItem
-                  key={asset.id}
-                  active={asset.id === selectedId}
-                  icon={<Library className="h-4 w-4" />}
-                  title={asset.name}
-                  subtitle={asset.description || "暂无简介"}
-                  onClick={() => selectBase(asset.id)}
-                  onContextMenu={(event) => openBaseMenu(asset, event)}
-                  {...dragProps(asset.id)}
-                  dragging={draggingKey === asset.id}
-                  dropPosition={
-                    dropTarget?.key === asset.id ? dropTarget.position : null
-                  }
-                  trailing={
-                    <GripVertical
-                      aria-hidden
-                      className="pointer-events-none h-3.5 w-3.5 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-60"
-                    />
-                  }
+              <div className="px-1 pb-2">
+                <SearchInput
+                  size="sm"
+                  widthClass="w-full"
+                  value={baseQuery}
+                  onChange={setBaseQuery}
+                  placeholder={t("assets.kb.searchPlaceholder")}
                 />
-              ))}
+              </div>
+              {filteredBases.length === 0 ? (
+                <FilterEmpty
+                  title={t("assets.kb.filterEmpty", { query: baseQuery.trim() })}
+                  onClear={() => setBaseQuery("")}
+                />
+              ) : (
+                filteredBases.map((asset) => (
+                  <ListItem
+                    key={asset.id}
+                    active={asset.id === selectedId}
+                    icon={<Library className="h-4 w-4" />}
+                    title={asset.name}
+                    subtitle={asset.description || t("assets.kb.noDescription")}
+                    onClick={() => selectBase(asset.id)}
+                    onContextMenu={(event) => openBaseMenu(asset, event)}
+                    {...(searchingBases ? {} : dragProps(asset.id))}
+                    dragging={!searchingBases && draggingKey === asset.id}
+                    dropPosition={
+                      !searchingBases && dropTarget?.key === asset.id
+                        ? dropTarget.position
+                        : null
+                    }
+                    trailing={
+                      searchingBases ? undefined : (
+                        <GripVertical
+                          aria-hidden
+                          className="pointer-events-none h-3.5 w-3.5 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-60"
+                        />
+                      )
+                    }
+                  />
+                ))
+              )}
             </ListPane>
 
             {/* 右：当前知识库 */}
             <div className="flex min-w-0 flex-1 flex-col">
               <PageHeader
-                title={selected?.name ?? "知识库"}
+                title={selected?.name ?? t("assets.kb.title")}
                 hue="blue"
                 icon={<Library className="h-4 w-4" />}
                 subtitle={selected?.path}
@@ -459,16 +517,18 @@ export function KnowledgeView() {
                   selected ? (
                     <>
                       <span className="shrink-0 ui-type-sub tabular-nums text-text-muted">
-                        {selected.documentCount} 个 ·{" "}
+                        {t("assets.kb.docCount", { count: selected.documentCount })} ·{" "}
                         {formatBytes(selected.totalBytes)}
                       </span>
                       {(usageCount.get(selected.id) ?? 0) > 0 && (
                         <span
-                          title="启用该知识库的数字员工数"
+                          title={t("assets.kb.usageTitle")}
                           className="flex shrink-0 items-center gap-1 ui-type-sub text-success"
                         >
                           <Users className="h-3 w-3" />
-                          {usageCount.get(selected.id)} 位员工
+                          {t("assets.kb.employeeCount", {
+                            count: usageCount.get(selected.id) ?? 0,
+                          })}
                         </span>
                       )}
                     </>
@@ -481,7 +541,7 @@ export function KnowledgeView() {
                       disabled={!selected}
                       icon={<FolderPlus className="h-4 w-4" />}
                     >
-                      新建文件夹
+                      {t("assets.kb.newFolder")}
                     </Button>
                     <Button
                       onClick={handleUploadFolder}
@@ -494,7 +554,7 @@ export function KnowledgeView() {
                         )
                       }
                     >
-                      上传文件夹
+                      {t("assets.kb.uploadFolder")}
                     </Button>
                     <Button
                       variant="primary"
@@ -508,7 +568,7 @@ export function KnowledgeView() {
                         )
                       }
                     >
-                      上传文件
+                      {t("assets.kb.uploadFiles")}
                     </Button>
                   </>
                 }
@@ -524,7 +584,7 @@ export function KnowledgeView() {
                       crumbs.length === 0 ? "text-text" : ""
                     }`}
                   >
-                    {selected?.name ?? "全部文档"}
+                    {selected?.name ?? t("assets.kb.allDocuments")}
                   </button>
                   {crumbs.map((crumb, index) => {
                     const path = crumbs.slice(0, index + 1).join("/");
@@ -552,8 +612,8 @@ export function KnowledgeView() {
                     onClick={() => setScopeAll((value) => !value)}
                     title={
                       scopeAll
-                        ? "当前检索全部知识库，点击切换为仅当前知识库"
-                        : "当前仅检索当前知识库，点击切换为全部知识库"
+                        ? t("assets.kb.scopeAllTitle")
+                        : t("assets.kb.scopeCurrentTitle")
                     }
                     className={`flex items-center gap-1 rounded-md border px-2 py-1 ui-type-sub transition-colors ${
                       scopeAll
@@ -562,20 +622,24 @@ export function KnowledgeView() {
                     }`}
                   >
                     <Library className="h-3 w-3" />
-                    {scopeAll ? "全部知识库" : "当前知识库"}
+                    {scopeAll
+                      ? t("assets.kb.scopeAll")
+                      : t("assets.kb.scopeCurrent")}
                   </button>
 
                   <SearchInput
                     value={query}
                     onChange={setQuery}
                     placeholder={
-                      scopeAll ? "全文搜索全部知识库" : "全文搜索当前知识库"
+                      scopeAll
+                        ? t("assets.kb.searchAll")
+                        : t("assets.kb.searchCurrent")
                     }
                   />
 
                   <RefreshButton
                     loading={docsLoading}
-                    label="刷新文档列表"
+                    label={t("assets.kb.refresh")}
                     tone="muted"
                     onClick={() => void refresh()}
                   />
@@ -588,6 +652,8 @@ export function KnowledgeView() {
                   <SearchResults
                     searching={searching}
                     result={searchResult}
+                    error={searchError}
+                    onRetry={() => setSearchTick((tick) => tick + 1)}
                     query={query}
                     showKbName={scopeAll}
                     onOpen={(kbId, relativePath) =>
@@ -595,7 +661,10 @@ export function KnowledgeView() {
                     }
                   />
                 ) : docsLoading ? (
-                  <LoadingState text="正在加载文档" className="h-60" />
+                  <LoadingState
+                    text={t("assets.kb.loadingDocs")}
+                    className="h-60"
+                  />
                 ) : docsError ? (
                   <ErrorState message={docsError} onRetry={refresh} />
                 ) : documents.length === 0 ? (
@@ -619,13 +688,15 @@ export function KnowledgeView() {
                                 ),
                           )
                         }
-                        title="全选"
+                        title={t("assets.kb.selectAll")}
                         className="h-3.5 w-3.5"
                         style={{ accentColor: "var(--c-accent)" }}
                       />
-                      <span>名称</span>
-                      <span className="text-right">大小</span>
-                      <span className="text-right">更新时间</span>
+                      <span>{t("assets.kb.colName")}</span>
+                      <span className="text-right">{t("assets.kb.colSize")}</span>
+                      <span className="text-right">
+                        {t("assets.kb.colUpdated")}
+                      </span>
                       <span />
                     </div>
 
@@ -654,7 +725,7 @@ export function KnowledgeView() {
                                 return next;
                               })
                             }
-                            title="选择"
+                            title={t("assets.kb.select")}
                             className="h-3.5 w-3.5"
                             style={{ accentColor: "var(--c-accent)" }}
                           />
@@ -689,30 +760,32 @@ export function KnowledgeView() {
                               <span
                                 title={
                                   isTextFile(document.name)
-                                    ? "超过 8MB，未建立全文索引"
-                                    : "非文本格式，不建立全文索引"
+                                    ? t("assets.kb.unindexedTooLarge")
+                                    : t("assets.kb.unindexedNonText")
                                 }
                                 className="shrink-0 text-micro text-agent-amber"
                               >
-                                未索引
+                                {t("assets.kb.unindexed")}
                               </span>
                             )}
                           </button>
 
                           <span className="text-right ui-type-code text-text-muted">
-                            {document.isDirectory ? "文件夹" : formatBytes(document.size)}
+                            {document.isDirectory
+                              ? t("assets.kb.folder")
+                              : formatBytes(document.size)}
                           </span>
                           <span className="text-right ui-type-note text-text-muted">
                             {document.isDirectory
                               ? "—"
-                              : formatAssetTime(document.updatedAt)}
+                              : formatAssetTime(document.updatedAt, locale)}
                           </span>
                           <button
                             type="button"
                             onClick={() =>
                               void handleDeleteDocuments([document.relativePath])
                             }
-                            title="删除"
+                            title={t("common.delete")}
                             className="rounded-lg p-1.5 text-text-muted opacity-0 transition-colors hover:bg-error-bg hover:text-error focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -726,7 +799,9 @@ export function KnowledgeView() {
                         onClick={() => setVisibleDocCount((value) => value + 50)}
                         className="w-full border-t border-border/40 py-2.5 ui-type-note text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
                       >
-                        加载更多（剩余 {documents.length - visibleDocCount}）
+                        {t("assets.kb.loadMore", {
+                          count: documents.length - visibleDocCount,
+                        })}
                       </button>
                     )}
                   </div>
@@ -737,7 +812,9 @@ export function KnowledgeView() {
               {selectedPaths.size > 0 && !searchingNow && (
                 <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-surface-2/40 px-card py-2">
                   <span className="ui-type-note text-text-secondary">
-                    已选 {selectedPaths.size} 项
+                    {t("assets.kb.selectedCount", {
+                      count: selectedPaths.size,
+                    })}
                   </span>
                   <div className="flex items-center gap-2">
                     <Button
@@ -745,7 +822,7 @@ export function KnowledgeView() {
                       size="sm"
                       onClick={() => setSelectedPaths(new Set())}
                     >
-                      取消选择
+                      {t("assets.kb.cancelSelection")}
                     </Button>
                     <button
                       type="button"
@@ -753,7 +830,7 @@ export function KnowledgeView() {
                       className="flex items-center gap-1.5 rounded-lg border border-error/25 bg-error-bg px-3 py-1.5 ui-type-label text-error transition-colors hover:bg-error/10"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      删除
+                      {t("common.delete")}
                     </button>
                   </div>
                 </div>
@@ -772,12 +849,12 @@ export function KnowledgeView() {
         >
           <MenuItem
             icon={FolderOpen}
-            label="打开知识库目录"
+            label={t("assets.kb.openDir")}
             onClick={() => void openFolder(contextMenu.value)}
           />
           <MenuItem
             icon={Pencil}
-            label="重命名 / 编辑简介"
+            label={t("assets.kb.rename")}
             onClick={() => {
               const asset = contextMenu.value;
               closeContextMenu();
@@ -798,7 +875,7 @@ export function KnowledgeView() {
           <MenuSeparator />
           <MenuItem
             icon={Trash2}
-            label="删除知识库"
+            label={t("assets.kb.deleteBase")}
             danger
             onClick={() => {
               const asset = contextMenu.value;
@@ -844,14 +921,14 @@ export function KnowledgeView() {
           await refresh();
         }}
         onSubmit={async (name) => {
-          if (!selected) return "知识库不存在";
+          if (!selected) return t("assets.kb.notExist");
           const ok = await ipc.createKnowledgeFolder(
             selected.id,
             subPath,
             name,
           );
-          if (!ok) return "创建失败：名称无效或文件夹已存在";
-          toast.success(`文件夹「${name}」已创建`);
+          if (!ok) return t("assets.kb.createFolderFailed");
+          toast.success(t("assets.kb.folderCreated", { name }));
           return null;
         }}
       />
@@ -878,18 +955,32 @@ export function KnowledgeView() {
 function SearchResults({
   searching,
   result,
+  error,
+  onRetry,
   query,
   showKbName,
   onOpen,
 }: {
   searching: boolean;
   result: KnowledgeSearchResult | null;
+  error?: string | null;
+  onRetry?: () => void;
   query: string;
   showKbName: boolean;
   onOpen: (kbId: string, relativePath: string) => void;
 }) {
+  const t = useT();
   if (searching && !result) {
-    return <LoadingState text="正在检索" className="h-60" />;
+    return <LoadingState text={t("assets.kb.searching")} className="h-60" />;
+  }
+
+  if (error) {
+    return (
+      <ErrorState
+        message={t("assets.kb.searchFailed", { error })}
+        onRetry={onRetry}
+      />
+    );
   }
 
   if (!result || result.hits.length === 0) {
@@ -898,8 +989,8 @@ function SearchResults({
         size="compact"
         hue="blue"
         icon={<Search />}
-        title={`没有找到匹配「${query.trim()}」的内容`}
-        description="只检索文本类文件的正文；二进制格式（PDF、Office、图片等）不建立全文索引。"
+        title={t("assets.kb.noMatches", { query: query.trim() })}
+        description={t("assets.kb.searchDesc")}
       />
     );
   }
@@ -908,15 +999,15 @@ function SearchResults({
     <div className="space-y-2">
       <div className="flex items-center gap-2 px-1 pb-1 ui-type-note text-text-muted">
         <span>
-          找到 {result.total} 条结果
-          {result.total >= 50 ? "（最多显示 50 条）" : ""}
+          {t("assets.kb.resultsFound", { count: result.total })}
+          {result.total >= 50 ? t("assets.kb.maxShown") : ""}
         </span>
         {result.degraded && (
           <span
-            title="检索词过短，已使用逐字匹配"
+            title={t("assets.kb.degradedTitle")}
             className="ui-type-sub text-agent-amber"
           >
-            短词匹配
+            {t("assets.kb.degraded")}
           </span>
         )}
       </div>
@@ -1003,6 +1094,7 @@ function KnowledgePreview({
   onDirtyGuardChange?: (guard: (() => Promise<boolean>) | null) => void;
   onSaved?: () => void;
 }) {
+  const t = useT();
   const [meta, setMeta] = useState<{ size: number; truncated: boolean } | null>(
     null,
   );
@@ -1030,7 +1122,7 @@ function KnowledgePreview({
       .then((document) => {
         if (cancelled) return;
         if (!document) {
-          setError("文档不存在或不是文本文件");
+          setError(t("assets.kb.docNotExist"));
           return;
         }
         // 先统一行尾：<textarea> 会把 CRLF 归一化成 LF，
@@ -1055,6 +1147,13 @@ function KnowledgePreview({
 
   const dirty = !isSameText(draft, savedContent);
 
+  // 切侧栏 / 关窗时走统一守卫
+  useUnsavedGuard({
+    id: `knowledge-doc:${kbId}:${relativePath}`,
+    label: t("assets.kb.unsavedDoc", { name }),
+    dirty,
+  });
+
   const handleSave = async () => {
     if (saving || !dirty || meta?.truncated) return;
     setSaving(true);
@@ -1070,7 +1169,7 @@ function KnowledgePreview({
       }
       setSavedContent(draft);
       setMeta({ size: result.document.size, truncated: false });
-      toast.success(`${name} 已保存`);
+      toast.success(t("assets.kb.docSaved", { name }));
       onSaved?.();
     } catch (err) {
       toast.error(toMessage(err));
@@ -1083,9 +1182,9 @@ function KnowledgePreview({
   const confirmDiscard = async (): Promise<boolean> => {
     if (!dirty) return true;
     return confirmDialog({
-      title: "放弃未保存的修改？",
-      message: "当前文档内容尚未保存。",
-      confirmLabel: "放弃修改",
+      title: t("common.discardTitle"),
+      message: t("assets.kb.docDiscardMsg"),
+      confirmLabel: t("common.discardConfirm"),
       tone: "danger",
     });
   };
@@ -1124,38 +1223,44 @@ function KnowledgePreview({
           icon={<ExternalLink className="h-3.5 w-3.5" />}
           onClick={async () => {
             const ok = await ipc.openKnowledgeDocument(kbId, relativePath);
-            if (!ok) toast.error("无法用系统程序打开该文档");
+            if (!ok) toast.error(t("assets.kb.openWithSystemFailed"));
           }}
-          title="用系统程序打开"
+          title={t("assets.kb.openWithSystem")}
         >
-          用系统程序打开
+          {t("assets.kb.openWithSystem")}
         </Button>
         <DrawerCloseButton onClose={requestClose} />
       </DrawerHeader>
 
       <DrawerBody className="flex flex-col">
         {loading ? (
-          <LoadingState size="compact" text="正在读取文档" className="h-40" />
+          <LoadingState
+            size="compact"
+            text={t("assets.kb.readingDoc")}
+            className="h-40"
+          />
         ) : error ? (
-          <ErrorState size="compact" title="读取失败" message={error} />
+          <ErrorState
+            size="compact"
+            title={t("assets.kb.readFailed")}
+            message={error}
+          />
         ) : !textual ? (
           <div className="flex items-start gap-2 rounded-lg border border-border bg-surface-2/40 p-3 ui-type-body text-text-secondary">
             <FileText className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
             <div>
-              这是非文本格式，无法在 Nova 内预览或编辑。请使用右上角「用系统程序打开」查看，
-              Agent 运行时仍可直接读取该文件。
+              {t("assets.kb.nonTextHint")}
             </div>
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col">
             {meta?.truncated && (
               <div className="mb-2 shrink-0 rounded-lg border border-border bg-surface-2/40 p-3 ui-type-note text-text-muted">
-                文档超过 2MB，这里只展示前 2MB 内容，已禁止在 Nova 内保存；
-                完整内容请用系统程序打开。
+                {t("assets.kb.truncatedHint")}
               </div>
             )}
             <EditorBar
-              label="文档内容"
+              label={t("assets.kb.docContent")}
               saving={saving}
               disabled={!dirty || !!meta?.truncated}
               onSave={handleSave}
@@ -1190,17 +1295,52 @@ function KnowledgeFormModal({
   onClose: () => void;
   onSaved: (asset: KnowledgeBaseAsset) => void | Promise<void>;
 }) {
+  const t = useT();
   const [name, setName] = useState(asset?.name ?? "");
   const [description, setDescription] = useState(asset?.description ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const initialRef = useRef({ name: "", description: "" });
 
   useEffect(() => {
     if (!open) return;
-    setName(asset?.name ?? "");
-    setDescription(asset?.description ?? "");
+    const initial = {
+      name: asset?.name ?? "",
+      description: asset?.description ?? "",
+    };
+    initialRef.current = initial;
+    setName(initial.name);
+    setDescription(initial.description);
     setError(null);
   }, [open, asset]);
+
+  const dirty =
+    open &&
+    (name !== initialRef.current.name ||
+      description !== initialRef.current.description);
+
+  useUnsavedGuard({
+    id: "knowledge-base-form",
+    label:
+      mode === "create" ? t("assets.kb.unsavedNew") : t("assets.kb.unsavedEdit"),
+    dirty: dirty && !busy,
+  });
+
+  /** 遮罩 / Esc / 取消：有未保存修改时先确认 */
+  const requestClose = async () => {
+    if (busy) return;
+    if (!dirty) {
+      onClose();
+      return;
+    }
+    const confirmed = await confirmDialog({
+      title: t("common.discardTitle"),
+      message: t("assets.kb.formDiscardMsg"),
+      confirmLabel: t("common.discardConfirm"),
+      tone: "danger",
+    });
+    if (confirmed) onClose();
+  };
 
   const handleSubmit = async () => {
     if (busy) return;
@@ -1212,14 +1352,16 @@ function KnowledgeFormModal({
           ? await ipc.createKnowledgeBase(name, description)
           : asset
             ? await ipc.updateKnowledgeBase(asset.id, name, description)
-            : { ok: false as const, error: "知识库不存在" };
+            : { ok: false as const, error: t("assets.kb.notExist") };
 
       if (!result.ok) {
         setError(result.error);
         return;
       }
 
-      toast.success(mode === "create" ? "知识库已创建" : "知识库已保存");
+      toast.success(
+        mode === "create" ? t("assets.kb.created") : t("assets.kb.saved"),
+      );
       await onSaved(result.asset);
     } catch (err) {
       setError(errorMessage(err));
@@ -1232,24 +1374,19 @@ function KnowledgeFormModal({
     <Dialog
       open={open}
       onClose={onClose}
-      title={mode === "create" ? "新建知识库" : "编辑知识库"}
+      requestClose={requestClose}
+      title={mode === "create" ? t("assets.kb.new") : t("assets.kb.edit")}
       width="md"
-      description={
-        <>
-          知识库会创建在{" "}
-          <code className="font-mono">~/.novastudio/knowledge</code>{" "}
-          下，可上传任意格式文件；文本类文件支持全文检索。
-        </>
-      }
+      description={t("assets.kb.formDesc")}
     >
       <div className="space-y-3">
         <Field
-          label="名称"
+          label={t("assets.kb.fieldName")}
           required
           hint={
             mode === "create"
-              ? "用于展示；目录名会保留中文并自动处理非法字符。"
-              : "只修改展示名，目录路径保持不变，避免员工引用失效。"
+              ? t("assets.kb.hintCreate")
+              : t("assets.kb.hintEdit")
           }
         >
           <TextInput
@@ -1259,16 +1396,16 @@ function KnowledgeFormModal({
             onKeyDown={(event) => {
               if (event.key === "Enter") void handleSubmit();
             }}
-            placeholder="例如：产品手册"
+            placeholder={t("assets.kb.namePlaceholder")}
           />
         </Field>
 
-        <Field label="简介">
+        <Field label={t("assets.kb.fieldDesc")}>
           <TextArea
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             rows={3}
-            placeholder="一句话说明这个知识库收录什么资料"
+            placeholder={t("assets.kb.descPlaceholder")}
             className="resize-y"
           />
         </Field>
@@ -1281,14 +1418,16 @@ function KnowledgeFormModal({
       )}
 
       <DialogActions>
-        <Button onClick={onClose}>取消</Button>
+        <Button onClick={() => void requestClose()}>
+          {t("common.cancel")}
+        </Button>
         <Button
           variant="primary"
           onClick={() => void handleSubmit()}
           disabled={!name.trim()}
           loading={busy}
         >
-          {mode === "create" ? "创建" : "保存"}
+          {mode === "create" ? t("assets.kb.create") : t("assets.kb.save")}
         </Button>
       </DialogActions>
     </Dialog>
@@ -1312,6 +1451,7 @@ function FolderFormModal({
   onSubmit: (name: string) => Promise<string | null>;
   onCreated: () => void | Promise<void>;
 }) {
+  const t = useT();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1345,9 +1485,11 @@ function FolderFormModal({
     <Dialog
       open={open}
       onClose={onClose}
-      title="新建文件夹"
+      title={t("assets.kb.newFolder")}
       width="sm"
-      description={`创建在「${parentLabel || "知识库根目录"}」下。`}
+      description={t("assets.kb.folderParent", {
+        parent: parentLabel || t("assets.kb.kbRoot"),
+      })}
     >
       <TextInput
         autoFocus
@@ -1356,19 +1498,19 @@ function FolderFormModal({
         onKeyDown={(event) => {
           if (event.key === "Enter") void handleCreate();
         }}
-        placeholder="例如：规范"
+        placeholder={t("assets.kb.folderPlaceholder")}
       />
       {error && <p className="mt-2 ui-type-note text-error">{error}</p>}
 
       <DialogActions>
-        <Button onClick={onClose}>取消</Button>
+        <Button onClick={onClose}>{t("common.cancel")}</Button>
         <Button
           variant="primary"
           onClick={() => void handleCreate()}
           disabled={!name.trim()}
           loading={busy}
         >
-          创建
+          {t("assets.kb.create")}
         </Button>
       </DialogActions>
     </Dialog>
@@ -1380,19 +1522,20 @@ function FolderFormModal({
 // ============================================================================
 
 function EmptyKnowledge({ onCreate }: { onCreate: () => void }) {
+  const t = useT();
   return (
     <EmptyState
       hue="blue"
       icon={<Library />}
-      title="建立第一个知识库"
-      description="创建一个知识库，上传资料文件，然后在数字员工里勾选引用。工作流执行节点时，Agent 会把这些资料当作自己的能力。"
+      title={t("assets.kb.emptyTitle")}
+      description={t("assets.kb.emptyDesc")}
       action={
         <Button
           variant="primary"
           onClick={onCreate}
           icon={<FolderPlus className="h-4 w-4" />}
         >
-          新建知识库
+          {t("assets.kb.new")}
         </Button>
       }
     />
@@ -1408,11 +1551,12 @@ function EmptyDocuments({
   onUploadFolder: () => void;
   uploading: UploadKind | null;
 }) {
+  const t = useT();
   return (
     <EmptyBlock
       icon={<FileText />}
-      title="这个文件夹还没有文件"
-      description="支持任意格式，单文件最大 100MB；也可以直接上传整个文件夹，目录结构会原样保留。文本类文件会建立全文索引，同名文件会自动加序号。"
+      title={t("assets.kb.emptyFolderTitle")}
+      description={t("assets.kb.emptyFolderDesc")}
       action={
         <div className="flex items-center gap-2">
           <Button
@@ -1422,7 +1566,7 @@ function EmptyDocuments({
             icon={<FolderUp className="h-4 w-4" />}
             onClick={onUploadFolder}
           >
-            上传文件夹
+            {t("assets.kb.uploadFolder")}
           </Button>
           <Button
             variant="primary"
@@ -1432,7 +1576,7 @@ function EmptyDocuments({
             icon={<Upload className="h-4 w-4" />}
             onClick={onUpload}
           >
-            上传文件
+            {t("assets.kb.uploadFiles")}
           </Button>
         </div>
       }

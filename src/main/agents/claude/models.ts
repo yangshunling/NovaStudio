@@ -13,6 +13,7 @@ import type {
   AgentModelOption,
 } from "../../../shared/contracts/agent";
 import { isOfficialBaseUrl, stripApiEndpoint } from "./config";
+import { t } from "../../i18n";
 
 const OFFICIAL_BASE_URL = "https://api.anthropic.com";
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -36,13 +37,13 @@ function errorMessageOf(payload: unknown): string | null {
   return null;
 }
 
-function parseModels(payload: unknown): AgentModelOption[] {
+export function parseModels(payload: unknown): AgentModelOption[] {
   if (!payload || typeof payload !== "object") {
-    throw new Error("模型列表响应格式不正确");
+    throw new Error(t("agents.error.modelsInvalidFormat"));
   }
   const data = (payload as Record<string, unknown>).data;
   if (!Array.isArray(data)) {
-    throw new Error("模型列表响应缺少 data 数组");
+    throw new Error(t("agents.error.modelsMissingData"));
   }
 
   const seen = new Set<string>();
@@ -61,12 +62,29 @@ function parseModels(payload: unknown): AgentModelOption[] {
       item && typeof item === "object"
         ? (item as Record<string, unknown>).display_name
         : undefined;
+    /*
+     * 兼容 Anthropic 风格网关在模型条目里附带上下文窗口：
+     * `context_window: 196000` / `contextWindow`。部分模型为 null，
+     * 忽略非法值，避免把字符串 / 0 / 负数当成上限。
+     */
+    const rawWindow =
+      item && typeof item === "object"
+        ? ((item as Record<string, unknown>).context_window ??
+          (item as Record<string, unknown>).contextWindow)
+        : undefined;
+    const contextWindow =
+      typeof rawWindow === "number" &&
+      Number.isFinite(rawWindow) &&
+      rawWindow > 0
+        ? Math.round(rawWindow)
+        : undefined;
     seen.add(id);
     models.push({
       id,
       ...(typeof displayName === "string" && displayName.trim()
         ? { displayName: displayName.trim() }
         : {}),
+      ...(contextWindow ? { contextWindow } : {}),
     });
   }
   return models;
@@ -105,10 +123,10 @@ export function modelsUrlCandidates(baseUrl: string): string[] {
   try {
     parsed = new URL(root);
   } catch {
-    throw new Error("Base URL 不是合法地址，请填写完整的 http(s) 地址");
+    throw new Error(t("agents.error.baseUrlInvalid"));
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error("Base URL 只支持 http / https");
+    throw new Error(t("agents.error.baseUrlProtocol"));
   }
 
   parsed.search = "";
@@ -153,11 +171,10 @@ export async function listClaudeModels(
   if (mode === "api-key-helper") {
     return {
       models: [],
-      unsupported:
-        "apiKeyHelper 由本机脚本提供 Key，页面无法代其请求模型列表；模型名可直接手动输入",
+      unsupported: t("agents.models.unsupportedHelper"),
     };
   }
-  if (!key) throw new Error("请先填写 API Key，再获取模型列表");
+  if (!key) throw new Error(t("agents.error.apiKeyRequired"));
 
   const headers: Record<string, string> = {
     accept: "application/json",
@@ -192,8 +209,8 @@ export async function listClaudeModels(
         const detail = errorMessageOf(payload);
         throw new Error(
           detail
-            ? `获取模型列表失败：${detail}`
-            : `获取模型列表失败：HTTP ${response.status}`,
+            ? t("agents.error.modelsFetchDetail", { detail })
+            : t("agents.error.modelsFetchHttp", { status: response.status }),
         );
       }
 
@@ -206,17 +223,17 @@ export async function listClaudeModels(
 
     const tried = candidates
       .map((url) => new URL(url).pathname)
-      .join("、");
+      .join(t("common.joiner"));
     return {
       models: [],
-      unsupported: `该接入点未提供模型列表接口（已尝试 ${tried}），模型名可直接手动输入`,
+      unsupported: t("agents.models.unsupportedEndpoint", { tried }),
     };
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
-      throw new Error("获取模型列表超时，请检查 Base URL 是否可访问");
+      throw new Error(t("agents.error.modelsTimeout"));
     }
     if (error instanceof Error) throw error;
-    throw new Error(`获取模型列表失败：${String(error)}`);
+    throw new Error(t("agents.error.modelsFetchDetail", { detail: String(error) }));
   } finally {
     clearTimeout(timer);
   }

@@ -10,6 +10,7 @@
  */
 
 import type { InputImage } from "@shared/types";
+import { t } from "../i18n";
 
 /** file input 的 accept 属性 */
 const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp,image/gif";
@@ -35,7 +36,13 @@ function loadImage(file: File): Promise<HTMLImageElement> {
     };
     image.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error(`无法读取图片「${file.name || "剪贴板图片"}」`));
+      reject(
+        new Error(
+          t("chat.image.error.readNamed", {
+            name: file.name || t("chat.image.clipboardName"),
+          }),
+        ),
+      );
     };
     image.src = url;
   });
@@ -44,7 +51,10 @@ function loadImage(file: File): Promise<HTMLImageElement> {
 function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error("图片编码失败"))),
+      (blob) =>
+        blob
+          ? resolve(blob)
+          : reject(new Error(t("chat.image.error.encodeFailed"))),
       type,
       quality,
     );
@@ -59,7 +69,8 @@ function blobToBase64(blob: Blob): Promise<string> {
       const comma = result.indexOf(",");
       resolve(comma >= 0 ? result.slice(comma + 1) : result);
     };
-    reader.onerror = () => reject(reader.error ?? new Error("图片读取失败"));
+    reader.onerror = () =>
+      reject(reader.error ?? new Error(t("chat.image.error.readFailed")));
     reader.readAsDataURL(blob);
   });
 }
@@ -70,13 +81,13 @@ function blobToBase64(blob: Blob): Promise<string> {
  */
 export async function fileToInputImage(file: File): Promise<InputImage> {
   if (!isSupportedImage(file)) {
-    throw new Error("仅支持 PNG / JPEG / WebP / GIF 图片");
+    throw new Error(t("chat.image.error.unsupportedType"));
   }
 
   const image = await loadImage(file);
   const width = image.naturalWidth || image.width;
   const height = image.naturalHeight || image.height;
-  if (!width || !height) throw new Error("图片尺寸异常，无法发送");
+  if (!width || !height) throw new Error(t("chat.image.error.invalidDimensions"));
 
   const scale = Math.min(1, MAX_EDGE / Math.max(width, height));
   const targetWidth = Math.max(1, Math.round(width * scale));
@@ -86,7 +97,7 @@ export async function fileToInputImage(file: File): Promise<InputImage> {
   canvas.width = targetWidth;
   canvas.height = targetHeight;
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("当前环境不支持图片处理");
+  if (!context) throw new Error(t("chat.image.error.canvasUnsupported"));
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, targetWidth, targetHeight);
   context.drawImage(image, 0, 0, targetWidth, targetHeight);
@@ -103,7 +114,7 @@ export async function fileToInputImage(file: File): Promise<InputImage> {
     blob = await canvasToBlob(canvas, "image/jpeg", 0.9);
   }
   if (blob.size > MAX_RAW_BYTES) {
-    throw new Error("图片过大，请压缩后再发送");
+    throw new Error(t("chat.image.error.tooLarge"));
   }
 
   return {

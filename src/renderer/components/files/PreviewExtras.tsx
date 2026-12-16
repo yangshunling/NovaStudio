@@ -12,6 +12,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { formatBytes } from "../../lib/utils";
 import { formatCueTime, parseSubtitle, type SubtitleFormat } from "../../lib/subtitles";
 import { Spinner } from "../ui/Spinner";
+import { Button } from "../ui/Button";
+import { useT } from "../../i18n";
 
 // ============================================================================
 // 字体
@@ -23,11 +25,20 @@ const SAMPLE_SYMBOLS = "0123456789 !@#$%^&*() {} [] <> ?/\\ ©®™ αβγπ";
 
 const FONT_SIZES = [16, 20, 24, 32, 48, 64] as const;
 
-export function FontPreview({ url }: { url: string }) {
+export function FontPreview({
+  url,
+  onRetry,
+  onOpenExternal,
+}: {
+  url: string;
+  onRetry?: () => void;
+  onOpenExternal?: () => void;
+}) {
   /** 每个预览实例用独立的 family，避免与系统字体或其他预览串味 */
   const [family] = useState(
     () => `nova-preview-font-${Math.random().toString(36).slice(2, 10)}`,
   );
+  const t = useT();
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
 
   useEffect(() => {
@@ -59,10 +70,26 @@ export function FontPreview({ url }: { url: string }) {
   if (state === "error") {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-text-muted">
-        <p className="ui-type-item text-text-secondary">字体加载失败</p>
-        <p className="max-w-md ui-type-note">
-          文件可能已损坏，或使用了 Chromium 不支持的字体格式。
+        <p className="ui-type-item text-text-secondary">
+          {t("workspaces.preview.fontLoadFailed")}
         </p>
+        <p className="max-w-md ui-type-note">
+          {t("workspaces.preview.fontLoadFailedDetail")}
+        </p>
+        {(onRetry || onOpenExternal) && (
+          <div className="mt-1 flex items-center gap-2">
+            {onRetry && (
+              <Button size="sm" onClick={onRetry}>
+                {t("common.retry")}
+              </Button>
+            )}
+            {onOpenExternal && (
+              <Button variant="primary" size="sm" onClick={onOpenExternal}>
+                {t("workspaces.filePreview.openExternal")}
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -74,7 +101,7 @@ export function FontPreview({ url }: { url: string }) {
           {state === "loading" ? (
             <>
               <Spinner className="h-4 w-4" />
-              正在加载字体…
+              {t("workspaces.preview.fontLoading")}
             </>
           ) : (
             <>
@@ -84,7 +111,7 @@ export function FontPreview({ url }: { url: string }) {
               >
                 Aa
               </span>
-              字体已加载，下面是不同字号的渲染效果
+              {t("workspaces.preview.fontLoaded")}
             </>
           )}
         </div>
@@ -94,7 +121,7 @@ export function FontPreview({ url }: { url: string }) {
           style={{ fontFamily: family }}
         >
           <div className="text-text" style={{ fontSize: 64, lineHeight: 1.15 }}>
-            Aa 字体
+                       {t("workspaces.preview.fontSampleTitle")}
           </div>
           <div className="mt-2 break-words text-text-secondary" style={{ fontSize: 24 }}>
             {SAMPLE_CJK}
@@ -143,6 +170,7 @@ export function SubtitlePreview({
   /** 一条都解析不出来时显示的源码视图 */
   fallback: ReactNode;
 }) {
+  const t = useT();
   const cues = useMemo(() => parseSubtitle(content, format), [content, format]);
 
   if (cues.length === 0) return <>{fallback}</>;
@@ -153,8 +181,12 @@ export function SubtitlePreview({
     <div className="h-full overflow-y-auto p-section">
       <div className="mx-auto max-w-[var(--c-layout-content)]">
         <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 ui-type-note text-text-muted">
-          <span>{cues.length} 条字幕</span>
-          <span>总时长 {formatCueTime(lastEnd)}</span>
+          <span>{t("workspaces.preview.subtitleCount", { count: cues.length })}</span>
+          <span>
+            {t("workspaces.preview.subtitleTotal", {
+              time: formatCueTime(lastEnd),
+            })}
+          </span>
           <span className="uppercase">{format}</span>
         </div>
 
@@ -217,7 +249,18 @@ async function readPrefix(response: Response, limit: number): Promise<Uint8Array
   return result;
 }
 
-export function HexPreview({ url, size }: { url: string; size: number }) {
+export function HexPreview({
+  url,
+  size,
+  onRetry,
+  onOpenExternal,
+}: {
+  url: string;
+  size: number;
+  onRetry?: () => void;
+  onOpenExternal?: () => void;
+}) {
+  const t = useT();
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -268,8 +311,24 @@ export function HexPreview({ url, size }: { url: string; size: number }) {
   if (error) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-text-muted">
-        <p className="ui-type-item text-text-secondary">无法读取文件</p>
+        <p className="ui-type-item text-text-secondary">
+          {t("workspaces.preview.readFailed")}
+        </p>
         <p className="max-w-md ui-type-note">{error}</p>
+        {(onRetry || onOpenExternal) && (
+          <div className="mt-1 flex items-center gap-2">
+            {onRetry && (
+              <Button size="sm" onClick={onRetry}>
+                {t("common.retry")}
+              </Button>
+            )}
+            {onOpenExternal && (
+              <Button variant="primary" size="sm" onClick={onOpenExternal}>
+                {t("workspaces.filePreview.openExternal")}
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -278,18 +337,26 @@ export function HexPreview({ url, size }: { url: string; size: number }) {
     return (
       <div className="flex h-full items-center justify-center gap-2 text-text-muted">
         <Spinner className="h-4 w-4" />
-        正在读取文件头…
+        {t("workspaces.preview.readingHeader")}
       </div>
     );
   }
 
   return (
     <div className="h-full overflow-auto bg-surface-2">
-      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border bg-surface/95 px-4 py-2 ui-type-note text-text-muted backdrop-blur">
-        <span className="text-text-secondary">十六进制预览</span>
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border bg-surface px-4 py-2 ui-type-note text-text-muted">
+        <span className="text-text-secondary">
+          {t("workspaces.preview.hexTitle")}
+        </span>
         <span>
-          显示前 {formatBytes(bytes.length)}
-          {size > bytes.length ? ` / 共 ${formatBytes(size)}` : ""}
+          {size > bytes.length
+            ? t("workspaces.preview.hexShownTotal", {
+                shown: formatBytes(bytes.length),
+                total: formatBytes(size),
+              })
+            : t("workspaces.preview.hexShown", {
+                shown: formatBytes(bytes.length),
+              })}
         </span>
       </div>
 

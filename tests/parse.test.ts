@@ -385,3 +385,156 @@ test("缺少 usage 的 result 不产生用量事件", () => {
   );
   assert.equal(event, null);
 });
+
+
+// ============================================================================
+// 子代理委派
+// ============================================================================
+
+test("Agent 工具调用归为 subagent 分类，target 取任务描述", () => {
+  const decoder = parse.createDecoder();
+  const event = decoder(
+    assistant([
+      {
+        type: "tool_use",
+        id: "agent1",
+        name: "Agent",
+        input: {
+          description: "可疑文档批次 S1",
+          subagent_type: "general-purpose",
+          prompt: "生成文档",
+        },
+      },
+    ]),
+  );
+
+  assert.equal(event?.type, "tool_call");
+  if (!event || Array.isArray(event) || event.type !== "tool_call") return;
+  assert.equal(event.kind, "subagent");
+  assert.equal(event.target, "可疑文档批次 S1");
+});
+
+test("Agent 异步回执携带 tool_use_result：产出 running 状态与 agentId", () => {
+  const decoder = (() => {
+    // 先注册工具名（模拟同一条流里先到 tool_use 再到回执）
+    const d = parse.createDecoder();
+    d(
+      assistant([
+        {
+          type: "tool_use",
+          id: "agent1",
+          name: "Agent",
+          input: { description: "批次 S1", subagent_type: "general-purpose", prompt: "p" },
+        },
+      ]),
+    );
+    return d;
+  })();
+
+  const event = decoder(
+    line({
+      type: "user",
+      session_id: SESSION,
+      tool_use_result: {
+        isAsync: true,
+        status: "async_launched",
+        agentId: "a4c0145498710c3d8",
+        description: "批次 S1",
+        resolvedModel: "deepseek",
+      },
+      message: {
+        role: "user",
+        content: [
+          {
+            type: "tool_result",
+            tool_use_id: "agent1",
+            content: "Async agent launched successfully.\nagentId: a4c0145498710c3d8",
+          },
+        ],
+      },
+    }),
+  );
+
+  assert.ok(Array.isArray(event));
+  const events = event as AgentEvent[];
+  assert.equal(events[0]?.type, "tool_result");
+  const status = events.find((e) => e.type === "subagent_status");
+  assert.ok(status && status.type === "subagent_status");
+  assert.equal(status.callId, "agent1");
+  assert.equal(status.agentId, "a4c0145498710c3d8");
+  assert.equal(status.status, "running");
+  assert.equal(status.model, "deepseek");
+  assert.equal(status.description, "批次 S1");
+});
+
+test("system task_started / task_notification 解码为 subagent_status", () => {
+  const decoder = parse.createDecoder();
+  const started = decoder(
+    line({
+      type: "system",
+      subtype: "task_started",
+      task_id: "a1",
+      tool_use_id: "call_1",
+      description: "批次 S1",
+      subagent_type: "general-purpose",
+      task_type: "local_agent",
+      model: "deepseek",
+    }),
+  );
+  assert.equal(started?.type, "subagent_status");
+  if (!started || Array.isArray(started) || started.type !== "subagent_status") return;
+  assert.equal(started.status, "running");
+  assert.equal(started.agentId, "a1");
+  assert.equal(started.callId, "call_1");
+
+  const finished = decoder(
+    line({
+      type: "system",
+      subtype: "task_notification",
+      task_id: "a1",
+      tool_use_id: "call_1",
+      status: "completed",
+      summary: "Agent finished",
+      result: "发现 2 个问题",
+    }),
+  );
+  assert.equal(finished?.type, "subagent_status");
+  if (!finished || Array.isArray(finished) || finished.type !== "subagent_status") return;
+  assert.equal(finished.status, "completed");
+  assert.equal(finished.result, "发现 2 个问题");
+});
+
+test("task-notification 文本作为 user 消息时解码成状态，而不是用户正文", () => {
+  const decoder = parse.createDecoder();
+  const event = decoder(
+    line({
+      type: "user",
+      session_id: SESSION,
+      message: {
+        role: "user",
+        content:
+          '<task-notification><task-id>a1</task-id><tool-use-id>call_1</tool-use-id><status>killed</status><summary>stopped</summary></task-notification>',
+      },
+    }),
+  );
+  assert.equal(event?.type, "subagent_status");
+  if (!event || Array.isArray(event) || event.type !== "subagent_status") return;
+  assert.equal(event.status, "stopped");
+  assert.equal(event.callId, "call_1");
+  assert.equal(event.agentId, "a1");
+});
+
+test("带 parent_tool_use_id 的子代理消息包装为 subagent_event，不进入主正文", () => {
+  const decoder = parse.createDecoder();
+  const event = decoder(
+    assistant(
+      [{ type: "text", text: "子代理在思考" }],
+      "child-msg",
+      "call_parent",
+    ),
+  );
+  assert.equal(event?.type, "subagent_event");
+  if (!event || Array.isArray(event) || event.type !== "subagent_event") return;
+  assert.equal(event.callId, "call_parent");
+  assert.deepEqual(event.event, { type: "text", content: "子代理在思考" });
+});

@@ -23,6 +23,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { extname, join, resolve } from "node:path";
 import { app } from "electron";
 import { isInside } from "../utils/paths";
+import { t } from "../i18n";
 
 const MIME_TYPES: Record<string, string> = {
   html: "text/html; charset=utf-8",
@@ -208,7 +209,7 @@ export async function startViewerServer(): Promise<string> {
   const address = instance.address();
   if (!address || typeof address === "string") {
     instance.close();
-    throw new Error("无法确定查看器服务端口");
+    throw new Error(t("workspaces.viewer.errors.portNotFound"));
   }
 
   boundPort = address.port;

@@ -12,22 +12,76 @@
  * 状态色沿用全站语义：执行中=蓝，完成=绿，失败=红。
  */
 
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle, Check, ChevronRight, FileText, PenLine, Search, Terminal, Wrench } from "lucide-react";
+  AlertTriangle, Bot, Check, ChevronRight, Copy, FileText, PenLine, Search, Terminal, Wrench } from "lucide-react";
 import type { ToolKind, ToolResultImage } from "@shared/types";
 import type { FileChange } from "../../lib/tool-diff";
 import { formatJson, truncateText } from "../../lib/utils";
 import { imageSrc } from "../../lib/attachment";
+import { copyText } from "../../lib/clipboard";
+import { toast } from "../../stores/toast";
 import { ToolDiffView } from "./ToolDiffView";
 import { Collapsible } from "../ui/Collapsible";
 import { Spinner } from "../ui/Spinner";
+import { useT } from "../../i18n";
+
+/**
+ * 可展开 / 可复制的长文本块。
+ * 默认只显示前 500 字；排查报错最关键的信息常在截断之后，因此提供
+ * 「展开全部」与「复制完整内容」两个出口。
+ */
+function ExpandablePre({
+  text,
+  className,
+}: {
+  text: string;
+  className: string;
+}) {
+   const t = useT();
+  const [expanded, setExpanded] = useState(false);
+  const preview = truncateText(text, 500);
+  const clipped = preview !== text;
+  const shown = expanded ? text : preview;
+  return (
+    <div>
+      <pre className={className}>{shown}</pre>
+      {(clipped || text.length > 0) && (
+        <div className="mt-1 flex items-center gap-1">
+          {clipped && (
+            <button
+              type="button"
+              onClick={() => setExpanded((value) => !value)}
+              className="rounded px-1.5 py-0.5 ui-type-sub text-accent transition-colors hover:bg-surface-hover"
+            >
+              {expanded ? t("chat.tool.collapse") : t("chat.tool.expandAll")}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              void copyText(text).then((ok) => {
+                if (ok) toast.success(t("chat.tool.copiedFull"));
+                else toast.error(t("chat.messages.copyFailedManual"));
+              });
+            }}
+            className="flex items-center gap-1 rounded px-1.5 py-0.5 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
+          >
+            <Copy className="h-3 w-3" />
+            {t("chat.tool.copyFull")}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const TOOL_ICONS: Record<ToolKind, typeof FileText> = {
   read: FileText,
   write: PenLine,
   exec: Terminal,
   search: Search,
+  subagent: Bot,
   other: Wrench,
 };
 
@@ -66,22 +120,42 @@ export const ToolCallCard = memo(function ToolCallCard({
   running = false,
   changes,
 }: ToolCallCardProps) {
+  const t = useT();
   const done = result !== undefined;
   const failed = isError;
-  // 改动类工具与带图片的结果默认展开：diff / 截图本身就是最值得看的内容
-  const [collapsed, setCollapsed] = useState(
-    () => changes.length === 0 && !resultImages?.length,
-  );
+  /*
+   * 默认折叠策略：
+   * - 只有小改动（少量 diff 行）自动展开，快速确认；
+   * - 整文件写入 / 大段 diff / 历史编辑卡片默认折叠，避免一屏打开几十张
+   *   400 行 diff 卡片把 DOM 和布局撑爆；
+   * - 带图片的结果仍默认展开（截图本身就是最值得看的内容）。
+   */
+  const DIFF_AUTO_EXPAND_LINES = 24;
+  const [collapsed, setCollapsed] = useState(() => {
+    if (changes.length === 0) return !resultImages?.length;
+    const totalLines = changes.reduce(
+      (sum, change) => sum + change.lines.length,
+      0,
+    );
+    return totalLines > DIFF_AUTO_EXPAND_LINES;
+  });
+  /** 用户手动点过折叠按钮后，不再因为图片结果晚到而自动展开 */
+  const userToggledRef = useRef(false);
+  useEffect(() => {
+    if (!userToggledRef.current && resultImages && resultImages.length > 0) {
+      setCollapsed(false);
+    }
+  }, [resultImages]);
 
   const status = failed ? "error" : done ? "done" : running ? "running" : "pending";
   const statusText =
     status === "error"
-      ? "失败"
+      ? t("chat.tool.status.failed")
       : status === "done"
-        ? "完成"
+        ? t("chat.tool.status.done")
         : status === "running"
-          ? "进行中"
-          : "未完成";
+          ? t("chat.tool.status.running")
+          : t("chat.tool.status.pending");
 
   const Icon = TOOL_ICONS[kind];
   // 一次遍历得到增删行数；changes 引用稳定，不必每次渲染重算
@@ -121,7 +195,11 @@ export const ToolCallCard = memo(function ToolCallCard({
     >
       <button
         type="button"
-        onClick={() => setCollapsed((value) => !value)}
+        onClick={() => {
+          userToggledRef.current = true;
+          setCollapsed((value) => !value);
+        }}
+        aria-expanded={!collapsed}
         className="flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-surface-hover/60"
       >
         <Icon className={`h-4 w-4 shrink-0 ${iconTone}`} />
@@ -146,7 +224,7 @@ export const ToolCallCard = memo(function ToolCallCard({
               {adds > 0 && <span className="text-diff-add">+{adds}</span>}
               {dels > 0 && <span className="text-diff-del">-{dels}</span>}
               <span className="text-text-muted">
-                {changes.length} 个文件
+                {t("chat.tool.fileCount", { count: changes.length })}
               </span>
             </span>
           )}
@@ -185,11 +263,12 @@ export const ToolCallCard = memo(function ToolCallCard({
           ) : (
             <div>
               <div className="mb-1 ui-type-sub font-medium text-text-muted">
-                输入
+                {t("chat.tool.input")}
               </div>
-              <pre className="max-h-40 overflow-auto rounded-lg border border-border bg-surface-2/50 px-3 py-2 ui-type-code-sm text-text-secondary">
-                {truncateText(argsText ?? formatJson(args), 500)}
-              </pre>
+              <ExpandablePre
+                text={argsText ?? formatJson(args)}
+                className="max-h-40 overflow-auto rounded-lg border border-border bg-surface-2/50 px-3 py-2 ui-type-code-sm text-text-secondary"
+              />
             </div>
           )}
 
@@ -197,17 +276,16 @@ export const ToolCallCard = memo(function ToolCallCard({
           {done && result && (changes.length === 0 || failed) && (
             <div className={changes.length > 0 ? "border-t border-border p-3" : ""}>
               <div className="mb-1 ui-type-sub font-medium text-text-muted">
-                {failed ? "错误" : "输出"}
+                {failed ? t("chat.tool.error") : t("chat.tool.output")}
               </div>
-              <pre
+              <ExpandablePre
+                text={result}
                 className={`max-h-48 overflow-auto rounded-lg border px-3 py-2 ui-type-code-sm ${
                   failed
                     ? "border-error/30 bg-error-bg text-error"
                     : "border-border bg-surface-2/50 text-text-muted"
                 }`}
-              >
-                {truncateText(result, 500)}
-              </pre>
+              />
             </div>
           )}
 
@@ -215,7 +293,7 @@ export const ToolCallCard = memo(function ToolCallCard({
           {resultImages && resultImages.length > 0 && (
             <div className={changes.length > 0 ? "border-t border-border p-3" : ""}>
               <div className="mb-1 ui-type-sub font-medium text-text-muted">
-                图片
+                {t("chat.tool.images")}
               </div>
               <div className="flex flex-wrap gap-2">
                 {resultImages.map((image, index) => {
@@ -225,7 +303,7 @@ export const ToolCallCard = memo(function ToolCallCard({
                     <img
                       key={index}
                       src={src}
-                      alt={`工具输出图片 ${index + 1}`}
+                      alt={t("chat.tool.imageAlt", { index: index + 1 })}
                       className="max-h-80 max-w-full rounded-lg border border-border/60 object-contain"
                     />
                   );

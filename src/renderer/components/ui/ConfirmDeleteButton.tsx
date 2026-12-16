@@ -7,6 +7,7 @@
 import { useState, useEffect } from "react";
 import { Trash2, Check } from "lucide-react";
 import { IconButton } from "./IconButton";
+import { useT } from "../../i18n";
 
 interface ConfirmDeleteButtonProps {
   onConfirm: () => void;
@@ -20,10 +21,11 @@ interface ConfirmDeleteButtonProps {
 export function ConfirmDeleteButton({
   onConfirm,
   timeoutMs = 2500,
-  title = "删除",
+  title,
   className = "",
   iconSize = 16,
 }: ConfirmDeleteButtonProps) {
+  const t = useT();
   const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
@@ -36,7 +38,7 @@ export function ConfirmDeleteButton({
     return (
       <IconButton
         icon={<Check size={iconSize} />}
-        label="确认删除"
+        label={t("shell.action.confirmDelete")}
         onClick={(e) => {
           e.stopPropagation();
           setConfirming(false);
@@ -50,7 +52,7 @@ export function ConfirmDeleteButton({
   return (
     <IconButton
       icon={<Trash2 size={iconSize} />}
-      label={title}
+      label={title ?? t("common.delete")}
       tone="danger"
       onClick={(e) => {
         e.stopPropagation();

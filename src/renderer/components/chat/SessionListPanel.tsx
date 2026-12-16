@@ -17,6 +17,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   MENU_WIDTH,
   MenuItem,
@@ -38,7 +39,8 @@ import {
   X,
 } from "lucide-react";
 import { parseJsonSafe } from "@shared/json";
-import { useChatStore } from "../../stores/chat";
+import { NEW_SESSION_DRAFT_KEY, useChatStore } from "../../stores/chat";
+import { useComposerDraftsStore } from "../../stores/composerDrafts";
 import { usePermissionPromptStore } from "../../stores/permissionPrompt";
 import { useFileViewerStore } from "../../stores/fileViewer";
 import { useTerminalStore } from "../../stores/terminal";
@@ -46,10 +48,14 @@ import { confirmDialog } from "../../stores/confirm";
 import { toast } from "../../stores/toast";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
+import { useT } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
+import { translate, type Locale } from "@shared/i18n";
 import { requestComposerFocus } from "../../lib/chat-events";
 import { useContextMenu } from "../../hooks/useContextMenu";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { EmptyState } from "../ui/EmptyState";
+import { SearchInput } from "../ui/SearchInput";
 import { IconButton } from "../ui/IconButton";
 import { Collapsible } from "../ui/Collapsible";
 import { ListPane } from "../ui/ListPane";
@@ -60,7 +66,6 @@ import {
   formatHm,
   startOfDay,
   startOfWeek,
-  WEEKDAY_LABELS,
 } from "@shared/time";
 
 /** 会话操作菜单尺寸：用于贴近视口边缘时收拢位置（置顶 / 重命名 / 分享 / 终端 / 多选 / 删除） */
@@ -75,26 +80,42 @@ const COLLAPSED_KEY = "nova-session-groups-collapsed";
  * 分组已经写明「今天 / 昨天 / 本周」，行内再重复一遍没有信息量，
  * 因此这两组统一只显示 HH:mm；「更早」才需要完整日期。
  */
-function sessionTimeLabel(ts: number, groupId: string): string {
+function sessionTimeLabel(
+  ts: number,
+  groupId: string,
+  locale: Locale,
+): string {
   if (groupId === "today" || groupId === "yesterday") return formatHm(ts);
   // 置顶组横跨所有时间：当天更新的仍显示时刻，其余显示日期
   if (groupId === "pinned" && startOfDay(ts) >= startOfDay(Date.now())) {
     return formatHm(ts);
   }
-  return shortDate(ts);
+  return shortDate(ts, locale);
 }
 
 /** 组外时间：周三 / 11月3日 / 2025年11月3日 */
-function shortDate(ts: number, now = Date.now()): string {
+function shortDate(
+  ts: number,
+  locale: Locale,
+  now = Date.now(),
+): string {
   const date = new Date(ts);
   if (startOfDay(ts) >= startOfWeek(now)) {
-    return `周${WEEKDAY_LABELS[date.getDay()]}`;
+    return translate(
+      locale,
+      `chat.weekday.${date.getDay()}` as `chat.weekday.${0 | 1 | 2 | 3 | 4 | 5 | 6}`,
+    );
   }
-  const prefix =
-    date.getFullYear() === new Date(now).getFullYear()
-      ? ""
-      : `${date.getFullYear()}年`;
-  return `${prefix}${date.getMonth() + 1}月${date.getDate()}日`;
+  const month = date.getMonth() + 1;
+  const day = date.getDate();
+  if (date.getFullYear() === new Date(now).getFullYear()) {
+    return translate(locale, "chat.session.date.withoutYear", { month, day });
+  }
+  return translate(locale, "chat.session.date.withYear", {
+    year: date.getFullYear(),
+    month,
+    day,
+  });
 }
 
 interface SessionGroup {
@@ -107,7 +128,11 @@ interface SessionGroup {
  * 置顶组固定在最上方（按置顶时间倒序），其余按最近更新时间分组。
  * 置顶会话不再出现在时间组里，避免同一行同时出现在两个分组。
  */
-function groupSessions(sessions: Session[], now = Date.now()): SessionGroup[] {
+function groupSessions(
+  sessions: Session[],
+  now = Date.now(),
+  locale: Locale = "zh-CN",
+): SessionGroup[] {
   const today = startOfDay(now);
   const weekStart = startOfWeek(now);
 
@@ -115,14 +140,36 @@ function groupSessions(sessions: Session[], now = Date.now()): SessionGroup[] {
     .filter((session) => session.pinnedAt)
     .sort((a, b) => (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0));
   const groups: SessionGroup[] = pinned.length
-    ? [{ id: "pinned", label: "置顶", items: pinned }]
+    ? [
+        {
+          id: "pinned",
+          label: translate(locale, "chat.session.group.pinned"),
+          items: pinned,
+        },
+      ]
     : [];
 
   const timeGroups: SessionGroup[] = [
-    { id: "today", label: "今天", items: [] },
-    { id: "yesterday", label: "昨天", items: [] },
-    { id: "week", label: "本周", items: [] },
-    { id: "earlier", label: "更早", items: [] },
+    {
+      id: "today",
+      label: translate(locale, "chat.session.group.today"),
+      items: [],
+    },
+    {
+      id: "yesterday",
+      label: translate(locale, "chat.session.group.yesterday"),
+      items: [],
+    },
+    {
+      id: "week",
+      label: translate(locale, "chat.session.group.week"),
+      items: [],
+    },
+    {
+      id: "earlier",
+      label: translate(locale, "chat.session.group.earlier"),
+      items: [],
+    },
   ];
 
   for (const session of sessions
@@ -147,8 +194,12 @@ function groupSessions(sessions: Session[], now = Date.now()): SessionGroup[] {
 }
 
 export function SessionListPanel() {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   const sessions = useChatStore((s) => s.sessions);
   const sessionsLoaded = useChatStore((s) => s.sessionsLoaded);
+  const sessionsError = useChatStore((s) => s.sessionsError);
+  const loadSessions = useChatStore((s) => s.loadSessions);
   const currentSessionId = useChatStore((s) => s.currentSessionId);
   const streamingBySession = useChatStore((s) => s.streamingBySession);
   const queuedBySession = useChatStore((s) => s.queuedBySession);
@@ -174,13 +225,47 @@ export function SessionListPanel() {
    * 工作区是可选的上下文，不再强制先选；需要时用输入框旁的选择器或
    * `#` 快捷入口。同时切回「对话」标签，避免输入框被文件 / 终端盖住。
    */
-  const startNewSession = () => {
+  const startNewSession = async () => {
+    const state = useChatStore.getState();
+    // 已在「新会话」草稿态：清空后不可恢复，有未发送内容时先确认
+    if (state.currentSessionId === null) {
+      const composer = useComposerDraftsStore.getState();
+      const hasDraft =
+        Boolean(state.draftsBySession[NEW_SESSION_DRAFT_KEY]?.trim()) ||
+        (composer.imagesByKey[NEW_SESSION_DRAFT_KEY]?.length ?? 0) > 0 ||
+        (composer.referencesByKey[NEW_SESSION_DRAFT_KEY]?.length ?? 0) > 0;
+      if (hasDraft) {
+        const confirmed = await confirmDialog({
+          title: t("chat.session.discardDraftTitle"),
+          message: t("chat.session.discardDraftMessage"),
+          confirmLabel: t("chat.session.discardDraftConfirm"),
+          tone: "danger",
+        });
+        if (!confirmed) return;
+      }
+    }
+    useComposerDraftsStore.getState().clearDraft(NEW_SESSION_DRAFT_KEY);
     newSession();
     activateCenterTab(null);
     requestComposerFocus();
   };
 
-  const groups = useMemo(() => groupSessions(sessions), [sessions]);
+  /** 会话搜索：按标题过滤（不区分大小写）；与分组折叠共用 visibleOrder */
+  const [query, setQuery] = useState("");
+  const filteredSessions = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+    if (!keyword) return sessions;
+    return sessions.filter((session) =>
+      session.title.toLowerCase().includes(keyword),
+    );
+  }, [sessions, query]);
+  const groups = useMemo(
+    () => groupSessions(filteredSessions, Date.now(), locale),
+    [filteredSessions, locale],
+  );
+  /** 键盘导航的 roving 焦点：只有一行（或上次聚焦的那行）可 Tab 进入 */
+  const [focusedSessionId, setFocusedSessionId] = useState<string | null>(null);
+  const rowContainerRef = useRef<HTMLDivElement>(null);
 
   const [collapsedGroups, setCollapsedGroups] = usePersistentState<Set<string>>(
     COLLAPSED_KEY,
@@ -206,10 +291,6 @@ export function SessionListPanel() {
   /** Shift 连选的锚点：上一次点过的行 */
   const selectionAnchorRef = useRef<string | null>(null);
   const selectionMode = selection !== null;
-  const allSelected =
-    sessions.length > 0 &&
-    selection !== null &&
-    selection.size === sessions.length;
 
   /**
    * 可见行的顺序（已折叠的分组不参与）。
@@ -223,6 +304,16 @@ export function SessionListPanel() {
     }
     return ids;
   }, [groups, collapsedGroups]);
+  /** 全选与 Shift 连选一样只覆盖当前可见的行（折叠组/被搜索过滤的不算） */
+  const allSelected =
+    visibleOrder.length > 0 &&
+    selection !== null &&
+    visibleOrder.every((id) => selection.has(id));
+  /** roving tabindex 的当前停靠行：原本聚焦的行被过滤/删除后回退到首行 */
+  const activeTabSessionId =
+    focusedSessionId && visibleOrder.includes(focusedSessionId)
+      ? focusedSessionId
+      : (visibleOrder[0] ?? null);
 
   /** 外部删除（单删 / 其他入口）后，把已经不存在于列表里的 id 移出选择集 */
   useEffect(() => {
@@ -263,9 +354,8 @@ export function SessionListPanel() {
 
   const toggleSelectAll = () => {
     if (!selection || deleting) return;
-    setSelection(
-      allSelected ? new Set() : new Set(sessions.map((session) => session.id)),
-    );
+    // 只全选「当前可见」的行：折叠分组 / 被搜索过滤掉的会话不能被静默一起删掉
+    setSelection(allSelected ? new Set() : new Set(visibleOrder));
   };
 
   const toggleSelected = (id: string, extend: boolean) => {
@@ -300,9 +390,9 @@ export function SessionListPanel() {
     const ids = [...selection];
     const count = ids.length;
     const confirmed = await confirmDialog({
-      title: `删除 ${count} 个会话？`,
-      message: "此操作不可恢复。",
-      confirmLabel: "删除",
+      title: t("chat.session.batchDeleteTitle", { count }),
+      message: t("chat.session.deleteIrreversible"),
+      confirmLabel: t("chat.session.delete"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -313,10 +403,13 @@ export function SessionListPanel() {
       const deletedSet = new Set(deleted);
       const remaining = ids.filter((id) => !deletedSet.has(id));
       if (deleted.length > 0) {
-        toast.success(`已删除 ${deleted.length} 个会话`);
+        toast.success(t("chat.session.batchDeleted", { count: deleted.length }));
       }
       if (remaining.length > 0) {
-        toast.error(`${remaining.length} 个会话删除失败，请重试`, 6000);
+        toast.error(
+          t("chat.session.batchDeleteFailed", { count: remaining.length }),
+          6000,
+        );
         setSelection(new Set(remaining));
       } else {
         selectionAnchorRef.current = null;
@@ -349,14 +442,45 @@ export function SessionListPanel() {
         return next;
       });
     }
-    void pinSession(session.id, pinning);
+    void pinSession(session.id, pinning).catch((err) => {
+      toast.error(toMessage(err), 5000);
+    });
+  };
+
+  /** 会话行键盘导航：↑↓ / Home / End 在可见行间移动焦点 */
+  const handleRowKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (
+      event.key !== "ArrowDown" &&
+      event.key !== "ArrowUp" &&
+      event.key !== "Home" &&
+      event.key !== "End"
+    ) {
+      return;
+    }
+    const target = event.target as HTMLElement;
+    const row = target.closest<HTMLElement>("[data-session-row]");
+    if (!row) return;
+    const rows = Array.from(
+      rowContainerRef.current?.querySelectorAll<HTMLElement>(
+        "[data-session-row]",
+      ) ?? [],
+    );
+    const current = rows.indexOf(row);
+    if (current < 0) return;
+    event.preventDefault();
+    let next = current;
+    if (event.key === "ArrowDown") next = Math.min(rows.length - 1, current + 1);
+    else if (event.key === "ArrowUp") next = Math.max(0, current - 1);
+    else if (event.key === "Home") next = 0;
+    else next = rows.length - 1;
+    rows[next]?.focus();
   };
 
   /** 导出完整会话过程：原生另存为 + Markdown 转录 */
   const shareSession = async (session: Session) => {
     try {
       const path = await ipc.exportSession(session.id);
-      if (path) toast.success(`会话已导出到 ${path}`, 5000);
+      if (path) toast.success(t("chat.session.exported", { path }), 5000);
     } catch (err) {
       toast.error(toMessage(err), 6000);
     }
@@ -366,12 +490,12 @@ export function SessionListPanel() {
   const openSessionTerminal = (session: Session) => {
     const usedNames = new Set(terminals.map((tab) => tab.name));
     let index = terminals.length + 1;
-    while (usedNames.has(`终端 ${index}`)) index += 1;
+    while (usedNames.has(t("chat.tabs.terminalName", { index }))) index += 1;
 
     const id = openTerminal({
       workspaceId: session.projectId,
       cwd: session.cwd,
-      name: `终端 ${index}`,
+      name: t("chat.tabs.terminalName", { index }),
       forceNew: true,
     });
     activateCenterTab(id);
@@ -379,7 +503,14 @@ export function SessionListPanel() {
 
   return (
     <ListPane
-      title={selection ? `已选 ${selection.size} / ${sessions.length}` : "会话"}
+      title={
+        selection
+          ? t("chat.session.selectedCount", {
+              selected: selection.size,
+              total: sessions.length,
+            })
+          : t("chat.session.title")
+      }
       count={selection ? undefined : sessions.length}
       action={
         selection ? (
@@ -390,17 +521,21 @@ export function SessionListPanel() {
               disabled={deleting}
               className="rounded-md px-1.5 py-1 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {allSelected ? "取消全选" : "全选"}
+              {allSelected
+                ? t("chat.session.deselectAll")
+                : t("chat.session.selectAll")}
             </button>
             <IconButton
               icon={
                 deleting ? (
-                  <Spinner label="正在删除" className="h-4 w-4" />
+                  <Spinner label={t("chat.session.deleting")} className="h-4 w-4" />
                 ) : (
                   <Trash2 className="h-4 w-4" />
                 )
               }
-              label={`删除所选 ${selection.size} 个会话`}
+              label={t("chat.session.deleteSelected", {
+                count: selection.size,
+              })}
               tone="danger"
               size="sm"
               disabled={selection.size === 0 || deleting}
@@ -408,7 +543,7 @@ export function SessionListPanel() {
             />
             <IconButton
               icon={<X className="h-4 w-4" />}
-              label="退出多选"
+              label={t("chat.session.exitSelection")}
               tone="muted"
               size="sm"
               disabled={deleting}
@@ -418,7 +553,7 @@ export function SessionListPanel() {
         ) : (
           <IconButton
             icon={<MessageSquarePlus className="h-4 w-4" />}
-            label="新建会话"
+            label={t("chat.session.newSession")}
             tone="accent"
             onClick={startNewSession}
           />
@@ -427,82 +562,175 @@ export function SessionListPanel() {
     >
       {sessions.length === 0 && !sessionsLoaded ? (
         <SessionListSkeleton />
+      ) : sessions.length === 0 && sessionsError ? (
+        <EmptyState
+          size="compact"
+          icon={<MessageSquarePlus />}
+          title={t("chat.session.loadFailed")}
+          description={sessionsError}
+          action={
+            <button
+              type="button"
+              className="ui-btn ui-btn-sm"
+              onClick={() => {
+                void loadSessions().catch(() => {
+                  // 失败原因已写入 sessionsError，由列表错误态展示
+                });
+              }}
+            >
+              {t("common.retry")}
+            </button>
+          }
+        />
       ) : sessions.length === 0 ? (
         <EmptyState
           size="compact"
           icon={<MessageSquarePlus />}
-          title="还没有会话"
-          description="直接在右侧输入消息即可开始。需要读写本地文件时，在输入框旁选择一个工作区。"
+          title={t("chat.session.emptyTitle")}
+          description={t("chat.session.emptyDescription")}
         />
       ) : (
-        groups.map((group) => {
-          const collapsed = collapsedGroups.has(group.id);
-          return (
-            <div key={group.id} className="pb-1">
-              <button
-                type="button"
-                onClick={() => toggleGroup(group.id)}
-                aria-expanded={!collapsed}
-                title={collapsed ? `展开${group.label}` : `收起${group.label}`}
-                className="ui-group-seam group/header flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 pb-2 pt-4 text-left text-text-muted transition-colors hover:text-text"
-              >
-                <ChevronRight
-                  className={`h-3 w-3 shrink-0 transition-transform ${
-                    collapsed ? "" : "rotate-90"
-                  }`}
-                />
-                <span className="ui-type-sub font-medium">{group.label}</span>
-                <span className="ui-count-badge">{group.items.length}</span>
-              </button>
-              <Collapsible open={!collapsed}>
-                {/* 展开动画由 Collapsible 的高度过渡承担；不再叠 stagger，
-                    否则每次展开都要等最长 280ms 的逐行延迟，列表会先空后满 */}
-                <div className="space-y-1">
-
-                  {group.items.map((session) => (
-                    <SessionRow
-                      key={session.id}
-                      group={group.id}
-                      session={session}
-                      projectName={
-                        projects.find(
-                          (project) => project.id === session.projectId,
-                        )?.name
-                      }
-                      isActive={session.id === currentSessionId}
-                      isStreaming={!!streamingBySession[session.id]}
-                      queuedCount={queuedBySession[session.id]?.length ?? 0}
-                      permissionCount={
-                        permissionCountBySession[session.id] ?? 0
-                      }
-                      selectionMode={selectionMode}
-                      selected={selection?.has(session.id) ?? false}
-                      onToggleSelected={toggleSelected}
-                      onStartSelection={() => startSelection(session.id)}
-                      onOpen={() => {
-                        void selectSession(session.id);
-                        // 点击会话即回到「对话」标签：否则文件预览 / 终端会盖住
-                        // 输入框，焦点落在一个不可见的元素上。
-                        activateCenterTab(null);
-                        requestComposerFocus();
-                      }}
-                      onDelete={() => {
-                        // 单删失败要明确告知，不能像批量删除那样静默保留
-                        void deleteSession(session.id).catch((err) =>
-                          toast.error(toMessage(err), 6000),
-                        );
-                      }}
-                      onRename={(title) => renameSession(session.id, title)}
-                      onShare={() => void shareSession(session)}
-                      onTogglePin={() => togglePin(session)}
-                      onNewTerminal={() => openSessionTerminal(session)}
+        <div
+          ref={rowContainerRef}
+          onKeyDown={handleRowKeyDown}
+          className="space-y-0.5"
+        >
+          <div className="px-1 pb-2">
+            <SearchInput
+              size="sm"
+              widthClass="w-full"
+              value={query}
+              onChange={setQuery}
+              placeholder={t("chat.session.searchPlaceholder")}
+            />
+          </div>
+          {filteredSessions.length === 0 ? (
+            <EmptyState
+              size="compact"
+              icon={<MessageSquarePlus />}
+              title={t("chat.session.noMatchesTitle")}
+              description={t("chat.session.noMatchesDescription", {
+                query: query.trim(),
+              })}
+              action={
+                <button
+                  type="button"
+                  className="ui-btn ui-btn-sm"
+                  onClick={() => setQuery("")}
+                >
+                  {t("chat.session.clearSearch")}
+                </button>
+              }
+            />
+          ) : (
+            groups.map((group) => {
+              const collapsed = collapsedGroups.has(group.id);
+              // 折叠分组时也要能看出里面有没有在等授权 / 正在跑的会话
+              const pendingCount = group.items.reduce(
+                (sum, item) =>
+                  sum + (permissionCountBySession[item.id] ?? 0),
+                0,
+              );
+              const runningCount = group.items.filter(
+                (item) => streamingBySession[item.id],
+              ).length;
+              return (
+                <div key={group.id} className="pb-1">
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.id)}
+                    aria-expanded={!collapsed}
+                    title={
+                      collapsed
+                        ? t("chat.session.expandGroup", { label: group.label })
+                        : t("chat.session.collapseGroup", { label: group.label })
+                    }
+                    className="ui-group-seam group/header flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 pb-2 pt-4 text-left text-text-muted transition-colors hover:text-text"
+                  >
+                    <ChevronRight
+                      className={`h-3 w-3 shrink-0 transition-transform ${
+                        collapsed ? "" : "rotate-90"
+                      }`}
                     />
-                  ))}
+                    <span className="ui-type-sub font-medium">
+                      {group.label}
+                    </span>
+                    <span className="ui-count-badge">{group.items.length}</span>
+                    {collapsed && pendingCount > 0 && (
+                      <span className="ui-type-sub text-error">
+                        {t("chat.session.pendingPermissionBadge", {
+                          count: pendingCount,
+                        })}
+                      </span>
+                    )}
+                    {collapsed && runningCount > 0 && (
+                      <span className="ui-type-sub text-accent">
+                        {t("chat.session.runningBadge", { count: runningCount })}
+                      </span>
+                    )}
+                  </button>
+                  <Collapsible open={!collapsed}>
+                    {/* 展开动画由 Collapsible 的高度过渡承担；不再叠 stagger，
+                        否则每次展开都要等最长 280ms 的逐行延迟，列表会先空后满 */}
+                    <div className="space-y-1">
+                      {group.items.map((session) => (
+                        <SessionRow
+                          key={session.id}
+                          group={group.id}
+                          session={session}
+                          projectName={
+                            projects.find(
+                              (project) => project.id === session.projectId,
+                            )?.name
+                          }
+                          isActive={session.id === currentSessionId}
+                          isStreaming={!!streamingBySession[session.id]}
+                          queuedCount={
+                            queuedBySession[session.id]?.length ?? 0
+                          }
+                          permissionCount={
+                            permissionCountBySession[session.id] ?? 0
+                          }
+                          selectionMode={selectionMode}
+                          selected={selection?.has(session.id) ?? false}
+                          tabIndex={
+                            session.id === activeTabSessionId ? 0 : -1
+                          }
+                          onFocus={() => setFocusedSessionId(session.id)}
+                          onToggleSelected={toggleSelected}
+                          onStartSelection={() => startSelection(session.id)}
+                          onOpen={() => {
+                            void selectSession(session.id);
+                            // 点击会话即回到「对话」标签：否则文件预览 / 终端会盖住
+                            // 输入框，焦点落在一个不可见的元素上。
+                            activateCenterTab(null);
+                            requestComposerFocus();
+                          }}
+                          onDelete={() => {
+                            // 单删失败要明确告知，不能像批量删除那样静默保留
+                            void deleteSession(session.id).catch((err) =>
+                              toast.error(toMessage(err), 6000),
+                            );
+                          }}
+                          onRename={(title) => {
+                            void renameSession(session.id, title).catch(
+                              (err) => {
+                                toast.error(toMessage(err), 5000);
+                              },
+                            );
+                          }}
+                          onShare={() => void shareSession(session)}
+                          onTogglePin={() => togglePin(session)}
+                          onNewTerminal={() => openSessionTerminal(session)}
+                        />
+                      ))}
+                    </div>
+                  </Collapsible>
                 </div>
-              </Collapsible>
-            </div>
-          );
-        })
+              );
+            })
+          )}
+        </div>
       )}
     </ListPane>
   );
@@ -522,6 +750,8 @@ function SessionRow({
   permissionCount,
   selectionMode,
   selected,
+  tabIndex,
+  onFocus,
   onToggleSelected,
   onStartSelection,
   onOpen,
@@ -544,6 +774,9 @@ function SessionRow({
   /** 是否处于多选态：行点击改为勾选，右键菜单收起 */
   selectionMode: boolean;
   selected: boolean;
+  /** roving tabindex：只有当前停靠行是 0，其余为 -1 */
+  tabIndex: number;
+  onFocus: () => void;
   /** extend 为 true 时按 Shift 连选 */
   onToggleSelected: (id: string, extend: boolean) => void;
   /** 从右键菜单进入多选，并把当前行作为第一个选中项 */
@@ -558,9 +791,13 @@ function SessionRow({
   /** 在会话工作目录中打开终端 */
   onNewTerminal: () => void;
 }) {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  /** Esc 取消时避免随后的 blur 又把内容提交出去 */
+  const cancelEditRef = useRef(false);
   /** 菜单坐标（视口坐标）；null 表示关闭 */
   const {
     menu,
@@ -584,9 +821,9 @@ function SessionRow({
   const requestDelete = async () => {
     closeMenu();
     const confirmed = await confirmDialog({
-      title: `删除会话「${session.title}」？`,
-      message: "此操作不可恢复。",
-      confirmLabel: "删除",
+      title: t("chat.session.deleteTitle", { title: session.title }),
+      message: t("chat.session.deleteIrreversible"),
+      confirmLabel: t("chat.session.delete"),
       tone: "danger",
     });
     if (confirmed) onDelete();
@@ -612,18 +849,30 @@ function SessionRow({
         <input
           ref={inputRef}
           autoFocus
+          aria-label={t("chat.session.renameInputAria")}
           value={editTitle}
           onChange={(e) => setEditTitle(e.target.value)}
+          onBlur={() => {
+            // 点击别处即提交，避免一直停在编辑态；Esc 取消时不提交
+            if (cancelEditRef.current) {
+              cancelEditRef.current = false;
+              return;
+            }
+            submitEdit();
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter") submitEdit();
-            if (e.key === "Escape") setEditing(false);
+            if (e.key === "Escape") {
+              cancelEditRef.current = true;
+              setEditing(false);
+            }
           }}
           className={`${INLINE_INPUT_CLASS} ui-type-body`}
         />
         <button
           onClick={submitEdit}
-          title="确认"
-          aria-label="确认重命名"
+          title={t("common.confirm")}
+          aria-label={t("chat.session.confirmRenameAria")}
           className="shrink-0 rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-success"
         >
           <Check className="h-3.5 w-3.5" />
@@ -635,7 +884,9 @@ function SessionRow({
   const meta: string[] = [];
   if (!isStreaming) {
     if (projectName) meta.push(projectName);
-    if (session.messageCount) meta.push(`${session.messageCount} 条`);
+    if (session.messageCount) {
+      meta.push(t("chat.session.messageCount", { count: session.messageCount }));
+    }
   }
 
   const rowTone = selectionMode
@@ -649,7 +900,9 @@ function SessionRow({
   return (
     <div
       role={selectionMode ? "checkbox" : "button"}
-      tabIndex={0}
+      tabIndex={tabIndex}
+      data-session-row={session.id}
+      onFocus={onFocus}
       aria-checked={selectionMode ? selected : undefined}
       aria-haspopup={selectionMode ? undefined : "menu"}
       aria-expanded={selectionMode ? undefined : Boolean(menu)}
@@ -728,7 +981,7 @@ function SessionRow({
           {permissionCount > 0 && (
             <span className="flex shrink-0 items-center gap-1.5 text-error">
               <span className="h-1.5 w-1.5 rounded-full bg-error" />
-              等待授权
+              {t("chat.session.waitingPermission")}
             </span>
           )}
           {isStreaming && (
@@ -736,8 +989,11 @@ function SessionRow({
               {permissionCount > 0 && (
                 <span className="text-text-muted">·</span>
               )}
-              <Spinner label="正在执行" className="h-3.5 w-3.5" />
-              执行中
+              <Spinner
+                label={t("chat.session.runningLabel")}
+                className="h-3.5 w-3.5"
+              />
+              {t("chat.session.running")}
             </span>
           )}
           {queuedCount > 0 && (
@@ -746,7 +1002,7 @@ function SessionRow({
                 <span className="shrink-0 text-text-muted">·</span>
               )}
               <span className="shrink-0 text-accent">
-                {queuedCount} 条待发送
+                {t("chat.session.queuedCount", { count: queuedCount })}
               </span>
             </span>
           )}
@@ -762,7 +1018,7 @@ function SessionRow({
             </span>
           ))}
           <span className="ml-auto flex shrink-0 items-center tabular-nums">
-            {sessionTimeLabel(session.updatedAt, group)}
+            {sessionTimeLabel(session.updatedAt, group, locale)}
           </span>
         </div>
       </div>
@@ -777,16 +1033,20 @@ function SessionRow({
         >
           <MenuItem
             icon={session.pinnedAt ? PinOff : Pin}
-            label={session.pinnedAt ? "取消置顶" : "置顶"}
+            label={
+              session.pinnedAt
+                ? t("chat.session.unpin")
+                : t("chat.session.pin")
+            }
             onClick={() => {
               closeMenu();
               onTogglePin();
             }}
           />
-          <MenuItem icon={PenLine} label="重命名" onClick={startEdit} />
+          <MenuItem icon={PenLine} label={t("chat.session.rename")} onClick={startEdit} />
           <MenuItem
             icon={Share2}
-            label="分享会话"
+            label={t("chat.session.share")}
             onClick={() => {
               closeMenu();
               onShare();
@@ -794,7 +1054,7 @@ function SessionRow({
           />
           <MenuItem
             icon={SquareTerminal}
-            label="新建终端"
+            label={t("chat.tabs.newTerminal")}
             onClick={() => {
               closeMenu();
               onNewTerminal();
@@ -803,7 +1063,7 @@ function SessionRow({
           <MenuSeparator />
           <MenuItem
             icon={ListChecks}
-            label="多选"
+            label={t("chat.session.multiSelect")}
             onClick={() => {
               closeMenu();
               onStartSelection();
@@ -811,7 +1071,7 @@ function SessionRow({
           />
           <MenuItem
             icon={Trash2}
-            label="删除会话"
+            label={t("chat.session.deleteSession")}
             danger
             onClick={requestDelete}
           />
@@ -823,8 +1083,12 @@ function SessionRow({
 
 /** 首屏加载占位：避免冷启动时先闪一下「还没有会话」 */
 function SessionListSkeleton() {
+  const t = useT();
   return (
-    <div className="space-y-1.5 px-1 py-2" aria-label="正在加载会话列表">
+    <div
+      className="space-y-1.5 px-1 py-2"
+      aria-label={t("chat.session.loadingAria")}
+    >
       {[0, 1, 2, 3, 4].map((item) => (
         <div
           key={item}

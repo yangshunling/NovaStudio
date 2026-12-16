@@ -7,6 +7,7 @@
 
 import { ArrowDown, ArrowUp, ArrowUpToLine } from "lucide-react";
 import { MenuItem } from "./Menu";
+import { useT } from "../../i18n";
 
 export type SortTarget = "top" | "up" | "down";
 
@@ -21,23 +22,24 @@ export function SortMenuItems({
   count: number;
   onMove: (target: SortTarget) => void;
 }) {
+  const t = useT();
   return (
     <>
       <MenuItem
         icon={ArrowUpToLine}
-        label="置顶"
+        label={t("sort.top")}
         disabled={index <= 0}
         onClick={() => onMove("top")}
       />
       <MenuItem
         icon={ArrowUp}
-        label="上移"
+        label={t("sort.up")}
         disabled={index <= 0}
         onClick={() => onMove("up")}
       />
       <MenuItem
         icon={ArrowDown}
-        label="下移"
+        label={t("sort.down")}
         disabled={index < 0 || index >= count - 1}
         onClick={() => onMove("down")}
       />

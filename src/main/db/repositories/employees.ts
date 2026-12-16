@@ -8,6 +8,7 @@ import { randomUUID } from "crypto";
 import { getDb, prepare } from "../connection";
 import type { DigitalEmployee, DigitalEmployeeDraft, EmployeeKnowledge, EmployeeMcpServer, EmployeeSkill } from "../../../shared/types";
 import { parseJsonArray } from "../../../shared/json";
+import { t } from "../../i18n";
 
 // ============================================================================
 // 数字员工操作
@@ -30,7 +31,7 @@ function normalizeEmployeeSkills(raw: string): EmployeeSkill[] {
     return [
       {
         assetId,
-        name: name || source || "未命名技能",
+        name: name || source || t("shell.main.db.unnamedSkill"),
         ...(source ? { source } : {}),
         enabled: item.enabled !== false,
       },
@@ -62,7 +63,7 @@ function normalizeEmployeeMcpServers(raw: string): EmployeeMcpServer[] {
     return [
       {
         assetId: "",
-        name: name || command || "未命名 MCP",
+        name: name || command || t("shell.main.db.unnamedMcp"),
         enabled,
         command,
         args,

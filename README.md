@@ -6,15 +6,17 @@
   <a href="https://github.com/yangshunling/NovaStudio/releases"><img src="https://img.shields.io/github/v/release/yangshunling/NovaStudio?style=flat&amp;label=version&amp;color=2EA44F" alt="Latest version" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="Platform: Windows, macOS, Linux" />
   <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="License: MIT" />
+  <img src="https://img.shields.io/badge/Electron-31-47848F?style=flat&amp;logo=electron&amp;logoColor=white" alt="Electron: 31" />
+  <img src="https://img.shields.io/badge/React-18-61DAFB?style=flat&amp;logo=react&amp;logoColor=white" alt="React: 18" />
 </p>
 
 <p align="center">
-  <b>English</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ko.md">한국어</a> · <a href="README.ja.md">日本語</a>
+  <b>English</b> · <a href="docs/i18n/README.zh-CN.md">简体中文</a> · <a href="docs/i18n/README.zh-TW.md">繁體中文</a> · <a href="docs/i18n/README.ko.md">한국어</a> · <a href="docs/i18n/README.ja.md">日本語</a> · <a href="docs/i18n/README.es.md">Español</a> · <a href="docs/i18n/README.ru.md">Русский</a>
 </p>
 
-<h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>Download for Windows · macOS · Linux</ins></a></h3>
+<h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>Download Nova Studio</ins></a></h3>
 
-<p align="center"><sub>v1.0.0 · Windows x64 · macOS (Intel & Apple Silicon) · Linux (AppImage / deb)</sub></p>
+<p align="center">v1.0.0 · Windows x64 · macOS (Intel & Apple Silicon) · Linux (AppImage / deb)</p>
 
 <p align="center">
   <a href="resources/preview/封面.png"><img src="resources/preview/封面.png" alt="Nova Studio brand cover: one window for your entire AI digital team" width="100%" /></a>
@@ -26,7 +28,7 @@
 </p>
 
 <p align="center">
-  <a href="#session">Session Workspace</a> · <a href="#workflow">Workflows</a> · <a href="#employees">Digital Employees</a> · <a href="#assets">Assets</a> · <a href="#workspace">Workspace</a> · <a href="#usage">Usage Statistics</a> · <a href="#local-first">Local-first</a> · <a href="#quick-start">Quick Start</a> · <a href="#docs">Docs</a>
+  <a href="#session">Session Workspace</a> · <a href="#workflow">Workflows</a> · <a href="#employees">Digital Employees</a> · <a href="#assets">Assets</a> · <a href="#workspace">Workspace</a> · <a href="#usage">Usage Statistics</a> · <a href="#local-first">Local-first</a>
 </p>
 
 ---
@@ -165,33 +167,35 @@ npm run package:linux # Package the Linux AppImage / deb into release/
 
 | Group | Documents |
 |---|---|
-| Product & architecture | [Product Positioning and Feature Overview](docs/00-产品定位与功能全景.md) · [Tech Stack and Project Structure](docs/01-技术栈与工程结构.md) · [System Architecture and Key Decisions](docs/02-系统架构与关键决策.md) · [Data Model and Database](docs/03-数据模型与数据库.md) · [IPC Contract Reference](docs/04-IPC契约参考.md) |
-| Runtime | [Agent Runtime Abstraction](docs/05-Agent运行时抽象.md) · [Claude Code Adapter Layer](docs/06-Claude-Code适配层.md) · [Sessions and Chat Subsystem](docs/07-会话与聊天子系统.md) · [Claude Code CLI Reference](docs/27-Claude-Code-CLI参数参考.md) |
-| Workflows | [Graph Model and Validation](docs/08-工作流-图模型与校验.md) · [Scheduling and Execution](docs/09-工作流-调度与执行.md) · [Review, Resumption, and Artifacts](docs/10-工作流-审核续跑与产物.md) |
-| Capability assets | [Digital Employees and Capability Binding](docs/11-数字员工与能力绑定.md) · [MCP Service Management](docs/12-MCP服务管理.md) · [Skill Management](docs/13-Skill技能管理.md) · [Knowledge Base and Full-Text Search](docs/14-知识库与全文检索.md) · [Task Center and Triggers](docs/16-任务中心与触发器.md) |
-| Personal work | [To-dos, Prompts, and Weekly Reports](docs/26-待办提示词与周报.md) |
-| Workspace & UI | [Workspace: Files, Git, and Terminal](docs/15-工作区-文件-Git-终端.md) · [Frontend Architecture and State Management](docs/17-前端架构与状态管理.md) · [Pages and Interaction Specs](docs/18-页面与交互规格.md) · [Design System and Skins](docs/19-设计系统与皮肤.md) · [Settings and Agent Configuration](docs/20-设置与Agent配置.md) · [Workspace Design Language](docs/25-工作区设计语言.md) |
-| Engineering safeguards | [Security and Data Isolation](docs/21-安全与数据隔离.md) · [Build, Packaging, Release, and Updates](docs/22-构建打包发布与更新.md) · [Testing and Quality Assurance](docs/23-测试与质量保障.md) · [Replication Implementation Guide](docs/24-复刻实施指南.md) |
+| Product & architecture | [Product Positioning and Feature Overview](docs/design/00-产品定位与功能全景.md) · [Tech Stack and Project Structure](docs/design/01-技术栈与工程结构.md) · [System Architecture and Key Decisions](docs/design/02-系统架构与关键决策.md) · [Data Model and Database](docs/design/03-数据模型与数据库.md) · [IPC Contract Reference](docs/design/04-IPC契约参考.md) |
+| Runtime | [Agent Runtime Abstraction](docs/design/05-Agent运行时抽象.md) · [Claude Code Adapter Layer](docs/design/06-Claude-Code适配层.md) · [Sessions and Chat Subsystem](docs/design/07-会话与聊天子系统.md) · [Claude Code CLI Reference](docs/design/27-Claude-Code-CLI参数参考.md) |
+| Workflows | [Graph Model and Validation](docs/design/08-工作流-图模型与校验.md) · [Scheduling and Execution](docs/design/09-工作流-调度与执行.md) · [Review, Resumption, and Artifacts](docs/design/10-工作流-审核续跑与产物.md) |
+| Capability assets | [Digital Employees and Capability Binding](docs/design/11-数字员工与能力绑定.md) · [MCP Service Management](docs/design/12-MCP服务管理.md) · [Skill Management](docs/design/13-Skill技能管理.md) · [Knowledge Base and Full-Text Search](docs/design/14-知识库与全文检索.md) · [Task Center and Triggers](docs/design/16-任务中心与触发器.md) |
+| Personal work | [To-dos, Prompts, and Weekly Reports](docs/design/26-待办提示词与周报.md) |
+| Workspace & UI | [Workspace: Files, Git, and Terminal](docs/design/15-工作区-文件-Git-终端.md) · [Frontend Architecture and State Management](docs/design/17-前端架构与状态管理.md) · [Pages and Interaction Specs](docs/design/18-页面与交互规格.md) · [Design System and Skins](docs/design/19-设计系统与皮肤.md) · [Settings and Agent Configuration](docs/design/20-设置与Agent配置.md) · [Workspace Design Language](docs/design/25-工作区设计语言.md) |
+| Engineering safeguards | [Security and Data Isolation](docs/design/21-安全与数据隔离.md) · [Build, Packaging, Release, and Updates](docs/design/22-构建打包发布与更新.md) · [Testing and Quality Assurance](docs/design/23-测试与质量保障.md) · [Replication Implementation Guide](docs/design/24-复刻实施指南.md) |
 
 ## Roadmap
 
+> Nova Studio is at v1.0.0. Items under "Next" are exploratory and do not imply a release commitment.
+
 ### Done
 
-- [x] Unified session workbench for Claude Code
-- [x] Digital employees: persona, MCP, Skill, and knowledge bases
-- [x] Visual workflow orchestration, parallel branches, and human review
-- [x] In-canvas debugging, run records, and artifact traceability
-- [x] Unified management of MCP, Skill, knowledge bases, and prompts
-- [x] Triggers and a natural-language task center
-- [x] Workspace files, Git, and terminal
-- [x] Interruption recovery and checkpoint resume
-- [x] Online editing of knowledge-base documents
+- **Sessions**: multi-session workbench with streaming output, tool permissions, images, and history replay.
+- **Workflows**: visual editor, parallel branches, human review, multi-instance runs, and resume.
+- **Digital employees**: reusable personas bound to MCP, Skill, and knowledge bases.
+- **Assets**: unified management of MCP, Skill, knowledge bases, and prompts.
+- **Automation**: triggers, task board, to-dos, and weekly reports.
+- **Workspace**: file editing, Git, and terminal.
+- **Observability**: local usage ledger, statistics, and Excel export.
+- **Delivery**: Windows / macOS / Linux packages, CI releases, and update checks.
+- **Internationalization**: client UI with 7 language options: Simplified/Traditional Chinese, English, Korean, Japanese, Spanish, Russian.
 
 ### Next
 
-- [ ] Employee memory
-- [ ] AI teams
-- [ ] Intelligent organization
+- **Employee memory**: remember project context and preferences across sessions.
+- **AI teams**: multiple employees working together with roles, handoffs, and mutual review.
+- **Intelligent organization**: team structure and routing rules that automate recurring work.
 
 ## Community & Support
 

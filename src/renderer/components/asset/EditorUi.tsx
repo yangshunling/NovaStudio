@@ -8,6 +8,7 @@
 import type { ReactNode } from "react";
 import { Save } from "lucide-react";
 import { Button } from "../ui/Button";
+import { useT } from "../../i18n";
 
 /**
  * 编辑器顶部：左侧说明，右侧保存按钮。
@@ -19,7 +20,7 @@ export function EditorBar({
   disabled,
   onSave,
   error,
-  saveLabel = "保存",
+  saveLabel,
   marginClass = "mb-2",
 }: {
   label: ReactNode;
@@ -32,6 +33,7 @@ export function EditorBar({
   /** 外层底边距；嵌在自带内边距的容器里时传 "mb-0" */
   marginClass?: string;
 }) {
+  const t = useT();
   return (
     <div
       className={`${marginClass} flex shrink-0 items-center justify-between gap-2`}
@@ -53,7 +55,7 @@ export function EditorBar({
           onClick={onSave}
           disabled={disabled}
         >
-          {saveLabel}
+          {saveLabel ?? t("common.save")}
         </Button>
       </div>
     </div>

@@ -126,8 +126,11 @@ export function useInputHistory({
       const text = textarea.value;
 
       if (key === "ArrowUp") {
-        // 光标不在首行：优先当作普通的光标上移
-        if (text.slice(0, caret).includes("\n")) return false;
+        /*
+         * 只有光标位于文首（首行行首）时才接管：
+         * 光标在首行中间或后续行时，↑ 属于文本光标移动，不能把整段输入换成历史。
+         */
+        if (caret !== 0) return false;
         event.preventDefault();
         if (cursorRef.current < 0) {
           stashRef.current = value;
@@ -175,5 +178,13 @@ export function useInputHistory({
     [reset],
   );
 
-  return { push, handleKeyDown };
+  /**
+   * 用户手动编辑输入框：立即退出历史浏览态。
+   * 否则在翻出的历史项上修改后，再按 ↑/↓ 会直接跳走并丢掉刚改的内容。
+   */
+  const handleManualEdit = useCallback(() => {
+    reset();
+  }, [reset]);
+
+  return { push, handleKeyDown, handleManualEdit };
 }

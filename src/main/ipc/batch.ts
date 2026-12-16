@@ -18,6 +18,12 @@ export interface BatchQueue<T> {
 export function createBatchQueue<T>(
   windowMs: number,
   send: (item: T) => void,
+  /**
+   * 可选：把新入队项与队尾同类项合并（返回合并结果；返回 null 表示不合并）。
+   * 用于把同一会话的连续文本 delta 拼成一条 IPC 消息，真正减少跨进程次数，
+   * 而不仅仅是把发送时间推迟到窗口末尾。
+   */
+  mergeLast?: (previous: T, incoming: T) => T | null,
 ): BatchQueue<T> {
   let items: T[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -36,6 +42,14 @@ export function createBatchQueue<T>(
 
   return {
     push(item: T): void {
+      if (mergeLast && items.length > 0) {
+        const merged = mergeLast(items[items.length - 1], item);
+        if (merged !== null) {
+          items[items.length - 1] = merged;
+          if (!timer) timer = setTimeout(flush, windowMs);
+          return;
+        }
+      }
       items.push(item);
       if (!timer) timer = setTimeout(flush, windowMs);
     },

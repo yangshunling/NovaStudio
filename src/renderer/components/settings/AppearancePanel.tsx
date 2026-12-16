@@ -6,8 +6,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { useTheme } from "../../hooks/useTheme";
 import { FONT_PRESETS, fontFamilyCss } from "../../skins/typography";
+import { skinTextKeys } from "../../skins/registry";
 import { ipc } from "../../lib/ipc";
 import { Combobox, type ComboboxOption } from "../ui/Combobox";
+import { useT } from "../../i18n";
 import {
   OptionButton,
   SettingsCard,
@@ -18,17 +20,19 @@ import {
 const FONT_SIZE_OPTIONS = [12, 13, 14, 15, 16] as const;
 
 function ThemeCard() {
+  const t = useT();
   const { currentTheme, setTheme, skins } = useTheme();
 
   return (
     <SettingsCard
-      title="主题"
-      description="昼间适合明亮环境，夜间降低整体亮度；修改后立即应用到所有窗口。"
+      title={t("settings.appearance.theme.title")}
+      description={t("settings.appearance.theme.description")}
     >
       <div className="p-4">
         <div className="grid grid-cols-2 gap-3">
           {skins.map((skin) => {
             const active = skin.id === currentTheme;
+            const textKeys = skinTextKeys(skin.id);
             return (
               <button
                 key={skin.id}
@@ -80,14 +84,14 @@ function ThemeCard() {
 
                 <span className="mt-2.5 flex items-center justify-between gap-2">
                   <span className="ui-type-body font-medium text-text">
-                    {skin.displayName}
+                    {textKeys ? t(textKeys.name) : skin.displayName}
                   </span>
                   {active && (
                     <Check className="h-3.5 w-3.5 shrink-0 text-accent" />
                   )}
                 </span>
                 <span className="mt-0.5 block ui-type-note text-text-muted">
-                  {skin.description}
+                  {textKeys ? t(textKeys.description) : skin.description}
                 </span>
               </button>
             );
@@ -130,14 +134,15 @@ function useSystemFonts(): {
 }
 
 function FontCard() {
+  const t = useT();
   const { fontFamily, setFontFamily } = useTheme();
   const { fonts, failed } = useSystemFonts();
 
   const options = useMemo<ComboboxOption[]>(() => {
     // 内置选项：无法用单个系统字族名表达，始终排在系统字体之前
     const list: ComboboxOption[] = [
-      { value: "", label: "系统默认" },
-      { value: "mono", label: "系统等宽" },
+      { value: "", label: t("settings.appearance.font.systemDefault") },
+      { value: "mono", label: t("settings.appearance.font.systemMono") },
     ];
 
     if (fonts && fonts.length > 0) {
@@ -148,7 +153,7 @@ function FontCard() {
       // 枚举失败 / 平台不支持：退回内置预设，至少还能换字体
       for (const preset of FONT_PRESETS) {
         if (preset.id === "system" || preset.id === "mono") continue;
-        list.push({ value: preset.id, label: preset.label });
+        list.push({ value: preset.id, label: t(preset.labelKey) });
       }
     }
 
@@ -156,32 +161,35 @@ function FontCard() {
     // 补一个当前项，避免下拉框显示空白
     if (fontFamily && !list.some((option) => option.value === fontFamily)) {
       const legacy = FONT_PRESETS.find((preset) => preset.id === fontFamily);
-      list.push({ value: fontFamily, label: legacy?.label ?? fontFamily });
+      list.push({
+        value: fontFamily,
+        label: legacy ? t(legacy.labelKey) : fontFamily,
+      });
     }
 
     return list;
-  }, [fonts, fontFamily]);
+  }, [fonts, fontFamily, t]);
 
   const hint =
     fonts === null
-      ? "正在读取系统字体…"
+      ? t("settings.appearance.font.loading")
       : failed
-        ? "未能读取系统字体，已回退内置选项"
-        : `共 ${fonts.length} 款系统字体，输入名称可筛选`;
+        ? t("settings.appearance.font.failed")
+        : t("settings.appearance.font.count", { count: fonts.length });
 
   return (
     <SettingsCard
-      title="字体"
-      description="使用系统已安装的字体，缺失时自动回退；代码、路径与终端仍使用系统等宽字体。"
+      title={t("settings.appearance.font.title")}
+      description={t("settings.appearance.font.description")}
     >
-      <SettingsRow label="界面字体" hint={hint}>
+      <SettingsRow label={t("settings.appearance.font.label")} hint={hint}>
         <Combobox
           value={fontFamily}
           onChange={setFontFamily}
           options={options}
           freeText={false}
-          placeholder="系统默认"
-          aria-label="界面字体"
+          placeholder={t("settings.appearance.font.systemDefault")}
+          aria-label={t("settings.appearance.font.label")}
           className="w-56"
           minMenuWidth={240}
           // 每个候选名用自身字体渲染，打开下拉就能看出字形差异
@@ -190,12 +198,12 @@ function FontCard() {
         />
       </SettingsRow>
       <div className="px-4 py-3">
-        <p className="ui-type-note text-text-muted">预览</p>
+        <p className="ui-type-note text-text-muted">{t("settings.appearance.font.preview")}</p>
         <p
           className="mt-1 truncate ui-type-body text-text"
           style={{ fontFamily: fontFamilyCss(fontFamily) }}
         >
-          Aa 汉字 123 · 今天的界面就用这款字体
+          {t("settings.appearance.font.sample")}
         </p>
       </div>
     </SettingsCard>
@@ -203,14 +211,15 @@ function FontCard() {
 }
 
 function FontSizeCard() {
+  const t = useT();
   const { fontSize, chatFontSize, setFontSize, setChatFontSize } = useTheme();
 
   return (
     <SettingsCard
-      title="文字大小"
-      description="全局字号是整套界面的缩放基准，文件预览与工作区文件跟随全局字号。"
+      title={t("settings.appearance.fontSize.title")}
+      description={t("settings.appearance.fontSize.description")}
     >
-      <SettingsRow label="全局" hint="界面整体缩放基准">
+      <SettingsRow label={t("settings.appearance.fontSize.global")} hint={t("settings.appearance.fontSize.globalHint")}>
         <div className="flex flex-wrap justify-end gap-1.5">
           {FONT_SIZE_OPTIONS.map((size) => (
             <OptionButton
@@ -223,7 +232,7 @@ function FontSizeCard() {
           ))}
         </div>
       </SettingsRow>
-      <SettingsRow label="聊天记录" hint="只影响聊天记录区域">
+      <SettingsRow label={t("settings.appearance.fontSize.chat")} hint={t("settings.appearance.fontSize.chatHint")}>
         <div className="flex flex-wrap justify-end gap-1.5">
           {FONT_SIZE_OPTIONS.map((size) => (
             <OptionButton
@@ -241,8 +250,9 @@ function FontSizeCard() {
 }
 
 export function AppearancePanel() {
+  const t = useT();
   return (
-    <SettingsPage title="外观" description="主题、字体与文字大小。">
+    <SettingsPage title={t("settings.appearance.title")} description={t("settings.appearance.description")}>
       <ThemeCard />
       <FontCard />
       <FontSizeCard />

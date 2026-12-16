@@ -13,6 +13,12 @@
  */
 
 import type { AgentEvent, Message, Session } from "../../shared/types";
+import {
+  translate,
+  type Locale,
+  type TranslationKey,
+  type TranslationParams,
+} from "../../shared/i18n/index.ts";
 
 /** 单个工具输入 / 输出的最大字符数：避免一份导出被日志撑到几十 MB */
 const MAX_BLOCK_CHARS = 20_000;
@@ -23,38 +29,54 @@ interface TranscriptOptions {
   agentName: string;
   /** 消息里出现的员工 id → 名称 */
   employeeNames: Record<string, string>;
+  /** 导出语言；默认 zh-CN 以保持既有调用方与测试兼容 */
+  locale?: Locale;
+}
+
+type T = (key: TranslationKey, params?: TranslationParams) => string;
+
+function makeT(locale: Locale): T {
+  return (key, params) => translate(locale, key, params);
 }
 
 export function formatSessionTranscript(
   session: Session,
   options: TranscriptOptions,
 ): string {
+  const locale = options.locale ?? "zh-CN";
+  const t = makeT(locale);
   const messages = session.messages ?? [];
   const lines: string[] = [
-    `# ${session.title || "未命名会话"}`,
+    `# ${session.title || t("shell.transcript.untitledSession")}`,
     "",
-    `- 会话 ID：\`${session.id}\``,
-    `- 创建时间：${formatDateTime(session.createdAt)}`,
-    `- 最后更新：${formatDateTime(session.updatedAt)}`,
-    `- 工作目录：\`${session.cwd}\``,
-    `- Agent：${options.agentName}`,
+    t("shell.transcript.meta.sessionId", { id: session.id }),
+    t("shell.transcript.meta.createdAt", {
+      time: formatDateTime(session.createdAt),
+    }),
+    t("shell.transcript.meta.updatedAt", {
+      time: formatDateTime(session.updatedAt),
+    }),
+    t("shell.transcript.meta.cwd", { path: session.cwd }),
+    t("shell.transcript.meta.agent", { name: options.agentName }),
   ];
 
   if (session.employeeId) {
     lines.push(
-      `- 数字员工：${options.employeeNames[session.employeeId] ?? "未知员工"}`,
+      t("shell.transcript.meta.employee", {
+        name: options.employeeNames[session.employeeId] ?? t("shell.transcript.unknownEmployee"),
+      }),
     );
   }
 
   lines.push(
-    `- 消息数：${messages.length}`,
+    t("shell.transcript.meta.messageCount", { count: messages.length }),
     "",
-    "> 由 Nova Studio 导出，包含完整的对话、思考过程与工具调用记录。",
+    t("shell.transcript.headerNote"),
     "",
   );
 
   if (messages.length === 0) {
-    lines.push("_该会话还没有可导出的消息。_");
+    lines.push(t("shell.transcript.emptyMessages"));
     return `${lines.join("\n").trimEnd()}\n`;
   }
 
@@ -62,9 +84,9 @@ export function formatSessionTranscript(
     lines.push(
       "---",
       "",
-      `## ${roleLabel(message, options)} · ${formatDateTime(message.timestamp)}`,
+      `## ${roleLabel(message, options, t)} · ${formatDateTime(message.timestamp)}`,
       "",
-      renderEvents(message.content),
+      renderEvents(message.content, t),
       "",
     );
   }
@@ -73,27 +95,32 @@ export function formatSessionTranscript(
 }
 
 /** 默认文件名：去掉 Windows / Unix 非法字符，保留一个可读的标题 */
-export function transcriptFileName(title: string): string {
+export function transcriptFileName(
+  title: string,
+  locale: Locale = "zh-CN",
+): string {
   const cleaned = title
     .replace(/[\\/:*?"<>|\r\n\t]+/g, "-")
     .replace(/\s+/g, " ")
     .trim()
     .replace(/^\.+/, "")
     .slice(0, 80);
-  return `${cleaned || "会话导出"}.md`;
+  return `${cleaned || translate(locale, "shell.transcript.defaultFileName")}.md`;
 }
 
-function roleLabel(message: Message, options: TranscriptOptions): string {
-  if (message.role === "user") return "用户";
-  if (message.role === "system") return "系统";
+function roleLabel(message: Message, options: TranscriptOptions, t: T): string {
+  if (message.role === "user") return t("shell.transcript.role.user");
+  if (message.role === "system") return t("shell.transcript.role.system");
   if (message.employeeId) {
     const name = options.employeeNames[message.employeeId];
-    return name ? `助手 · ${name}` : "助手";
+    return name
+      ? t("shell.transcript.role.assistantNamed", { name })
+      : t("shell.transcript.role.assistant");
   }
-  return "助手";
+  return t("shell.transcript.role.assistant");
 }
 
-function renderEvents(events: AgentEvent[]): string {
+function renderEvents(events: AgentEvent[], t: T): string {
   const blocks: string[] = [];
   let imageCount = 0;
 
@@ -107,7 +134,7 @@ function renderEvents(events: AgentEvent[]): string {
           blocks.push(
             [
               "<details>",
-              "<summary>思考过程</summary>",
+              `<summary>${t("shell.transcript.thinkingSummary")}</summary>`,
               "",
               event.content.trim(),
               "",
@@ -117,19 +144,21 @@ function renderEvents(events: AgentEvent[]): string {
         }
         break;
       case "tool_call":
-        blocks.push(renderToolCall(event));
+        blocks.push(renderToolCall(event, t));
         break;
       case "tool_result":
-        blocks.push(renderToolResult(event));
+        blocks.push(renderToolResult(event, t));
         break;
       case "error":
-        blocks.push(`> **错误**：${event.message}`);
+        blocks.push(t("shell.transcript.eventError", { message: event.message }));
         break;
       case "warning":
-        blocks.push(`> **提示**：${event.message}`);
+        blocks.push(
+          t("shell.transcript.eventWarning", { message: event.message }),
+        );
         break;
       case "reference":
-        blocks.push(renderReference(event));
+        blocks.push(renderReference(event, t));
         break;
       case "image":
         imageCount += 1;
@@ -139,11 +168,14 @@ function renderEvents(events: AgentEvent[]): string {
         // 只记录每轮结束的汇总，避免导出被用量行刷屏。
         if (event.scope !== "context") {
           blocks.push(
-            `> 用量：输入 ${event.inputTokens} / 输出 ${event.outputTokens} tokens${
-              event.costUsd !== undefined
-                ? ` · $${event.costUsd.toFixed(4)}`
-                : ""
-            }`,
+            t("shell.transcript.usage", {
+              input: event.inputTokens,
+              output: event.outputTokens,
+              cost:
+                event.costUsd !== undefined
+                  ? ` · $${event.costUsd.toFixed(4)}`
+                  : "",
+            }),
           );
         }
         break;
@@ -154,51 +186,66 @@ function renderEvents(events: AgentEvent[]): string {
   }
 
   if (imageCount > 0) {
-    blocks.push(`> 附带 ${imageCount} 张图片（未包含在导出文件中）。`);
+    blocks.push(t("shell.transcript.imagesAttached", { count: imageCount }));
   }
 
-  return blocks.length > 0 ? blocks.join("\n\n") : "_（本条消息没有可导出的内容）_";
+  return blocks.length > 0
+    ? blocks.join("\n\n")
+    : t("shell.transcript.noExportableContent");
 }
 
-const REFERENCE_LABELS: Record<
+const REFERENCE_LABEL_KEYS: Record<
   Extract<AgentEvent, { type: "reference" }>["kind"],
-  string
+  TranslationKey
 > = {
-  file: "文件",
-  session: "会话",
-  tool: "工具",
-  skill: "技能",
-  knowledge: "知识库",
+  file: "shell.transcript.reference.kind.file",
+  session: "shell.transcript.reference.kind.session",
+  tool: "shell.transcript.reference.kind.tool",
+  skill: "shell.transcript.reference.kind.skill",
+  knowledge: "shell.transcript.reference.kind.knowledge",
 };
 
 function renderReference(
   event: Extract<AgentEvent, { type: "reference" }>,
+  t: T,
 ): string {
-  const lines = [`> 引用${REFERENCE_LABELS[event.kind]}：${event.name}`];
+  const lines = [
+    t("shell.transcript.reference", {
+      kind: t(REFERENCE_LABEL_KEYS[event.kind]),
+      name: event.name,
+    }),
+  ];
   if (event.detail) lines.push(`> \`${event.detail}\``);
   return lines.join("\n");
 }
 
 function renderToolCall(
   event: Extract<AgentEvent, { type: "tool_call" }>,
+  t: T,
 ): string {
-  const parts = [`**工具调用 · \`${event.name}\`**`];
-  if (event.target) parts.push(`操作对象：\`${event.target}\``);
+  const parts = [t("shell.transcript.toolCall", { name: event.name })];
+  if (event.target) {
+    parts.push(t("shell.transcript.toolTarget", { target: event.target }));
+  }
   const input = formatValue(event.input);
-  if (input) parts.push("", fenced("json", input));
+  if (input) parts.push("", fenced("json", input, t));
   return parts.join("\n");
 }
 
 function renderToolResult(
   event: Extract<AgentEvent, { type: "tool_result" }>,
+  t: T,
 ): string {
   const parts = [
-    `**工具结果 · \`${event.name}\`**${event.isError ? "（失败）" : ""}`,
+    t("shell.transcript.toolResult", {
+      name: event.name,
+      failed: event.isError ? t("shell.transcript.toolFailed") : "",
+    }),
   ];
-  if (event.output.trim()) parts.push("", fenced("text", event.output));
+  if (event.output.trim()) parts.push("", fenced("text", event.output, t));
   if (event.images?.length) {
     parts.push(
-      `> 工具返回 ${event.images.length} 张图片（未包含在导出文件中）。`,
+      t("shell.transcript.toolImages", { count: event.images.length }),
     );
   }
   return parts.join("\n");
@@ -214,13 +261,16 @@ function formatValue(value: unknown): string {
   }
 }
 
-function fenced(language: string, body: string): string {
-  return `${FENCE}${language}\n${cap(body)}\n${FENCE}`;
+function fenced(language: string, body: string, t: T): string {
+  return `${FENCE}${language}\n${cap(body, t)}\n${FENCE}`;
 }
 
-function cap(text: string): string {
+function cap(text: string, t: T): string {
   if (text.length <= MAX_BLOCK_CHARS) return text;
-  return `${text.slice(0, MAX_BLOCK_CHARS)}\n…（内容过长，已截断；原文 ${text.length} 字符）`;
+  return t("shell.transcript.truncated", {
+    text: text.slice(0, MAX_BLOCK_CHARS),
+    count: text.length,
+  });
 }
 
 function formatDateTime(ms: number): string {

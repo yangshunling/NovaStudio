@@ -32,12 +32,17 @@ function isAccumulatedBlock(event: AgentEvent): boolean {
 /**
  * 旁路事件：不参与正文，但不能打断 message_end 的收敛扫描。
  *
- * `usage` 是纯元数据（上下文快照 / 本轮用量），渲染层会把它过滤掉；
- * 它却会被追加进 content。若扫描碰到它就停下，前一次 message_end 写入的
+ * `usage` 是纯元数据（上下文快照 / 本轮用量）；`subagent_status` /
+ * `subagent_event` 是子代理委派的元数据与内部事件，渲染层会归到委派卡片。
+ * 它们会被追加进 content，若扫描碰到就停下，前一次 message_end 写入的
  * 累积块就留在原地，本次 message_end 再把它们整段追加一遍 —— 正文重复。
  */
 function isTransparentEvent(event: AgentEvent): boolean {
-  return event.type === "usage";
+  return (
+    event.type === "usage" ||
+    event.type === "subagent_status" ||
+    event.type === "subagent_event"
+  );
 }
 
 export function appendEvent(content: AgentEvent[], event: AgentEvent): AgentEvent[] {
@@ -71,6 +76,21 @@ export function appendEvent(content: AgentEvent[], event: AgentEvent): AgentEven
         ...content.slice(0, -1),
         { type: blockType, content: last.content + event.delta } as AgentEvent,
       ];
+    }
+    // 尾部夹着旁路事件时，继续拼接到它前面最近一个同类型块
+    if (last && isTransparentEvent(last)) {
+      for (let i = content.length - 2; i >= 0; i -= 1) {
+        const candidate = content[i];
+        if (isTransparentEvent(candidate)) continue;
+        if (candidate.type === blockType && "content" in candidate) {
+          return [
+            ...content.slice(0, i),
+            { type: blockType, content: candidate.content + event.delta } as AgentEvent,
+            ...content.slice(i + 1),
+          ];
+        }
+        break;
+      }
     }
     return [...content, { type: blockType, content: event.delta } as AgentEvent];
   }

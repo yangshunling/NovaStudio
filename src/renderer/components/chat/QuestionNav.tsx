@@ -9,11 +9,12 @@
  * 以及 AssistantMessageList 中给滚动容器标注的 id="chat-viewport"。
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronsDown, ChevronsUp } from "lucide-react";
-import { selectCurrentMessages, useChatStore } from "../../stores/chat";
+import { useChatStore } from "../../stores/chat";
 import { firstText } from "../../lib/utils";
 import { requestRevealMessage } from "../../lib/chat-events";
+import { useT } from "../../i18n";
 import {
   findChatViewport,
   findMessageElement,
@@ -29,42 +30,52 @@ const ARROW_CLASS =
   "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border bg-surface/85 text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:scale-95 disabled:pointer-events-none disabled:border-transparent disabled:bg-transparent disabled:text-text-muted/25";
 
 export function QuestionNav() {
+  const t = useT();
   const sessionId = useChatStore((s) => s.currentSessionId);
-  const messages = useChatStore(selectCurrentMessages);
-
   /*
-   * 流式期间 messages 每个 48ms 批次都会换引用，但用户问题本身不变。
-   * 用「用户消息数量 + 最后一条用户消息 id / 块数」作为签名，只在真正新增
-   * 或替换用户消息时重建问题列表，避免每次 token 都跑一遍 firstText。
+   * 只订阅「用户提问集合」的签名：流式期间 messages 每 48ms 换引用，
+   * 但用户消息本身不变，签名不变时本组件不再跟着重渲染。
    */
-  let userCount = 0;
-  let lastUserId = "";
-  let lastUserBlocks = 0;
-  for (const message of messages) {
-    if (message.role !== "user") continue;
-    userCount += 1;
-    lastUserId = message.id;
-    lastUserBlocks = message.content.length;
-  }
-  const questionsKey = `${userCount}\u0000${lastUserId}\u0000${lastUserBlocks}`;
-  const questionsCache = useRef<{
-    key: string;
-    questions: Array<{ id: string; text: string }>;
-  }>({ key: "", questions: [] });
-  if (questionsCache.current.key !== questionsKey) {
-    questionsCache.current = {
-      key: questionsKey,
-      questions: messages
-        .filter((message) => message.role === "user")
-        .map((message) => ({
-          id: message.id,
-          text:
-            firstText(message.content).replace(/\s+/g, " ").trim() ||
-            "[图片]",
-        })),
-    };
-  }
-  const questions = questionsCache.current.questions;
+  const questionsSignature = useChatStore((s) => {
+    const list = s.currentSessionId
+      ? (s.messagesBySession[s.currentSessionId] ?? [])
+      : [];
+    let signature = "";
+    for (const message of list) {
+      if (message.role !== "user") continue;
+      let textLength = 0;
+      for (const event of message.content) {
+        if (event.type === "text") textLength += event.content.length;
+      }
+      signature += `${message.id}:${message.content.length}:${textLength};`;
+    }
+    return signature;
+  });
+  const firstMessageId = useChatStore((s) => {
+    const list = s.currentSessionId
+      ? s.messagesBySession[s.currentSessionId]
+      : undefined;
+    return list?.[0]?.id ?? null;
+  });
+  /** 当前会话完整消息列表（非响应式快照，签名变化时用于重建问题列表） */
+  const readMessages = () => {
+    const state = useChatStore.getState();
+    return state.currentSessionId
+      ? (state.messagesBySession[state.currentSessionId] ?? [])
+      : [];
+  };
+  const questions = useMemo(() => {
+    void questionsSignature;
+    return readMessages()
+      .filter((message) => message.role === "user")
+      .map((message) => ({
+        id: message.id,
+        text:
+          firstText(message.content).replace(/\s+/g, " ").trim() ||
+          t("chat.common.imagePlaceholder"),
+      }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [questionsSignature, sessionId, t]);
 
   const [activeId, setActiveId] = useState<string | null>(null);
   /** 是否已贴顶 / 贴底：到达边缘时把对应箭头置灰，避免无效点击 */
@@ -77,7 +88,7 @@ export function QuestionNav() {
   questionsRef.current = questions;
   /** 会话首条消息：用于判断「真的在开头」还是只是滚动窗口的顶部 */
   const firstMessageIdRef = useRef<string | null>(null);
-  firstMessageIdRef.current = messages[0]?.id ?? null;
+  firstMessageIdRef.current = firstMessageId;
 
   // 切换会话 / 提问数量变化时，重新计算当前问题
   useEffect(() => {
@@ -118,15 +129,37 @@ export function QuestionNav() {
        * 会错误地高亮第 1 个问题。
        */
       let current = list[0].id;
-      for (const question of list) {
-        const element = findMessageElement(viewport, question.id);
-        if (!element) {
+      if (list.length <= 24) {
+        for (const question of list) {
+          const element = findMessageElement(viewport, question.id);
+          if (!element) {
+            current = question.id;
+            continue;
+          }
+          // 还没进入视口（在屏幕下方）：后面的更靠下，不必再看
+          if (element.getBoundingClientRect().top >= viewportBottom) break;
           current = question.id;
-          continue;
         }
-        // 还没进入视口（在屏幕下方）：后面的更靠下，不必再看
-        if (element.getBoundingClientRect().top >= viewportBottom) break;
-        current = question.id;
+      } else {
+        // 问题很多时一次性读取已挂载消息的位置，避免逐题 querySelector + 测量
+        const topById = new Map<string, number>();
+        const mounted = viewport.querySelectorAll<HTMLElement>(
+          "[data-message-id]",
+        );
+        for (const element of mounted) {
+          const id = element.getAttribute("data-message-id");
+          if (!id) continue;
+          topById.set(id, element.getBoundingClientRect().top);
+        }
+        for (const question of list) {
+          const top = topById.get(question.id);
+          if (top === undefined) {
+            current = question.id;
+            continue;
+          }
+          if (top >= viewportBottom) break;
+          current = question.id;
+        }
       }
       setActiveId(current);
     };
@@ -139,8 +172,12 @@ export function QuestionNav() {
       frame = requestAnimationFrame(update);
     };
     viewport.addEventListener("scroll", onScroll, { passive: true });
-    // 历史回放 / 流式追加会让消息节点晚于本次 effect 出现，观察到变化再算一次
-    const observer = new MutationObserver(update);
+    /*
+     * 历史回放 / 流式追加会让消息节点晚于本次 effect 出现，观察到变化再算一次。
+     * 流式 Markdown 重渲染会产生大量 mutation，必须像滚动一样按帧合并，
+     * 否则每次 DOM 变更都同步执行一轮全量 getBoundingClientRect 测量。
+     */
+    const observer = new MutationObserver(onScroll);
     observer.observe(viewport, { childList: true, subtree: true });
 
     return () => {
@@ -175,7 +212,7 @@ export function QuestionNav() {
    * 展开后 AssistantMessageList 会自动完成滚动。
    */
   const jumpToTop = () => {
-    const first = messages[0];
+    const first = readMessages()[0];
     if (!first) return;
     if (!scrollToMessage(first.id, { behavior: "smooth" })) {
       requestRevealMessage(first.id);
@@ -188,13 +225,13 @@ export function QuestionNav() {
 
   return (
     <div
-      aria-label="问题导航"
+      aria-label={t("chat.questionNav.ariaLabel")}
       className="absolute right-2 top-1/2 z-20 flex max-h-full w-7 -translate-y-1/2 flex-col items-center gap-1"
     >
       <button
         type="button"
-        title="回到会话开头"
-        aria-label="回到会话开头"
+        title={t("chat.questionNav.backToStart")}
+        aria-label={t("chat.questionNav.backToStart")}
         disabled={atTop}
         onClick={jumpToTop}
         className={ARROW_CLASS}
@@ -217,8 +254,13 @@ export function QuestionNav() {
                 type="button"
                 data-question-id={question.id}
                 onClick={() => jumpTo(question.id)}
-                title={question.text || `第 ${index + 1} 个问题`}
-                aria-label={`跳转到第 ${index + 1} 个问题`}
+                title={
+                  question.text ||
+                  t("chat.questionNav.questionTitle", { index: index + 1 })
+                }
+                aria-label={t("chat.questionNav.jumpToQuestion", {
+                  index: index + 1,
+                })}
                 aria-current={active ? "true" : undefined}
                 className={`w-full cursor-pointer py-0.5 text-center ui-type-sub font-medium leading-none tabular-nums transition-colors ${
                   active
@@ -235,8 +277,8 @@ export function QuestionNav() {
 
       <button
         type="button"
-        title="滚动到最新消息"
-        aria-label="滚动到最新消息"
+        title={t("chat.questionNav.scrollToLatest")}
+        aria-label={t("chat.questionNav.scrollToLatest")}
         disabled={atBottom}
         onClick={jumpToBottom}
         className={ARROW_CLASS}

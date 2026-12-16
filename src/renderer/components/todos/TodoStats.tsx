@@ -10,6 +10,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { TodoItem } from "@shared/types";
 import { completionSeries, completionStreak, isOverdue } from "./todoUtils";
+import { useT } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
 
 const RING_SIZE = 92;
 const RING_STROKE = 6;
@@ -17,12 +19,14 @@ const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 export function TodoStats({ todos }: { todos: TodoItem[] }) {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   const stats = useMemo(() => {
     const total = todos.length;
     const done = todos.filter((item) => item.done).length;
     const pending = total - done;
     const overdue = todos.filter((item) => isOverdue(item)).length;
-    const series = completionSeries(todos, 7);
+    const series = completionSeries(todos, 7, Date.now(), locale);
     const todayDone = series[series.length - 1]?.count ?? 0;
     const weekDone = series.reduce((sum, day) => sum + day.count, 0);
     const streak = completionStreak(todos);
@@ -37,7 +41,7 @@ export function TodoStats({ todos }: { todos: TodoItem[] }) {
       rate: total === 0 ? 0 : done / total,
       series,
     };
-  }, [todos]);
+ }, [todos, locale]);
 
   // 首帧先画整圈，下一帧再收到目标值，让圆环有一次生长动画
   const [mounted, setMounted] = useState(false);
@@ -54,9 +58,11 @@ export function TodoStats({ todos }: { todos: TodoItem[] }) {
   return (
     <section className="rounded-xl border border-border bg-surface-2/40 p-4">
       <div className="flex items-baseline justify-between">
-        <h3 className="ui-type-note font-medium text-text-secondary">完成情况</h3>
+        <h3 className="ui-type-note font-medium text-text-secondary">
+          {t("todos.stats.title")}
+        </h3>
         <span className="ui-type-sub tabular-nums text-text-muted">
-          共 {stats.total} 件
+          {t("todos.stats.total", { count: stats.total })}
         </span>
       </div>
 
@@ -92,42 +98,50 @@ export function TodoStats({ todos }: { todos: TodoItem[] }) {
             <span className="text-title font-medium tabular-nums text-text">
               {Math.round(stats.rate * 100)}%
             </span>
-            <span className="ui-type-sub text-text-muted">完成率</span>
+            <span className="ui-type-sub text-text-muted">
+              {t("todos.stats.rate")}
+            </span>
           </div>
         </div>
 
         <div className="min-w-0">
-          <div className="ui-type-sub text-text-muted">累计完成</div>
+          <div className="ui-type-sub text-text-muted">
+            {t("todos.stats.doneTotal")}
+          </div>
           <div className="mt-0.5 text-heading font-medium tabular-nums text-text">
             {stats.done}
             <span className="ml-0.5 ui-type-note font-normal text-text-muted">
-              件
+              {t("todos.stats.unit")}
             </span>
           </div>
           <div className="mt-1 ui-type-sub text-text-muted">
-            还剩 {stats.pending} 件
+            {t("todos.stats.remaining", { pending: stats.pending })}
           </div>
         </div>
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <Metric label="待处理" value={stats.pending} />
+        <Metric label={t("todos.stats.pending")} value={stats.pending} />
         <Metric
-          label="已逾期"
+          label={t("todos.stats.overdue")}
           value={stats.overdue}
           tone={stats.overdue > 0 ? "error" : "default"}
         />
-        <Metric label="今日完成" value={stats.todayDone} />
-        <Metric label="连续处理" value={stats.streak} suffix="天" />
+        <Metric label={t("todos.stats.todayDone")} value={stats.todayDone} />
+        <Metric
+          label={t("todos.stats.streak")}
+          value={stats.streak}
+          suffix={t("todos.stats.streakSuffix")}
+        />
       </div>
 
       <div className="mt-4 border-t border-border pt-3">
         <div className="flex items-baseline justify-between">
           <span className="ui-type-label text-text-secondary">
-            最近 7 天
+            {t("todos.stats.recent7")}
           </span>
           <span className="ui-type-sub tabular-nums text-text-muted">
-            完成 {stats.weekDone} 件
+            {t("todos.stats.weekDone", { count: stats.weekDone })}
           </span>
         </div>
 
@@ -144,7 +158,10 @@ export function TodoStats({ todos }: { todos: TodoItem[] }) {
               >
                 <div
                   className="flex h-9 w-full items-end justify-center"
-                  title={`${day.label}，完成 ${day.count} 件`}
+                                   title={t("todos.stats.dayTooltip", {
+                    day: day.label,
+                    count: day.count,
+                  })}
                 >
                   <div
                     className={`todo-bar w-2 rounded-full ${
@@ -152,7 +169,7 @@ export function TodoStats({ todos }: { todos: TodoItem[] }) {
                         ? "bg-surface-hover"
                         : day.isToday
                           ? "bg-accent"
-                          : "bg-text-muted/35"
+                          : "bg-text-faint"
                     }`}
                     style={{
                       height,

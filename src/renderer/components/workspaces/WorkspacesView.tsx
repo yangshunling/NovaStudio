@@ -20,6 +20,7 @@ import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { useContextMenu } from "../../hooks/useContextMenu";
 import { moveKey, useListReorder } from "../../hooks/useListReorder";
+import { useFilteredList } from "../../hooks/useFilteredList";
 import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import { SortMenuItems } from "../ui/SortMenuItems";
 import { useChatStore } from "../../stores/chat";
@@ -27,7 +28,8 @@ import { useFileViewerStore } from "../../stores/fileViewer";
 import { useTerminalStore } from "../../stores/terminal";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
-import { EmptyState } from "../ui/EmptyState";
+import { EmptyState, FilterEmpty } from "../ui/EmptyState";
+import { SearchInput } from "../ui/SearchInput";
 import { Skeleton, SkeletonHeader, SkeletonList } from "../ui/Skeleton";
 import { Page } from "../ui/Page";
 import { Button } from "../ui/Button";
@@ -37,6 +39,7 @@ import { WorkspaceConsole, type WorkspaceTab } from "./WorkspaceConsole";
 import { Spinner } from "../ui/Spinner";
 import { WorkspaceEmptyState } from "./workspaceUi";
 import "./workspace.css";
+import { useT } from "../../i18n";
 
 /**
  * 路径比较：只用于「这个目录是不是已经登记过」的友好提示。
@@ -55,6 +58,7 @@ function samePath(a: string, b: string): boolean {
 const WORKSPACE_MENU_HEIGHT = 240;
 
 export function WorkspacesView() {
+  const t = useT();
   const projects = useChatStore((s) => s.projects);
   const projectsLoaded = useChatStore((s) => s.projectsLoaded);
   const loadProjects = useChatStore((s) => s.loadProjects);
@@ -65,6 +69,13 @@ export function WorkspacesView() {
   const closeWorkspaceTerminals = useTerminalStore((s) => s.closeByWorkspace);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** 工作区列表搜索：按名称 / 路径筛选（不改变排序与后台顺序） */
+  const [query, setQuery] = useState("");
+  const filteredProjects = useFilteredList(projects, query, (project) => [
+    project.name,
+    project.cwd,
+  ]);
+  const searching = query.trim().length > 0;
   const [tabByProject, setTabByProject] = useState<
     Record<string, WorkspaceTab>
   >({});
@@ -122,15 +133,20 @@ export function WorkspacesView() {
 
       const existing = projects.find((project) => samePath(project.cwd, cwd));
       if (existing) {
-        toast.success(`该目录已是工作区「${existing.name}」`);
+        toast.success(
+          t("workspaces.list.alreadyExists", { name: existing.name }),
+        );
         setSelectedId(existing.id);
         return;
       }
 
-      const project = await createProject(dirNameOf(cwd), cwd);
-      if (!project) throw new Error("创建工作区失败");
+      const project = await createProject(
+        dirNameOf(cwd, t("workspaces.list.defaultName")),
+        cwd,
+      );
+      if (!project) throw new Error(t("workspaces.list.createFailed"));
       setSelectedId(project.id);
-      toast.success(`工作区「${project.name}」已创建`);
+      toast.success(t("workspaces.list.created", { name: project.name }));
     } catch (err) {
       toast.error(toMessage(err), 5000);
     } finally {
@@ -142,16 +158,9 @@ export function WorkspacesView() {
     if (deletingId) return;
 
     const confirmed = await confirmDialog({
-      title: `删除工作区「${project.name}」？`,
-      message: [
-        "将同时清理该工作区下的：",
-        "· 会话",
-        "· 工作流及其运行记录",
-        "· .novastudio 产物",
-        "",
-        "工作区目录本身不会被删除。此操作不可恢复。",
-      ].join("\n"),
-      confirmLabel: "删除",
+      title: t("workspaces.list.deleteTitle", { name: project.name }),
+      message: t("workspaces.list.deleteMessage"),
+      confirmLabel: t("common.delete"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -161,7 +170,7 @@ export function WorkspacesView() {
       await deleteProject(project.id);
       closeWorkspaceTerminals(project.id);
       setTabByProject((current) => removeKey(current, project.id));
-      toast.success(`工作区「${project.name}」已删除`);
+      toast.success(t("workspaces.list.deleted", { name: project.name }));
     } catch (err) {
       toast.error(toMessage(err), 5000);
     } finally {
@@ -172,7 +181,7 @@ export function WorkspacesView() {
   const openFolder = async (project: Project) => {
     try {
       const opened = await ipc.revealProject(project.id);
-      if (!opened) throw new Error("工作区目录不存在");
+      if (!opened) throw new Error(t("workspaces.list.dirMissing"));
     } catch (err) {
       toast.error(toMessage(err), 5000);
     }
@@ -237,8 +246,8 @@ export function WorkspacesView() {
       <Page>
         {/* 骨架与真实布局同构：左侧工作区列表 + 右侧控制台，避免加载完成时整体跳动 */}
         <div className="ui-skeleton-delay flex min-h-0 flex-1">
-          <ListPane title="工作区" hue="blue">
-            <SkeletonList rows={7} label="正在加载工作区" />
+          <ListPane title={t("workspaces.list.title")} hue="blue">
+            <SkeletonList rows={7} label={t("workspaces.list.loading")} />
           </ListPane>
           <div className="flex min-w-0 flex-1 flex-col">
             <SkeletonHeader />
@@ -267,7 +276,7 @@ export function WorkspacesView() {
       <div className="flex min-h-0 flex-1">
         {/* 左：工作区列表（与其他资产页共用 ListPane） */}
         <ListPane
-          title="工作区"
+          title={t("workspaces.list.title")}
           hue="blue"
           count={projects.length}
           action={
@@ -279,7 +288,7 @@ export function WorkspacesView() {
                   <FolderPlus className="h-4 w-4" />
                 )
               }
-              label="新建工作区"
+              label={t("workspaces.list.new")}
               tone="muted"
               disabled={creating}
               onClick={() => void createWorkspace()}
@@ -287,35 +296,55 @@ export function WorkspacesView() {
           }
           footer={
             <div className="flex items-center justify-between ui-type-sub text-text-muted">
-              <span>本地目录</span>
-              <span>按需读取</span>
+              <span>{t("workspaces.list.localDir")}</span>
+              <span>{t("workspaces.list.lazyRead")}</span>
             </div>
           }
         >
-          {projects.map((project) => (
-            <ListItem
-              key={project.id}
-              active={project.id === selectedId}
-              icon={<Folder className="h-4 w-4" />}
-              title={project.name}
-              subtitle={project.cwd}
-              monoSubtitle
-              titleAttr={project.cwd}
-              onClick={() => setSelectedId(project.id)}
-              onContextMenu={(event) => openWorkspaceMenu(project, event)}
-              {...dragProps(project.id)}
-              dragging={draggingKey === project.id}
-              dropPosition={
-                dropTarget?.key === project.id ? dropTarget.position : null
-              }
-              trailing={
-                <GripVertical
-                  aria-hidden
-                  className="pointer-events-none h-3.5 w-3.5 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-60"
-                />
-              }
+          <div className="px-1 pb-2">
+            <SearchInput
+              size="sm"
+              widthClass="w-full"
+              value={query}
+              onChange={setQuery}
+              placeholder={t("workspaces.list.searchPlaceholder")}
             />
-          ))}
+          </div>
+          {filteredProjects.length === 0 ? (
+            <FilterEmpty
+              title={t("workspaces.list.filterEmpty", { query: query.trim() })}
+              onClear={() => setQuery("")}
+            />
+          ) : (
+            filteredProjects.map((project) => (
+              <ListItem
+                key={project.id}
+                active={project.id === selectedId}
+                icon={<Folder className="h-4 w-4" />}
+                title={project.name}
+                subtitle={project.cwd}
+                monoSubtitle
+                titleAttr={project.cwd}
+                onClick={() => setSelectedId(project.id)}
+                onContextMenu={(event) => openWorkspaceMenu(project, event)}
+                {...(searching ? {} : dragProps(project.id))}
+                dragging={!searching && draggingKey === project.id}
+                dropPosition={
+                  !searching && dropTarget?.key === project.id
+                    ? dropTarget.position
+                    : null
+                }
+                trailing={
+                  searching ? undefined : (
+                    <GripVertical
+                      aria-hidden
+                      className="pointer-events-none h-3.5 w-3.5 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-60"
+                    />
+                  )
+                }
+              />
+            ))
+          )}
         </ListPane>
 
         {/* 右：当前工作区控制台 */}
@@ -335,8 +364,8 @@ export function WorkspacesView() {
           ) : (
             <WorkspaceEmptyState
               icon={<FolderKanban className="h-5 w-5" />}
-              title="选择一个工作区"
-              description="从左侧选择目录，查看文件与 Git 变更。"
+              title={t("workspaces.list.selectTitle")}
+              description={t("workspaces.list.selectDesc")}
             />
           )}
         </div>
@@ -352,7 +381,7 @@ export function WorkspacesView() {
         >
           <MenuItem
             icon={SquareTerminal}
-            label="打开终端"
+            label={t("workspaces.list.openTerminal")}
             onClick={() => {
               const project = contextMenu.value;
               closeContextMenu();
@@ -361,7 +390,7 @@ export function WorkspacesView() {
           />
           <MenuItem
             icon={FolderOpen}
-            label="打开工作区"
+            label={t("workspaces.list.openWorkspace")}
             onClick={() => {
               const project = contextMenu.value;
               closeContextMenu();
@@ -381,7 +410,7 @@ export function WorkspacesView() {
           <MenuSeparator />
           <MenuItem
             icon={Trash2}
-            label="删除工作区"
+            label={t("workspaces.list.delete")}
             danger
             disabled={Boolean(deletingId)}
             onClick={() => {
@@ -407,12 +436,13 @@ function EmptyWorkspaces({
   creating: boolean;
   onCreate: () => void;
 }) {
+  const t = useT();
   return (
     <EmptyState
       hue="blue"
       icon={<FolderKanban />}
-      title="先登记一个工作区"
-      description="工作区是一个本地根目录，可以是代码仓库、Excel 资料库或知识库目录。登记后可以浏览全部文件、预览内容，并进行 Git 操作。"
+      title={t("workspaces.list.emptyTitle")}
+      description={t("workspaces.list.emptyDesc")}
       action={
         <Button
           variant="primary"
@@ -421,16 +451,16 @@ function EmptyWorkspaces({
           loading={creating}
           icon={<FolderPlus className="h-4 w-4" />}
         >
-          选择文件夹创建
+          {t("workspaces.list.emptyAction")}
         </Button>
       }
     />
   );
 }
 
-function dirNameOf(path: string): string {
+function dirNameOf(path: string, fallback: string): string {
   const parts = path.replace(/\\/g, "/").split("/").filter(Boolean);
-  return parts[parts.length - 1] || "新工作区";
+  return parts[parts.length - 1] || fallback;
 }
 
 function removeKey<T>(record: Record<string, T>, key: string): Record<string, T> {

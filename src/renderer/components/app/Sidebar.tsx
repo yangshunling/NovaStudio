@@ -18,10 +18,12 @@ import {
 } from "../../lib/workflow-run-sync";
 import { hasUpdateNotice, useUpdaterStore } from "../../stores/updater";
 import { toast } from "../../stores/toast";
+import { usePermissionPromptStore } from "../../stores/permissionPrompt";
 import type { WorkflowRun } from "@shared/types";
 import { IconButton } from "../ui/IconButton";
 import { Tooltip } from "../ui/Tooltip";
 import { useIpcSubscription } from "../../hooks/useIpcSubscription";
+import { t, useT } from "../../i18n";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import {
   AlarmClock,
@@ -85,7 +87,8 @@ function SidebarItem({
   dot,
   hint,
 }: SidebarItemProps) {
-  const accessibleLabel = hint ? `${label}，${hint}` : label;
+  const tr = useT();
+  const accessibleLabel = hint ? tr("sidebar.accessibleLabel", { label, hint }) : label;
   return (
     /* 收起成图标栏后，名称只能靠提示：这里用自绘 Tooltip 取代原生 title */
     <Tooltip
@@ -197,6 +200,10 @@ export function Sidebar({
   const setShowSettings = useChatStore((s) => s.setShowSettings);
   const showSettings = useChatStore((s) => s.showSettings);
   const updateNotice = useUpdaterStore((s) => hasUpdateNotice(s.state));
+  /** 任意会话待处理的工具授权总数：即使会话分组折叠 / 不在当前会话也能看到 */
+  const pendingPermissions = usePermissionPromptStore((s) =>
+    Object.values(s.countBySession).reduce((sum, count) => sum + count, 0),
+  );
 
   const [collapsed, setCollapsed] = usePersistentState(
     COLLAPSED_KEY,
@@ -252,10 +259,15 @@ export function Sidebar({
             // 多个实例可能同时待审核，提示里带上实例标识，避免分不清是谁
             toast.info(
               firstAwaiting
-                ? `「${firstAwaiting.workflowName}」${
-                    firstAwaiting.label ? ` · ${firstAwaiting.label}` : ""
-                  } 等待审核`
-                : "有工作流节点等待审核",
+                ? firstAwaiting.label
+                  ? t("sidebar.toast.workflowAwaiting", {
+                      name: firstAwaiting.workflowName,
+                      label: ` · ${firstAwaiting.label}`,
+                    })
+                  : t("sidebar.toast.workflowAwaitingPlain", {
+                      name: firstAwaiting.workflowName,
+                    })
+                : t("sidebar.toast.anyWorkflowAwaiting"),
             );
           }
         }
@@ -263,7 +275,7 @@ export function Sidebar({
         // 状态刷新失败不能静默：用户会以为没有运行中的工作流
         if (!errorReported.current) {
           errorReported.current = true;
-          toast.error("工作流运行状态刷新失败，正在显示上次结果", 5000);
+          toast.error(t("sidebar.toast.workflowRefreshFailed"), 5000);
         }
       }
     };
@@ -308,12 +320,13 @@ export function Sidebar({
   ).length;
 
   const navPad = collapsed ? "px-2" : "px-2.5";
+  const tr = useT();
   const runHint =
     activeRuns.length === 0
       ? undefined
       : awaitingCount > 0
-        ? `${awaitingCount} 个实例等待审核`
-        : `${activeRuns.length} 个实例正在运行`;
+        ? tr("sidebar.hints.awaitingReview", { count: awaitingCount })
+        : tr("sidebar.hints.running", { count: activeRuns.length });
 
   return (
     <aside
@@ -349,7 +362,11 @@ export function Sidebar({
                 <PanelLeftClose className="h-4 w-4" />
               )
             }
-            label={collapsed ? "展开侧栏" : "收起侧栏"}
+            label={
+              collapsed
+                ? tr("sidebar.toggle.expand")
+                : tr("sidebar.toggle.collapse")
+            }
             size="xs"
             tone="muted"
             aria-expanded={!collapsed}
@@ -366,7 +383,7 @@ export function Sidebar({
       >
         {/* 个人分组 */}
         <SidebarGroup
-          label="个人"
+          label={tr("sidebar.groups.personal")}
           color="bg-hue-amber"
           collapsed={collapsed}
           first
@@ -376,19 +393,44 @@ export function Sidebar({
         >
           <SidebarItem
             icon={<MessageSquare className="h-4 w-4 shrink-0" />}
-            label="会话管理"
+            label={tr("sidebar.items.sessions")}
             collapsed={collapsed}
             active={viewMode === "chat"}
             onClick={() => setViewMode("chat")}
+            dot={pendingPermissions > 0 ? "error" : undefined}
+            hint={
+              pendingPermissions > 0
+                ? tr("sidebar.hints.toolPermissions", {
+                    count: pendingPermissions,
+                  })
+                : undefined
+            }
+            trailing={
+              pendingPermissions > 0 ? (
+                <span
+                  className="ui-count-badge"
+                  style={{
+                    color: "var(--c-error)",
+                    background: "var(--c-error-bg)",
+                  }}
+                >
+                  {pendingPermissions}
+                </span>
+              ) : null
+            }
           />
           <SidebarItem
             icon={<ListTodo className="h-4 w-4 shrink-0" />}
-            label="待办事项"
+            label={tr("sidebar.items.todos")}
             collapsed={collapsed}
             active={viewMode === "todos"}
             onClick={() => setViewMode("todos")}
             dot={pendingTodos > 0 ? "accent" : undefined}
-            hint={pendingTodos > 0 ? `${pendingTodos} 件待办未完成` : undefined}
+            hint={
+              pendingTodos > 0
+                ? tr("sidebar.hints.todosPending", { count: pendingTodos })
+                : undefined
+            }
             trailing={
               pendingTodos > 0 ? (
                 <span className="ui-count-badge" data-tone="accent">
@@ -400,20 +442,24 @@ export function Sidebar({
         </div>
 
         {/* 工程分组 */}
-        <SidebarGroup label="工程" color="bg-accent" collapsed={collapsed} />
+        <SidebarGroup
+          label={tr("sidebar.groups.engineering")}
+          color="bg-accent"
+          collapsed={collapsed}
+        />
         <div
           className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
         >
           <SidebarItem
             icon={<FolderKanban className="h-4 w-4 shrink-0" />}
-            label="工作区"
+            label={tr("sidebar.items.workspaces")}
             collapsed={collapsed}
             active={viewMode === "workspaces"}
             onClick={() => setViewMode("workspaces")}
           />
           <SidebarItem
             icon={<Waypoints className="h-4 w-4 shrink-0" />}
-            label="工作流"
+            label={tr("sidebar.items.workflows")}
             collapsed={collapsed}
             active={viewMode === "workflow"}
             onClick={() => setViewMode("workflow")}
@@ -432,29 +478,31 @@ export function Sidebar({
                   data-tone={awaitingCount > 0 ? "accent" : "muted"}
                 >
                   {awaitingCount > 0
-                    ? `${awaitingCount} 待审`
-                    : `${activeRuns.length} 运行`}
+                    ? tr("sidebar.badge.awaiting", { count: awaitingCount })
+                    : tr("sidebar.badge.running", {
+                        count: activeRuns.length,
+                      })}
                 </span>
               ) : null
             }
           />
           <SidebarItem
             icon={<AlarmClock className="h-4 w-4 shrink-0" />}
-            label="触发器"
+            label={tr("sidebar.items.triggers")}
             collapsed={collapsed}
             active={viewMode === "triggers"}
             onClick={() => setViewMode("triggers")}
           />
           <SidebarItem
             icon={<Workflow className="h-4 w-4 shrink-0" />}
-            label="自动化任务"
+            label={tr("sidebar.items.automation")}
             collapsed={collapsed}
             active={viewMode === "automation"}
             onClick={() => setViewMode("automation")}
           />
           <SidebarItem
             icon={<Users className="h-4 w-4 shrink-0" />}
-            label="数字员工"
+            label={tr("sidebar.items.employees")}
             collapsed={collapsed}
             active={viewMode === "employees"}
             onClick={() => setViewMode("employees")}
@@ -462,34 +510,38 @@ export function Sidebar({
         </div>
 
         {/* 资产分组 */}
-        <SidebarGroup label="资产" color="bg-hue-moss" collapsed={collapsed} />
+        <SidebarGroup
+          label={tr("sidebar.groups.assets")}
+          color="bg-hue-moss"
+          collapsed={collapsed}
+        />
         <div
           className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
         >
           <SidebarItem
             icon={<Plug className="h-4 w-4 shrink-0" />}
-            label="MCP"
+            label={tr("sidebar.items.mcp")}
             collapsed={collapsed}
             active={viewMode === "mcp"}
             onClick={() => setViewMode("mcp")}
           />
           <SidebarItem
             icon={<Sparkles className="h-4 w-4 shrink-0" />}
-            label="SKILL"
+            label={tr("sidebar.items.skills")}
             collapsed={collapsed}
             active={viewMode === "skills"}
             onClick={() => setViewMode("skills")}
           />
           <SidebarItem
             icon={<MessageSquareText className="h-4 w-4 shrink-0" />}
-            label="提示词"
+            label={tr("sidebar.items.prompts")}
             collapsed={collapsed}
             active={viewMode === "prompts"}
             onClick={() => setViewMode("prompts")}
           />
           <SidebarItem
             icon={<Library className="h-4 w-4 shrink-0" />}
-            label="知识库"
+            label={tr("sidebar.items.knowledge")}
             collapsed={collapsed}
             active={viewMode === "knowledge"}
             onClick={() => setViewMode("knowledge")}
@@ -497,20 +549,24 @@ export function Sidebar({
         </div>
 
         {/* 运行时分组 */}
-        <SidebarGroup label="运行时" color="bg-hue-sky" collapsed={collapsed} />
+        <SidebarGroup
+          label={tr("sidebar.groups.runtime")}
+          color="bg-hue-sky"
+          collapsed={collapsed}
+        />
         <div
           className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
         >
           <SidebarItem
             icon={<Bot className="h-4 w-4 shrink-0" />}
-            label="Agent配置"
+            label={tr("sidebar.items.agents")}
             collapsed={collapsed}
             active={viewMode === "agents"}
             onClick={() => setViewMode("agents")}
           />
           <SidebarItem
             icon={<ChartNoAxesCombined className="h-4 w-4 shrink-0" />}
-            label="用量统计"
+            label={tr("sidebar.items.usage")}
             collapsed={collapsed}
             active={viewMode === "usage"}
             onClick={() => setViewMode("usage")}
@@ -526,7 +582,11 @@ export function Sidebar({
       >
         <div className={collapsed ? "w-full" : "min-w-0 flex-1"}>
           <Tooltip
-            content={updateNotice ? "设置，有可用更新" : "设置"}
+            content={
+              updateNotice
+                ? tr("sidebar.bottom.settingsUpdate")
+                : tr("sidebar.bottom.settings")
+            }
             disabled={!collapsed}
             side={collapsed ? "right" : "top"}
           >
@@ -534,7 +594,11 @@ export function Sidebar({
               type="button"
               onClick={() => setShowSettings(true)}
               aria-expanded={showSettings}
-              aria-label={updateNotice ? "设置，有可用更新" : "设置"}
+              aria-label={
+                updateNotice
+                  ? tr("sidebar.bottom.settingsUpdate")
+                  : tr("sidebar.bottom.settings")
+              }
               className={`ui-nav-item group relative flex h-9 w-full items-center overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
                 collapsed ? "gap-0 px-4" : "gap-2.5 px-2 text-left"
               } ${
@@ -548,13 +612,13 @@ export function Sidebar({
               <span
                 className={`min-w-0 flex-1 ui-type-item font-medium text-text ${COLLAPSE_TEXT} ${collapseState(collapsed, "max-w-full")}`}
               >
-                设置
+                {tr("sidebar.bottom.settings")}
               </span>
               {!collapsed && updateNotice && (
                 <span
                   role="img"
-                  aria-label="有可用更新"
-                  title="有可用更新"
+                  aria-label={tr("sidebar.updateAvailable")}
+                  title={tr("sidebar.updateAvailable")}
                   className="h-1.5 w-1.5 shrink-0 rounded-full bg-error"
                 />
               )}
@@ -566,8 +630,8 @@ export function Sidebar({
               {collapsed && updateNotice && (
                 <span
                   role="img"
-                  aria-label="有可用更新"
-                  title="有可用更新"
+                  aria-label={tr("sidebar.updateAvailable")}
+                  title={tr("sidebar.updateAvailable")}
                   className="absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full bg-error"
                 />
               )}
@@ -584,7 +648,11 @@ export function Sidebar({
                 <PanelLeftClose className="h-4 w-4" />
               )
             }
-            label={collapsed ? "展开侧栏" : "收起侧栏"}
+            label={
+              collapsed
+                ? tr("sidebar.toggle.expand")
+                : tr("sidebar.toggle.collapse")
+            }
             size="xs"
             tone="muted"
             aria-expanded={!collapsed}

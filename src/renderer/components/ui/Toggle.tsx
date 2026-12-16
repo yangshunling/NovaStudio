@@ -5,6 +5,8 @@
  * 避免 `employees/ui.tsx` 这类业务文件被其它页面反向依赖。
  */
 
+import { useT } from "../../i18n";
+
 export function Toggle({
   checked,
   onChange,
@@ -14,13 +16,14 @@ export function Toggle({
   onChange: (checked: boolean) => void;
   label: string;
 }) {
+  const t = useT();
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
-      title={checked ? "已启用" : "已停用"}
+      title={checked ? t("shell.toggle.enabled") : t("shell.toggle.disabled")}
       onClick={() => onChange(!checked)}
       className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full border px-0.5 transition-colors ${
         checked

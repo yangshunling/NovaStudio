@@ -11,10 +11,11 @@
 
 import { errorMessage } from "../../shared/error";
 import {
-  GIT_STATUS_TEXT,
+  gitStatusText,
   type GitCommitMessageResult,
   type GitFileStatus,
 } from "../../shared/git";
+import { getMainLocale, t } from "../i18n";
 import { resolveCompletionProvider } from "../agents/complete";
 import { readLog, readStagedDiff, readStatusDetail } from "./detail";
 
@@ -30,8 +31,8 @@ const MAX_MESSAGE_CHARS = 1200;
 /** 暂存文件 → prompt 里的单行描述 */
 function describeFile(file: GitFileStatus): string {
   const status = file.indexStatus
-    ? GIT_STATUS_TEXT[file.indexStatus]
-    : "变更";
+    ? gitStatusText(file.indexStatus, getMainLocale())
+    : t("workspaces.git.message.changeFallback");
   const renamed = file.originalPath
     ? `（原路径：${file.originalPath}）`
     : "";
@@ -112,27 +113,34 @@ export async function generateCommitMessage(
 ): Promise<GitCommitMessageResult> {
   const status = await readStatusDetail(cwd);
   if (!status.available) {
-    return { ok: false, error: status.error ?? "无法读取 Git 状态" };
+    return {
+      ok: false,
+      error: status.error ?? t("workspaces.git.errors.statusReadFailed"),
+    };
   }
   if (status.files.some((file) => file.conflicted)) {
-    return { ok: false, error: "存在未解决的冲突，解决后再生成提交信息" };
+    return { ok: false, error: t("workspaces.git.errors.unresolvedConflicts") };
   }
 
   const staged = status.files.filter(
     (file) => file.indexStatus !== null,
   );
   if (staged.length === 0) {
-    return { ok: false, error: "没有已暂存的变更" };
+    return { ok: false, error: t("workspaces.git.errors.noStagedChanges") };
   }
 
   const diffResult = await readStagedDiff(cwd);
   if (!diffResult.ok) {
-    return { ok: false, error: diffResult.error ?? "无法读取暂存区 diff" };
+    return {
+      ok: false,
+      error:
+        diffResult.error ?? t("workspaces.git.errors.stagedDiffReadFailed"),
+    };
   }
 
   const truncated = diffResult.diff.length > PROMPT_DIFF_LIMIT;
   const diff = truncated
-    ? `${diffResult.diff.slice(0, PROMPT_DIFF_LIMIT)}\n…（已截断）`
+    ? `${diffResult.diff.slice(0, PROMPT_DIFF_LIMIT)}\n${t("workspaces.git.errors.promptTruncated")}`
     : diffResult.diff;
 
   const recent = (await readLog(cwd, RECENT_COMMIT_LIMIT))
@@ -150,7 +158,7 @@ export async function generateCommitMessage(
   });
 
   try {
-    const provider = resolveCompletionProvider("自动生成提交信息");
+    const provider = resolveCompletionProvider(t("workspaces.git.message.providerName"));
     const raw = await provider.complete!({
       prompt,
       cwd,
@@ -158,7 +166,10 @@ export async function generateCommitMessage(
     });
     const message = sanitizeCommitMessage(raw);
     if (!message) {
-      return { ok: false, error: "模型没有返回有效的提交信息，请重试" };
+      return {
+        ok: false,
+        error: t("workspaces.git.errors.emptyCommitMessage"),
+      };
     }
     return { ok: true, message };
   } catch (err) {

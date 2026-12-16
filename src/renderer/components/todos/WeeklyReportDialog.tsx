@@ -35,18 +35,21 @@ import { OptionChips } from "../ui/OptionChips";
 import { Select } from "../ui/Select";
 import { Spinner } from "../ui/Spinner";
 import { fromDateInputValue, toDateInputValue } from "./todoUtils";
+import { useT } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
+import type { TranslationKey } from "@shared/i18n";
 
-const PERIOD_OPTIONS: { value: ReportPeriod; label: string }[] = [
-  { value: "this-week", label: "本周" },
-  { value: "last-week", label: "上周" },
-  { value: "last-7", label: "最近 7 天" },
-  { value: "custom", label: "自定义区间" },
+const PERIOD_OPTIONS: { value: ReportPeriod; labelKey: TranslationKey }[] = [
+  { value: "this-week", labelKey: "todos.report.period.thisWeek" },
+  { value: "last-week", labelKey: "todos.report.period.lastWeek" },
+  { value: "last-7", labelKey: "todos.report.period.last7" },
+  { value: "custom", labelKey: "todos.report.period.custom" },
 ];
 
-const STYLE_OPTIONS: { id: ReportStyle; label: string }[] = [
-  { id: "concise", label: "简洁条列" },
-  { id: "formal", label: "正式周报" },
-  { id: "executive", label: "汇报口径" },
+const STYLE_OPTIONS: { id: ReportStyle; labelKey: TranslationKey }[] = [
+  { id: "concise", labelKey: "todos.report.style.concise" },
+  { id: "formal", labelKey: "todos.report.style.formal" },
+  { id: "executive", labelKey: "todos.report.style.executive" },
 ];
 
 type Status = "idle" | "running" | "done" | "error";
@@ -67,6 +70,8 @@ export function WeeklyReportDialog({
   onClose,
   todos,
 }: WeeklyReportDialogProps) {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   const [period, setPeriod] = useState<ReportPeriod>("this-week");
   const [customStart, setCustomStart] = useState<number | null>(null);
   const [customEnd, setCustomEnd] = useState<number | null>(null);
@@ -201,9 +206,7 @@ export function WeeklyReportDialog({
     if (bundle.entries.length === 0) {
       // 不能保留上一周期的结果：复制 / 导出必须不可用
       setMarkdown("");
-      setError(
-        "所选周期没有符合条件的记录。换个周期，或在「包含」里勾选未完成 / 无日期项。",
-      );
+      setError(t("todos.report.emptyMessage"));
       setStatus("error");
       return;
     }
@@ -251,17 +254,20 @@ export function WeeklyReportDialog({
 
   const copy = async () => {
     const ok = await copyText(markdown);
-    if (ok) toast.success("周报已复制");
-    else toast.error("复制失败，请手动选择文本");
+    if (ok) toast.success(t("todos.report.copied"));
+    else toast.error(t("todos.report.copyFailed"));
   };
 
   const exportMarkdown = async () => {
     try {
       const path = await ipc.exportReport(
         markdown,
-        `周报-${formatYmd(range.start)}-${formatYmd(range.end - 1)}.md`,
+        t("todos.report.fileName", {
+          start: formatYmd(range.start),
+          end: formatYmd(range.end - 1),
+        }),
       );
-      if (path) toast.success("周报已导出");
+      if (path) toast.success(t("todos.report.exported"));
     } catch (err) {
       toast.error(toMessage(err));
     }
@@ -289,8 +295,9 @@ export function WeeklyReportDialog({
     }
   };
 
-  const rangeLabel = `${formatMonthDay(range.start)} - ${formatMonthDay(
+  const rangeLabel = `${formatMonthDay(range.start, locale)} - ${formatMonthDay(
     range.end - 1,
+    locale,
   )}`;
 
   const preview = (() => {
@@ -304,10 +311,12 @@ export function WeeklyReportDialog({
         <div className="flex h-full flex-col items-center justify-center gap-2 text-text-muted">
           <div className="flex items-center gap-2 ui-type-body">
             <Spinner className="h-4 w-4" />
-            正在生成周报… {elapsed}s
+            {t("todos.report.generating", { seconds: elapsed })}
           </div>
           <p className="ui-type-sub">
-            已整理 {bundle.entries.length} 条记录
+            {t("todos.report.gathered", {
+              count: bundle.entries.length,
+            })}
           </p>
         </div>
       );
@@ -317,7 +326,7 @@ export function WeeklyReportDialog({
         <EmptyState
           size="compact"
           icon={<FileText />}
-          title="没有生成内容"
+          title={t("todos.report.noContent")}
           description={error}
         />
       );
@@ -326,8 +335,11 @@ export function WeeklyReportDialog({
       <EmptyState
         size="compact"
         icon={<Sparkles />}
-        title="还没有生成"
-        description={`将整理 ${rangeLabel} 内的 ${bundle.entries.length} 条记录，点击「生成」开始。`}
+        title={t("todos.report.notGenerated")}
+        description={t("todos.report.notGeneratedDesc", {
+          range: rangeLabel,
+          count: bundle.entries.length,
+        })}
       />
     );
   })();
@@ -337,9 +349,9 @@ export function WeeklyReportDialog({
       open={open}
       onClose={requestClose}
       requestClose={requestClose}
-      title="生成周报"
+      title={t("todos.report.title")}
       width="xl"
-      description="从当前周期的待办自动整理成周报草稿，生成后可复制或导出。"
+      description={t("todos.report.description")}
     >
       <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
         {/* 左侧：配置 */}
@@ -347,29 +359,34 @@ export function WeeklyReportDialog({
           className={`space-y-4 ${running ? "pointer-events-none opacity-60" : ""}`}
           aria-busy={running}
         >
-          <Field label="周期">
+          <Field label={t("todos.report.periodLabel")}>
             <Select
               value={period}
               onChange={(value) => setPeriod(value as ReportPeriod)}
-              options={PERIOD_OPTIONS}
+              options={PERIOD_OPTIONS.map((option) => ({
+                value: option.value,
+                label: t(option.labelKey),
+              }))}
               disabled={running}
-              aria-label="周报周期"
+              aria-label={t("todos.report.periodAria")}
             />
             {period === "custom" && (
               <div className="mt-2 flex items-center gap-2">
                 <input
                   type="date"
-                  aria-label="起始日期"
+                  aria-label={t("todos.report.startDateAria")}
                   className={`${FORM_INPUT_CLASS} min-w-0`}
                   value={toDateInputValue(customStart ?? range.start)}
                   onChange={(event) =>
                     setCustomStart(fromDateInputValue(event.target.value))
                   }
                 />
-                <span className="text-text-muted">至</span>
+ <span className="text-text-muted">
+                  {t("todos.report.rangeSep")}
+                </span>
                 <input
                   type="date"
-                  aria-label="结束日期"
+                  aria-label={t("todos.report.endDateAria")}
                   className={`${FORM_INPUT_CLASS} min-w-0`}
                   value={toDateInputValue(customEnd ?? range.end - 1)}
                   onChange={(event) =>
@@ -379,30 +396,36 @@ export function WeeklyReportDialog({
               </div>
             )}
             <p className="mt-1.5 ui-type-note text-text-muted">
-              {rangeLabel} · 已完成 {bundle.done.length}，未完成{" "}
-              {bundle.pending.length}
+              {t("todos.report.rangeSummary", {
+                range: rangeLabel,
+                done: bundle.done.length,
+                pending: bundle.pending.length,
+              })}
             </p>
           </Field>
 
-          <Field label="口径">
+          <Field label={t("todos.report.styleLabel")}>
             <OptionChips
               mode="single"
-              items={STYLE_OPTIONS}
+              items={STYLE_OPTIONS.map((option) => ({
+                id: option.id,
+                label: t(option.labelKey),
+              }))}
               selected={options.style}
               onSelect={(id) => patchOptions({ style: id as ReportStyle })}
             />
           </Field>
 
-          <Field label="包含">
+          <Field label={t("todos.report.includeLabel")}>
             <OptionChips
               mode="multi"
               size="md"
               items={[
-                { id: "done", label: "已完成" },
-                { id: "pending", label: "未完成" },
+                { id: "done", label: t("todos.report.include.done") },
+                { id: "pending", label: t("todos.report.include.pending") },
                 {
                   id: "undated",
-                  label: "无日期",
+                  label: t("todos.report.include.undated"),
                   disabled: !options.includePending,
                 },
               ]}
@@ -417,7 +440,7 @@ export function WeeklyReportDialog({
         <div className="flex min-h-[360px] flex-col overflow-hidden rounded-xl border border-border/70 bg-surface-2/30">
           <div className="flex h-9 shrink-0 items-center justify-between border-b border-border/60 px-3">
             <span className="ui-type-note font-medium text-text-secondary">
-              预览
+              {t("todos.report.preview")}
               {running && (
                 <span className="ml-2 tabular-nums text-text-muted">
                   {elapsed}s
@@ -431,7 +454,7 @@ export function WeeklyReportDialog({
                 className="inline-flex items-center gap-1 ui-type-note text-text-muted transition-colors hover:text-error"
               >
                 <Square className="h-3 w-3" />
-                停止
+                                {t("todos.report.stop")}
               </button>
             )}
           </div>
@@ -449,9 +472,9 @@ export function WeeklyReportDialog({
       <DialogActions className="justify-between">
         <span className="ui-type-note text-text-muted">
           {running
-            ? "关闭弹窗会取消本次生成"
+                       ? t("todos.report.closeWarnsCancel")
             : markdown
-              ? "生成内容仅供草稿，发布前请自行核对"
+              ? t("todos.report.draftNotice")
               : ""}
         </span>
         <div className="flex items-center gap-2">
@@ -461,7 +484,7 @@ export function WeeklyReportDialog({
             disabled={!markdown || running}
             onClick={() => void copy()}
           >
-            复制
+            {t("todos.report.copy")}
           </Button>
           <Button
             variant="ghost"
@@ -469,7 +492,7 @@ export function WeeklyReportDialog({
             disabled={!markdown || running}
             onClick={() => void exportMarkdown()}
           >
-            导出
+            {t("todos.report.export")}
           </Button>
           <Button
             variant="primary"
@@ -478,7 +501,11 @@ export function WeeklyReportDialog({
             icon={<Sparkles className="h-4 w-4" />}
             onClick={() => void generate()}
           >
-            {markdown ? "重新生成" : error ? "重试" : "生成"}
+            {markdown
+              ? t("todos.report.regenerate")
+              : error
+                ? t("common.retry")
+                : t("todos.report.generate")}
           </Button>
         </div>
       </DialogActions>

@@ -97,3 +97,55 @@ test("忽略查询串与锚点", () => {
 test("非 http(s) 地址直接拒绝", () => {
   assert.throws(() => models.modelsUrlCandidates("ftp://gw.example.com"));
 });
+
+
+test("模型列表解析上下文窗口：兼容 context_window / contextWindow 与非法值", () => {
+  const parsed = models.parseModels({
+    data: [
+      { id: "MiniMax-M2.5", context_window: 196000 },
+      { id: "deepseek-v4-flash0731", context_window: null },
+      { id: "camel", contextWindow: 1000000 },
+      { id: "negative", context_window: -1 },
+      { id: "str", context_window: "200000" },
+      { id: "zero", context_window: 0 },
+      { id: "named", display_name: "Named", context_window: 128000.6 },
+    ],
+  });
+  assert.deepEqual(parsed, [
+    { id: "MiniMax-M2.5", contextWindow: 196000 },
+    { id: "deepseek-v4-flash0731" },
+    { id: "camel", contextWindow: 1000000 },
+    { id: "negative" },
+    { id: "str" },
+    { id: "zero" },
+    { id: "named", displayName: "Named", contextWindow: 128001 },
+  ]);
+});
+
+test("模型上下文：显式后缀优先，无后缀时回查同名配置，只给 1M 补 [1m]", async () => {
+  const ctx = await import("../src/shared/model-context.ts");
+  const entries = [
+    { name: "hs-deepseek-flash-latest", context: "1m" },
+    { name: "MiniMax-M2.5", context: "200K" },
+  ];
+  assert.equal(ctx.resolveModelContext("hs-deepseek-flash-latest", entries), "1m");
+  assert.equal(ctx.resolveModelContext("MiniMax-M2.5", entries), "200K");
+  assert.equal(ctx.resolveModelContext("other[1M]", entries), "1M");
+  assert.equal(ctx.resolveModelContext("other", entries), "");
+  assert.equal(ctx.parseContextWindow("1m"), 1_000_000);
+  assert.equal(ctx.parseContextWindow("196K"), 196_000);
+  assert.equal(ctx.parseContextWindow(""), null);
+  // 只补齐 CLI 识别的 [1m]；200K 拼进 --model 会被网关当成模型名的一部分而找不到模型
+  assert.equal(
+    ctx.modelWithConfiguredContext("hs-deepseek-flash-latest", entries),
+    "hs-deepseek-flash-latest[1m]",
+  );
+  assert.equal(
+    ctx.modelWithConfiguredContext("MiniMax-M2.5", entries),
+    "MiniMax-M2.5",
+  );
+  assert.equal(
+    ctx.modelWithConfiguredContext("hs-deepseek-flash-latest[1m]", entries),
+    "hs-deepseek-flash-latest[1m]",
+  );
+});

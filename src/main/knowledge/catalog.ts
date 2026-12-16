@@ -11,6 +11,7 @@
  */
 
 import { existsSync } from "fs";
+import { t } from "../i18n";
 import { copyFile, mkdir, readFile, readdir, rm, stat } from "fs/promises";
 import { basename, extname, join, relative, resolve, sep } from "path";
 import { isTextFile } from "../../shared/file-kinds";
@@ -387,10 +388,10 @@ export async function listKnowledgeDocuments(
 
 /** 校验展示名；返回错误文案，合法时返回 null */
 function validateName(name: string): string | null {
-  if (!name.trim()) return "名称不能为空";
-  if (name.trim().length > 80) return "名称不能超过 80 个字符";
+  if (!name.trim()) return t("assets.main.kb.nameEmpty");
+  if (name.trim().length > 80) return t("assets.main.kb.nameTooLong");
   if (/[\\/:*?"<>|\u0000-\u001f]/.test(name)) {
-    return "名称不能包含 \\ / : * ? \" < > | 等字符";
+    return t("assets.main.kb.nameInvalidChars");
   }
   return null;
 }
@@ -434,7 +435,10 @@ export async function createKnowledgeBase(
       (asset) => asset.name.toLowerCase() === trimmed.toLowerCase(),
     )
   ) {
-    return { ok: false, error: `已存在同名知识库：${trimmed}` };
+    return {
+      ok: false,
+      error: t("assets.main.kb.duplicate", { name: trimmed }),
+    };
   }
 
   try {
@@ -487,7 +491,7 @@ export async function updateKnowledgeBase(
   description: string,
 ): Promise<KnowledgeWriteResult> {
   const asset = await getKnowledgeBase(id);
-  if (!asset) return { ok: false, error: "知识库不存在，可能已被删除" };
+  if (!asset) return { ok: false, error: t("assets.main.kb.notFound") };
 
   const trimmed = name.trim();
   const invalid = validateName(trimmed);
@@ -498,7 +502,10 @@ export async function updateKnowledgeBase(
       item.id !== id && item.name.toLowerCase() === trimmed.toLowerCase(),
   );
   if (duplicate) {
-    return { ok: false, error: `已存在同名知识库：${trimmed}` };
+    return {
+      ok: false,
+      error: t("assets.main.kb.duplicate", { name: trimmed }),
+    };
   }
 
   try {
@@ -671,17 +678,26 @@ async function copyFileIntoKnowledge(options: {
   try {
     const info = await stat(source);
     if (!info.isFile()) {
-      stats.warnings.push(`${sourceName}：不是文件`);
+      stats.warnings.push(
+        t("assets.main.kb.warnNotFile", { name: sourceName }),
+      );
       return;
     }
     if (info.size > MAX_FILE_BYTES) {
-      stats.warnings.push(`${sourceName}：超过 100MB 上限`);
+      stats.warnings.push(
+        t("assets.main.kb.warnTooLarge", { name: sourceName }),
+      );
       return;
     }
 
     const targetName = uniqueFileName(sourceName, used);
     if (targetName !== sourceName) {
-      stats.warnings.push(`${sourceName}：存在同名文件，已保存为 ${targetName}`);
+      stats.warnings.push(
+        t("assets.main.kb.warnRenamed", {
+          name: sourceName,
+          target: targetName,
+        }),
+      );
     }
 
     const target = join(targetDir, targetName);
@@ -700,7 +716,12 @@ async function copyFileIntoKnowledge(options: {
     if (!isTextFile(targetName)) stats.unindexed += 1;
     await indexDocument(asset, document);
   } catch (err) {
-    stats.warnings.push(`${sourceName}：${errorMessage(err)}`);
+    stats.warnings.push(
+      t("assets.main.kb.warnEntry", {
+        name: sourceName,
+        error: errorMessage(err),
+      }),
+    );
   }
 }
 
@@ -723,7 +744,9 @@ async function copyDirectoryIntoKnowledge(options: {
   const { asset, sourceDir, targetDir, stats, depth, label } = options;
 
   if (depth > MAX_SCAN_DEPTH) {
-    stats.warnings.push(`${label}：目录层级超过 ${MAX_SCAN_DEPTH} 层，更深的内容已跳过`);
+    stats.warnings.push(
+      t("assets.main.kb.warnDepth", { name: label, depth: MAX_SCAN_DEPTH }),
+    );
     return;
   }
 
@@ -731,7 +754,9 @@ async function copyDirectoryIntoKnowledge(options: {
   try {
     entries = await readdir(sourceDir, { withFileTypes: true });
   } catch (err) {
-    stats.warnings.push(`${label}：${errorMessage(err)}`);
+    stats.warnings.push(
+      t("assets.main.kb.warnEntry", { name: label, error: errorMessage(err) }),
+    );
     return;
   }
 
@@ -742,7 +767,7 @@ async function copyDirectoryIntoKnowledge(options: {
   for (const entry of entries) {
     if (stats.uploaded.length >= MAX_SCAN_FILES) {
       stats.warnings.push(
-        `本次上传达到 ${MAX_SCAN_FILES} 个文件上限，其余文件未复制`,
+        t("assets.main.kb.warnFileLimit", { limit: MAX_SCAN_FILES }),
       );
       return;
     }
@@ -762,7 +787,10 @@ async function copyDirectoryIntoKnowledge(options: {
         targetName = uniqueDirectoryName(entry.name, used);
         created = true;
         stats.warnings.push(
-          `${entry.name}：同名项不是文件夹，目录已保存为 ${targetName}`,
+          t("assets.main.kb.warnDirRenamed", {
+            name: entry.name,
+            target: targetName,
+          }),
         );
       } else {
         used.add(entry.name.toLowerCase());
@@ -782,7 +810,12 @@ async function copyDirectoryIntoKnowledge(options: {
           label: entry.name,
         });
       } catch (err) {
-        stats.warnings.push(`${entry.name}：${errorMessage(err)}`);
+        stats.warnings.push(
+          t("assets.main.kb.warnEntry", {
+            name: entry.name,
+            error: errorMessage(err),
+          }),
+        );
       }
       continue;
     }
@@ -809,7 +842,7 @@ async function prepareImport(
         ok: false,
         uploaded: [],
         warnings: [],
-        error: "知识库不存在，可能已被删除",
+        error: t("assets.main.kb.notFound"),
       },
     };
   }
@@ -822,7 +855,7 @@ async function prepareImport(
         ok: false,
         uploaded: [],
         warnings: [],
-        error: "目标文件夹不在知识库内",
+        error: t("assets.main.kb.targetOutside"),
       },
     };
   }
@@ -839,7 +872,7 @@ async function prepareImport(
         ok: false,
         uploaded: [],
         warnings: [],
-        error: "目标文件夹不存在",
+        error: t("assets.main.kb.targetMissing"),
       },
     };
   }
@@ -849,7 +882,7 @@ async function prepareImport(
 function finishImport(stats: ImportStats, emptyError: string): KnowledgeUploadResult {
   if (stats.unindexed > 0) {
     stats.warnings.push(
-      `${stats.unindexed} 个文件已保存，但不是文本格式，未建立全文检索（仍可打开与供 Agent 读取）`,
+      t("assets.main.kb.warnUnindexed", { count: stats.unindexed }),
     );
   }
 
@@ -858,7 +891,7 @@ function finishImport(stats: ImportStats, emptyError: string): KnowledgeUploadRe
       ok: false,
       uploaded: stats.uploaded,
       warnings: stats.warnings,
-      error: stats.warnings.join("；") || emptyError,
+      error: stats.warnings.join(t("assets.main.listSep")) || emptyError,
     };
   }
 
@@ -888,7 +921,7 @@ export async function importKnowledgeFiles(
   for (const source of filePaths) {
     if (stats.uploaded.length >= MAX_SCAN_FILES) {
       stats.warnings.push(
-        `本次上传达到 ${MAX_SCAN_FILES} 个文件上限，其余文件未复制`,
+        t("assets.main.kb.warnFileLimit", { limit: MAX_SCAN_FILES }),
       );
       break;
     }
@@ -901,7 +934,7 @@ export async function importKnowledgeFiles(
     });
   }
 
-  return finishImport(stats, "没有可上传的文件");
+  return finishImport(stats, t("assets.main.kb.noFiles"));
 }
 
 /**
@@ -931,7 +964,9 @@ export async function importKnowledgeFolders(
     try {
       const info = await stat(sourceDir);
       if (!info.isDirectory()) {
-        stats.warnings.push(`${sourceName}：不是文件夹`);
+        stats.warnings.push(
+          t("assets.main.kb.warnNotDir", { name: sourceName }),
+        );
         continue;
       }
 
@@ -942,7 +977,7 @@ export async function importKnowledgeFolders(
         (await isInsideReal(sourceDir, prepared.asset.path))
       ) {
         stats.warnings.push(
-          `${sourceName}：不能从知识库目录本身或其上级目录上传`,
+          t("assets.main.kb.warnBadSource", { name: sourceName }),
         );
         continue;
       }
@@ -951,11 +986,16 @@ export async function importKnowledgeFolders(
       const existingInfo = await stat(existing).catch(() => null);
       let targetName = sourceName;
       if (existingInfo?.isDirectory()) {
-        stats.warnings.push(`${sourceName}：已存在同名文件夹，内容将合并`);
+        stats.warnings.push(
+          t("assets.main.kb.warnDirMerged", { name: sourceName }),
+        );
       } else if (existingInfo) {
         targetName = uniqueDirectoryName(sourceName, prepared.used);
         stats.warnings.push(
-          `${sourceName}：同名项不是文件夹，文件夹已保存为 ${targetName}`,
+          t("assets.main.kb.warnDirSaved", {
+            name: sourceName,
+            target: targetName,
+          }),
         );
       } else {
         prepared.used.add(sourceName.toLowerCase());
@@ -979,14 +1019,21 @@ export async function importKnowledgeFolders(
         stats.uploaded.length === beforeFiles &&
         stats.createdDirs === beforeDirs
       ) {
-        stats.warnings.push(`${sourceName}：文件夹为空，没有可上传的文件`);
+        stats.warnings.push(
+          t("assets.main.kb.warnDirEmpty", { name: sourceName }),
+        );
       }
     } catch (err) {
-      stats.warnings.push(`${sourceName}：${errorMessage(err)}`);
+      stats.warnings.push(
+      t("assets.main.kb.warnEntry", {
+        name: sourceName,
+        error: errorMessage(err),
+      }),
+    );
     }
   }
 
-  return finishImport(stats, "没有可上传的文件夹");
+  return finishImport(stats, t("assets.main.kb.noDirs"));
 }
 
 async function collectDocumentPaths(
@@ -1086,28 +1133,28 @@ export async function writeKnowledgeDocument(
   content: string,
 ): Promise<KnowledgeDocumentWriteResult> {
   const asset = await getKnowledgeBase(id);
-  if (!asset) return { ok: false, error: "知识库不存在，可能已被删除" };
+  if (!asset) return { ok: false, error: t("assets.main.kb.notFound") };
 
   const target = resolveRelative(asset.path, relativePath);
   if (!target || !(await isInsideReal(asset.path, target))) {
-    return { ok: false, error: "文档路径不合法" };
+    return { ok: false, error: t("assets.main.kb.badDocPath") };
   }
 
   let info;
   try {
     info = await stat(target);
   } catch {
-    return { ok: false, error: "文档不存在，可能已被删除" };
+    return { ok: false, error: t("assets.main.kb.docNotFound") };
   }
   if (!info.isFile() || !isTextFile(target)) {
-    return { ok: false, error: "只能编辑文本类文件" };
+    return { ok: false, error: t("assets.main.kb.textOnly") };
   }
 
   const written = await writeTextFileLimited(
     target,
     content,
     MAX_FILE_BYTES,
-    "文档超过 100MB 上限",
+    t("assets.main.kb.docTooLarge"),
   );
   if (!written.ok) return written;
 

@@ -13,6 +13,7 @@ import { Brain, Check, ChevronRight } from "lucide-react";
 import { StreamingMarkdown } from "../ui/MarkdownRenderer";
 import { Collapsible } from "../ui/Collapsible";
 import { Spinner } from "../ui/Spinner";
+import { useT } from "../../i18n";
 
 /** memo：已完成的思考块不应跟着正文的每个 token 重渲染 */
 export const ThinkingCard = memo(function ThinkingCard({
@@ -23,6 +24,7 @@ export const ThinkingCard = memo(function ThinkingCard({
   /** 思考仍在流式输出：显示「进行中」并自动跟随底部 */
   running: boolean;
 }) {
+  const t = useT();
   const [collapsed, setCollapsed] = useState(true);
   const bodyRef = useRef<HTMLDivElement>(null);
   /** 贴近底部才跟随：用户主动往上翻阅时不被拉回 */
@@ -47,6 +49,7 @@ export const ThinkingCard = memo(function ThinkingCard({
       <button
         type="button"
         onClick={() => setCollapsed((value) => !value)}
+        aria-expanded={!collapsed}
         className="flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-surface-hover/60"
       >
         <Brain
@@ -56,7 +59,7 @@ export const ThinkingCard = memo(function ThinkingCard({
         />
 
         <span className="min-w-0 flex-1 ui-type-label text-text">
-          思考过程
+          {t("chat.thinking.title")}
         </span>
 
         <span className="flex shrink-0 items-center gap-2">
@@ -70,7 +73,7 @@ export const ThinkingCard = memo(function ThinkingCard({
             ) : (
               <Check className="h-3 w-3" />
             )}
-            {running ? "思考中" : "完成"}
+            {running ? t("chat.thinking.running") : t("chat.tool.status.done")}
           </span>
           <ChevronRight
             className={`h-3 w-3 shrink-0 text-text-muted transition-transform ${

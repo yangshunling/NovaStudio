@@ -35,6 +35,8 @@
   --c-text: #f2f6fc;
   --c-text-secondary: #b4bfd1;
   --c-text-muted: #8b97ab;
+  --c-text-faint: #7d899d;
+  --c-placeholder: #98a4b7;
 
   /* === 强调色：金色矿脉，深蓝底上的黄铁矿 === */
   --c-accent: #e3b341;

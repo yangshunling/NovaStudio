@@ -9,6 +9,8 @@
  * 生命周期（运行结束即整表丢弃）。
  */
 
+import { t } from "../i18n";
+
 /**
  * 人工审核最长等待时间。
  * 超时只是「没人确认」，不是「人工驳回」：运行按中断收尾并保留产物，
@@ -65,10 +67,13 @@ export function createApprovalGate(
           log(
             runId,
             nodeRunId,
-            `等待人工审核超过 ${minutes} 分钟，本次运行按中断处理，可稍后继续执行`,
+            t("workflows.gate.timeoutLog", { minutes }),
           );
           // 超时只是没人确认：交给调用方按「中断」收尾，不能写成人工驳回
-          resolve({ action: "timeout", note: `超过 ${minutes} 分钟未确认` });
+          resolve({
+            action: "timeout",
+            note: t("workflows.gate.timeoutNote", { minutes }),
+          });
         }, APPROVAL_TIMEOUT_MS);
 
         approvals.set(nodeRunId, { resolve, timer });

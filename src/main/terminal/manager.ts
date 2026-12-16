@@ -14,11 +14,14 @@ import * as pty from "node-pty";
 import type { TerminalCreateResult } from "../../shared/types";
 import type { Emit } from "../../shared/contracts/ipc";
 import { clamp } from "../../shared/math";
+import { t } from "../i18n";
 
 interface ManagedTerminal {
   pty: pty.IPty;
   cwd: string;
   shell: string;
+  /** 该终端待冲刷的输出（按终端分桶，避免已关闭终端的输出串到同 id 新终端） */
+  pending: string;
 }
 
 export interface TerminalManager {
@@ -41,25 +44,45 @@ const MAX_TERMINALS = 12;
  * 从「每 chunk」降到「每帧」。
  */
 const TERMINAL_FLUSH_MS = 16;
+/** 单个终端待冲刷输出的上限（字符）：异常刷屏时只保留尾部，避免单次 IPC 撑爆内存 */
+const MAX_PENDING_CHARS = 256 * 1024;
 
 export function createTerminalManager(emit: Emit): TerminalManager {
   const terminals = new Map<string, ManagedTerminal>();
-  const pendingData = new Map<string, string>();
   let flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function flushTerminal(id: string, terminal: ManagedTerminal): void {
+    if (!terminal.pending) return;
+    const data = terminal.pending;
+    terminal.pending = "";
+    emit("terminal:data", { id, data });
+  }
 
   function flushTerminalData(): void {
     if (flushTimer) {
       clearTimeout(flushTimer);
       flushTimer = null;
     }
-    if (pendingData.size === 0) return;
-    const batch = [...pendingData];
-    pendingData.clear();
-    for (const [id, data] of batch) emit("terminal:data", { id, data });
+    for (const [id, terminal] of terminals) {
+      if (!terminal.pending) continue;
+      const data = terminal.pending;
+      terminal.pending = "";
+      emit("terminal:data", { id, data });
+    }
   }
 
-  function enqueueTerminalData(id: string, data: string): void {
-    pendingData.set(id, (pendingData.get(id) ?? "") + data);
+  function enqueueTerminalData(
+    id: string,
+    proc: pty.IPty,
+    data: string,
+  ): void {
+    const terminal = terminals.get(id);
+    // 旧进程退出 / 被替换后的迟到输出：丢弃，绝不混入同 id 的新终端
+    if (!terminal || terminal.pty !== proc) return;
+    terminal.pending += data;
+    if (terminal.pending.length > MAX_PENDING_CHARS) {
+      terminal.pending = terminal.pending.slice(-MAX_PENDING_CHARS);
+    }
     if (!flushTimer) {
       flushTimer = setTimeout(flushTerminalData, TERMINAL_FLUSH_MS);
     }
@@ -77,14 +100,16 @@ export function createTerminalManager(emit: Emit): TerminalManager {
     }
 
     if (terminals.size >= MAX_TERMINALS) {
-      throw new Error(`同时打开的终端已达上限（${MAX_TERMINALS} 个）`);
+      throw new Error(
+        t("workspaces.terminal.errors.limit", { count: MAX_TERMINALS }),
+      );
     }
 
     // 不再静默回退到用户主目录：目录被移动或删除时必须让用户看到原因，
     // 否则终端会在 ~ 下打开，用户以为终端定位错了工作区。
-    if (!cwd) throw new Error("终端工作目录未指定");
+    if (!cwd) throw new Error(t("workspaces.terminal.errors.cwdMissing"));
     if (!existsSync(cwd) || !statSync(cwd).isDirectory()) {
-      throw new Error(`终端工作目录不存在：${cwd}`);
+      throw new Error(t("workspaces.terminal.errors.cwdNotFound", { cwd }));
     }
 
     const shell = resolveShell();
@@ -96,14 +121,17 @@ export function createTerminalManager(emit: Emit): TerminalManager {
       env: process.env as Record<string, string>,
     });
 
-    terminals.set(id, { pty: proc, cwd, shell: shell.file });
+    terminals.set(id, { pty: proc, cwd, shell: shell.file, pending: "" });
 
     proc.onData((data) => {
-      enqueueTerminalData(id, data);
+      enqueueTerminalData(id, proc, data);
     });
     proc.onExit(({ exitCode, signal }) => {
-      // 先送达最后一批输出，再通知退出，渲染层不会丢掉尾部日志
-      flushTerminalData();
+      // 已被 kill 或被同 id 新终端替换：旧进程的退出回调不得清理新终端
+      const current = terminals.get(id);
+      if (!current || current.pty !== proc) return;
+      // 先送达该终端最后一批输出，再通知退出，渲染层不会丢掉尾部日志
+      flushTerminal(id, current);
       terminals.delete(id);
       emit("terminal:exit", { id, exitCode, signal });
     });
@@ -128,7 +156,8 @@ export function createTerminalManager(emit: Emit): TerminalManager {
   function kill(id: string): boolean {
     const terminal = terminals.get(id);
     if (!terminal) return false;
-    flushTerminalData();
+    // 仅冲刷被关闭终端的缓冲，不影响其它终端的输出顺序
+    flushTerminal(id, terminal);
     terminals.delete(id);
     try {
       terminal.pty.kill();

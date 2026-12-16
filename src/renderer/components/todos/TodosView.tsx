@@ -23,9 +23,11 @@ import {
   Trash2,
 } from "lucide-react";
 import type { TodoDraft, TodoItem } from "@shared/types";
+import type { TranslationKey } from "@shared/i18n";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { useLoad } from "../../hooks/useLoad";
+import { usePersistentState } from "../../hooks/usePersistentState";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
 import { Page, PageBody, PageHeader } from "../ui/Page";
@@ -41,24 +43,22 @@ import { TodoEditorDialog } from "./TodoEditorDialog";
 import { TodoRow, type DragPosition } from "./TodoRow";
 import { TodoStats } from "./TodoStats";
 import {
-  SORT_OPTIONS,
   collectTags,
   dueBucket,
   formatDateLabel,
   groupTodos,
   isOverdue,
+  sortOptions,
   sortTodos,
   type DueBucket,
   type TodoFilter,
   type TodoSort,
 } from "./todoUtils";
 import { startOfDay, weekdayShort } from "@shared/time";
+import { useT } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
 
-const VIEW_TABS: { id: TodoFilter; label: string }[] = [
-  { id: "pending", label: "未完成" },
-  { id: "all", label: "全部" },
-  { id: "done", label: "已完成" },
-];
+const VIEW_TAB_IDS: TodoFilter[] = ["pending", "all", "done"];
 
 /** 分组表头左侧的状态点：逾期红、今天蓝，其余随文本层级递减 */
 const GROUP_TONE: Record<DueBucket, string> = {
@@ -70,6 +70,8 @@ const GROUP_TONE: Record<DueBucket, string> = {
 };
 
 export function TodosView() {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   const {
     data: todos,
     loading,
@@ -78,7 +80,15 @@ export function TodosView() {
     setData,
   } = useLoad(() => ipc.listTodos(), [] as TodoItem[]);
 
-  const [filter, setFilter] = useState<TodoFilter>("pending");
+  const [filter, setFilter] = usePersistentState<TodoFilter>(
+    "nova-todo-filter",
+    "pending",
+    {
+      parse: (raw) =>
+        raw === "all" || raw === "done" ? raw : "pending",
+      serialize: (value) => value,
+    },
+  );
   const [sort, setSort] = useState<TodoSort>("manual");
   const [query, setQuery] = useState("");
   const [activeTags, setActiveTags] = useState<string[]>([]);
@@ -106,8 +116,8 @@ export function TodosView() {
   const now = Date.now();
   const todayStart = startOfDay(now);
   const anchor = selectedDate ?? now;
-  const dateLabel = formatDateLabel(anchor);
-  const weekdayLabel = weekdayShort(anchor);
+  const dateLabel = formatDateLabel(anchor, now, locale);
+  const weekdayLabel = weekdayShort(anchor, locale);
 
   const dayTodos = useMemo(
     () =>
@@ -126,29 +136,43 @@ export function TodosView() {
   const meterTotal = selectedDate !== null ? dayTodos.length : todos.length;
   const progress =
     meterTotal === 0 ? 0 : Math.round((meterDone / meterTotal) * 100);
-  const meterLabel = selectedDate !== null ? "当日进度" : "完成进度";
+ const meterLabel =
+    selectedDate !== null
+      ? t("todos.meter.dayProgress")
+      : t("todos.meter.totalProgress");
 
   const summary = (() => {
     if (selectedDate !== null) {
       return dayTodos.length === 0
-        ? "这一天还没有安排。"
-        : `这一天有 ${dayPending} 件待办，${dayDone} 件已完成。`;
+        ? t("todos.summary.dayEmpty")
+        : t("todos.summary.dayCounts", {
+            pending: dayPending,
+            done: dayDone,
+          });
     }
     if (filter === "done") {
-      return doneCount > 0 ? `已完成 ${doneCount} 件。` : "还没有完成的事项。";
+      return doneCount > 0
+        ? t("todos.summary.doneCount", { count: doneCount })
+        : t("todos.summary.doneEmpty");
     }
     if (pendingCount === 0) {
       return todos.length === 0
-        ? "清单是空的，写下一件要做的事。"
-        : "所有事情都处理完了。";
+        ? t("todos.summary.emptyList")
+        : t("todos.summary.allDone");
     }
     if (overdueCount > 0) {
-      return `${pendingCount} 件待处理，${overdueCount} 件已逾期。`;
+      return t("todos.summary.overdue", {
+        pending: pendingCount,
+        overdue: overdueCount,
+      });
     }
     if (todayDueCount > 0) {
-      return `${pendingCount} 件待处理，${todayDueCount} 件安排在今天。`;
+      return t("todos.summary.todayDue", {
+        pending: pendingCount,
+        today: todayDueCount,
+      });
     }
-    return `${pendingCount} 件待处理。`;
+    return t("todos.summary.pending", { pending: pendingCount });
   })();
 
   const visible = useMemo(() => {
@@ -190,10 +214,10 @@ export function TodosView() {
       const doneItems = visible
         .filter((item) => item.done)
         .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
-      return groupTodos([...pendingItems, ...doneItems]);
+      return groupTodos([...pendingItems, ...doneItems], Date.now(), locale);
     }
-    return groupTodos(sortTodos(visible, sort));
-  }, [visible, filter, sort, selectedDate]);
+    return groupTodos(sortTodos(visible, sort), Date.now(), locale);
+  }, [visible, filter, sort, selectedDate, locale]);
 
   /** 选中某天时，左侧只渲染这一天的条目 */
   const dayList = useMemo(() => {
@@ -245,7 +269,7 @@ export function TodosView() {
     try {
       await ipc.deleteTodo(todo.id);
       setData((prev) => prev.filter((item) => item.id !== todo.id));
-      toast.success("待办已删除");
+           toast.success(t("todos.toast.deleted"));
     } catch (err) {
       toast.error(toMessage(err), 5000);
     }
@@ -253,16 +277,16 @@ export function TodosView() {
 
   const clearCompleted = async () => {
     const confirmed = await confirmDialog({
-      title: `清除 ${doneCount} 条已完成待办？`,
-      message: "清除后不可恢复，完成情况统计也会随之减少。",
-      confirmLabel: "清除",
+      title: t("todos.clearConfirm.title", { count: doneCount }),
+      message: t("todos.clearConfirm.message"),
+      confirmLabel: t("todos.clearConfirm.confirm"),
       tone: "danger",
     });
     if (!confirmed) return;
     try {
       const count = await ipc.clearCompletedTodos();
       setData((prev) => prev.filter((item) => !item.done));
-      toast.success(`已清除 ${count} 条待办`);
+           toast.success(t("todos.toast.cleared", { count }));
     } catch (err) {
       toast.error(toMessage(err), 5000);
     }
@@ -277,12 +301,12 @@ export function TodosView() {
     if (editing === "new") {
       const created = await ipc.createTodo(draft);
       setData((prev) => [created, ...prev]);
-      toast.success("待办已创建");
+      toast.success(t("todos.toast.created"));
     } else if (editing) {
       const updated = await ipc.updateTodo(editing.id, draft);
       if (updated) {
         patchTodo(updated);
-        toast.success("待办已保存");
+        toast.success(t("todos.toast.saved"));
       }
     }
     setEditing(null);
@@ -367,6 +391,30 @@ export function TodosView() {
     }
   };
 
+  /** 键盘替代拖拽：Alt+↑/↓ 在当前分组内移动一格（复用拖拽落点逻辑） */
+  const moveTodoByKeyboard = (
+    id: string,
+    direction: "up" | "down",
+  ) => {
+    if (sort !== "manual") return;
+    const todo = todos.find((item) => item.id === id);
+    if (!todo || todo.done) return;
+    const siblings = sortTodos(
+      todos.filter((item) => !item.done && isSameGroup(item, todo)),
+      "manual",
+    );
+    const index = siblings.findIndex((item) => item.id === id);
+    if (index < 0) return;
+    const target = siblings[direction === "up" ? index - 1 : index + 1];
+    if (!target) return;
+    // 借用拖拽落点：上移放到前一项之前，下移放到后一项之后
+    setDraggingId(id);
+    void handleDrop(
+      target.id,
+      direction === "up" ? "before" : "after",
+    );
+  };
+
   const renderRow = (todo: TodoItem, manualSort: boolean) => (
     <TodoRow
       key={todo.id}
@@ -387,6 +435,7 @@ export function TodosView() {
       onDragOver={handleDragOver}
       onDrop={(id, position) => void handleDrop(id, position)}
       onDragEnd={resetDrag}
+      onMove={moveTodoByKeyboard}
     />
   );
 
@@ -404,41 +453,41 @@ export function TodosView() {
   };
 
   const emptyTitle = query.trim()
-    ? `没有找到「${query.trim()}」`
+    ? t("todos.empty.searchTitle", { query: query.trim() })
     : activeTags.length > 0
-      ? "没有匹配的待办"
+      ? t("todos.empty.filteredTitle")
       : filter === "done"
         ? selectedDate !== null
-          ? "这一天还没有完成的事项"
-          : "还没有完成的事项"
+          ? t("todos.empty.dayDoneTitle")
+          : t("todos.empty.doneTitle")
         : selectedDate !== null
-          ? "这一天还没有任务"
-          : "清单是空的";
+          ? t("todos.empty.dayTitle")
+          : t("todos.empty.listTitle");
   const emptyHint =
     query.trim() || activeTags.length > 0
-      ? "换个关键词，或清除筛选后再试。"
+      ? t("todos.empty.filteredHint")
       : filter === "done"
         ? selectedDate !== null
-          ? "完成这一天的一条待办后，它会出现在这里。"
-          : "完成一条待办后，它会出现在这里。"
+          ? t("todos.empty.dayDoneHint")
+          : t("todos.empty.doneHint")
         : selectedDate !== null
-          ? "在下面记一件事，回车即可加到这一天。"
-          : "在上面写下一件要做的事，回车即可保存。";
+          ? t("todos.empty.dayHint")
+          : t("todos.empty.listHint");
 
   return (
     <Page>
       <PageHeader
-        title="待办事项"
+        title={t("todos.title")}
         hue="blue"
         icon={<ListTodo className="h-4 w-4" />}
         count={pendingCount}
-        countSuffix=" 件待办"
+        countSuffix={t("todos.countSuffix")}
         actions={
           <>
             <SearchInput
               value={query}
               onChange={setQuery}
-              placeholder="搜索待办"
+              placeholder={t("todos.searchPlaceholder")}
             />
             <Button
               variant="ghost"
@@ -446,9 +495,9 @@ export function TodosView() {
               icon={<Sparkles className="h-4 w-4" />}
               disabled={loading || todos.length === 0}
               onClick={() => setReportOpen(true)}
-              title="根据选定周期的待办生成周报"
+ title={t("todos.report.buttonTitle")}
             >
-              生成周报
+              {t("todos.report.button")}
             </Button>
             <Button
               variant="primary"
@@ -456,7 +505,7 @@ export function TodosView() {
               icon={<Plus className="h-4 w-4" />}
               onClick={() => setEditing("new")}
             >
-              新建
+                            {t("todos.new")}
             </Button>
           </>
         }
@@ -483,7 +532,7 @@ export function TodosView() {
                           onClick={() => setSelectedDate(null)}
                           className="ui-type-sub text-accent transition-colors hover:text-accent-hover"
                         >
-                          回到全部
+                           {t("todos.backToAll")}
                         </button>
                       )}
                     </div>
@@ -509,7 +558,10 @@ export function TodosView() {
                         />
                       </div>
                       <div className="mt-1.5 ui-type-sub tabular-nums text-text-muted">
-                        {meterDone} / {meterTotal} 件已完成
+ {t("todos.completedCount", {
+                          done: meterDone,
+                          total: meterTotal,
+                        })}
                       </div>
                     </div>
                   )}
@@ -518,11 +570,11 @@ export function TodosView() {
 
               {/* 视图切换与排序 */}
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                <SegmentedTabs
-                  options={VIEW_TABS.map((tab) => ({
-                    id: tab.id,
-                    label: tab.label,
-                    count: tabCount(tab.id),
+                               <SegmentedTabs
+                  options={VIEW_TAB_IDS.map((id) => ({
+                    id,
+                    label: t(`todos.filter.${id}` as TranslationKey),
+                    count: tabCount(id),
                   }))}
                   value={filter}
                   onChange={setFilter}
@@ -537,7 +589,7 @@ export function TodosView() {
                         icon={<Trash2 className="h-3.5 w-3.5" />}
                         onClick={() => void clearCompleted()}
                       >
-                        清除已完成
+                        {t("todos.clearCompleted")}
                       </Button>
                     )
                   ) : (
@@ -546,10 +598,10 @@ export function TodosView() {
                       <Select
                         value={sort}
                         onChange={(value) => setSort(value as TodoSort)}
-                        options={SORT_OPTIONS}
+                        options={sortOptions(locale)}
                         className="ui-type-note text-text-secondary"
                         minMenuWidth={160}
-                        aria-label="排序方式"
+                        aria-label={t("todos.sortAria")}
                       />
                     </div>
                   )}
@@ -557,7 +609,7 @@ export function TodosView() {
               </div>
 
               {loading ? (
-                <LoadingState text="正在加载待办" />
+                               <LoadingState text={t("todos.loading")} />
               ) : error ? (
                 <ErrorState message={error} onRetry={reload} />
               ) : (
@@ -578,7 +630,7 @@ export function TodosView() {
                     <div className="mt-3 flex flex-wrap items-center gap-1.5">
                       <span className="mr-1 inline-flex items-center gap-1 ui-type-sub text-text-muted">
                         <Tag className="h-3 w-3" />
-                        标签
+                        {t("todos.tagsLabel")}
                       </span>
                       {allTags.map((tag) => {
                         const active = activeTags.includes(tag);
@@ -586,6 +638,7 @@ export function TodosView() {
                           <button
                             key={tag}
                             type="button"
+                            aria-pressed={active}
                             onClick={() => toggleTagFilter(tag)}
                             className={`rounded-md border px-2 py-0.5 ui-type-sub transition-colors ${
                               active
@@ -603,7 +656,7 @@ export function TodosView() {
                           onClick={() => setActiveTags([])}
                           className="ml-1 ui-type-sub text-text-muted underline underline-offset-2 transition-colors hover:text-text"
                         >
-                          清除
+                          {t("todos.clear")}
                         </button>
                       )}
                     </div>
@@ -629,7 +682,7 @@ export function TodosView() {
                                   }}
                                   className="ui-type-note text-accent hover:underline"
                                 >
-                                  清除筛选
+                                  {t("todos.clearFilters")}
                                 </button>
                               )}
                               {selectedDate !== null && (
@@ -638,7 +691,7 @@ export function TodosView() {
                                   onClick={() => setSelectedDate(null)}
                                   className="ui-type-note text-accent hover:underline"
                                 >
-                                  回到全部
+                                  {t("todos.backToAll")}
                                 </button>
                               )}
                             </div>
@@ -650,7 +703,9 @@ export function TodosView() {
                     <div className="mt-4">
                       <TodoGroupCard
                         label={
-                          selectedDate === todayStart ? "今天" : weekdayLabel
+ selectedDate === todayStart
+                            ? t("todos.date.today")
+                            : weekdayLabel
                         }
                         tone="today"
                         count={dayList.length}
@@ -663,7 +718,7 @@ export function TodosView() {
                   ) : filter === "done" ? (
                     <div className="mt-4">
                       <TodoGroupCard
-                        label="已完成"
+                        label={t("todos.filter.done")}
                         tone="done"
                         count={doneCount}
                       >

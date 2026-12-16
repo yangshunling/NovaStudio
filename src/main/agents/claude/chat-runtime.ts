@@ -28,6 +28,7 @@ import { cp, mkdir } from "fs/promises";
 import { join } from "path";
 import type { DigitalEmployee, Session } from "../../../shared/types";
 import { BASE_CHAT_NAME } from "../chat-identity";
+import { t } from "../../i18n";
 import type { ChatRuntimeInput, ChatRuntimePaths, PreparedChatRun } from "../types";
 import { claudeConfigDir, readClaudeMcpServers } from "./config";
 import { writeJsonFile } from "../../utils/fs";
@@ -63,7 +64,7 @@ function sessionEmployeeHome(
   paths: ChatRuntimePaths,
   employeeId: string,
 ): string {
-  assertId(employeeId, "员工");
+  assertId(employeeId, t("agents.runtime.employeeLabel"));
   return join(paths.root, "employees", employeeId, "claude-home");
 }
 
@@ -83,8 +84,10 @@ async function ensureDirLink(
   if (await isLinkTo(path, target)) return;
   await removePath(path);
   if (await createDirLink(target, path)) return;
-  if (fatal) throw new Error(`无法创建 ${label} 链接`);
-  warnings.push(`无法创建 ${label} 链接，相关能力可能不可用。`);
+  if (fatal) throw new Error(t("agents.runtime.linkCreateFailed", { label }));
+  warnings.push(
+      t("agents.runtime.linkCreateFailedWarning", { label }),
+    );
 }
 
 /**
@@ -126,7 +129,7 @@ async function ensureBaseHome(
     paths.projectsDir,
     join(home, "projects"),
     warnings,
-    "会话 projects",
+    t("agents.runtime.sessionProjects"),
     true,
   );
   await syncClaudeBaseFiles(home, warnings);
@@ -134,7 +137,12 @@ async function ensureBaseHome(
   for (const name of GLOBAL_DIRS) {
     const source = join(claudeConfigDir(), name);
     if (!existsSync(source)) continue;
-    await ensureDirLink(source, join(home, name), warnings, `全局 ${name}`);
+    await ensureDirLink(
+      source,
+      join(home, name),
+      warnings,
+      t("agents.runtime.globalDir", { name }),
+    );
   }
 
   const claudeMd = join(claudeConfigDir(), "CLAUDE.md");
@@ -167,7 +175,7 @@ async function ensureEmployeeHome(
     paths.projectsDir,
     join(home, "projects"),
     warnings,
-    "会话 projects",
+    t("agents.runtime.sessionProjects"),
     true,
   );
   await syncClaudeBaseFiles(home, warnings);

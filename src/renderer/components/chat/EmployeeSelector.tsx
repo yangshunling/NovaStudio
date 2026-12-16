@@ -17,6 +17,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Search, Settings2, UserRound } from "lucide-react";
 import { useChatStore } from "../../stores/chat";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
+import { useT } from "../../i18n";
 import { chooseEmployee, DEFAULT_ASSISTANT } from "../../lib/employee-switch";
 import { EmployeeAvatar } from "../employees/EmployeeAvatar";
 import claudeAvatarUrl from "../../assets/claude.png";
@@ -49,6 +50,7 @@ type EmployeeRow =
   | { kind: "manage"; key: string; name: string; detail: string };
 
 export function EmployeeSelector() {
+  const t = useT();
   const { employees } = useEmployeesCatalog();
 
   const currentSessionId = useChatStore((s) => s.currentSessionId);
@@ -99,15 +101,15 @@ export function EmployeeSelector() {
       key: `employee:${employee.id}`,
       id: employee.id,
       name: employee.name,
-      detail: employee.role || "数字员工",
+      detail: employee.role || t("chat.employee.fallbackRole"),
       avatar: employee.avatar,
     });
   }
   rows.push({
     kind: "manage",
     key: "employee:manage",
-    name: "管理数字员工…",
-    detail: "新建 / 编辑员工与能力绑定",
+    name: t("chat.employee.manage"),
+    detail: t("chat.employee.manageDetail"),
   });
 
   // 切换会话时收起面板并刷新高亮，避免停留在上一个会话的选择态
@@ -132,17 +134,26 @@ export function EmployeeSelector() {
     };
   }, [open]);
 
-  /** 搜索时只过滤回答者，管理入口始终保留 */
+  /**
+   * 搜索时只匹配回答者本身；管理入口在搜索态下不参与键盘可选集合，
+   * 否则没有匹配项时按 Enter 会误跳到「数字员工」页面。
+   * 管理入口仍固定显示在列表底部，可由鼠标点击。
+   */
   const visibleRows = useMemo(() => {
     const keyword = query.trim().toLowerCase();
     if (!keyword) return rows;
     return rows.filter(
       (row) =>
-        row.kind === "manage" ||
-        row.name.toLowerCase().includes(keyword) ||
-        row.detail.toLowerCase().includes(keyword),
+        (row.kind === "employee" || row.kind === "default") &&
+        (row.name.toLowerCase().includes(keyword) ||
+          row.detail.toLowerCase().includes(keyword)),
     );
   }, [rows, query]);
+  /** 管理入口单独渲染（搜索时仍显示，但不在键盘索引里） */
+  const manageRows = useMemo(
+    () => rows.filter((row) => row.kind === "manage"),
+    [rows],
+  );
 
   // 打开时清空搜索，并把高亮定位到当前选中项
   useEffect(() => {
@@ -201,7 +212,7 @@ export function EmployeeSelector() {
   const label = selected
     ? selected.name
     : employeeId
-      ? "员工已失效"
+      ? t("chat.employee.invalid")
       : DEFAULT_ASSISTANT.name;
 
   return (
@@ -212,10 +223,12 @@ export function EmployeeSelector() {
         onKeyDown={onKeyDown}
         title={
           selected
-            ? `下一条消息由「${selected.name}」回答`
+            ? t("chat.employee.currentTitle", { name: selected.name })
             : employeeId
-              ? "绑定的数字员工已失效，请重新选择"
-              : `下一条消息由 ${DEFAULT_ASSISTANT.name} 回答（默认）`
+              ? t("chat.employee.invalidTitle")
+              : t("chat.employee.defaultTitle", {
+                  name: DEFAULT_ASSISTANT.name,
+                })
         }
         aria-haspopup="menu"
         aria-expanded={open}
@@ -249,10 +262,12 @@ export function EmployeeSelector() {
         >
           <div className="flex items-center gap-1 px-2 pb-1 pt-0.5">
             <span className="min-w-0 flex-1 truncate ui-type-sub text-text-muted">
-              {streaming ? "本轮运行中，切换从下一轮生效" : "下一条消息由谁回答"}
+              {streaming
+                ? t("chat.selector.runningSwitchHint")
+                : t("chat.employee.header")}
             </span>
             <span className="shrink-0 ui-type-sub text-text-muted/70">
-              ↑↓ 选择
+              {t("chat.selector.navHint")}
             </span>
           </div>
 
@@ -263,7 +278,7 @@ export function EmployeeSelector() {
                 ref={searchRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="搜索数字员工"
+                placeholder={t("chat.employee.searchPlaceholder")}
                 className="min-w-0 flex-1 bg-transparent ui-type-note text-text outline-none placeholder:text-text-muted"
               />
             </div>
@@ -323,39 +338,32 @@ export function EmployeeSelector() {
               visibleRows.filter((row) => row.kind !== "manage").length ===
                 0 && (
                 <div className="px-2.5 py-2 ui-type-note text-text-muted">
-                  没有匹配的数字员工
+                  {t("chat.employee.emptyFiltered")}
                 </div>
               )}
             {!query.trim() && enabledEmployees.length === 0 && (
               <div className="px-2.5 py-2 ui-type-note text-text-muted">
                 {employees.length === 0
-                  ? "还没有数字员工，先到「数字员工」页面创建。"
-                  : "没有已启用的数字员工，请先在「数字员工」页面启用。"}
+                  ? t("chat.employee.emptyNone")
+                  : t("chat.employee.emptyDisabled")}
               </div>
             )}
           </div>
 
-          {/* 管理项固定在底部，行样式与普通条目一致 */}
+          {/* 管理项固定在底部，行样式与普通条目一致；不属于键盘索引 */}
           <div className="my-1 h-px bg-border" />
-          {visibleRows.map((row, index) => {
-            if (row.kind !== "manage") return null;
-            const hovered = index === hoverIdx;
+          {manageRows.map((row) => {
             return (
               <button
                 key={row.key}
-                ref={(el) => {
-                  itemRefs.current[index] = el;
-                }}
                 type="button"
                 role="menuitem"
-                onMouseEnter={() => setHoverIdx(index)}
-                onClick={() => activate(index)}
+                onClick={() => {
+                  setOpen(false);
+                  setViewMode("employees");
+                }}
                 title={`${row.name} · ${row.detail}`}
-                className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors ${
-                  hovered
-                    ? "bg-surface-hover text-text"
-                    : "text-text-secondary hover:bg-surface-hover hover:text-text"
-                }`}
+                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
               >
                 <Settings2 className="h-4 w-4 shrink-0 text-text-muted" />
                 <span className="max-w-[55%] shrink-0 truncate ui-type-body font-medium">

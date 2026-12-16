@@ -13,6 +13,8 @@ import { create } from "zustand";
 import { ipc } from "../lib/ipc";
 import { toast } from "../stores/toast";
 import { DEFAULT_SETTINGS, type AppSettings } from "@shared/types";
+import { normalizeLocale } from "@shared/i18n";
+import { t } from "../i18n";
 
 /** 本 store 负责的设置项；视觉类设置不在此列 */
 type RuntimeSettings = Pick<
@@ -22,6 +24,7 @@ type RuntimeSettings = Pick<
   | "automationPollIntervalSec"
   | "agentTimeoutMinutes"
   | "desktopNotifications"
+  | "language"
 >;
 
 interface AppSettingsState extends RuntimeSettings {
@@ -38,6 +41,7 @@ const DEFAULTS: RuntimeSettings = {
   automationPollIntervalSec: DEFAULT_SETTINGS.automationPollIntervalSec,
   agentTimeoutMinutes: DEFAULT_SETTINGS.agentTimeoutMinutes,
   desktopNotifications: DEFAULT_SETTINGS.desktopNotifications,
+  language: DEFAULT_SETTINGS.language,
 };
 
 export const useAppSettingsStore = create<AppSettingsState>((set, get) => ({
@@ -64,6 +68,7 @@ export const useAppSettingsStore = create<AppSettingsState>((set, get) => ({
             : DEFAULTS.agentTimeoutMinutes,
         desktopNotifications:
           settings.desktopNotifications ?? DEFAULTS.desktopNotifications,
+        language: normalizeLocale(settings.language ?? DEFAULTS.language),
         loaded: true,
       });
     } catch {
@@ -77,7 +82,7 @@ export const useAppSettingsStore = create<AppSettingsState>((set, get) => ({
     try {
       await ipc.setSettings(patch);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "设置保存失败");
+      toast.error(err instanceof Error ? err.message : t("chat.settings.saveFailed"));
       // 以主进程为准回滚本地乐观值
       await get().load();
     }

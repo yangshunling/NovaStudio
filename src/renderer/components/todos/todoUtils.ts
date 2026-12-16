@@ -13,8 +13,14 @@ import {
   pad2,
   startOfDay,
   startOfWeek,
-  WEEKDAY_LABELS,
+  weekdayNarrow,
+  weekdayShort,
 } from "@shared/time";
+import {
+  translate,
+  type Locale,
+  type TranslationKey,
+} from "@shared/i18n";
 
 export type TodoFilter = "all" | "pending" | "done";
 export type TodoSort = "manual" | "due" | "priority" | "created";
@@ -28,19 +34,19 @@ const DUE_BUCKET_ORDER: DueBucket[] = [
   "none",
 ];
 
-const DUE_BUCKET_LABEL: Record<DueBucket, string> = {
-  overdue: "已逾期",
-  today: "今天",
-  week: "本周",
-  later: "以后",
-  none: "无日期",
-};
+export function dueBucketLabel(
+  bucket: DueBucket,
+  locale: Locale = "zh-CN",
+): string {
+  return translate(locale, `todos.bucket.${bucket}` as TranslationKey);
+}
 
-export const PRIORITY_LABEL: Record<TodoPriority, string> = {
-  high: "高",
-  normal: "普通",
-  low: "低",
-};
+export function priorityLabel(
+  priority: TodoPriority,
+  locale: Locale = "zh-CN",
+): string {
+  return translate(locale, `todos.priority.${priority}` as TranslationKey);
+}
 
 const PRIORITY_ORDER: Record<TodoPriority, number> = {
   high: 0,
@@ -48,18 +54,24 @@ const PRIORITY_ORDER: Record<TodoPriority, number> = {
   low: 2,
 };
 
-export const PRIORITY_OPTIONS: { id: TodoPriority; label: string }[] = [
-  { id: "high", label: "高" },
-  { id: "normal", label: "普通" },
-  { id: "low", label: "低" },
-];
+const PRIORITY_IDS: TodoPriority[] = ["high", "normal", "low"];
 
-export const SORT_OPTIONS: { value: TodoSort; label: string }[] = [
-  { value: "manual", label: "自定义顺序" },
-  { value: "due", label: "按截止时间" },
-  { value: "priority", label: "按优先级" },
-  { value: "created", label: "按创建时间" },
-];
+export function priorityOptions(
+  locale: Locale = "zh-CN",
+): { id: TodoPriority; label: string }[] {
+  return PRIORITY_IDS.map((id) => ({ id, label: priorityLabel(id, locale) }));
+}
+
+const SORT_IDS: TodoSort[] = ["manual", "due", "priority", "created"];
+
+export function sortOptions(
+  locale: Locale = "zh-CN",
+): { value: TodoSort; label: string }[] {
+  return SORT_IDS.map((value) => ({
+    value,
+    label: translate(locale, `todos.sort.${value}` as TranslationKey),
+  }));
+}
 
 /** 本周结束 = 下一个周一 0 点 */
 function endOfWeek(now: number): number {
@@ -99,6 +111,7 @@ export function completionSeries(
   todos: TodoItem[],
   days = 7,
   now = Date.now(),
+  locale: Locale = "zh-CN",
 ): CompletionDay[] {
   const today = startOfDay(now);
   const counts = new Map<number, number>();
@@ -111,7 +124,7 @@ export function completionSeries(
     const ts = today - (days - 1 - index) * DAY_MS;
     return {
       ts,
-      label: WEEKDAY_LABELS[new Date(ts).getDay()],
+      label: weekdayNarrow(ts, locale),
       count: counts.get(ts) ?? 0,
       isToday: ts === today,
     };
@@ -132,38 +145,55 @@ export function isOverdue(item: TodoItem, now = Date.now()): boolean {
 }
 
 /** 行内截止日期文案：今天 / 明天 / 昨天 / 周四 / 8月12日 / 2027年1月3日 */
-export function formatDueLabel(dueAt: number, now = Date.now()): string {
+export function formatDueLabel(
+  dueAt: number,
+  now = Date.now(),
+  locale: Locale = "zh-CN",
+): string {
   const today = startOfDay(now);
   const diffDays = Math.round((startOfDay(dueAt) - today) / DAY_MS);
-  if (diffDays === 0) return "今天";
-  if (diffDays === 1) return "明天";
-  if (diffDays === -1) return "昨天";
+  if (diffDays === 0) return translate(locale, "todos.date.today");
+  if (diffDays === 1) return translate(locale, "todos.date.tomorrow");
+  if (diffDays === -1) return translate(locale, "todos.date.yesterday");
 
-  const date = new Date(dueAt);
   if (dueAt >= today && dueAt < endOfWeek(now)) {
-    return `周${WEEKDAY_LABELS[date.getDay()]}`;
+    return weekdayShort(dueAt, locale);
   }
-  const prefix =
-    date.getFullYear() === new Date(now).getFullYear()
-      ? ""
-      : `${date.getFullYear()}年`;
-  return `${prefix}${date.getMonth() + 1}月${date.getDate()}日`;
+  return formatDateLabel(dueAt, now, locale);
 }
 
 /** 纯日期文案：8月12日 / 2027年1月3日（不带「今天 / 明天」语义） */
-export function formatDateLabel(ts: number, now = Date.now()): string {
+export function formatDateLabel(
+  ts: number,
+  now = Date.now(),
+  locale: Locale = "zh-CN",
+): string {
   const date = new Date(ts);
-  const prefix =
-    date.getFullYear() === new Date(now).getFullYear()
-      ? ""
-      : `${date.getFullYear()}年`;
-  return `${prefix}${date.getMonth() + 1}月${date.getDate()}日`;
+  if (date.getFullYear() !== new Date(now).getFullYear()) {
+    return translate(locale, "todos.date.ymd", {
+      year: date.getFullYear(),
+      month: date.getMonth() + 1,
+      day: date.getDate(),
+    });
+  }
+  return translate(locale, "todos.date.md", {
+    month: date.getMonth() + 1,
+    day: date.getDate(),
+  });
 }
 
 /** 完成时间文案：今天 14:20 / 8月12日 */
-export function formatCompletedAt(ts: number, now = Date.now()): string {
-  if (isSameDay(ts, now)) return `今天 ${formatHm(ts)}`;
-  return formatDueLabel(ts, now);
+export function formatCompletedAt(
+  ts: number,
+  now = Date.now(),
+  locale: Locale = "zh-CN",
+): string {
+  if (isSameDay(ts, now)) {
+    return translate(locale, "todos.date.todayTime", {
+      time: formatHm(ts),
+    });
+  }
+  return formatDueLabel(ts, now, locale);
 }
 
 function compareManual(a: TodoItem, b: TodoItem): number {
@@ -212,7 +242,11 @@ interface TodoGroup {
 }
 
 /** 按截止时间分组；空分组不返回，顺序固定为「逾期 → 今天 → 本周 → 以后 → 无日期」 */
-export function groupTodos(items: TodoItem[], now = Date.now()): TodoGroup[] {
+export function groupTodos(
+  items: TodoItem[],
+  now = Date.now(),
+  locale: Locale = "zh-CN",
+): TodoGroup[] {
   const buckets = new Map<DueBucket, TodoItem[]>();
   for (const item of items) {
     const bucket = dueBucket(item.dueAt, now);
@@ -223,7 +257,7 @@ export function groupTodos(items: TodoItem[], now = Date.now()): TodoGroup[] {
   return DUE_BUCKET_ORDER.filter((bucket) => buckets.has(bucket)).map(
     (bucket) => ({
       bucket,
-      label: DUE_BUCKET_LABEL[bucket],
+      label: dueBucketLabel(bucket, locale),
       items: buckets.get(bucket)!,
     }),
   );

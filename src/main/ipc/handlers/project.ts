@@ -10,6 +10,7 @@ import { deleteWorkspaceData } from "../../workflow/cleanup";
 import type { WorkflowRunner } from "../../workflow/runner";
 import { handle } from "../register";
 import { revealPath } from "../nativeUi";
+import { t } from "../../i18n";
 
 export function registerProjectHandlers(
   service: AgentService,
@@ -19,9 +20,9 @@ export function registerProjectHandlers(
 
   handle("project:create", ({ name, cwd }) => {
     const trimmed = name.trim();
-    if (!trimmed) throw new Error("工作区名称不能为空");
+    if (!trimmed) throw new Error(t("workspaces.errors.projectNameEmpty"));
     if (!cwd || !existsSync(cwd) || !statSync(cwd).isDirectory()) {
-      throw new Error("工作区目录不存在或不是文件夹");
+      throw new Error(t("workspaces.errors.projectDirInvalid"));
     }
 
     const normalize = (value: string) =>
@@ -30,7 +31,9 @@ export function registerProjectHandlers(
       .listProjects()
       .find((project) => normalize(project.cwd) === normalize(cwd));
     if (duplicate) {
-      throw new Error(`该目录已是工作区「${duplicate.name}」`);
+      throw new Error(
+        t("workspaces.errors.projectDuplicateDir", { name: duplicate.name }),
+      );
     }
 
     return db.createProject(trimmed, cwd);
@@ -38,14 +41,14 @@ export function registerProjectHandlers(
 
   handle("project:reorder", ({ ids }) => {
     if (!Array.isArray(ids) || ids.length === 0) {
-      throw new Error("工作区排序参数无效");
+      throw new Error(t("workspaces.errors.projectReorderInvalid"));
     }
     return db.reorderProjects(ids);
   });
 
   handle("project:delete", async ({ id }) => {
     if (runner.hasActiveRunInWorkspace(id)) {
-      throw new Error("该工作区有运行中的工作流，请先终止运行");
+      throw new Error(t("workspaces.errors.projectActiveRuns"));
     }
 
     /*
@@ -57,7 +60,7 @@ export function registerProjectHandlers(
       if (task.projectId !== id || task.status !== "pending") continue;
       db.updateAutomationTask(task.id, {
         status: "failed",
-        error: "工作区正在删除，任务已取消",
+        error: t("workspaces.errors.projectDeletingTaskCancelled"),
         completedAt: Date.now(),
       });
     }

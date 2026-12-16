@@ -15,6 +15,7 @@ import {
   MessageSquareText,
   Plus,
   Save,
+  Trash2,
 } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { copyText } from "../../lib/clipboard";
@@ -23,7 +24,11 @@ import { toast } from "../../stores/toast";
 import { useChatStore } from "../../stores/chat";
 import { useFileViewerStore } from "../../stores/fileViewer";
 import { confirmDialog } from "../../stores/confirm";
+import { useUnsavedGuard } from "../../lib/unsaved-guard";
 import { useContextMenu } from "../../hooks/useContextMenu";
+import { useT } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
+import { useFilteredList } from "../../hooks/useFilteredList";
 import { moveKey, useListReorder } from "../../hooks/useListReorder";
 import { MENU_WIDTH, MenuPanel } from "../ui/Menu";
 import { SortMenuItems } from "../ui/SortMenuItems";
@@ -34,9 +39,10 @@ import { IconButton } from "../ui/IconButton";
 import {
   EmptyState,
   ErrorState,
+  FilterEmpty,
   LoadingState,
 } from "../ui/EmptyState";
-import { ConfirmDeleteButton } from "../ui/ConfirmDeleteButton";
+import { SearchInput } from "../ui/SearchInput";
 import { formatAssetTime } from "../asset/AssetUi";
 import type { PromptDraft, PromptItem } from "@shared/types";
 
@@ -60,12 +66,14 @@ function toDraft(item: PromptItem): PromptDraft {
 }
 
 /** 列表里展示的摘要：正文第一个非空行 */
-function contentSummary(content: string): string {
+function contentSummary(content: string, fallback: string): string {
   const line = content.split("\n").find((part) => part.trim());
-  return line?.trim() || "暂无内容";
+  return line?.trim() || fallback;
 }
 
 export function PromptsView() {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   const [items, setItems] = useState<PromptItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +82,11 @@ export function PromptsView() {
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState<PromptDraft>(EMPTY_DRAFT);
   const [saving, setSaving] = useState(false);
+  const [query, setQuery] = useState("");
+  const filtered = useFilteredList(items, query, (item) => [
+    item.title,
+    item.content,
+  ]);
   /** Ctrl/⌘+S 需要访问最新的保存逻辑 */
   const saveRef = useRef<() => void>(() => {});
   /** 异步保存返回时用来判断用户是否已经切换条目 / 继续输入 */
@@ -166,11 +179,11 @@ export function PromptsView() {
   /** 标题与正文都非空才能落库；底栏直接说明还缺哪一项 */
   const emptyHint =
     form.title.trim() === "" && form.content.trim() === ""
-      ? "填写标题和正文后即可保存"
+      ? t("prompts.hintFillBoth")
       : form.title.trim() === ""
-        ? "标题不能为空"
+        ? t("prompts.hintTitleEmpty")
         : form.content.trim() === ""
-          ? "正文不能为空"
+          ? t("prompts.hintContentEmpty")
           : null;
   /** 文档元信息里的行数：空正文按 0 行显示 */
   const lineCount = form.content === "" ? 0 : form.content.split("\n").length;
@@ -178,14 +191,14 @@ export function PromptsView() {
   /** 切换条目前确认，避免未保存正文被静默替换 */
   const confirmDiscard = async (): Promise<boolean> => {
     if (saving) {
-      toast.info("正在保存，请稍候", 3000);
+      toast.info(t("common.savingWait"), 3000);
       return false;
     }
     if (!dirty) return true;
     return confirmDialog({
-      title: "放弃未保存的修改？",
-      message: "当前提示词的修改尚未保存。",
-      confirmLabel: "放弃修改",
+      title: t("common.discardTitle"),
+      message: t("prompts.discardMessage"),
+      confirmLabel: t("common.discardConfirm"),
       tone: "danger",
     });
   };
@@ -204,8 +217,8 @@ export function PromptsView() {
     setForm(toDraft(item));
   };
 
-  const save = async () => {
-    if (!canSave) return;
+  const save = async (): Promise<boolean> => {
+    if (!canSave) return false;
     /*
      * 保存是异步的，期间用户可能切换条目或继续输入。
      * 快照目标与表单；返回时只有「目标未变且表单未改」才回填，
@@ -237,10 +250,10 @@ export function PromptsView() {
           setSelectedId(item.id);
           if (formUnchanged()) setForm(toDraft(item));
         }
-        toast.success("提示词已创建");
+        toast.success(t("prompts.created"));
       } else if (snapshot.selectedId) {
         const item = await ipc.updatePrompt(snapshot.selectedId, draft);
-        if (!item) throw new Error("提示词已不存在，可能已被删除");
+        if (!item) throw new Error(t("prompts.notExistDeleted"));
         setItems((prev) =>
           prev.map((current) => (current.id === item.id ? item : current)),
         );
@@ -253,20 +266,35 @@ export function PromptsView() {
         ) {
           setForm(toDraft(item));
         }
-        toast.success("提示词已保存");
+        toast.success(t("prompts.saved"));
       }
+      return true;
     } catch (err) {
       toast.error(toMessage(err));
+      return false;
     } finally {
       setSaving(false);
     }
   };
   saveRef.current = () => void save();
 
-  // Ctrl/⌘+S 保存：编辑长提示词时不打断输入
+  /*
+   * 未保存守卫：切页 / 关窗时询问，确认框提供「保存并退出」。
+   * 之前只有切换条目前确认，切侧栏或关窗会静默丢失。
+   */
+  useUnsavedGuard({
+    id: "prompt-editor",
+    label: creating ? t("prompts.unsavedNew") : t("prompts.unsavedLabel"),
+    dirty,
+    save: canSave ? save : undefined,
+  });
+
+  // Ctrl/⌘+S 保存：编辑长提示词时不打断输入。
+  // 有弹窗打开时不抢快捷键，避免在确认框 / 设置弹窗里误保存。
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        if (document.querySelector('[role="dialog"]')) return;
         event.preventDefault();
         saveRef.current();
       }
@@ -279,15 +307,15 @@ export function PromptsView() {
     if (!selected) return;
     const targetId = selected.id;
     const ok = await confirmDialog({
-      title: "删除这条提示词？",
+      title: t("prompts.deleteTitle"),
       message: selected.title,
       tone: "danger",
-      confirmLabel: "删除",
+      confirmLabel: t("common.delete"),
     });
     if (!ok) return;
     try {
       const deleted = await ipc.deletePrompt(targetId);
-      if (!deleted) throw new Error("提示词已不存在");
+      if (!deleted) throw new Error(t("prompts.notExist"));
       const remaining = items.filter((item) => item.id !== targetId);
       setItems(remaining);
 
@@ -298,7 +326,7 @@ export function PromptsView() {
         setSelectedId(next?.id ?? null);
         setForm(next ? toDraft(next) : EMPTY_DRAFT);
       }
-      toast.success("已删除");
+      toast.success(t("prompts.deleted"));
     } catch (err) {
       toast.error(toMessage(err));
     }
@@ -307,46 +335,60 @@ export function PromptsView() {
   const copyContent = async () => {
     if (!form.content.trim()) return;
     const ok = await copyText(form.content);
-    if (ok) toast.success("已复制提示词正文");
-    else toast.error("复制失败，请手动选择文本");
+    if (ok) toast.success(t("prompts.copied"));
+    else toast.error(t("prompts.copyFailed"));
   };
 
   return (
     <Page>
       {loading ? (
-        <LoadingState text="正在加载提示词" className="h-full" />
+        <LoadingState text={t("prompts.loading")} className="h-full" />
       ) : error ? (
         <ErrorState message={error} />
       ) : (
         <div className="flex min-h-0 flex-1">
           {/* 左：提示词列表 */}
           <ListPane
-            title="提示词"
+            title={t("prompts.listTitle")}
             hue="blue"
             count={items.length}
             action={
               <IconButton
                 icon={<Plus className="h-4 w-4" />}
-                label="新建提示词"
+                label={t("prompts.new")}
                 tone="muted"
                 onClick={startCreate}
               />
             }
           >
+            <div className="px-1 pb-2">
+              <SearchInput
+                value={query}
+                onChange={setQuery}
+                placeholder={t("prompts.searchPlaceholder")}
+                size="sm"
+                widthClass="w-full"
+              />
+            </div>
             {items.length === 0 ? (
               <EmptyState
                 size="compact"
                 hue="blue"
-                title="还没有提示词"
+                title={t("prompts.emptyTitle")}
+              />
+            ) : filtered.length === 0 ? (
+              <FilterEmpty
+                title={t("prompts.filterEmpty", { query: query.trim() })}
+                onClear={() => setQuery("")}
               />
             ) : (
-              items.map((item) => (
+              filtered.map((item) => (
                 <ListItem
                   key={item.id}
                   active={!creating && item.id === selectedId}
                   icon={<MessageSquareText className="h-4 w-4" />}
                   title={item.title}
-                  subtitle={contentSummary(item.content)}
+                  subtitle={contentSummary(item.content, t("common.noContent"))}
                   onClick={() => selectItem(item)}
                   {...dragProps(item.id)}
                   dragging={draggingKey === item.id}
@@ -378,11 +420,12 @@ export function PromptsView() {
                     <span
                       aria-hidden
                       className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                        emptyHint || dirty ? "bg-accent" : "bg-text-muted/30"
+                        emptyHint || dirty ? "bg-accent" : "bg-text-faint"
                       }`}
                     />
                     <span className="truncate">
-                      {emptyHint ?? (dirty ? "未保存的修改" : "已保存")}
+                      {emptyHint ??
+                        (dirty ? t("prompts.statusDirty") : t("prompts.statusSaved"))}
                     </span>
                   </div>
 
@@ -390,31 +433,35 @@ export function PromptsView() {
                     {/* 复制与删除是低频率动作：只留图标，悬停给名称 */}
                     <IconButton
                       icon={<ClipboardCopy className="h-4 w-4" />}
-                      label="复制正文"
+                      label={t("prompts.copyLabel")}
                       tone="muted"
                       disabled={!form.content.trim()}
                       onClick={() => void copyContent()}
                     />
 
                     {!creating && selected && (
-                      <ConfirmDeleteButton
-                        onConfirm={() => void remove()}
-                        title="删除提示词"
+                      <IconButton
+                        icon={<Trash2 className="h-4 w-4" />}
+                        label={t("prompts.deleteLabel")}
+                        tone="danger"
+                        onClick={() => void remove()}
                       />
                     )}
 
                     <Button
-                      onClick={() => {
+                      onClick={async () => {
                         if (!form.content.trim()) return;
+                        // 有未保存修改时先确认：切到会话页会卸载本页
+                        if (!(await confirmDiscard())) return;
                         // 中心区可能停在文件 / 终端标签上：先切回对话，用户才看得到插入结果
                         useFileViewerStore.getState().activateTab(null);
                         usePromptInChat(form.content);
-                        toast.success("已插入会话输入框");
+                        toast.success(t("prompts.inserted"));
                       }}
                       disabled={!form.content.trim()}
                       icon={<MessageSquare className="h-4 w-4" />}
                     >
-                      在对话中使用
+                      {t("prompts.useInChat")}
                     </Button>
 
                     <Button
@@ -424,7 +471,7 @@ export function PromptsView() {
                       disabled={!canSave}
                       icon={<Save className="h-4 w-4" />}
                     >
-                      保存
+                      {t("common.save")}
                     </Button>
                   </div>
                 </div>
@@ -439,35 +486,39 @@ export function PromptsView() {
                     <input
                       value={form.title}
                       maxLength={120}
-                      aria-label="提示词标题"
-                      placeholder="未命名提示词"
+                      aria-label={t("prompts.titleAria")}
+                      placeholder={t("prompts.titlePlaceholder")}
                       onChange={(event) =>
                         setForm((current) => ({
                           ...current,
                           title: event.target.value,
                         }))
                       }
-                      className="w-full shrink-0 border-0 bg-transparent p-0 ui-type-display tracking-tight text-text outline-none placeholder:text-text-muted/50"
+                      className="w-full shrink-0 border-0 bg-transparent p-0 ui-type-display tracking-tight text-text outline-none placeholder:text-placeholder"
                     />
 
                     <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 ui-type-sub text-text-muted">
                       <span>
                         {creating
-                          ? "尚未保存"
-                          : `更新于 ${formatAssetTime(selected!.updatedAt)}`}
+                          ? t("prompts.notSavedYet")
+                          : t("prompts.updatedAt", {
+                              time: formatAssetTime(selected!.updatedAt, locale),
+                            })}
                       </span>
-                      <span aria-hidden className="text-text-muted/40">
+                      <span aria-hidden className="text-text-faint">
                         ·
                       </span>
                       <span className="tabular-nums">
-                        {form.content.length} 字符
+                        {t("prompts.chars", { count: form.content.length })}
                       </span>
-                      <span aria-hidden className="text-text-muted/40">
+                      <span aria-hidden className="text-text-faint">
                         ·
                       </span>
-                      <span className="tabular-nums">{lineCount} 行</span>
-                      <span className="ml-auto hidden text-text-muted/50 sm:inline">
-                        Ctrl / ⌘ + S 保存
+                      <span className="tabular-nums">
+                        {t("prompts.lines", { count: lineCount })}
+                      </span>
+                      <span className="ml-auto hidden text-text-faint sm:inline">
+                        {t("prompts.shortcut")}
                       </span>
                     </div>
 
@@ -475,7 +526,7 @@ export function PromptsView() {
 
                     <textarea
                       value={form.content}
-                      aria-label="提示词正文"
+                      aria-label={t("prompts.contentAria")}
                       onChange={(event) =>
                         setForm((current) => ({
                           ...current,
@@ -483,8 +534,8 @@ export function PromptsView() {
                         }))
                       }
                       spellCheck={false}
-                      placeholder="在这里写下提示词内容"
-                      className="mt-4 min-h-0 w-full flex-1 resize-none border-0 bg-transparent p-0 ui-type-prose text-text outline-none placeholder:text-text-muted/50"
+                      placeholder={t("prompts.contentPlaceholder")}
+                      className="mt-4 min-h-0 w-full flex-1 resize-none border-0 bg-transparent p-0 ui-type-prose text-text outline-none placeholder:text-placeholder"
                     />
                   </div>
                 </PageBody>
@@ -519,19 +570,20 @@ export function PromptsView() {
 }
 
 function EmptyPrompt({ onCreate }: { onCreate: () => void }) {
+  const t = useT();
   return (
     <EmptyState
       hue="blue"
       icon={<MessageSquareText />}
-      title="管理常用提示词"
-      description="把反复使用的提示词集中存下来，需要时复制或直接插入对话。"
+      title={t("prompts.emptyStateTitle")}
+      description={t("prompts.emptyStateDesc")}
       action={
         <Button
           variant="primary"
           onClick={onCreate}
           icon={<Plus className="h-4 w-4" />}
         >
-          新建提示词
+          {t("prompts.new")}
         </Button>
       }
     />

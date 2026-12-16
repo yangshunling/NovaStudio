@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { confirmDialog } from "../../stores/confirm";
-import { EMPLOYEE_SESSION_IN_USE } from "@shared/contracts/ipc";
+import { isEmployeeSessionInUseError } from "@shared/contracts/ipc";
 import {
   Drawer,
   DrawerBody,
@@ -40,6 +40,7 @@ import { SkillsTab } from "./skills/SkillsTab";
 import { toEmployeeDraft } from "../../lib/employee-draft";
 import type { DigitalEmployee, DigitalEmployeeDraft } from "@shared/types";
 import { errorMessage } from "@shared/error";
+import { t as translate, useT } from "../../i18n";
 
 // ============================================================================
 // 常量与类型
@@ -47,12 +48,17 @@ import { errorMessage } from "@shared/error";
 
 type TabId = "profile" | "mcp" | "skills" | "knowledge";
 
-const TABS: ReadonlyArray<{ id: TabId; label: string; icon: LucideIcon }> = [
-  { id: "profile", label: "基本资料", icon: UserRound },
-  { id: "mcp", label: "MCP 服务", icon: Plug },
-  { id: "skills", label: "技能", icon: Sparkles },
-  { id: "knowledge", label: "知识库", icon: Library },
+const TABS: ReadonlyArray<{
+  id: TabId;
+  labelKey: TranslationKey;
+  icon: LucideIcon;
+}> = [
+  { id: "profile", labelKey: "assets.emp.tabs.profile", icon: UserRound },
+  { id: "mcp", labelKey: "assets.emp.tabs.mcp", icon: Plug },
+  { id: "skills", labelKey: "assets.emp.tabs.skills", icon: Sparkles },
+  { id: "knowledge", labelKey: "assets.emp.tabs.knowledge", icon: Library },
 ];
+import type { TranslationKey } from "@shared/i18n";
 
 const MAX_AVATAR_BYTES = 8 * 1024 * 1024;
 
@@ -88,6 +94,7 @@ export function EmployeeDrawer({
   onClose,
   onSaved,
 }: EmployeeDrawerProps) {
+  const t = useT();
   /** 打开抽屉时的快照：用于判断草稿是否真的有改动 */
   const initialDraft = useRef<DigitalEmployeeDraft>(
     employee ? toEmployeeDraft(employee) : emptyDraft(),
@@ -119,9 +126,9 @@ export function EmployeeDrawer({
       return;
     }
     const confirmed = await confirmDialog({
-      title: "放弃未保存的修改？",
-      message: "数字员工的人设、提示词与能力绑定修改尚未保存。",
-      confirmLabel: "放弃修改",
+      title: t("common.discardTitle"),
+      message: t("assets.emp.unsavedMsg"),
+      confirmLabel: t("common.discardConfirm"),
       tone: "danger",
     });
     if (confirmed) onClose();
@@ -129,18 +136,18 @@ export function EmployeeDrawer({
 
   const handleAvatarFile = async (file: File) => {
     if (!file.type.startsWith("image/")) {
-      setError("请选择图片文件");
+      setError(t("assets.emp.selectImage"));
       return;
     }
     if (file.size > MAX_AVATAR_BYTES) {
-      setError("头像图片不能超过 8MB");
+      setError(t("assets.emp.avatarTooLarge"));
       return;
     }
     try {
       update({ avatar: await resizeImage(file, 256) });
       setError(null);
     } catch {
-      setError("头像读取失败，请换一张图片重试");
+      setError(t("assets.emp.avatarReadFailed"));
     }
   };
 
@@ -166,9 +173,9 @@ export function EmployeeDrawer({
   const handleDelete = async () => {
     if (!employee) return;
     const confirmed = await confirmDialog({
-      title: `删除数字员工「${employee.name}」？`,
-      message: "此操作不可恢复。",
-      confirmLabel: "删除",
+      title: t("assets.emp.deleteTitle", { name: employee.name }),
+      message: t("assets.emp.deleteIrreversible"),
+      confirmLabel: t("common.delete"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -183,11 +190,11 @@ export function EmployeeDrawer({
          * 用户确认后再带 force 重试。工作流引用不在这个分支，
          * 它会继续抛错并保持阻断。
          */
-        if (!message.includes(EMPLOYEE_SESSION_IN_USE)) throw err;
+        if (!isEmployeeSessionInUseError(message)) throw err;
         const proceed = await confirmDialog({
-          title: "仍有会话在使用该员工",
+          title: t("assets.emp.sessionInUse"),
           message,
-          confirmLabel: "仍然删除",
+          confirmLabel: t("assets.emp.deleteAnyway"),
           tone: "danger",
         });
         if (!proceed) return;
@@ -208,7 +215,9 @@ export function EmployeeDrawer({
     <Drawer
       onClose={onClose}
       requestClose={requestClose}
-      ariaLabel={employee ? "编辑数字员工" : "新建数字员工"}
+      ariaLabel={
+        employee ? t("assets.emp.ariaEdit") : t("assets.emp.ariaCreate")
+      }
       width="md"
     >
       {/* 头部：当前员工身份 */}
@@ -217,16 +226,19 @@ export function EmployeeDrawer({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className="truncate ui-type-item font-medium text-text">
-              {draft.name.trim() || (employee ? "未命名员工" : "新建数字员工")}
+              {draft.name.trim() ||
+                (employee
+                  ? t("assets.emp.unnamed")
+                  : t("assets.emp.ariaCreate"))}
             </span>
             {!draft.enabled && (
               <span className="shrink-0 ui-type-sub text-text-muted">
-                已停用
+                {t("assets.emp.disabled")}
               </span>
             )}
           </div>
           <div className="truncate ui-type-sub text-text-muted">
-            {draft.role.trim() || "数字员工"}
+            {draft.role.trim() || t("assets.emp.roleFallback")}
           </div>
         </div>
         <DrawerCloseButton onClose={requestClose} />
@@ -237,9 +249,9 @@ export function EmployeeDrawer({
           <SegmentedTabs
             value={tab}
             onChange={setTab}
-            options={visibleTabs.map(({ id, label, icon: Icon }) => ({
+            options={visibleTabs.map(({ id, labelKey, icon: Icon }) => ({
               id,
-              label,
+              label: t(labelKey),
               icon: <Icon className="h-3.5 w-3.5" />,
               count:
                 id === "mcp"
@@ -292,7 +304,7 @@ export function EmployeeDrawer({
                 onClick={handleDelete}
                 icon={<Trash2 className="h-4 w-4" />}
               >
-                删除员工
+                {t("assets.emp.deleteEmployee")}
               </Button>
             )}
           </div>
@@ -302,14 +314,16 @@ export function EmployeeDrawer({
                 {error}
               </span>
             )}
-            <Button onClick={onClose}>取消</Button>
+            <Button onClick={() => void requestClose()}>
+              {t("common.cancel")}
+            </Button>
             <Button
               variant="primary"
               onClick={handleSave}
               disabled={!draft.name.trim()}
               loading={saving}
             >
-              保存
+              {t("common.save")}
             </Button>
           </div>
         </DrawerFooter>
@@ -343,6 +357,7 @@ function ProfileTab({
   update: (fields: Partial<DigitalEmployeeDraft>) => void;
   onPickAvatar: () => void;
 }) {
+  const t = useT();
   return (
     <div className="space-y-5">
       {/* 头像 */}
@@ -356,7 +371,7 @@ function ProfileTab({
               icon={<Upload className="h-3.5 w-3.5" />}
               onClick={onPickAvatar}
             >
-              上传头像
+              {t("assets.emp.uploadAvatar")}
             </Button>
             {draft.avatar && (
               <button
@@ -365,52 +380,50 @@ function ProfileTab({
                 className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 ui-type-note text-text-muted transition-colors hover:bg-surface-hover hover:text-error"
               >
                 <Eraser className="h-3.5 w-3.5" />
-                移除
+                {t("assets.emp.remove")}
               </button>
             )}
           </div>
           <p className="mt-1.5 ui-type-sub text-text-muted">
-            建议使用正方形图片，上传后会自动裁剪为 256×256。
+            {t("assets.emp.avatarHint")}
           </p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="名称" required>
+        <Field label={t("assets.emp.name")} required>
           <input
             value={draft.name}
             onChange={(event) => update({ name: event.target.value })}
-            placeholder="例如：小助手"
+            placeholder={t("assets.emp.namePlaceholder")}
             className={INPUT_CLASS}
             autoFocus
           />
         </Field>
-        <Field label="职位 / 角色">
+        <Field label={t("assets.emp.role")}>
           <input
             value={draft.role}
             onChange={(event) => update({ role: event.target.value })}
-            placeholder="例如：产品分析师"
+            placeholder={t("assets.emp.rolePlaceholder")}
             className={INPUT_CLASS}
           />
         </Field>
       </div>
 
       <Field
-        label="系统提示词"
-        hint="定义员工的身份、职责与行为边界，会作为每次执行的基础设定。"
+        label={t("assets.emp.systemPrompt")}
+        hint={t("assets.emp.systemPromptHint")}
       >
         <textarea
           value={draft.systemPrompt}
           onChange={(event) => update({ systemPrompt: event.target.value })}
           rows={12}
-          placeholder={
-            "例如：\n你是一名资深产品分析师。\n- 先澄清目标，再给出结论\n- 输出结构化、可执行的分析"
-          }
+          placeholder={t("assets.emp.systemPromptPlaceholder")}
           className={`${INPUT_CLASS} min-h-[240px] resize-y ui-type-code`}
         />
       </Field>
       <div className="-mt-2 text-right ui-type-sub text-text-muted">
-        {draft.systemPrompt.length} 字符
+        {t("assets.emp.chars", { count: draft.systemPrompt.length })}
       </div>
     </div>
   );
@@ -424,7 +437,8 @@ function readAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error ?? new Error("文件读取失败"));
+    reader.onerror = () =>
+      reject(reader.error ?? new Error(translate("assets.emp.fileReadFailed")));
     reader.readAsDataURL(file);
   });
 }
@@ -433,7 +447,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error("图片解码失败"));
+    image.onerror = () => reject(new Error(translate("assets.emp.imageDecodeFailed")));
     image.src = src;
   });
 }

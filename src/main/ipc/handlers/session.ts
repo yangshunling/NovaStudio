@@ -24,6 +24,7 @@ import {
 } from "../../sessions/transcript";
 import { saveTextFile } from "../nativeUi";
 import { handle } from "../register";
+import { getMainLocale, t } from "../../i18n";
 
 /**
  * 旧会话（补列前）与工作流会话的 permission_mode 为 NULL：
@@ -57,7 +58,7 @@ function normalizeSessionModel(
 ): string | null {
   const value = raw?.trim();
   if (!value) return null;
-  if (value.length > 200) throw new Error("模型 ID 不合法");
+  if (value.length > 200) throw new Error(t("chat.session.error.invalidModelId"));
   return value;
 }
 
@@ -70,10 +71,10 @@ export function registerSessionHandlers(service: AgentService): void {
    */
   handle("session:create", async ({ projectId, agentId, employeeId, permissionMode, model }) => {
     if (!getProvider(agentId)) {
-      throw new Error(`未知 Agent：${agentId}`);
+      throw new Error(t("chat.session.error.unknownAgent", { agentId }));
     }
     const project = projectId ? db.getProject(projectId) : null;
-    if (projectId && !project) throw new Error("项目不存在");
+    if (projectId && !project) throw new Error(t("chat.session.error.projectNotFound"));
 
     /*
      * 员工只是会话当前的回答者；会话创建时仍记录初始选择，
@@ -82,9 +83,11 @@ export function registerSessionHandlers(service: AgentService): void {
     let boundEmployeeId: string | null = null;
     if (employeeId) {
       const employee = db.getDigitalEmployee(employeeId);
-      if (!employee) throw new Error("数字员工不存在");
+      if (!employee) throw new Error(t("chat.session.error.employeeNotFound"));
       if (!employee.enabled) {
-        throw new Error(`数字员工「${employee.name}」已停用，无法开始会话`);
+        throw new Error(
+          t("chat.session.error.employeeDisabledStart", { name: employee.name }),
+        );
       }
       boundEmployeeId = employee.id;
     }
@@ -106,7 +109,7 @@ export function registerSessionHandlers(service: AgentService): void {
       agentId,
       project?.id ?? null,
       cwd,
-      "新会话",
+      t("chat.session.defaultTitle"),
       null,
       "chat",
       boundEmployeeId,
@@ -154,10 +157,23 @@ export function registerSessionHandlers(service: AgentService): void {
     return session ? withEffectivePermissionMode(session) : null;
   });
 
+  /** 子代理详情：按会话定位 CLI 侧的 subagents/agent-<id>.jsonl */
+  handle("session:subagentTranscript", async ({ sessionId, agentId }) => {
+    const session = db.getSession(sessionId);
+    if (!session?.agentSessionId) return null;
+    const provider = getProvider(session.agentId);
+    if (!provider?.readSubagentTranscript) return null;
+    return provider.readSubagentTranscript(
+      session.agentSessionId,
+      { cwd: session.cwd, configDir: session.configDir ?? null },
+      agentId,
+    );
+  });
+
   handle("session:rename", ({ id, title }) => {
     const next = title.trim();
-    if (!next) throw new Error("会话标题不能为空");
-    if (next.length > 120) throw new Error("会话标题不能超过 120 个字符");
+    if (!next) throw new Error(t("chat.session.error.titleEmpty"));
+    if (next.length > 120) throw new Error(t("chat.session.error.titleTooLong"));
     db.setSessionTitle(id, next);
     return true;
   });
@@ -173,9 +189,9 @@ export function registerSessionHandlers(service: AgentService): void {
     id: string,
   ): Promise<{ title: string; markdown: string }> => {
     const session = await service.getSessionWithHistory(id);
-    if (!session) throw new Error("会话不存在");
+    if (!session) throw new Error(t("chat.session.error.sessionNotFound"));
     if (!session.messages || session.messages.length === 0) {
-      throw new Error("该会话还没有可导出的内容");
+      throw new Error(t("chat.session.error.nothingToExport"));
     }
 
     // 消息级员工归属可能中途变化：按出现过的 id 统一解析名称
@@ -196,6 +212,7 @@ export function registerSessionHandlers(service: AgentService): void {
       markdown: formatSessionTranscript(session, {
         agentName: provider?.manifest.displayName ?? session.agentId,
         employeeNames,
+        locale: getMainLocale(),
       }),
     };
   };
@@ -203,7 +220,10 @@ export function registerSessionHandlers(service: AgentService): void {
   /** 导出完整会话过程为 Markdown，弹出原生另存为 */
   handle("session:export", async ({ id }) => {
     const { title, markdown } = await buildTranscript(id);
-    return saveTextFile(markdown, transcriptFileName(title));
+    return saveTextFile(
+      markdown,
+      transcriptFileName(title, getMainLocale()),
+    );
   });
 
   /**
@@ -272,15 +292,17 @@ export function registerSessionHandlers(service: AgentService): void {
     const session = db.getSession(sessionId);
     if (!session) return null;
     if (session.source !== "chat") {
-      throw new Error("工作流 / 自动化会话不能切换数字员工");
+      throw new Error(t("chat.session.error.cannotSwitchEmployee"));
     }
 
     let employee: ReturnType<typeof db.getDigitalEmployee> = null;
     if (employeeId) {
       employee = db.getDigitalEmployee(employeeId);
-      if (!employee) throw new Error("数字员工不存在");
+      if (!employee) throw new Error(t("chat.session.error.employeeNotFound"));
       if (!employee.enabled) {
-        throw new Error(`数字员工「${employee.name}」已停用`);
+        throw new Error(
+        t("chat.session.error.employeeDisabled", { name: employee.name }),
+      );
       }
     }
 
@@ -325,18 +347,20 @@ export function registerSessionHandlers(service: AgentService): void {
     const session = db.getSession(sessionId);
     if (!session) return null;
     if (session.source !== "chat") {
-      throw new Error("工作流 / 自动化会话不能修改权限模式");
+      throw new Error(t("chat.session.error.cannotSetPermissionMode"));
     }
     /*
      * 旧数据的自动化会话 source 仍是 chat，只能通过任务表反查。
      * 它的运行固定 bypass，允许在这里改权限只会让工具栏展示与真实行为不一致。
      */
     if (db.getAutomationTaskBySessionId(sessionId)) {
-      throw new Error("自动化任务的会话不能修改权限模式");
+      throw new Error(
+        t("chat.session.error.automationCannotSetPermissionMode"),
+      );
     }
     const next = permissionMode.trim();
-    if (!next) throw new Error("权限模式不能为空");
-    if (next.length > 40) throw new Error("权限模式不合法");
+    if (!next) throw new Error(t("chat.session.error.permissionModeEmpty"));
+    if (next.length > 40) throw new Error(t("chat.session.error.permissionModeInvalid"));
 
     db.setSessionPermissionMode(sessionId, next);
     const updated = db.getSession(sessionId);
@@ -354,10 +378,10 @@ export function registerSessionHandlers(service: AgentService): void {
     const session = db.getSession(sessionId);
     if (!session) return null;
     if (session.source !== "chat") {
-      throw new Error("工作流 / 自动化会话不能修改模型");
+      throw new Error(t("chat.session.error.cannotSetModel"));
     }
     if (db.getAutomationTaskBySessionId(sessionId)) {
-      throw new Error("自动化任务的会话不能修改模型");
+      throw new Error(t("chat.session.error.automationCannotSetModel"));
     }
 
     db.setSessionModel(sessionId, normalizeSessionModel(model));
@@ -376,7 +400,7 @@ export function registerSessionHandlers(service: AgentService): void {
     const session = db.getSession(sessionId);
     if (!session) return null;
     if (session.source !== "chat") {
-      throw new Error("工作流 / 自动化会话不能切换工作区");
+      throw new Error(t("chat.session.error.cannotSwitchWorkspace"));
     }
 
     /*
@@ -385,11 +409,11 @@ export function registerSessionHandlers(service: AgentService): void {
      * 写回，导致「提示已重置上下文，实际没有」——必须在主进程拦住。
      */
     if (service.isRunning(sessionId)) {
-      throw new Error("会话正在运行，请先停止再切换工作区");
+      throw new Error(t("chat.session.error.runningCannotSwitchWorkspace"));
     }
 
     const project = projectId ? db.getProject(projectId) : null;
-    if (projectId && !project) throw new Error("项目不存在");
+    if (projectId && !project) throw new Error(t("chat.session.error.projectNotFound"));
 
     const nextProjectId = project?.id ?? null;
     const changed = (session.projectId ?? null) !== nextProjectId;
@@ -438,8 +462,8 @@ export function registerSessionHandlers(service: AgentService): void {
           {
             type: "text",
             content: project
-              ? `已切换到工作区「${project.name}」。以上为旧对话，不参与新工作区的上下文。`
-              : "已解除工作区绑定，后续对话使用默认目录。以上为旧对话，不参与新的上下文。",
+              ? t("chat.session.marker.switchedWorkspace", { name: project.name })
+              : t("chat.session.marker.unboundWorkspace"),
           },
         ],
         timestamp: Date.now(),

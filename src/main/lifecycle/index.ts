@@ -6,9 +6,10 @@
  */
 
 import { logLifecycle } from "../utils/lifecycle-log";
+import { getMainLocale } from "../i18n";
 import { createLifecycle } from "./machine";
 
 export * from "./machine";
 
 /** 应用生命周期单例：启动完成与退出清理都以它为准 */
-export const appLifecycle = createLifecycle(logLifecycle);
+export const appLifecycle = createLifecycle(logLifecycle, getMainLocale);

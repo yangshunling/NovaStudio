@@ -28,6 +28,7 @@ import type {
   McpServerDraft,
 } from "@shared/types";
 import { errorMessage } from "@shared/error";
+import { useT } from "../../../i18n";
 
 export function McpTab({
   servers,
@@ -36,6 +37,7 @@ export function McpTab({
   servers: EmployeeMcpServer[];
   onChange: (servers: EmployeeMcpServer[]) => void;
 }) {
+  const t = useT();
   /** MCP 库中的全部资产：既作候选，也用于判断已绑定条目是否仍存在 */
   const { items: catalog, loading, error: loadError, setItems: setCatalog } =
     useAssetCatalog(useMcpServersStore);
@@ -77,7 +79,7 @@ export function McpTab({
             : server,
         ),
       );
-      toast.success("已写入 Claude MCP 配置");
+      toast.success(t("assets.mcpTab.migrated"));
     } catch (err) {
       toast.error(errorMessage(err));
     }
@@ -85,15 +87,19 @@ export function McpTab({
 
   return (
     <AssetBindTab<McpServerAsset, EmployeeMcpServer>
-      intro="直接在下方列表中添加这位员工可调用的服务。服务定义统一在「MCP」页面管理，这里只保存引用；停用的服务不会注入运行时。运行时是否生效取决于工作流节点选择的 Agent，不支持时会忽略并写入运行告警。"
+      intro={t("assets.mcpTab.intro")}
       catalog={catalog}
       loading={loading}
-      error={loadError ? `MCP 库加载失败：${loadError}` : null}
-      loadingText="正在扫描 MCP 库"
+      error={
+        loadError
+          ? t("assets.mcpTab.loadFailed", { error: loadError })
+          : null
+      }
+      loadingText={t("assets.mcpTab.scanning")}
       empty={{
         icon: Plug,
-        text: "MCP 库还是空的",
-        hint: "请先在「MCP」页面新建或导入服务。",
+        text: t("assets.mcpTab.empty"),
+        hint: t("assets.mcpTab.emptyHint"),
       }}
       bindings={servers}
       onChange={onChange}
@@ -104,8 +110,8 @@ export function McpTab({
         name: asset.name,
         enabled: true,
       })}
-      toggleLabel="启用 MCP 服务"
-      orphanHint="以下绑定来自旧版配置或已从 MCP 库删除："
+      toggleLabel={t("assets.mcpTab.toggle")}
+      orphanHint={t("assets.mcpTab.orphanHint")}
       renderAssetMeta={(asset) => {
         const problems = asset.valid ? [] : asset.problems;
         return (
@@ -118,9 +124,9 @@ export function McpTab({
                 <BindChip
                   icon={KeyRound}
                   tone="warn"
-                  title="env / headers 中存在字面量密钥"
+                  title={t("assets.mcpTab.secretsTitle")}
                 >
-                  含密钥
+                  {t("assets.mcpTab.hasSecrets")}
                 </BindChip>
               )}
               {problems.length > 0 && (
@@ -129,7 +135,7 @@ export function McpTab({
                   tone="error"
                   title={problems.join("\n")}
                 >
-                  需处理
+                  {t("common.needAttention")}
                 </BindChip>
               )}
             </AssetBindName>
@@ -146,7 +152,7 @@ export function McpTab({
         const problems = asset.valid ? [] : asset.problems;
         return problems.length > 0 ? (
           <p className="mt-1.5 ui-type-note text-error">
-            {problems.join("；")}
+            {problems.join(t("assets.skillsTab.sep"))}
           </p>
         ) : null;
       }}
@@ -156,8 +162,12 @@ export function McpTab({
         return (
           <>
             <AssetBindName name={binding.name}>
-              {legacy && <BindChip tone="warn">旧版内联</BindChip>}
-              {missing && <BindChip tone="error">已失效</BindChip>}
+              {legacy && (
+                <BindChip tone="warn">{t("assets.mcpTab.legacyInline")}</BindChip>
+              )}
+              {missing && (
+                <BindChip tone="error">{t("assets.mcpTab.invalid")}</BindChip>
+              )}
             </AssetBindName>
             <p
               title={binding.command || undefined}
@@ -173,7 +183,7 @@ export function McpTab({
           <button
             type="button"
             onClick={() => void migrateLegacy(binding, index)}
-            title="写入 Claude MCP 配置"
+            title={t("assets.mcpTab.migrateTitle")}
             className="shrink-0 rounded-md p-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
           >
             <Upload className="h-4 w-4" />
@@ -187,13 +197,12 @@ export function McpTab({
           <>
             {missing && (
               <p className="mt-1.5 ui-type-note text-error">
-                MCP 资产已不存在（可能从未入库或已被删除）。请移除后从 MCP 库重新选择。
+                {t("assets.mcpTab.missingNote")}
               </p>
             )}
             {legacy && (
               <p className="mt-1.5 ui-type-note text-text-muted">
-                旧版内联配置：运行时仍可注入，建议点击右侧按钮迁移到 MCP 库，
-                以便统一管理密钥与来源。
+                {t("assets.mcpTab.legacyNote")}
               </p>
             )}
           </>

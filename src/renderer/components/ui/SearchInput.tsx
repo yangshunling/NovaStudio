@@ -14,6 +14,7 @@
 
 import { Search, X } from "lucide-react";
 import { Tooltip } from "./Tooltip";
+import { useT } from "../../i18n";
 
 interface SearchInputProps {
   value: string;
@@ -33,6 +34,7 @@ export function SearchInput({
   widthClass,
   className = "",
 }: SearchInputProps) {
+  const t = useT();
   const md = size === "md";
   return (
     <div
@@ -52,11 +54,11 @@ export function SearchInput({
         }`}
       />
       {value !== "" && (
-        <Tooltip content="清除搜索">
+        <Tooltip content={t("empty.clearSearch")}>
           <button
             type="button"
             onClick={() => onChange("")}
-            aria-label="清除搜索"
+            aria-label={t("empty.clearSearch")}
             className="shrink-0 rounded-full p-0.5 text-text-muted transition-colors hover:text-text"
           >
             <X className={md ? "h-3.5 w-3.5" : "h-3 w-3"} />

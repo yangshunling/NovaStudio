@@ -17,6 +17,7 @@ import { readTextFileLimited } from "../../utils/fs";
 import { resolveInsideReal } from "../../utils/paths";
 import { handle } from "../register";
 import { revealPath } from "../nativeUi";
+import { t } from "../../i18n";
 
 /** 单文件读取上限：防止把超大日志整段塞进渲染层 */
 const TEXT_LIMIT = 200_000;
@@ -26,7 +27,7 @@ async function readTextFile(path: string | null): Promise<string> {
   const snapshot = await readTextFileLimited(path, TEXT_LIMIT);
   if (!snapshot || snapshot.binary) return "";
   return snapshot.truncated
-    ? `${snapshot.content}\n\n…（文件过大，已截断）`
+    ? `${snapshot.content}\n\n…${t("workflows.ipc.fileTruncated")}`
     : snapshot.content;
 }
 
@@ -97,7 +98,7 @@ export function registerWorkflowRunHandlers(
     const run = db.getWorkflowRun(runId);
     if (!run) return false;
     if (run.status === "running" || run.status === "awaiting_approval") {
-      throw new Error("该运行正在执行，请先终止");
+      throw new Error(t("workflows.ipc.runBusyStopFirst"));
     }
     /*
      * 状态字段在「续跑校验」完成前仍是 failed/interrupted。这里必须再查
@@ -105,7 +106,7 @@ export function registerWorkflowRunHandlers(
      * 占位与删除在同一同步路径完成，之后 resume 会立即被拒绝。
      */
     if (runner.isRunBusy(runId)) {
-      throw new Error("该运行正在启动或删除，请稍后重试");
+      throw new Error(t("workflows.ipc.runStartingOrDeleting"));
     }
     return runner.withMaintenance({ runId }, () =>
       deleteRunData(runId, { service }),

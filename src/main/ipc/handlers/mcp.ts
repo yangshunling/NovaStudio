@@ -15,6 +15,7 @@ import {
 } from "../../mcp/catalog";
 import { handle } from "../register";
 import { pickPaths, revealPath } from "../nativeUi";
+import { t } from "../../i18n";
 
 export function registerMcpHandlers(): void {
   handle("mcp:list", () => listMcpServers());
@@ -31,7 +32,7 @@ export function registerMcpHandlers(): void {
 
   handle("mcp:importFile", async () => {
     const picked = await pickPaths({
-      title: "选择 MCP 配置文件",
+      title: t("assets.mcp.dialog.pickConfig"),
       properties: ["openFile"],
       filters: [{ name: "JSON", extensions: ["json"] }],
     });

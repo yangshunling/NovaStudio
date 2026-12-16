@@ -11,7 +11,7 @@
  * 自行从 useTheme / useSkin 取值。
  */
 
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useChatStore } from "./stores/chat";
 import { useFileViewerStore } from "./stores/fileViewer";
 import { useTerminalStore } from "./stores/terminal";
@@ -22,6 +22,9 @@ import { useAgentStream } from "./hooks/useAgentStream";
 import { useEverOpened } from "./hooks/useEverOpened";
 import { loadSkinSettings } from "./hooks/useTheme";
 import { platform } from "./lib/ipc";
+import { loadAppSettings, useAppSettingsStore } from "./hooks/useAppSettings";
+import { t, useT } from "./i18n";
+import type { TranslationKey } from "@shared/i18n";
 import { Sidebar } from "./components/app/Sidebar";
 import { WindowTitleBar } from "./components/app/WindowTitleBar";
 import { SessionsView } from "./components/chat/SessionsView";
@@ -29,6 +32,7 @@ import { WorkspacePanel } from "./components/workspaces/WorkspacePanel";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { ToastViewport } from "./components/ui/ToastViewport";
 import { ConfirmDialog } from "./components/ui/ConfirmDialog";
+import { CommandPalette } from "./components/app/CommandPalette";
 import { Spinner } from "./components/ui/Spinner";
 import { validateSkins } from "./skins/validate";
 import { toast } from "./stores/toast";
@@ -116,11 +120,64 @@ function ViewFallback() {
 
 export default function App() {
   useAgentStream();
+  const tr = useT();
+  const language = useAppSettingsStore((s) => s.language);
 
   const detectAgents = useChatStore((s) => s.detectAgents);
+  const viewMode = useChatStore((s) => s.viewMode);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  // 全局命令面板：Ctrl/Cmd + K 打开，再按一次关闭
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
+        return;
+      }
+      if (event.key.toLowerCase() !== "k") return;
+      if (event.isComposing) return;
+      event.preventDefault();
+      setPaletteOpen((open) => !open);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const currentSessionTitle = useChatStore(
+    (s) => s.sessions.find((item) => item.id === s.currentSessionId)?.title,
+  );
+  /*
+   * 窗口标题统一在这里维护（所有平台生效）：
+   * 会话页显示当前会话标题，其它页面显示功能名；页面组件不再各自改写。
+   */
+  useEffect(() => {
+    const VIEW_TITLES: Partial<Record<string, TranslationKey>> = {
+      todos: "app.views.todos",
+      automation: "app.views.automation",
+      employees: "app.views.employees",
+      workflow: "app.views.workflow",
+      triggers: "app.views.triggers",
+      skills: "app.views.skills",
+      mcp: "app.views.mcp",
+      prompts: "app.views.prompts",
+      knowledge: "app.views.knowledge",
+      workspaces: "app.views.workspaces",
+      agents: "app.views.agents",
+      usage: "app.views.usage",
+    };
+    const titleKey = VIEW_TITLES[viewMode];
+    const pageTitle =
+      viewMode === "chat"
+        ? currentSessionTitle || ""
+        : titleKey
+          ? tr(titleKey)
+          : "";
+    document.title = pageTitle ? `${pageTitle} — NovaStudio` : "NovaStudio";
+  }, [viewMode, currentSessionTitle, tr]);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
   const loadSessions = useChatStore((s) => s.loadSessions);
   const loadProjects = useChatStore((s) => s.loadProjects);
-  const viewMode = useChatStore((s) => s.viewMode);
   const showSettings = useChatStore((s) => s.showSettings);
   const showWorkspace = useChatStore((s) => s.showWorkspace);
   const projects = useChatStore((s) => s.projects);
@@ -147,6 +204,9 @@ export default function App() {
   const settingsMounted = useEverOpened(showSettings);
 
   useEffect(() => {
+    // 运行设置（含界面语言）在首屏加载：语言切换后所有使用 useT() 的组件自动重渲染
+    void loadAppSettings();
+
     // 更新状态全局常驻：侧栏红点不依赖关于页是否打开过
     initUpdaterSync();
 
@@ -155,7 +215,7 @@ export default function App() {
 
     detectAgents().catch((err) => {
       console.error("[nova] Agent 检测失败：", err);
-      toast.error("Agent 检测失败，请检查本机 CLI 是否可用", 5000);
+      toast.error(t("app.errors.agentDetect"), 5000);
     });
     void loadSkinSettings().catch((err) => {
       console.error("[nova] 皮肤设置加载失败：", err);
@@ -167,18 +227,19 @@ export default function App() {
           (result) => result.status === "rejected",
         ) as PromiseRejectedResult | undefined;
         console.error("[nova] 工作区 / 会话加载失败：", failed?.reason);
-        toast.error("工作区或会话加载失败，请稍后重试", 5000);
+        toast.error(t("app.errors.loadWorkspaceOrSessions"), 5000);
       }
     });
     loadTasks().catch((err) => {
       console.error("[nova] 自动化任务加载失败：", err);
-      toast.error("自动化任务加载失败，请稍后重试", 5000);
+      toast.error(t("app.errors.loadAutomationTasks"), 5000);
     });
     // 资产目录扫描一次即可：后续页面切换读缓存，外部变更由刷新按钮触发重扫
     preloadAssets();
     /*
      * 首屏稳定后再预热 Shiki（2.7MB 语言包 + 622KB wasm）。
-     * 动态 import 保证它不进入首屏依赖图。
+     * 动态 import 保证它不进入首屏依赖图；延后到 4 秒并交给空闲回调，
+     * 避免启动期用户正在操作时发生一次明显的解析/编译抖动。
      */
     const prewarmTimer = setTimeout(() => {
       void import("./lib/shiki")
@@ -186,7 +247,7 @@ export default function App() {
         .catch(() => {
           // 预热失败不影响按需加载
         });
-    }, 2000);
+    }, 4000);
     return () => clearTimeout(prewarmTimer);
   }, [detectAgents, loadProjects, loadSessions, loadTasks]);
 
@@ -274,6 +335,11 @@ export default function App() {
               <SettingsModal open={showSettings} />
             </Suspense>
           )}
+          {/* 全局命令面板：Ctrl/Cmd+K 跨页跳转与高频动作 */}
+          <CommandPalette
+            open={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+          />
           {/* 全局确认框：替代 window.confirm，避免原生对话框抢走键盘焦点 */}
           <ConfirmDialog />
           {/* 全局提醒：顶部居中，所有页面共用同一套 */}

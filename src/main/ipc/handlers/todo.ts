@@ -9,6 +9,7 @@ import * as db from "../../db/sqlite";
 import { handle } from "../register";
 import { push } from "../push";
 import type { TodoDraft, TodoPriority } from "../../../shared/types";
+import { t } from "../../i18n";
 
 /** 单条待办最多保留的标签数，避免标签墙 */
 const MAX_TAGS = 8;
@@ -35,9 +36,9 @@ function normalizeTags(value: unknown): string[] {
 
 function normalizeDraft(draft: TodoDraft): TodoDraft {
   const title = (draft.title ?? "").trim();
-  if (!title) throw new Error("待办内容不能为空");
+  if (!title) throw new Error(t("todos.error.titleEmpty"));
   if (title.length > MAX_TITLE_LENGTH) {
-    throw new Error(`待办内容不能超过 ${MAX_TITLE_LENGTH} 个字符`);
+    throw new Error(t("todos.error.titleTooLong", { max: MAX_TITLE_LENGTH }));
   }
 
   const priority: TodoPriority =

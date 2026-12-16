@@ -21,6 +21,7 @@ import { AlertTriangle, RotateCw, Search } from "lucide-react";
 import { Button } from "./Button";
 import { Spinner } from "./Spinner";
 import { PAGE_HUE_VAR, type PageHue } from "./Page";
+import { useT } from "../../i18n";
 
 type EmptyStateSize = "default" | "compact";
 
@@ -159,7 +160,7 @@ export function FilterEmpty({
   title,
   onClear,
   icon,
-  clearLabel = "清除搜索",
+  clearLabel,
 }: {
   title: string;
   onClear?: () => void;
@@ -167,6 +168,7 @@ export function FilterEmpty({
   /** 操作按钮文案；按状态筛选时可用「查看全部」这类更贴切的措辞 */
   clearLabel?: string;
 }) {
+  const t = useT();
   return (
     <EmptyState
       size="compact"
@@ -175,7 +177,7 @@ export function FilterEmpty({
       action={
         onClear ? (
           <Button variant="ghost" size="xs" onClick={onClear}>
-            {clearLabel}
+            {clearLabel ?? t("empty.clearSearch")}
           </Button>
         ) : undefined
       }
@@ -216,7 +218,7 @@ export function EmptyBlock({
  * 与 EmptyState 同版式、同留白，loading → empty 切换时不跳动。
  */
 export function LoadingState({
-  text = "正在加载",
+  text,
   size = "default",
   className = "",
 }: {
@@ -224,6 +226,8 @@ export function LoadingState({
   size?: EmptyStateSize;
   className?: string;
 }) {
+  const t = useT();
+  const label = text ?? t("empty.loading");
   const compact = size === "compact";
   return (
     <div
@@ -239,7 +243,7 @@ export function LoadingState({
       <p
         className={`mt-3 ${compact ? "ui-type-note" : "ui-type-body"} text-text-muted`}
       >
-        {text}
+        {label}
       </p>
     </div>
   );
@@ -253,10 +257,10 @@ export function LoadingState({
  */
 export function ErrorState({
   message,
-  title = "加载失败",
+  title,
   description,
   onRetry,
-  retryLabel = "重新加载",
+  retryLabel,
   size = "default",
   className = "",
 }: {
@@ -271,6 +275,7 @@ export function ErrorState({
   size?: EmptyStateSize;
   className?: string;
 }) {
+  const t = useT();
   const compact = size === "compact";
   return (
     <div
@@ -291,7 +296,7 @@ export function ErrorState({
           compact ? "ui-type-label text-text-secondary" : "ui-type-heading text-text"
         }`}
       >
-        {title}
+        {title ?? t("empty.loadFailed")}
       </h2>
       <p
         className={`mt-1.5 max-w-[28rem] text-balance ${
@@ -313,7 +318,7 @@ export function ErrorState({
           icon={<RotateCw className="h-3.5 w-3.5" />}
           onClick={onRetry}
         >
-          {retryLabel}
+          {retryLabel ?? t("empty.reload")}
         </Button>
       )}
     </div>

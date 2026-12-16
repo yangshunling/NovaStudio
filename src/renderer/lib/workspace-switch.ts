@@ -13,10 +13,7 @@ import { confirmDialog } from "../stores/confirm";
 import { useChatStore } from "../stores/chat";
 import { toast } from "../stores/toast";
 import { errorMessage } from "@shared/error";
-
-/** 运行中切换被拒时给用户看的原因 */
-const WORKSPACE_RUNNING_HINT =
-  "当前会话正在运行，请等本轮结束后再切换工作区";
+import { t } from "../i18n";
 
 /** 当前会话是否因为正在运行而禁止切换工作区 */
 function isWorkspaceSwitchBlocked(): boolean {
@@ -62,7 +59,7 @@ export async function switchWorkspace(
    * 渲染层先拦一次，主进程 session:setProject 还会兜底。
    */
   if (isWorkspaceSwitchBlocked()) {
-    toast.error(WORKSPACE_RUNNING_HINT, 5000);
+    toast.error(t("workspaces.switch.running"), 5000);
     return "blocked";
   }
 
@@ -72,10 +69,9 @@ export async function switchWorkspace(
    */
   if (hasWorkspaceContext()) {
     const confirmed = await confirmDialog({
-      title: "切换工作区？",
-      message:
-        "切换后 AI 将开始新的对话上下文，之前聊过的内容不会再被记住。\n旧对话仍保留在会话中，并会标记为不参与当前上下文。",
-      confirmLabel: "切换并重置上下文",
+      title: t("workspaces.switch.title"),
+      message: t("workspaces.switch.message"),
+      confirmLabel: t("workspaces.switch.confirm"),
       tone: "danger",
     });
     if (!confirmed) return "cancelled";

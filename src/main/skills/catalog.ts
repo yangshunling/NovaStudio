@@ -31,6 +31,7 @@ import type {
   SkillWriteResult,
 } from "../../shared/types";
 import { errorMessage } from "../../shared/error";
+import { t } from "../i18n";
 
 
 /** SKILL.md 读取上限，防止异常文件把渲染层拖垮 */
@@ -212,21 +213,23 @@ async function scanRoot(
       updatedAt = (await stat(skillFile)).mtimeMs;
 
       if (!declaredName) {
-        problems.push("frontmatter 缺少 name");
+        problems.push(t("assets.skills.problem.missingName"));
         valid = false;
       } else if (!/^[a-z0-9][a-z0-9-]*$/.test(declaredName)) {
-        problems.push("name 只能包含小写字母、数字和连字符，且不能以连字符开头");
+        problems.push(t("assets.skills.problem.invalidName"));
         valid = false;
       } else if (declaredName !== name) {
-        problems.push(`frontmatter name（${declaredName}）与目录名不一致`);
+        problems.push(
+          t("assets.skills.problem.nameMismatch", { name: declaredName }),
+        );
       }
 
       if (!description) {
-        problems.push("frontmatter 缺少 description，Agent 难以判断何时调用");
+        problems.push(t("assets.skills.problem.missingDescription"));
       }
     } catch (err) {
       problems.push(
-        `SKILL.md 读取失败：${errorMessage(err)}`,
+        t("assets.skills.problem.readFailed", { error: errorMessage(err) }),
       );
       valid = false;
     }
@@ -356,7 +359,9 @@ async function collectSkillDirs(source: string): Promise<string[]> {
 
 async function importDirectory(source: string): Promise<string> {
   const skillFile = await findSkillDocument(source);
-  if (!skillFile) throw new Error(`没有找到 SKILL.md：${source}`);
+  if (!skillFile) {
+    throw new Error(t("assets.skills.err.notFoundSource", { source }));
+  }
 
   const raw = await readFile(skillFile, "utf8");
   const { name } = parseFrontmatter(raw);
@@ -406,7 +411,11 @@ export async function importSkillsFromPath(
 
     if (kind === "file") {
       if (extname(selected).toLowerCase() !== ".md") {
-        return { ok: false, imported: [], error: "请选择 SKILL.md 或 .md 文件" };
+        return {
+          ok: false,
+          imported: [],
+          error: t("assets.skills.err.selectMd"),
+        };
       }
       importedPaths.push(await importFile(selected));
     } else {
@@ -415,8 +424,7 @@ export async function importSkillsFromPath(
         return {
           ok: false,
           imported: [],
-          error:
-            "没有找到 SKILL.md（也接受 SKILL.md.txt 这类文件名），也没有包含 SKILL.md 的子目录",
+          error: t("assets.skills.err.noSkillFound"),
         };
       }
       for (const dir of dirs) {
@@ -513,26 +521,30 @@ export async function writeSkillFile(
   content: string,
 ): Promise<SkillWriteResult> {
   const asset = await getSkillAsset(id);
-  if (!asset) return { ok: false, error: "技能不存在，可能已被删除" };
+  if (!asset) {
+    return { ok: false, error: t("assets.skills.err.notFoundDeleted") };
+  }
 
   const filePath = resolveInside(asset.path, relativePath);
   if (!filePath || !(await isInsideReal(asset.path, filePath))) {
-    return { ok: false, error: "文件路径不合法" };
+    return { ok: false, error: t("assets.skills.err.invalidPath") };
   }
 
   let info;
   try {
     info = await stat(filePath);
   } catch {
-    return { ok: false, error: "文件不存在，可能已被删除" };
+    return { ok: false, error: t("assets.skills.err.fileMissing") };
   }
-  if (!info.isFile()) return { ok: false, error: "目标路径不是文件" };
+  if (!info.isFile()) {
+    return { ok: false, error: t("assets.skills.err.notFile") };
+  }
 
   const written = await writeTextFileLimited(
     filePath,
     content,
     DOCUMENT_LIMIT,
-    "文件超过 1MB，请精简后再保存",
+    t("assets.skills.err.tooLarge"),
   );
   if (!written.ok) return written;
 
@@ -540,5 +552,5 @@ export async function writeSkillFile(
   const updated = await getSkillAsset(id);
   return updated
     ? { ok: true, asset: updated }
-    : { ok: false, error: "保存后重新读取失败" };
+    : { ok: false, error: t("assets.skills.err.reloadFailed") };
 }

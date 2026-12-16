@@ -10,6 +10,7 @@ import { resolveInsideReal } from "../../utils/paths";
 import { isIgnoredName } from "../../files/ignore";
 import { pickPaths } from "../nativeUi";
 import type { FileEntry } from "@shared/types";
+import { t } from "../../i18n";
 
 const MAX_ENTRIES = 200;
 
@@ -17,7 +18,7 @@ export function registerDialogHandlers(): void {
   handle("dialog:pickDirectory", async () => {
     const picked = await pickPaths({
       properties: ["openDirectory"],
-      title: "选择项目文件夹",
+      title: t("workspaces.dialog.pickDirectory"),
     });
     return picked?.[0] ?? null;
   });
@@ -31,7 +32,7 @@ export function registerDialogHandlers(): void {
   handle("dialog:pickFiles", async () =>
     pickPaths({
       properties: ["openFile", "multiSelections"],
-      title: "引用外部文件",
+      title: t("workspaces.dialog.pickExternalFiles"),
     }),
   );
 

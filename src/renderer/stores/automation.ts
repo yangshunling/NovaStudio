@@ -16,6 +16,7 @@ import { toast } from "./toast";
 import { useChatStore } from "./chat";
 import { usePermissionPromptStore } from "./permissionPrompt";
 import type { AutomationTask, Message } from "@shared/types";
+import { t } from "../i18n";
 
 interface AutomationState {
   tasks: AutomationTask[];
@@ -75,7 +76,7 @@ export const useAutomationStore = create<AutomationState>((set) => {
       try {
         const ok = await ipc.deleteAutomationTask(id);
         if (!ok) {
-          toast.info("任务正在执行或状态已变化，暂时无法删除", 4000);
+          toast.info(t("automation.toast.deleteUnavailable"), 4000);
           await refresh();
           return false;
         }
@@ -91,7 +92,7 @@ export const useAutomationStore = create<AutomationState>((set) => {
     retryTask: async (id) => {
       try {
         const ok = await ipc.retryAutomationTask(id);
-        if (!ok) toast.info("任务状态已变化，无法重试", 4000);
+        if (!ok) toast.info(t("automation.toast.retryUnavailable"), 4000);
         await refresh();
         return ok;
       } catch (err) {
@@ -104,7 +105,7 @@ export const useAutomationStore = create<AutomationState>((set) => {
     stopTask: async (id) => {
       try {
         const ok = await ipc.stopAutomationTask(id);
-        if (!ok) toast.info("任务已结束或状态已变化，无法停止", 4000);
+        if (!ok) toast.info(t("automation.toast.stopUnavailable"), 4000);
         // 主进程会推送 automation:updated，这里也刷新一次保证列表即时一致
         await refresh();
         return ok;

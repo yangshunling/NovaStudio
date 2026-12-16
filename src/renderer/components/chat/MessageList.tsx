@@ -15,68 +15,33 @@
  * 在 provider 侧，本文件不认识任何具体工具。
  */
 
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { Bug, AlertTriangle } from "lucide-react";
-import { MarkdownRenderer } from "../ui/MarkdownRenderer";
+import { StreamingMarkdown } from "../ui/MarkdownRenderer";
 import { UserBubble } from "../ui/UserBubble";
 import { isToolResultError, firstText } from "../../lib/utils";
 import { imageSrc } from "../../lib/attachment";
 import { extractFileChanges } from "../../lib/tool-diff";
+import {
+  groupAssistantEvents,
+  type StandaloneResultItem,
+  type SubagentGroupItem,
+  type ToolGroupItem,
+} from "../../lib/subagent-runs";
 import { ToolCallCard } from "./ToolCallCard";
 import { ThinkingCard } from "./ThinkingCard";
 import { ReferenceBlock } from "./ReferenceBlock";
+import { SubagentGroup } from "./SubagentGroup";
 import type { AgentEvent } from "@shared/types";
+import { useT } from "../../i18n";
 
 // ============================================================================
-// 类型定义
+// 渲染项类型（分组逻辑在 lib/subagent-runs）
 // ============================================================================
 
-interface ToolGroup {
-  kind: "tool";
-  call: Extract<AgentEvent, { type: "tool_call" }>;
-  result: Extract<AgentEvent, { type: "tool_result" }> | null;
-}
-interface StandaloneResult {
-  kind: "result";
-  ev: Extract<AgentEvent, { type: "tool_result" }>;
-}
-interface PlainEvent {
-  kind: "event";
-  ev: AgentEvent;
-}
-type RenderItem = ToolGroup | StandaloneResult | PlainEvent;
-
-// ============================================================================
-// 工具函数
-// ============================================================================
-
-/** 把 assistant 消息的事件数组按工具调用配对成渲染项 */
-function groupAssistantEvents(events: AgentEvent[]): RenderItem[] {
-  const items: RenderItem[] = [];
-  for (const ev of events) {
-    if (ev.type === "tool_call") {
-      items.push({ kind: "tool", call: ev, result: null });
-    } else if (ev.type === "tool_result") {
-      let matched = false;
-      for (let j = items.length - 1; j >= 0; j--) {
-        const it = items[j];
-        const sameCall =
-          ev.callId && it.kind === "tool" && it.call.callId
-            ? ev.callId === it.call.callId
-            : it.kind === "tool" && it.call.name === ev.name;
-        if (it.kind === "tool" && !it.result && sameCall) {
-          it.result = ev;
-          matched = true;
-          break;
-        }
-      }
-      if (!matched) items.push({ kind: "result", ev });
-    } else {
-      items.push({ kind: "event", ev });
-    }
-  }
-  return items;
-}
+type ToolGroup = ToolGroupItem;
+type StandaloneResult = StandaloneResultItem;
+type SubagentView = SubagentGroupItem;
 
 // ============================================================================
 // 工具调用块（call + result 配对，与实时对话共用同一张卡片）
@@ -108,6 +73,7 @@ function ToolGroupBlock({ group }: { group: ToolGroup }) {
 }
 
 function StandaloneResultBlock({ item }: { item: StandaloneResult }) {
+  const t = useT();
   const hasError = isToolResultError(item.ev);
   return (
     <div className="mb-1.5 flex items-center gap-2 rounded-lg border border-border/60 bg-surface-2/40 px-3 py-1.5 ui-type-note text-text-muted">
@@ -117,7 +83,23 @@ function StandaloneResultBlock({ item }: { item: StandaloneResult }) {
         }`}
       />
       <span className="font-mono">{item.ev.name}</span>
-      <span>{hasError ? "失败" : "完成"}</span>
+      <span>
+        {hasError ? t("chat.tool.status.failed") : t("chat.tool.status.done")}
+      </span>
+    </div>
+  );
+}
+
+function SubagentViewBlock({
+  group,
+  sessionId,
+}: {
+  group: SubagentView;
+  sessionId?: string | null;
+}) {
+  return (
+    <div className="mb-1.5 w-full">
+      <SubagentGroup runs={group.runs} sessionId={sessionId} />
     </div>
   );
 }
@@ -126,12 +108,19 @@ function StandaloneResultBlock({ item }: { item: StandaloneResult }) {
 // 单个事件渲染
 // ============================================================================
 
-function EventBlock({ event }: { event: AgentEvent }) {
+function EventBlock({
+  event,
+  streaming,
+}: {
+  event: AgentEvent;
+  /** 该块仍在实时增长：走流式 Markdown（节流由父级负责） */
+  streaming?: boolean;
+}) {
   switch (event.type) {
     case "thinking":
       return (
         <div className="mb-2">
-          <ThinkingCard text={event.content} running={false} />
+          <ThinkingCard text={event.content} running={!!streaming} />
         </div>
       );
 
@@ -156,7 +145,12 @@ function EventBlock({ event }: { event: AgentEvent }) {
       return (
         <div className="mb-2">
           <div className="w-full">
-            <MarkdownRenderer content={event.content} />
+            {/* 长文本按块切分：历史消息一次解析后不再随父级刷新重跑；
+                实时增长的消息只重解析尾块，避免每批事件全量重解析+重高亮 */}
+            <StreamingMarkdown
+              content={event.content}
+              streaming={!!streaming}
+            />
           </div>
         </div>
       );
@@ -177,7 +171,20 @@ function EventBlock({ event }: { event: AgentEvent }) {
 // 消息块（user / assistant）— 对外导出
 // ============================================================================
 
-export function MessageGroup({ events, isUser }: { events: AgentEvent[]; isUser: boolean }) {
+export const MessageGroup = memo(function MessageGroup({
+  events,
+  isUser,
+  streaming = false,
+  sessionId,
+}: {
+  events: AgentEvent[];
+  isUser: boolean;
+  /** 消息仍在流式输出（仅影响最后一个事件块的渲染方式） */
+  streaming?: boolean;
+  /** 会话 id：子代理详情懒加载对话时使用 */
+  sessionId?: string | null;
+}) {
+  const t = useT();
   if (isUser) {
     const text = firstText(events);
     const images = events.filter(
@@ -206,7 +213,7 @@ export function MessageGroup({ events, isUser }: { events: AgentEvent[]; isUser:
               <img
                 key={index}
                 src={src}
-                alt="图片"
+                alt={t("chat.common.imageAlt")}
                 className="mb-1.5 max-h-64 w-auto max-w-full rounded-lg border border-border/50 object-contain last:mb-0"
               />
             );
@@ -224,8 +231,24 @@ export function MessageGroup({ events, isUser }: { events: AgentEvent[]; isUser:
       {items.map((item, i) => {
         if (item.kind === "tool") return <ToolGroupBlock key={i} group={item} />;
         if (item.kind === "result") return <StandaloneResultBlock key={i} item={item} />;
-        return <EventBlock key={i} event={item.ev} />;
+        if (item.kind === "subagents") {
+          return (
+            <SubagentViewBlock
+              key={i}
+              group={item as SubagentView}
+              sessionId={sessionId}
+            />
+          );
+        }
+        const isLast = i === items.length - 1;
+        return (
+          <EventBlock
+            key={i}
+            event={item.ev}
+            streaming={streaming && isLast}
+          />
+        );
       })}
     </div>
   );
-}
+});

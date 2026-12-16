@@ -15,6 +15,18 @@
 import type { AgentInvocationInfo } from "../agents/types";
 // 显式带 .ts：执行报告会被 node --test 直接加载，Node 的 ESM 解析需要扩展名
 import { BASE_CHAT_NAME } from "../agents/chat-identity.ts";
+import {
+  intlLocaleOf,
+  translate,
+  type Locale,
+  type TranslationKey,
+} from "../../shared/i18n/index.ts";
+
+type T = (key: TranslationKey, params?: Record<string, string | number>) => string;
+
+function makeT(locale: Locale): T {
+  return (key, params) => translate(locale, key, params);
+}
 
 export interface ExecutionReportKnowledgeBase {
   name: string;
@@ -73,17 +85,21 @@ export interface ExecutionReportInput {
 
 const SECRET_KEY = /(token|secret|password|passwd|auth|api[-_]?key|access[-_]?key|credential)/i;
 
-function formatTime(ts: number | null): string {
+function formatTime(ts: number | null, locale: Locale): string {
   if (!ts) return "—";
-  return new Date(ts).toLocaleString("zh-CN", { hour12: false });
+  return new Date(ts).toLocaleString(intlLocaleOf(locale), {
+    hour12: false,
+  });
 }
 
-function formatDurationMs(ms: number): string {
+function formatDurationMs(ms: number, t: T): string {
   if (!Number.isFinite(ms) || ms < 0) return "—";
   const seconds = Math.round(ms / 1000);
   const minutes = Math.floor(seconds / 60);
   const rest = seconds % 60;
-  return minutes > 0 ? `${minutes} 分 ${rest} 秒` : `${rest} 秒`;
+  return minutes > 0
+    ? t("workflows.report.durationMinutesSeconds", { minutes, rest })
+    : t("workflows.report.durationSeconds", { rest });
 }
 
 /** 表格单元格：避免值里的换行 / 竖线破坏 Markdown 表格 */
@@ -93,11 +109,11 @@ function cell(value: unknown): string {
     .replace(/\r?\n/g, "<br>");
 }
 
-function maskEnv(env: Record<string, string> | undefined): string[] {
+function maskEnv(env: Record<string, string> | undefined, t: T): string[] {
   if (!env) return [];
   return Object.entries(env).map(([key, value]) =>
     SECRET_KEY.test(key)
-      ? `${key}=（已隐藏，长度 ${value.length}）`
+      ? t("workflows.report.hiddenEnv", { key, length: value.length })
       : `${key}=${value}`,
   );
 }
@@ -112,7 +128,7 @@ function codeBlock(content: string, language = "text"): string {
   return `${fence}${language}\n${content}\n${fence}`;
 }
 
-function bullets(items: string[], empty = "（无）"): string {
+function bullets(items: string[], empty: string): string {
   return items.length > 0 ? items.map((item) => `- ${item}`).join("\n") : empty;
 }
 
@@ -120,69 +136,132 @@ function displayArg(arg: string): string {
   return /[\s"]/.test(arg) ? `"${arg.replace(/"/g, '\\"')}"` : arg;
 }
 
-function resultText(input: ExecutionReportInput): string {
-  if (input.error) return `失败（执行异常）：${input.error}`;
-  if (!input.outcome) return "运行中 / 尚未开始";
+function resultText(input: ExecutionReportInput, t: T): string {
+  if (input.error) {
+    return t("workflows.report.resultFailedException", { error: input.error });
+  }
+  if (!input.outcome) return t("workflows.report.resultPending");
   if (input.outcome.aborted) {
-    return `已中断（耗时 ${formatDurationMs(input.outcome.duration)}）`;
+    return t("workflows.report.resultAborted", {
+      duration: formatDurationMs(input.outcome.duration, t),
+    });
   }
   if (!input.outcome.ok) {
-    return `失败（${input.outcome.error || `exit ${input.outcome.exitCode}`}）`;
+    const detail = input.outcome.error
+      ? input.outcome.error
+      : `exit ${input.outcome.exitCode}`;
+    return t("workflows.report.resultFailedWithDetail", { detail });
   }
-  const state = input.outcome.exitCode === 0 ? "成功" : "失败";
+  const state =
+    input.outcome.exitCode === 0
+      ? t("workflows.report.statusSucceeded")
+      : t("workflows.report.statusFailed");
   const detail =
     input.outcome.exitCode === 0
       ? "exit 0"
-      : `exit ${input.outcome.exitCode}${input.outcome.error ? `：${input.outcome.error}` : ""}`;
-  return `${state}（${detail}，耗时 ${formatDurationMs(input.outcome.duration)}）`;
+      : input.outcome.error
+        ? t("workflows.report.exitWithError", {
+            code: input.outcome.exitCode,
+            error: input.outcome.error,
+          })
+        : `exit ${input.outcome.exitCode}`;
+  return t("workflows.report.resultLine", {
+    state,
+    detail,
+    duration: formatDurationMs(input.outcome.duration, t),
+  });
 }
 
-export function buildExecutionReport(input: ExecutionReportInput): string {
+export function buildExecutionReport(
+  input: ExecutionReportInput,
+  locale: Locale = "zh-CN",
+): string {
+  const t = makeT(locale);
   const lines: string[] = [];
 
   lines.push(
-    "# 工作流节点执行信息",
+    t("workflows.report.title"),
     "",
-    "> 本文件记录本次节点尝试的完整执行上下文，用于排查参数 / 配置问题。",
-    "> API Key、TOKEN、SECRET 等敏感环境变量已脱敏。",
+    t("workflows.report.noteContext"),
+    t("workflows.report.noteRedacted"),
     "",
-    "## 基本信息",
+    t("workflows.report.basicInfo"),
     "",
-    "| 项目 | 值 |",
+    t("workflows.report.tableHeader"),
     "| --- | --- |",
-    `| 运行 ID | ${cell(input.runId)} |`,
-    `| 工作流 | ${cell(input.workflowName)} |`,
-    `| 工作流 ID | ${cell(input.workflowId)} |`,
-    `| 节点 | ${cell(input.nodeName)} |`,
-    `| 节点 ID | ${cell(input.nodeId)} |`,
-    `| 节点类型 | ${cell(input.nodeType)} |`,
-    `| 执行人 | ${
-      cell(
+    t("workflows.report.runIdRow", { value: cell(input.runId) }),
+    t("workflows.report.workflowRow", { value: cell(input.workflowName) }),
+    t("workflows.report.workflowIdRow", { value: cell(input.workflowId) }),
+    t("workflows.report.nodeRow", { value: cell(input.nodeName) }),
+    t("workflows.report.nodeIdRow", { value: cell(input.nodeId) }),
+    t("workflows.report.nodeTypeRow", { value: cell(input.nodeType) }),
+    t("workflows.report.executorRow", {
+      value: cell(
         input.employeeId
-          ? `${input.employeeName ?? "未知员工"}（${input.employeeId}）`
-          : `${BASE_CHAT_NAME}（Agent 全局配置）`,
-      )
-    } |`,
-    `| 员工职位 | ${cell(input.employeeRole || "—")} |`,
-    `| 尝试次数 | 第 ${input.attempt} 次（最多重试 ${input.maxRetries} 次） |`,
-    `| 调用来源 | ${cell(input.kind === "revise" ? "人工审核要求修改" : input.kind === "retry" ? "执行失败重试" : "初次执行")} |`,
-    `| 修正轮次 | 第 ${input.round} 轮 / 最多 ${input.maxRevisions} 轮 |`,
-    `| 失败策略 | ${cell(input.failureStrategy)} |`,
-    `| 审核门禁 | ${cell(input.reviewMode)} |`,
-    `| 会话 ID | ${cell(input.sessionId ?? "尚未创建")} |`,
-    `| CLI 会话 ID | ${cell(input.sessionRef ?? "尚未生成 / 未持久化")} |`,
-    `| 工作目录 | ${cell(input.workspacePath)} |`,
-    `| 开始时间 | ${cell(formatTime(input.startedAt))} |`,
-    `| 单次超时 | ${input.timeoutMinutes ? `${input.timeoutMinutes} 分钟` : "使用默认值"} |`,
-    `| 执行结果 | ${cell(resultText(input))} |`,
+          ? t("workflows.report.employeeWithId", {
+              name: input.employeeName ?? t("workflows.report.unknownEmployee"),
+              id: input.employeeId,
+            })
+          : t("workflows.report.genericAssistant", { name: BASE_CHAT_NAME }),
+      ),
+    }),
+    t("workflows.report.employeeRoleRow", {
+      value: cell(input.employeeRole || "—"),
+    }),
+    t("workflows.report.attemptRow", {
+      attempt: input.attempt,
+      maxRetries: input.maxRetries,
+    }),
+    t("workflows.report.kindRow", {
+      value: cell(
+        input.kind === "revise"
+          ? t("workflows.report.kindRevise")
+          : input.kind === "retry"
+            ? t("workflows.report.kindRetry")
+            : t("workflows.report.kindInitial"),
+      ),
+    }),
+    t("workflows.report.roundRow", {
+      round: input.round,
+      maxRevisions: input.maxRevisions,
+    }),
+    t("workflows.report.failureStrategyRow", {
+      value: cell(input.failureStrategy),
+    }),
+    t("workflows.report.reviewModeRow", { value: cell(input.reviewMode) }),
+    t("workflows.report.sessionIdRow", {
+      value: cell(input.sessionId ?? t("workflows.report.notCreated")),
+    }),
+    t("workflows.report.cliSessionIdRow", {
+      value: cell(input.sessionRef ?? t("workflows.report.notPersisted")),
+    }),
+    t("workflows.report.workspaceRow", { value: cell(input.workspacePath) }),
+    t("workflows.report.startedAtRow", {
+      value: cell(formatTime(input.startedAt, locale)),
+    }),
+    t("workflows.report.timeoutRow", {
+      value: input.timeoutMinutes
+        ? t("workflows.report.timeoutValue", {
+            minutes: input.timeoutMinutes,
+          })
+        : t("workflows.report.defaultTimeout"),
+    }),
+    t("workflows.report.resultRow", {
+      value: cell(resultText(input, t)),
+    }),
     "",
   );
 
-  lines.push("## Agent 平台与本机配置", "", "| 项目 | 值 |", "| --- | --- |");
-  lines.push(`| Agent | ${cell(input.agentLabel)} |`);
+  lines.push(
+    t("workflows.report.agentConfig"),
+    "",
+    t("workflows.report.tableHeader"),
+    "| --- | --- |",
+  );
+  lines.push(t("workflows.report.agentRow", { value: cell(input.agentLabel) }));
   const runtimeEntries = Object.entries(input.runtimeConfig);
   if (runtimeEntries.length === 0) {
-    lines.push("| 本机配置 | Provider 未提供配置摘要 |");
+    lines.push(t("workflows.report.localConfigRow"));
   } else {
     for (const [key, value] of runtimeEntries) {
       lines.push(`| ${cell(key)} | ${cell(value)} |`);
@@ -190,34 +269,43 @@ export function buildExecutionReport(input: ExecutionReportInput): string {
   }
   lines.push("");
 
+  const none = t("workflows.report.none");
   const injected = input.prepared?.injected;
-  lines.push("## 注入的能力", "");
   lines.push(
-    `### MCP 服务（${injected?.mcpServers.length ?? 0} 个）`,
+    t("workflows.report.injected"),
     "",
-    injected
-      ? bullets(injected.mcpServers)
-      : "Provider 未提供 MCP 注入清单（可能直接使用 CLI 本机配置）。",
+    t("workflows.report.mcpSection", {
+      count: injected?.mcpServers.length ?? 0,
+    }),
     "",
-    `### 技能（${injected?.skills.length ?? 0} 个）`,
+    injected ? bullets(injected.mcpServers, none) : t("workflows.report.mcpMissing"),
     "",
-    injected
-      ? bullets(injected.skills)
-      : "Provider 未提供技能注入清单（可能直接使用 CLI 本机配置）。",
+    t("workflows.report.skillsSection", {
+      count: injected?.skills.length ?? 0,
+    }),
     "",
-    `### 知识库（${input.knowledge.length} 个）`,
+    injected ? bullets(injected.skills, none) : t("workflows.report.skillsMissing"),
+    "",
+    t("workflows.report.knowledgeSection", {
+      count: input.knowledge.length,
+    }),
     "",
     input.knowledge.length > 0
       ? bullets(
-          input.knowledge.map(
-            (base) => `${base.name} — ${base.path}（${base.fileCount} 个文件）`,
+          input.knowledge.map((base) =>
+            t("workflows.report.knowledgeItem", {
+              name: base.name,
+              path: base.path,
+              count: base.fileCount,
+            }),
           ),
+          none,
         )
-      : "（无）",
+      : none,
     "",
   );
 
-  lines.push("## 实际执行参数", "");
+  lines.push(t("workflows.report.actualArgs"), "");
   if (input.invocation) {
     const { invocation } = input;
     // provider 的 args 通常已包含可执行文件；没有时补上，避免命令行重复
@@ -227,42 +315,44 @@ export function buildExecutionReport(input: ExecutionReportInput): string {
         : [invocation.command, ...invocation.args];
     const commandLine = argv.map(displayArg).join(" ");
     lines.push(
-      "命令行（按参数顺序展开，路径中的临时文件在节点结束后会被删除）：",
+      t("workflows.report.commandLineLabel"),
       "",
       codeBlock(commandLine),
       "",
-      "argv（精确边界）：",
+      t("workflows.report.argvLabel"),
       "",
       codeBlock(argv.map((arg, index) => `[${index}] ${arg}`).join("\n")),
       "",
-      `工作目录：${invocation.cwd}`,
-      `stdin：${invocation.stdin ?? "（无）"}`,
+      t("workflows.report.cwd", { cwd: invocation.cwd }),
+      t("workflows.report.stdin", { value: invocation.stdin ?? none }),
       "",
     );
 
-    const envLines = maskEnv(invocation.env);
+    const envLines = maskEnv(invocation.env, t);
     lines.push(
-      "额外环境变量：",
+      t("workflows.report.extraEnv"),
       "",
-      bullets(envLines),
+      bullets(envLines, none),
       "",
-      "移除的环境变量：",
+      t("workflows.report.removedEnv"),
       "",
-      bullets(invocation.envRemove ?? []),
+      bullets(invocation.envRemove ?? [], none),
       "",
     );
 
     if (invocation.notes?.length) {
-      lines.push("说明：", "", bullets(invocation.notes), "");
+      lines.push(
+        t("workflows.report.notes"),
+        "",
+        bullets(invocation.notes, none),
+        "",
+      );
     }
   } else {
-    lines.push(
-      "尚未获取到实际命令行：CLI 在启动前就失败了，或 provider 未回调调用信息。",
-      "",
-    );
+    lines.push(t("workflows.report.noInvocation"), "");
     if (input.prepared?.extraArgs?.length) {
       lines.push(
-        "Provider 准备的额外参数：",
+        t("workflows.report.providerExtraArgs"),
         "",
         codeBlock(input.prepared.extraArgs.join("\n")),
         "",
@@ -272,21 +362,21 @@ export function buildExecutionReport(input: ExecutionReportInput): string {
 
   if (input.prepared?.configDir) {
     lines.push(
-      `员工运行时目录（CLI 配置目录，常驻）：${input.prepared.configDir}`,
+      t("workflows.report.runtimeDir", { path: input.prepared.configDir }),
       "",
     );
   }
 
   lines.push(
-    "## 运行告警",
+    t("workflows.report.warnings"),
     "",
-    bullets(input.warnings),
+    bullets(input.warnings, none),
     "",
-    "## 系统提示词",
+    t("workflows.report.systemPrompt"),
     "",
-    input.systemPrompt.trim() ? codeBlock(input.systemPrompt) : "（无）",
+    input.systemPrompt.trim() ? codeBlock(input.systemPrompt) : none,
     "",
-    "## 任务输入（stdin）",
+    t("workflows.report.taskInput"),
     "",
     codeBlock(input.prompt),
     "",

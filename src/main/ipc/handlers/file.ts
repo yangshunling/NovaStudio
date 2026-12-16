@@ -14,14 +14,15 @@ import {
 import { setWatchDirs } from "../../files/watcher";
 import { handle } from "../register";
 import { errorMessage } from "../../../shared/error";
+import { t } from "../../i18n";
 
 export function registerFileHandlers(): void {
   handle("file:read", ({ projectId, relativePath }) =>
     readProjectFile(projectId, relativePath),
   );
 
-  handle("file:write", ({ projectId, relativePath, content }) =>
-    writeProjectFile(projectId, relativePath, content),
+  handle("file:write", ({ projectId, relativePath, content, expectedMtimeMs }) =>
+    writeProjectFile(projectId, relativePath, content, expectedMtimeMs),
   );
 
   handle("file:readEmbeddedImage", ({ projectId, markdownPath, src }) =>
@@ -40,7 +41,9 @@ export function registerFileHandlers(): void {
    */
   handle("project:deleteFile", async ({ projectId, relativePath }) => {
     // 空路径会被解析成工作区根目录：删根目录等同清空整个工作区，直接拒绝
-    if (!relativePath.trim()) throw new Error("不能删除工作区根目录");
+    if (!relativePath.trim()) {
+      throw new Error(t("workspaces.errors.deleteRootForbidden"));
+    }
 
     let fullPath: string;
     try {
@@ -48,17 +51,24 @@ export function registerFileHandlers(): void {
     } catch (err) {
       // 目录树会把 Git 里已删除但尚未提交的路径画成占位行：它们没有实体
       if (errorMessage(err).includes("ENOENT")) {
-        throw new Error("文件或文件夹已不存在");
+        throw new Error(t("workspaces.errors.fileGone"));
       }
       throw err;
     }
     // realpath 已确认路径存在；stat 只用于区分「文件 / 目录」写提示文案
     const fileStat = await stat(fullPath);
-    const target = fileStat.isDirectory() ? "文件夹" : "文件";
+    const target = fileStat.isDirectory()
+      ? t("workspaces.common.folder")
+      : t("workspaces.common.file");
     try {
       await shell.trashItem(fullPath);
     } catch (err) {
-      throw new Error(`无法删除${target}：${errorMessage(err)}`);
+      throw new Error(
+        t("workspaces.errors.deleteFailed", {
+          target,
+          error: errorMessage(err),
+        }),
+      );
     }
     return true;
   });
@@ -70,6 +80,23 @@ export function registerFileHandlers(): void {
         const fullPath = await resolveProjectFile(projectId, relativePath);
         const error = await shell.openPath(fullPath);
         return error ? { ok: false, error } : { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: errorMessage(err),
+        };
+      }
+    },
+  );
+
+  /** 在系统文件管理器中定位并选中文件；路径校验与打开 / 写入一致 */
+  handle(
+    "file:reveal",
+    async ({ projectId, relativePath }): Promise<OpenFileExternalResult> => {
+      try {
+        const fullPath = await resolveProjectFile(projectId, relativePath);
+        shell.showItemInFolder(fullPath);
+        return { ok: true };
       } catch (err) {
         return {
           ok: false,

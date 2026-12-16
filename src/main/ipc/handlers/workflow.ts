@@ -10,6 +10,7 @@ import * as db from "../../db/sqlite";
 import { deleteWorkflowData } from "../../workflow/cleanup";
 import type { WorkflowRunner } from "../../workflow/runner";
 import { handle } from "../register";
+import { t } from "../../i18n";
 
 export function registerWorkflowHandlers(
   service: AgentService,
@@ -18,21 +19,21 @@ export function registerWorkflowHandlers(
   handle("workflows:list", () => db.listWorkflows());
 
   handle("workflows:create", ({ draft }) => {
-    if (!draft.name.trim()) throw new Error("工作流名称不能为空");
+    if (!draft.name.trim()) throw new Error(t("workflows.ipc.nameRequired"));
     if (!db.getProject(draft.workspaceId)) {
-      throw new Error("工作流必须归属于一个已存在的工作区");
+      throw new Error(t("workflows.ipc.workspaceRequired"));
     }
     return db.createWorkflow(draft);
   });
 
   handle("workflows:update", ({ id, draft }) => {
-    if (!draft.name.trim()) throw new Error("工作流名称不能为空");
+    if (!draft.name.trim()) throw new Error(t("workflows.ipc.nameRequired"));
     return db.updateWorkflow(id, draft);
   });
 
   handle("workflows:delete", async ({ id }) => {
     if (runner.hasActiveRunForWorkflow(id)) {
-      throw new Error("该工作流正在运行，请先终止运行");
+      throw new Error(t("workflows.ipc.workflowRunning"));
     }
     const workflow = db.getWorkflow(id);
     if (!workflow) return false;

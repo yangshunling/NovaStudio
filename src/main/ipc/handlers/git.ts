@@ -13,6 +13,7 @@ import {
   createBranch,
   discardPaths,
   initRepository,
+  invalidateGitCaches,
   listBranches,
   pullBranch,
   pushBranch,
@@ -26,11 +27,18 @@ import {
 } from "../../git/detail";
 import { generateCommitMessage } from "../../git/message";
 import { handle } from "../register";
+import { t } from "../../i18n";
 
 function projectCwd(projectId: string): string {
   const project = db.getProject(projectId);
-  if (!project?.cwd) throw new Error("工作区不存在");
+  if (!project?.cwd) throw new Error(t("workspaces.errors.workspaceNotFound"));
   return project.cwd;
+}
+
+/** 执行会改变工作区 / 索引状态的 Git 写操作，结束后立即失效状态缓存 */
+function mutate<T>(projectId: string, run: (cwd: string) => Promise<T>): Promise<T> {
+  const cwd = projectCwd(projectId);
+  return run(cwd).finally(() => invalidateGitCaches(cwd));
 }
 
 export function registerGitHandlers(): void {
@@ -53,39 +61,39 @@ export function registerGitHandlers(): void {
     readCommitFileDiff(projectCwd(projectId), hash, relativePath, oldPath),
   );
   handle("git:stage", ({ projectId, paths }) =>
-    stagePaths(projectCwd(projectId), paths),
+    mutate(projectId, (cwd) => stagePaths(cwd, paths)),
   );
   handle("git:unstage", ({ projectId, paths }) =>
-    unstagePaths(projectCwd(projectId), paths),
+    mutate(projectId, (cwd) => unstagePaths(cwd, paths)),
   );
   handle("git:commit", ({ projectId, message }) =>
-    commitChanges(projectCwd(projectId), message),
+    mutate(projectId, (cwd) => commitChanges(cwd, message)),
   );
   handle("git:generateCommitMessage", ({ projectId }) =>
     generateCommitMessage(projectCwd(projectId)),
   );
   handle("git:checkoutBranch", ({ projectId, branch }) =>
-    checkoutBranch(projectCwd(projectId), branch),
+    mutate(projectId, (cwd) => checkoutBranch(cwd, branch)),
   );
   handle("git:createBranch", ({ projectId, name }) =>
-    createBranch(projectCwd(projectId), name),
+    mutate(projectId, (cwd) => createBranch(cwd, name)),
   );
   handle("git:init", ({ projectId }) =>
-    initRepository(projectCwd(projectId)),
+    mutate(projectId, (cwd) => initRepository(cwd)),
   );
   handle("git:push", ({ projectId, branch }) =>
-    pushBranch(projectCwd(projectId), branch),
+    mutate(projectId, (cwd) => pushBranch(cwd, branch)),
   );
   handle("git:pull", ({ projectId }) =>
-    pullBranch(projectCwd(projectId)),
+    mutate(projectId, (cwd) => pullBranch(cwd)),
   );
   handle("git:discard", ({ projectId, paths }) =>
-    discardPaths(projectCwd(projectId), paths),
+    mutate(projectId, (cwd) => discardPaths(cwd, paths)),
   );
   handle("git:continueOperation", ({ projectId }) =>
-    continueOperation(projectCwd(projectId)),
+    mutate(projectId, (cwd) => continueOperation(cwd)),
   );
   handle("git:abortOperation", ({ projectId }) =>
-    abortOperation(projectCwd(projectId)),
+    mutate(projectId, (cwd) => abortOperation(cwd)),
   );
 }

@@ -26,6 +26,7 @@ import { stripPreTag } from "../../lib/utils";
 import { copyText } from "../../lib/clipboard";
 import { toast } from "../../stores/toast";
 import { useSkin } from "../../hooks/useTheme";
+import { useT } from "../../i18n";
 import { ipc } from "../../lib/ipc";
 import {
   MARKDOWN_BLOCK_THRESHOLD,
@@ -73,6 +74,7 @@ function MarkdownImage({
   node: _node,
   ...props
 }: React.ImgHTMLAttributes<HTMLImageElement> & { node?: unknown }) {
+  const t = useT();
   const context = useContext(MarkdownImageContext);
   const external = !src || EXTERNAL_SRC.test(src);
   const [resolved, setResolved] = useState<string | null>(external ? src ?? null : null);
@@ -117,7 +119,7 @@ function MarkdownImage({
         title={src}
         className="ui-type-sub my-2 inline-flex items-center rounded-sm border border-border bg-surface px-2 py-1 text-text-muted"
       >
-        图片无法加载：{alt || src}
+        {t("shell.markdown.imageLoadFailed", { target: alt || src || "" })}
       </span>
     );
   }
@@ -140,6 +142,7 @@ function MarkdownImage({
 
 /** 代码块组件 — Shiki 高亮（主题取自当前皮肤） */
 function CodeBlock({ code, lang }: { code: string; lang: string }) {
+  const t = useT();
   const { codeTheme } = useSkin();
   const streaming = useContext(MarkdownStreamingContext);
   const [highlighted, setHighlighted] = useState<string | null>(null);
@@ -160,7 +163,7 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
   const copy = () => {
     void copyText(code).then((ok) => {
       if (!ok) {
-        toast.error("复制失败，请手动选择代码");
+        toast.error(t("shell.markdown.copyFailed"));
         return;
       }
       setCopied(true);
@@ -177,24 +180,28 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
     }
 
     let cancelled = false;
+    let cancelTask: (() => void) | null = null;
 
     /*
      * Shiki 的语言包 + 主题约 2.7MB，绝不能因为「可能有一段代码」就进入
      * 首屏主包。这里改为首次出现代码块时动态加载；加载完成前先显示
      * 纯文本，视觉上只差一次高亮着色。
+     *
+     * 真正的高亮交给分帧队列（每次空闲片最多 8ms），避免一条回复结束时
+     * 几十个代码块在同一个 effect flush 里连续同步 tokenize 卡住主线程。
      */
     void import("../../lib/shiki")
-      .then(async (shiki) => {
+      .then((shiki) => {
         if (cancelled) return;
-        const sync = shiki.highlightCodeSync(code, lang, codeTheme);
-        if (sync) {
-          setHighlighted(stripPreTag(sync));
-          return;
-        }
-        await shiki.getHighlighter();
-        if (cancelled) return;
-        const result = shiki.highlightCodeSync(code, lang, codeTheme);
-        if (result) setHighlighted(stripPreTag(result));
+        cancelTask = shiki.highlightCodeScheduled(
+          code,
+          lang,
+          codeTheme,
+          (html) => {
+            if (cancelled) return;
+            setHighlighted(html ? stripPreTag(html) : null);
+          },
+        );
       })
       .catch(() => {
         // 加载失败保持纯文本
@@ -202,6 +209,7 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
 
     return () => {
       cancelled = true;
+      cancelTask?.();
     };
   }, [code, lang, codeTheme, streaming]);
 
@@ -226,9 +234,9 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
       <button
         type="button"
         onClick={copy}
-        title={copied ? "已复制" : "复制代码"}
-        aria-label={copied ? "已复制" : "复制代码"}
-        className="absolute right-2 top-2 rounded-md border border-border/70 bg-surface/90 p-1.5 text-text-muted opacity-0 shadow-[var(--c-shadow-sm)] backdrop-blur-sm transition-[opacity,color] hover:text-text focus-visible:opacity-100 group-hover/code:opacity-100"
+        title={copied ? t("shell.action.copied") : t("shell.action.copyCode")}
+        aria-label={copied ? t("shell.action.copied") : t("shell.action.copyCode")}
+        className="absolute right-2 top-2 rounded-md border border-border/70 bg-surface/90 p-1.5 text-text-muted opacity-0 shadow-[var(--c-shadow-sm)] transition-[opacity,color] hover:text-text focus-visible:opacity-100 group-hover/code:opacity-100"
       >
         {copied ? (
           <Check className="h-3.5 w-3.5 text-success" />
@@ -428,10 +436,10 @@ export const MarkdownRenderer = memo(MarkdownRendererImpl);
 function StreamingMarkdownImpl({
   content,
   streaming = false,
-}: {
-  content: string;
-  streaming?: boolean;
-}) {
+  projectId,
+  markdownPath,
+  allowHtml = false,
+}: MarkdownRendererProps) {
   /*
    * 长正文始终按块渲染（不只流式期间）：回复结束时若切回整段渲染，
    * 整棵 React 树会被卸载重建，反而在「刚好写完」的瞬间卡一下。
@@ -446,7 +454,15 @@ function StreamingMarkdownImpl({
   );
 
   if (!blocks || blocks.stable.length === 0) {
-    return <MarkdownRenderer content={content} streaming={streaming} />;
+    return (
+      <MarkdownRenderer
+        content={content}
+        streaming={streaming}
+        projectId={projectId}
+        markdownPath={markdownPath}
+        allowHtml={allowHtml}
+      />
+    );
   }
 
   return (
@@ -457,10 +473,24 @@ function StreamingMarkdownImpl({
     <div className="nova-markdown ui-type-prose text-text">
       {blocks.stable.map((block, index) => (
         // 块只追加不修改，index 作为 key 在整轮流式中保持稳定
-        <MarkdownRenderer key={index} content={block} bare />
+        <MarkdownRenderer
+          key={index}
+          content={block}
+          projectId={projectId}
+          markdownPath={markdownPath}
+          allowHtml={allowHtml}
+          bare
+        />
       ))}
       {blocks.tail && (
-        <MarkdownRenderer content={blocks.tail} streaming bare />
+        <MarkdownRenderer
+          content={blocks.tail}
+          streaming
+          projectId={projectId}
+          markdownPath={markdownPath}
+          allowHtml={allowHtml}
+          bare
+        />
       )}
     </div>
   );

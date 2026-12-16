@@ -20,6 +20,7 @@ import { mkdir, readdir, rm, rmdir, writeFile } from "fs/promises";
 import { existsSync } from "fs";
 import { join } from "path";
 import type { WorkflowNode } from "../../shared/types";
+import { t } from "../i18n";
 
 /** 一次运行在工作区里的产物根目录 */
 export function createRunArtifactDir(
@@ -102,7 +103,9 @@ export async function writeJson(path: string, value: unknown): Promise<void> {
 /** 把长文本压到指定长度，供下游提示词使用 */
 export function truncate(text: string, max: number): string {
   const trimmed = text.trim();
-  return trimmed.length > max ? `${trimmed.slice(0, max)}\n…（已截断）` : trimmed;
+  return trimmed.length > max
+    ? `${trimmed.slice(0, max)}\n…${t("workflows.artifacts.truncated")}`
+    : trimmed;
 }
 
 /**

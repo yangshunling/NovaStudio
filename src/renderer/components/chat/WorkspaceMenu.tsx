@@ -14,6 +14,8 @@ import { Check, Folder, FolderCog, FolderMinus, Search } from "lucide-react";
 import type { Project } from "@shared/types";
 import { ipc } from "../../lib/ipc";
 import { shortPath } from "../../lib/utils";
+import { translate, type Locale } from "@shared/i18n";
+import { useT } from "../../i18n";
 
 interface WorkspaceMenuItem {
   key: string;
@@ -52,10 +54,12 @@ export function buildWorkspaceItems({
   projects,
   currentProjectId,
   defaultCwd,
+  locale = "zh-CN",
 }: {
   projects: Project[];
   currentProjectId: string | null;
   defaultCwd: string | null;
+  locale?: Locale;
 }): WorkspaceMenuItem[] {
   const items: WorkspaceMenuItem[] = [];
 
@@ -65,8 +69,10 @@ export function buildWorkspaceItems({
       key: "workspace:none",
       kind: "default",
       id: null,
-      name: "不使用工作区",
-      detail: defaultCwd ? shortPath(defaultCwd) : "在默认目录中运行",
+      name: translate(locale, "chat.workspace.defaultName"),
+      detail: defaultCwd
+        ? shortPath(defaultCwd)
+        : translate(locale, "chat.workspace.defaultDetail"),
       title: defaultCwd ?? undefined,
       current: false,
     });
@@ -88,8 +94,8 @@ export function buildWorkspaceItems({
     key: "workspace:manage",
     kind: "manage",
     id: null,
-    name: "管理工作区…",
-    detail: "新增 / 删除工作区",
+    name: translate(locale, "chat.workspace.manage"),
+    detail: translate(locale, "chat.workspace.manageDetail"),
     current: false,
   });
 
@@ -123,7 +129,7 @@ export function WorkspaceMenuPanel({
   items,
   hoverIdx,
   emptyHint,
-  headerLabel = "选择工作区",
+  headerLabel,
   align = "left",
   onHover,
   onSelect,
@@ -149,6 +155,7 @@ export function WorkspaceMenuPanel({
   searchRef?: React.Ref<HTMLInputElement>;
 }) {
   /** 管理项固定在底部，不参与列表滚动，但共享同一套键盘索引 */
+  const t = useT();
   const manageIndex = items.findIndex((item) => item.kind === "manage");
   const manage = manageIndex >= 0 ? items[manageIndex] : null;
   const listed = items.filter((item) => item.kind !== "manage");
@@ -204,10 +211,10 @@ export function WorkspaceMenuPanel({
     >
       <div className="flex items-center gap-1 px-2 pb-1 pt-0.5">
         <span className="min-w-0 flex-1 truncate ui-type-sub text-text-muted">
-          {headerLabel}
+          {headerLabel ?? t("chat.workspace.header")}
         </span>
         <span className="shrink-0 ui-type-sub text-text-muted/70">
-          ↑↓ 选择
+          {t("chat.selector.navHint")}
         </span>
       </div>
 
@@ -219,7 +226,7 @@ export function WorkspaceMenuPanel({
               ref={searchRef}
               value={query ?? ""}
               onChange={(e) => onQueryChange(e.target.value)}
-              placeholder="搜索工作区"
+              placeholder={t("chat.workspace.searchPlaceholder")}
               className="min-w-0 flex-1 bg-transparent ui-type-note text-text outline-none placeholder:text-text-muted"
             />
           </div>
@@ -229,7 +236,7 @@ export function WorkspaceMenuPanel({
       <div className="min-h-0 flex-1 overflow-y-auto">
         {listed.length === 0 ? (
           <div className="px-2.5 py-2 ui-type-note text-text-muted">
-            {query?.trim() ? "没有匹配的工作区" : emptyHint}
+            {query?.trim() ? t("chat.workspace.noMatches") : emptyHint}
           </div>
         ) : (
           items.map((item, index) =>

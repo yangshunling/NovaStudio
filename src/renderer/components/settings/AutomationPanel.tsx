@@ -9,6 +9,7 @@ import { DEFAULT_SETTINGS } from "@shared/types";
 import { clamp } from "@shared/math";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import { Select } from "../ui/Select";
+import { useT } from "../../i18n";
 import {
   SettingsCard,
   SettingsPage,
@@ -92,6 +93,7 @@ function NumberSetting({
 }
 
 export function AutomationPanel() {
+  const t = useT();
   const automationConcurrency = useAppSettingsStore(
     (s) => s.automationConcurrency,
   );
@@ -103,13 +105,15 @@ export function AutomationPanel() {
 
   return (
     <SettingsPage
-      title="自动化"
-      description="自动化看板的任务执行与调度参数，修改后立即生效。"
+      title={t("settings.automation.title")}
+      description={t("settings.automation.description")}
     >
-      <SettingsCard title="调度">
+      <SettingsCard title={t("settings.automation.schedule.title")}>
         <SettingsRow
-          label="并发数"
-          hint={`同时执行的任务数上限，默认 ${DEFAULT_SETTINGS.automationConcurrency}。`}
+          label={t("settings.automation.concurrency.label")}
+          hint={t("settings.automation.concurrency.hint", {
+            default: DEFAULT_SETTINGS.automationConcurrency,
+          })}
         >
           <Select
             value={String(automationConcurrency)}
@@ -120,33 +124,37 @@ export function AutomationPanel() {
             minMenuWidth={120}
             options={CONCURRENCY_OPTIONS.map((n) => ({
               value: String(n),
-              label: `${n} 个`,
+              label: t("settings.automation.concurrency.option", { count: n }),
             }))}
           />
         </SettingsRow>
 
         <SettingsRow
-          label="看板扫描周期"
-          hint={`默认 ${DEFAULT_SETTINGS.automationPollIntervalSec} 秒；间隔过短会增加性能开销。`}
+          label={t("settings.automation.poll.label")}
+          hint={t("settings.automation.poll.hint", {
+            default: DEFAULT_SETTINGS.automationPollIntervalSec,
+          })}
         >
           <NumberSetting
             value={automationPollIntervalSec}
             min={POLL_INTERVAL_MIN}
             max={POLL_INTERVAL_MAX}
-            unit="秒"
+            unit={t("settings.automation.unit.seconds")}
             onCommit={(next) => void update({ automationPollIntervalSec: next })}
           />
         </SettingsRow>
 
         <SettingsRow
-          label="单次运行超时"
-          hint={`默认 ${DEFAULT_SETTINGS.agentTimeoutMinutes} 分钟；超过后中断并记为失败。`}
+          label={t("settings.automation.timeout.label")}
+          hint={t("settings.automation.timeout.hint", {
+            default: DEFAULT_SETTINGS.agentTimeoutMinutes,
+          })}
         >
           <NumberSetting
             value={agentTimeoutMinutes}
             min={TIMEOUT_MIN}
             max={TIMEOUT_MAX}
-            unit="分钟"
+            unit={t("settings.automation.unit.minutes")}
             onCommit={(next) => void update({ agentTimeoutMinutes: next })}
           />
         </SettingsRow>

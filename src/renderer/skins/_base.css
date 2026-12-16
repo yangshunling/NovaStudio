@@ -105,6 +105,9 @@
   --c-layout-session-list: 268px;
   --c-layout-workspace: clamp(240px, 28vw, 320px);
   --c-layout-drawer: 560px;
+  /* 文本弱化层级（各皮肤可覆盖；默认退化为 muted，保证旧皮肤仍可用） */
+  --c-text-faint: var(--c-text-muted);
+  --c-placeholder: var(--c-text-muted);
   --c-layout-header: 56px;
   /* Windows 自绘标题栏高度：只装品牌与窗口控制，不承担页面级操作。
    * 48px 留出更从容的上下留白，14px 标语与 32px 窗口按钮居中排布 */

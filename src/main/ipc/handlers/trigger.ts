@@ -7,6 +7,7 @@
 
 import * as db from "../../db/sqlite";
 import { handle } from "../register";
+import { t } from "../../i18n";
 import {
   nextTriggerFireAt,
   normalizeTriggerSchedule,
@@ -16,7 +17,7 @@ import type { WorkflowTriggerDraft } from "../../../shared/types";
 /** 标题必填；说明与规则统一清洗，避免把非法时间写进库 */
 function normalizeDraft(draft: WorkflowTriggerDraft): WorkflowTriggerDraft {
   const title = draft.title.trim();
-  if (!title) throw new Error("触发器标题不能为空");
+  if (!title) throw new Error(t("shell.main.trigger.titleRequired"));
   return {
     title,
     description: draft.description?.trim() ?? "",

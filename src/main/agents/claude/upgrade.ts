@@ -17,8 +17,10 @@ import type {
   AgentUpgradeResult,
 } from "../../../shared/contracts/agent";
 import { probeVersion } from "../probe";
-import { execCli, spawnChild, stripAnsi, type Transport } from "../transport";
+import { execCli, spawnChild, stripAnsi } from "../transport";
+import { trackChildProcess } from "../child-processes";
 import { errorMessage } from "../../../shared/error";
+import { t } from "../../i18n";
 
 const BIN = "claude";
 const NPM_PACKAGE = "@anthropic-ai/claude-code";
@@ -35,21 +37,6 @@ const OUTPUT_LIMIT = 32 * 1024;
 
 /** 同一时间只允许一个升级任务：npm 全局安装目录不能并发写 */
 let inFlight = false;
-
-/**
- * 正在执行的安装 / 升级命令。
- *
- * 这些子进程不属于 Agent 会话，退出流程原来完全不知道它们的存在：
- * 关掉 Nova 后 npm / node 会变成孤儿继续写全局目录。这里登记起来，
- * 由主进程在退出时统一终止整棵进程树。
- */
-const activeCommands = new Set<Transport>();
-
-/** 应用退出时终止所有安装 / 升级子进程（由主进程调用） */
-export function shutdownUpgradeCommands(): void {
-  for (const transport of activeCommands) transport.kill();
-  activeCommands.clear();
-}
 
 /** 把 `2.1.322` / `v2.1.0-beta.1` 拆成可比较的片段 */
 function parseVersion(version: string): { parts: number[]; pre: string } {
@@ -97,7 +84,7 @@ async function fetchLatestVersion(): Promise<LatestVersion> {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const body = (await response.json()) as { version?: unknown };
     if (typeof body.version !== "string" || !body.version.trim()) {
-      throw new Error("registry 未返回版本号");
+      throw new Error(t("agents.error.registryNoVersion"));
     }
     return { version: body.version.trim(), source: "npm registry" };
   } catch (registryError) {
@@ -107,12 +94,15 @@ async function fetchLatestVersion(): Promise<LatestVersion> {
         NPM_VIEW_TIMEOUT_MS,
       );
       const match = stdout.match(/\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/);
-      if (!match) throw new Error("未解析到版本号");
+      if (!match) throw new Error(t("agents.error.versionNotParsed"));
       return { version: match[0], source: "npm view" };
     } catch (npmError) {
       return {
         source: "npm registry",
-        error: `无法获取最新版本：${errorMessage(registryError)}；npm view 也失败：${errorMessage(npmError)}`,
+        error: t("agents.error.latestVersionFetchFailed", {
+          registryError: errorMessage(registryError),
+          npmError: errorMessage(npmError),
+        }),
       };
     }
   }
@@ -124,6 +114,9 @@ interface CommandResult {
   timedOut: boolean;
 }
 
+/** kill 后等待 exit 回调的兜底时间：超时仍未回调也要 resolve，避免 inFlight 永久锁死 */
+const KILL_EXIT_FALLBACK_MS = 3000;
+
 /** 执行一条升级命令，边收集输出边通过回调推送 */
 function runCommand(
   args: string[],
@@ -133,7 +126,19 @@ function runCommand(
   return new Promise((resolve) => {
     let output = "";
     let timedOut = false;
+    let settled = false;
     let timer: NodeJS.Timeout | undefined;
+    let killFallback: NodeJS.Timeout | undefined;
+    let untrack: () => void = () => {};
+
+    const finish = (code: number): void => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      if (killFallback) clearTimeout(killFallback);
+      untrack();
+      resolve({ code, output, timedOut });
+    };
 
     const append = (raw: string): void => {
       const text = stripAnsi(raw);
@@ -150,20 +155,20 @@ function runCommand(
       {
         onData: append,
         onStderr: append,
-        onExit: (code) => {
-          if (timer) clearTimeout(timer);
-          activeCommands.delete(transport);
-          resolve({ code, output, timedOut });
-        },
+        onExit: (code) => finish(code),
       },
     );
-
-    activeCommands.add(transport);
+    // 登记到主进程的一次性子进程表，应用退出时统一终止整棵进程树
+    untrack = trackChildProcess(transport);
 
     timer = setTimeout(() => {
       timedOut = true;
-      // transport.kill 在 Windows 上会终止整棵进程树
+      // transport.kill 在 Windows 上会终止整棵进程树；
+      // 某些平台 kill 后可能收不到 exit 回调，兜底 resolve 防止失控
       transport.kill();
+      if (!settled) {
+        killFallback = setTimeout(() => finish(-1), KILL_EXIT_FALLBACK_MS);
+      }
     }, timeoutMs);
 
     // 升级命令不读 stdin；保持打开可能让某些包管理器等待输入
@@ -175,7 +180,10 @@ function runCommand(
 export async function checkClaudeUpgrade(): Promise<AgentUpgradeCheck> {
   const status = await probeVersion(BIN);
   if (!status.installed) {
-    return { updateAvailable: false, error: "未检测到 Claude Code，请先安装" };
+    return {
+      updateAvailable: false,
+      error: t("agents.error.claudeNotInstalled"),
+    };
   }
 
   const latest = await fetchLatestVersion();
@@ -211,7 +219,7 @@ export async function installClaude(
   onOutput?: (chunk: string) => void,
 ): Promise<AgentInstallResult> {
   if (inFlight) {
-    return { ok: false, error: "已有安装或升级任务正在进行，请稍候" };
+    return { ok: false, error: t("agents.error.taskInProgress") };
   }
   inFlight = true;
 
@@ -222,7 +230,7 @@ export async function installClaude(
       return {
         ok: true,
         version: existing.version,
-        output: "Claude Code 已安装，无需重复安装。",
+        output: t("agents.install.alreadyInstalled"),
       };
     }
 
@@ -232,7 +240,7 @@ export async function installClaude(
       onOutput?.(chunk);
     };
 
-    emit(`正在安装 ${NPM_PACKAGE}…\n> npm install -g ${NPM_PACKAGE}@latest\n`);
+    emit(t("agents.install.installingLog", { pkg: NPM_PACKAGE }));
 
     const result = await runCommand(
       ["npm", "install", "-g", `${NPM_PACKAGE}@latest`],
@@ -244,7 +252,7 @@ export async function installClaude(
       return {
         ok: false,
         output: collected,
-        error: "安装超时，请检查网络后重试",
+        error: t("agents.error.installTimeout"),
       };
     }
 
@@ -253,8 +261,8 @@ export async function installClaude(
         ok: false,
         output: collected,
         error: NPM_NOT_FOUND.test(result.output)
-          ? "未找到 npm，请先安装 Node.js（附带 npm），或按下方命令手动安装"
-          : "安装命令执行失败，详情见上方日志",
+          ? t("agents.error.npmNotFound")
+          : t("agents.error.installCommandFailed"),
       };
     }
 
@@ -267,7 +275,7 @@ export async function installClaude(
       return {
         ok: false,
         output: collected,
-        error: "安装命令已执行，但当前进程还找不到 claude；请重启 Nova 刷新 PATH 后重试",
+        error: t("agents.error.installNotDetected"),
       };
     }
 
@@ -291,14 +299,14 @@ export async function upgradeClaude(
   onOutput?: (chunk: string) => void,
 ): Promise<AgentUpgradeResult> {
   if (inFlight) {
-    return { ok: false, error: "已有安装或升级任务正在进行，请稍候" };
+    return { ok: false, error: t("agents.error.taskInProgress") };
   }
   inFlight = true;
 
   try {
     const before = await probeVersion(BIN);
     if (!before.installed) {
-      return { ok: false, error: "未检测到 Claude Code，请先安装" };
+      return { ok: false, error: t("agents.error.claudeNotInstalled") };
     }
 
     let collected = "";
@@ -307,7 +315,7 @@ export async function upgradeClaude(
       onOutput?.(chunk);
     };
 
-    emit("正在检查并升级 Claude Code…\n");
+    emit(t("agents.upgrade.checkingLog"));
 
     const primary = await runCommand([BIN, "update"], UPGRADE_TIMEOUT_MS, emit);
     let after = await probeVersion(BIN);
@@ -325,7 +333,7 @@ export async function upgradeClaude(
       const managesExternally =
         /package manager|managed by|npm|pnpm|yarn|brew/i.test(primary.output);
       if (primary.code !== 0 || managesExternally) {
-        emit(`\n[回退] npm install -g ${NPM_PACKAGE}@latest\n`);
+        emit(t("agents.upgrade.fallbackLog", { pkg: NPM_PACKAGE }));
         await runCommand(
           ["npm", "install", "-g", `${NPM_PACKAGE}@latest`],
           UPGRADE_TIMEOUT_MS,
@@ -358,10 +366,10 @@ export async function upgradeClaude(
       version,
       output,
       error: primary.timedOut
-        ? "升级超时，请检查网络后重试"
+        ? t("agents.error.upgradeTimeout")
         : primary.code !== 0
-          ? "升级命令执行失败，详情见上方日志"
-          : "升级命令已执行，但版本未发生变化",
+          ? t("agents.error.upgradeCommandFailed")
+          : t("agents.error.upgradeNoChange"),
     };
   } catch (err) {
     return { ok: false, error: errorMessage(err) };

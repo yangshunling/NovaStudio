@@ -35,6 +35,8 @@
   --c-text: #14171b;
   --c-text-secondary: #4c545d;
   --c-text-muted: #636d77;
+  --c-text-faint: #757f89;
+  --c-placeholder: #5c6670;
 
   /* === 强调色：品牌深蓝（取自 logo 左半），白字对比约 7:1 === */
   --c-accent: #0f57b0;

@@ -103,6 +103,151 @@ function writeHighlightCache(key: string, html: string): void {
   }
 }
 
+/**
+ * 单块代码高亮上限。
+ *
+ * Oniguruma 是同步执行的：超大代码块（例如整文件预览 / 超长工具输出）
+ * 一次 tokenize 就能占满主线程数百毫秒甚至更久，且生成的 span DOM 本身
+ * 也会让布局/绘制雪崩。超过上限时退化为纯文本显示。
+ */
+const MAX_HIGHLIGHT_CHARS = 120_000;
+const MAX_HIGHLIGHT_LINES = 4_000;
+
+/** 是否值得交给 Shiki 高亮（过大时返回 false，调用方保持纯文本） */
+export function canHighlight(code: string): boolean {
+  if (code.length > MAX_HIGHLIGHT_CHARS) return false;
+  if (code.length <= MAX_HIGHLIGHT_LINES) return true;
+  let lines = 1;
+  let index = -1;
+  while ((index = code.indexOf("\n", index + 1)) !== -1) {
+    lines += 1;
+    if (lines > MAX_HIGHLIGHT_LINES) return false;
+  }
+  return true;
+}
+
+/**
+ * 分帧高亮队列。
+ *
+ * 一条回复结束时，所有代码块的 effect 会在同一次提交里同时触发；若每个
+ * 都同步 tokenize，就会形成一次明显的主线程长任务。这里改为按空闲时间
+ * 逐块处理（每片约 8ms），既保留高亮结果又把长任务切成小块。
+ */
+const highlightTasks: Array<() => void> = [];
+let drainScheduled = false;
+/** 每个空闲片最多连续占用主线程的时间（ms） */
+const SLICE_BUDGET_MS = 8;
+
+function drainHighlightTasks(): void {
+  drainScheduled = false;
+  const start = performance.now();
+  while (highlightTasks.length > 0) {
+    const task = highlightTasks.shift()!;
+    try {
+      task();
+    } catch {
+      // 单个块失败不影响其它块
+    }
+    if (performance.now() - start >= SLICE_BUDGET_MS) break;
+  }
+  if (highlightTasks.length > 0) scheduleDrain();
+}
+
+function scheduleDrain(): void {
+  if (drainScheduled) return;
+  drainScheduled = true;
+  if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+    window.requestIdleCallback(() => drainHighlightTasks(), { timeout: 200 });
+  } else {
+    setTimeout(drainHighlightTasks, 0);
+  }
+}
+
+/** 解析实际使用的语言 / 主题并生成缓存键；高亮器未就绪或解析失败返回 null */
+function resolveHighlight(
+  code: string,
+  lang: string,
+  codeTheme: string,
+): { key: string; safeLang: string; safeTheme: string } | null {
+  if (!highlighter) return null;
+  try {
+    const loadedLangs = highlighter.getLoadedLanguages();
+    const safeLang = loadedLangs.includes(lang) ? lang : "text";
+    const loadedThemes = highlighter.getLoadedThemes();
+    const safeTheme = loadedThemes.includes(codeTheme)
+      ? codeTheme
+      : loadedThemes[0];
+    return {
+      key: `${safeTheme}\u0000${safeLang}\u0000${code}`,
+      safeLang,
+      safeTheme,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** 只查缓存、不执行 tokenize（调度器在入队前判断能否立即回调） */
+function peekHighlightCache(
+  code: string,
+  lang: string,
+  codeTheme: string,
+): string | undefined {
+  if (!canHighlight(code)) return undefined;
+  const resolved = resolveHighlight(code, lang, codeTheme);
+  if (!resolved) return undefined;
+  return readHighlightCache(resolved.key);
+}
+
+/**
+ * 把高亮任务推入分帧队列，返回取消函数（组件卸载 / 内容变化时调用）。
+ *
+ * 高亮器尚未就绪时会先等待初始化，再进入队列；超出大小上限时回调 null，
+ * 调用方保持纯文本。
+ */
+export function highlightCodeScheduled(
+  code: string,
+  lang: string,
+  codeTheme: string,
+  onResult: (html: string | null) => void,
+): () => void {
+  let cancelled = false;
+
+  const enqueue = (): void => {
+    if (cancelled) return;
+    // 已加载时先查 LRU 缓存：命中后直接回调，无需排队（不触发 tokenize）
+    const cached = peekHighlightCache(code, lang, codeTheme);
+    if (cached !== undefined) {
+      onResult(cached);
+      return;
+    }
+    highlightTasks.push(() => {
+      if (cancelled) return;
+      const html = highlightCodeSync(code, lang, codeTheme);
+      if (!cancelled) onResult(html);
+    });
+    scheduleDrain();
+  };
+
+  if (!canHighlight(code)) {
+    onResult(null);
+    return () => {};
+  }
+  if (!highlighter) {
+    void getHighlighter()
+      .then(() => enqueue())
+      .catch(() => {
+        // 加载失败保持纯文本
+      });
+  } else {
+    enqueue();
+  }
+
+  return () => {
+    cancelled = true;
+  };
+}
+
 /** 获取 Shiki 高亮器（单例）。首次调用会异步初始化，后续直接返回缓存 */
 export function getHighlighter(): Promise<HighlighterCore> {
   if (highlighter) return Promise.resolve(highlighter);
@@ -132,20 +277,19 @@ export function highlightCodeSync(
   codeTheme: string,
 ): string | null {
   if (!highlighter) return null;
+  if (!canHighlight(code)) return null;
 
   try {
-    const loadedLangs = highlighter.getLoadedLanguages();
-    const safeLang = loadedLangs.includes(lang) ? lang : "text";
-
-    const loadedThemes = highlighter.getLoadedThemes();
-    const safeTheme = loadedThemes.includes(codeTheme) ? codeTheme : loadedThemes[0];
-
-    const key = `${safeTheme}\u0000${safeLang}\u0000${code}`;
-    const cached = readHighlightCache(key);
+    const resolved = resolveHighlight(code, lang, codeTheme);
+    if (!resolved) return null;
+    const cached = readHighlightCache(resolved.key);
     if (cached !== undefined) return cached;
 
-    const html = highlighter.codeToHtml(code, { lang: safeLang, theme: safeTheme });
-    writeHighlightCache(key, html);
+    const html = highlighter.codeToHtml(code, {
+      lang: resolved.safeLang,
+      theme: resolved.safeTheme,
+    });
+    writeHighlightCache(resolved.key, html);
     return html;
   } catch {
     return null;
@@ -167,8 +311,8 @@ export function prewarmHighlighter(): void {
     });
   };
   if (typeof window !== "undefined" && "requestIdleCallback" in window) {
-    window.requestIdleCallback(run, { timeout: 3000 });
+    window.requestIdleCallback(run, { timeout: 6000 });
   } else {
-    setTimeout(run, 1500);
+    setTimeout(run, 2500);
   }
 }

@@ -41,21 +41,33 @@ export interface ContextMenuController<T> {
 export function useContextMenu<T>(
   width: number,
   height: number,
+  options?: { restoreFocus?: boolean },
 ): ContextMenuController<T> {
   const { menu, closing, openMenu, closeMenu } = useMenuState<ContextMenuSpot<T>>();
   const ref = useRef<HTMLDivElement>(null);
+  /** 默认开启：Esc 关闭菜单时把焦点归还给打开前的触发元素 */
+  const restoreFocus = options?.restoreFocus !== false;
+  const restoreRef = useRef<HTMLElement | null>(null);
 
-  // 外部点击 / Esc / 滚动 / 窗口缩放时关闭
-  useDismissableLayer(Boolean(menu), closeMenu, [ref]);
+  // 外部点击 / Esc / 滚动 / 窗口缩放时关闭；Esc 时 useDismissableLayer 会恢复 restoreRef
+  useDismissableLayer(Boolean(menu), closeMenu, [ref], restoreRef);
 
   const open = useCallback(
     (value: T, x: number, y: number, heightOverride?: number) => {
+      // 记录打开前的焦点元素，避免菜单关闭后焦点落到被卸载的节点 / body
+      if (
+        restoreFocus &&
+        document.activeElement instanceof HTMLElement &&
+        document.activeElement !== document.body
+      ) {
+        restoreRef.current = document.activeElement;
+      }
       openMenu({
         value,
         ...clampMenuPosition(x, y, { width, height: heightOverride ?? height }),
       });
     },
-    [openMenu, width, height],
+    [openMenu, width, height, restoreFocus],
   );
 
   const openAt = useCallback(

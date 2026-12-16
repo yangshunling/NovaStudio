@@ -17,6 +17,7 @@ import {
   BindChip,
 } from "../AssetBindTab";
 import type { EmployeeKnowledge, KnowledgeBaseAsset } from "@shared/types";
+import { useT } from "../../../i18n";
 
 export function KnowledgeTab({
   bases,
@@ -25,21 +26,26 @@ export function KnowledgeTab({
   bases: EmployeeKnowledge[];
   onChange: (bases: EmployeeKnowledge[]) => void;
 }) {
+  const t = useT();
   /** 与知识库页共用同一份缓存，打开员工抽屉不会再次扫描目录 */
   const { items: catalog, loading, error: loadError } =
     useAssetCatalog(useKnowledgeBasesStore);
 
   return (
     <AssetBindTab<KnowledgeBaseAsset, EmployeeKnowledge>
-      intro="直接在下方列表中添加这位员工可引用的 Markdown 资料。知识库统一在「知识库」页面管理，这里只保存引用；工作流执行时会作为员工能力的一部分交给 Agent。"
+      intro={t("assets.kbTab.intro")}
       catalog={catalog}
       loading={loading}
-      error={loadError ? `知识库加载失败：${loadError}` : null}
-      loadingText="正在扫描知识库"
+      error={
+        loadError
+          ? t("assets.kbTab.loadFailed", { error: loadError })
+          : null
+      }
+      loadingText={t("assets.kbTab.scanning")}
       empty={{
         icon: Library,
-        text: "知识库还是空的",
-        hint: "请先在「知识库」页面创建并上传 Markdown 文档。",
+        text: t("assets.kbTab.empty"),
+        hint: t("assets.kbTab.emptyHint"),
       }}
       bindings={bases}
       onChange={onChange}
@@ -50,8 +56,8 @@ export function KnowledgeTab({
         name: asset.name,
         enabled: true,
       })}
-      toggleLabel="启用知识库"
-      orphanHint="以下绑定已失效（知识库已不存在）："
+      toggleLabel={t("assets.kbTab.toggle")}
+      orphanHint={t("assets.kbTab.orphanHint")}
       renderAssetMeta={(asset) => (
         <>
           <AssetBindName name={asset.name}>
@@ -61,30 +67,30 @@ export function KnowledgeTab({
             title={asset.path}
             className="mt-0.5 line-clamp-2 ui-type-body text-text-muted"
           >
-            {asset.description || "暂无简介"}
+            {asset.description || t("assets.kbTab.noDesc")}
           </p>
         </>
       )}
       renderAssetNote={(asset) =>
         asset.documentCount === 0 ? (
           <p className="mt-1.5 ui-type-note text-text-muted">
-            这个知识库还没有文档，运行时会自动跳过。
+            {t("assets.kbTab.noDocs")}
           </p>
         ) : null
       }
       renderOrphanMeta={(binding) => (
         <>
           <AssetBindName name={binding.name || binding.assetId}>
-            <BindChip tone="error">已失效</BindChip>
+            <BindChip tone="error">{t("assets.kbTab.invalid")}</BindChip>
           </AssetBindName>
           <p className="mt-0.5 truncate ui-type-code text-text-muted">
-            知识库不存在
+            {t("assets.kbTab.notExist")}
           </p>
         </>
       )}
       renderOrphanNote={() => (
         <p className="mt-1.5 ui-type-note text-error">
-          知识库已不存在（可能已被删除）。请移除后从知识库列表重新选择。
+          {t("assets.kbTab.missingNote")}
         </p>
       )}
     />

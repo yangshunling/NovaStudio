@@ -7,12 +7,13 @@
  * - Enter 选中高亮项，Esc 关闭，方向和 Tab 键可正常操作。
  */
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 import { FORM_INPUT_CLASS } from "./Field";
 import { estimateMenuHeight, placePopup } from "../../lib/popup";
 import { useDismissableLayer } from "../../hooks/useDismissableLayer";
+import { useT } from "../../i18n";
 
 export interface ComboboxOption {
   value: string;
@@ -41,6 +42,10 @@ interface ComboboxProps {
   /** 输入框文字样式（跟随当前选中字体） */
   inputStyle?: CSSProperties;
   "aria-label"?: string;
+  /** Field cloneElement 注入：把外层 label / 说明关联到输入框 */
+  id?: string;
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
 }
 
 export function Combobox({
@@ -55,7 +60,13 @@ export function Combobox({
   optionStyle,
   inputStyle,
   "aria-label": ariaLabel,
+  id,
+  "aria-labelledby": ariaLabelledBy,
+  "aria-describedby": ariaDescribedBy,
 }: ComboboxProps) {
+  const t = useT();
+  const listboxId = useId();
+  const optionId = (index: number) => `${listboxId}-option-${index}`;
   const [open, setOpen] = useState(false);
   /** null = 未输入关键字，展示全部候选 */
   const [query, setQuery] = useState<string | null>(null);
@@ -131,7 +142,18 @@ export function Combobox({
     );
   }, [visibleOptions]);
 
+  // 高亮项滚动进可视区（长列表用方向键移动时不会跑出视野）
+  useEffect(() => {
+    if (!open) return;
+    const active = menuRef.current?.querySelector<HTMLElement>(
+      `[data-option-index="${activeIndex}"]`,
+    );
+    active?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex, open]);
+
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    // 中文输入法选词期间的回车 / 方向键属于输入法，不要当成选择或关闭
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === "Escape") {
       event.preventDefault();
       close();
@@ -169,6 +191,7 @@ export function Combobox({
     <div ref={wrapperRef} className={`relative ${className}`}>
       <input
         ref={inputRef}
+        id={id}
         value={displayValue}
         placeholder={inputPlaceholder}
         style={inputStyle}
@@ -176,8 +199,16 @@ export function Combobox({
         autoComplete="off"
         role="combobox"
         aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
+        aria-describedby={ariaDescribedBy}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls={open ? listboxId : undefined}
+        aria-activedescendant={
+          open && visibleOptions[activeIndex]
+            ? optionId(activeIndex)
+            : undefined
+        }
         aria-autocomplete="list"
         onChange={(event) => {
           const next = event.target.value;
@@ -203,7 +234,7 @@ export function Combobox({
       <button
         type="button"
         tabIndex={-1}
-        aria-label="展开候选项"
+        aria-label={t("shell.action.expandOptions")}
         onClick={() => {
           if (open) close();
           else openMenu();
@@ -221,6 +252,7 @@ export function Combobox({
         createPortal(
           <div
             ref={menuRef}
+            id={listboxId}
             role="listbox"
             tabIndex={-1}
             data-nova-combobox-menu=""
@@ -234,7 +266,7 @@ export function Combobox({
           >
             {visibleOptions.length === 0 ? (
               <div className="px-2.5 py-2 ui-type-note text-text-muted">
-                {freeText ? "无匹配项，可直接输入自定义值" : "无匹配项"}
+                {freeText ? t("shell.combobox.noMatchFreeText") : t("shell.combobox.noMatch")}
               </div>
             ) : (
               visibleOptions.map((option, index) => {
@@ -243,8 +275,11 @@ export function Combobox({
                 return (
                   <button
                     key={option.value}
+                    id={optionId(index)}
                     type="button"
                     role="option"
+                    tabIndex={-1}
+                    data-option-index={index}
                     aria-selected={selected}
                     onMouseEnter={() => setActiveIndex(index)}
                     onClick={() => pick(option)}

@@ -19,10 +19,13 @@ import { create } from "zustand";
 import { ipc } from "../lib/ipc";
 import { confirmLeaveUnsaved } from "../lib/unsaved-guard";
 import { newId } from "../lib/utils";
+import { errorMessage } from "@shared/error";
+import { t } from "../i18n";
 import { toast } from "./toast";
 import { appendEvent } from "@shared/agent-events";
 import { DEFAULT_PERMISSION_MODE } from "@shared/permission";
 import { usePermissionPromptStore } from "./permissionPrompt";
+import { useComposerDraftsStore } from "./composerDrafts";
 import type { AgentInfo } from "@shared/contracts/agent";
 import type {
   AgentEvent,
@@ -51,6 +54,25 @@ type ViewMode =
 
 /** 尚未创建会话时的草稿桶 key；UUID 会话 id 不会与之冲突 */
 export const NEW_SESSION_DRAFT_KEY = "__new__";
+
+/** 右侧工作区面板展开偏好：重启后保持上次状态 */
+const SHOW_WORKSPACE_KEY = "nova-show-workspace";
+
+function readShowWorkspacePreference(): boolean {
+  try {
+    return localStorage.getItem(SHOW_WORKSPACE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeShowWorkspacePreference(show: boolean): void {
+  try {
+    localStorage.setItem(SHOW_WORKSPACE_KEY, show ? "1" : "0");
+  } catch {
+    // 存储不可用时只影响下次启动的默认状态
+  }
+}
 
 /**
  * 暂存区里的一条消息。
@@ -111,6 +133,12 @@ interface ChatState {
   queuedBySession: Record<string, QueuedMessage[]>;
   /** 正在回放历史的会话 id（供聊天区显示进度条；null 表示空闲） */
   loadingHistoryFor: string | null;
+  /** 会话列表加载失败原因；null 表示正常（与「确实没有会话」区分） */
+  sessionsError: string | null;
+  /** 各会话历史回放失败原因（按会话 id）：界面显示错误态与重试，而不是假空态 */
+  historyErrorBySession: Record<string, string>;
+  /** 各会话「载入更早消息」失败原因（按会话 id） */
+  earlierErrorBySession: Record<string, string>;
   /** 当前选中的 Agent；空字符串表示尚未确定 */
   selectedAgentId: string;
   /** 新会话要使用的数字员工；null 表示不使用（走全局配置） */
@@ -148,6 +176,12 @@ interface ChatState {
   sessionsLoaded: boolean;
   /** 从「提示词」页带到会话输入框的正文；ChatArea 消费后清空 */
   pendingPrompt: string | null;
+  /** 新会话首条消息在会话创建期间先展示的乐观预览；创建完成或失败后清空 */
+  pendingFirstMessage: {
+    display: string;
+    hasImages: boolean;
+    references: DisplayReference[];
+  } | null;
 
   // 项目（工作目录）
   loadProjects: () => Promise<void>;
@@ -210,6 +244,13 @@ interface ChatState {
     images?: InputImage[],
     references?: DisplayReference[],
   ) => Promise<void>;
+  /**
+   * 重试某条失败助手回复所属的轮次：
+   * - 定位到该回复之前最近的用户消息（而不是会话最后一条）；
+   * - 携带该轮的图片 / 引用重新发送；
+   * - 复用原用户气泡并移除失败轮及之后的本地消息，不产生重复提问。
+   */
+  retryTurn: (assistantMessageId: string) => Promise<void>;
   abort: (sessionId?: string) => Promise<void>;
   /** 从暂存区移除一条；默认作用于当前会话 */
   removeQueuedMessage: (id: string, sessionId?: string) => void;
@@ -412,6 +453,16 @@ const activeEmployeeBySession = new Map<string, string | null>();
 let creatingSession: Promise<string> | null = null;
 
 /**
+ * 会话历史回放的请求序号表：sessionId → token。
+ *
+ * 用于两件事：
+ * - 同一会话的回放仍在途时重复点击（A → B → A）复用已有请求，不重复拉取；
+ * - 响应与 finally 只处理自己那一轮，避免旧请求提前清掉 loading 或覆盖新结果。
+ */
+let replayTokenSeq = 0;
+const replayRequests = new Map<string, number>();
+
+/**
  * 结构性事件：工具调用 / 结果 / 错误 / 整轮收敛。
  * 这类事件数量少、必须及时落到界面，不跟文本一起等 48ms。
  * usage 是纯元数据，归入文本批次即可。
@@ -525,8 +576,11 @@ async function dispatchPrompt(
   images?: InputImage[],
   display?: string,
   references?: DisplayReference[],
+  options?: { reuseUserMessageId?: string; skipUserRecord?: boolean },
 ): Promise<void> {
   if (useChatStore.getState().streamingBySession[sessionId]) return;
+  const reuseUserMessageId = options?.reuseUserMessageId;
+  const skipUserRecord = options?.skipUserRecord === true;
 
   /*
    * 乐观消息与主进程落库保持一致：正文用 displayPrompt，
@@ -554,7 +608,10 @@ async function dispatchPrompt(
   useChatStore.setState((s) => ({
     messagesBySession: {
       ...s.messagesBySession,
-      [sessionId]: [...(s.messagesBySession[sessionId] ?? []), userMsg],
+      // 重试已有轮次：复用原用户气泡，不再追加一条相同的提问
+      [sessionId]: reuseUserMessageId
+        ? (s.messagesBySession[sessionId] ?? [])
+        : [...(s.messagesBySession[sessionId] ?? []), userMsg],
     },
     streamingBySession: { ...s.streamingBySession, [sessionId]: true },
     stoppingBySession: { ...s.stoppingBySession, [sessionId]: false },
@@ -572,20 +629,24 @@ async function dispatchPrompt(
       images,
       display,
       references,
+      skipUserRecord,
     );
     if (!result.ok) throw new Error(result.error);
     if (result.canceled) {
       /*
        * 用户在准备阶段点了停止：主进程没有落用户消息、也没有拉起进程。
        * 移除这里的乐观消息并复位流式状态；不写错误气泡，队列保持暂停。
+       * 重试轮次的用户消息本就属于历史，不能随取消一起移除。
        */
       activeEmployeeBySession.delete(sessionId);
       useChatStore.setState((s) => ({
         messagesBySession: {
           ...s.messagesBySession,
-          [sessionId]: (s.messagesBySession[sessionId] ?? []).filter(
-            (message) => message.id !== userMsg.id,
-          ),
+          [sessionId]: reuseUserMessageId
+            ? (s.messagesBySession[sessionId] ?? [])
+            : (s.messagesBySession[sessionId] ?? []).filter(
+                (message) => message.id !== userMsg.id,
+              ),
         },
         streamingBySession: { ...s.streamingBySession, [sessionId]: false },
         stoppingBySession: { ...s.stoppingBySession, [sessionId]: false },
@@ -727,6 +788,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
   stoppingBySession: {},
   queuedBySession: {},
   loadingHistoryFor: null,
+  sessionsError: null,
+  historyErrorBySession: {},
+  earlierErrorBySession: {},
   selectedAgentId: "",
   selectedEmployeeId: null,
   selectedPermissionMode: DEFAULT_PERMISSION_MODE,
@@ -734,10 +798,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
   employeeIdBySession: {},
   viewMode: "chat",
   showSettings: false,
-  showWorkspace: false,
+  showWorkspace: readShowWorkspacePreference(),
   projectsLoaded: false,
   sessionsLoaded: false,
   pendingPrompt: null,
+  pendingFirstMessage: null,
 
   // ==========================================================================
   // 项目
@@ -849,11 +914,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
 
     if (state.streamingBySession[sessionId]) {
-      throw new Error("会话正在运行，请先停止再切换项目");
+      throw new Error(t("chat.store.error.runningSwitchProject"));
     }
 
     const result = await ipc.setSessionProject(sessionId, projectId);
-    if (!result) throw new Error("会话不存在");
+    if (!result) throw new Error(t("chat.session.error.sessionNotFound"));
     const { session, marker } = result;
     // 切换成功才写入内存：失败的选择不应影响下一个新会话的默认值
     lastUsedProjectId = session.projectId;
@@ -867,14 +932,20 @@ export const useChatStore = create<ChatState>((set, get) => ({
      * 所以只要 projectId 真的变了，队列一律作废。
      */
     const current = get();
-    const projectChanged = current.currentProjectId !== session.projectId;
+    // 与发起时的会话项目比较；等待期间用户可能已切到别的会话，
+    // 不能拿别的会话的 currentProjectId 来判断本会话是否换了工作区。
+    const projectChanged = state.currentProjectId !== session.projectId;
     const clearedQueueCount = projectChanged
       ? (current.queuedBySession[sessionId] ?? []).length
       : 0;
 
     set((s) => {
       const next: Partial<ChatState> = {
-        currentProjectId: session.projectId,
+        // 只有用户还停在这个会话时才更新「当前」工作区；
+        // 若等待期间已切到别的会话，只更新该会话自身的记录
+        ...(s.currentSessionId === sessionId
+          ? { currentProjectId: session.projectId }
+          : {}),
         sessions: s.sessions.map((se) =>
           se.id === session.id
             ? {
@@ -916,7 +987,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     });
 
     if (clearedQueueCount > 0) {
-      toast.info("工作区已切换，暂存消息已清空", 4000);
+      toast.info(t("chat.store.toast.workspaceSwitchedQueueCleared"), 4000);
     }
   },
 
@@ -960,10 +1031,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
   loadSessions: async () => {
     try {
       const sessions = await ipc.listSessions();
-      set({ sessions, sessionsLoaded: true });
+      set({ sessions, sessionsLoaded: true, sessionsError: null });
     } catch (err) {
-      // 失败也要结束加载态，否则会话列表会永远停在骨架屏
-      set({ sessionsLoaded: true });
+      // 失败也要结束加载态，否则会话列表会永远停在骨架屏；
+      // 同时记下错误，让列表区分「加载失败」与「还没有会话」
+      set({ sessionsLoaded: true, sessionsError: errorMessage(err) });
       throw err;
     }
   },
@@ -1008,15 +1080,27 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }
       return;
     }
-    // 同一会话的回放尚未返回时重复点击：忽略，避免重复发起
-    if (get().loadingHistoryFor === id) return;
+    // 同一会话的回放仍在途（例如 A → B → A）：复用请求，只恢复加载指示
+    if (replayRequests.has(id)) {
+      set({ loadingHistoryFor: id });
+      return;
+    }
 
     // 乐观切换：先亮起选中态并进入"历史回放中"状态，历史到达后再填充消息。
     // 否则 await 期间界面毫无反馈，用户会误以为没点上而反复点击。
-    set({ loadingHistoryFor: id });
+    const token = ++replayTokenSeq;
+    replayRequests.set(id, token);
+    set((s) => {
+      const historyErrorBySession = { ...s.historyErrorBySession };
+      delete historyErrorBySession[id];
+      return { loadingHistoryFor: id, historyErrorBySession };
+    });
     try {
       const session = await ipc.getSession(id, { limit: SESSION_PAGE_SIZE });
+      if (replayRequests.get(id) !== token) return;
       set((s) => {
+        const historyErrorBySession = { ...s.historyErrorBySession };
+        delete historyErrorBySession[id];
         const history = session?.messages ?? [];
         const existing = s.messagesBySession[id];
         // 回放期间用户可能已经发出了消息：保留这些新消息，避免被历史覆盖
@@ -1028,6 +1112,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           : history;
         const usage = summarizeUsage(merged);
         return {
+          historyErrorBySession,
           messagesBySession: { ...s.messagesBySession, [id]: merged },
           hasMoreBySession: {
             ...s.hasMoreBySession,
@@ -1056,11 +1141,20 @@ export const useChatStore = create<ChatState>((set, get) => ({
         };
       });
     } catch (err) {
-      // 回放失败不写入空桶，下一次点击会话仍可重试
+      // 回放失败不写入空桶：记住错误供消息区展示错误态与重试，而不是回落成空态
       console.error("[chat] 历史回放失败", err);
+      set((s) => ({
+        historyErrorBySession: {
+          ...s.historyErrorBySession,
+          [id]: errorMessage(err),
+        },
+      }));
     } finally {
-      // 只清除本次回放的标记（期间用户可能已切到别的会话）
-      if (get().loadingHistoryFor === id) set({ loadingHistoryFor: null });
+      // 只清理本轮请求与标记（期间用户可能已切到别的会话）
+      if (replayRequests.get(id) === token) {
+        replayRequests.delete(id);
+        if (get().loadingHistoryFor === id) set({ loadingHistoryFor: null });
+      }
     }
   },
 
@@ -1070,12 +1164,17 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const oldest = list[0];
     if (!oldest) return 0;
 
-    set((s) => ({
-      loadingEarlierBySession: {
-        ...s.loadingEarlierBySession,
-        [sessionId]: true,
-      },
-    }));
+    set((s) => {
+      const earlierErrorBySession = { ...s.earlierErrorBySession };
+      delete earlierErrorBySession[sessionId];
+      return {
+        loadingEarlierBySession: {
+          ...s.loadingEarlierBySession,
+          [sessionId]: true,
+        },
+        earlierErrorBySession,
+      };
+    });
     try {
       const session = await ipc.getSession(sessionId, {
         limit: SESSION_PAGE_SIZE,
@@ -1083,24 +1182,44 @@ export const useChatStore = create<ChatState>((set, get) => ({
         beforeId: oldest.id,
       });
       const older = session?.messages ?? [];
-      const existingIds = new Set(list.map((message) => message.id));
-      const merged = [
-        ...older.filter((message) => !existingIds.has(message.id)),
-        ...list,
-      ];
-      const added = merged.length - list.length;
-      const usage = summarizeUsage(merged);
-      set((s) => ({
-        messagesBySession: { ...s.messagesBySession, [sessionId]: merged },
-        hasMoreBySession: {
+      /*
+       * 必须在函数式 set 里读取最新消息桶再合并：等待 IPC 返回期间，
+       * 流式增量或新发的用户消息可能已经追加到该会话；若沿用 await 前的
+       * 旧数组，这些新增内容会被整体覆盖丢失。
+       */
+      let added = 0;
+      set((s) => {
+        const currentList = s.messagesBySession[sessionId] ?? [];
+        const existingIds = new Set(currentList.map((message) => message.id));
+        const prefix = older.filter((message) => !existingIds.has(message.id));
+        added = prefix.length;
+        const nextHasMore = {
           ...s.hasMoreBySession,
           [sessionId]: session?.hasMoreMessages ?? false,
-        },
-        ...(usage
-          ? { usageBySession: { ...s.usageBySession, [sessionId]: usage } }
-          : {}),
-      }));
+        };
+        if (prefix.length === 0) {
+          return { hasMoreBySession: nextHasMore };
+        }
+        const merged = [...prefix, ...currentList];
+        const usage = summarizeUsage(merged);
+        return {
+          messagesBySession: { ...s.messagesBySession, [sessionId]: merged },
+          hasMoreBySession: nextHasMore,
+          ...(usage
+            ? { usageBySession: { ...s.usageBySession, [sessionId]: usage } }
+            : {}),
+        };
+      });
       return added;
+    } catch (err) {
+      console.error("[chat] 载入更早消息失败", err);
+      set((s) => ({
+        earlierErrorBySession: {
+          ...s.earlierErrorBySession,
+          [sessionId]: errorMessage(err),
+        },
+      }));
+      return 0;
     } finally {
       set((s) => ({
         loadingEarlierBySession: {
@@ -1120,7 +1239,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   pinSession: async (id, pinned) => {
     const ok = await ipc.setSessionPinned(id, pinned);
-    if (!ok) return;
+    if (!ok) throw new Error(t("chat.store.error.pinFailed"));
     set((s) => ({
       sessions: s.sessions.map((se) =>
         se.id === id ? { ...se, pinnedAt: pinned ? Date.now() : null } : se,
@@ -1133,7 +1252,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     // 主进程逐条返回结果；失败时让调用方拿到错误并提示用户，
     // 而不是像批量删除那样静默保留在列表里。
     if (!deleted.includes(id)) {
-      throw new Error("删除失败，会话仍保留在列表中");
+      throw new Error(t("chat.store.error.deleteFailed"));
     }
   },
 
@@ -1192,6 +1311,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
       };
     });
 
+    // 同步清掉被删会话的未发送图片 / 引用；删除当前会话时新会话草稿桶一并清空
+    const composerDrafts = useComposerDraftsStore.getState();
+    for (const id of removed) composerDrafts.clearDraft(id);
+    if (get().currentSessionId === null) {
+      composerDrafts.clearDraft(NEW_SESSION_DRAFT_KEY);
+    }
+
     return deleted;
   },
 
@@ -1247,7 +1373,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
     try {
       const session = await ipc.setSessionEmployee(currentSessionId, id);
-      if (!session) throw new Error("会话不存在");
+      if (!session) throw new Error(t("chat.session.error.sessionNotFound"));
       set((s) => ({
         sessions: s.sessions.map((item) =>
           item.id === session.id
@@ -1290,7 +1416,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         currentSessionId,
         mode,
       );
-      if (!session) throw new Error("会话不存在");
+      if (!session) throw new Error(t("chat.session.error.sessionNotFound"));
       set((s) => ({
         sessions: s.sessions.map((item) =>
           item.id === session.id
@@ -1328,7 +1454,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }));
     try {
       const session = await ipc.setSessionModel(currentSessionId, value);
-      if (!session) throw new Error("会话不存在");
+      if (!session) throw new Error(t("chat.session.error.sessionNotFound"));
       set((s) => ({
         sessions: s.sessions.map((item) =>
           item.id === session.id
@@ -1382,7 +1508,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       state.selectedAgentId ||
       state.agents.find((a) => a.status.installed)?.id;
     // 抛给调用方：此时还没有会话，无法把错误写进消息流
-    if (!picked) throw new Error("未检测到可用的 Agent，请先完成安装或在 Agent 配置中选择");
+    if (!picked) throw new Error(t("chat.store.error.noAgent"));
 
     // 项目可空：未绑定时主进程会回退到默认目录；员工随会话一起落库
     const employeeId = state.selectedEmployeeId;
@@ -1393,6 +1519,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
      */
     let pending = creatingSession;
     if (!pending) {
+      // 会话创建是异步的：先把这条消息作为乐观预览显示出来，避免界面停在空态
+      set({
+        pendingFirstMessage: {
+          display: display ?? prompt,
+          hasImages: Boolean(images?.length),
+          references: references ?? [],
+        },
+      });
       pending = ipc
         .createSession(
           state.currentProjectId,
@@ -1405,8 +1539,17 @@ export const useChatStore = create<ChatState>((set, get) => ({
           const sessionId = session.id;
           // 主进程已持久化 employeeId；这里同步一份，保证列表刷新前也能正确显示
           set((s) => ({
-            currentSessionId: sessionId,
-            currentProjectId: session.projectId,
+            /*
+             * 仅在用户还没选中别的会话时才把视图切到新会话：
+             * 创建请求期间用户可能已经点开了另一条历史会话，
+             * 无条件覆盖 currentSessionId 会把界面强行拽走。
+             */
+            ...(s.currentSessionId === null
+              ? {
+                  currentSessionId: sessionId,
+                  currentProjectId: session.projectId,
+                }
+              : {}),
             messagesBySession: { ...s.messagesBySession, [sessionId]: [] },
             streamingBySession: { ...s.streamingBySession, [sessionId]: false },
             employeeIdBySession: {
@@ -1425,7 +1568,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
       // 调用方 await 的仍是 pending 本身，创建失败照常抛出。
       void pending
         .finally(() => {
-          if (creatingSession === pending) creatingSession = null;
+          if (creatingSession === pending) {
+            creatingSession = null;
+            // 创建成功时稍后由 dispatchPrompt 追加真正的乐观用户消息；
+            // 失败时一并收起预览，避免残留一条没有对应会话的气泡
+            set({ pendingFirstMessage: null });
+          }
         })
         .catch(() => {});
     }
@@ -1440,6 +1588,115 @@ export const useChatStore = create<ChatState>((set, get) => ({
       images,
       display,
       references,
+    );
+  },
+
+  retryTurn: async (assistantMessageId) => {
+    const state = get();
+    const sessionId = state.currentSessionId;
+    if (!sessionId) throw new Error(t("chat.store.error.noRetrySession"));
+    if (
+      state.streamingBySession[sessionId] ||
+      state.stoppingBySession[sessionId]
+    ) {
+      throw new Error(t("chat.store.error.retryWhileRunning"));
+    }
+
+    const list = state.messagesBySession[sessionId] ?? [];
+    const assistantIdx = list.findIndex(
+      (item) => item.id === assistantMessageId,
+    );
+    if (assistantIdx < 0) throw new Error(t("chat.store.error.retryReplyNotFound"));
+
+    // 这条失败回复所属的用户消息：向前找最近的一条 user，而不是整个会话的最后一条
+    let userIdx = -1;
+    for (let i = assistantIdx - 1; i >= 0; i -= 1) {
+      if (list[i].role === "user") {
+        userIdx = i;
+        break;
+      }
+    }
+    if (userIdx < 0) throw new Error(t("chat.store.error.retryUserMessageNotFound"));
+    const userMsg = list[userIdx];
+
+    const textParts: string[] = [];
+    const references: DisplayReference[] = [];
+    const imageEvents: Array<Extract<AgentEvent, { type: "image" }>> = [];
+    for (const event of userMsg.content) {
+      if (event.type === "text") {
+        textParts.push(event.content);
+      } else if (event.type === "reference") {
+        references.push({
+          kind: event.kind,
+          name: event.name,
+          detail: event.detail,
+          promptText: event.promptText,
+        });
+      } else if (event.type === "image") {
+        imageEvents.push(event);
+      }
+    }
+    const text = textParts.join("");
+
+    // 历史消息里的图片只存了 ref：重试前按需读回 base64；实时消息直接有 data
+    const images: InputImage[] = [];
+    for (const event of imageEvents) {
+      if (event.data) {
+        images.push({ mediaType: event.mediaType, data: event.data });
+        continue;
+      }
+      if (event.ref) {
+        try {
+          const response = await fetch(`nova-attachment://${event.ref}`);
+          if (!response.ok) continue;
+          const bytes = new Uint8Array(await response.arrayBuffer());
+          let binary = "";
+          const chunk = 0x8000;
+          for (let i = 0; i < bytes.length; i += chunk) {
+            binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+          }
+          images.push({ mediaType: event.mediaType, data: btoa(binary) });
+        } catch {
+          // 读取失败在下面统一提示
+        }
+      }
+    }
+    if (imageEvents.length > 0 && images.length === 0) {
+      throw new Error(t("chat.store.error.retryImagesUnreadable"));
+    }
+
+    const prompt = [
+      text,
+      ...references
+        .map((reference) => reference.promptText)
+        .filter((value): value is string => Boolean(value)),
+    ].join("\n");
+    if (!prompt.trim() && images.length === 0) {
+      throw new Error(t("chat.store.error.retryUserMessageNotFound"));
+    }
+
+    // 移除失败回复及之后的消息：保留原用户气泡，重试结果会接在它后面
+    const kept = list.slice(0, userIdx + 1);
+    set((s) => ({
+      messagesBySession: { ...s.messagesBySession, [sessionId]: kept },
+      streamingBySession: { ...s.streamingBySession, [sessionId]: false },
+      stoppingBySession: { ...s.stoppingBySession, [sessionId]: false },
+    }));
+
+    const employeeId =
+      sessionId in state.employeeIdBySession
+        ? state.employeeIdBySession[sessionId]
+        : (state.sessions.find((session) => session.id === sessionId)
+            ?.employeeId ?? null);
+
+    await dispatchPrompt(
+      sessionId,
+      prompt,
+      employeeId,
+      images.length > 0 ? images : undefined,
+      text,
+      references.length > 0 ? references : undefined,
+      { reuseUserMessageId: userMsg.id, skipUserRecord: true },
     );
   },
 
@@ -1527,6 +1784,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   setShowWorkspace: (show) => {
     set({ showWorkspace: show });
+    writeShowWorkspacePreference(show);
   },
 
   // ==========================================================================

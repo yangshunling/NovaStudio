@@ -24,6 +24,7 @@ import { useGitStatusRefresh } from "../../hooks/useGitStatusRefresh";
 import { FilesTab, type FilesRequest } from "./FilesTab";
 import { GitTab } from "./GitTab";
 import { changeCount } from "./gitUi";
+import { useT } from "../../i18n";
 
 export type WorkspaceTab = "files" | "git";
 
@@ -38,6 +39,7 @@ export function WorkspaceConsole({
   tab,
   onTabChange,
 }: WorkspaceConsoleProps) {
+  const t = useT();
   const [git, setGit] = useState<GitStatusDetail | null>(null);
   const [gitLoading, setGitLoading] = useState(true);
   const [gitTick, setGitTick] = useState(0);
@@ -160,7 +162,7 @@ export function WorkspaceConsole({
       <div className="flex shrink-0 items-center border-b border-border px-card py-2">
         <SegmentedTabs
           options={[
-            { id: "files", label: "文件" },
+            { id: "files", label: t("workspaces.console.filesTab") },
             {
               id: "git",
               label: "Git",

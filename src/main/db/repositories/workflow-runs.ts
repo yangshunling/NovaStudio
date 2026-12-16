@@ -9,6 +9,7 @@ import { buildUpdate } from "../build-update";
 import type { WorkflowGraph, WorkflowNode, WorkflowNodeAttemptKind, WorkflowNodeRun, WorkflowNodeRunStatus, WorkflowRun, WorkflowRunEvent, WorkflowRunEventType, WorkflowRunStatus } from "../../../shared/types";
 import { parseWorkflowGraph } from "./workflows";
 import { parseJsonSafe } from "../../../shared/json";
+import { t } from "../../i18n";
 
 /**
  * 删除某工作流的所有运行记录，并返回需要一并清理的目录与会话。
@@ -453,7 +454,13 @@ export function listWorkflowNodeNotices(nodeRunId: string): Array<{
 }> {
   const rows = getDb()
     .prepare(
-      "SELECT type, payload_json, created_at FROM workflow_run_events WHERE node_run_id = ? AND type IN ('log','node_retry','approval_decided') ORDER BY seq ASC LIMIT 200",
+      `SELECT type, payload_json, created_at FROM (
+         SELECT seq, type, payload_json, created_at
+         FROM workflow_run_events
+         WHERE node_run_id = ? AND type IN ('log','node_retry','approval_decided')
+         ORDER BY seq DESC
+         LIMIT 200
+       ) ORDER BY seq ASC`,
     )
     .all(nodeRunId) as any[];
 
@@ -476,20 +483,26 @@ export function listWorkflowNodeNotices(nodeRunId: string): Array<{
     if (row.type === "log") {
       message = String(payload.message ?? "");
     } else if (row.type === "node_retry") {
-      message = `第 ${payload.attempt ?? "?"} 次执行失败：${
-        payload.error ?? "未知错误"
-      }，准备第 ${Number(payload.attempt ?? 0) + 1} 次尝试`;
+      message = t("workflows.db.retryNotice", {
+        attempt: payload.attempt ?? "?",
+        error: payload.error ?? t("workflows.db.unknownError"),
+        next: Number(payload.attempt ?? 0) + 1,
+      });
       level = "warning";
     } else if (row.type === "approval_decided") {
-      const roundLabel = payload.round ? `第 ${payload.round} 轮` : "";
+      const note = payload.note ? String(payload.note) : "";
+      const roundSuffix = payload.round
+        ? t("workflows.db.roundSuffix", { round: payload.round })
+        : "";
+      const noteSuffix = note ? t("workflows.db.noteSuffix", { note }) : "";
       if (payload.decision === "revise") {
-        message = `人工审核要求修改${roundLabel ? `（${roundLabel}）` : ""}${payload.note ? `：${payload.note}` : ""}`;
+        message = t("workflows.db.reviseNotice", { roundSuffix, noteSuffix });
         level = "info";
       } else if (payload.decision === "approve") {
-        message = `人工审核通过${payload.note ? `：${payload.note}` : ""}`;
+        message = t("workflows.db.approvedNotice", { noteSuffix });
         level = "info";
       } else {
-        message = `人工审核驳回${payload.note ? `：${payload.note}` : ""}`;
+        message = t("workflows.db.rejectedNotice", { noteSuffix });
         level = "warning";
       }
     }
@@ -546,12 +559,12 @@ export function interruptStaleWorkflowRuns(): void {
   for (const row of staleTriggerIds) {
     prepare(
       "UPDATE workflow_triggers SET last_error = ?, updated_at = ? WHERE id = ?",
-    ).run("应用异常退出，运行被中断", now, row.trigger_id);
+    ).run(t("workflows.db.staleTriggerInterrupted"), now, row.trigger_id);
   }
 
   prepare(
-    "UPDATE workflow_runs SET status = 'interrupted', error = '应用已退出，运行被中断', finished_at = ? WHERE status IN ('running','awaiting_approval')",
-  ).run(now);
+    "UPDATE workflow_runs SET status = 'interrupted', error = ?, finished_at = ? WHERE status IN ('running','awaiting_approval')",
+  ).run(t("workflows.db.staleRunInterrupted"), now);
   prepare(
     "UPDATE workflow_node_runs SET status = 'canceled', finished_at = ? WHERE status IN ('pending','running','awaiting_approval','retrying')",
   ).run(now);

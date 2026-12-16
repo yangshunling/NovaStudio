@@ -15,6 +15,7 @@ import { join } from "node:path";
 import type { AgentEvent, ImagePayload } from "../../shared/types";
 import { sessionRuntimeDir } from "../sessions/runtime";
 import { isInsideReal } from "../utils/paths";
+import { t } from "../i18n";
 
 const ATTACHMENT_DIR = "attachments";
 
@@ -62,10 +63,16 @@ async function saveImage(
   image: { mediaType: string; data: string },
 ): Promise<string> {
   const ext = EXT_BY_MIME[image.mediaType];
-  if (!ext) throw new Error(`不支持的图片类型：${image.mediaType}`);
+  if (!ext) {
+    throw new Error(
+      t("shell.main.attachments.unsupportedImageType", {
+        mediaType: image.mediaType,
+      }),
+    );
+  }
 
   const base64 = stripDataUrl(image.data);
-  if (!base64) throw new Error("图片内容为空");
+  if (!base64) throw new Error(t("shell.main.attachments.emptyImage"));
 
   const hash = createHash("sha256")
     .update(base64, "utf8")
@@ -151,6 +158,13 @@ export async function externalizeImageEvents(
         }),
       );
       out.push({ ...event, images });
+      continue;
+    }
+
+    if (event.type === "subagent_event") {
+      // 子代理内部的工具图片同样落盘，避免 base64 写进消息行
+      const [inner] = await externalizeImageEvents(sessionId, [event.event]);
+      out.push({ ...event, event: inner });
       continue;
     }
 

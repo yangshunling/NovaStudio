@@ -20,6 +20,7 @@ import { useState, useRef, useEffect } from "react";
 import { Bot, ChevronDown, Check, Lock, AlertCircle } from "lucide-react";
 import { agentTone } from "../../lib/utils";
 import type { AgentInfo } from "@shared/contracts/agent";
+import { useT } from "../../i18n";
 
 export function AgentSelector({
   agents,
@@ -32,8 +33,9 @@ export function AgentSelector({
   agentId: string;
   /** 会话已开始：锁定不可修改 */
   locked: boolean;
-  onSelect: (id: string) => void;
+   onSelect: (id: string) => void;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [hoverIdx, setHoverIdx] = useState(-1);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -99,10 +101,13 @@ export function AgentSelector({
     agent.status.version
       ? `v${agent.status.version}`
       : agent.status.installed
-        ? "就绪"
-        : "未检测";
+        ? t("chat.agentSelector.ready")
+        : t("chat.agentSelector.notDetected");
 
-  const label = agents.length === 0 ? "检测中…" : (selected?.displayName ?? "选择 Agent");
+  const label =
+    agents.length === 0
+      ? t("chat.agentSelector.detecting")
+      : (selected?.displayName ?? t("chat.agentSelector.selectAgent"));
 
   return (
     <div ref={rootRef} className="relative shrink-0">
@@ -112,7 +117,11 @@ export function AgentSelector({
         disabled={locked}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={onKeyDown}
-        title={locked ? "会话已开始，Agent 不可更换" : "选择本次会话使用的 Agent"}
+        title={
+          locked
+            ? t("chat.agentSelector.lockedTitle")
+            : t("chat.agentSelector.chooseTitle")
+        }
         aria-haspopup="listbox"
         aria-expanded={open}
         className={`ui-toolbar-chip shrink-0 text-text-muted ${
@@ -142,10 +151,12 @@ export function AgentSelector({
           style={{ boxShadow: "var(--c-shadow)" }}
         >
           <li className="px-2.5 pb-1.5 pt-1 ui-type-sub text-text-muted">
-            为本次新会话选择 Agent
+            {t("chat.agentSelector.menuHint")}
           </li>
           {agents.length === 0 && (
-            <li className="px-3 py-3 ui-type-note text-text-muted">未检测到可用的 Agent</li>
+            <li className="px-3 py-3 ui-type-note text-text-muted">
+              {t("chat.agentSelector.empty")}
+            </li>
           )}
           {agents.map((agent, i) => {
             const active = agent.id === agentId;
@@ -185,7 +196,7 @@ export function AgentSelector({
                       ) : (
                         <span className="inline-flex items-center gap-1 text-error">
                           <AlertCircle className="h-3 w-3" />
-                          未安装
+                          {t("chat.agentSelector.notInstalled")}
                         </span>
                       )}
                     </span>
@@ -196,7 +207,7 @@ export function AgentSelector({
             );
           })}
           <li className="px-2.5 pt-1.5 ui-type-sub text-text-muted">
-            模型、权限等运行配置继承「Agent 配置」
+            {t("chat.agentSelector.configHint")}
           </li>
         </ul>
       )}

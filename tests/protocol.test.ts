@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { build } from "esbuild";
 import type { AgentEvent } from "../src/shared/types.ts";
 import type { RunResult } from "../src/main/agents/types.ts";
@@ -23,12 +26,15 @@ async function bundle(relative: string): Promise<string> {
   return `data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`;
 }
 
-const [lineRun, parse] = await Promise.all([
+const [lineRun, parse, control] = await Promise.all([
   import(await bundle("../src/main/agents/line-run.ts")) as Promise<
     typeof import("../src/main/agents/line-run.ts")
   >,
   import(await bundle("../src/main/agents/claude/parse.ts")) as Promise<
     typeof import("../src/main/agents/claude/parse.ts")
+  >,
+  import(await bundle("../src/main/agents/claude/control.ts")) as Promise<
+    typeof import("../src/main/agents/claude/control.ts")
   >,
 ]);
 
@@ -191,4 +197,105 @@ test("result 成功子类型不产生事件", () => {
     decoder(JSON.stringify({ type: "result", subtype: "success", is_error: false })),
     null,
   );
+});
+
+
+test("control: 停止请求先逐个 stop_task，再 interrupt", () => {
+  const lines = control.buildAbortControlLines(["a1", "a2"]);
+  assert.equal(lines.length, 3);
+  const first = JSON.parse(lines[0]);
+  assert.equal(first.type, "control_request");
+  assert.equal(typeof first.request_id, "string");
+  assert.equal(first.request.subtype, "stop_task");
+  assert.equal(first.request.task_id, "a1");
+  const last = JSON.parse(lines[2]);
+  assert.equal(last.request.subtype, "interrupt");
+  assert.ok(lines.every((line) => line.endsWith("\n")));
+});
+
+test("line-run: 中断时经 stdin 通知子代理停止，进程优雅退出而不是强杀", async () => {
+  const script = `
+    let buf = "";
+    process.stdin.setEncoding("utf8");
+    process.stdin.on("data", (d) => {
+      buf += d;
+      let i;
+      while ((i = buf.indexOf("\\n")) >= 0) {
+        const line = buf.slice(0, i);
+        buf = buf.slice(i + 1);
+        if (line.includes('"interrupt"')) {
+          setTimeout(() => process.exit(0), 50);
+        }
+      }
+    });
+    process.stdout.write(JSON.stringify({ kind: "agent", id: "a1" }) + "\\n");
+    setInterval(() => {}, 1000);
+  `;
+  const dir = mkdtempSync(join(tmpdir(), "nova-abort-"));
+  const file = join(dir, "fake-cli.cjs");
+  writeFileSync(file, script, "utf8");
+  const events: AgentEvent[] = [];
+  let seenTaskIds: string[] = [];
+  const session = lineRun.startLineRun(
+    {
+      args: [process.execPath, file],
+      cwd: process.cwd(),
+      timeoutMs: 8000,
+      extractSessionId: () => null,
+      decodeLine(line) {
+        try {
+          const obj = JSON.parse(line) as { kind?: string; id?: string };
+          if (obj.kind === "agent" && obj.id) {
+            return {
+              sessionId: null,
+              event: {
+                type: "subagent_status",
+                callId: "c1",
+                agentId: obj.id,
+                status: "running",
+              } as AgentEvent,
+            };
+          }
+        } catch {
+          // ignore
+        }
+        return null;
+      },
+      decode: () => null,
+      abortControlLines(taskIds) {
+        seenTaskIds = taskIds;
+        return [
+          ...taskIds.map((id) => `${JSON.stringify({ type: "control_request", request: { subtype: "stop_task", task_id: id } })}\n`),
+          `${JSON.stringify({ type: "control_request", request: { subtype: "interrupt" } })}\n`,
+        ];
+      },
+    },
+    {
+      onEvent(event) {
+        events.push(event);
+      },
+      onSessionId() {},
+    },
+  );
+
+  const deadline = Date.now() + 3000;
+  while (events.length === 0 && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  assert.equal(events.length, 1);
+
+  const abortedAt = Date.now();
+  session.abort();
+  const result = await session.done;
+  const elapsed = Date.now() - abortedAt;
+
+  try {
+    assert.deepEqual(seenTaskIds, ["a1"]);
+    assert.equal(result.exitCode, 0);
+    assert.equal(session.aborted, true);
+    // 进程在宽限期内自行退出，没有走到 1500ms 强杀
+    assert.ok(elapsed < 1400, `应优雅退出，实际 ${elapsed}ms`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -7,6 +7,7 @@
 
 import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
+import { isTopOverlay, popOverlay, pushPopup } from "../components/ui/overlayStack";
 
 export function useDismissableLayer(
   open: boolean,
@@ -19,9 +20,13 @@ export function useDismissableLayer(
   refsRef.current = refs;
   const closeRef = useRef(close);
   closeRef.current = close;
+  /** 浮层身份：登记到 overlayStack，使弹窗不在下拉展开时响应 Esc */
+  const layerRef = useRef({});
 
   useEffect(() => {
     if (!open) return;
+    const layer = layerRef.current;
+    pushPopup(layer);
 
     const isInside = (target: Node) =>
       refsRef.current.some((ref) => ref.current?.contains(target));
@@ -32,6 +37,9 @@ export function useDismissableLayer(
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      // 只有最顶层浮层响应 Esc：例如弹窗内的下拉先关下拉，不连带关闭弹窗
+      if (!isTopOverlay(layer)) return;
+      event.preventDefault();
       closeRef.current();
       restoreFocus?.current?.focus();
     };
@@ -51,6 +59,7 @@ export function useDismissableLayer(
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", onResize);
+      popOverlay(layer);
     };
   }, [open, restoreFocus]);
 }

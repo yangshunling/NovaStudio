@@ -6,7 +6,7 @@
  * Ctrl/Cmd + Enter 快捷提交
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Button } from "../ui/Button";
@@ -21,11 +21,13 @@ import { DEFAULT_ASSISTANT } from "../../lib/employee-switch";
 import { confirmDialog } from "../../stores/confirm";
 import { toast } from "../../stores/toast";
 import { toMessage } from "../../lib/utils";
+import { useT } from "../../i18n";
 
 /** 自动化任务当前固定使用的 Agent（仅支持 Claude） */
 const AGENT_ID = "claude";
 
 export function TaskCreateModal({ onClose }: { onClose: () => void }) {
+  const t = useT();
   const projects = useChatStore((s) => s.projects);
   const createTask = useAutomationStore((s) => s.createTask);
 
@@ -33,9 +35,18 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
 
   const [prompt, setPrompt] = useState("");
   const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
+  const [promptError, setPromptError] = useState<string | null>(null);
   /** 执行人：空字符串表示通用助手（不绑定数字员工） */
   const [employeeId, setEmployeeId] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  // 工作区列表可能异步到达：当前选择为空或已失效时自动选中第一个
+  useEffect(() => {
+    if (projects.length === 0) return;
+    if (!projectId || !projects.some((project) => project.id === projectId)) {
+      setProjectId(projects[0].id);
+    }
+  }, [projects, projectId]);
 
   /** 只展示已启用的员工：停用员工运行时不可用 */
   const employeeOptions = [
@@ -59,14 +70,24 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
       .map((employee) => ({
         value: employee.id,
         label: employee.name,
-        description: employee.role || "数字员工",
+        description:
+          employee.role || t("automation.create.employeeDefaultDesc"),
         icon: <EmployeeAvatar employee={employee} size={20} />,
       })),
   ];
 
   const handleSubmit = async () => {
     const trimmed = prompt.trim();
-    if (!trimmed || !projectId || submitting) return;
+    if (submitting) return;
+    if (!trimmed) {
+      setPromptError(t("automation.create.promptRequired"));
+      return;
+    }
+    if (!projectId) {
+      setPromptError(t("automation.create.projectRequired"));
+      return;
+    }
+    setPromptError(null);
     setSubmitting(true);
     try {
       await createTask(trimmed, projectId, AGENT_ID, employeeId || null);
@@ -85,9 +106,9 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
       return;
     }
     const confirmed = await confirmDialog({
-      title: "放弃未下发的任务？",
-      message: "任务描述尚未提交，关闭后将丢失。",
-      confirmLabel: "放弃",
+      title: t("automation.create.discardTitle"),
+      message: t("automation.create.discardMessage"),
+      confirmLabel: t("automation.create.discardConfirm"),
       tone: "danger",
     });
     if (confirmed) onClose();
@@ -98,32 +119,57 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
       open
       onClose={onClose}
       requestClose={requestClose}
-      title="新建自动化任务"
+      title={t("automation.create.title")}
       width="md"
     >
       <div className="space-y-3">
-        <Field label="任务描述">
+        <Field
+                   label={t("automation.create.promptLabel")}
+          required
+          hint={promptError ?? t("automation.create.promptHint")}
+        >
           <TextArea
             autoFocus
             value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
+            aria-invalid={promptError ? true : undefined}
+            onChange={(e) => {
+              setPrompt(e.target.value);
+              if (promptError && e.target.value.trim()) setPromptError(null);
+            }}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleSubmit();
             }}
-            placeholder="描述任务"
+            placeholder={t("automation.create.promptPlaceholder")}
             rows={4}
-            className="resize-none"
+            className={`resize-none ${promptError ? "border-error" : ""}`}
           />
         </Field>
 
-        <Field label="指定工作区">
+        <Field
+          label={t("automation.create.projectLabel")}
+          required
+          hint={
+            projects.length === 0
+              ? t("automation.create.projectEmptyHint")
+              : undefined
+          }
+        >
           <Select
             value={projectId}
-            onChange={setProjectId}
-            placeholder={projects.length === 0 ? "无可用工作区" : "选择工作区"}
+            onChange={(next) => {
+              setProjectId(next);
+              setPromptError(null);
+            }}
+            placeholder={
+              projects.length === 0
+                ? t("automation.create.projectNoOptions")
+                : t("automation.create.projectPlaceholder")
+            }
             className={FORM_INPUT_CLASS}
             minMenuWidth={420}
             title={projects.find((project) => project.id === projectId)?.cwd}
+            aria-label={t("automation.create.projectLabel")}
             options={projects.map((project) => ({
               value: project.id,
               label: project.name,
@@ -133,7 +179,7 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
           />
         </Field>
 
-        <Field label="执行人">
+        <Field label={t("automation.create.employeeLabel")}>
           <Select
             value={employeeId}
             onChange={setEmployeeId}
@@ -145,7 +191,9 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
       </div>
 
       <DialogActions>
-        <Button onClick={onClose}>取消</Button>
+        <Button onClick={() => void requestClose()}>
+          {t("common.cancel")}
+        </Button>
         <Button
           variant="primary"
           onClick={handleSubmit}
@@ -153,7 +201,7 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
           loading={submitting}
           icon={<Plus className="h-4 w-4" />}
         >
-          下发任务
+          {t("automation.create.submit")}
         </Button>
       </DialogActions>
     </Dialog>

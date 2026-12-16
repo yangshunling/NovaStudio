@@ -19,6 +19,7 @@
  */
 
 import type { AgentProvider } from "./types";
+import { t } from "../i18n";
 
 /** Vite 静态收集：每个 provider 目录导出自己的 provider */
 const modules = import.meta.glob<{ provider: AgentProvider }>("./*/index.ts", {
@@ -28,7 +29,7 @@ const modules = import.meta.glob<{ provider: AgentProvider }>("./*/index.ts", {
 const PROVIDERS: readonly AgentProvider[] = Object.values(modules).map((m) => m.provider);
 
 if (PROVIDERS.length === 0) {
-  throw new Error("未加载到任何 Agent provider，请检查 src/main/agents/<id>/index.ts");
+  throw new Error(t("agents.error.noProviderLoaded"));
 }
 
 /** 全部 provider，按 manifest.order 升序 */

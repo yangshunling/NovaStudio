@@ -10,6 +10,7 @@
 
 import { Bot } from "lucide-react";
 import type { DigitalEmployeeDraft } from "@shared/types";
+import { useT } from "../../i18n";
 
 export function EmployeeAvatar({
   employee,
@@ -20,6 +21,7 @@ export function EmployeeAvatar({
   size?: number;
   className?: string;
 }) {
+  const t = useT();
   const initial = employee.name.trim().slice(0, 1).toUpperCase();
 
   return (
@@ -30,7 +32,7 @@ export function EmployeeAvatar({
       {employee.avatar ? (
         <img
           src={employee.avatar}
-          alt={employee.name || "数字员工头像"}
+          alt={employee.name || t("assets.bind.avatarAlt")}
           className="h-full w-full object-cover"
           draggable={false}
         />

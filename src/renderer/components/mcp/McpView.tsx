@@ -30,8 +30,11 @@ import { useAssetCatalog, useMcpServersStore } from "../../stores/assets";
 import { useFilteredList } from "../../hooks/useFilteredList";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
+import { useUnsavedGuard } from "../../lib/unsaved-guard";
 import { countUsage } from "../../stores/employees";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
+import { useT } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import { formatAssetTime, Meta, Tag } from "../asset/AssetUi";
 import { CodeTextarea, EditorBar } from "../asset/EditorUi";
 import { Field, TextArea, FORM_INPUT_CLASS as INPUT_CLASS } from "../ui/Field";
@@ -82,6 +85,7 @@ const DEFAULT_DEFINITION = JSON.stringify(
 // ============================================================================
 
 export function McpView() {
+  const t = useT();
   const { employees } = useEmployeesCatalog();
   // MCP 配置在启动时已读取过一次，切换页面直接读缓存
   const { items: servers, loading, error, reload } =
@@ -132,19 +136,19 @@ export function McpView() {
         title="MCP"
         hue="blue"
         count={servers.length}
-        countSuffix=" 个服务"
+        countSuffix={t("mcp.countSuffix")}
         icon={<Server className="h-4 w-4" />}
         actions={
           <>
             <SearchInput
               value={query}
               onChange={setQuery}
-              placeholder="搜索名称 / 描述"
+              placeholder={t("mcp.searchPlaceholder")}
             />
 
             <RefreshButton
               loading={loading}
-              label="重新扫描 MCP 配置"
+              label={t("mcp.refresh")}
               onClick={reload}
             />
 
@@ -152,7 +156,7 @@ export function McpView() {
               onClick={() => setImportOpen(true)}
               icon={<Upload className="h-4 w-4" />}
             >
-              导入
+              {t("mcp.import")}
             </Button>
 
             <Button
@@ -160,7 +164,7 @@ export function McpView() {
               onClick={() => void changeDrawer({ mode: "create" })}
               icon={<Plus className="h-4 w-4" />}
             >
-              新建 MCP
+              {t("mcp.new")}
             </Button>
           </>
         }
@@ -169,14 +173,17 @@ export function McpView() {
       {/* 列表 */}
       <PageBody>
           {loading && servers.length === 0 ? (
-            <SkeletonCardGrid label="正在扫描 MCP 配置" />
+            <SkeletonCardGrid label={t("mcp.scanning")} />
           ) : error && servers.length === 0 ? (
             <ErrorState message={error} onRetry={reload} />
           ) : servers.length === 0 ? (
-            <EmptyMcp />
+            <EmptyMcp
+              onImport={() => setImportOpen(true)}
+              onCreate={() => void changeDrawer({ mode: "create" })}
+            />
           ) : filtered.length === 0 ? (
             <FilterEmpty
-              title={`没有匹配「${query}」的 MCP 服务`}
+              title={t("mcp.filterEmpty", { query })}
               onClear={() => setQuery("")}
             />
           ) : (
@@ -235,6 +242,8 @@ function McpCard({
   usage: number;
   onOpen: () => void;
 }) {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   // stdio 展示命令，http / sse 展示端点：这是区分同类服务最有效的一行
   const endpoint =
     server.transport === "stdio"
@@ -259,14 +268,14 @@ function McpCard({
             className="mt-0.5 truncate ui-type-code-sm text-text-muted"
             title={endpoint}
           >
-            {endpoint || "未配置启动命令"}
+            {endpoint || t("mcp.noCommand")}
           </p>
         </div>
         <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-100" />
       </div>
 
       <p className={`mt-2.5 ${CARD_DESCRIPTION}`}>
-        {server.description || "暂无描述"}
+        {server.description || t("common.noDescription")}
       </p>
 
       <div className={CARD_META}>
@@ -274,22 +283,34 @@ function McpCard({
           {MCP_TRANSPORT_LABEL[server.transport]}
         </span>
         {server.hasSecrets && (
-          <Tag icon={KeyRound} tone="warning" title="env / headers 中存在字面量密钥">
-            含密钥
+          <Tag
+            icon={KeyRound}
+            tone="warning"
+            title={t("mcp.secretsTitle")}
+          >
+            {t("mcp.hasSecrets")}
           </Tag>
         )}
         {!server.valid && (
-          <Tag icon={AlertTriangle} tone="error" title={server.problems.join("\n")}>
-            需处理
+          <Tag
+            icon={AlertTriangle}
+            tone="error"
+            title={server.problems.join("\n")}
+          >
+            {t("common.needAttention")}
           </Tag>
         )}
         {usage > 0 && (
-          <Tag icon={Users} tone="success" title="启用该服务的数字员工数">
-            {usage} 位员工
+          <Tag
+            icon={Users}
+            tone="success"
+            title={t("mcp.usageTitle")}
+          >
+            {t("common.employeeCount", { count: usage })}
           </Tag>
         )}
         <span className="ml-auto shrink-0 ui-type-sub tabular-nums text-text-muted">
-          {formatAssetTime(server.updatedAt)}
+          {formatAssetTime(server.updatedAt, locale)}
         </span>
       </div>
     </button>
@@ -316,6 +337,8 @@ function McpDrawer({
   onDirtyGuardChange?: (guard: (() => Promise<boolean>) | null) => void;
   onSaved: () => Promise<void>;
 }) {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   const initialName = server?.slug ?? "";
   const initialDefinition = server
     ? formatJson(server.definition)
@@ -334,21 +357,41 @@ function McpDrawer({
 
   /** 前端只做 JSON 语法提示，字段合法性由主进程保存时校验 */
   const definitionError = useMemo(() => {
-    if (!definition.trim()) return "服务定义不能为空";
+    if (!definition.trim()) return t("mcp.definitionEmpty");
     try {
       const parsed = JSON.parse(definition);
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-        return "服务定义必须是一个 JSON 对象";
+        return t("mcp.definitionObject");
       }
       return null;
     } catch (err) {
-      return err instanceof Error ? err.message : "JSON 解析失败";
+      return err instanceof Error ? err.message : t("mcp.jsonParseFailed");
     }
-  }, [definition]);
+  }, [definition, t]);
+
+  /** 服务名规则与主进程保持一致：保存前就地提示，不等提交后才报错 */
+  const nameError = useMemo(() => {
+    const trimmed = name.trim();
+    if (!trimmed) return t("mcp.nameEmpty");
+    if (!/^[A-Za-z0-9._-]+$/.test(trimmed)) {
+      return t("mcp.nameInvalid");
+    }
+    return null;
+  }, [name, t]);
 
   // 与技能页一致：没有改动时保存按钮保持禁用
   const dirty = name !== initialName || definition !== initialDefinition;
-  const canSave = dirty && Boolean(name.trim()) && !definitionError;
+  const canSave =
+    dirty && Boolean(name.trim()) && !nameError && !definitionError;
+
+  // 切侧栏 / 关窗时走统一守卫
+  useUnsavedGuard({
+    id: `mcp-editor:${creating ? "new" : server?.id ?? "new"}`,
+    label: t("mcp.unsavedLabel", {
+      name: name.trim() || t("mcp.unnamed"),
+    }),
+    dirty,
+  });
 
   const handleSave = async () => {
     if (saving || !canSave) return;
@@ -363,7 +406,7 @@ function McpDrawer({
         toast.error(result.error, 5000);
         return;
       }
-      toast.success(creating ? "MCP 服务已创建" : "MCP 服务已保存");
+      toast.success(creating ? t("mcp.created") : t("mcp.saved"));
       await onSaved();
     } catch (err) {
       toast.error(toMessage(err));
@@ -375,12 +418,12 @@ function McpDrawer({
   const handleDelete = async () => {
     if (!server) return;
     const confirmed = await confirmDialog({
-      title: `删除 MCP 服务「${server.name}」？`,
+      title: t("mcp.deleteTitle", { name: server.name }),
       message:
         usedBy.length > 0
-          ? `有 ${usedBy.length} 位数字员工正在使用它，删除后这些员工会失去该服务。`
+          ? t("common.usedByDelete", { count: usedBy.length })
           : undefined,
-      confirmLabel: "删除",
+      confirmLabel: t("common.delete"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -388,26 +431,28 @@ function McpDrawer({
     try {
       const ok = await ipc.deleteMcpServer(server.id);
       if (!ok) {
-        toast.error("删除失败：服务可能已不存在");
+        toast.error(t("mcp.deleteFailed"));
         return;
       }
-      toast.success("MCP 服务已删除");
+      toast.success(t("mcp.deleted"));
       await onSaved();
     } catch (err) {
       toast.error(toMessage(err));
     }
   };
 
-  const fileName = server ? dirName(server.path) : "新建服务";
-  const title = creating ? "新建 MCP 服务" : server?.name ?? "MCP 服务";
+  const fileName = server ? dirName(server.path) : t("mcp.newServiceFile");
+  const title = creating
+    ? t("mcp.newServiceTitle")
+    : server?.name ?? t("mcp.serviceTitle");
 
   /** 有未保存的定义 / 服务名时，丢弃前必须确认 */
   const confirmDiscard = async (): Promise<boolean> => {
     if (!dirty) return true;
     return confirmDialog({
-      title: "放弃未保存的修改？",
-      message: "MCP 服务定义尚未保存。",
-      confirmLabel: "放弃修改",
+      title: t("common.discardTitle"),
+      message: t("mcp.discardMessage"),
+      confirmLabel: t("common.discardConfirm"),
       tone: "danger",
     });
   };
@@ -473,39 +518,63 @@ function McpDrawer({
           {/* 元信息 */}
           {server && (
             <div className="grid shrink-0 grid-cols-2 gap-3 ui-type-note">
-              <Meta label="配置文件" value={server.path} mono />
-              <Meta label="最近更新" value={formatAssetTime(server.updatedAt)} />
               <Meta
-                label="使用情况"
+                label={t("mcp.meta.configFile")}
+                value={server.path}
+                mono
+              />
+              <Meta
+                label={t("mcp.meta.updated")}
+                value={formatAssetTime(server.updatedAt, locale)}
+              />
+              <Meta
+                label={t("mcp.meta.usage")}
                 value={
                   usedBy.length > 0
-                    ? usedBy.map((employee) => employee.name).join("、")
-                    : "尚未被数字员工绑定"
+                    ? usedBy
+                        .map((employee) => employee.name)
+                        .join(t("common.joiner"))
+                    : t("common.unassigned")
                 }
               />
-              <Meta label="密钥" value={server.hasSecrets ? "包含字面量，建议改用 ${VAR}" : "无 / 使用占位符"} />
+              <Meta
+                label={t("mcp.meta.secrets")}
+                value={
+                  server.hasSecrets
+                    ? t("mcp.meta.secretsLiteral")
+                    : t("mcp.meta.secretsSafe")
+                }
+              />
             </div>
           )}
 
           <div className="flex min-h-0 flex-1 flex-col">
             <EditorBar
-              label="服务定义"
+              label={t("mcp.editorLabel")}
               saving={saving}
               disabled={!canSave}
               onSave={handleSave}
               error={definitionError}
-              saveLabel={creating ? "创建" : "保存"}
+              saveLabel={creating ? t("mcp.create") : t("common.save")}
             />
 
             <div className="flex min-h-0 flex-1 flex-col gap-3">
               <Field
-                label="服务名"
-                hint="即 mcpServers 的 key，只允许字母、数字、点、下划线和连字符"
+                label={t("mcp.fieldName")}
+                required
+                hint={
+                  nameError ? (
+                    <span className="text-error">{nameError}</span>
+                  ) : (
+                    t("mcp.fieldNameHint")
+                  )
+                }
               >
                 <input
                   value={name}
+                  aria-invalid={nameError ? true : undefined}
                   onChange={(event) => setName(event.target.value)}
-                  placeholder="如 filesystem"
+                  placeholder={t("mcp.fieldNamePlaceholder")}
                   className={INPUT_CLASS}
                 />
               </Field>
@@ -535,7 +604,7 @@ function McpDrawer({
               onClick={handleDelete}
               icon={<Trash2 className="h-4 w-4" />}
             >
-              从 MCP 库删除
+              {t("mcp.deleteFromLibrary")}
             </Button>
           )}
         </div>
@@ -545,10 +614,10 @@ function McpDrawer({
             icon={<FolderOpen className="h-4 w-4" />}
             onClick={async () => {
               const ok = await ipc.revealMcpServer(server.id);
-              if (!ok) toast.error("无法打开配置文件");
+              if (!ok) toast.error(t("mcp.openConfigFailed"));
             }}
           >
-            打开配置
+            {t("mcp.openConfig")}
           </Button>
         )}
       </DrawerFooter>
@@ -569,16 +638,32 @@ function ImportMcpModal({
   onClose: () => void;
   onImported: () => Promise<void>;
 }) {
+  const t = useT();
   const [json, setJson] = useState("");
   const [importing, setImporting] = useState(false);
 
+  /** 粘贴内容的本地 JSON 校验：语法错误即时提示，不用等到提交后才报错 */
+  const jsonError = useMemo(() => {
+    const text = json.trim();
+    if (!text) return null;
+    try {
+      const parsed: unknown = JSON.parse(text);
+      if (parsed === null || typeof parsed !== "object") {
+        return t("mcp.importTopLevel");
+      }
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : t("mcp.importSyntax");
+    }
+  }, [json, t]);
+
   const applyResult = async (result: Awaited<ReturnType<typeof ipc.importMcpServers>>) => {
     if (!result.ok) {
-      toast.error(result.error ?? "导入失败", 5000);
+      toast.error(result.error ?? t("common.importFailed"), 5000);
       return;
     }
     if (result.imported.length === 0) return;
-    toast.success(`已导入 ${result.imported.length} 个 MCP 服务`);
+    toast.success(t("mcp.imported", { count: result.imported.length }));
     if (result.error) toast.error(result.error, 5000);
     setJson("");
     await onImported();
@@ -612,26 +697,25 @@ function ImportMcpModal({
     <Dialog
       open={open}
       onClose={onClose}
-      title="导入 MCP 服务"
+      title={t("mcp.importTitle")}
       width="lg"
       headerClassName="mb-2"
-      description={
-        <>
-          支持常见的{" "}
-          <code className="font-mono">{`{ "mcpServers": { ... } }`}</code>
-          、单个服务对象或服务数组。导入后会写入 Claude 配置
-          <code className="mx-1 font-mono">~/.claude.json</code>
-          的 mcpServers，Claude 终端和 Nova 共用同一套配置。
-        </>
-      }
+      description={t("mcp.importDescription")}
     >
       <TextArea
         value={json}
+        aria-label={t("mcp.jsonAria")}
+        aria-invalid={jsonError ? true : undefined}
         onChange={(event) => setJson(event.target.value)}
         rows={10}
         placeholder={'{\n  "mcpServers": {\n    "filesystem": {\n      "command": "npx",\n      "args": ["-y", "@modelcontextprotocol/server-filesystem", "E:\\\\Project"]\n    }\n  }\n}'}
         className="resize-y ui-type-code"
       />
+      {jsonError && (
+        <p className="mt-1.5 ui-type-note text-error" role="alert">
+          {t("mcp.jsonInvalid", { error: jsonError })}
+        </p>
+      )}
 
       <DialogActions className="justify-between">
         <Button
@@ -639,16 +723,16 @@ function ImportMcpModal({
           disabled={importing}
           icon={<FolderOpen className="h-4 w-4" />}
         >
-          从 JSON 文件导入
+          {t("mcp.importFromFile")}
         </Button>
         <Button
           variant="primary"
           onClick={handlePaste}
-          disabled={!json.trim()}
+          disabled={!json.trim() || Boolean(jsonError)}
           loading={importing}
           icon={<Upload className="h-4 w-4" />}
         >
-          导入粘贴内容
+          {t("mcp.importPasted")}
         </Button>
       </DialogActions>
     </Dialog>
@@ -659,13 +743,45 @@ function ImportMcpModal({
 // 小件
 // ============================================================================
 
-function EmptyMcp() {
+function EmptyMcp({
+  onImport,
+  onCreate,
+}: {
+  onImport?: () => void;
+  onCreate?: () => void;
+}) {
+  const t = useT();
   return (
     <EmptyState
       hue="blue"
       icon={<Server />}
-      title="管理 MCP 服务"
-      description="从 Claude 配置导入，或新建一个 stdio / HTTP 服务，然后在数字员工中勾选绑定。"
+      title={t("mcp.emptyTitle")}
+      description={t("mcp.emptyDesc")}
+      action={
+        (onImport || onCreate) && (
+          <div className="flex items-center gap-2">
+            {onImport && (
+              <Button
+                size="sm"
+                onClick={onImport}
+                icon={<Upload className="h-4 w-4" />}
+              >
+                {t("mcp.import")}
+              </Button>
+            )}
+            {onCreate && (
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={onCreate}
+                icon={<Plus className="h-4 w-4" />}
+              >
+                {t("mcp.new")}
+              </Button>
+            )}
+          </div>
+        )
+      }
     />
   );
 }

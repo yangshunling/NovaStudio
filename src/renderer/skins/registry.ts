@@ -10,6 +10,7 @@
 
 import type { SkinVariant } from "@shared/contracts/skin";
 import { DEFAULT_SKIN_ID, RETIRED_SKIN_IDS } from "@shared/skin-default";
+import type { TranslationKey } from "@shared/i18n";
 
 /** Vite 静态收集：每个皮肤目录导出自己的 variant */
 const modules = import.meta.glob<{ variant: SkinVariant }>("./*/index.ts", {
@@ -48,6 +49,39 @@ if (import.meta.env.DEV && skins[0].id !== DEFAULT_SKIN_ID) {
     `默认皮肤不一致：registry 排首位的是 ${skins[0].id}，` +
       `shared/skin-default 声明的是 ${DEFAULT_SKIN_ID}`,
   );
+}
+
+/**
+ * 皮肤展示名 / 描述的翻译 key。
+ *
+ * 皮肤的 displayName / description 保留为源语言兜底；界面优先用这里的 key
+ * 走 t() 渲染，切换语言时随组件重渲染。
+ */
+const SKIN_TEXT_KEYS: Partial<
+  Record<string, { name: TranslationKey; description: TranslationKey }>
+> = {
+  "nova-obsidian": {
+    name: "shell.skin.obsidian.name",
+    description: "shell.skin.obsidian.description",
+  },
+  "nova-lapis": {
+    name: "shell.skin.lapis.name",
+    description: "shell.skin.lapis.description",
+  },
+  "nova-porcelain": {
+    name: "shell.skin.porcelain.name",
+    description: "shell.skin.porcelain.description",
+  },
+  "nova-linen": {
+    name: "shell.skin.linen.name",
+    description: "shell.skin.linen.description",
+  },
+};
+
+export function skinTextKeys(
+  id: string,
+): { name: TranslationKey; description: TranslationKey } | undefined {
+  return SKIN_TEXT_KEYS[id];
 }
 
 /** 按 id 取皮肤；未知 id 回退默认皮肤（避免历史设置里的旧 id 导致白屏） */

@@ -23,6 +23,9 @@ import {
 import { toast } from "../../stores/toast";
 import { errorMessage } from "@shared/error";
 import type { AgentModelOption } from "@shared/contracts/agent";
+import { modelWithConfiguredContext } from "@shared/model-context";
+import { useModelCatalogStore } from "../../stores/modelCatalog";
+import { useT } from "../../i18n";
 
 /** 设置里的模型条目 → CLI 认识的完整 ID */
 function entryLabel(entry: { name: string; context: string } | null): string {
@@ -31,6 +34,7 @@ function entryLabel(entry: { name: string; context: string } | null): string {
 }
 
 export function ModelSelector() {
+  const t = useT();
   const currentSessionId = useChatStore((s) => s.currentSessionId);
   const sessions = useChatStore((s) => s.sessions);
   const selectedAgentId = useChatStore((s) => s.selectedAgentId);
@@ -67,6 +71,24 @@ export function ModelSelector() {
   const defaultLabel = useMemo(
     () => entryLabel(settings?.defaultModel ?? null),
     [settings],
+  );
+  /**
+   * Agent 配置里的模型条目（默认模型 + 别名）。
+   *
+   * `/v1/models` 只返回基础模型名；如果它与配置里的某个模型同名且配置了
+   * 上下文后缀（如 `[1M]`），选中列表项时应补齐后缀，让会话与「跟随默认」
+   * 使用同一条完整模型 ID，上下文窗口计算也保持一致。
+   */
+  const configuredEntries = useMemo(
+    () =>
+      settings
+        ? [settings.defaultModel, ...Object.values(settings.modelAliases)]
+        : [],
+    [settings],
+  );
+  const normalizeModel = useCallback(
+    (id: string) => modelWithConfiguredContext(id, configuredEntries),
+    [configuredEntries],
   );
 
   // 切换会话时收起面板，避免停留在上一个会话的选择态
@@ -111,7 +133,8 @@ export function ModelSelector() {
       if (requestId !== requestRef.current) return;
       if (!view) {
         throw new Error(
-          useAgentSettingsStore.getState().error[agentId] ?? "读取 Agent 配置失败",
+          useAgentSettingsStore.getState().error[agentId] ??
+            t("chat.model.error.loadAgentConfigFailed"),
         );
       }
       try {
@@ -124,6 +147,8 @@ export function ModelSelector() {
         });
         if (requestId !== requestRef.current) return;
         setModels(result.models);
+        // 记住服务端报告的上下文窗口，ContextGauge 选中该模型后即可使用
+        useModelCatalogStore.getState().remember(agentId, result.models);
         setNote(result.unsupported ?? null);
       } catch (err) {
         if (requestId !== requestRef.current) return;
@@ -137,7 +162,7 @@ export function ModelSelector() {
     } finally {
       if (requestId === requestRef.current) setLoading(false);
     }
-  }, [agentId]);
+  }, [agentId, t]);
 
   const openMenu = () => {
     setOpen(true);
@@ -153,9 +178,10 @@ export function ModelSelector() {
     setOpen(false);
     setCustomOpen(false);
     setCustomValue("");
-    if (next === value) return;
+    const normalized = next === null ? null : normalizeModel(next);
+    if (normalized === value) return;
     try {
-      await setModel(next);
+      await setModel(normalized);
     } catch (err) {
       toast.error(errorMessage(err));
     }
@@ -164,9 +190,13 @@ export function ModelSelector() {
   /** 可键盘选择的条目：0 = 跟随默认，1..n = 模型 */
   const rows = useMemo(
     () => [
-      { id: null as string | null, label: "跟随 Agent 默认", hint: defaultLabel },
+      {
+        id: null as string | null,
+        label: t("chat.model.followDefault"),
+        hint: defaultLabel,
+      },
       ...models.map((item) => ({
-        id: item.id,
+        id: normalizeModel(item.id),
         label:
           item.displayName && item.displayName !== item.id
             ? `${item.displayName} (${item.id})`
@@ -174,7 +204,7 @@ export function ModelSelector() {
         hint: "",
       })),
     ],
-    [models, defaultLabel],
+    [models, defaultLabel, t, normalizeModel],
   );
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -193,9 +223,14 @@ export function ModelSelector() {
     }
   };
 
+  // 旧会话可能存的是不带 [1m] 后缀的模型名；显示与匹配时按配置补齐后的 ID 看待
+  const effectiveValue = value ? normalizeModel(value) : null;
   // 当前值不在候选里（例如旧会话用了已下线的模型）：补一行，避免显示为空
-  const valueInList = value === null || models.some((item) => item.id === value);
-  const currentLabel = value ?? (defaultLabel || "默认模型");
+  const valueInList =
+    effectiveValue === null ||
+    rows.some((row) => row.id !== null && row.id === effectiveValue);
+  const currentLabel =
+    effectiveValue ?? (defaultLabel || t("chat.model.defaultLabel"));
 
   return (
     <div ref={rootRef} className="relative shrink-0">
@@ -203,9 +238,13 @@ export function ModelSelector() {
         type="button"
         onClick={() => (open ? setOpen(false) : openMenu())}
         title={
-          value
-            ? `本会话模型：${value}（不写回 settings.json）`
-            : `跟随 Agent 默认模型${defaultLabel ? `：${defaultLabel}` : ""}`
+          effectiveValue
+            ? t("chat.model.sessionTitle", { value: effectiveValue })
+            : defaultLabel
+              ? t("chat.model.followDefaultTitleWithName", {
+                  name: defaultLabel,
+                })
+              : t("chat.model.followDefaultTitle")
         }
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -247,10 +286,10 @@ export function ModelSelector() {
         >
           <div className="flex items-center gap-1 px-2 pb-1 pt-0.5">
             <span className="min-w-0 flex-1 truncate ui-type-sub text-text-muted">
-              本次会话模型
+              {t("chat.model.sessionMenuHeader")}
             </span>
             <span className="shrink-0 ui-type-sub text-text-muted/70">
-              ↑↓ 选择
+              {t("chat.selector.navHint")}
             </span>
           </div>
 
@@ -258,7 +297,7 @@ export function ModelSelector() {
             <div className="px-2 pb-1">
               {error && (
                 <p className="ui-type-sub text-text-muted">
-                  模型列表获取失败：{error}
+                  {t("chat.model.error.listFailed", { error })}
                 </p>
               )}
               {note && !error && (
@@ -266,7 +305,7 @@ export function ModelSelector() {
               )}
               {loading && (
                 <p className="ui-type-sub text-text-muted">
-                  正在获取模型列表…
+                  {t("chat.model.loadingList")}
                 </p>
               )}
             </div>
@@ -274,7 +313,7 @@ export function ModelSelector() {
 
           <div className="max-h-[19rem] overflow-y-auto">
             {rows.map((row, index) => {
-              const active = row.id === value;
+              const active = row.id === effectiveValue;
               const hovered = index === hoverIdx;
               return (
                 <button
@@ -307,14 +346,14 @@ export function ModelSelector() {
                 </button>
               );
             })}
-            {!valueInList && value && (
+            {!valueInList && effectiveValue && (
               <div className="px-2.5 py-1.5 ui-type-sub text-text-muted">
-                当前使用：{value}（不在可用列表中）
+                {t("chat.model.currentNotInList", { value: effectiveValue })}
               </div>
             )}
             {!loading && rows.length === 1 && !error && !note && (
               <div className="px-2.5 py-1.5 ui-type-sub text-text-muted">
-                当前接入点没有返回模型列表
+                {t("chat.model.noModels")}
               </div>
             )}
           </div>
@@ -334,7 +373,7 @@ export function ModelSelector() {
                     void activate(customValue.trim());
                   }
                 }}
-                placeholder="模型 ID"
+                placeholder={t("chat.model.modelIdPlaceholder")}
                 className="w-full rounded-md bg-surface-hover px-2 py-1.5 ui-type-note text-text outline-none placeholder:text-text-muted"
               />
             </div>
@@ -351,7 +390,7 @@ export function ModelSelector() {
               className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left ui-type-note text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
             >
               <Boxes className="h-4 w-4 shrink-0 text-text-muted" />
-              使用其他模型 ID…
+              {t("chat.model.useCustom")}
             </button>
           )}
         </div>

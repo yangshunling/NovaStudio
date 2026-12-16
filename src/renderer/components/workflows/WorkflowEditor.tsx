@@ -70,6 +70,9 @@ import type {
 import { clamp } from "@shared/math";
 import { errorMessage } from "@shared/error";
 import { inputClass } from "../ui/Field";
+import { t as translateNow, useT } from "../../i18n";
+import type { TranslationKey } from "@shared/i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
 
 const INPUT_CLASS = inputClass({ density: "compact" });
 
@@ -93,26 +96,26 @@ interface GraphSnapshot {
 /** 失败策略的文案与解释；执行引擎按同一套语义实现 */
 const FAILURE_OPTIONS: ReadonlyArray<{
   value: WorkflowFailureStrategy;
-  label: string;
-  hint: string;
+  labelKey: TranslationKey;
+  hintKey: TranslationKey;
   icon: LucideIcon;
 }> = [
   {
     value: "stop",
-    label: "失败停止",
-    hint: "节点失败后立即终止整个工作流。",
+    labelKey: "workflows.editor.failure.stop.label",
+    hintKey: "workflows.editor.failure.stop.hint",
     icon: CircleStop,
   },
   {
     value: "skip",
-    label: "自动跳过",
-    hint: "节点失败后标记为跳过，继续执行下游节点。",
+    labelKey: "workflows.editor.failure.skip.label",
+    hintKey: "workflows.editor.failure.skip.hint",
     icon: SkipForward,
   },
   {
     value: "retry",
-    label: "自动重试",
-    hint: "自动重试指定次数，仍然失败则终止工作流。",
+    labelKey: "workflows.editor.failure.retry.label",
+    hintKey: "workflows.editor.failure.retry.hint",
     icon: RotateCw,
   },
 ];
@@ -120,20 +123,20 @@ const FAILURE_OPTIONS: ReadonlyArray<{
 /** 审核门禁的文案与解释 */
 const REVIEW_OPTIONS: ReadonlyArray<{
   value: WorkflowReviewMode;
-  label: string;
-  hint: string;
+  labelKey: TranslationKey;
+  hintKey: TranslationKey;
   icon: LucideIcon;
 }> = [
   {
     value: "auto",
-    label: "自动通过",
-    hint: "节点执行完成后直接视为通过，继续下游。",
+    labelKey: "workflows.editor.review.auto.label",
+    hintKey: "workflows.editor.review.auto.hint",
     icon: Zap,
   },
   {
     value: "manual",
-    label: "人工审核",
-    hint: "节点执行完成后暂停，等人工确认产物。可要求修改（同一会话继续），驳回会立即终止整条运行。",
+    labelKey: "workflows.editor.review.manual.label",
+    hintKey: "workflows.editor.review.manual.hint",
     icon: UserCheck,
   },
 ];
@@ -158,6 +161,22 @@ function freePosition(nodes: WorkflowNode[]): { x: number; y: number } {
   return { x: 120, y: 140 };
 }
 
+/** 已保存基线：dirty 由此比较得出，撤销回已保存状态时不再显示「未保存」 */
+interface SavedSnapshot {
+  name: string;
+  workspaceId: string;
+  nodes: WorkflowNode[];
+  edges: WorkflowEdge[];
+}
+
+function normalizeWfName(value: string): string {
+  return value.trim() || translateNow("workflows.editor.unnamed");
+}
+
+function graphKey(snapshot: { nodes: WorkflowNode[]; edges: WorkflowEdge[] }): string {
+  return JSON.stringify({ nodes: snapshot.nodes, edges: snapshot.edges });
+}
+
 interface WorkflowEditorProps {
   workflow: Workflow;
   /** 全部工作区：用于给「未归属」的历史工作流重新指定归属 */
@@ -175,6 +194,8 @@ export function WorkflowEditor({
   onBack,
   onDraftSaved,
 }: WorkflowEditorProps) {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   const [name, setName] = useState(workflow.name);
   /** 工作区归属可在编辑器里修改（主要服务「未归属」的历史工作流） */
   const [workspaceId, setWorkspaceId] = useState(workflow.workspaceId);
@@ -183,7 +204,28 @@ export function WorkflowEditor({
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
-  const [dirty, setDirty] = useState(false);
+  const [centerOnNode, setCenterOnNode] = useState<{
+    id: string;
+    nonce: number;
+  } | null>(null);
+
+  /**
+   * 保存基线：dirty 由当前内容与基线比较得出。
+   * 撤销回到已保存内容时徽标自动消失；名称 / 工作区变化也计入未保存。
+   */
+  const [savedSnapshot, setSavedSnapshot] = useState<SavedSnapshot>(() => ({
+    name: normalizeWfName(workflow.name),
+    workspaceId: workflow.workspaceId,
+    nodes: workflow.graph.nodes,
+    edges: workflow.graph.edges,
+  }));
+  const dirty = useMemo(
+    () =>
+      normalizeWfName(name) !== savedSnapshot.name ||
+      workspaceId !== savedSnapshot.workspaceId ||
+      graphKey({ nodes, edges }) !== graphKey(savedSnapshot),
+    [name, workspaceId, nodes, edges, savedSnapshot],
+  );
 
   // === 画布历史（撤销 / 重做） ===
   const undoStack = useRef<GraphSnapshot[]>([]);
@@ -195,6 +237,13 @@ export function WorkflowEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fitRequest, setFitRequest] = useState(0);
+  /** 撤销 / 重做按钮可用态与快捷键保持一致：有未提交改动时也可撤销 */
+  const canUndo =
+    undoStack.current.length > 0 ||
+    lastCommitted.current.nodes !== nodes ||
+    lastCommitted.current.edges !== edges;
+  const canRedo =
+    historyTimer.current === null && redoStack.current.length > 0;
 
   // 名称输入框按实际文字宽度伸缩，让「未保存」徽标紧贴名称
   const nameMeasureRef = useRef<HTMLSpanElement>(null);
@@ -224,7 +273,7 @@ export function WorkflowEditor({
       employees.map((employee) => [employee.id, employee]),
     );
     try {
-      const result = validateGraph({ nodes, edges }, employeeMap);
+      const result = validateGraph({ nodes, edges }, employeeMap, locale);
       return { issues: [] as string[], warnings: result.warnings };
     } catch (err) {
       if (err instanceof GraphValidationError) {
@@ -235,26 +284,65 @@ export function WorkflowEditor({
         warnings: [] as string[],
       };
     }
-  }, [nodes, edges, employees]);
+  }, [nodes, edges, employees, locale]);
 
-  /** 校验信息里带节点名的，直接标到画布节点上 */
+  /**
+   * 校验信息里带节点名 / 节点 id 的，直接标到画布节点上。
+   * 校验器目前返回纯文本问题；这里建立「问题 → 节点」映射，
+   * 让画布高亮与提示条点击定位共用同一份结果。
+   */
   const nodeIssues = useMemo(() => {
     const map: Record<string, string[]> = {};
     for (const issue of validation.issues) {
+      let matched = false;
       for (const node of nodes) {
-        if (issue.includes(`「${node.name}」`)) {
+        if (node.name && issue.includes(node.name)) {
           (map[node.id] ??= []).push(issue);
+          matched = true;
+        }
+      }
+      if (!matched) {
+        for (const node of nodes) {
+          if (issue.includes(node.id)) {
+            (map[node.id] ??= []).push(issue);
+          }
         }
       }
     }
     return map;
   }, [validation.issues, nodes]);
 
+  /** 从一条校验问题反查要定位的节点 id；找不到返回 null */
+  const locateIssue = useCallback(
+    (issue: string): string | null => {
+      const byName = nodes.filter(
+        (node) => node.name && issue.includes(node.name),
+      );
+      if (byName.length > 0) {
+        // 同名时取名字最长的，避免前缀相同的节点被误匹配
+        return [...byName].sort((a, b) => b.name.length - a.name.length)[0].id;
+      }
+      const byId = nodes.find((node) => node.id && issue.includes(node.id));
+      return byId?.id ?? null;
+    },
+    [nodes],
+  );
+
+  const focusNodeFromIssue = useCallback(
+    (nodeId: string) => {
+      if (!nodes.some((node) => node.id === nodeId)) return;
+      setSelectedEdgeId(null);
+      setSelectedNodeId(nodeId);
+      setSelectedNodeIds([nodeId]);
+      setCenterOnNode({ id: nodeId, nonce: Date.now() });
+    },
+    [nodes],
+  );
+
   const handleChange = useCallback(
     (nextNodes: WorkflowNode[], nextEdges: WorkflowEdge[]) => {
       setNodes(nextNodes);
       setEdges(nextEdges);
-      setDirty(true);
     },
     [],
   );
@@ -310,7 +398,6 @@ export function WorkflowEditor({
       skipCommit.current = true;
       setNodes(lastCommitted.current.nodes);
       setEdges(lastCommitted.current.edges);
-      setDirty(true);
       setHistoryVersion((value) => value + 1);
       return;
     }
@@ -321,7 +408,6 @@ export function WorkflowEditor({
     setNodes(previous.nodes);
     setEdges(previous.edges);
     lastCommitted.current = previous;
-    setDirty(true);
     setHistoryVersion((value) => value + 1);
   }, [nodes, edges]);
 
@@ -335,7 +421,6 @@ export function WorkflowEditor({
     setNodes(next.nodes);
     setEdges(next.edges);
     lastCommitted.current = next;
-    setDirty(true);
     setHistoryVersion((value) => value + 1);
   }, [nodes, edges]);
 
@@ -381,10 +466,13 @@ export function WorkflowEditor({
       type,
       name:
         type === "start"
-          ? "开始"
+          ? t("workflows.editor.nodeName.start")
           : type === "end"
-            ? "结束"
-            : employee?.name ?? `节点 ${employeeCount + 1}`,
+            ? t("workflows.editor.nodeName.end")
+            : employee?.name ??
+              t("workflows.editor.nodeName.default", {
+                index: employeeCount + 1,
+              }),
       position: freePosition(nodes),
       config: {
         ...defaultNodeConfig(),
@@ -395,7 +483,6 @@ export function WorkflowEditor({
     setSelectedNodeId(id);
     setSelectedNodeIds([id]);
     setSelectedEdgeId(null);
-    setDirty(true);
   };
 
   const patchNode = (
@@ -410,7 +497,6 @@ export function WorkflowEditor({
           : node,
       ),
     );
-    setDirty(true);
   };
 
   const deleteNode = (id: string) => {
@@ -420,7 +506,6 @@ export function WorkflowEditor({
     );
     setSelectedNodeIds((current) => current.filter((item) => item !== id));
     setSelectedNodeId((current) => (current === id ? null : current));
-    setDirty(true);
   };
 
   /** 按入度分层做一次从左到右的自动排版 */
@@ -469,7 +554,6 @@ export function WorkflowEditor({
         };
       }),
     );
-    setDirty(true);
     setFitRequest((value) => value + 1);
   };
 
@@ -480,15 +564,20 @@ export function WorkflowEditor({
     try {
       const updated = await ipc.updateWorkflow(workflow.id, {
         workspaceId,
-        name: name.trim() || "未命名工作流",
+        name: name.trim() || t("workflows.editor.unnamed"),
         description: workflow.description,
         graph: { nodes, edges },
       });
       if (!updated) {
-        setError("保存失败：工作流不存在");
+        setError(t("workflows.editor.saveMissing"));
         return null;
       }
-      setDirty(false);
+      setSavedSnapshot({
+        name: normalizeWfName(name),
+        workspaceId,
+        nodes,
+        edges,
+      });
       return updated;
     } catch (err) {
       setError(errorMessage(err));
@@ -503,9 +592,19 @@ export function WorkflowEditor({
     // 保存留在编辑器：用户通常要连续调整多个节点，不应每保存一次就退出
     if (updated) {
       onDraftSaved(updated);
-      toast.success("工作流已保存");
+      // 允许保存草稿，但明确告知当前图还不能运行
+      if (validation.issues.length > 0) {
+        toast.success(
+          t("workflows.editor.savedDraftIssues", {
+            count: validation.issues.length,
+          }),
+          4000,
+        );
+      } else {
+        toast.success(t("workflows.editor.saved"));
+      }
     }
-  }, [persist, onDraftSaved]);
+  }, [persist, onDraftSaved, validation.issues.length, t]);
 
   /*
    * 关窗保护：只登记，不拦截。
@@ -514,7 +613,9 @@ export function WorkflowEditor({
    */
   useUnsavedGuard({
     id: `workflow:${workflow.id}`,
-    label: `工作流「${name.trim() || "未命名工作流"}」`,
+    label: t("workflows.editor.unsavedLabel", {
+      name: name.trim() || t("workflows.editor.unnamed"),
+    }),
     dirty,
     save: async () => Boolean(await persist()),
     /*
@@ -527,10 +628,10 @@ export function WorkflowEditor({
   const back = async () => {
     if (dirty) {
       const confirmed = await confirmDialog({
-        title: "有未保存的修改，确定退出编辑？",
-        message: "未保存的修改会丢失。",
-        confirmLabel: "退出编辑",
-        cancelLabel: "继续编辑",
+        title: t("workflows.editor.discardTitle"),
+        message: t("workflows.editor.discardMessage"),
+        confirmLabel: t("workflows.editor.discardConfirm"),
+        cancelLabel: t("workflows.editor.discardCancel"),
         tone: "danger",
       });
       if (!confirmed) return;
@@ -570,9 +671,9 @@ export function WorkflowEditor({
             size="sm"
             icon={<ArrowLeft className="h-4 w-4" />}
             onClick={back}
-            title="返回工作流列表"
+            title={t("workflows.editor.backTitle")}
           >
-            返回
+            {t("workflows.editor.back")}
           </Button>
 
           <span className="h-5 w-px shrink-0 bg-border" />
@@ -585,27 +686,26 @@ export function WorkflowEditor({
               aria-hidden
               className="ui-type-title pointer-events-none invisible absolute whitespace-pre"
             >
-              {name || "未命名工作流"}
+              {name || t("workflows.editor.unnamed")}
             </span>
 
             <input
               value={name}
               onChange={(event) => {
                 setName(event.target.value);
-                setDirty(true);
               }}
-              placeholder="未命名工作流"
+              placeholder={t("workflows.editor.unnamed")}
               style={{ width: nameWidth }}
               className="ui-type-title min-w-0 bg-transparent text-text outline-none placeholder:text-text-muted"
             />
 
             {dirty && (
               <span
-                title="改动尚未保存，按 Ctrl/Cmd + S 保存"
+                title={t("workflows.editor.unsavedTitle")}
                 className="inline-flex shrink-0 items-center gap-1.5 ui-type-sub text-accent"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-                未保存
+                {t("workflows.editor.unsavedBadge")}
               </span>
             )}
           </div>
@@ -619,12 +719,14 @@ export function WorkflowEditor({
               }
               onChange={(next) => {
                 setWorkspaceId(next);
-                setDirty(true);
               }}
-              title="工作区决定产物目录；切换后保存即生效"
+              title={t("workflows.editor.workspaceSelectTitle")}
               className="ui-ring h-8 shrink-0 rounded-lg bg-input-bg px-2.5 ui-type-note text-text transition-colors focus:border-input-border-focus"
               options={[
-                { value: "", label: "未归属 · 选择工作区…" },
+                {
+                  value: "",
+                  label: t("workflows.editor.workspaceUnassignedSelect"),
+                },
                 ...workspaces.map((item) => ({
                   value: item.id,
                   label: item.name,
@@ -633,7 +735,7 @@ export function WorkflowEditor({
             />
           ) : (
             <span className="shrink-0 ui-type-note text-error">
-              未归属 · 请先创建工作区
+              {t("workflows.editor.workspaceUnassignedNoWorkspace")}
             </span>
           )}
 
@@ -651,9 +753,9 @@ export function WorkflowEditor({
             className="shrink-0 rounded-full text-text-muted"
             icon={<Undo2 className="h-4 w-4" />}
             onClick={undo}
-            disabled={undoStack.current.length === 0}
-            title="撤销（Ctrl/Cmd + Z）"
-            aria-label="撤销"
+            disabled={!canUndo}
+            title={t("workflows.editor.undoTitle")}
+            aria-label={t("workflows.editor.undo")}
           />
           <Button
             variant="ghost"
@@ -661,9 +763,9 @@ export function WorkflowEditor({
             className="shrink-0 rounded-full text-text-muted"
             icon={<Redo2 className="h-4 w-4" />}
             onClick={redo}
-            disabled={redoStack.current.length === 0}
-            title="重做（Ctrl/Cmd + Shift + Z）"
-            aria-label="重做"
+            disabled={!canRedo}
+            title={t("workflows.editor.redoTitle")}
+            aria-label={t("workflows.editor.redo")}
           />
 
           <Button
@@ -672,9 +774,9 @@ export function WorkflowEditor({
             className="shrink-0 rounded-full"
             icon={<LayoutGrid className="h-4 w-4" />}
             onClick={autoLayout}
-            title="按连线自动排列节点"
+            title={t("workflows.editor.autoLayoutTitle")}
           >
-            自动布局
+            {t("workflows.editor.autoLayout")}
           </Button>
 
           <Button
@@ -685,7 +787,7 @@ export function WorkflowEditor({
             icon={<Save className="h-4 w-4" />}
             onClick={() => void save()}
           >
-            保存
+            {t("common.save")}
           </Button>
 
         </header>
@@ -695,25 +797,25 @@ export function WorkflowEditor({
           <aside className="flex w-[280px] shrink-0 flex-col border-r border-border bg-[var(--c-panel-bg)]">
             <div className="p-4">
               <p className="mb-3 px-1 ui-type-note font-medium text-text-muted">
-                节点
+                {t("workflows.editor.nodesSection")}
               </p>
               <div className="space-y-2">
                 <PaletteItem
                   icon={<Play className="h-4 w-4" />}
-                  title="开始"
-                  description="工作流入口"
+                  title={t("workflows.editor.palette.startTitle")}
+                  description={t("workflows.editor.palette.startDesc")}
                   onClick={() => addNode("start")}
                 />
                 <PaletteItem
                   icon={<Flag className="h-4 w-4" />}
-                  title="结束"
-                  description="工作流出口"
+                  title={t("workflows.editor.palette.endTitle")}
+                  description={t("workflows.editor.palette.endDesc")}
                   onClick={() => addNode("end")}
                 />
                 <PaletteItem
                   icon={<Bot className="h-4 w-4" />}
-                  title="节点"
-                  description="指定执行人（默认通用助手）"
+                  title={t("workflows.editor.palette.nodeTitle")}
+                  description={t("workflows.editor.palette.nodeDesc")}
                   onClick={() => addNode("employee")}
                 />
               </div>
@@ -722,7 +824,7 @@ export function WorkflowEditor({
             <div className="flex min-h-0 flex-1 flex-col border-t border-border">
               <div className="flex items-center justify-between px-4 pb-2 pt-4">
                 <p className="ui-type-note font-medium text-text-muted">
-                  数字员工
+                  {t("workflows.editor.employeesSection")}
                 </p>
                 <span className="ui-type-sub tabular-nums text-text-muted">
                   {employees.length}
@@ -731,7 +833,7 @@ export function WorkflowEditor({
               <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
                 {employees.length === 0 ? (
                   <p className="px-1.5 py-2 ui-type-note text-text-muted">
-                    还没有数字员工。先到左侧「数字员工」创建，再回来点击加入工作流。
+                    {t("workflows.editor.noEmployees")}
                   </p>
                 ) : (
                   employees.map((employee) => (
@@ -739,7 +841,9 @@ export function WorkflowEditor({
                       key={employee.id}
                       type="button"
                       onClick={() => addNode("employee", employee)}
-                      title={`添加「${employee.name}」节点`}
+                      title={t("workflows.editor.addEmployeeNode", {
+                        name: employee.name,
+                      })}
                       className="group flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-surface-hover active:scale-[0.99]"
                     >
                       <EmployeeAvatar employee={employee} size={32} />
@@ -748,7 +852,7 @@ export function WorkflowEditor({
                           {employee.name}
                         </span>
                         <span className="block truncate ui-type-note text-text-muted">
-                          {employee.role || "未设置职位"}
+                          {employee.role || t("workflows.editor.noRole")}
                         </span>
                       </span>
                       <Plus className="h-4 w-4 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-100" />
@@ -764,6 +868,8 @@ export function WorkflowEditor({
             <ValidationBanner
               issues={validation.issues}
               warnings={validation.warnings}
+              locateIssue={locateIssue}
+              onLocate={focusNodeFromIssue}
             />
 
             <div className="relative min-h-0 flex-1">
@@ -779,6 +885,11 @@ export function WorkflowEditor({
                   selectNode(id, additive);
                   if (id) setSelectedEdgeId(null);
                 }}
+                onSelectNodes={(ids) => {
+                  setSelectedNodeIds(ids);
+                  setSelectedNodeId(ids[ids.length - 1] ?? null);
+                  setSelectedEdgeId(null);
+                }}
                 onSelectEdge={(id) => {
                   setSelectedEdgeId(id);
                   if (id) {
@@ -787,6 +898,7 @@ export function WorkflowEditor({
                   }
                 }}
                 fitRequest={fitRequest}
+                centerOnNode={centerOnNode}
                 nodeIssues={nodeIssues}
               />
 
@@ -796,7 +908,12 @@ export function WorkflowEditor({
                   employees={employees}
                   onPatch={patchNode}
                   onDelete={deleteNode}
-                  onClose={() => setSelectedNodeId(null)}
+                  onClose={() => {
+                    // 同时清空多选集合：否则配置面板关闭后仍有一批“看不见的选中节点”，
+                    // 按 Delete 会把它们一起删掉
+                    setSelectedNodeId(null);
+                    setSelectedNodeIds([]);
+                  }}
                 />
               )}
             </div>
@@ -862,15 +979,75 @@ function NodeInspector({
   onDelete: (id: string) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const employee = employees.find((item) => item.id === node.config.employeeId);
   const typeLabel =
     node.type === "start"
-      ? "开始节点"
+      ? t("workflows.editor.inspector.typeStart")
       : node.type === "end"
-        ? "结束节点"
+        ? t("workflows.editor.inspector.typeEnd")
         : employee
-          ? "数字员工节点"
-          : "执行节点";
+          ? t("workflows.editor.inspector.typeEmployee")
+          : t("workflows.editor.inspector.typeExecute");
+  /** 执行人下拉的本地过滤词：员工较多时直接在 Select 上方筛选 */
+  const [employeeQuery, setEmployeeQuery] = useState("");
+  useEffect(() => {
+    setEmployeeQuery("");
+  }, [node.id]);
+  const query = employeeQuery.trim().toLowerCase();
+  const matchEmployee = (name: string, role: string, id: string) =>
+    !query ||
+    name.toLowerCase().includes(query) ||
+    role.toLowerCase().includes(query) ||
+    id === node.config.employeeId;
+  const showDefaultOption = matchEmployee(
+    DEFAULT_ASSISTANT.name,
+    DEFAULT_ASSISTANT.detail,
+    "",
+  );
+  const employeeOptions = [
+    ...(showDefaultOption
+      ? [
+          {
+            value: "",
+            label: DEFAULT_ASSISTANT.name,
+            description: DEFAULT_ASSISTANT.detail,
+            icon: (
+              <img
+                src={claudeAvatarUrl}
+                alt=""
+                width={18}
+                height={18}
+                draggable={false}
+                className="rounded-full object-cover"
+              />
+            ),
+          },
+        ]
+      : []),
+    ...employees
+      .filter((item) =>
+        matchEmployee(
+          item.name,
+          item.role ||
+            (item.enabled
+              ? t("workflows.editor.inspector.roleEmployee")
+              : t("workflows.editor.inspector.roleDisabled")),
+          item.id,
+        ),
+      )
+      .map((item) => ({
+        value: item.id,
+        label: item.name,
+        description:
+          item.role ||
+          (item.enabled
+            ? t("workflows.editor.inspector.roleEmployee")
+            : t("workflows.editor.inspector.roleDisabled")),
+        icon: <EmployeeAvatar employee={item} size={18} />,
+      })),
+  ];
+  const taskDetailEmpty = node.config.taskDetail.trim() === "";
 
   return (
     <aside
@@ -894,20 +1071,22 @@ function NodeInspector({
             {typeLabel}
           </p>
           <p className="truncate ui-type-note text-text-muted">
-            {node.name || "未命名节点"}
+            {node.name || t("workflows.editor.inspector.unnamedNode")}
           </p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          title="收起"
+          title={t("workflows.editor.inspector.collapse")}
           className="rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:scale-95"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      <label className={LABEL_CLASS}>节点名称</label>
+      <label className={LABEL_CLASS}>
+        {t("workflows.editor.inspector.nodeName")}
+      </label>
       <input
         value={node.name}
         onChange={(event) => onPatch(node.id, { name: event.target.value })}
@@ -917,168 +1096,174 @@ function NodeInspector({
       {node.type === "employee" ? (
         <>
           <div className="mt-4 border-t border-border pt-4">
-            <label className={LABEL_CLASS}>执行人</label>
+            <label className={LABEL_CLASS}>
+              {t("workflows.editor.inspector.executor")}
+            </label>
+            {employees.length > 3 && (
+              <input
+                value={employeeQuery}
+                onChange={(event) => setEmployeeQuery(event.target.value)}
+                placeholder={t("workflows.editor.inspector.searchExecutorPlaceholder")}
+                aria-label={t("workflows.editor.inspector.searchExecutor")}
+                className={`${INPUT_CLASS} mb-2`}
+              />
+            )}
             <Select
               value={node.config.employeeId ?? ""}
               onChange={(next) =>
                 onPatch(node.id, {}, { employeeId: next || null })
               }
               className={INPUT_CLASS}
-              options={[
-                {
-                  value: "",
-                  label: DEFAULT_ASSISTANT.name,
-                  description: DEFAULT_ASSISTANT.detail,
-                  icon: (
-                    <img
-                      src={claudeAvatarUrl}
-                      alt=""
-                      width={18}
-                      height={18}
-                      draggable={false}
-                      className="rounded-full object-cover"
-                    />
-                  ),
-                },
-                ...employees.map((item) => ({
-                  value: item.id,
-                  label: item.name,
-                  description: item.role || (item.enabled ? "数字员工" : "已停用"),
-                  icon: <EmployeeAvatar employee={item} size={18} />,
-                })),
-              ]}
+              options={employeeOptions}
+              placeholder={
+                employeeOptions.length === 0
+                  ? t("workflows.editor.inspector.noMatchingExecutor")
+                  : t("workflows.editor.inspector.selectExecutor")
+              }
             />
 
             {node.config.employeeId && !employee && (
               <p className="mt-2 rounded-lg bg-error-bg px-3 py-2 ui-type-note text-error">
-                所选数字员工已不存在，请重新选择执行人。
+                {t("workflows.editor.inspector.employeeMissing")}
               </p>
             )}
             {employee && !employee.enabled && (
               <p className="mt-2 rounded-lg bg-error-bg px-3 py-2 ui-type-note text-error">
-                数字员工「{employee.name}」已停用，启用后才能运行；也可以改用其他执行人。
+                {t("workflows.editor.inspector.employeeDisabled", {
+                  name: employee.name,
+                })}
               </p>
             )}
             {!node.config.employeeId && (
               <p className="mt-2 ui-type-note text-text-muted">
-                不绑定数字员工，由通用助手按 Agent 全局配置执行。
+                {t("workflows.editor.inspector.genericAssistantHint")}
               </p>
             )}
           </div>
 
           <div className="mt-4 border-t border-border pt-4">
-            <p className={SECTION_TITLE_CLASS}>任务详情</p>
+            <label className={SECTION_TITLE_CLASS} htmlFor={`task-detail-${node.id}`}>
+              {t("workflows.editor.inspector.taskDetail")}
+              <span className="ml-0.5 text-error">*</span>
+            </label>
             <textarea
+              id={`task-detail-${node.id}`}
               value={node.config.taskDetail}
+              aria-invalid={taskDetailEmpty ? true : undefined}
               onChange={(event) =>
                 onPatch(node.id, {}, { taskDetail: event.target.value })
               }
               rows={6}
-              placeholder="输入该节点要执行的任务…"
-              className={`${INPUT_CLASS} resize-none cursor-text`}
+              placeholder={t("workflows.editor.inspector.taskDetailPlaceholder")}
+              className={`${INPUT_CLASS} resize-none cursor-text ${
+                taskDetailEmpty ? "border-error" : ""
+              }`}
             />
+            {taskDetailEmpty && (
+              <p className="mt-1.5 ui-type-note text-error">
+                {t("workflows.editor.inspector.taskDetailEmpty")}
+              </p>
+            )}
             <p className="mt-2 ui-type-note text-text-muted">
-              节点执行时会把任务详情交给所选执行人（通用助手或数字员工）。例如：基于上一步结论，梳理需要修改的文件。
+              {t("workflows.editor.inspector.taskDetailHelp")}
             </p>
           </div>
 
           {/* 失败策略：节点失败后的走向 */}
           <div className="mt-4 border-t border-border pt-4">
-            <p className={SECTION_TITLE_CLASS}>失败策略</p>
+            <p className={SECTION_TITLE_CLASS}>
+              {t("workflows.editor.inspector.failureStrategy")}
+            </p>
             <Segmented
               value={node.config.failureStrategy}
-              options={FAILURE_OPTIONS}
+              options={FAILURE_OPTIONS.map((item) => ({
+                value: item.value,
+                label: t(item.labelKey),
+                icon: item.icon,
+              }))}
               onChange={(value) =>
                 onPatch(node.id, {}, { failureStrategy: value })
               }
             />
             <p className="mt-2 ui-type-note text-text-muted">
               {
-                FAILURE_OPTIONS.find(
-                  (item) => item.value === node.config.failureStrategy,
-                )?.hint
+                t(
+                  FAILURE_OPTIONS.find(
+                    (item) => item.value === node.config.failureStrategy,
+                  )?.hintKey ?? "workflows.editor.failure.stop.hint",
+                )
               }
             </p>
 
             {node.config.failureStrategy === "retry" && (
-              <div className="mt-3 flex items-center justify-between rounded-lg bg-surface-hover/60 px-3 py-2">
+              <div className="mt-3 flex items-start justify-between gap-2 rounded-lg bg-surface-hover/60 px-3 py-2">
                 <label
                   htmlFor={`retries-${node.id}`}
-                  className="ui-type-note text-text-secondary"
+                  className="pt-1.5 ui-type-note text-text-secondary"
                 >
-                  最大重试次数
+                  {t("workflows.editor.inspector.maxRetries")}
                 </label>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    id={`retries-${node.id}`}
-                    type="number"
-                    min={1}
-                    max={5}
-                    value={node.config.maxRetries}
-                    onChange={(event) => {
-                      const next = Math.min(
-                        5,
-                        Math.max(1, Math.round(Number(event.target.value) || 1)),
-                      );
-                      onPatch(node.id, {}, { maxRetries: next });
-                    }}
-                    className={`${COMPACT_INPUT_CLASS} w-16 shrink-0`}
-                  />
-                  <span className="ui-type-note text-text-muted">次</span>
-                </div>
+                <IntegerField
+                  id={`retries-${node.id}`}
+                  value={node.config.maxRetries}
+                  min={1}
+                  max={5}
+                  suffix={t("workflows.editor.inspector.retriesUnit")}
+                  onChange={(next) => onPatch(node.id, {}, { maxRetries: next })}
+                />
               </div>
             )}
           </div>
 
           {/* 审核门禁：执行完成后是否需要人工确认产物 */}
           <div className="mt-4 border-t border-border pt-4">
-            <p className={SECTION_TITLE_CLASS}>审核门禁</p>
+            <p className={SECTION_TITLE_CLASS}>
+              {t("workflows.editor.inspector.reviewGate")}
+            </p>
             <Segmented
               value={node.config.reviewMode}
-              options={REVIEW_OPTIONS}
+              options={REVIEW_OPTIONS.map((item) => ({
+                value: item.value,
+                label: t(item.labelKey),
+                icon: item.icon,
+              }))}
               onChange={(value) => onPatch(node.id, {}, { reviewMode: value })}
             />
             <p className="mt-2 ui-type-note text-text-muted">
               {
-                REVIEW_OPTIONS.find(
-                  (item) => item.value === node.config.reviewMode,
-                )?.hint
+                t(
+                  REVIEW_OPTIONS.find(
+                    (item) => item.value === node.config.reviewMode,
+                  )?.hintKey ?? "workflows.editor.review.auto.hint",
+                )
               }
             </p>
 
             {node.config.reviewMode === "manual" && (
-              <div className="mt-3 flex items-center justify-between rounded-lg bg-surface-hover/60 px-3 py-2">
+              <div className="mt-3 flex items-start justify-between gap-2 rounded-lg bg-surface-hover/60 px-3 py-2">
                 <label
                   htmlFor={`revisions-${node.id}`}
-                  className="ui-type-note text-text-secondary"
+                  className="pt-1.5 ui-type-note text-text-secondary"
                 >
-                  最大修改轮数
+                  {t("workflows.editor.inspector.maxRevisions")}
                 </label>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    id={`revisions-${node.id}`}
-                    type="number"
-                    min={0}
-                    max={3}
-                    value={node.config.maxRevisions ?? 1}
-                    onChange={(event) => {
-                      const next = Math.min(
-                        3,
-                        Math.max(0, Math.round(Number(event.target.value) || 0)),
-                      );
-                      onPatch(node.id, {}, { maxRevisions: next });
-                    }}
-                    className={`${COMPACT_INPUT_CLASS} w-16 shrink-0`}
-                  />
-                  <span className="ui-type-note text-text-muted">轮</span>
-                </div>
+                <IntegerField
+                  id={`revisions-${node.id}`}
+                  value={node.config.maxRevisions ?? 1}
+                  min={0}
+                  max={3}
+                  suffix={t("workflows.editor.inspector.revisionsUnit")}
+                  onChange={(next) =>
+                    onPatch(node.id, {}, { maxRevisions: next })
+                  }
+                />
               </div>
             )}
           </div>
         </>
       ) : (
         <p className="mt-4 rounded-lg bg-surface-hover/60 px-3 py-2.5 ui-type-note text-text-muted">
-          该节点只标示流程起止，不参与执行。
+          {t("workflows.editor.inspector.startEndNote")}
         </p>
       )}
 
@@ -1088,9 +1273,83 @@ function NodeInspector({
         className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-error/25 bg-error-bg px-3 py-2 ui-type-body font-medium text-error transition-colors hover:bg-error/10 active:scale-[0.99]"
       >
         <Trash2 className="h-4 w-4" />
-        删除节点
+        {t("workflows.editor.inspector.deleteNode")}
       </button>
     </aside>
+  );
+}
+
+// ============================================================================
+// 整数输入：越界 / 非整数就地提示，不静默钳制
+// ============================================================================
+
+function IntegerField({
+  id,
+  value,
+  min,
+  max,
+  suffix,
+  onChange,
+}: {
+  id: string;
+  value: number;
+  min: number;
+  max: number;
+  suffix: string;
+  onChange: (value: number) => void;
+}) {
+  const t = useT();
+  const [text, setText] = useState(String(value));
+  const [error, setError] = useState<string | null>(null);
+
+  // 外部值变化（撤销 / 切换节点）时同步输入框
+  useEffect(() => {
+    setText(String(value));
+    setError(null);
+  }, [value]);
+
+  const handleChange = (raw: string) => {
+    setText(raw);
+    if (raw.trim() === "") {
+      setError(t("workflows.editor.integer.rangeInt", { min, max }));
+      return;
+    }
+    const num = Number(raw);
+    if (!Number.isFinite(num) || !Number.isInteger(num)) {
+      setError(t("workflows.editor.integer.integer"));
+      return;
+    }
+    if (num < min || num > max) {
+      setError(t("workflows.editor.integer.outOfRange", { min, max }));
+      return;
+    }
+    setError(null);
+    onChange(num);
+  };
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <div className="flex items-center gap-1.5">
+        <input
+          id={id}
+          type="number"
+          min={min}
+          max={max}
+          value={text}
+          aria-invalid={error ? true : undefined}
+          onChange={(event) => handleChange(event.target.value)}
+          className={`${COMPACT_INPUT_CLASS} w-16 shrink-0 ${
+            error ? "border-error" : ""
+          }`}
+        />
+        <span className="ui-type-note text-text-muted">{suffix}</span>
+      </div>
+      {error && (
+        <span className="ui-type-sub text-error" role="alert">
+          {error}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -1145,10 +1404,15 @@ function Segmented<T extends string>({
 function ValidationBanner({
   issues,
   warnings,
+  locateIssue,
+  onLocate,
 }: {
   issues: string[];
   warnings: string[];
+  locateIssue?: (issue: string) => string | null;
+  onLocate?: (nodeId: string) => void;
 }) {
+  const t = useT();
   const [expanded, setExpanded] = useState(false);
   if (issues.length === 0 && warnings.length === 0) return null;
 
@@ -1175,29 +1439,66 @@ function ValidationBanner({
           }`}
         >
           {hasErrors
-            ? `有 ${issues.length} 个问题需要修复`
-            : `有 ${warnings.length} 条配置提示`}
+            ? t("workflows.editor.validation.issues", { count: issues.length })
+            : t("workflows.editor.validation.warnings", {
+                count: warnings.length,
+              })}
           {hasErrors && warnings.length > 0
-            ? `，另有 ${warnings.length} 条提示`
+            ? t("workflows.editor.validation.extraWarnings", {
+                count: warnings.length,
+              })
             : ""}
         </span>
         <span className="shrink-0 ui-type-sub text-text-muted">
-          {expanded ? "收起" : "查看"}
+          {expanded
+            ? t("workflows.editor.validation.collapse")
+            : t("workflows.editor.validation.expand")}
         </span>
       </button>
 
       {expanded && (
         <ul className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-9 ui-type-note">
-          {issues.map((issue, index) => (
-            <li key={`issue-${index}`} className="text-error">
-              {issue}
-            </li>
-          ))}
-          {warnings.map((warning, index) => (
-            <li key={`warning-${index}`} className="text-text-muted">
-              {warning}
-            </li>
-          ))}
+          {issues.map((issue, index) => {
+            const targetId = locateIssue?.(issue) ?? null;
+            return (
+              <li key={`issue-${index}`} className="text-error">
+                {targetId && onLocate ? (
+                  <button
+                    type="button"
+                    onClick={() => onLocate(targetId)}
+                    title={t("workflows.editor.validation.locateTitle")}
+                    className="text-left underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                  >
+                    {issue}
+                    <span className="ml-1.5 shrink-0 ui-type-sub opacity-80">
+                      {t("workflows.editor.validation.locate")}
+                    </span>
+                  </button>
+                ) : (
+                  issue
+                )}
+              </li>
+            );
+          })}
+          {warnings.map((warning, index) => {
+            const targetId = locateIssue?.(warning) ?? null;
+            return (
+              <li key={`warning-${index}`} className="text-text-muted">
+                {targetId && onLocate ? (
+                  <button
+                    type="button"
+                    onClick={() => onLocate(targetId)}
+                    title={t("workflows.editor.validation.locateTitle")}
+                    className="text-left underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                  >
+                    {warning}
+                  </button>
+                ) : (
+                  warning
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

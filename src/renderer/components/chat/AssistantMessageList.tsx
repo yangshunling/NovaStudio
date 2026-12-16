@@ -38,11 +38,11 @@ import {
   FileText,
   FolderTree,
   ListChecks,
+  Pencil,
   RotateCcw,
 } from "lucide-react";
 import type {
   AgentEvent,
-  DisplayReference,
   Message,
   ReferenceKind,
   ToolKind,
@@ -52,13 +52,17 @@ import { clamp } from "@shared/math";
 import { TOOL_TARGET_KEYS, readStringField } from "@shared/tool-input";
 import {
   selectCurrentMessages,
+  selectCurrentStreaming,
   selectEffectiveAgentId,
   selectEffectiveEmployeeId,
   useChatStore,
 } from "../../stores/chat";
 import { useEmployeesStore } from "../../stores/employees";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
-import { REVEAL_MESSAGE_EVENT } from "../../lib/chat-events";
+import {
+  REVEAL_MESSAGE_EVENT,
+  requestComposerFocus,
+} from "../../lib/chat-events";
 import { formatJson, getAgentName, toMessage } from "../../lib/utils";
 import { imageSrc } from "../../lib/attachment";
 import { copyText } from "../../lib/clipboard";
@@ -76,39 +80,53 @@ import { markdownInterval, useThrottledValue } from "../../hooks/useThrottledVal
 import { ToolCallCard } from "./ToolCallCard";
 import { ThinkingCard } from "./ThinkingCard";
 import { ReferenceBlock } from "./ReferenceBlock";
+import { SubagentGroup } from "./SubagentGroup";
+import {
+  groupAssistantEvents,
+  isSubagentCall,
+  type SubagentRun,
+} from "../../lib/subagent-runs";
+import { useT, type TFunction } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
 
 /**
  * 空会话的起手式：点击后填入输入框，由用户决定是否发送。
  * 每条带自己的分区色，空态不至于只有一种颜色。
  */
-const SUGGESTIONS = [
+const SUGGESTIONS: ReadonlyArray<{
+  icon: typeof FolderTree;
+  labelKey: Parameters<TFunction>[0];
+  descriptionKey: Parameters<TFunction>[0];
+  promptKey: Parameters<TFunction>[0];
+  hue: string;
+}> = [
   {
     icon: FolderTree,
-    label: "了解当前工作区",
-    description: "先看目录结构与主要模块",
+    labelKey: "chat.empty.suggestion.workspace.label",
+    descriptionKey: "chat.empty.suggestion.workspace.description",
+    promptKey: "chat.empty.suggestion.workspace.prompt",
     hue: "text-hue-teal",
-    prompt: "先浏览一下当前工作区，介绍一下项目结构和主要模块。",
   },
   {
     icon: ListChecks,
-    label: "拆解一个需求",
-    description: "把需求拆成可执行的任务",
+    labelKey: "chat.empty.suggestion.requirement.label",
+    descriptionKey: "chat.empty.suggestion.requirement.description",
+    promptKey: "chat.empty.suggestion.requirement.prompt",
     hue: "text-hue-moss",
-    prompt: "我有个需求，帮我拆解成可执行的开发任务。",
   },
   {
     icon: FileText,
-    label: "写一份周报",
-    description: "汇总最近的提交与改动",
+    labelKey: "chat.empty.suggestion.weekly.label",
+    descriptionKey: "chat.empty.suggestion.weekly.description",
+    promptKey: "chat.empty.suggestion.weekly.prompt",
     hue: "text-hue-amber",
-    prompt: "根据我最近的工作，帮我写一份本周周报。",
   },
   {
     icon: Bug,
-    label: "排查一个问题",
-    description: "从日志与报错里找原因",
+    labelKey: "chat.empty.suggestion.troubleshoot.label",
+    descriptionKey: "chat.empty.suggestion.troubleshoot.description",
+    promptKey: "chat.empty.suggestion.troubleshoot.prompt",
     hue: "text-hue-rose",
-    prompt: "帮我排查一个问题，先问我几个关键信息。",
   },
 ];
 
@@ -140,9 +158,31 @@ function messageWeight(message: Message): number {
   for (const event of message.content) {
     if (event.type === "text" || event.type === "thinking") {
       chars += event.content.length;
+    } else if (event.type === "tool_result") {
+      // 工具输出可能很大；未展开时虽被截断展示，仍按原文长度折算成本
+      chars += event.output.length;
+    } else if (event.type === "tool_call") {
+      // 写文件 / 编辑类工具卡片可能带行级 diff，按固定权重估算
+      chars += event.kind === "write" ? 2_000 : EVENT_WEIGHT * 2;
+    } else if (event.type === "subagent_event") {
+      const inner = event.event;
+      if (inner.type === "text" || inner.type === "thinking") {
+        chars += inner.content.length;
+      } else {
+        chars += EVENT_WEIGHT;
+      }
     }
   }
   return chars + message.content.length * EVENT_WEIGHT;
+}
+
+/** 折叠态只渲染前一段正文，避免隐藏内容仍被完整解析成 DOM */
+const COLLAPSED_PREVIEW_CHARS = 4_000;
+
+function collapsedPreview(text: string): string {
+  if (text.length <= COLLAPSED_PREVIEW_CHARS) return text;
+  const cut = text.lastIndexOf("\n", COLLAPSED_PREVIEW_CHARS);
+  return text.slice(0, cut > 2_000 ? cut : COLLAPSED_PREVIEW_CHARS);
 }
 
 /**
@@ -198,6 +238,7 @@ const ASSISTANT_PART_COMPONENTS = {
     by_name: {
       novaError: ErrorPart,
       novaWarning: WarningPart,
+      novaSubagents: SubagentsPart,
     },
   },
   tools: { Fallback: ToolPart },
@@ -233,6 +274,7 @@ export function AssistantMessageList({
 }: {
   onSuggestion?: (text: string) => void;
 } = {}) {
+  const t = useT();
   const currentSessionId = useChatStore((s) => s.currentSessionId);
   const messages = useChatStore(selectCurrentMessages);
   const streaming = useChatStore(
@@ -297,6 +339,11 @@ export function AssistantMessageList({
       : false,
   );
   const loadEarlierMessages = useChatStore((s) => s.loadEarlierMessages);
+  const earlierError = useChatStore((s) =>
+    s.currentSessionId
+      ? s.earlierErrorBySession[s.currentSessionId]
+      : undefined,
+  );
   const visibleMessages = useMemo(
     () => messages.slice(start),
     [messages, start],
@@ -454,16 +501,25 @@ export function AssistantMessageList({
           id={CHAT_VIEWPORT_ID}
           className="ui-chat-scale ui-chat-gutter h-full overflow-y-auto py-4"
         >
-          {(start > 0 || hasMore) && (
-            <div className="flex justify-center pb-3">
+          {(start > 0 || hasMore || earlierError) && (
+            <div className="flex flex-col items-center gap-1.5 pb-3">
               <button
                 type="button"
                 onClick={loadEarlier}
                 disabled={loadingEarlier}
                 className="rounded-lg border border-border bg-transparent px-3 py-1.5 ui-type-note text-text-secondary transition-colors hover:bg-surface-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {loadingEarlier ? "正在载入更早的消息…" : "载入更早的消息"}
+                {loadingEarlier
+                  ? t("chat.messages.loadingEarlier")
+                  : earlierError
+                    ? t("chat.messages.loadEarlierFailed")
+                    : t("chat.messages.loadEarlier")}
               </button>
+              {earlierError && !loadingEarlier && (
+                <p className="ui-type-sub text-error break-words">
+                  {earlierError}
+                </p>
+              )}
             </div>
           )}
           <ThreadPrimitive.Empty>
@@ -481,6 +537,7 @@ function ThreadEmpty({
 }: {
   onSuggestion?: (text: string) => void;
 }) {
+  const t = useT();
   const projects = useChatStore((s) => s.projects);
   const currentProjectId = useChatStore((s) => s.currentProjectId);
   const loadingHistory = useChatStore(
@@ -488,12 +545,17 @@ function ThreadEmpty({
       s.loadingHistoryFor !== null &&
       s.loadingHistoryFor === s.currentSessionId,
   );
+  const historyError = useChatStore((s) =>
+    s.currentSessionId ? s.historyErrorBySession[s.currentSessionId] : undefined,
+  );
+  const selectSession = useChatStore((s) => s.selectSession);
+  const pendingFirstMessage = useChatStore((s) => s.pendingFirstMessage);
   const project = projects.find((p) => p.id === currentProjectId);
   const agents = useChatStore((s) => s.agents);
   const agentId = useChatStore(selectEffectiveAgentId);
   const selectedModel = useChatStore((s) => s.selectedModel);
   const agentName = getAgentName(agents, agentId);
-  const modelLabel = selectedModel ?? "跟随默认模型";
+  const modelLabel = selectedModel ?? t("chat.messages.followDefaultModel");
 
   if (loadingHistory) {
     return (
@@ -501,7 +563,65 @@ function ThreadEmpty({
         <div className="history-progress">
           <div className="history-progress-bar" />
         </div>
-        <p className="ui-type-body text-text-secondary">历史记录正在恢复中</p>
+        <p className="ui-type-body text-text-secondary">
+          {t("chat.messages.historyRestoring")}
+        </p>
+      </div>
+    );
+  }
+
+  /*
+   * 历史加载失败：必须与「空会话」区分开。
+   * 否则用户会以为历史丢了，甚至在其实有内容的会话里继续发消息。
+   */
+  if (historyError) {
+    return (
+      <div className="mx-auto mt-24 flex w-full max-w-sm flex-col items-center gap-3 rounded-lg border border-border bg-surface px-6 py-6 text-center">
+        <AlertTriangle className="h-5 w-5 text-error" aria-hidden />
+        <p className="ui-type-body font-medium text-text">
+          {t("chat.messages.historyLoadFailed")}
+        </p>
+        <p className="ui-type-note text-text-muted break-words">{historyError}</p>
+        <button
+          type="button"
+          onClick={() => {
+            const id = useChatStore.getState().currentSessionId;
+            if (id) void selectSession(id);
+          }}
+          className="ui-btn ui-btn-sm"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          {t("common.retry")}
+        </button>
+      </div>
+    );
+  }
+
+  /*
+   * 首条消息发出后会话创建是异步的：先显示用户气泡预览与等待提示，
+   * 避免输入框已清空、界面却停在空态让人怀疑没发出去。
+   */
+  if (pendingFirstMessage) {
+    const preview =
+      pendingFirstMessage.display.trim() ||
+      (pendingFirstMessage.hasImages
+        ? t("chat.common.imagePlaceholder")
+        : "") ||
+      pendingFirstMessage.references[0]?.name ||
+      "";
+    return (
+      <div className="mx-auto flex min-h-full w-full max-w-[var(--c-layout-content)] flex-col justify-center gap-3 py-12">
+        <div className="flex justify-end">
+          <UserBubble>
+            <span className="opacity-80">
+              {preview || t("chat.messages.emptyMessage")}
+            </span>
+          </UserBubble>
+        </div>
+        <div className="flex items-center justify-end gap-2 ui-type-sub text-text-muted">
+          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-border border-t-accent" />
+          {t("chat.messages.creatingSession")}
+        </div>
       </div>
     );
   }
@@ -512,12 +632,12 @@ function ThreadEmpty({
         <div className="@container max-w-[760px]">
           {/* 标题：主语是任务，不是欢迎语 */}
           <h1 className="ui-type-hero font-medium text-text">
-            从一个任务开始
+            {t("chat.empty.title")}
           </h1>
           <p className="mt-2 max-w-[56ch] ui-type-body text-text-secondary">
             {project
-              ? `在「${project.name}」中开始工作。描述任务，需要读写文件时 Agent 会在该目录里执行。`
-              : "描述任务；在输入框旁绑定工作区后，Agent 才能读写本地文件。"}
+              ? t("chat.empty.subtitleProject", { name: project.name })
+              : t("chat.empty.subtitleNoProject")}
           </p>
 
           {/* 本次会话的真实上下文：工作区 / Agent / 模型 */}
@@ -525,7 +645,7 @@ function ThreadEmpty({
             <span className="flex min-w-0 items-center gap-1.5">
               <FolderTree className="h-3.5 w-3.5 shrink-0 text-hue-teal" />
               <span className="truncate">
-                {project?.name ?? "未绑定工作区"}
+                {project?.name ?? t("chat.empty.noWorkspace")}
               </span>
             </span>
             <span aria-hidden className="text-text-muted/50">·</span>
@@ -544,11 +664,17 @@ function ThreadEmpty({
           {onSuggestion && (
             <div className="ui-stagger mt-7 grid w-full grid-cols-1 gap-2.5 @[560px]:grid-cols-2">
               {SUGGESTIONS.map(
-                ({ icon: Icon, label, description, hue, prompt }) => (
+                ({
+                  icon: Icon,
+                  labelKey,
+                  descriptionKey,
+                  promptKey,
+                  hue,
+                }) => (
                   <button
-                    key={label}
+                    key={labelKey}
                     type="button"
-                    onClick={() => onSuggestion(prompt)}
+                    onClick={() => onSuggestion(t(promptKey))}
                     className="group flex items-start gap-3 rounded-lg border border-border bg-surface-2/40 p-3 text-left transition-[translate,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-shadow-sm)]"
                   >
                     <span
@@ -559,12 +685,12 @@ function ThreadEmpty({
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
                         <span className="min-w-0 truncate ui-type-item font-medium text-text">
-                          {label}
+                          {t(labelKey)}
                         </span>
                         <ChevronRight className="h-3.5 w-3.5 shrink-0 text-text-muted opacity-0 transition-[opacity,translate] group-hover:translate-x-0.5 group-hover:opacity-100" />
                       </span>
                       <span className="mt-0.5 block truncate ui-type-sub text-text-muted">
-                        {description}
+                        {t(descriptionKey)}
                       </span>
                     </span>
                   </button>
@@ -574,7 +700,7 @@ function ThreadEmpty({
           )}
 
           <p className="mt-5 ui-type-sub text-text-muted">
-            Enter 发送 · Shift + Enter 换行 · @ 选数字员工 · # 引用内容
+            {t("chat.empty.shortcutHint")}
           </p>
         </div>
       </div>
@@ -600,7 +726,23 @@ function useFreshMessage(): boolean {
 }
 
 function UserMessage() {
+  const t = useT();
   const fresh = useFreshMessage();
+  const text = useAuiState((s) =>
+    s.message.content
+      .map((part) => (part.type === "text" ? part.text : ""))
+      .filter(Boolean)
+      .join("\n\n"),
+  );
+  const editInComposer = () => {
+    if (!text.trim()) return;
+    const state = useChatStore.getState();
+    state.setDraft(
+      state.currentSessionId ?? "__new__",
+      text,
+    );
+    requestComposerFocus();
+  };
 
   return (
     <MessagePrimitive.Root
@@ -615,8 +757,22 @@ function UserMessage() {
        * 操作行独占第二行并右对齐，与气泡右缘对齐；按钮常驻占位、
        * 只做透明度过渡，避免悬停时把下方消息整体推下去。
        */}
-      <div className="mt-2 flex w-full justify-end">
-        <CopyMessageButton title="复制这条消息" />
+      <div className="mt-2 flex w-full items-center justify-end gap-1">
+        {text.trim() && (
+          <div className={MESSAGE_ACTION_REVEAL}>
+            <button
+              type="button"
+              onClick={editInComposer}
+              title={t("chat.messages.editTitle")}
+              aria-label={t("chat.messages.editAria")}
+              className={MESSAGE_ACTION_CLASS}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              <span>{t("chat.messages.edit")}</span>
+            </button>
+          </div>
+        )}
+        <CopyMessageButton title={t("chat.messages.copyMessageTitle")} />
       </div>
       <NovaAvatar className="ui-chat-avatar-right" />
     </MessagePrimitive.Root>
@@ -630,11 +786,12 @@ function UserTextPart() {
 }
 
 function UserImagePart() {
+  const t = useT();
   const part = useMessagePartImage();
   return (
     <img
       src={part.image}
-      alt={part.filename ?? "图片"}
+      alt={part.filename ?? t("chat.common.imageAlt")}
       className="mb-1.5 max-h-64 w-auto max-w-full rounded-lg border border-border/50 object-contain last:mb-0"
     />
   );
@@ -675,6 +832,7 @@ function SystemTextPart() {
 }
 
 function AssistantMessage() {
+  const t = useT();
   const agents = useChatStore((s) => s.agents);
   const agentId = useChatStore(selectEffectiveAgentId);
   const employees = useEmployeesStore((s) => s.employees);
@@ -700,6 +858,7 @@ function AssistantMessage() {
    * 提示语会时隐时现。消息级状态在整个回复结束前一直为 running。
    */
   const running = useAuiState((s) => s.message.status?.type === "running");
+  const messageId = useAuiState((s) => s.message.id);
   const fresh = useFreshMessage();
 
   return (
@@ -727,7 +886,12 @@ function AssistantMessage() {
         {/* 固定在整条回复末尾：不论是思考、工具调用还是正文流式，只要没结束就一直在 */}
         {running && <WorkingIndicator />}
         {/* 回复结束后才出现：流式复制到一半的文本没有意义 */}
-        {!running && <CopyMessageButton title="复制整条回答" />}
+        {!running && (
+          <div className="flex items-center gap-1">
+            <CopyMessageButton title={t("chat.messages.copyAnswerTitle")} />
+            <RegenerateButton messageId={messageId} />
+          </div>
+        )}
       </div>
     </MessagePrimitive.Root>
   );
@@ -742,7 +906,55 @@ function AssistantMessage() {
  * 按钮常驻占一行高度（只做透明度过渡），否则悬停时出现会把下面的消息
  * 整体推下去，阅读时视线跟着跳。
  */
+/**
+ * 消息操作按钮的统一样式与显隐约定：
+ * 所有操作（编辑 / 复制 / 重新生成）共用同一套按钮外观，
+ * 常驻占位、仅在悬浮消息或键盘聚焦时浮现，避免显隐不一致或撑动布局。
+ */
+const MESSAGE_ACTION_CLASS =
+  "flex items-center gap-1.5 rounded-md border border-transparent px-2 py-1 ui-type-sub text-text-muted transition-colors hover:border-border/70 hover:bg-surface-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-30";
+const MESSAGE_ACTION_REVEAL =
+  "flex h-6 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/message:opacity-100";
+
+/** 重新生成这条回答：复用该轮用户消息（含图片 / 引用），替换掉当前回复 */
+function RegenerateButton({ messageId }: { messageId: string }) {
+  const t = useT();
+  const streaming = useChatStore(selectCurrentStreaming);
+  const [busy, setBusy] = useState(false);
+  const disabled = streaming || busy;
+  return (
+    <div className={MESSAGE_ACTION_REVEAL}>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => {
+          if (busy) return;
+          setBusy(true);
+          void useChatStore
+            .getState()
+            .retryTurn(messageId)
+            .catch((err) => {
+              toast.error(toMessage(err), 5000);
+            })
+            .finally(() => setBusy(false));
+        }}
+        title={
+          streaming
+            ? t("chat.messages.regenerateRunning")
+            : t("chat.messages.regenerateTitle")
+        }
+        aria-label={t("chat.messages.regenerateTitle")}
+        className={MESSAGE_ACTION_CLASS}
+      >
+        <RotateCcw className="h-3.5 w-3.5" />
+        <span>{t("chat.messages.regenerate")}</span>
+      </button>
+    </div>
+  );
+}
+
 function CopyMessageButton({ title }: { title: string }) {
+  const t = useT();
   const text = useAuiState((s) =>
     s.message.content
       .map((part) => (part.type === "text" ? part.text : ""))
@@ -764,7 +976,7 @@ function CopyMessageButton({ title }: { title: string }) {
   const copy = () => {
     void copyText(text).then((ok) => {
       if (!ok) {
-        toast.error("复制失败，请手动选择文本");
+        toast.error(t("chat.messages.copyFailedManual"));
         return;
       }
       setCopied(true);
@@ -774,20 +986,22 @@ function CopyMessageButton({ title }: { title: string }) {
   };
 
   return (
-    <div className="flex h-6 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/message:opacity-100">
+    <div className={MESSAGE_ACTION_REVEAL}>
       <button
         type="button"
         onClick={copy}
-        title={copied ? "已复制" : title}
-        aria-label={copied ? "已复制" : title}
-        className="flex items-center gap-1.5 rounded-md border border-transparent px-2 py-1 ui-type-sub text-text-muted transition-colors hover:border-border/70 hover:bg-surface-hover hover:text-text"
+        title={copied ? t("chat.messages.copied") : title}
+        aria-label={copied ? t("chat.messages.copied") : title}
+        className={MESSAGE_ACTION_CLASS}
       >
         {copied ? (
           <Check className="h-3.5 w-3.5 text-success" />
         ) : (
           <Copy className="h-3.5 w-3.5" />
         )}
-        <span>{copied ? "已复制" : "复制"}</span>
+        <span>
+          {copied ? t("chat.messages.copied") : t("chat.messages.copy")}
+        </span>
       </button>
     </div>
   );
@@ -800,6 +1014,7 @@ function CopyMessageButton({ title }: { title: string }) {
  * 计时器放在叶子节点里，父组件不跟着每秒重渲染。
  */
 function WorkingIndicator() {
+  const t = useT();
   /*
    * 起始时间取自这条回复的 createdAt，而不是组件挂载时刻。
    *
@@ -830,13 +1045,15 @@ function WorkingIndicator() {
         className="ui-breathe h-1.5 w-1.5 rounded-full bg-accent"
         aria-hidden
       />
-      <span>正在运行</span>
+      <span>{t("chat.messages.running")}</span>
       <span className="tabular-nums">{seconds}s</span>
     </div>
   );
 }
 
 function AnswerPart() {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   /*
    * 直接渲染权威文本，不再套 useSmooth 的打字机动画。
    *
@@ -852,11 +1069,51 @@ function AnswerPart() {
    * 因此间隔随文本长度自适应：短文本保持打字机手感，长文本降低刷新频率。
    */
   const text = useThrottledValue(part.text, markdownInterval(part.text.length));
+  const [expanded, setExpanded] = useState(false);
+  /** 超长回答默认折叠，避免一条回复长期占满整个视口 */
+  const isLong =
+    !running && (text.length > 6000 || text.split("\n").length > 80);
 
   // 助手正文不再套气泡外框：正文直接落在内容列上，与输入框左右对齐
+  if (isLong && !expanded) {
+    return (
+      <div className="relative w-full text-text">
+        <div className="max-h-[28rem] overflow-hidden">
+          <StreamingMarkdown content={collapsedPreview(text)} streaming={false} />
+        </div>
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-bg to-transparent"
+        />
+        <div className="flex justify-center pt-2">
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            className="rounded-lg border border-border bg-surface px-3 py-1.5 ui-type-sub text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
+          >
+            {t("chat.messages.expandAnswer", {
+              count: text.length.toLocaleString(locale),
+            })}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full text-text">
       <StreamingMarkdown content={text} streaming={running} />
+      {isLong && expanded && (
+        <div className="flex justify-center pt-2">
+          <button
+            type="button"
+            onClick={() => setExpanded(false)}
+            className="rounded-lg border border-border bg-surface px-3 py-1.5 ui-type-sub text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
+          >
+            {t("chat.messages.collapseAnswer")}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -928,53 +1185,38 @@ function ToolPart(props: ToolCallMessagePartProps) {
   );
 }
 
+function SubagentsPart(
+  props: DataMessagePartProps<{ runs: SubagentRun[] }>,
+) {
+  const sessionId = useChatStore((s) => s.currentSessionId);
+  return (
+    <div className="w-full">
+      <SubagentGroup runs={props.data.runs} sessionId={sessionId} />
+    </div>
+  );
+}
+
 function ErrorPart(props: DataMessagePartProps<{ message: string }>) {
+  const t = useT();
+  const messageId = useAuiState((s) => s.message.id);
+  const [retrying, setRetrying] = useState(false);
   const retry = () => {
-    const state = useChatStore.getState();
-    const sessionId = state.currentSessionId;
-    if (!sessionId) {
-      toast.error("当前没有可重试的会话");
-      return;
-    }
-    const messages = state.messagesBySession[sessionId] ?? [];
-    const lastUser = [...messages].reverse().find((item) => item.role === "user");
-    const text = lastUser ? textFromEvents(lastUser.content) : "";
-    /*
-     * 重试要把引用一起带上：引用说明不在展示正文里，
-     * 用落库时保留的 promptText 重建完整 prompt。
-     */
-    const references: DisplayReference[] = lastUser
-      ? lastUser.content
-          .filter(
-            (event): event is Extract<AgentEvent, { type: "reference" }> =>
-              event.type === "reference",
-          )
-          .map((event) => ({
-            kind: event.kind,
-            name: event.name,
-            detail: event.detail,
-            promptText: event.promptText,
-          }))
-      : [];
-    const prompt = [
-      text,
-      ...references
-        .map((reference) => reference.promptText)
-        .filter((value): value is string => Boolean(value)),
-    ].join("\n");
-    if (!prompt.trim()) {
-      toast.error("没有找到可重试的用户消息");
-      return;
-    }
-    void state.sendMessage(prompt, text, undefined, references).catch((err) => {
-      toast.error(toMessage(err), 5000);
-    });
+    if (retrying) return;
+    setRetrying(true);
+    // 按「这条错误所属的轮次」重试：带图片/引用，复用原用户气泡，不重复提问
+    void useChatStore
+      .getState()
+      .retryTurn(messageId)
+      .catch((err) => {
+        toast.error(toMessage(err), 5000);
+      })
+      .finally(() => setRetrying(false));
   };
 
   const copy = () => {
     void copyText(props.data.message).then((ok) => {
-      if (ok) toast.success("错误信息已复制");
-      else toast.error("复制失败");
+      if (ok) toast.success(t("chat.messages.errorCopied"));
+      else toast.error(t("chat.messages.copyFailed"));
     });
   };
 
@@ -988,17 +1230,18 @@ function ErrorPart(props: DataMessagePartProps<{ message: string }>) {
         <button
           type="button"
           onClick={retry}
-          title="重试上一条消息"
-          aria-label="重试上一条消息"
-          className="rounded-sm p-1 text-error/80 transition-colors hover:bg-error/10 hover:text-error"
+          disabled={retrying}
+          title={t("chat.messages.retryTurn")}
+          aria-label={t("chat.messages.retryTurn")}
+          className="rounded-sm p-1 text-error/80 transition-colors hover:bg-error/10 hover:text-error disabled:opacity-40"
         >
           <RotateCcw className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
           onClick={copy}
-          title="复制错误信息"
-          aria-label="复制错误信息"
+          title={t("chat.messages.copyError")}
+          aria-label={t("chat.messages.copyError")}
           className="rounded-sm p-1 text-error/80 transition-colors hover:bg-error/10 hover:text-error"
         >
           <Copy className="h-3.5 w-3.5" />
@@ -1056,6 +1299,61 @@ function toThreadMessage(message: Message, streaming: boolean): ThreadMessageLik
   };
 }
 
+/*
+ * 事件 → part 对象缓存。
+ *
+ * 流式期间每条 delta 都让最后一条消息的 content 数组换新，assistant-ui 会
+ * 重新调用 convertMessage；但此前的 text / tool_call 事件对象本身没变。
+ * 按事件对象缓存 part，已完成的块在后续刷新里保持同一引用，卡片与文本块
+ * 不会因为外层重建而被连带重渲染。
+ */
+const simplePartCache = new WeakMap<object, any>();
+const toolResultCache = new WeakMap<
+  object,
+  { output: string; isError?: boolean; images?: ToolResultImage[] }
+>();
+const toolCallPartCache = new WeakMap<
+  object,
+  { base: any; linked: WeakMap<object, any> }
+>();
+const partSourceEvent = new WeakMap<object, object>();
+
+function getSimplePart(event: object, build: () => any): any {
+  const cached = simplePartCache.get(event);
+  if (cached) return cached;
+  const part = build();
+  simplePartCache.set(event, part);
+  return part;
+}
+
+function getToolResult(event: {
+  type: "tool_result";
+  output: string;
+  isError?: boolean;
+  images?: ToolResultImage[];
+}): { output: string; isError?: boolean; images?: ToolResultImage[] } {
+  const cached = toolResultCache.get(event);
+  if (cached) return cached;
+  const result = {
+    output: event.output,
+    isError: event.isError,
+    images: event.images,
+  };
+  toolResultCache.set(event, result);
+  return result;
+}
+
+function attachToolResult(part: any, result: object, isError?: boolean): any {
+  const source = partSourceEvent.get(part);
+  const cache = source ? toolCallPartCache.get(source) : undefined;
+  if (!cache) return { ...part, result, isError: !!isError };
+  const cached = cache.linked.get(result);
+  if (cached) return cached;
+  const linked = { ...part, result, isError: !!isError };
+  cache.linked.set(result, linked);
+  return linked;
+}
+
 function assistantParts(
   message: Message,
 ): Extract<ThreadMessageLike["content"], readonly unknown[]> {
@@ -1073,77 +1371,123 @@ function assistantParts(
   >();
   for (const event of message.content) {
     if (event.type === "tool_result" && event.callId && !resultsByCall.has(event.callId)) {
-      resultsByCall.set(event.callId, {
-        output: event.output,
-        isError: event.isError,
-        images: event.images,
-      });
+      resultsByCall.set(event.callId, getToolResult(event));
     }
   }
 
+  /*
+   * 子代理委派：把 Agent / Task 调用与它的回执、状态、内部事件收拢成
+   * 一个 novaSubagents data part，由 SubagentGroup 渲染成可视化工作流。
+   */
+  const subagentCallIdSet = new Set<string>();
+  const subagentGroups = new Map<string, SubagentRun[]>();
+  for (const item of groupAssistantEvents(message.content)) {
+    if (item.kind !== "subagents") continue;
+    const firstCallId = item.runs[0]?.callId;
+    for (const run of item.runs) {
+      if (run.callId) subagentCallIdSet.add(run.callId);
+    }
+    if (firstCallId) subagentGroups.set(firstCallId, item.runs);
+  }
+
   for (const event of message.content) {
+    if (event.type === "subagent_status" || event.type === "subagent_event") {
+      continue;
+    }
     switch (event.type) {
       case "thinking":
-        parts.push({ type: "reasoning", id: `${message.id}-reason-${parts.length}`, text: event.content });
+        parts.push(
+          getSimplePart(event, () => ({
+            type: "reasoning",
+            id: `${message.id}-reason-${parts.length}`,
+            text: event.content,
+          })),
+        );
         break;
       case "text":
-        parts.push({ type: "text", id: `${message.id}-text-${parts.length}`, text: event.content });
+        parts.push(
+          getSimplePart(event, () => ({
+            type: "text",
+            id: `${message.id}-text-${parts.length}`,
+            text: event.content,
+          })),
+        );
         break;
-      case "tool_call":
-        parts.push({
-          type: "tool-call",
-          toolCallId: event.callId ?? `${message.id}-tool-${parts.length}`,
-          toolName: event.name,
-          args: asJSONObject(event.input),
-          argsText: formatJson(event.input),
-          providerMetadata: {
-            nova: {
-              kind: event.kind,
-              target: event.target,
-              lineStarts: event.lineStarts,
-            },
-          },
-        });
-        break;
-      case "tool_result": {
-        const index = findOpenTool(parts, event.name, event.callId);
-        const result = {
-          output: event.output,
-          isError: event.isError,
-          images: event.images,
-        };
-        if (index >= 0) {
-          const part = parts[index];
-          parts[index] = {
-            ...part,
-            result,
-            isError: !!event.isError,
-          };
-        } else {
-          parts.push({
+      case "tool_call": {
+        if (
+          (event.callId && subagentCallIdSet.has(event.callId)) ||
+          isSubagentCall(event)
+        ) {
+          const runs = event.callId ? subagentGroups.get(event.callId) : undefined;
+          if (runs) {
+            parts.push({
+              type: "data",
+              name: "novaSubagents",
+              data: { runs },
+            });
+          }
+          break;
+        }
+        let cache = toolCallPartCache.get(event);
+        if (!cache) {
+          const base = {
             type: "tool-call",
-            toolCallId: `${message.id}-tool-${parts.length}`,
+            toolCallId: event.callId ?? `${message.id}-tool-${parts.length}`,
             toolName: event.name,
-            args: {},
-            result,
-            isError: !!event.isError,
-          });
+            args: asJSONObject(event.input),
+            argsText: formatJson(event.input),
+            providerMetadata: {
+              nova: {
+                kind: event.kind,
+                target: event.target,
+                lineStarts: event.lineStarts,
+              },
+            },
+          };
+          cache = { base, linked: new WeakMap() };
+          toolCallPartCache.set(event, cache);
+          partSourceEvent.set(base, event);
+        }
+        parts.push(cache.base);
+        break;
+      }
+      case "tool_result": {
+        if (event.callId && subagentCallIdSet.has(event.callId)) break;
+        const index = findOpenTool(parts, event.name, event.callId);
+        const result = getToolResult(event);
+        if (index >= 0) {
+          parts[index] = attachToolResult(parts[index], result, event.isError);
+        } else {
+          parts.push(
+            getSimplePart(event, () => ({
+              type: "tool-call",
+              toolCallId: `${message.id}-tool-${parts.length}`,
+              toolName: event.name,
+              args: {},
+              result,
+              isError: !!event.isError,
+            })),
+          );
         }
         break;
       }
       case "error":
-        parts.push({
-          type: "data",
-          name: "novaError",
-          data: { message: event.message },
-        });
+        parts.push(
+          getSimplePart(event, () => ({
+            type: "data",
+            name: "novaError",
+            data: { message: event.message },
+          })),
+        );
         break;
       case "warning":
-        parts.push({
-          type: "data",
-          name: "novaWarning",
-          data: { message: event.message },
-        });
+        parts.push(
+          getSimplePart(event, () => ({
+            type: "data",
+            name: "novaWarning",
+            data: { message: event.message },
+          })),
+        );
         break;
       case "message_end":
         parts.push(...assistantParts({ ...message, content: event.blocks }));
@@ -1157,7 +1501,7 @@ function assistantParts(
     const part = parts[i];
     if (part?.type !== "tool-call" || part.result !== undefined) continue;
     const result = resultsByCall.get(part.toolCallId);
-    if (result) parts[i] = { ...part, result, isError: !!result.isError };
+    if (result) parts[i] = attachToolResult(part, result, result.isError);
   }
 
   return parts;

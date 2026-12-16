@@ -14,11 +14,13 @@ import { TextArea, TextInput } from "../ui/Field";
 import { OptionChips } from "../ui/OptionChips";
 import { TagInput } from "./TagInput";
 import {
-  PRIORITY_OPTIONS,
   formatDateLabel,
   fromDateInputValue,
+  priorityOptions,
   toDateInputValue,
 } from "./todoUtils";
+import { useT } from "../../i18n";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import { startOfDay } from "@shared/time";
 import { toast } from "../../stores/toast";
 import { toMessage } from "../../lib/utils";
@@ -47,6 +49,8 @@ export function TodoComposer({
   defaultDueAt,
   onCreate,
 }: TodoComposerProps) {
+  const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   const inputRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState("");
   const [expanded, setExpanded] = useState(false);
@@ -125,13 +129,17 @@ export function TodoComposer({
             }
           }}
           placeholder={
-            defaultDueAt !== null ? "在这天记一件事" : "记一件事"
+            defaultDueAt !== null
+              ? t("todos.composer.placeholderDay")
+              : t("todos.composer.placeholder")
           }
           className="min-w-0 flex-1 bg-transparent ui-type-item text-text outline-none placeholder-text-muted"
         />
         {!expanded && defaultDueAt !== null && (
           <span className="shrink-0 rounded-md border border-border px-1.5 py-0.5 ui-type-sub text-text-muted">
-            截止 {formatDateLabel(defaultDueAt)}
+            {t("todos.composer.dueChip", {
+              date: formatDateLabel(defaultDueAt, Date.now(), locale),
+            })}
           </span>
         )}
         <button
@@ -139,14 +147,16 @@ export function TodoComposer({
           onClick={() => setExpanded((value) => !value)}
           title={
             expanded
-              ? "收起详细信息"
-              : "填写备注 / 优先级 / 截止日期 / 标签"
+              ? t("todos.composer.collapseInfo")
+              : t("todos.composer.expandInfo")
           }
           className={`flex h-7 shrink-0 items-center gap-1 rounded-md px-2 ui-type-note transition-colors hover:bg-surface-hover hover:text-text ${
             expanded ? "text-text" : "text-text-muted"
           }`}
         >
-          {expanded ? "收起" : "详细"}
+ {expanded
+            ? t("todos.composer.collapse")
+            : t("todos.composer.expand")}
           <ChevronDown
             className={`h-3.5 w-3.5 transition-transform ${
               expanded ? "rotate-180" : ""
@@ -161,22 +171,26 @@ export function TodoComposer({
             value={note}
             onChange={(event) => setNote(event.target.value)}
             rows={2}
-            placeholder="补充说明（可选）"
+            placeholder={t("todos.composer.notePlaceholder")}
             className="resize-none"
           />
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <div className="flex items-center gap-2">
-              <span className="ui-type-note text-text-muted">优先级</span>
+              <span className="ui-type-note text-text-muted">
+                {t("todos.composer.priority")}
+              </span>
               <OptionChips
                 mode="single"
-                items={PRIORITY_OPTIONS}
+                items={priorityOptions(locale)}
                 selected={priority}
                 onSelect={(id) => setPriority(id as TodoPriority)}
               />
             </div>
             <div className="flex items-center gap-2">
-              <span className="ui-type-note text-text-muted">截止</span>
+              <span className="ui-type-note text-text-muted">
+                {t("todos.composer.due")}
+              </span>
               <div className="w-36">
                 <TextInput
                   type="date"
@@ -193,13 +207,13 @@ export function TodoComposer({
               onClick={() => void submit()}
               className="ml-auto"
             >
-              添加
+ {t("todos.composer.add")}
             </Button>
           </div>
 
           <div>
-            <div className="mb-1.5 ui-type-label text-text-secondary">
-              标签
+                       <div className="mb-1.5 ui-type-label text-text-secondary">
+              {t("todos.composer.tags")}
             </div>
             <TagInput
               value={tags}

@@ -1,0 +1,211 @@
+<h1 align="center">
+  <a href="https://github.com/yangshunling/NovaStudio"><img src="../../resources/logo.png" alt="Nova Studio" width="40" valign="middle" /></a> Nova Studio
+</h1>
+
+<p align="center">
+  <a href="https://github.com/yangshunling/NovaStudio/releases"><img src="https://img.shields.io/github/v/release/yangshunling/NovaStudio?style=flat&amp;label=version&amp;color=2EA44F" alt="Última versión" /></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="Plataforma: Windows, macOS, Linux" />
+  <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="Licencia: MIT" />
+  <img src="https://img.shields.io/badge/Electron-31-47848F?style=flat&amp;logo=electron&amp;logoColor=white" alt="Electron: 31" />
+  <img src="https://img.shields.io/badge/React-18-61DAFB?style=flat&amp;logo=react&amp;logoColor=white" alt="React: 18" />
+</p>
+
+<p align="center">
+  <a href="../../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ko.md">한국어</a> · <a href="README.ja.md">日本語</a> · <b>Español</b> · <a href="README.ru.md">Русский</a>
+</p>
+
+<h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>Descargar Nova Studio</ins></a></h3>
+
+<p align="center">v1.0.0 · Windows x64 · macOS (Intel y Apple Silicon) · Linux (AppImage / deb)</p>
+
+<p align="center">
+  <a href="../../resources/preview/封面.png"><img src="../../resources/preview/封面.png" alt="Portada de Nova Studio: una ventana para todo tu equipo digital de IA" width="100%" /></a>
+</p>
+
+<p align="center">
+  <strong>Un entorno de trabajo local-first para tu equipo digital de IA.</strong><br>
+  Convierte conversaciones puntuales en roles reutilizables, flujos orquestados y artefactos trazables.
+</p>
+
+<p align="center">
+  <a href="#session">Espacio de sesión</a> · <a href="#workflow">Flujos de trabajo</a> · <a href="#employees">Empleados digitales</a> · <a href="#assets">Recursos</a> · <a href="#workspace">Espacio de trabajo</a> · <a href="#usage">Estadísticas de uso</a> · <a href="#local-first">Local-first</a>
+</p>
+
+---
+
+<a name="session"></a>
+
+## 01 · Espacio de sesión
+
+Varias sesiones se ejecutan en paralelo; el historial se conserva completo y se puede reproducir tras reiniciar.
+
+<p align="center"><a href="../../resources/preview/Nova夜.png"><img src="../../resources/preview/Nova夜.png" alt="Espacio de sesión: lista de sesiones a la izquierda, chat y llamadas a herramientas en el centro, árbol de archivos y Git a la derecha" width="100%"></a></p>
+
+<p align="center"><sub>Sesiones en paralelo · razonamiento y llamadas a herramientas expandibles · árbol de archivos, Git y terminal a la derecha</sub></p>
+
+- Transmite en streaming el razonamiento, las llamadas a herramientas y las respuestas.
+- Compatible con Markdown, tablas y resaltado de código.
+- Modos de permisos y autorización de herramientas por sesión.
+- Pega, arrastra o selecciona imágenes.
+
+<a name="workflow"></a>
+
+## 02 · Flujos de trabajo
+
+Los nodos referencian empleados digitales y las conexiones definen el orden. Las ramas se ejecutan en paralelo y convergen en un punto de unión; los resultados y artefactos de cada paso se guardan.
+
+<p align="center"><a href="../../resources/preview/工作流.png"><img src="../../resources/preview/工作流.png" alt="Lienzo de flujo de trabajo: clarificación de requisitos, plan de arquitectura, implementación paralela de frontend y backend, revisión de código, pruebas de regresión" width="100%"></a></p>
+
+<p align="center"><sub>Clarificación de requisitos → Plan de arquitectura → Implementación paralela de frontend / backend → Revisión de código → Pruebas de regresión → Fin</sub></p>
+
+- Lienzo visual: arrastrar, zoom, auto-diseño y deshacer/rehacer.
+- Ramas paralelas, puntos de unión y gestión de fallos.
+- Puertas de revisión humana; continúa tras aplicar cambios.
+- Depuración dentro del lienzo con registros de ejecución y artefactos trazables.
+
+<a name="employees"></a>
+
+## 03 · Empleados digitales
+
+Persona, responsabilidades y capacidades disponibles: defínelo una vez y reutilízalo en todas partes.
+
+<p align="center"><a href="../../resources/preview/数字员工.png"><img src="../../resources/preview/数字员工.png" alt="Tarjetas de empleados digitales: avatar, cargo, responsabilidades y MCP, Skill y bases de conocimiento vinculados" width="100%"></a></p>
+
+<p align="center"><sub>Arquitecto · Product Manager · Analista de requisitos · Ingeniero frontend / backend · Ingeniero de pruebas · Analista de datos · Revisor de código</sub></p>
+
+- Usa `@` en una sesión para elegir el empleado digital que responde en este turno.
+- Los nodos del flujo referencian empleados directamente, sin duplicar configuración.
+- Vincula MCP, Skill y bases de conocimiento a un empleado y actívalos o desactívalos con un clic.
+
+<a name="assets"></a>
+
+## 04 · Recursos
+
+Skills, MCP, bases de conocimiento y prompts se registran como recursos reutilizables y se vinculan a los empleados digitales según sea necesario.
+
+<p align="center"><a href="../../resources/preview/MCP.png"><img src="../../resources/preview/MCP.png" alt="Tarjeta de servicio MCP: transporte, endpoint, descripción y número de empleados que lo referencian" width="100%"></a></p>
+
+<p align="center"><sub>MCP · gestión unificada de stdio / HTTP / SSE</sub></p>
+
+- MCP: gestiona servicios stdio / HTTP / SSE en un solo lugar.
+- Skill: crea, edita y elimina skills globales.
+- Base de conocimiento: organiza materiales Markdown en carpetas, recupera bajo demanda e inyéctala en el contexto.
+- Prompt: guarda instrucciones frecuentes y refiérete a ellas con `#` en el cuadro de entrada.
+
+<a name="workspace"></a>
+
+## 05 · Espacio de trabajo
+
+Un árbol de archivos persistente, estado de Git y terminal a la derecha, sin salir de Nova.
+
+<p align="center"><a href="../../resources/preview/工作区.png"><img src="../../resources/preview/工作区.png" alt="Espacio de trabajo: archivos modificados, diff, ramas y commits" width="100%"></a></p>
+
+<p align="center"><sub>Archivos modificados · diff · ramas y commits en una misma consola</sub></p>
+
+- Árbol de archivos persistente, expandible bajo demanda y con vista previa de solo lectura.
+- Archivos modificados, diff, cambio de rama y commits en la misma consola.
+- Terminal junto a la conversación, sin salir de Nova.
+
+<a name="usage"></a>
+
+## 06 · Estadísticas de uso
+
+Cada chat, flujo de trabajo y ejecución automatizada se registra en un libro de uso local, para que el consumo de tokens y el coste estén siempre claros.
+
+<p align="center"><a href="../../resources/preview/用量统计.png"><img src="../../resources/preview/用量统计.png" alt="Estadísticas de uso: métricas generales, gráfico apilado de consumo de tokens, composición de tokens, mapa de calor por franja horaria y sesiones destacadas" width="100%"></a></p>
+
+<p align="center"><sub>Resumen por rango · tendencia y composición de tokens · mapa de calor horario · sesiones destacadas</sub></p>
+
+- Resumen por rango: tokens totales, coste, turnos, media por turno, sesiones activas, media diaria, pico y porcentaje de lectura de caché, con Hoy / 7 días / 30 días / 90 días / Todo; hoy se agrupa por horas, 90 días por semanas y el resto por días.
+- Tendencia y composición: apilado por tipo de token (entrada / escritura de caché / lectura de caché / salida), con cambio entre gráfico y tabla; haz clic en cualquier intervalo para ver su desglose, junto a la tasa de acierto de caché.
+- Análisis multidimensional: mapa de calor 7 × 24 por franja horaria, ranking de sesiones destacadas y ranking por origen (chat / flujo de trabajo / automatización), empleado digital, modelo y espacio de trabajo.
+- Filtros y exportación: filtra todas las tarjetas por origen, empleado digital y modelo, y exporta a Excel los detalles filtrados con un clic.
+- El coste proviene del informe del CLI cuando está disponible; en caso contrario se estima según el precio del modelo y se marca como estimado.
+
+<a name="local-first"></a>
+
+## Local-first
+
+Tu código, materiales e historial de conversaciones no se almacenan en ningún servicio en la nube de Nova. Todo el estado permanece en tu propia máquina.
+
+Sin cuentas en la nube de Nova, alojamiento de modelos, vectorización de bases de conocimiento, colaboración multiusuario ni sistemas de permisos: una sola máquina, un solo usuario, local-first.
+
+<a name="quick-start"></a>
+
+## Inicio rápido
+
+### Instalar y usar
+
+1. **Instala Nova Studio** — descarga el instalador para tu plataforma desde [Releases](https://github.com/yangshunling/NovaStudio/releases) o ejecútalo desde el código fuente como se describe abajo.
+   - **Windows**: `NovaStudio-Setup-<version>-win-x64.exe`
+   - **macOS**: `NovaStudio-<version>-mac-x64.dmg` (Intel) o `NovaStudio-<version>-mac-arm64.dmg` (Apple Silicon)
+   - **Linux**: `NovaStudio-<version>-linux-x86_64.AppImage` o `NovaStudio-<version>-linux-amd64.deb`
+2. **Inicia Nova Studio** — detecta automáticamente el Claude Code local.
+3. **Instala Claude Code** — si no se detecta, haz clic en instalación con un clic.
+4. **Empieza una sesión** — chatea directamente; vincula un espacio de trabajo cuando necesites acceso a archivos.
+5. **Crea un empleado** — completa persona y responsabilidades y selecciona MCP, Skill y bases de conocimiento.
+6. **Monta un flujo de trabajo** — arrastra nodos al lienzo, configura paralelismo y revisión y haz clic en «Depurar».
+
+### Ejecutar desde el código fuente
+
+Requiere Node.js 22+ y npm 9+. Los scripts de empaquetado cubren Windows, macOS y Linux; al subir un tag `v*`, GitHub Actions compila y publica las tres plataformas automáticamente.
+
+```bash
+npm install           # Instalar dependencias
+npm run dev           # Modo desarrollo: ventana con recarga en caliente
+npm run build         # Compilar a out/
+npm run package:win   # Empaquetar el instalador de Windows en release/
+npm run package:mac   # Empaquetar dmg / zip de macOS en release/
+npm run package:linux # Empaquetar AppImage / deb de Linux en release/
+```
+
+<a name="docs"></a>
+
+## Documentación
+
+28 documentos de ingeniería que cubren posicionamiento de producto, decisiones de arquitectura y detalles de implementación.
+
+| Grupo | Documentos |
+|---|---|
+| Producto y arquitectura | [Posicionamiento y panorama funcional](../design/00-产品定位与功能全景.md) · [Stack tecnológico y estructura del proyecto](../design/01-技术栈与工程结构.md) · [Arquitectura del sistema y decisiones clave](../design/02-系统架构与关键决策.md) · [Modelo de datos y base de datos](../design/03-数据模型与数据库.md) · [Referencia del contrato IPC](../design/04-IPC契约参考.md) |
+| Runtime | [Abstracción del runtime de Agent](../design/05-Agent运行时抽象.md) · [Capa de adaptación de Claude Code](../design/06-Claude-Code适配层.md) · [Subsistema de sesiones y chat](../design/07-会话与聊天子系统.md) · [Referencia de parámetros del CLI de Claude Code](../design/27-Claude-Code-CLI参数参考.md) |
+| Flujos de trabajo | [Modelo de grafo y validación](../design/08-工作流-图模型与校验.md) · [Programación y ejecución](../design/09-工作流-调度与执行.md) · [Revisión, reanudación y artefactos](../design/10-工作流-审核续跑与产物.md) |
+| Recursos de capacidad | [Empleados digitales y vinculación de capacidades](../design/11-数字员工与能力绑定.md) · [Gestión de servicios MCP](../design/12-MCP服务管理.md) · [Gestión de skills](../design/13-Skill技能管理.md) · [Base de conocimiento y búsqueda de texto completo](../design/14-知识库与全文检索.md) · [Centro de tareas y disparadores](../design/16-任务中心与触发器.md) |
+| Trabajo personal | [Pendientes, prompts e informes semanales](../design/26-待办提示词与周报.md) |
+| Espacio de trabajo e interfaz | [Espacio de trabajo: archivos, Git y terminal](../design/15-工作区-文件-Git-终端.md) · [Arquitectura frontend y gestión de estado](../design/17-前端架构与状态管理.md) · [Páginas y especificaciones de interacción](../design/18-页面与交互规格.md) · [Sistema de diseño y temas](../design/19-设计系统与皮肤.md) · [Configuración y ajustes de Agent](../design/20-设置与Agent配置.md) · [Lenguaje de diseño del espacio de trabajo](../design/25-工作区设计语言.md) |
+| Garantía de ingeniería | [Seguridad y aislamiento de datos](../design/21-安全与数据隔离.md) · [Compilación, empaquetado, publicación y actualizaciones](../design/22-构建打包发布与更新.md) · [Pruebas y garantía de calidad](../design/23-测试与质量保障.md) · [Guía de implementación de réplica](../design/24-复刻实施指南.md) |
+
+## Hoja de ruta
+
+> Nova Studio ha publicado la versión v1.0.0. Los elementos de «Próximamente» son orientativos y no suponen un compromiso de versión.
+
+### Hecho
+
+- **Sesiones**: entorno multisesión con salida en streaming, permisos de herramientas, imágenes y reproducción del historial.
+- **Flujos de trabajo**: editor visual, ramas paralelas, revisión humana, ejecuciones de varias instancias y reanudación.
+- **Empleados digitales**: personas reutilizables con MCP, Skill y bases de conocimiento vinculados.
+- **Recursos**: gestión unificada de MCP, Skill, bases de conocimiento y prompts.
+- **Automatización**: disparadores, tablero de tareas, pendientes e informes semanales.
+- **Espacio de trabajo**: edición de archivos, Git y terminal.
+- **Observabilidad**: libro de uso local, estadísticas y exportación a Excel.
+- **Entrega**: paquetes para Windows / macOS / Linux, lanzamientos con CI y comprobación de actualizaciones.
+- **Internacionalización**: interfaz del cliente con 7 idiomas: chino simplificado/tradicional, inglés, coreano, japonés, español y ruso.
+
+### Próximamente
+
+- **Memoria de empleados**: recordar el contexto del proyecto y las preferencias entre sesiones.
+- **Equipos de IA**: varios empleados colaboran con roles, traspasos y revisión mutua.
+- **Organización inteligente**: estructura de equipo y reglas de asignación para automatizar el trabajo recurrente.
+
+## Comunidad y soporte
+
+- **WeChat**: escanea el código QR para añadir al autor en WeChat y enviar comentarios o charlar.
+
+  <img src="../../resources/preview/wechat-qr.png" alt="Código QR de WeChat del autor" width="160" />
+
+- **Comentarios e ideas**: ¿has encontrado un problema o tienes una sugerencia? [Abre un issue](https://github.com/yangshunling/NovaStudio/issues).
+- **Apóyanos**: dale una [Star](https://github.com/yangshunling/NovaStudio) al repositorio y sigue las próximas actualizaciones.
+
+## Licencia
+
+Nova Studio es software libre y de código abierto, publicado bajo la [licencia MIT](../../LICENSE).

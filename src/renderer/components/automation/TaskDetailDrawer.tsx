@@ -7,7 +7,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { UserRound } from "lucide-react";
+import { AlertCircle, RotateCcw, Square, Trash2, UserRound } from "lucide-react";
 
 import { MessageGroup } from "../chat/MessageList";
 import {
@@ -19,14 +19,19 @@ import {
 import { StreamingIndicator } from "../ui/StreamingIndicator";
 import { AgentPill } from "../ui/AgentPill";
 import { FolderTypeIcon } from "../ui/FolderTypeIcon";
+import { Button } from "../ui/Button";
 import { ipc } from "../../lib/ipc";
-import { timeAgo } from "../../lib/utils";
+import { timeAgo, toMessage } from "../../lib/utils";
 import { useChatStore } from "../../stores/chat";
 import { useEmployeesStore } from "../../stores/employees";
+import { useAutomationStore } from "../../stores/automation";
+import { confirmDialog } from "../../stores/confirm";
 import type { AutomationTask, Message } from "@shared/types";
 import { LoadingState } from "../ui/EmptyState";
+import { useT } from "../../i18n";
 
 export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onClose: () => void }) {
+  const t = useT();
   const projects = useChatStore((s) => s.projects);
   const agents = useChatStore((s) => s.agents);
   const employees = useEmployeesStore((s) => s.employees);
@@ -50,24 +55,81 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
   // 仅当桶里没有数据时才会用到读盘结果
   const [historyMessages, setHistoryMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(() => !isRunning && !hasBucket);
+  /** 读盘失败原因：与「真的没有执行记录」区分，提供重试 */
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [acting, setActing] = useState<"retry" | "stop" | "delete" | null>(
+    null,
+  );
+  const retryStoreTask = useAutomationStore((s) => s.retryTask);
+  const stopStoreTask = useAutomationStore((s) => s.stopTask);
+  const deleteStoreTask = useAutomationStore((s) => s.deleteTask);
 
   const loadDetail = useCallback(async () => {
     // 桶里已有数据（执行中，或已完成但跑在本次运行期间）：无需读盘。
     // 用 getState 读快照做一次性判断，避免把桶写成依赖导致反复重建重跑。
     if (isRunning || !sessionId || useChatStore.getState().messagesBySession[sessionId]) {
       setLoading(false);
+      setLoadError(null);
       return;
     }
+    setLoading(true);
+    setLoadError(null);
     try {
       const session = await ipc.getSession(sessionId);
       setHistoryMessages(session?.messages ?? []);
     } catch (err) {
-      // 读取失败保留空态，但不能产生未处理的 Promise rejection
+      // 读取失败显示错误态 + 重试，不能伪装成「暂无执行记录」
       console.warn("[automation] 任务执行记录读取失败：", err);
+      setLoadError(toMessage(err));
     } finally {
       setLoading(false);
     }
   }, [isRunning, sessionId]);
+
+  const handleRetry = async () => {
+    if (acting) return;
+    setActing("retry");
+    try {
+      await retryStoreTask(task.id);
+    } finally {
+      setActing(null);
+    }
+  };
+
+  const handleStop = async () => {
+    if (acting) return;
+    const confirmed = await confirmDialog({
+           title: t("automation.stopConfirm.title"),
+      message: t("automation.stopConfirm.message"),
+      confirmLabel: t("automation.stopConfirm.confirm"),
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    setActing("stop");
+    try {
+      await stopStoreTask(task.id);
+    } finally {
+      setActing(null);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (acting) return;
+    const confirmed = await confirmDialog({
+      title: t("automation.detail.deleteConfirm.title"),
+      message: t("automation.detail.deleteConfirm.message"),
+      confirmLabel: t("automation.detail.deleteConfirm.confirm"),
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    setActing("delete");
+    try {
+      const ok = await deleteStoreTask(task.id);
+      if (ok) onClose();
+    } finally {
+      setActing(null);
+    }
+  };
 
   useEffect(() => {
     loadDetail();
@@ -99,14 +161,20 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
 
   useEffect(() => {
     if (!isRunning || !stickToBottom.current) return;
-    const element = scrollRef.current;
-    if (element) element.scrollTop = element.scrollHeight;
+    // 合并到帧内滚动，避免同一帧多次读写 scrollHeight 引发布局抖动
+    const frame = requestAnimationFrame(() => {
+      const element = scrollRef.current;
+      if (element && stickToBottom.current) {
+        element.scrollTop = element.scrollHeight;
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [liveMessages, isRunning]);
 
   const project = projects.find((p) => p.id === task.projectId);
 
   return (
-    <Drawer onClose={onClose} ariaLabel="任务执行详情">
+    <Drawer onClose={onClose} ariaLabel={t("automation.detail.title")}>
       {/* 抽屉头 */}
       <DrawerHeader>
         <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -115,9 +183,13 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
             : task.status === "failed" ? "bg-error"
             : "bg-accent animate-pulse"
           }`} />
-          <span className="truncate ui-type-item font-medium text-text">任务执行详情</span>
+          <span className="truncate ui-type-item font-medium text-text">
+            {t("automation.detail.title")}
+          </span>
           {isRunning && (
-            <span className="ui-type-note text-accent">实时</span>
+            <span className="ui-type-note text-accent">
+              {t("automation.detail.live")}
+            </span>
           )}
         </div>
         <DrawerCloseButton onClose={onClose} />
@@ -141,15 +213,65 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
               </span>
             )}
             {task.startedAt && (
-              <span className="text-text-muted">开始: {timeAgo(task.startedAt)}</span>
+              <span className="text-text-muted">
+                {t("automation.detail.startedAt", {
+                  time: timeAgo(task.startedAt),
+                })}
+              </span>
             )}
             {task.completedAt && (
               <span className="text-text-muted">
-                {task.status === "completed" ? "完成" : "失败"}: {timeAgo(task.completedAt)}
+                {task.status === "completed"
+                  ? t("automation.detail.completedAt", {
+                      time: timeAgo(task.completedAt),
+                    })
+                  : t("automation.detail.failedAt", {
+                      time: timeAgo(task.completedAt),
+                    })}
               </span>
             )}
             {task.error && (
-              <span className="text-error">{task.error}</span>
+              <span className="break-words text-error">{task.error}</span>
+            )}
+          </div>
+          {/* 详情内直接操作，不必关闭抽屉再回到看板 */}
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            {(task.status === "failed" || task.status === "completed") && (
+              <Button
+                size="xs"
+                icon={<RotateCcw className="h-3 w-3" />}
+                loading={acting === "retry"}
+                disabled={acting !== null}
+                               onClick={() => void handleRetry()}
+              >
+                {t("common.retry")}
+              </Button>
+            )}
+            {isRunning && (
+              <Button
+                size="xs"
+                variant="dangerSoft"
+                icon={<Square className="h-3 w-3" />}
+                loading={acting === "stop"}
+                disabled={acting !== null}
+                onClick={() => void handleStop()}
+              >
+ {t("automation.detail.stop")}
+              </Button>
+            )}
+            {(task.status === "pending" ||
+              task.status === "failed" ||
+              task.status === "completed") && (
+              <Button
+                size="xs"
+                variant="ghost"
+                icon={<Trash2 className="h-3 w-3" />}
+                loading={acting === "delete"}
+                disabled={acting !== null}
+                onClick={() => void handleDelete()}
+              >
+                {t("common.delete")}
+              </Button>
             )}
           </div>
         </div>
@@ -157,16 +279,52 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
       {/* 执行记录 */}
       <DrawerBody ref={scrollRef}>
           {!isRunning && loading ? (
-            <LoadingState size="compact" text="加载中" />
+            <LoadingState
+              size="compact"
+              text={t("automation.detail.loading")}
+            />
+          ) : !isRunning && loadError ? (
+            <div
+              role="alert"
+              className="flex flex-col items-center gap-2 py-8 text-center"
+            >
+              <AlertCircle className="h-5 w-5 text-error" />
+              <p className="ui-type-item text-text">
+                {t("automation.detail.loadErrorTitle")}
+              </p>
+              <p className="max-w-sm break-words ui-type-note text-text-muted">
+                {loadError}
+              </p>
+              <Button
+                size="xs"
+                icon={<RotateCcw className="h-3 w-3" />}
+                onClick={() => void loadDetail()}
+              >
+                                {t("common.retry")}
+              </Button>
+            </div>
           ) : messages.length === 0 ? (
             <div className="py-8 text-center ui-type-item text-text-muted">
-              {sessionId ? "暂无执行记录" : "任务尚未执行或未创建会话"}
+              {sessionId
+                ? t("automation.detail.noRecords")
+                : t("automation.detail.notStarted")}
             </div>
           ) : (
             <>
               <div className="space-y-4">
-                {messages.map((msg) => (
-                  <MessageGroup key={msg.id} events={msg.content} isUser={msg.role === "user"} />
+                {messages.map((msg, index) => (
+                  <MessageGroup
+                    key={msg.id}
+                    events={msg.content}
+                    isUser={msg.role === "user"}
+                    sessionId={sessionId}
+                    streaming={
+                      isRunning &&
+                      isStreaming &&
+                      msg.role === "assistant" &&
+                      index === messages.length - 1
+                    }
+                  />
                 ))}
               </div>
               {isRunning && isStreaming && (
@@ -188,7 +346,7 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
             }}
             className="ui-glass-strong ui-ring absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-lg px-3 py-1.5 ui-type-note text-text-secondary transition-colors hover:text-text"
           >
-            回到最新
+                        {t("automation.detail.backToLatest")}
           </button>
         )}
     </Drawer>

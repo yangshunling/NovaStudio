@@ -26,6 +26,7 @@ import { push } from "./ipc/push";
  */
 import electronUpdater from "electron-updater";
 import { errorMessage } from "../shared/error";
+import { t } from "./i18n";
 
 const { autoUpdater } = electronUpdater;
 
@@ -59,7 +60,7 @@ export async function checkForUpdates(): Promise<UpdaterState> {
     setState({
       phase: "idle",
       supported: false,
-      message: "开发模式下不检查更新，打包安装后生效。",
+      message: t("shell.main.updater.devDisabled"),
     });
     return state;
   }
@@ -153,7 +154,7 @@ export function initUpdater(): void {
   if (!app.isPackaged) {
     setState({
       supported: false,
-      message: "开发模式下不检查更新，打包安装后生效。",
+      message: t("shell.main.updater.devDisabled"),
     });
     return;
   }

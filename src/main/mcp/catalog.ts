@@ -34,6 +34,7 @@ import {
 } from "../agents/claude/config";
 import { errorMessage } from "../../shared/error";
 import { asString } from "../../shared/json";
+import { t } from "../i18n";
 
 /** 单文件 / 配置读取上限，防止异常文件拖垮主进程 */
 const MAX_JSON_BYTES = 5_000_000;
@@ -109,26 +110,28 @@ function validate(input: {
 }): string[] {
   const problems: string[] = [];
   if (!input.name) {
-    problems.push("服务名不能为空");
+    problems.push(t("assets.mcp.err.nameEmpty"));
   } else if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(input.name)) {
-    problems.push("服务名只能包含字母、数字、点、下划线和连字符");
+    problems.push(t("assets.mcp.err.nameInvalid"));
   }
 
   if (input.transport === "stdio") {
-    if (!input.command.trim()) problems.push("stdio 服务必须填写启动命令");
+    if (!input.command.trim()) problems.push(t("assets.mcp.err.stdioCommand"));
   } else if (!/^https?:\/\//i.test(input.url.trim())) {
-    problems.push(`${input.transport} 服务必须填写 http(s) URL`);
+    problems.push(
+      t("assets.mcp.err.httpUrl", { transport: input.transport }),
+    );
   }
 
   for (const key of Object.keys(input.env)) {
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) {
-      problems.push(`环境变量名不合法：${key}`);
+      problems.push(t("assets.mcp.err.envKey", { key }));
     }
   }
   for (const key of Object.keys(input.headers)) {
     // HTTP token 允许下划线、点等字符，实际配置里 devops_access_key 这类很常见
     if (!/^[A-Za-z0-9._-]+$/.test(key)) {
-      problems.push(`请求头名称不合法：${key}`);
+      problems.push(t("assets.mcp.err.headerKey", { key }));
     }
   }
 
@@ -356,7 +359,7 @@ function commitMcpServer(
   const renamed = oldName !== null && oldName !== newName;
 
   if (oldName !== newName && Object.prototype.hasOwnProperty.call(servers, newName)) {
-    return { ok: false, error: `已存在同名 MCP 服务：${newName}` };
+    return { ok: false, error: t("assets.mcp.err.duplicate", { name: newName }) };
   }
 
   try {
@@ -388,14 +391,14 @@ async function saveWithCatalog(
   const parsed = draftToParsed(draft);
   const problems = validate(parsed);
   if (problems.length > 0) {
-    return { ok: false, error: problems.join("；") };
+    return { ok: false, error: problems.join(t("assets.listSeparator")) };
   }
 
   let oldName: string | null = null;
 
   if (id) {
     const existing = all.find((server) => server.id === id);
-    if (!existing) return { ok: false, error: "MCP 服务不存在，可能已被删除" };
+    if (!existing) return { ok: false, error: t("assets.mcp.err.notFound") };
     oldName = existing.slug;
   }
 
@@ -453,7 +456,7 @@ export async function saveMcpDefinition(
 ): Promise<McpWriteResult> {
   const trimmedName = name.trim();
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(trimmedName)) {
-    return { ok: false, error: "服务名只能包含字母、数字、点、下划线和连字符" };
+    return { ok: false, error: t("assets.mcp.err.nameInvalid") };
   }
 
   let raw: unknown;
@@ -462,24 +465,24 @@ export async function saveMcpDefinition(
   } catch (err) {
     return {
       ok: false,
-      error: `JSON 解析失败：${errorMessage(err)}`,
+      error: t("assets.mcp.err.jsonParse", { error: errorMessage(err) }),
     };
   }
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return { ok: false, error: "服务定义必须是一个 JSON 对象" };
+    return { ok: false, error: t("assets.mcp.err.definitionObject") };
   }
 
   const parsed = parseServerObject(raw, trimmedName);
   const problems = validate(parsed);
   if (problems.length > 0) {
-    return { ok: false, error: problems.join("；") };
+    return { ok: false, error: problems.join(t("assets.listSeparator")) };
   }
 
   let oldName: string | null = null;
 
   if (id) {
     const existing = await getMcpServer(id);
-    if (!existing) return { ok: false, error: "MCP 服务不存在，可能已被删除" };
+    if (!existing) return { ok: false, error: t("assets.mcp.err.notFound") };
     oldName = existing.slug;
   }
 
@@ -567,13 +570,17 @@ export async function importMcpServers(json: string): Promise<McpImportResult> {
     return {
       ok: false,
       imported: [],
-      error: `JSON 解析失败：${errorMessage(err)}`,
+      error: t("assets.mcp.err.jsonParse", { error: errorMessage(err) }),
     };
   }
 
   const entries = collectImportEntries(raw);
   if (entries.length === 0) {
-    return { ok: false, imported: [], error: "没有找到可导入的 MCP 服务" };
+    return {
+      ok: false,
+      imported: [],
+      error: t("assets.mcp.err.noImportable"),
+    };
   }
 
   const imported: McpServerAsset[] = [];
@@ -601,7 +608,9 @@ export async function importMcpServers(json: string): Promise<McpImportResult> {
       imported.push(result.asset);
       all.push(result.asset);
     } else {
-      errors.push(`${parsed.name}：${result.error}`);
+      errors.push(
+        t("assets.mcp.err.entry", { name: parsed.name, error: result.error }),
+      );
     }
   }
 
@@ -609,7 +618,7 @@ export async function importMcpServers(json: string): Promise<McpImportResult> {
     return {
       ok: false,
       imported: [],
-      error: errors.join("；") || "导入失败",
+      error: errors.join(t("assets.listSeparator")) || t("common.importFailed"),
     };
   }
 
@@ -617,7 +626,13 @@ export async function importMcpServers(json: string): Promise<McpImportResult> {
   return {
     ok: true,
     imported,
-    ...(errors.length > 0 ? { error: `部分失败：${errors.join("；")}` } : {}),
+    ...(errors.length > 0
+      ? {
+          error: t("assets.mcp.err.partial", {
+            errors: errors.join(t("assets.listSeparator")),
+          }),
+        }
+      : {}),
   };
 }
 
@@ -628,7 +643,7 @@ export async function importMcpFromPath(
   try {
     const info = await stat(filePath);
     if (info.size > MAX_JSON_BYTES) {
-      return { ok: false, imported: [], error: "文件超过 5MB，已拒绝导入" };
+      return { ok: false, imported: [], error: t("assets.mcp.err.fileTooLarge") };
     }
     content = await readFile(filePath, "utf8");
   } catch (err) {

@@ -11,6 +11,8 @@
  * 见 src/main/agents/types.ts。
  */
 
+import { DEFAULT_LOCALE, type Locale } from "./i18n";
+
 // ============================================================================
 // Agent 调用参数
 // ============================================================================
@@ -33,7 +35,16 @@ export type SessionOptions = Record<string, string>;
  * 由 provider 的解析层判定（它才知道自己的工具叫什么），宿主据此选择图标与
  * 呈现方式 —— 宿主不出现任何具体工具名。
  */
-export type ToolKind = "read" | "write" | "exec" | "search" | "other";
+export type ToolKind = "read" | "write" | "exec" | "search" | "subagent" | "other";
+
+/**
+ * 子代理（Agent / Task 工具委托出去的一次运行）的状态。
+ * - running：已委派，尚未收到结束通知；
+ * - completed：正常完成；
+ * - stopped：被停止 / 中止；
+ * - failed：执行失败。
+ */
+export type SubagentStatus = "running" | "completed" | "stopped" | "failed";
 
 /**
  * 图片载荷。
@@ -168,6 +179,40 @@ export type AgentEvent =
       costUsd?: number;
       /** 本轮耗时（毫秒）；CLI 未报告时为空 */
       durationMs?: number;
+    }
+  /**
+   * 子代理状态快照：由 provider 从 CLI 的 task_started / task_notification
+   * （以及历史里的 toolUseResult / task-notification）解析得到。
+   * 只承载可展示的元数据，不参与正文收敛。
+   */
+  | {
+      type: "subagent_status";
+      /** 对应委派它的 tool_call.callId */
+      callId?: string;
+      /** CLI 侧的子代理运行 id（也是 subagents/agent-<id>.jsonl 的文件名后缀） */
+      agentId?: string;
+      status: SubagentStatus;
+      /** 子代理类型（general-purpose / Explore / 自定义 agent 名） */
+      subagentType?: string;
+      /** 任务描述（简短标题） */
+      description?: string;
+      model?: string;
+      /** 委派开始时间（毫秒时间戳） */
+      startedAt?: number;
+      /** 执行耗时（毫秒） */
+      durationMs?: number;
+      /** 结果摘要 / 结束说明 */
+      result?: string;
+    }
+  /**
+   * 子代理内部事件（`--forward-subagent-text` 转发的文本、思考、工具调用等）。
+   * 按 callId 归到对应子代理的详情里，不进入主对话正文。
+   */
+  | {
+      type: "subagent_event";
+      /** 父级 Agent 工具调用的 callId */
+      callId: string;
+      event: AgentEvent;
     }
   | { type: "done" }
   | { type: "message_end"; blocks: AgentEvent[] };
@@ -367,6 +412,8 @@ export interface FilePreview {
   subtitlePath?: string;
   /** 字幕格式：vtt 可直接作为 <track>，srt 需要先转成 WebVTT */
   subtitleKind?: "vtt" | "srt";
+  /** 读取时的文件修改时间：保存时作为基线，用于检测外部变更冲突 */
+  mtimeMs?: number;
 }
 
 export type ReadFileResult =
@@ -374,7 +421,9 @@ export type ReadFileResult =
   | { ok: false; error: string };
 
 /** 保存项目内文本文件：失败时返回可直接展示的错误文案 */
-export type WriteFileResult = { ok: true } | { ok: false; error: string };
+export type WriteFileResult =
+  | { ok: true; mtimeMs?: number }
+  | { ok: false; error: string; conflict?: boolean };
 
 /** Markdown 内嵌图片：按所在文档目录解析后转成 data URL，供渲染进程展示 */
 export type ReadEmbeddedImageResult =
@@ -1079,6 +1128,8 @@ export interface AppSettings {
   agentTimeoutMinutes: number;
   /** 会话需要人工授权 / 任务执行成功时发送操作系统级通知 */
   desktopNotifications: boolean;
+  /** 界面与导出内容语言；默认 zh-CN，可在设置中切换为 en */
+  language: Locale;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -1092,6 +1143,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   automationPollIntervalSec: 30,
   agentTimeoutMinutes: 30,
   desktopNotifications: true,
+  language: DEFAULT_LOCALE,
 };
 
 // ============================================================================

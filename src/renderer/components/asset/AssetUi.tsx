@@ -61,9 +61,12 @@ export function Meta({
   );
 }
 
-/** 资产页统一的时间格式：月-日 时:分 */
-export function formatAssetTime(timestamp: number): string {
-  return new Date(timestamp).toLocaleString("zh-CN", {
+/** 资产页统一的时间格式：月-日 时:分（按当前界面语言） */
+export function formatAssetTime(
+  timestamp: number,
+  locale: string = "zh-CN",
+): string {
+  return new Date(timestamp).toLocaleString(locale, {
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
