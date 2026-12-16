@@ -304,6 +304,10 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.permissionPrompt.askCustomPlaceholder": "답변을 입력하세요…",
   "chat.permissionPrompt.askSubmit": "답변 제출",
   "chat.permissionPrompt.askSkip": "건너뛰기",
+  "chat.permissionPrompt.askProgress": "{{current}} / {{total}}번째 질문",
+  "chat.permissionPrompt.askAnswered": "답변한 질문 {{index}}",
+  "chat.permissionPrompt.askUnanswered": "(미응답)",
+  "chat.permissionPrompt.askNext": "다음",
   "chat.permissionPrompt.askSkipTitle":
     "질문을 건너뛰면 모델에 미응답으로 전달됩니다",
 

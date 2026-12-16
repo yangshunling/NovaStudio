@@ -307,6 +307,10 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.permissionPrompt.askCustomPlaceholder": "回答を入力…",
   "chat.permissionPrompt.askSubmit": "回答を送信",
   "chat.permissionPrompt.askSkip": "スキップ",
+  "chat.permissionPrompt.askProgress": "{{current}} / {{total}} 問目",
+  "chat.permissionPrompt.askAnswered": "回答済み {{index}}",
+  "chat.permissionPrompt.askUnanswered": "（未回答）",
+  "chat.permissionPrompt.askNext": "次へ",
   "chat.permissionPrompt.askSkipTitle":
     "質問をスキップします（未回答としてモデルに伝えられます）",
 

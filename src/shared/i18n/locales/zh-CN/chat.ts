@@ -301,6 +301,10 @@ export const chat = {
   "chat.permissionPrompt.askCustomPlaceholder": "输入你的回答…",
   "chat.permissionPrompt.askSubmit": "提交回答",
   "chat.permissionPrompt.askSkip": "跳过",
+  "chat.permissionPrompt.askProgress": "第 {{current}} / {{total}} 题",
+  "chat.permissionPrompt.askAnswered": "已答问题 {{index}}",
+  "chat.permissionPrompt.askUnanswered": "（未作答）",
+  "chat.permissionPrompt.askNext": "下一个",
   "chat.permissionPrompt.askSkipTitle": "跳过问题，模型将得知未作答",
 
   // ---------------------------------------------------------------------------

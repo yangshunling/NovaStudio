@@ -70,12 +70,19 @@ function buildAnswers(
   return answers;
 }
 
+/** 单题作答是否已给出（选中任意选项或输入了自定义文本） */
+function isDraftAnswered(draft: QuestionDraft | undefined): boolean {
+  if (!draft) return false;
+  return draft.selected.length > 0 || draft.custom.trim().length > 0;
+}
+
 /**
- * AskUserQuestion 问卷卡片。
+ * AskUserQuestion 问卷卡片（一次一题）。
  *
- * CLI 要求每题都必须有答案才算「已作答」；用户可为某题留空，
- * 提交时该题不会进入 answers。没有任何作答时提交按钮禁用，
- * 用户可点「跳过」走 allow + 空 answers（CLI 返回未作答）。
+ * 与 Claude Code 终端观感一致：多道题不铺开，只展示当前一题并标明
+ * 「第几题 / 共几题」；答完前面题目后折叠成一行摘要（可点击回改），
+ * 非最后一题主按钮是「下一个」，最后一题才是「提交回答」。
+ * 跳过走 allow + 空 answers（CLI 返回未作答）。
  */
 function AskQuestionCard({
   view,
@@ -95,17 +102,30 @@ function AskQuestionCard({
   const t = useT();
   const questions = view.questions ?? [];
 
-  // 切换到下一条请求时清空作答状态
+  // 切换到下一条请求时清空作答状态并回到第一题
   const [drafts, setDrafts] = useState<Record<number, QuestionDraft>>({});
+  const [step, setStep] = useState(0);
   useEffect(() => {
     setDrafts({});
+    setStep(0);
   }, [view.requestId]);
+
+  const total = questions.length;
+  const currentIndex = Math.min(step, Math.max(0, total - 1));
+  const question = questions[currentIndex];
+  const draft = drafts[currentIndex] ?? emptyDraft();
+  const isLast = currentIndex >= total - 1;
+  const currentAnswered = isDraftAnswered(draft);
 
   const answers = useMemo(
     () => buildAnswers(questions, drafts),
     [questions, drafts],
   );
   const answeredCount = Object.keys(answers).length;
+  // 前面任一题未答时，最后一题不能直接提交（避免跳步）
+  const allPreviousAnswered = questions
+    .slice(0, currentIndex)
+    .every((_, index) => isDraftAnswered(drafts[index]));
 
   const toggleOption = (questionIndex: number, label: string, multiSelect: boolean) => {
     setDrafts((current) => {
@@ -136,6 +156,8 @@ function AskQuestionCard({
     });
   };
 
+  if (!question) return null;
+
   return (
     <div
       role="alert"
@@ -147,6 +169,14 @@ function AskQuestionCard({
         <span className="shrink-0 ui-type-sub font-medium text-accent">
           {t("chat.permissionPrompt.askTitle")}
         </span>
+        {total > 1 && (
+          <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 ui-type-code-sm tabular-nums text-text-muted">
+            {t("chat.permissionPrompt.askProgress", {
+              current: currentIndex + 1,
+              total,
+            })}
+          </span>
+        )}
         {pendingForSession > 1 && (
           <span className="shrink-0 ui-type-sub text-text-muted">
             {t("chat.permissionPrompt.morePending", {
@@ -156,72 +186,93 @@ function AskQuestionCard({
         )}
       </div>
 
-      <div className="mt-2 space-y-3 pl-5">
-        {questions.map((question, questionIndex) => {
-          const draft = drafts[questionIndex] ?? emptyDraft();
-          return (
-            <fieldset key={`${question.question}-${questionIndex}`} className="min-w-0">
-              <legend className="mb-1.5 flex items-baseline gap-2 ui-type-note font-medium text-text">
-                <span>{question.question}</span>
-                {question.header && (
-                  <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 ui-type-code-sm text-text-muted">
-                    {question.header}
-                  </span>
-                )}
-                {question.multiSelect && (
-                  <span className="shrink-0 ui-type-note text-text-muted">
-                    {t("chat.permissionPrompt.askMultiSelect")}
-                  </span>
-                )}
-              </legend>
-              <div className="space-y-1">
-                {question.options.map((option) => {
-                  const checked = draft.selected.includes(option.label);
-                  return (
-                    <label
-                      key={option.label}
-                      className={`flex cursor-pointer items-start gap-2 rounded-md border px-2 py-1.5 transition-colors ${
-                        checked
-                          ? "border-accent/60 bg-accent/10"
-                          : "border-border/70 bg-surface hover:bg-surface-hover"
-                      }`}
-                    >
-                      <input
-                        type={question.multiSelect ? "checkbox" : "radio"}
-                        name={`ask-${view.requestId}-${questionIndex}`}
-                        checked={checked}
-                        onChange={() =>
-                          toggleOption(questionIndex, option.label, question.multiSelect)
-                        }
-                                               className="mt-0.5 accent-accent"
-                      />
-                      <span className="min-w-0">
-                        <span className="block ui-type-sub font-medium text-text">
-                          {option.label}
-                        </span>
-                        {option.description && (
-                          <span className="block ui-type-note text-text-muted">
-                            {option.description}
-                          </span>
-                        )}
+      {/* 已作答的前序问题：折叠成一行摘要，可点击回到该题修改 */}
+      {currentIndex > 0 && (
+        <div className="mt-2 space-y-1 pl-5">
+          {questions.slice(0, currentIndex).map((item, index) => {
+            const itemAnswers = buildAnswers([item], { 0: drafts[index] });
+            const summary = itemAnswers[item.question];
+            return (
+              <button
+                key={`${item.question}-${index}`}
+                type="button"
+                onClick={() => setStep(index)}
+                className="flex w-full items-baseline gap-2 rounded px-1.5 py-1 text-left ui-type-note transition-colors hover:bg-surface-hover"
+                title={item.question}
+              >
+                <span className="shrink-0 text-text-muted">
+                  {t("chat.permissionPrompt.askAnswered", { index: index + 1 })}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-text-secondary">
+                  {summary || t("chat.permissionPrompt.askUnanswered")}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="mt-2 pl-5">
+        <fieldset key={`${question.question}-${currentIndex}`} className="min-w-0">
+          <legend className="mb-1.5 flex items-baseline gap-2 ui-type-note font-medium text-text">
+            <span>{question.question}</span>
+            {question.header && (
+              <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 ui-type-code-sm text-text-muted">
+                {question.header}
+              </span>
+            )}
+            {question.multiSelect && (
+              <span className="shrink-0 ui-type-note text-text-muted">
+                {t("chat.permissionPrompt.askMultiSelect")}
+              </span>
+            )}
+          </legend>
+          <div className="space-y-1">
+            {question.options.map((option) => {
+              const checked = draft.selected.includes(option.label);
+              return (
+                <label
+                  key={option.label}
+                  className={`flex cursor-pointer items-start gap-2 rounded-md border px-2 py-1.5 transition-colors ${
+                    checked
+                      ? "border-accent/60 bg-accent/10"
+                      : "border-border/70 bg-surface hover:bg-surface-hover"
+                  }`}
+                >
+                  <input
+                    type={question.multiSelect ? "checkbox" : "radio"}
+                    name={`ask-${view.requestId}-${currentIndex}`}
+                    checked={checked}
+                    onChange={() =>
+                      toggleOption(currentIndex, option.label, question.multiSelect)
+                    }
+                    className="mt-0.5 accent-accent"
+                  />
+                  <span className="min-w-0">
+                    <span className="block ui-type-sub font-medium text-text">
+                      {option.label}
+                    </span>
+                    {option.description && (
+                      <span className="block ui-type-note text-text-muted">
+                        {option.description}
                       </span>
-                    </label>
-                  );
-                })}
-                <input
-                  type="text"
-                  value={draft.custom}
-                  onChange={(event) => setCustom(questionIndex, event.target.value)}
-                  placeholder={`${t("chat.permissionPrompt.askCustom")} — ${t(
-                    "chat.permissionPrompt.askCustomPlaceholder",
-                  )}`}
-                  aria-label={t("chat.permissionPrompt.askCustom")}
-                  className="w-full rounded-md border border-border/70 bg-input-bg px-2 py-1.5 ui-type-sub text-text placeholder-text-muted outline-none focus:border-accent/60"
-                />
-              </div>
-            </fieldset>
-          );
-        })}
+                    )}
+                  </span>
+                </label>
+              );
+            })}
+            <input
+              type="text"
+              value={draft.custom}
+              onChange={(event) => setCustom(currentIndex, event.target.value)}
+              placeholder={`${t("chat.permissionPrompt.askCustom")} — ${t(
+                "chat.permissionPrompt.askCustomPlaceholder",
+              )}`}
+              aria-label={t("chat.permissionPrompt.askCustom")}
+              className="w-full rounded-md border border-border/70 bg-input-bg px-2 py-1.5 ui-type-sub text-text placeholder-text-muted outline-none focus:border-accent/60"
+            />
+          </div>
+        </fieldset>
       </div>
 
       {error && (
@@ -240,18 +291,32 @@ function AskQuestionCard({
         >
           {t("chat.permissionPrompt.askSkip")}
         </Button>
-        <Button
-          variant="primary"
-          size="xs"
-          loading={submitting}
-          onClick={() => onSubmit(answers)}
-          disabled={submitting || answeredCount === 0}
-          title={t("chat.permissionPrompt.askSubmit")}
-        >
-          {error
-            ? t("chat.permissionPrompt.retryAllow")
-            : t("chat.permissionPrompt.askSubmit")}
-        </Button>
+        {!isLast ? (
+          <Button
+            variant="primary"
+            size="xs"
+            onClick={() => setStep((value) => value + 1)}
+            disabled={submitting || !currentAnswered}
+            title={t("chat.permissionPrompt.askNext")}
+          >
+            {t("chat.permissionPrompt.askNext")}
+          </Button>
+        ) : (
+          <Button
+            variant="primary"
+            size="xs"
+            loading={submitting}
+            onClick={() => onSubmit(answers)}
+            disabled={
+              submitting || !currentAnswered || !allPreviousAnswered || answeredCount === 0
+            }
+            title={t("chat.permissionPrompt.askSubmit")}
+          >
+            {error
+              ? t("chat.permissionPrompt.retryAllow")
+              : t("chat.permissionPrompt.askSubmit")}
+          </Button>
+        )}
       </div>
     </div>
   );

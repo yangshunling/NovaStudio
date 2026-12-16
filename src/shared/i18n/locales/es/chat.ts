@@ -333,6 +333,10 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.permissionPrompt.askCustomPlaceholder": "Escribe tu respuesta…",
   "chat.permissionPrompt.askSubmit": "Enviar respuesta",
   "chat.permissionPrompt.askSkip": "Omitir",
+  "chat.permissionPrompt.askProgress": "Pregunta {{current}} de {{total}}",
+  "chat.permissionPrompt.askAnswered": "Respondida {{index}}",
+  "chat.permissionPrompt.askUnanswered": "(sin respuesta)",
+  "chat.permissionPrompt.askNext": "Siguiente",
   "chat.permissionPrompt.askSkipTitle":
     "Omitir la pregunta; se indicará al modelo que quedó sin responder",
 

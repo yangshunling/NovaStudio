@@ -303,6 +303,10 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.permissionPrompt.askCustomPlaceholder": "輸入你的回答…",
   "chat.permissionPrompt.askSubmit": "提交回答",
   "chat.permissionPrompt.askSkip": "略過",
+  "chat.permissionPrompt.askProgress": "第 {{current}} / {{total}} 題",
+  "chat.permissionPrompt.askAnswered": "已答問題 {{index}}",
+  "chat.permissionPrompt.askUnanswered": "（未作答）",
+  "chat.permissionPrompt.askNext": "下一個",
   "chat.permissionPrompt.askSkipTitle": "略過問題，模型將得知未作答",
 
   // ---------------------------------------------------------------------------

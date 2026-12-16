@@ -333,6 +333,10 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.permissionPrompt.askCustomPlaceholder": "Type your answer…",
   "chat.permissionPrompt.askSubmit": "Submit answer",
   "chat.permissionPrompt.askSkip": "Skip",
+  "chat.permissionPrompt.askProgress": "Question {{current}} of {{total}}",
+  "chat.permissionPrompt.askAnswered": "Answered {{index}}",
+  "chat.permissionPrompt.askUnanswered": "(unanswered)",
+  "chat.permissionPrompt.askNext": "Next",
   "chat.permissionPrompt.askSkipTitle":
     "Skip the question; the model will be told it went unanswered",
 
