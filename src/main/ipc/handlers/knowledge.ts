@@ -77,7 +77,7 @@ export function registerKnowledgeHandlers(): void {
       );
     }
 
-    return deleteKnowledgeBase(id);
+    return deleteKnowledgeBase(id, getDbContext());
   });
 
   handle("knowledge:listDocuments", ({ id, subPath }) =>
@@ -97,7 +97,7 @@ export function registerKnowledgeHandlers(): void {
     });
     if (!picked) return { ok: true, uploaded: [], warnings: [] };
 
-    return importKnowledgeFiles(id, parentPath, picked);
+    return importKnowledgeFiles(id, parentPath, picked, getDbContext());
   });
 
   handle("knowledge:uploadFolder", async ({ id, parentPath }) => {
@@ -107,15 +107,15 @@ export function registerKnowledgeHandlers(): void {
     });
     if (!picked) return { ok: true, uploaded: [], warnings: [] };
 
-    return importKnowledgeFolders(id, parentPath, picked);
+    return importKnowledgeFolders(id, parentPath, picked, getDbContext());
   });
 
   handle("knowledge:deleteDocuments", ({ id, paths }) =>
-    deleteKnowledgeDocuments(id, paths),
+    deleteKnowledgeDocuments(id, paths, getDbContext()),
   );
 
   handle("knowledge:search", ({ query, kbId }) =>
-    searchKnowledge(query, kbId),
+    searchKnowledge(query, kbId, getDbContext()),
   );
 
   handle("knowledge:readDocument", ({ id, relativePath }) =>
@@ -123,7 +123,7 @@ export function registerKnowledgeHandlers(): void {
   );
 
   handle("knowledge:writeDocument", ({ id, relativePath, content }) =>
-    writeKnowledgeDocument(id, relativePath, content),
+    writeKnowledgeDocument(id, relativePath, content, getDbContext()),
   );
 
   handle("knowledge:reveal", async ({ id }) => {

@@ -16,6 +16,7 @@ import { createDbContext, type DbContext } from "./context";
 import { setDefaultDbContext } from "./default-context";
 import { setKnowledgeFtsReady } from "./fts-state";
 import { interruptStaleWorkflowRuns } from "./repositories/workflow-runs";
+import { repairSessionMessageCounts } from "./repair";
 import { MIGRATIONS, runMigrations } from "./migrations";
 
 export { backfillSortOrder, ensureColumn } from "./migrations";
@@ -59,6 +60,16 @@ export function initDatabase(): void {
 
   // 上次进程遗留的运行不可能还活着：统一标记为中断
   interruptStaleWorkflowRuns(ctx);
+
+  // 历史数据校正：旧版本的失败回滚 / 重试路径可能让 message_count 与真实消息数漂移
+  try {
+    const repaired = repairSessionMessageCounts(ctx);
+    if (repaired > 0) {
+      console.warn(`[db] 已校正 ${repaired} 个会话的 message_count`);
+    }
+  } catch (err) {
+    console.warn("[db] 校正 message_count 失败：", err);
+  }
 }
 
 /**

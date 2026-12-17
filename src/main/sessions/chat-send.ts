@@ -9,7 +9,7 @@
  * - 同一会话的发送占位与准备阶段取消协调。
  */
 
-import type { SendAgentResult } from "../../shared/contracts/ipc";
+import type { Emit, SendAgentResult } from "../../shared/contracts/ipc";
 import type {
   DigitalEmployee,
   DisplayReference,
@@ -32,14 +32,25 @@ import {
 } from "../db/repositories/sessions";
 import { getSetting } from "../db/repositories/settings";
 import { t } from "../i18n";
-import { flushEvents, push } from "../ipc/push";
-import { prepareSessionChatRun } from "./runtime";
-import { generateSessionTitle } from "./title";
+import {
+  flushEvents as defaultFlushEvents,
+  push as defaultPush,
+} from "../ipc/push";
+import { prepareSessionChatRun as defaultPrepareSessionChatRun } from "./runtime";
+import { generateSessionTitle as defaultGenerateSessionTitle } from "./title";
 
 /** 单条消息的图片上限：与渲染层输入区保持一致 */
 const MAX_IMAGES = 8;
 /** base64 总量上限，约 20MB 原始字节 */
 const MAX_IMAGE_TOTAL_BASE64 = 28 * 1024 * 1024;
+
+/** 可注入的宿主依赖（测试用假实现替换，生产默认走真实模块） */
+export interface ChatSenderDeps {
+  prepareRun?: typeof defaultPrepareSessionChatRun;
+  push?: Emit;
+  flushEvents?: () => void;
+  generateTitle?: typeof defaultGenerateSessionTitle;
+}
 
 /** agent:send 入参 */
 export interface ChatSendInput {
@@ -103,10 +114,16 @@ export function validateImages(images?: InputImage[]): string | null {
 export function createChatSender({
   ctx,
   service,
+  deps = {},
 }: {
   ctx: DbContext;
   service: AgentService;
+  deps?: ChatSenderDeps;
 }): ChatSender {
+  const prepareRun = deps.prepareRun ?? defaultPrepareSessionChatRun;
+  const push = deps.push ?? defaultPush;
+  const flushEvents = deps.flushEvents ?? defaultFlushEvents;
+  const generateTitle = deps.generateTitle ?? defaultGenerateSessionTitle;
   /**
    * 同一会话的发送占位。
    *
@@ -177,9 +194,9 @@ export function createChatSender({
      * 必须先落库 active home 再启动，历史回放与 --resume 都按 config_dir
      * 定位 projects 下的 CLI 会话文件。
      */
-    let run: Awaited<ReturnType<typeof prepareSessionChatRun>>;
+    let run: Awaited<ReturnType<typeof prepareRun>>;
     try {
-      run = await prepareSessionChatRun(session, employee);
+      run = await prepareRun(session, employee);
     } catch (err) {
       return {
         ok: false,
@@ -238,7 +255,7 @@ export function createChatSender({
      * 用户手动改名后由 generateSessionTitle 内部的现状校验放弃覆盖。
      */
     if (recordUser && isFirstMessage && fallbackTitle && firstUserText) {
-      void generateSessionTitle({
+      void generateTitle({
         sessionId,
         question: firstUserText,
         cwd,

@@ -492,6 +492,40 @@ function emptyUsageHourMatrix(): UsageHourMatrix {
   };
 }
 
+/** 单个「星期 × 小时」格子的汇总（直接来自 SQL 聚合） */
+export interface UsageHourCell {
+  weekday: number;
+  hour: number;
+  tokens: number;
+}
+
+/**
+ * 把 SQL 直接按 星期 × 小时 分组的聚合结果转为热力图矩阵。
+ * weekday 与 Date.getDay() 一致（0 = 周日），hour 为 0–23。
+ */
+export function aggregateUsageHourCells(
+  rows: readonly UsageHourCell[],
+): UsageHourMatrix {
+  const matrix = emptyUsageHourMatrix();
+  for (const row of rows) {
+    if (
+      !Number.isInteger(row.weekday) ||
+      row.weekday < 0 ||
+      row.weekday > 6 ||
+      !Number.isInteger(row.hour) ||
+      row.hour < 0 ||
+      row.hour > 23
+    ) {
+      continue;
+    }
+    const tokens = Number.isFinite(row.tokens) ? Math.max(0, row.tokens) : 0;
+    matrix.cells[row.weekday][row.hour] += tokens;
+    matrix.total += tokens;
+  }
+  matrix.max = Math.max(0, ...matrix.cells.flat());
+  return matrix;
+}
+
 /**
  * 把小时粒度的原始行聚合成「星期 × 小时」矩阵。
  * 输入是 listUsageGroups(..., "hour") 的结果，bucket 为 localHourKey。

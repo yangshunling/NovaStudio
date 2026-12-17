@@ -51,7 +51,7 @@ export async function readGitStatus(cwd: string): Promise<GitStatusSummary> {
  * 从详细状态还原文件树标记，优先级与原 porcelain 解析保持一致：
  * 未跟踪 → 冲突 → 删除 → 重命名 → 复制 → 新增 → 修改（M / T）→ 其它变更。
  */
-function classifyDetailStatus(file: GitFileDetail): GitStatusKind {
+export function classifyDetailStatus(file: GitFileDetail): GitStatusKind {
   if (file.untracked) return "untracked";
   if (file.conflicted) return "conflicted";
 

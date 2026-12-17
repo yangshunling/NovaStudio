@@ -13,6 +13,7 @@
 
 import type { DbContext } from "../context";
 import type {
+  UsageHourCell,
   UsageSource,
   UsageTokens,
 } from "../../../shared/usage";
@@ -23,7 +24,7 @@ const USAGE_FILTER_ALL = "all";
 export const USAGE_FILTER_NONE = "__none__";
 export const USAGE_FILTER_DEFAULT_MODEL = "__default__";
 
-interface UsageFilter {
+export interface UsageFilter {
   source?: UsageSource | string | null;
   employeeId?: string | null;
   model?: string | null;
@@ -245,6 +246,37 @@ export function listUsageGroups(ctx: DbContext,
     costUsd: num(row.costUsd),
     turns: num(row.turns),
     sessions: num(row.sessions),
+  }));
+}
+
+/**
+ * 按「星期 × 小时」直接聚合 token 总量（热力图专用）。
+ * 结果最多 168 行，避免把完整的小时桶序列（可达成千上万行）经 SQL 搬进 JS。
+ */
+export function listUsageHourCells(
+  ctx: DbContext,
+  from: number,
+  to: number,
+  filters: UsageFilter,
+): UsageHourCell[] {
+  const where = buildWhere(from, to, filters);
+  const rows = ctx
+    .prepare(
+      `SELECT
+         CAST(strftime('%w', created_at / 1000.0, 'unixepoch', 'localtime') AS INTEGER) AS weekday,
+         CAST(strftime('%H', created_at / 1000.0, 'unixepoch', 'localtime') AS INTEGER) AS hour,
+         COALESCE(SUM(input_tokens + cache_read_tokens + cache_write_tokens + output_tokens), 0) AS tokens
+       FROM usage_events
+       WHERE ${where.sql}
+       GROUP BY weekday, hour
+       ORDER BY weekday ASC, hour ASC`,
+    )
+    .all(...where.params) as Array<Record<string, unknown>>;
+
+  return rows.map((row) => ({
+    weekday: num(row.weekday),
+    hour: num(row.hour),
+    tokens: num(row.tokens),
   }));
 }
 

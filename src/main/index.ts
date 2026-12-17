@@ -430,17 +430,23 @@ async function bootstrap(): Promise<void> {
   configureKnowledgeWatcher({
     listKnowledgeBases,
     onKnowledgeBasesChanged,
-    syncKnowledgeIndex,
+    syncKnowledgeIndex: (kbId) => syncKnowledgeIndex(kbId, getDbContext()),
   });
   startKnowledgeWatcher();
 
-  // 后台补齐知识库全文索引：首次升级 / 外部新增的文件需要建一次索引
-  void requestKnowledgeSync().catch((err) => {
-    console.warn(
-      "[knowledge] 启动索引失败：",
-      errorMessage(err),
-    );
-  });
+  /*
+   * 后台补齐知识库全文索引：首次升级 / 外部新增的文件需要建一次索引。
+   * 延后到首屏稳定后执行，避免与窗口初始化、渲染层首屏 IPC 争抢主进程；
+   * syncKnowledgeIndex 内部按批让出事件循环，避免长时间阻塞。
+   */
+  const initialSyncTimer = setTimeout(() => {
+    void requestKnowledgeSync().catch((err) => {
+      console.warn(
+        "[knowledge] 启动索引失败：",
+        errorMessage(err),
+      );
+    });
+  }, 3000);
 
   /*
    * 退出步骤：本文件拥有的资源就地登记；IPC 层创建的资源在 initIpcHandlers
@@ -449,7 +455,10 @@ async function bootstrap(): Promise<void> {
   appLifecycle.register({
     name: "knowledge-index",
     order: 10,
-    run: stopKnowledgeWatcher,
+    run: () => {
+      clearTimeout(initialSyncTimer);
+      return stopKnowledgeWatcher();
+    },
   });
   appLifecycle.register({
     name: "viewer-server",

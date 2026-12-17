@@ -15,7 +15,7 @@ import { t } from "../i18n";
 import { copyFile, mkdir, readFile, readdir, rm, stat } from "fs/promises";
 import { basename, extname, join, relative, resolve, sep } from "path";
 import { isTextFile } from "../../shared/file-kinds";
-import { getDbContext } from "../db/default-context";
+import type { DbContext } from "../db/context";
 import {
   deleteKnowledgeDocument,
   deleteKnowledgeDocumentsByKb,
@@ -68,6 +68,9 @@ const SEARCH_LIMIT = 50;
 
 /** 并发 stat / 目录读取的上限，避免同时打开过多文件句柄 */
 const SCAN_CONCURRENCY = 8;
+
+/** 全量索引时每处理多少个文档让出一次事件循环 */
+const INDEX_YIELD_EVERY = 10;
 
 interface KnowledgeMeta {
   name: string;
@@ -706,12 +709,15 @@ export async function updateKnowledgeBase(
   }
 }
 
-export async function deleteKnowledgeBase(id: string): Promise<boolean> {
+export async function deleteKnowledgeBase(
+  id: string,
+  ctx: DbContext,
+): Promise<boolean> {
   const asset = await getKnowledgeBaseMeta(id);
   if (!asset) return false;
   try {
     await rm(asset.path, { recursive: true, force: true });
-    deleteKnowledgeDocumentsByKb(getDbContext(), id);
+    deleteKnowledgeDocumentsByKb(ctx, id);
     // 顺手清掉顺序文件里的条目，避免残留；失败不影响删除结果
     const order = await readOrderFile();
     if (order.includes(asset.slug)) {
@@ -803,17 +809,18 @@ function uniqueDirectoryName(
 async function indexDocument(
   asset: KnowledgeBaseLocation,
   document: KnowledgeDocument,
+  ctx: DbContext,
 ): Promise<void> {
   const absolute = join(asset.path, document.relativePath);
 
   if (!document.indexed) {
-    deleteKnowledgeDocument(getDbContext(), asset.id, document.relativePath);
+    deleteKnowledgeDocument(ctx, asset.id, document.relativePath);
     return;
   }
 
   try {
     const content = await readFile(absolute, "utf8");
-    upsertKnowledgeDocument(getDbContext(), {
+    upsertKnowledgeDocument(ctx, {
       kbId: asset.id,
       relativePath: document.relativePath,
       name: document.name,
@@ -847,8 +854,9 @@ async function copyFileIntoKnowledge(options: {
   targetDir: string;
   used: Set<string>;
   stats: ImportStats;
+  ctx: DbContext;
 }): Promise<void> {
-  const { asset, source, targetDir, used, stats } = options;
+  const { asset, source, targetDir, used, stats, ctx } = options;
   const sourceName = basename(source);
 
   try {
@@ -890,7 +898,7 @@ async function copyFileIntoKnowledge(options: {
     };
     stats.uploaded.push(document);
     if (!isTextFile(targetName)) stats.unindexed += 1;
-    await indexDocument(asset, document);
+    await indexDocument(asset, document, ctx);
   } catch (err) {
     stats.warnings.push(
       t("assets.main.kb.warnEntry", {
@@ -916,8 +924,9 @@ async function copyDirectoryIntoKnowledge(options: {
   stats: ImportStats;
   depth: number;
   label: string;
+  ctx: DbContext;
 }): Promise<void> {
-  const { asset, sourceDir, targetDir, stats, depth, label } = options;
+  const { asset, sourceDir, targetDir, stats, depth, label, ctx } = options;
 
   if (depth > MAX_SCAN_DEPTH) {
     stats.warnings.push(
@@ -984,6 +993,7 @@ async function copyDirectoryIntoKnowledge(options: {
           stats,
           depth: depth + 1,
           label: entry.name,
+          ctx,
         });
       } catch (err) {
         stats.warnings.push(
@@ -997,7 +1007,7 @@ async function copyDirectoryIntoKnowledge(options: {
     }
 
     if (entry.isFile()) {
-      await copyFileIntoKnowledge({ asset, source, targetDir, used, stats });
+      await copyFileIntoKnowledge({ asset, source, targetDir, used, stats, ctx });
     }
   }
 }
@@ -1084,6 +1094,7 @@ export async function importKnowledgeFiles(
   id: string,
   parentPath: string,
   filePaths: string[],
+  ctx: DbContext,
 ): Promise<KnowledgeUploadResult> {
   const prepared = await prepareImport(id, parentPath);
   if (!prepared.ok) return prepared.result;
@@ -1107,6 +1118,7 @@ export async function importKnowledgeFiles(
       targetDir: prepared.parent,
       used: prepared.used,
       stats,
+      ctx,
     });
   }
 
@@ -1123,6 +1135,7 @@ export async function importKnowledgeFolders(
   id: string,
   parentPath: string,
   folderPaths: string[],
+  ctx: DbContext,
 ): Promise<KnowledgeUploadResult> {
   const prepared = await prepareImport(id, parentPath);
   if (!prepared.ok) return prepared.result;
@@ -1190,6 +1203,7 @@ export async function importKnowledgeFolders(
         stats,
         depth: 1,
         label: sourceName,
+        ctx,
       });
       if (
         stats.uploaded.length === beforeFiles &&
@@ -1238,6 +1252,7 @@ async function collectDocumentPaths(
 export async function deleteKnowledgeDocuments(
   id: string,
   paths: string[],
+  ctx: DbContext,
 ): Promise<boolean> {
   const asset = await getKnowledgeBaseMeta(id);
   if (!asset || paths.length === 0) return false;
@@ -1259,7 +1274,7 @@ export async function deleteKnowledgeDocuments(
       const documents = await collectDocumentPaths(asset, target);
       await rm(target, { recursive: true, force: true });
       for (const document of documents) {
-        deleteKnowledgeDocument(getDbContext(), asset.id, document.relativePath);
+        deleteKnowledgeDocument(ctx, asset.id, document.relativePath);
       }
     } catch {
       ok = false;
@@ -1307,6 +1322,7 @@ export async function writeKnowledgeDocument(
   id: string,
   relativePath: string,
   content: string,
+  ctx: DbContext,
 ): Promise<KnowledgeDocumentWriteResult> {
   const asset = await getKnowledgeBaseMeta(id);
   if (!asset) return { ok: false, error: t("assets.main.kb.notFound") };
@@ -1345,7 +1361,7 @@ export async function writeKnowledgeDocument(
   };
 
   // 索引与统计都跟着文件走：保存后立即生效，搜索结果不会滞后
-  await indexDocument(asset, document);
+  await indexDocument(asset, document, ctx);
   invalidateKnowledgeBaseCache();
 
   return {
@@ -1381,16 +1397,20 @@ export async function resolveDocumentPath(
  * 只读取 mtime / size 发生变化的文本文件；外部新增、修改、删除文件
  * 都会在下一次检索时被吸收。超过 INDEX_MAX_BYTES 的文件不建索引。
  */
-export async function syncKnowledgeIndex(kbId?: string): Promise<void> {
+export async function syncKnowledgeIndex(
+  kbId: string | undefined,
+  ctx: DbContext,
+): Promise<void> {
   const assets = await listKnowledgeBaseMeta();
   const targets = kbId
     ? assets.filter((asset) => asset.id === kbId)
     : assets;
 
+  let indexedSinceYield = 0;
   for (const asset of targets) {
     const scan = await scanDocuments(asset.path);
     const indexed = new Map(
-      getKnowledgeIndexMeta(getDbContext(), asset.id).map((meta) => [
+      getKnowledgeIndexMeta(ctx, asset.id).map((meta) => [
         meta.relativePath,
         meta,
       ]),
@@ -1402,7 +1422,7 @@ export async function syncKnowledgeIndex(kbId?: string): Promise<void> {
 
       if (!document.indexed) {
         if (indexed.has(document.relativePath)) {
-          deleteKnowledgeDocument(getDbContext(), asset.id, document.relativePath);
+          deleteKnowledgeDocument(ctx, asset.id, document.relativePath);
         }
         continue;
       }
@@ -1415,13 +1435,19 @@ export async function syncKnowledgeIndex(kbId?: string): Promise<void> {
       ) {
         continue;
       }
-      await indexDocument(asset, document);
+      await indexDocument(asset, document, ctx);
+      // 启动期全量索引按批让出事件循环，避免连续读 / 写阻塞主进程
+      indexedSinceYield += 1;
+      if (indexedSinceYield >= INDEX_YIELD_EVERY) {
+        indexedSinceYield = 0;
+        await new Promise<void>((resolveYield) => setImmediate(resolveYield));
+      }
     }
 
     // 磁盘上已不存在的文档，同步删除索引
     for (const path of indexed.keys()) {
       if (!alive.has(path)) {
-        deleteKnowledgeDocument(getDbContext(), asset.id, path);
+        deleteKnowledgeDocument(ctx, asset.id, path);
       }
     }
   }
@@ -1429,7 +1455,8 @@ export async function syncKnowledgeIndex(kbId?: string): Promise<void> {
 
 export async function searchKnowledge(
   query: string,
-  kbId?: string,
+  kbId: string | undefined,
+  ctx: DbContext,
 ): Promise<KnowledgeSearchResult> {
   const trimmed = query.trim();
   if (!trimmed) {
@@ -1441,7 +1468,7 @@ export async function searchKnowledge(
   // 这里只需要 id → 名称映射，使用不递归扫描文档的轻量列表。
   const assets = await listKnowledgeBaseMeta();
   const byId = new Map(assets.map((asset) => [asset.id, asset]));
-  const { rows, degraded } = searchKnowledgeDocuments(getDbContext(), {
+  const { rows, degraded } = searchKnowledgeDocuments(ctx, {
     query: trimmed,
     kbId,
     limit: SEARCH_LIMIT,
