@@ -2,17 +2,31 @@
  * 资产页共用小件
  *
  * Skill / MCP 两个资产页的标签、元信息与时间格式都收敛在这里，
- * 避免配色和字号在页面之间漂移。
+ * 避免配色和字号在页面之间漂移。其他业务页卡片的统一表面也从这里取，
+全站只有一套静态卡片外观。
  */
 
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
+import { Pill } from "../ui/Pill";
+import { Tooltip } from "../ui/Tooltip";
+
+/** 静态卡片外壳：与 usage / settings / todos 共用同一套表面与内边距 */
+export const CARD_BASE =
+  "min-w-0 rounded-xl border border-border bg-surface-2 p-card";
 
 const TAG_TONE_CLASS = {
   neutral: "text-text-muted",
   error: "text-error",
-  warning: "text-agent-amber",
+  warning: "text-warning",
   success: "text-success",
+} as const;
+
+const TAG_VARIANT = {
+  neutral: "neutral",
+  error: "error",
+  warning: "warning",
+  success: "success",
 } as const;
 
 export function Tag({
@@ -26,14 +40,21 @@ export function Tag({
   tone?: keyof typeof TAG_TONE_CLASS;
   title?: string;
 }) {
-  return (
-    <span
-      title={title}
-      className={`inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5 ui-type-note ${TAG_TONE_CLASS[tone]}`}
+  const pill = (
+    <Pill
+      variant={TAG_VARIANT[tone]}
+      icon={Icon ? <Icon className="h-3 w-3" /> : undefined}
     >
-      {Icon && <Icon className="h-3 w-3" />}
       {children}
-    </span>
+    </Pill>
+  );
+  if (!title) return pill;
+  return (
+    <Tooltip content={title}>
+      <span tabIndex={0} aria-label={title} className="inline-flex">
+        {pill}
+      </span>
+    </Tooltip>
   );
 }
 
@@ -53,7 +74,7 @@ export function Meta({
         className={`mt-0.5 ui-type-body text-text-secondary ${
           mono ? "truncate ui-type-code" : "break-words"
         }`}
-        title={value}
+ aria-label={value}
       >
         {value}
       </div>

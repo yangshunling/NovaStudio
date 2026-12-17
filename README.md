@@ -137,7 +137,7 @@ No Nova cloud accounts, model hosting, knowledge-base vectorization, multi-user 
 ### Install and use
 
 1. **Install Nova Studio** — download the installer for your platform from [Releases](https://github.com/yangshunling/NovaStudio/releases), or run from source as described below.
-   - **Windows**: `NovaStudio-Setup-<version>-win-x64.exe`
+   - **Windows**: `NovaStudio-<version>-win-x64.exe`
    - **macOS**: `NovaStudio-<version>-mac-x64.dmg` (Intel) or `NovaStudio-<version>-mac-arm64.dmg` (Apple Silicon)
    - **Linux**: `NovaStudio-<version>-linux-x86_64.AppImage` or `NovaStudio-<version>-linux-amd64.deb`
 2. **Launch Nova Studio** — it detects the local Claude Code automatically.

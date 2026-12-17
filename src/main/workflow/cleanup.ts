@@ -18,12 +18,18 @@ import { existsSync } from "fs";
 import { readdir, rm } from "fs/promises";
 import { join } from "path";
 import type { AgentService } from "../agents/agent-service";
-import * as db from "../db/sqlite";
+import type { DbContext } from "../db/context";
+import { deleteProject, getProject } from "../db/repositories/projects";
+import { clearSessionCliRef, deleteSession, listSessionIdsByProject, listWorkflowSessionIdsWithCliRef } from "../db/repositories/sessions";
+import { deleteWorkflowRun, deleteWorkflowRuns } from "../db/repositories/workflow-runs";
+import { deleteWorkflow, listWorkflowsByWorkspace } from "../db/repositories/workflows";
 import { removeSessionRuntime } from "../sessions/runtime";
 import type { Workflow } from "../../shared/types";
 
 interface CleanupDeps {
   service: AgentService;
+  /** 数据库上下文（由调用方注入，便于脱离主进程单测） */
+  ctx: DbContext;
 }
 
 /** 删除单个工作流的全部数据；返回是否需要继续清理工作区根目录 */
@@ -31,19 +37,20 @@ export async function deleteWorkflowData(
   workflow: Workflow,
   deps: CleanupDeps,
 ): Promise<void> {
-  const { sessionIds } = db.deleteWorkflowRuns(workflow.id);
+  const { ctx } = deps;
+  const { sessionIds } = deleteWorkflowRuns(ctx, workflow.id);
 
   // 先释放 CLI 侧会话数据（需要 session.configDir），再删索引行
   for (const sessionId of sessionIds) {
     await deps.service.releaseSession(sessionId);
-    db.deleteSession(sessionId);
+    deleteSession(ctx, sessionId);
     // 运行时目录里可能带图片附件，随会话一起清理
     await removeSessionRuntime(sessionId);
   }
 
-  db.deleteWorkflow(workflow.id);
+  deleteWorkflow(ctx, workflow.id);
 
-  const project = db.getProject(workflow.workspaceId);
+  const project = getProject(ctx, workflow.workspaceId);
   if (project?.cwd) {
     await rm(
       join(project.cwd, ".novastudio", "workflows", workflow.id),
@@ -57,12 +64,13 @@ export async function deleteRunData(
   runId: string,
   deps: CleanupDeps,
 ): Promise<boolean> {
-  const { run, sessionIds } = db.deleteWorkflowRun(runId);
+  const { ctx } = deps;
+  const { run, sessionIds } = deleteWorkflowRun(ctx, runId);
   if (!run) return false;
 
   for (const sessionId of sessionIds) {
     await deps.service.releaseSession(sessionId);
-    db.deleteSession(sessionId);
+    deleteSession(ctx, sessionId);
     await removeSessionRuntime(sessionId);
   }
 
@@ -78,10 +86,11 @@ export async function deleteRunData(
  */
 export async function purgeStaleWorkflowSessionFiles(
   service: AgentService,
+  ctx: DbContext,
 ): Promise<void> {
-  for (const sessionId of db.listWorkflowSessionIdsWithCliRef()) {
+  for (const sessionId of listWorkflowSessionIdsWithCliRef(ctx)) {
     await service.releaseSession(sessionId);
-    db.clearSessionCliRef(sessionId);
+    clearSessionCliRef(ctx, sessionId);
   }
 }
 
@@ -90,17 +99,18 @@ export async function deleteWorkspaceData(
   projectId: string,
   deps: CleanupDeps,
 ): Promise<number> {
-  const project = db.getProject(projectId);
-  const workflows = db.listWorkflowsByWorkspace(projectId);
+  const { ctx } = deps;
+  const project = getProject(ctx, projectId);
+  const workflows = listWorkflowsByWorkspace(ctx, projectId);
 
   for (const workflow of workflows) {
     await deleteWorkflowData(workflow, deps);
   }
 
   // 剩余的是普通聊天会话：先中断并等待运行收尾，再删项目（会话行级联删除）
-  const projectSessionIds = db.listSessionIdsByProject(projectId);
+  const projectSessionIds = listSessionIdsByProject(ctx, projectId);
   await deps.service.releaseProject(projectId);
-  db.deleteProject(projectId);
+  deleteProject(ctx, projectId);
 
   // 会话级运行时目录随会话一起清理；工作流会话没有这类目录，幂等
   await Promise.all(

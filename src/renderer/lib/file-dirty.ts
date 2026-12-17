@@ -58,10 +58,6 @@ export function isFileTabDirty(tabId: string): boolean {
   return dirtyTabs.has(tabId);
 }
 
-export function canSaveFileTab(tabId: string): boolean {
-  return savers.has(tabId);
-}
-
 export function setFileTabDirty(
   tabId: string,
   dirty: boolean,

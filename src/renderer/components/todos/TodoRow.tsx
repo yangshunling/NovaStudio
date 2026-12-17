@@ -10,6 +10,8 @@ import { useState } from "react";
 import { Check, Clock, GripVertical, Pencil } from "lucide-react";
 import type { TodoItem, TodoPriority } from "@shared/types";
 import { ConfirmDeleteButton } from "../ui/ConfirmDeleteButton";
+import { IconButton } from "../ui/IconButton";
+import { Tooltip } from "../ui/Tooltip";
 import {
   dueBucket,
   formatCompletedAt,
@@ -43,6 +45,12 @@ interface TodoRowProps {
   /** 键盘替代拖拽：Alt+↑/↓ 在当前分组内上移 / 下移一格 */
   onMove?: (id: string, direction: "up" | "down") => void;
 }
+
+/** 拖拽手柄槽位宽度：固定占位，避免 hover 时内容跳动 */
+const DRAG_SLOT_CLASS = "mt-0.5 flex w-4 shrink-0 justify-center";
+/** 行尾操作区固定宽度：两个 32px 操作位，避免 hover 时挤动正文 */
+const ACTION_COLUMN_CLASS =
+  "pointer-events-none -my-1 flex w-[4.5rem] shrink-0 items-center justify-end gap-0.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100";
 
 const PRIORITY_DOT: Record<TodoPriority, string> = {
   high: "bg-error",
@@ -124,36 +132,37 @@ export function TodoRow({
         setArmed(false);
       }}
       className={`ui-cv-row group relative flex items-start gap-2 px-3 py-3 transition-colors ${
-        dragging ? "bg-surface-hover/30 opacity-40" : "hover:bg-surface-hover/60"
+        dragging ? "opacity-40" : "hover:bg-surface-hover"
       }`}
     >
       {dropLine("before")}
 
       {/* 拖拽手柄槽位固定占位，避免 hover 时整行内容跳动 */}
-      <span className="mt-0.5 flex w-4 shrink-0 justify-center">
+      <span className={DRAG_SLOT_CLASS}>
         {manualSort && !todo.done && (
-          <button
-            type="button"
-            onMouseDown={() => setArmed(true)}
-            onMouseUp={() => setArmed(false)}
-            onKeyDown={(event) => {
-              // 键盘替代拖拽：Alt+↑ / Alt+↓ 在当前分组内移动一格
-              if (
-                !onMove ||
-                !event.altKey ||
-                (event.key !== "ArrowUp" && event.key !== "ArrowDown")
-              ) {
-                return;
-              }
-              event.preventDefault();
-              onMove(todo.id, event.key === "ArrowUp" ? "up" : "down");
-            }}
- title={t("todos.row.dragTitle")}
-            aria-label={t("todos.row.dragAria")}
-            className="pointer-events-none cursor-grab rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:text-text active:cursor-grabbing group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
-          >
-            <GripVertical className="h-3.5 w-3.5" />
-          </button>
+          <Tooltip content={t("todos.row.dragTitle")}>
+            <button
+              type="button"
+              onMouseDown={() => setArmed(true)}
+              onMouseUp={() => setArmed(false)}
+              onKeyDown={(event) => {
+                // 键盘替代拖拽：Alt+↑ / Alt+↓ 在当前分组内移动一格
+                if (
+                  !onMove ||
+                  !event.altKey ||
+                  (event.key !== "ArrowUp" && event.key !== "ArrowDown")
+                ) {
+                  return;
+                }
+                event.preventDefault();
+                onMove(todo.id, event.key === "ArrowUp" ? "up" : "down");
+              }}
+              aria-label={t("todos.row.dragAria")}
+              className="pointer-events-none cursor-grab rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:text-text active:cursor-grabbing group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
+            >
+              <GripVertical className="h-3.5 w-3.5" />
+            </button>
+          </Tooltip>
         )}
       </span>
 
@@ -181,7 +190,8 @@ export function TodoRow({
           <div className="flex min-w-0 flex-1 items-start gap-2">
             {!todo.done && (
               <span
-                title={t("todos.row.priorityTitle", {
+                role="img"
+                aria-label={t("todos.row.priorityTitle", {
                   priority: priorityLabel(todo.priority, locale),
                 })}
                 className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${PRIORITY_DOT[todo.priority]}`}
@@ -199,17 +209,21 @@ export function TodoRow({
           </div>
 
           {!todo.done && !hideDue && todo.dueAt !== null && (
-            <span
-              className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 ui-type-sub leading-4 ${dueChip}`}
-              title={
+            <Tooltip
+              content={
                 overdue
                   ? t("todos.row.overdueTitle", { date: dueText(todo.dueAt) })
                   : t("todos.row.dueTitle", { date: dueText(todo.dueAt) })
               }
             >
-              <Clock className="h-3 w-3" />
- {dueText(todo.dueAt)}
-            </span>
+              <span
+                tabIndex={0}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 ui-type-sub leading-4 ${dueChip}`}
+              >
+                <Clock className="h-3 w-3" />
+                {dueText(todo.dueAt)}
+              </span>
+            </Tooltip>
           )}
         </div>
 
@@ -222,15 +236,16 @@ export function TodoRow({
         {(todo.tags.length > 0 || todo.done) && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {todo.tags.map((tag) => (
-              <button
-                key={tag}
-                type="button"
-                onClick={() => onTagClick?.(tag)}
-                               title={t("todos.row.filterTagTitle", { tag })}
-                className="rounded-md border border-border px-1.5 py-0.5 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
-              >
-                #{tag}
-              </button>
+              <Tooltip key={tag} content={t("todos.row.filterTagTitle", { tag })}>
+                <button
+                  type="button"
+                  onClick={() => onTagClick?.(tag)}
+                  aria-label={t("todos.row.filterTagTitle", { tag })}
+                  className="rounded-md border border-border px-1.5 py-0.5 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
+                >
+                  #{tag}
+                </button>
+              </Tooltip>
             ))}
             {todo.done && todo.completedAt !== null && (
               <span className="inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5 ui-type-sub text-text-muted">
@@ -243,17 +258,15 @@ export function TodoRow({
       </div>
 
       {/* 操作区固定占位，hover 时淡入，不挤动正文 */}
-      <div className="pointer-events-none -my-1.5 flex w-[72px] shrink-0 items-center justify-end gap-0.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">
-        <button
-          type="button"
+      <div className={ACTION_COLUMN_CLASS}>
+        <IconButton
+          icon={<Pencil className="h-3.5 w-3.5" />}
+          label={t("common.edit")}
+          size="sm"
+          tone="muted"
           onClick={() => onEdit(todo)}
-          title={t("common.edit")}
-          aria-label={t("common.edit")}
-          className="flex h-8 w-8 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
-        >
-          <Pencil className="h-3.5 w-3.5" />
-        </button>
-        <ConfirmDeleteButton onConfirm={() => onDelete(todo)} iconSize={15} />
+        />
+        <ConfirmDeleteButton onConfirm={() => onDelete(todo)} iconSize={14} />
       </div>
 
       {dropLine("after")}

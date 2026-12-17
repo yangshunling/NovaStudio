@@ -11,7 +11,8 @@
 
 import type { DigitalEmployee, WorkflowNode } from "../../shared/types";
 import { BASE_CHAT_NAME } from "../agents/chat-identity";
-import * as db from "../db/sqlite";
+import { getDbContext } from "../db/default-context";
+import { listWorkflowNodeRuns } from "../db/repositories/workflow-runs";
 
 /** 构建提示词所需的最小运行快照，避免依赖 runner 内部类型 */
 interface WorkflowPromptRun {
@@ -73,7 +74,7 @@ export function buildPrompt(
   const upstreamIds = active.predecessors.get(node.id) ?? [];
   if (upstreamIds.length > 0) {
     // 一次取出全部节点运行记录，避免每个上游节点都查一遍数据库
-    const nodeRuns = db.listWorkflowNodeRuns(active.id);
+    const nodeRuns = listWorkflowNodeRuns(getDbContext(), active.id);
     const blocks = upstreamIds.map((predecessorId) => {
       const predecessor = active.order.find(
         (item) => item.id === predecessorId,

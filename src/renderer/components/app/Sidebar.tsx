@@ -52,10 +52,10 @@ const COLLAPSED_KEY = "nova-sidebar-collapsed";
 
 /** 收起时文字 / 控件的过渡：统一属性与时长，避免多处漂移 */
 const COLLAPSE_TEXT =
-  "overflow-hidden text-ellipsis whitespace-nowrap transition-[max-width,opacity] duration-200";
+  "overflow-hidden text-ellipsis whitespace-nowrap transition-[max-width,opacity] duration-[var(--c-motion-base)]";
 const COLLAPSE_CONTROL =
-  "overflow-hidden transition-[max-width,opacity] duration-200";
-const PAD_TRANSITION = "transition-[padding] duration-200";
+  "overflow-hidden transition-[max-width,opacity] duration-[var(--c-motion-base)]";
+const PAD_TRANSITION = "transition-[padding] duration-[var(--c-motion-base)]";
 
 /** 收起 / 展开时可折叠内容的宽度上限与透明度 */
 function collapseState(collapsed: boolean, expandedMax: string): string {
@@ -101,7 +101,7 @@ function SidebarItem({
         onClick={onClick}
         aria-label={accessibleLabel}
         aria-current={active ? "page" : undefined}
-        className={`ui-nav-item relative flex h-9 w-full items-center overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${FONT_BODY} ${
+        className={`ui-nav-item relative flex h-9 w-full items-center overflow-hidden rounded-lg ${FONT_BODY} ${
           collapsed ? "gap-0 px-4" : "gap-2.5 px-2"
         } ${
           active
@@ -176,7 +176,7 @@ function SidebarGroup({
         <div className="mx-auto h-px w-8 bg-border" />
       )}
       <span
-        className={`ui-nav-group-label overflow-hidden px-1 ui-type-sub font-medium text-text-muted transition-[max-height,opacity] duration-200 ${
+        className={`ui-nav-group-label overflow-hidden px-1 ui-type-sub font-medium text-text-muted transition-[max-height,opacity] duration-[var(--c-motion-base)] ${
           collapsed ? "max-h-0 opacity-0" : "max-h-6 opacity-100"
         }`}
       >
@@ -330,7 +330,7 @@ export function Sidebar({
 
   return (
     <aside
-      className={`ui-sidebar relative flex h-full shrink-0 flex-col border-r-0 transition-[width] duration-200 ${
+      className={`ui-sidebar relative flex h-full shrink-0 flex-col border-r-0 transition-[width] duration-[var(--c-motion-base)] ${
         collapsed ? "w-16" : "w-[var(--c-layout-sidebar)]"
       }`}
     >
@@ -341,18 +341,15 @@ export function Sidebar({
       */}
       {!brandInTitleBar && (
         <div
-          style={{ zIndex: 30 }}
-          className={`relative flex h-[var(--c-layout-header)] shrink-0 items-center justify-between overflow-hidden border-b border-border transition-[padding,gap] duration-200 ${
-            collapsed ? "gap-0 px-[18px]" : "gap-2 px-4"
+          className={`relative z-30 flex h-[var(--c-layout-header)] shrink-0 items-center justify-between overflow-hidden border-b border-border transition-[padding,gap] duration-[var(--c-motion-base)] ${
+            collapsed ? "gap-0 px-4" : "gap-2 px-4"
           }`}
         >
           <div
             className={`min-w-0 ui-type-wordmark text-text-muted ${COLLAPSE_TEXT} ${collapseState(collapsed, "max-w-full")}`}
           >
-            <span style={{ fontWeight: 400 }}>Work is</span>{" "}
-            <span className="text-accent" style={{ fontWeight: 700 }}>
-              Agentic
-            </span>
+            <span className="font-normal">Work is</span>{" "}
+            <span className="font-bold text-accent">Agentic</span>
           </div>
           <IconButton
             icon={
@@ -407,13 +404,7 @@ export function Sidebar({
             }
             trailing={
               pendingPermissions > 0 ? (
-                <span
-                  className="ui-count-badge"
-                  style={{
-                    color: "var(--c-error)",
-                    background: "var(--c-error-bg)",
-                  }}
-                >
+                <span className="ui-count-badge bg-error-bg text-error">
                   {pendingPermissions}
                 </span>
               ) : null
@@ -599,7 +590,7 @@ export function Sidebar({
                   ? tr("sidebar.bottom.settingsUpdate")
                   : tr("sidebar.bottom.settings")
               }
-              className={`ui-nav-item group relative flex h-9 w-full items-center overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+              className={`ui-nav-item group relative flex h-9 w-full items-center overflow-hidden rounded-lg ${
                 collapsed ? "gap-0 px-4" : "gap-2.5 px-2 text-left"
               } ${
                 showSettings
@@ -615,12 +606,13 @@ export function Sidebar({
                 {tr("sidebar.bottom.settings")}
               </span>
               {!collapsed && updateNotice && (
-                <span
-                  role="img"
-                  aria-label={tr("sidebar.updateAvailable")}
-                  title={tr("sidebar.updateAvailable")}
-                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-error"
-                />
+                <Tooltip content={tr("sidebar.updateAvailable")}>
+                  <span
+                    role="img"
+                    aria-label={tr("sidebar.updateAvailable")}
+                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-error"
+                  />
+                </Tooltip>
               )}
               <span
                 className={`flex shrink-0 items-center ${COLLAPSE_CONTROL} ${collapseState(collapsed, "max-w-4")}`}
@@ -628,12 +620,13 @@ export function Sidebar({
                 <ChevronRight className="h-4 w-4 shrink-0 text-text-muted transition-[translate] group-hover:translate-x-0.5" />
               </span>
               {collapsed && updateNotice && (
-                <span
-                  role="img"
-                  aria-label={tr("sidebar.updateAvailable")}
-                  title={tr("sidebar.updateAvailable")}
-                  className="absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full bg-error"
-                />
+                <Tooltip content={tr("sidebar.updateAvailable")}>
+                  <span
+                    role="img"
+                    aria-label={tr("sidebar.updateAvailable")}
+                    className="absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full bg-error"
+                  />
+                </Tooltip>
               )}
             </button>
           </Tooltip>

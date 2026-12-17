@@ -19,7 +19,7 @@
  * 把卡片自身的最小宽度归零，内部再用 truncate 截断，长文本才会显示省略号。
  */
 export const CARD_SHELL =
-  "ui-card-material group relative flex h-full min-h-32 min-w-0 flex-col items-stretch overflow-hidden rounded-xl border border-border p-card text-left transition-[translate,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-shadow-sm)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bg";
+  "ui-card-material group relative flex h-full min-h-32 min-w-0 flex-col items-stretch overflow-hidden rounded-xl border border-border p-card text-left transition-[translate,border-color,box-shadow] duration-[var(--c-motion-fast)] hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-shadow-sm)]";
 
 /**
  * 图标容器的色槽位。
@@ -29,7 +29,8 @@ export const CARD_SHELL =
  */
 const CARD_ICON_TONES = {
   accent: "text-accent",
-  violet: "text-hue-moss",
+  moss: "text-hue-moss",
+  violet: "text-agent-violet",
   sky: "text-hue-sky",
   teal: "text-hue-teal",
   amber: "text-hue-amber",

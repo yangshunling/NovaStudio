@@ -13,8 +13,9 @@ export const MCP_TRANSPORT_LABEL: Record<McpTransport, string> = {
   sse: "SSE",
 };
 
+/** 传输方式芯配色：stdio 中性、HTTP 走强调色、SSE 走青分区色 */
 export const MCP_TRANSPORT_CLASS: Record<McpTransport, string> = {
   stdio: "text-text-muted",
-  http: "text-text-muted",
-  sse: "text-text-muted",
+  http: "text-accent",
+  sse: "text-hue-teal",
 };

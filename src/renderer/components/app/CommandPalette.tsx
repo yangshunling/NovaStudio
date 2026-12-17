@@ -223,7 +223,7 @@ export function CommandPalette({
     <Modal
       open={open}
       onClose={onClose}
-      widthClass="w-[520px] max-w-[92vw]"
+      widthClass="w-[var(--c-layout-dialog-md,520px)] max-w-[92vw]"
       ariaLabel={t("shell.commandPalette.ariaLabel")}
     >
       <div className="flex flex-col overflow-hidden">
@@ -260,7 +260,7 @@ export function CommandPalette({
           ref={listRef}
           role="listbox"
           aria-label={t("shell.commandPalette.listLabel")}
-          className="max-h-[320px] overflow-y-auto p-1.5"
+          className="max-h-[var(--c-layout-dropdown-max-h,320px)] overflow-y-auto p-1.5"
         >
           {filtered.length === 0 ? (
             <p className="px-3 py-6 text-center ui-type-note text-text-muted">
@@ -278,9 +278,9 @@ export function CommandPalette({
                   aria-selected={active}
                   onMouseEnter={() => setActiveIdx(index)}
                   onClick={() => execute(index)}
-                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                                   className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
                     active
-                      ? "bg-selected text-text"
+                      ? "ui-list-active text-text"
                       : "text-text-secondary hover:bg-surface-hover hover:text-text"
                   }`}
                 >

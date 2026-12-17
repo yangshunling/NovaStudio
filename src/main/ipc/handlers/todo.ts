@@ -5,7 +5,8 @@
  * 每次写操作后推送未完成数量，侧栏角标据此更新。
  */
 
-import * as db from "../../db/sqlite";
+import { getDbContext } from "../../db/default-context";
+import { clearCompletedTodos, countPendingTodos, createTodo, deleteTodo, listTodos, reorderTodos, setTodoDone, updateTodo } from "../../db/repositories/todos";
 import { handle } from "../register";
 import { push } from "../push";
 import type { TodoDraft, TodoPriority } from "../../../shared/types";
@@ -60,42 +61,42 @@ function normalizeDraft(draft: TodoDraft): TodoDraft {
 
 /** 写操作后同步侧栏角标 */
 function notifyCount(): void {
-  push("todos:changed", { pending: db.countPendingTodos() });
+  push("todos:changed", { pending: countPendingTodos(getDbContext()) });
 }
 
 export function registerTodoHandlers(): void {
-  handle("todos:list", () => db.listTodos());
+  handle("todos:list", () => listTodos(getDbContext()));
 
   handle("todos:create", ({ draft }) => {
-    const item = db.createTodo(normalizeDraft(draft));
+    const item = createTodo(getDbContext(), normalizeDraft(draft));
     notifyCount();
     return item;
   });
 
   handle("todos:update", ({ id, draft }) => {
-    const item = db.updateTodo(id, normalizeDraft(draft));
+    const item = updateTodo(getDbContext(), id, normalizeDraft(draft));
     if (item) notifyCount();
     return item;
   });
 
   handle("todos:toggle", ({ id, done }) => {
-    const item = db.setTodoDone(id, Boolean(done));
+    const item = setTodoDone(getDbContext(), id, Boolean(done));
     if (item) notifyCount();
     return item;
   });
 
   handle("todos:delete", ({ id }) => {
-    const deleted = db.deleteTodo(id);
+    const deleted = deleteTodo(getDbContext(), id);
     if (deleted) notifyCount();
     return deleted;
   });
 
   handle("todos:clearCompleted", () => {
-    const count = db.clearCompletedTodos();
+    const count = clearCompletedTodos(getDbContext());
     if (count > 0) notifyCount();
     return count;
   });
 
   // 排序不改变完成状态，无需推送角标
-  handle("todos:reorder", ({ ids }) => db.reorderTodos(ids));
+  handle("todos:reorder", ({ ids }) => reorderTodos(getDbContext(), ids));
 }

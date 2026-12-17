@@ -6,29 +6,33 @@
  */
 
 import { useT } from "../../i18n";
+import { Tooltip } from "./Tooltip";
 
 export function Toggle({
   checked,
   onChange,
   label,
+  disabled = false,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label: string;
+  disabled?: boolean;
 }) {
   const t = useT();
   return (
+    <Tooltip content={checked ? t("shell.toggle.enabled") : t("shell.toggle.disabled")}>
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
-      title={checked ? t("shell.toggle.enabled") : t("shell.toggle.disabled")}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full border px-0.5 transition-colors ${
+      className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full border px-0.5 transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-55 ${
         checked
           ? "border-accent bg-accent"
-          : "border-border-strong bg-surface-hover"
+          : "border-border-strong bg-surface-3"
       }`}
     >
       {/* 用 flex 布局定位滑块，避免 absolute 的静态位置受按钮 text-align 影响 */}
@@ -40,5 +44,6 @@ export function Toggle({
         }`}
       />
     </button>
+    </Tooltip>
   );
 }

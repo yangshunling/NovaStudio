@@ -15,7 +15,6 @@ import {
 import {
   AlertTriangle,
   ChevronRight,
-  FileJson,
   FolderOpen,
   KeyRound,
   Plus,
@@ -37,7 +36,9 @@ import { useT } from "../../i18n";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import { formatAssetTime, Meta, Tag } from "../asset/AssetUi";
 import { CodeTextarea, EditorBar } from "../asset/EditorUi";
-import { Field, TextArea, FORM_INPUT_CLASS as INPUT_CLASS } from "../ui/Field";
+import { Field, TextInput } from "../ui/Field";
+import { Pill } from "../ui/Pill";
+import { Tooltip } from "../ui/Tooltip";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Button } from "../ui/Button";
 import { RefreshButton } from "../ui/RefreshButton";
@@ -59,7 +60,7 @@ import {
   DrawerFooter,
   DrawerHeader,
 } from "../ui/Drawer";
-import { MCP_TRANSPORT_LABEL } from "./presentation";
+import { MCP_TRANSPORT_CLASS, MCP_TRANSPORT_LABEL } from "./presentation";
 import type {
   DigitalEmployee,
   McpServerAsset,
@@ -133,8 +134,7 @@ export function McpView() {
     <Page>
       {/* 顶栏 */}
       <PageHeader
-        title="MCP"
-        hue="blue"
+        title={t("mcp.title")}
         count={servers.length}
         countSuffix={t("mcp.countSuffix")}
         icon={<Server className="h-4 w-4" />}
@@ -264,12 +264,15 @@ function McpCard({
             再配合 truncate 才会真的出省略号，而不是顶破卡片宽度 */}
         <div className="min-w-0 flex-1 overflow-hidden">
           <h3 className={CARD_TITLE}>{server.name}</h3>
-          <p
-            className="mt-0.5 truncate ui-type-code-sm text-text-muted"
-            title={endpoint}
-          >
-            {endpoint || t("mcp.noCommand")}
-          </p>
+          <Tooltip content={endpoint}>
+            <p
+              tabIndex={0}
+              aria-label={endpoint}
+              className="mt-0.5 truncate ui-type-code-sm text-text-muted"
+            >
+              {endpoint || t("mcp.noCommand")}
+            </p>
+          </Tooltip>
         </div>
         <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-100" />
       </div>
@@ -279,9 +282,9 @@ function McpCard({
       </p>
 
       <div className={CARD_META}>
-        <span className="ui-type-note text-text-muted">
+        <Pill toneClassName={MCP_TRANSPORT_CLASS[server.transport]}>
           {MCP_TRANSPORT_LABEL[server.transport]}
-        </span>
+        </Pill>
         {server.hasSecrets && (
           <Tag
             icon={KeyRound}
@@ -485,11 +488,9 @@ function McpDrawer({
           <div className="flex min-w-0 items-center gap-2">
             <span className="truncate ui-type-title text-text">{title}</span>
             {server && (
-              <span
-                className="shrink-0 ui-type-sub text-text-muted"
-              >
+              <Pill toneClassName={MCP_TRANSPORT_CLASS[server.transport]}>
                 {MCP_TRANSPORT_LABEL[server.transport]}
-              </span>
+              </Pill>
             )}
           </div>
           <div className="truncate ui-type-note text-text-muted">{fileName}</div>
@@ -501,11 +502,11 @@ function McpDrawer({
           {server && server.problems.length > 0 && (
             <div
               className={`shrink-0 rounded-lg border p-3 ${
-                server.valid ? "border-border bg-surface-2/40" : "border-error/40 bg-error-bg"
+                server.valid ? "border-border bg-surface-2" : "border-error/40 bg-error-bg"
               }`}
             >
               <div className="flex items-start gap-2">
-                <AlertTriangle className={`mt-0.5 h-4 w-4 shrink-0 ${server.valid ? "text-agent-amber" : "text-error"}`} />
+                <AlertTriangle className={`mt-0.5 h-4 w-4 shrink-0 ${server.valid ? "text-warning" : "text-error"}`} />
                 <ul className="space-y-0.5 ui-type-body text-text-secondary">
                   {server.problems.map((problem) => (
                     <li key={problem}>{problem}</li>
@@ -554,12 +555,11 @@ function McpDrawer({
               saving={saving}
               disabled={!canSave}
               onSave={handleSave}
-              error={definitionError}
               saveLabel={creating ? t("mcp.create") : t("common.save")}
             />
 
             <div className="flex min-h-0 flex-1 flex-col gap-3">
-              <Field
+                           <Field
                 label={t("mcp.fieldName")}
                 required
                 hint={
@@ -570,26 +570,30 @@ function McpDrawer({
                   )
                 }
               >
-                <input
+                <TextInput
                   value={name}
                   aria-invalid={nameError ? true : undefined}
                   onChange={(event) => setName(event.target.value)}
                   placeholder={t("mcp.fieldNamePlaceholder")}
-                  className={INPUT_CLASS}
                 />
               </Field>
 
-              <div className="flex min-h-0 flex-1 flex-col">
-                <div className="mb-1.5 flex shrink-0 items-center gap-1.5 ui-type-label text-text-secondary">
-                  <FileJson className="h-4 w-4" />
-                  mcpServers[&quot;{name.trim() || "name"}&quot;]
-                </div>
+              <Field
+                className="flex min-h-0 flex-1 flex-col"
+                label={`mcpServers["${name.trim() || "name"}"]`}
+                hint={
+                  definitionError ? (
+                    <span className="text-error">{definitionError}</span>
+                  ) : undefined
+                }
+              >
                 <CodeTextarea
                   value={definition}
                   onChange={setDefinition}
+                  ariaInvalid={Boolean(definitionError)}
                   placeholder={'{\n  "command": "npx",\n  "args": ["-y", "@modelcontextprotocol/server-filesystem", "."]\n}'}
                 />
-              </div>
+              </Field>
             </div>
           </div>
         </DrawerBody>
@@ -699,23 +703,26 @@ function ImportMcpModal({
       onClose={onClose}
       title={t("mcp.importTitle")}
       width="lg"
-      headerClassName="mb-2"
       description={t("mcp.importDescription")}
     >
-      <TextArea
-        value={json}
-        aria-label={t("mcp.jsonAria")}
-        aria-invalid={jsonError ? true : undefined}
-        onChange={(event) => setJson(event.target.value)}
-        rows={10}
-        placeholder={'{\n  "mcpServers": {\n    "filesystem": {\n      "command": "npx",\n      "args": ["-y", "@modelcontextprotocol/server-filesystem", "E:\\\\Project"]\n    }\n  }\n}'}
-        className="resize-y ui-type-code"
-      />
-      {jsonError && (
-        <p className="mt-1.5 ui-type-note text-error" role="alert">
-          {t("mcp.jsonInvalid", { error: jsonError })}
-        </p>
-      )}
+      <Field
+        label={t("mcp.jsonAria")}
+        hint={
+          jsonError ? (
+            <span className="text-error">{t("mcp.jsonInvalid", { error: jsonError })}</span>
+          ) : undefined
+        }
+      >
+        <CodeTextarea
+          value={json}
+          onChange={setJson}
+          ariaInvalid={Boolean(jsonError)}
+          rows={10}
+          minHeightClass="min-h-[200px]"
+          className="resize-y"
+          placeholder={'{\n  "mcpServers": {\n    "filesystem": {\n      "command": "npx",\n      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/path/to/project"]\n    }\n  }\n}'}
+        />
+      </Field>
 
       <DialogActions className="justify-between">
         <Button
@@ -753,7 +760,6 @@ function EmptyMcp({
   const t = useT();
   return (
     <EmptyState
-      hue="blue"
       icon={<Server />}
       title={t("mcp.emptyTitle")}
       description={t("mcp.emptyDesc")}

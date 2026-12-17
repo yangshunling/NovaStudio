@@ -616,10 +616,10 @@ export function FilePreview({
       {externalChanged && editing && (
         <div
           role="status"
-          className="shrink-0 border-b border-agent-amber/35 bg-agent-amber/10 px-4 py-2 ui-type-note text-text-secondary"
+          className="shrink-0 border-b border-warning/35 bg-warning/10 px-4 py-2 ui-type-note text-text-secondary"
         >
           <div className="flex flex-wrap items-center gap-2">
-            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-agent-amber" />
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-warning" />
             <span className="min-w-0 flex-1">
               {saveConflict
                 ? t("workspaces.filePreview.externalModifiedSaveCancelled")
@@ -1005,7 +1005,7 @@ function DocumentPreview({
         : { src: previewDocumentUrl(tab.projectId, tab.relativePath) })}
       title={fileName}
       sandbox="allow-scripts"
-      className="h-full w-full border-0 bg-white"
+      className="h-full w-full border-0 bg-surface"
     />
   );
 }

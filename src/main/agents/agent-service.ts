@@ -37,7 +37,10 @@ import type {
   PermissionResolvedReason,
   PermissionRespondResult,
 } from "../../shared/permission-prompt";
-import * as db from "../db/sqlite";
+import type { DbContext } from "../db/context";
+import { clearAgentSessionId, getSession, hasSessionMessages, importSessionMessages, isSessionHistoryComplete, listSessionIdsByProject, markSessionHistoryComplete, readSessionMessages, readSessionMessagesPage, saveSessionMessage, saveSessionMessageAsync, updateAgentSessionId } from "../db/repositories/sessions";
+import { getSetting } from "../db/repositories/settings";
+import { recordUsageEvent } from "../db/repositories/usage";
 import { externalizeImageEvents } from "../attachments/store";
 import { errorMessage } from "../../shared/error";
 import { t } from "../i18n";
@@ -49,8 +52,8 @@ const HISTORY_CACHE_LIMIT = 32;
 const SHUTDOWN_TIMEOUT_MS = 5000;
 
 /** 单次运行超时（毫秒）：来自设置里的分钟数，非法值回退默认 */
-function resolveTimeoutMs(): number {
-  const raw = db.getSetting("agentTimeoutMinutes");
+function resolveTimeoutMs(ctx: DbContext): number {
+  const raw = getSetting(ctx, "agentTimeoutMinutes");
   const minutes = raw === null ? NaN : Number(raw);
   if (!Number.isFinite(minutes) || minutes <= 0) {
     return DEFAULT_SETTINGS.agentTimeoutMinutes * 60_000;
@@ -289,6 +292,8 @@ function markRunningSubagentsStopped(content: AgentEvent[]): AgentEvent[] {
 
 /** 服务运行选项（IPC 层注入，便于脱离窗口测试） */
 interface AgentServiceOptions {
+  /** 数据库上下文（由装配层注入，便于脱离主进程单测） */
+  ctx: DbContext;
   /** 当前是否有可用的渲染窗口；没有则立即拒绝授权，避免无人应答 */
   canAskUser?: () => boolean;
   /**
@@ -328,8 +333,9 @@ interface PendingPermission {
 
 export function createAgentService(
   emit: Emit,
-  options: AgentServiceOptions = {},
+  options: AgentServiceOptions,
 ): AgentService {
+  const { ctx } = options;
   /** 并发运行表：sessionId → 运行句柄。仅在 run() 的 finally 中移除 */
   const running = new Map<string, RunSession>();
   /**
@@ -450,8 +456,11 @@ export function createAgentService(
     const key = historyKey(session);
     if (!key) return [];
 
-    const ctx = { cwd: session.cwd, configDir: session.configDir ?? null };
-    const version = await provider.historyVersion(ref, ctx);
+    const historyCtx = {
+      cwd: session.cwd,
+      configDir: session.configDir ?? null,
+    };
+    const version = await provider.historyVersion(ref, historyCtx);
 
     if (version !== null) {
       const cached = historyCache.get(key);
@@ -463,7 +472,7 @@ export function createAgentService(
       }
     }
 
-    const messages = await provider.readHistory(ref, ctx);
+    const messages = await provider.readHistory(ref, historyCtx);
 
     if (version !== null) {
       historyCache.set(key, { version, messages });
@@ -598,7 +607,7 @@ export function createAgentService(
 
   /** 释放单个会话的 CLI 侧数据；是否清理由 provider 的能力声明决定 */
   async function dropSessionArtifacts(sessionId: string): Promise<void> {
-    const session = db.getSession(sessionId);
+    const session = getSession(ctx, sessionId);
     if (!session) return;
     const ref = session.agentSessionId;
     if (!ref) return;
@@ -694,7 +703,7 @@ export function createAgentService(
         error,
       });
 
-      const session = db.getSession(sessionId);
+      const session = getSession(ctx, sessionId);
       if (!session) return failed(t("agents.error.sessionNotFound", { sessionId }));
 
       // 同一会话只允许一个运行：running / preparing 表按 sessionId 存放句柄，
@@ -747,8 +756,8 @@ export function createAgentService(
        * 旧对话在界面上会“消失”。因此在第一次运行前把 CLI 历史导入本地。
        */
       if (
-        !db.hasSessionMessages(sessionId) &&
-        !db.isSessionHistoryComplete(sessionId) &&
+        !hasSessionMessages(ctx, sessionId) &&
+        !isSessionHistoryComplete(ctx, sessionId) &&
         session.agentSessionId
       ) {
         const history = await readHistoryCached(session);
@@ -760,7 +769,7 @@ export function createAgentService(
               content: await externalizeImageEvents(sessionId, message.content),
             })),
           );
-          db.importSessionMessages(sessionId, persisted);
+          importSessionMessages(ctx, sessionId, persisted);
         }
       }
 
@@ -831,7 +840,7 @@ export function createAgentService(
         };
       }
       if (params.recordUserMessage !== false) {
-        db.saveSessionMessage(sessionId, {
+        saveSessionMessage(ctx, sessionId, {
           ...userMsg,
           content: persistedUserContent,
         });
@@ -937,7 +946,7 @@ export function createAgentService(
             }
           },
           configDir: session.configDir ?? null,
-          timeoutMs: resolveTimeoutMs(),
+          timeoutMs: resolveTimeoutMs(ctx),
           onEvent: (event) => {
             // done 事件仅复位流式状态，不进入消息内容（与渲染进程 _onEvent 一致）
             if (event.type !== "done") {
@@ -1016,7 +1025,7 @@ export function createAgentService(
         if (resumeFailed) {
           const previousKey = historyKey(session);
           if (previousKey) historyCache.delete(previousKey);
-          db.clearAgentSessionId(sessionId);
+          clearAgentSessionId(ctx, sessionId);
 
           const warning: AgentEvent = {
             type: "warning",
@@ -1039,7 +1048,7 @@ export function createAgentService(
             sessionId,
             assistantContent,
           );
-          await db.saveSessionMessageAsync(sessionId, {
+          await saveSessionMessageAsync(ctx, sessionId, {
             id: assistantMessageId,
             role: "assistant",
             content: persistedContent,
@@ -1058,7 +1067,7 @@ export function createAgentService(
           if (ref !== session.agentSessionId) {
             const previousKey = historyKey(session);
             if (previousKey) historyCache.delete(previousKey);
-            db.updateAgentSessionId(sessionId, ref);
+            updateAgentSessionId(ctx, sessionId, ref);
           }
         }
 
@@ -1073,7 +1082,7 @@ export function createAgentService(
             options.onRunSucceeded?.({
               sessionId,
               source,
-              title: db.getSession(sessionId)?.title ?? session.title,
+              title: getSession(ctx, sessionId)?.title ?? session.title,
               durationMs: result.duration,
             });
           } catch (err) {
@@ -1101,7 +1110,7 @@ export function createAgentService(
         if (finalUsage) {
           const at = Date.now();
           try {
-            db.recordUsageEvent({
+            recordUsageEvent(ctx, {
               sessionId,
               projectId: session.projectId,
               source: session.source ?? "chat",
@@ -1134,7 +1143,7 @@ export function createAgentService(
         runRef.current = null;
         try {
           // 本地消息已经覆盖本次运行；之后再打开会话无需再向 CLI 补历史
-          db.markSessionHistoryComplete(sessionId);
+          markSessionHistoryComplete(ctx, sessionId);
         } catch {
           // 应用退出时数据库可能已关闭：不能因此丢失 running 表的清理
         }
@@ -1260,13 +1269,13 @@ export function createAgentService(
     },
 
     async getSessionWithHistory(sessionId: string): Promise<Session | null> {
-      const session = db.getSession(sessionId);
+      const session = getSession(ctx, sessionId);
       if (!session) return null;
 
       // 优先从数据库读取持久化的完整事件流（含工具调用、思考等）。
       // 新会话在 run() 里已落库；老会话（升级前创建的）无 DB 数据，
       // 回退到 provider 从 CLI 侧回放（仅文本，不含工具调用细节）。
-      const persisted = db.readSessionMessages(sessionId);
+      const persisted = readSessionMessages(ctx, sessionId);
       if (persisted) {
         const withLines = await backfillLineStarts(session, persisted);
         return { ...session, messages: await backfillSubagents(session, withLines) };
@@ -1278,10 +1287,10 @@ export function createAgentService(
       sessionId: string,
       input: { limit: number; beforeTimestamp?: number; beforeMessageId?: string },
     ): Promise<Session | null> {
-      const session = db.getSession(sessionId);
+      const session = getSession(ctx, sessionId);
       if (!session) return null;
 
-      const persisted = db.readSessionMessagesPage(sessionId, input);
+      const persisted = readSessionMessagesPage(ctx, sessionId, input);
       if (persisted) {
         const withLines = await backfillLineStarts(session, persisted.messages);
         return {
@@ -1292,7 +1301,7 @@ export function createAgentService(
       }
 
       // 本地已有消息但这一页为空：说明更早的消息已经取完，不要再回放 CLI 历史
-      if (db.hasSessionMessages(sessionId)) {
+      if (hasSessionMessages(ctx, sessionId)) {
         return { ...session, messages: [], hasMoreMessages: false };
       }
 
@@ -1317,7 +1326,7 @@ export function createAgentService(
     },
 
     async releaseProject(projectId: string): Promise<void> {
-      const sessionIds = db.listSessionIdsByProject(projectId);
+      const sessionIds = listSessionIdsByProject(ctx, projectId);
       for (const sessionId of sessionIds) requestAbort(sessionId);
       await Promise.all(sessionIds.map((sessionId) => waitForIdle(sessionId)));
       await Promise.all(sessionIds.map((sessionId) => dropSessionArtifacts(sessionId)));

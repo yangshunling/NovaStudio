@@ -11,7 +11,8 @@ import type { AppSettings } from "../../../shared/types";
 import { clamp } from "../../../shared/math";
 import { isLocale, normalizeLocale } from "../../../shared/i18n";
 import { setMainLocale, t } from "../../i18n";
-import * as db from "../../db/sqlite";
+import { getDbContext } from "../../db/default-context";
+import { getSetting, setSetting } from "../../db/repositories/settings";
 import { handle } from "../register";
 import { listSystemFonts } from "../../system/fonts";
 
@@ -88,7 +89,7 @@ function sanitizeSetting<K extends keyof AppSettings>(
 
 /** 读取单个设置项；未落库时返回 undefined */
 function readSetting<K extends keyof AppSettings>(key: K): AppSettings[K] | undefined {
-  const raw = db.getSetting(key);
+  const raw = getSetting(getDbContext(), key);
   return raw === null ? undefined : SETTING_CODECS[key].decode(raw);
 }
 
@@ -124,7 +125,7 @@ export function registerSettingsHandlers(): void {
       entries.push({ key, value: codec.encode(sanitized as never) });
     }
 
-    for (const entry of entries) db.setSetting(entry.key, entry.value);
+    for (const entry of entries) setSetting(getDbContext(), entry.key, entry.value);
     // 主进程原生 UI（对话框 / 通知 / 菜单）立即跟随新语言
     for (const entry of entries) {
       if (entry.key === "language") setMainLocale(normalizeLocale(entry.value));
@@ -147,7 +148,7 @@ export function registerSettingsHandlers(): void {
     nativeTheme.themeSource = appearance;
     try {
       // 供下次启动的首帧窗口底色使用：此时渲染层还没加载完，读不到皮肤信息
-      db.setSetting("nativeAppearance", appearance);
+      setSetting(getDbContext(), "nativeAppearance", appearance);
     } catch {
       // 退出竞态下数据库可能已关闭：主题本身已经生效，无需上报
     }

@@ -20,11 +20,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { isTopOverlay, popOverlay, pushOverlay } from "./overlayStack";
 import { useFocusTrap } from "./useFocusTrap";
-import { useT } from "../../i18n";
+import { CloseButton } from "./CloseButton";
 
 /**
  * 抽屉内部的关闭入口。
@@ -44,8 +43,8 @@ type DrawerWidth = "sm" | "md" | "lg";
 
 const DRAWER_WIDTHS: Record<DrawerWidth, string> = {
   sm: "w-[var(--c-layout-drawer)]",
-  md: "w-[680px]",
-  lg: "w-[760px]",
+  md: "w-[var(--c-layout-drawer-md,680px)]",
+  lg: "w-[var(--c-layout-drawer-lg,760px)]",
 };
 
 interface DrawerProps {
@@ -104,7 +103,7 @@ export function Drawer({
         setClosing(false);
         setRestoring(true);
       });
-    }, 150);
+ }, 140);
   }, []);
 
   useEffect(
@@ -240,18 +239,7 @@ export function DrawerFooter({
 
 /** 抽屉头部的关闭按钮，保证五个抽屉外观一致 */
 export function DrawerCloseButton({ onClose }: { onClose: () => void }) {
-  const t = useT();
   // 优先使用 Drawer 提供的退场关闭；脱离 Drawer 单独使用时退回 onClose
   const dismiss = useDrawerDismiss();
-  return (
-    <button
-      type="button"
-      onClick={dismiss ?? onClose}
-      title={t("shell.action.close")}
-      aria-label={t("shell.action.close")}
-      className="rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
-    >
-      <X className="h-4 w-4" />
-    </button>
-  );
+  return <CloseButton onClose={dismiss ?? onClose} />;
 }

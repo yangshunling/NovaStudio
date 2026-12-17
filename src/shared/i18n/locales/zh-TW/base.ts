@@ -337,6 +337,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "skills.emptyTitle": "管理你的技能資產",
   "skills.emptyDesc": "把包含 SKILL.md 的技能資料夾匯入 Claude 全域技能目錄（~/.claude/skills），然後在數位員工中勾選綁定。",
   "skills.import": "匯入技能",
+  "mcp.title": "MCP 服務",
   "mcp.countSuffix": " 個服務",
   "mcp.searchPlaceholder": "搜尋名稱 / 描述",
   "mcp.refresh": "重新掃描 MCP 設定",

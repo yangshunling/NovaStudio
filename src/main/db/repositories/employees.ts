@@ -1,11 +1,11 @@
 /**
  * 数字员工操作（SQLite repository）
  *
- * 只包含该领域的 SQL 与行映射；连接与语句缓存见 ../connection。
+ * 只包含该领域的 SQL 与行映射；连接与语句缓存通过显式传入的 DbContext 提供。
  */
 
 import { randomUUID } from "crypto";
-import { getDb, prepare } from "../connection";
+import type { DbContext } from "../context";
 import type { DigitalEmployee, DigitalEmployeeDraft, EmployeeKnowledge, EmployeeMcpServer, EmployeeSkill } from "../../../shared/types";
 import { parseJsonArray } from "../../../shared/json";
 import { t } from "../../i18n";
@@ -121,36 +121,36 @@ function employeeParams(draft: DigitalEmployeeDraft): unknown[] {
   ];
 }
 
-export function listDigitalEmployees(): DigitalEmployee[] {
-  const rows = getDb()
+export function listDigitalEmployees(ctx: DbContext): DigitalEmployee[] {
+  const rows = ctx
     .prepare("SELECT * FROM digital_employees ORDER BY updated_at DESC")
     .all() as any[];
   return rows.map(rowToDigitalEmployee);
 }
 
-export function getDigitalEmployee(id: string): DigitalEmployee | null {
-  const row = prepare("SELECT * FROM digital_employees WHERE id = ?").get(id) as any;
+export function getDigitalEmployee(ctx: DbContext, id: string): DigitalEmployee | null {
+  const row = ctx.prepare("SELECT * FROM digital_employees WHERE id = ?").get(id) as any;
   return row ? rowToDigitalEmployee(row) : null;
 }
 
-export function createDigitalEmployee(draft: DigitalEmployeeDraft): DigitalEmployee {
+export function createDigitalEmployee(ctx: DbContext, draft: DigitalEmployeeDraft): DigitalEmployee {
   const id = randomUUID();
   const now = Date.now();
-  prepare(
+  ctx.prepare(
     `INSERT INTO digital_employees (
       id, name, role, description, avatar,
       system_prompt, mcp_servers_json, skills_json, knowledge_json,
       enabled, created_at, updated_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(id, ...employeeParams(draft), now, now);
-  return getDigitalEmployee(id)!;
+  return getDigitalEmployee(ctx, id)!;
 }
 
-export function updateDigitalEmployee(
+export function updateDigitalEmployee(ctx: DbContext,
   id: string,
   draft: DigitalEmployeeDraft,
 ): DigitalEmployee | null {
-  const info = getDb()
+  const info = ctx
     .prepare(
       `UPDATE digital_employees SET
         name = ?, role = ?, description = ?, avatar = ?,
@@ -159,20 +159,20 @@ export function updateDigitalEmployee(
       WHERE id = ?`,
     )
     .run(...employeeParams(draft), Date.now(), id);
-  return info.changes > 0 ? getDigitalEmployee(id) : null;
+  return info.changes > 0 ? getDigitalEmployee(ctx, id) : null;
 }
 
-export function deleteDigitalEmployee(id: string): void {
-  prepare("DELETE FROM digital_employees WHERE id = ?").run(id);
+export function deleteDigitalEmployee(ctx: DbContext, id: string): void {
+  ctx.prepare("DELETE FROM digital_employees WHERE id = ?").run(id);
 }
 
 /** 只更新员工的 MCP / Skill 引用，避免改动其它字段 */
-export function updateEmployeeBindings(
+export function updateEmployeeBindings(ctx: DbContext,
   id: string,
   mcpServersJson: string,
   skillsJson: string,
 ): void {
-  getDb()
+  ctx
     .prepare(
       "UPDATE digital_employees SET mcp_servers_json = ?, skills_json = ?, updated_at = ? WHERE id = ?",
     )

@@ -19,7 +19,7 @@ import type {
 } from "react";
 import type { LucideIcon } from "lucide-react";
 
-export const MENU_WIDTH = 192;
+export const MENU_WIDTH = 200;
 
 export function MenuPanel({
   x,

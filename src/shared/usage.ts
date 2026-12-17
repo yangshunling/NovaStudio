@@ -43,14 +43,6 @@ export function usageRangeLabel(
   return translate(locale, USAGE_RANGE_KEYS[range]);
 }
 
-export const USAGE_RANGE_LABELS: Record<UsageRange, string> = {
-  today: usageRangeLabel("today"),
-  "7d": usageRangeLabel("7d"),
-  "30d": usageRangeLabel("30d"),
-  "90d": usageRangeLabel("90d"),
-  all: usageRangeLabel("all"),
-};
-
 /** 四类 token 计数；total 为四项之和，统一在这里派生 */
 export interface UsageTokens {
   input: number;

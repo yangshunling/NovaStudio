@@ -137,7 +137,7 @@ Nova 클라우드 계정, 모델 호스팅, 지식 베이스 벡터화, 다중 �
 ### 설치 및 사용
 
 1. **Nova Studio 설치** — [Releases](https://github.com/yangshunling/NovaStudio/releases)에서 사용 중인 플랫폼에 맞는 설치 패키지를 내려받거나, 아래 안내대로 소스에서 실행합니다.
-   - **Windows**: `NovaStudio-Setup-<version>-win-x64.exe`
+   - **Windows**: `NovaStudio-<version>-win-x64.exe`
    - **macOS**: `NovaStudio-<version>-mac-x64.dmg`(Intel) 또는 `NovaStudio-<version>-mac-arm64.dmg`(Apple Silicon)
    - **Linux**: `NovaStudio-<version>-linux-x86_64.AppImage` 또는 `NovaStudio-<version>-linux-amd64.deb`
 2. **Nova Studio 실행** — 로컬 Claude Code를 자동으로 감지합니다.

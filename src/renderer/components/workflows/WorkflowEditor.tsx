@@ -720,7 +720,6 @@ export function WorkflowEditor({
               onChange={(next) => {
                 setWorkspaceId(next);
               }}
-              title={t("workflows.editor.workspaceSelectTitle")}
               className="ui-ring h-8 shrink-0 rounded-lg bg-input-bg px-2.5 ui-type-note text-text transition-colors focus:border-input-border-focus"
               options={[
                 {

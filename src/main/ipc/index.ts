@@ -6,7 +6,10 @@
  */
 
 import { BrowserWindow } from "electron";
-import * as db from "../db/sqlite";
+import { getDbContext } from "../db/default-context";
+import { getSession } from "../db/repositories/sessions";
+import { updateWorkflowTriggerRuntime } from "../db/repositories/triggers";
+import { getWorkflowRun } from "../db/repositories/workflow-runs";
 import { createAgentService, type AgentService } from "../agents/agent-service";
 import {
   createWorkflowRunner,
@@ -108,15 +111,17 @@ export function attachMainWindow(window: BrowserWindow | null): void {
  */
 export function initIpcHandlers(window: BrowserWindow): void {
   attachMainWindow(window);
+  const ctx = getDbContext();
 
   const service = createAgentService(push, {
+    ctx,
     canAskUser: () => getMainWindow() !== null,
     // 授权询问：窗口在后台时通过系统通知把用户拉回来；前台由界面横幅承接
     onPermissionPrompt: (view) => {
       notifyPermissionRequired({
         requestId: view.requestId,
         sessionId: view.sessionId,
-        sessionTitle: db.getSession(view.sessionId)?.title ?? "",
+        sessionTitle: getSession(ctx, view.sessionId)?.title ?? "",
         toolName: view.displayName,
         description: view.description,
       });
@@ -135,6 +140,7 @@ export function initIpcHandlers(window: BrowserWindow): void {
   // 删除工作流 / 工作区前需要查询是否有活跃运行，因此运行器先于 handler 创建
   const runner = createWorkflowRunner({
     service,
+    ctx,
     emit: (event) => {
       push("workflow:run:event", event);
 
@@ -143,7 +149,7 @@ export function initIpcHandlers(window: BrowserWindow): void {
        * 通知放在事件出口而不是 runner 内部，runner 继续保持不感知 Electron。
        */
       if (event.type === "approval_required") {
-        const run = db.getWorkflowRun(event.runId);
+        const run = getWorkflowRun(ctx, event.runId);
         notifyWorkflowApprovalRequired({
           workflowName: run?.workflowName ?? "",
           nodeName:
@@ -156,7 +162,7 @@ export function initIpcHandlers(window: BrowserWindow): void {
         event.payload.status === "succeeded"
       ) {
         notifyWorkflowSucceeded({
-          workflowName: db.getWorkflowRun(event.runId)?.workflowName ?? "",
+          workflowName: getWorkflowRun(ctx, event.runId)?.workflowName ?? "",
         });
       }
     },
@@ -169,7 +175,7 @@ export function initIpcHandlers(window: BrowserWindow): void {
         run.status === "failed" || run.status === "interrupted"
           ? run.error ?? run.status
           : null;
-      const updated = db.updateWorkflowTriggerRuntime(run.triggerId, {
+      const updated = updateWorkflowTriggerRuntime(ctx, run.triggerId, {
         lastError: error,
       });
       if (updated) push("triggers:updated", updated);
@@ -181,7 +187,7 @@ export function initIpcHandlers(window: BrowserWindow): void {
    * 异常退出可能在工作流会话的 CLI 目录里留下 JSONL。工作流运行详情
    * 从 messages 表回放，不需要这些文件，启动时兜底删除。
    */
-  void purgeStaleWorkflowSessionFiles(service).catch((err) => {
+  void purgeStaleWorkflowSessionFiles(service, ctx).catch((err) => {
     console.warn("[workflow] 清理遗留会话文件失败：", err);
   });
 
@@ -211,13 +217,14 @@ export function initIpcHandlers(window: BrowserWindow): void {
   registerUnsavedHandlers();
 
   // 调度器先于 handler 创建：停止任务的 handler 需要拿到调度器实例
-  scheduler = createScheduler(service, { emit: push, flushEvents });
+  scheduler = createScheduler(service, { emit: push, flushEvents }, ctx);
   registerAutomationHandlers(service, scheduler);
   scheduler.start();
 
   // 触发器调度器依赖工作流运行器；启动时会把下次触发时间重算到未来
   triggerScheduler = createTriggerScheduler({
     runner,
+    ctx,
     emit: (trigger) => push("triggers:updated", trigger),
   });
   triggerScheduler.start();

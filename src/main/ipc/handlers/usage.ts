@@ -5,7 +5,9 @@
  * 区间总量、时间桶、来源 / 员工 / 模型分布，以及筛选下拉的选项。
  */
 
-import * as db from "../../db/sqlite";
+import { getDbContext } from "../../db/default-context";
+import { listDigitalEmployees } from "../../db/repositories/employees";
+import { aggregateUsage, listUsageByEmployee, listUsageByModel, listUsageByProject, listUsageBySession, listUsageGroups, usageFacetEmployees, usageFacetModels, usageLedgerStartedAt } from "../../db/repositories/usage";
 import { handle } from "../register";
 import {
   USAGE_FILTER_DEFAULT_MODEL,
@@ -43,13 +45,13 @@ function toTotals(row: UsageAggregateRow): UsageTotals {
 
 /** 员工 id → 当前名称；员工被删除后仍保留账本行，页面显示「已删除员工」 */
 function employeeNameMap(): Map<string, string> {
-  return new Map(db.listDigitalEmployees().map((item) => [item.id, item.name]));
+  return new Map(listDigitalEmployees(getDbContext()).map((item) => [item.id, item.name]));
 }
 
 function buildSummary(query: UsageQuery): UsageSummary {
   const now = Date.now();
   const locale = getMainLocale();
-  const ledgerStartedAt = db.usageLedgerStartedAt();
+  const ledgerStartedAt = usageLedgerStartedAt(getDbContext());
   const window = usageRangeWindow(query.range, now, ledgerStartedAt);
   const { granularity, plans } = usageBucketPlans(
     query.range,
@@ -63,7 +65,7 @@ function buildSummary(query: UsageQuery): UsageSummary {
     model: query.model ?? null,
   };
 
-  const groups = db.listUsageGroups(
+  const groups = listUsageGroups(getDbContext(), 
     window.from,
     window.to,
     filters,
@@ -71,12 +73,11 @@ function buildSummary(query: UsageQuery): UsageSummary {
   );
   const buckets = aggregateUsageBuckets(plans, groups, granularity);
   const totals = toTotals(
-    db.aggregateUsage(window.from, window.to, filters),
+    aggregateUsage(getDbContext(), window.from, window.to, filters),
   );
 
   const names = employeeNameMap();
-  const byEmployee: UsageBreakdownRow[] = db
-    .listUsageByEmployee(window.from, window.to, filters)
+  const byEmployee: UsageBreakdownRow[] = listUsageByEmployee(getDbContext(), window.from, window.to, filters)
     .map((row) => ({
       id: row.id ?? USAGE_FILTER_NONE,
       label:
@@ -88,8 +89,7 @@ function buildSummary(query: UsageQuery): UsageSummary {
       turns: row.turns,
     }));
 
-  const byModel: UsageBreakdownRow[] = db
-    .listUsageByModel(window.from, window.to, filters)
+  const byModel: UsageBreakdownRow[] = listUsageByModel(getDbContext(), window.from, window.to, filters)
     .map((row) => ({
       id: row.id ?? USAGE_FILTER_DEFAULT_MODEL,
            label: usageModelLabel(row.id, locale),
@@ -98,8 +98,7 @@ function buildSummary(query: UsageQuery): UsageSummary {
       turns: row.turns,
     }));
 
-  const byProject: UsageBreakdownRow[] = db
-    .listUsageByProject(window.from, window.to, filters)
+  const byProject: UsageBreakdownRow[] = listUsageByProject(getDbContext(), window.from, window.to, filters)
     .map((row) => ({
       id: row.id ?? "__no_project__",
       label: row.label ?? t("usage.filter.noProject"),
@@ -109,8 +108,7 @@ function buildSummary(query: UsageQuery): UsageSummary {
     }));
 
    /* 会话 Top 榜只统计对话会话（由查询固定限定 source='chat'），其余筛选照常生效 */
-  const topSessions = db
-    .listUsageBySession(window.from, window.to, filters, 5)
+  const topSessions = listUsageBySession(getDbContext(), window.from, window.to, filters, 5)
     .filter((row) => row.id !== null)
     .map((row) => ({
       id: row.id as string,
@@ -125,7 +123,7 @@ function buildSummary(query: UsageQuery): UsageSummary {
   const hourRows =
     granularity === "hour"
       ? groups
-      : db.listUsageGroups(window.from, window.to, filters, "hour");
+      : listUsageGroups(getDbContext(), window.from, window.to, filters, "hour");
 
   const promptTokens =
     totals.tokens.input +
@@ -154,17 +152,17 @@ function buildSummary(query: UsageQuery): UsageSummary {
 
 function buildFacets(range: UsageRange): UsageFacets {
   const locale = getMainLocale();
-  const ledgerStartedAt = db.usageLedgerStartedAt();
+  const ledgerStartedAt = usageLedgerStartedAt(getDbContext());
   const window = usageRangeWindow(range, Date.now(), ledgerStartedAt);
   const names = employeeNameMap();
 
   return {
-    models: db.usageFacetModels(window.from, window.to).map((row) => ({
+    models: usageFacetModels(getDbContext(), window.from, window.to).map((row) => ({
       value: row.value ?? USAGE_FILTER_DEFAULT_MODEL,
       label: usageModelLabel(row.value, locale),
       tokens: row.tokens,
     })),
-    employees: db.usageFacetEmployees(window.from, window.to).map((row) => ({
+    employees: usageFacetEmployees(getDbContext(), window.from, window.to).map((row) => ({
       value: row.value ?? USAGE_FILTER_NONE,
       label:
         row.value === null

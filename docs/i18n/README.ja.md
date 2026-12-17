@@ -137,7 +137,7 @@ Nova のクラウドアカウント、モデルホスティング、ナレッジ
 ### インストールして使う
 
 1. **Nova Studio をインストール** — [Releases](https://github.com/yangshunling/NovaStudio/releases) からお使いのプラットフォーム向けのインストーラーをダウンロードするか、下記の手順でソースから実行します。
-   - **Windows**: `NovaStudio-Setup-<version>-win-x64.exe`
+   - **Windows**: `NovaStudio-<version>-win-x64.exe`
    - **macOS**: `NovaStudio-<version>-mac-x64.dmg`（Intel）または `NovaStudio-<version>-mac-arm64.dmg`（Apple Silicon）
    - **Linux**: `NovaStudio-<version>-linux-x86_64.AppImage` または `NovaStudio-<version>-linux-amd64.deb`
 2. **Nova Studio を起動** — ローカルの Claude Code を自動検出します。

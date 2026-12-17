@@ -5,7 +5,8 @@
 import { readdir, realpath, stat } from "node:fs/promises";
 import { relative, resolve, sep } from "node:path";
 import { handle } from "../register";
-import * as db from "../../db/sqlite";
+import { getDbContext } from "../../db/default-context";
+import { getProject } from "../../db/repositories/projects";
 import { resolveInsideReal } from "../../utils/paths";
 import { isIgnoredName } from "../../files/ignore";
 import { pickPaths } from "../nativeUi";
@@ -39,7 +40,7 @@ export function registerDialogHandlers(): void {
   handle(
     "project:listFiles",
     async ({ projectId, subPath }) => {
-      const project = db.getProject(projectId);
+      const project = getProject(getDbContext(), projectId);
       if (!project?.cwd) return [];
 
       let cwd: string;

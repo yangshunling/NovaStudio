@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Copy, Download, FileText, Sparkles, Square } from "lucide-react";
+import { Copy, Download, Sparkles, Square } from "lucide-react";
 import type { TodoItem } from "@shared/types";
 import {
   DEFAULT_REPORT_OPTIONS,
@@ -28,8 +28,9 @@ import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
 import { Button } from "../ui/Button";
 import { Dialog, DialogActions } from "../ui/Dialog";
-import { EmptyState } from "../ui/EmptyState";
-import { Field, FORM_INPUT_CLASS } from "../ui/Field";
+import { EmptyState, ErrorState } from "../ui/EmptyState";
+import { Field, TextInput } from "../ui/Field";
+import { CARD_BASE } from "../asset/AssetUi";
 import { MarkdownRenderer } from "../ui/MarkdownRenderer";
 import { OptionChips } from "../ui/OptionChips";
 import { Select } from "../ui/Select";
@@ -53,6 +54,9 @@ const STYLE_OPTIONS: { id: ReportStyle; labelKey: TranslationKey }[] = [
 ];
 
 type Status = "idle" | "running" | "done" | "error";
+
+/** 预览面板最小高度 */
+const PREVIEW_MIN_HEIGHT_CLASS = "min-h-[360px]";
 
 /** 单次生成的请求标识：只用于把流式片段路由回本弹窗 */
 function newRequestId(): string {
@@ -323,11 +327,10 @@ export function WeeklyReportDialog({
     }
     if (error) {
       return (
-        <EmptyState
+        <ErrorState
           size="compact"
-          icon={<FileText />}
           title={t("todos.report.noContent")}
-          description={error}
+          message={error}
         />
       );
     }
@@ -372,22 +375,22 @@ export function WeeklyReportDialog({
             />
             {period === "custom" && (
               <div className="mt-2 flex items-center gap-2">
-                <input
+                <TextInput
                   type="date"
                   aria-label={t("todos.report.startDateAria")}
-                  className={`${FORM_INPUT_CLASS} min-w-0`}
+                  className="min-w-0"
                   value={toDateInputValue(customStart ?? range.start)}
                   onChange={(event) =>
                     setCustomStart(fromDateInputValue(event.target.value))
                   }
                 />
- <span className="text-text-muted">
+                <span className="text-text-muted">
                   {t("todos.report.rangeSep")}
                 </span>
-                <input
+                <TextInput
                   type="date"
                   aria-label={t("todos.report.endDateAria")}
-                  className={`${FORM_INPUT_CLASS} min-w-0`}
+                  className="min-w-0"
                   value={toDateInputValue(customEnd ?? range.end - 1)}
                   onChange={(event) =>
                     setCustomEnd(fromDateInputValue(event.target.value))
@@ -437,8 +440,8 @@ export function WeeklyReportDialog({
         </div>
 
         {/* 右侧：预览 */}
-        <div className="flex min-h-[360px] flex-col overflow-hidden rounded-xl border border-border/70 bg-surface-2/30">
-          <div className="flex h-9 shrink-0 items-center justify-between border-b border-border/60 px-3">
+        <div className={`flex ${PREVIEW_MIN_HEIGHT_CLASS} flex-col overflow-hidden ${CARD_BASE}`}>
+          <div className="flex h-9 shrink-0 items-center justify-between border-b border-border px-3">
             <span className="ui-type-note font-medium text-text-secondary">
               {t("todos.report.preview")}
               {running && (
@@ -448,19 +451,22 @@ export function WeeklyReportDialog({
               )}
             </span>
             {running && (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="xs"
+                icon={<Square className="h-3 w-3" />}
                 onClick={() => void stop()}
-                className="inline-flex items-center gap-1 ui-type-note text-text-muted transition-colors hover:text-error"
               >
-                <Square className="h-3 w-3" />
-                                {t("todos.report.stop")}
-              </button>
+                {t("todos.report.stop")}
+              </Button>
             )}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
             {error && markdown && (
-              <p className="mb-3 rounded-lg border border-error/30 bg-error-bg/70 px-3 py-2 ui-type-note text-error">
+              <p
+                role="alert"
+                className="mb-3 rounded-lg border border-error/30 bg-error-bg px-3 py-2 ui-type-note text-error"
+              >
                 {error}
               </p>
             )}

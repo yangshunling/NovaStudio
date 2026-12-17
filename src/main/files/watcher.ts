@@ -15,7 +15,8 @@
 import { watch, type FSWatcher } from "node:fs";
 import { basename } from "node:path";
 import { realpath } from "node:fs/promises";
-import * as db from "../db/sqlite";
+import { getDbContext } from "../db/default-context";
+import { getProject } from "../db/repositories/projects";
 import { push } from "../ipc/push";
 import { resolveInsideReal } from "../utils/paths";
 import { isIgnoredName } from "./ignore";
@@ -101,7 +102,7 @@ export async function setWatchDirs(
     return;
   }
 
-  const project = db.getProject(projectId);
+  const project = getProject(getDbContext(), projectId);
   if (!project?.cwd) {
     closeProject(projectId);
     return;

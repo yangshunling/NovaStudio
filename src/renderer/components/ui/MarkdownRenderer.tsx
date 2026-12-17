@@ -28,6 +28,7 @@ import { toast } from "../../stores/toast";
 import { useSkin } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
 import { ipc } from "../../lib/ipc";
+import { Tooltip } from "./Tooltip";
 import {
   MARKDOWN_BLOCK_THRESHOLD,
   splitMarkdownBlocks,
@@ -115,16 +116,24 @@ function MarkdownImage({
 
   if (failed) {
     return (
-      <span
-        title={src}
-        className="ui-type-sub my-2 inline-flex items-center rounded-sm border border-border bg-surface px-2 py-1 text-text-muted"
-      >
-        {t("shell.markdown.imageLoadFailed", { target: alt || src || "" })}
-      </span>
+      <Tooltip content={src ?? ""}>
+        <span className="ui-type-sub my-2 inline-flex max-w-full items-center truncate rounded-sm border border-border bg-surface px-2 py-1 text-text-muted">
+          {t("shell.markdown.imageLoadFailed", { target: alt || src || "" })}
+        </span>
+      </Tooltip>
     );
   }
 
-  if (!resolved) return null;
+  if (!resolved) {
+    // 加载中：占位条保持行高，图片落地时不引起整段重排
+    return (
+      <span
+        role="status"
+        aria-label={alt || t("empty.loading")}
+        className="ui-skeleton my-2 block h-16 w-full max-w-sm rounded-md"
+      />
+    );
+  }
 
   return (
     <img
@@ -231,19 +240,20 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
           <code>{code}</code>
         </pre>
       )}
-      <button
-        type="button"
-        onClick={copy}
-        title={copied ? t("shell.action.copied") : t("shell.action.copyCode")}
-        aria-label={copied ? t("shell.action.copied") : t("shell.action.copyCode")}
-        className="absolute right-2 top-2 rounded-md border border-border/70 bg-surface/90 p-1.5 text-text-muted opacity-0 shadow-[var(--c-shadow-sm)] transition-[opacity,color] hover:text-text focus-visible:opacity-100 group-hover/code:opacity-100"
-      >
-        {copied ? (
-          <Check className="h-3.5 w-3.5 text-success" />
-        ) : (
-          <Copy className="h-3.5 w-3.5" />
-        )}
-      </button>
+      <Tooltip content={copied ? t("shell.action.copied") : t("shell.action.copyCode")}>
+        <button
+          type="button"
+          onClick={copy}
+          aria-label={copied ? t("shell.action.copied") : t("shell.action.copyCode")}
+          className="absolute right-2 top-2 rounded-md border border-border bg-surface/90 p-1.5 text-text-muted opacity-0 ui-depth transition-[opacity,color] hover:text-text focus-visible:opacity-100 group-hover/code:opacity-100"
+        >
+          {copied ? (
+            <Check className="h-3.5 w-3.5 text-success" />
+          ) : (
+            <Copy className="h-3.5 w-3.5" />
+          )}
+        </button>
+      </Tooltip>
     </div>
   );
 }
@@ -270,7 +280,7 @@ function tableWidthClass(node?: { properties?: Record<string, unknown> }): strin
 /** 内联代码 */
 function InlineCode({ children }: { children: React.ReactNode }) {
   return (
-    <code className="ui-type-code rounded-sm bg-surface-hover px-1.5 py-0.5 text-text">
+    <code className="ui-type-code rounded-sm border border-border bg-surface-2 px-1.5 py-0.5 text-text">
       {children}
     </code>
   );
@@ -309,7 +319,7 @@ const MARKDOWN_COMPONENTS: Components = {
     <h2 className={`ui-type-heading mb-2 mt-3 text-text${alignClass(node)}`}>{children}</h2>
   ),
   h3: ({ children, node }) => (
-    <h3 className={`mb-2 mt-3 text-body-lg font-semibold text-text${alignClass(node)}`}>{children}</h3>
+    <h3 className={`mb-2 mt-3 ui-type-item font-semibold text-text${alignClass(node)}`}>{children}</h3>
   ),
 
   p: ({ children, node }) => (
@@ -335,17 +345,19 @@ const MARKDOWN_COMPONENTS: Components = {
   ),
 
   table: ({ children, node }) => (
-    <table className={`ui-type-note mb-2 border-collapse border border-border${tableWidthClass(node)}`}>
-      {children}
-    </table>
+    <div className="mb-2 max-w-full overflow-x-auto rounded-md border border-border">
+      <table className={`w-full border-collapse ui-type-body${tableWidthClass(node)}`}>
+        {children}
+      </table>
+    </div>
   ),
   th: ({ children, node }) => (
-    <th className={`border border-border bg-surface px-2 py-1 font-medium text-text${alignClass(node)}`}>
+    <th className={`border-b border-border bg-surface-2 px-2.5 py-1.5 text-left ui-type-label text-text${alignClass(node)}`}>
       {children}
     </th>
   ),
   td: ({ children, node }) => (
-    <td className={`border border-border px-2 py-1 text-text-secondary${alignClass(node)}`}>
+    <td className={`border-b border-border px-2.5 py-1.5 text-text-secondary${alignClass(node)}`}>
       {children}
     </td>
   ),

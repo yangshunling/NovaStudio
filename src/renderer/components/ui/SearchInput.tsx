@@ -39,7 +39,7 @@ export function SearchInput({
   return (
     <div
       className={`ui-ring flex items-center gap-1.5 rounded-input bg-input-bg text-text ${
-        md ? "h-9 px-3.5" : "h-8 px-3"
+        md ? "ui-control-lg px-3.5" : "ui-control-sm px-3"
       } ${widthClass ?? (md ? "w-64" : "w-52")} ${className}`.trim()}
     >
       <Search

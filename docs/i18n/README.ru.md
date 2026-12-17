@@ -137,7 +137,7 @@ Skills, MCP, базы знаний и промпты сохраняются ка
 ### Установка и использование
 
 1. **Установите Nova Studio** — скачайте установщик для вашей платформы на странице [Releases](https://github.com/yangshunling/NovaStudio/releases) или запустите из исходного кода, как описано ниже.
-   - **Windows**: `NovaStudio-Setup-<version>-win-x64.exe`
+   - **Windows**: `NovaStudio-<version>-win-x64.exe`
    - **macOS**: `NovaStudio-<version>-mac-x64.dmg` (Intel) или `NovaStudio-<version>-mac-arm64.dmg` (Apple Silicon)
    - **Linux**: `NovaStudio-<version>-linux-x86_64.AppImage` или `NovaStudio-<version>-linux-amd64.deb`
 2. **Запустите Nova Studio** — он автоматически обнаружит локальный Claude Code.

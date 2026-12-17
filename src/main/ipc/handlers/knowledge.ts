@@ -24,7 +24,8 @@ import {
   updateKnowledgeBase,
   writeKnowledgeDocument,
 } from "../../knowledge/catalog";
-import * as db from "../../db/sqlite";
+import { getDbContext } from "../../db/default-context";
+import { listDigitalEmployees } from "../../db/repositories/employees";
 import { handle } from "../register";
 import { pickPaths, revealPath } from "../nativeUi";
 
@@ -56,8 +57,7 @@ export function registerKnowledgeHandlers(): void {
     const asset = await getKnowledgeBase(id);
     if (!asset) return false;
 
-    const users = db
-      .listDigitalEmployees()
+    const users = listDigitalEmployees(getDbContext())
       .filter((employee) =>
         employee.knowledgeBases.some(
           (ref) => ref.assetId === asset.id || ref.assetId === id,

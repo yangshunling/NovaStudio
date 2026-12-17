@@ -10,7 +10,9 @@
  */
 
 import { homedir } from "node:os";
-import * as db from "../db/sqlite";
+import { getDbContext } from "../db/default-context";
+import { getSetting } from "../db/repositories/settings";
+import { listTodos } from "../db/repositories/todos";
 import { resolveCompletionProvider } from "../agents/complete";
 import {
   buildWeeklyReportPrompt,
@@ -39,7 +41,7 @@ export async function generateWeeklyReport(
 ): Promise<string> {
   const locale = getMainLocale();
   const bundle = collectReportBundle(
-    db.listTodos(),
+    listTodos(getDbContext()),
     input.range,
     input.options,
     locale,
@@ -51,7 +53,7 @@ export async function generateWeeklyReport(
   const provider = resolveCompletionProvider(t("todos.report.purpose"));
   const raw = await provider.complete({
     prompt: buildWeeklyReportPrompt(bundle, input.range, input.options, locale),
-    cwd: db.getSetting("defaultCwd")?.trim() || homedir(),
+    cwd: getSetting(getDbContext(), "defaultCwd")?.trim() || homedir(),
     timeoutMs: GENERATE_TIMEOUT_MS,
     onChunk: input.onChunk,
     signal: input.signal,

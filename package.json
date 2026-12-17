@@ -18,11 +18,10 @@
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "i18n:scan": "node scripts/i18n-scan.mjs",
     "verify:skins": "node scripts/verify-skin-tokens.mjs",
     "verify:type": "node scripts/verify-typography.mjs",
     "verify:type:strict": "node scripts/verify-typography.mjs --strict",
-    "test": "node --test tests/agent-events.test.ts tests/parse.test.ts tests/history.test.ts tests/image-input.test.ts tests/permission-prompt.test.ts tests/protocol.test.ts tests/trigger-schedule.test.ts tests/graph.test.ts tests/mcp.test.ts tests/execution-report.test.ts tests/batch.test.ts tests/lifecycle.test.ts tests/upgrade.test.ts tests/models.test.ts tests/markdown-blocks.test.ts tests/report.test.ts tests/session-title.test.ts tests/transcript.test.ts tests/subtitles.test.ts tests/usage.test.ts tests/usage-workbook.test.ts tests/serial-queue.test.ts tests/walk.test.ts tests/cached-list.test.ts tests/build-update.test.ts tests/i18n-locales.test.ts",
+    "test": "node --test tests/agent-events.test.ts tests/parse.test.ts tests/history.test.ts tests/image-input.test.ts tests/permission-prompt.test.ts tests/protocol.test.ts tests/trigger-schedule.test.ts tests/graph.test.ts tests/mcp.test.ts tests/execution-report.test.ts tests/batch.test.ts tests/lifecycle.test.ts tests/upgrade.test.ts tests/models.test.ts tests/markdown-blocks.test.ts tests/report.test.ts tests/session-title.test.ts tests/transcript.test.ts tests/subtitles.test.ts tests/usage.test.ts tests/usage-workbook.test.ts tests/serial-queue.test.ts tests/walk.test.ts tests/cached-list.test.ts tests/build-update.test.ts tests/i18n-locales.test.ts tests/db-migrations.test.ts tests/db-context.test.ts tests/ipc-contract.test.ts",
     "package": "electron-vite build && electron-builder",
     "package:win": "electron-vite build && electron-builder --win",
     "package:linux": "electron-vite build && electron-builder --linux",
@@ -56,7 +55,6 @@
     "zustand": "^4.5.5"
   },
   "devDependencies": {
-    "@iconify-json/vscode-icons": "^1.2.87",
     "@tailwindcss/vite": "^4.0.0",
     "@types/better-sqlite3": "^7.6.0",
     "@types/node": "^20.14.0",
@@ -122,7 +120,7 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "NovaStudio-Setup-${version}-win-${arch}.exe",
+      "artifactName": "${productName}-${version}-win-${arch}.${ext}",
       "include": "build/installer.nsh"
     }
   }

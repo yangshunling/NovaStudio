@@ -12,11 +12,12 @@ import { Bot } from "lucide-react";
 import claudeAvatarUrl from "../../assets/claude.png";
 import logoAvatarUrl from "../../assets/logo-avatar.png";
 import { agentTone, getAgentName } from "../../lib/utils";
+import { Tooltip } from "./Tooltip";
 import type { AgentInfo } from "@shared/contracts/agent";
 
 /** 头像容器的统一尺寸与圆角；描边由各品牌自行决定 */
 const AVATAR_BASE =
-  "flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full ring-1 ring-border";
+  "flex size-avatar shrink-0 items-center justify-center overflow-hidden rounded-full ring-1 ring-border";
 
 /** 回复方头像：当前会话的 Agent */
 export function AgentAvatar({
@@ -31,23 +32,25 @@ export function AgentAvatar({
   const tone = agentTone(agents, agentId);
   const isClaude = agentId === "claude";
 
-  return (
-    <span
-      title={getAgentName(agents, agentId)}
-      className={`${AVATAR_BASE} ${
-        isClaude ? "" : `${tone.soft} ${tone.fg}`
-      } ${className}`}
-    >
-      {isClaude ? (
-        <img
-          src={claudeAvatarUrl}
-          alt="Claude"
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        <Bot className="h-4 w-4" />
-      )}
-    </span>
+   return (
+    <Tooltip content={getAgentName(agents, agentId)}>
+      <span
+        aria-label={getAgentName(agents, agentId)}
+        className={`${AVATAR_BASE} ${
+          isClaude ? "" : `${tone.soft} ${tone.fg}`
+        } ${className}`}
+      >
+        {isClaude ? (
+          <img
+            src={claudeAvatarUrl}
+            alt="Claude"
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <Bot className="h-4 w-4" />
+        )}
+      </span>
+    </Tooltip>
   );
 }
 
@@ -67,9 +70,10 @@ export function EmployeeChatAvatar({
   const initial = employee.name.trim().slice(0, 1).toUpperCase();
 
   return (
+    <Tooltip content={employee.name}>
     <span
-      title={employee.name}
-      className={`${AVATAR_BASE} bg-surface-2 ring-1 ring-border/60 ${className}`}
+      aria-label={employee.name}
+      className={`${AVATAR_BASE} bg-surface-2 ring-1 ring-border ${className}`}
     >
       {employee.avatar ? (
         <img
@@ -84,22 +88,24 @@ export function EmployeeChatAvatar({
         <Bot className="h-4 w-4 text-text-muted" />
       )}
     </span>
+    </Tooltip>
   );
 }
 
 /** 发起方头像：Nova */
 export function NovaAvatar({ className = "" }: { className?: string }) {
   return (
-    <span
-      title="Nova"
-      className={`${AVATAR_BASE} bg-surface-2 ${className}`}
-    >
-      {/* logo 自带透明留白，稍微放大让标记的视觉大小与 Claude 头像接近 */}
-      <img
-        src={logoAvatarUrl}
-        alt="Nova"
-        className="h-full w-full scale-125 object-cover"
-      />
-    </span>
+    <Tooltip content="Nova">
+      <span
+        aria-label="Nova"
+        className={`${AVATAR_BASE} bg-surface-2 ${className}`}
+      >
+        <img
+          src={logoAvatarUrl}
+          alt="Nova"
+          className="h-full w-full scale-110 object-cover"
+        />
+      </span>
+    </Tooltip>
   );
 }

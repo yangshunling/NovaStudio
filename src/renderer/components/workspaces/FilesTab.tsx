@@ -46,6 +46,14 @@ import { LoadingState } from "../ui/EmptyState";
 import { SearchInput } from "../ui/SearchInput";
 import { IconButton } from "../ui/IconButton";
 import { useT } from "../../i18n";
+import {
+  KEY_FILES_TREE_WIDTH,
+  KEY_PREFIX_FILES_OPEN_TABS,
+  readJson,
+  readNumber,
+  writeJson,
+  writeNumber,
+} from "../../storage";
 
 const TREE_EXPANSION_SOURCE = "files-tab" as const;
 const FILES_TAB_ID_PREFIX = "files:";
@@ -89,50 +97,41 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
   void dirtyVersion;
 
   const [openTabs, setOpenTabs] = useState<FileTab[]>(() => {
-    try {
-      const raw = localStorage.getItem(`nova-files-open-tabs:${project.id}`);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw) as unknown;
-      if (!Array.isArray(parsed)) return [];
-      return parsed
-        .filter(
-          (item): item is FileTab =>
-            Boolean(item) &&
-            typeof item === "object" &&
-            (item as FileTab).kind === "file" &&
-            typeof (item as FileTab).id === "string" &&
-            typeof (item as FileTab).relativePath === "string" &&
-            typeof (item as FileTab).name === "string",
-        )
-        .map((tab) => ({
-          ...tab,
-          projectId: project.id,
-          id: tabIdFor(project.id, tab.relativePath),
-        }));
-    } catch {
-      return [];
-    }
+    const parsed = readJson<unknown>(
+      `${KEY_PREFIX_FILES_OPEN_TABS}:${project.id}`,
+      null,
+    );
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is FileTab =>
+          Boolean(item) &&
+          typeof item === "object" &&
+          (item as FileTab).kind === "file" &&
+          typeof (item as FileTab).id === "string" &&
+          typeof (item as FileTab).relativePath === "string" &&
+          typeof (item as FileTab).name === "string",
+      )
+      .map((tab) => ({
+        ...tab,
+        projectId: project.id,
+        id: tabIdFor(project.id, tab.relativePath),
+      }));
   });
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
 
   // 打开的文件标签按工作区持久化，切换工作区 / 重启后回来仍在
   useEffect(() => {
-    try {
-      localStorage.setItem(
-        `nova-files-open-tabs:${project.id}`,
-        JSON.stringify(
-          openTabs.map(({ id, projectId, relativePath, name }) => ({
-            kind: "file" as const,
-            id,
-            projectId,
-            relativePath,
-            name,
-          })),
-        ),
-      );
-    } catch {
-      // localStorage 不可用时忽略
-    }
+    writeJson(
+      `${KEY_PREFIX_FILES_OPEN_TABS}:${project.id}`,
+      openTabs.map(({ id, projectId, relativePath, name }) => ({
+        kind: "file" as const,
+        id,
+        projectId,
+        relativePath,
+        name,
+      })),
+    );
   }, [openTabs, project.id]);
 
   // 恢复的标签默认激活第一个，避免出现「标签都在但中间是空态」
@@ -155,15 +154,9 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
 
   /** 左侧文件树宽度：可拖拽调整并持久化（默认 340px） */
   const [treeWidth, setTreeWidth] = useState<number>(() => {
-    try {
-      const raw = localStorage.getItem("nova-files-tree-width");
-      const width = raw ? Number(raw) : NaN;
-      return Number.isFinite(width)
-        ? Math.min(560, Math.max(220, width))
-        : 340;
-    } catch {
-      return 340;
-    }
+    const raw = readNumber(KEY_FILES_TREE_WIDTH);
+    if (raw === null || !Number.isFinite(raw)) return 340;
+    return Math.min(560, Math.max(220, raw));
   });
   const treeResizeRef = useRef<{
     pointerId: number;
@@ -172,11 +165,7 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
     latest: number;
   } | null>(null);
   const persistTreeWidth = (width: number) => {
-    try {
-      localStorage.setItem("nova-files-tree-width", String(Math.round(width)));
-    } catch {
-      // localStorage 不可用时忽略
-    }
+    writeNumber(KEY_FILES_TREE_WIDTH, Math.round(width));
   };
   const startTreeResize = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;

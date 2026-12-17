@@ -16,7 +16,8 @@ import { app, BrowserWindow, Notification } from "electron";
 import { existsSync } from "fs";
 import { join } from "path";
 import { DEFAULT_SETTINGS } from "../../shared/types";
-import * as db from "../db/sqlite";
+import { getDbContext } from "../db/default-context";
+import { getSetting } from "../db/repositories/settings";
 import { t } from "../i18n";
 
 /** 工具说明在通知里的截断长度：够判断是哪次调用即可 */
@@ -50,7 +51,7 @@ function appInForeground(): boolean {
 /** 设置开关：缺省视为开启，旧版本升级后无需额外迁移 */
 function notificationsEnabled(): boolean {
   try {
-    const raw = db.getSetting("desktopNotifications");
+    const raw = getSetting(getDbContext(), "desktopNotifications");
     return raw === null
       ? DEFAULT_SETTINGS.desktopNotifications
       : raw !== "false";

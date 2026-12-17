@@ -28,7 +28,7 @@ import type { TranslationKey } from "@shared/i18n";
 import { Sidebar } from "./components/app/Sidebar";
 import { WindowTitleBar } from "./components/app/WindowTitleBar";
 import { SessionsView } from "./components/chat/SessionsView";
-import { WorkspacePanel } from "./components/workspaces/WorkspacePanel";
+import { WorkspacePanelContainer } from "./components/workspaces/WorkspacePanelContainer";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { ToastViewport } from "./components/ui/ToastViewport";
 import { ConfirmDialog } from "./components/ui/ConfirmDialog";
@@ -301,8 +301,8 @@ export default function App() {
                * 窄窗口下工作区改为覆盖层：否则 1024 宽时侧栏 + 会话列表 +
                * 工作区会把对话正文压到 300px 左右，输入区几乎不可用。
                */
-              <div className="ui-workspace-dock flex shrink-0 max-[1400px]:absolute max-[1400px]:inset-y-0 max-[1400px]:right-0 max-[1400px]:z-40 max-[1400px]:shadow-[var(--c-shadow)]">
-                <WorkspacePanel project={workspacePanelProject} />
+              <div className="ui-workspace-dock ui-panel-shadow flex shrink-0 max-[1400px]:absolute max-[1400px]:inset-y-0 max-[1400px]:right-0 max-[1400px]:z-40">
+                <WorkspacePanelContainer project={workspacePanelProject} />
               </div>
             )}
           </div>
@@ -312,7 +312,7 @@ export default function App() {
           */}
           {workflowMounted && (
             <div className={viewMode === "workflow" ? "contents" : "hidden"}>
-              <Suspense fallback={null}>
+              <Suspense fallback={<ViewFallback />}>
                 <WorkflowsView />
               </Suspense>
             </div>
@@ -324,14 +324,14 @@ export default function App() {
           */}
           {workspacesMounted && (
             <div className={viewMode === "workspaces" ? "contents" : "hidden"}>
-              <Suspense fallback={null}>
+              <Suspense fallback={<ViewFallback />}>
                 <WorkspacesView />
               </Suspense>
             </div>
           )}
 
           {settingsMounted && (
-            <Suspense fallback={null}>
+            <Suspense fallback={<ViewFallback />}>
               <SettingsModal open={showSettings} />
             </Suspense>
           )}

@@ -37,6 +37,9 @@ import { Page, PageBody, PageHeader, PageToolbar } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
 import { RefreshButton } from "../ui/RefreshButton";
 import { SearchInput } from "../ui/SearchInput";
+import { Tooltip } from "../ui/Tooltip";
+import { Pill } from "../ui/Pill";
+import { EDITOR_DRAWER_MIN_HEIGHT_CLASS } from "../asset/EditorUi";
 import { ListItem, ListPane } from "../ui/ListPane";
 import {
   EmptyBlock,
@@ -77,6 +80,14 @@ import { useAppSettingsStore } from "../../hooks/useAppSettings";
 
 /** 右键菜单尺寸：打开目录 / 重命名 / 排序三项 / 删除 */
 const KB_MENU_HEIGHT = 240;
+
+/** 文档表列模板：表头与行必须共用同一份，避免错位 */
+const DOC_GRID_CLASS =
+  "grid grid-cols-[28px_minmax(0,1fr)_90px_130px_36px] items-center gap-3";
+/** 文档表统一水平内边距 */
+const DOC_ROW_PAD_CLASS = "px-3";
+/** 原生 checkbox 统一尺寸与强调色 */
+const CHECKBOX_CLASS = "h-3.5 w-3.5 accent-accent";
 
 type UploadKind = "files" | "folders";
 
@@ -432,7 +443,7 @@ export function KnowledgeView() {
         {loading && bases.length === 0 ? (
           /* 骨架屏与真实布局同构：左侧知识库列表 + 右侧文档区，数据到达时只换内容 */
           <div className="ui-skeleton-delay flex min-h-0 flex-1">
-            <ListPane title={t("assets.kb.title")} hue="blue">
+            <ListPane title={t("assets.kb.title")}>
               <SkeletonList rows={6} label={t("assets.kb.scanning")} />
             </ListPane>
             <div className="flex min-w-0 flex-1 flex-col">
@@ -451,7 +462,6 @@ export function KnowledgeView() {
             {/* 左：知识库列表 */}
             <ListPane
               title={t("assets.kb.title")}
-              hue="blue"
               count={bases.length}
               action={
                 <IconButton
@@ -461,8 +471,7 @@ export function KnowledgeView() {
                   onClick={() => setCreateOpen(true)}
                 />
               }
-            >
-              <div className="px-1 pb-2">
+              toolbar={
                 <SearchInput
                   size="sm"
                   widthClass="w-full"
@@ -470,7 +479,8 @@ export function KnowledgeView() {
                   onChange={setBaseQuery}
                   placeholder={t("assets.kb.searchPlaceholder")}
                 />
-              </div>
+              }
+            >
               {filteredBases.length === 0 ? (
                 <FilterEmpty
                   title={t("assets.kb.filterEmpty", { query: baseQuery.trim() })}
@@ -510,7 +520,6 @@ export function KnowledgeView() {
             <div className="flex min-w-0 flex-1 flex-col">
               <PageHeader
                 title={selected?.name ?? t("assets.kb.title")}
-                hue="blue"
                 icon={<Library className="h-4 w-4" />}
                 subtitle={selected?.path}
                 badge={
@@ -521,15 +530,15 @@ export function KnowledgeView() {
                         {formatBytes(selected.totalBytes)}
                       </span>
                       {(usageCount.get(selected.id) ?? 0) > 0 && (
-                        <span
-                          title={t("assets.kb.usageTitle")}
-                          className="flex shrink-0 items-center gap-1 ui-type-sub text-success"
-                        >
-                          <Users className="h-3 w-3" />
-                          {t("assets.kb.employeeCount", {
-                            count: usageCount.get(selected.id) ?? 0,
-                          })}
-                        </span>
+                        <Tooltip content={t("assets.kb.usageTitle")}>
+                          <span tabIndex={0} aria-label={t("assets.kb.usageTitle")} className="inline-flex">
+                            <Pill variant="success" icon={<Users className="h-3 w-3" />}>
+                              {t("assets.kb.employeeCount", {
+                                count: usageCount.get(selected.id) ?? 0,
+                              })}
+                            </Pill>
+                          </span>
+                        </Tooltip>
                       )}
                     </>
                   ) : undefined
@@ -577,55 +586,57 @@ export function KnowledgeView() {
               {/* 面包屑 + 检索 */}
               <PageToolbar>
                 <div className="flex min-w-0 flex-1 items-center gap-1 ui-type-note text-text-muted">
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="xs"
                     onClick={() => setSubPath("")}
-                    className={`truncate rounded-sm px-1.5 py-0.5 transition-colors hover:bg-surface-hover hover:text-text ${
-                      crumbs.length === 0 ? "text-text" : ""
-                    }`}
+                    className={`truncate ${crumbs.length === 0 ? "text-text" : ""}`}
                   >
                     {selected?.name ?? t("assets.kb.allDocuments")}
-                  </button>
+                  </Button>
                   {crumbs.map((crumb, index) => {
                     const path = crumbs.slice(0, index + 1).join("/");
                     const active = index === crumbs.length - 1;
                     return (
                       <span key={path} className="flex min-w-0 items-center gap-1">
                         <ChevronRight className="h-3 w-3 shrink-0 opacity-60" />
-                        <button
-                          type="button"
+                        <Button
+                          variant="ghost"
+                          size="xs"
                           onClick={() => setSubPath(path)}
-                          className={`truncate rounded-sm px-1.5 py-0.5 transition-colors hover:bg-surface-hover hover:text-text ${
-                            active ? "text-text" : ""
-                          }`}
+                          className={`truncate ${active ? "text-text" : ""}`}
                         >
                           {crumb}
-                        </button>
+                        </Button>
                       </span>
                     );
                   })}
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setScopeAll((value) => !value)}
-                    title={
+                  <Tooltip
+                    content={
                       scopeAll
                         ? t("assets.kb.scopeAllTitle")
                         : t("assets.kb.scopeCurrentTitle")
                     }
-                    className={`flex items-center gap-1 rounded-md border px-2 py-1 ui-type-sub transition-colors ${
-                      scopeAll
-                        ? "border-accent/30 bg-accent-soft font-medium text-accent"
-                        : "border-border text-text-secondary hover:bg-surface-hover hover:text-text"
-                    }`}
                   >
-                    <Library className="h-3 w-3" />
-                    {scopeAll
-                      ? t("assets.kb.scopeAll")
-                      : t("assets.kb.scopeCurrent")}
-                  </button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={<Library className="h-3 w-3" />}
+                      onClick={() => setScopeAll((value) => !value)}
+                      className={`border ${
+                        scopeAll
+                          ? "border-accent/30 bg-accent-soft font-medium text-accent"
+                          : "border-border text-text-secondary"
+                      }`}
+                    >
+                      {scopeAll
+                        ? t("assets.kb.scopeAll")
+                        : t("assets.kb.scopeCurrent")}
+                    </Button>
+                  </Tooltip>
 
                   <SearchInput
                     value={query}
@@ -674,11 +685,12 @@ export function KnowledgeView() {
                     uploading={uploading}
                   />
                 ) : (
-                  <div className="overflow-hidden rounded-xl border border-border bg-surface-2/40">
-                    <div className="sticky top-0 z-10 grid grid-cols-[28px_minmax(0,1fr)_90px_130px_36px] items-center gap-3 border-b border-border bg-surface-2 px-3 py-2 ui-type-sub font-medium text-text-muted">
+                  <div className="overflow-hidden rounded-xl border border-border bg-surface-2">
+                    <div className={`sticky top-0 z-10 ${DOC_GRID_CLASS} border-b border-border bg-surface-2 ${DOC_ROW_PAD_CLASS} py-2 ui-type-sub font-medium text-text-muted`}>
                       <input
                         type="checkbox"
                         checked={allSelected}
+                        aria-label={t("assets.kb.selectAll")}
                         onChange={() =>
                           setSelectedPaths(
                             allSelected
@@ -688,9 +700,7 @@ export function KnowledgeView() {
                                 ),
                           )
                         }
-                        title={t("assets.kb.selectAll")}
-                        className="h-3.5 w-3.5"
-                        style={{ accentColor: "var(--c-accent)" }}
+                        className={CHECKBOX_CLASS}
                       />
                       <span>{t("assets.kb.colName")}</span>
                       <span className="text-right">{t("assets.kb.colSize")}</span>
@@ -705,10 +715,8 @@ export function KnowledgeView() {
                       return (
                         <div
                           key={document.relativePath}
-                          className={`ui-cv-row group grid grid-cols-[28px_minmax(0,1fr)_90px_130px_36px] items-center gap-3 border-b border-border/40 px-3.5 py-2.5 transition-colors last:border-b-0 ${
-                            checked
-                              ? "bg-selected"
-                              : "hover:bg-surface-hover/50"
+                          className={`ui-cv-row group ${DOC_GRID_CLASS} border-b border-border/40 ${DOC_ROW_PAD_CLASS} py-2.5 transition-colors last:border-b-0 ${
+                            checked ? "bg-selected" : "hover:bg-surface-hover"
                           }`}
                         >
                           <input
@@ -725,9 +733,8 @@ export function KnowledgeView() {
                                 return next;
                               })
                             }
-                            title={t("assets.kb.select")}
-                            className="h-3.5 w-3.5"
-                            style={{ accentColor: "var(--c-accent)" }}
+                            aria-label={`${t("assets.kb.select")} ${document.name}`}
+                            className={CHECKBOX_CLASS}
                           />
 
                           <button
@@ -746,7 +753,7 @@ export function KnowledgeView() {
                             className="flex min-w-0 items-center gap-2 text-left"
                           >
                             {document.isDirectory ? (
-                              <Folder className="h-4 w-4 shrink-0 text-agent-amber" />
+                              <Folder className="h-4 w-4 shrink-0 text-accent" />
                             ) : (
                               <FileTypeIcon name={document.name} size={16} />
                             )}
@@ -757,16 +764,21 @@ export function KnowledgeView() {
                               <ChevronRight className="h-3 w-3 shrink-0 text-text-muted" />
                             )}
                             {!document.isDirectory && !document.indexed && (
-                              <span
-                                title={
+                              <Tooltip
+                                content={
                                   isTextFile(document.name)
                                     ? t("assets.kb.unindexedTooLarge")
                                     : t("assets.kb.unindexedNonText")
                                 }
-                                className="shrink-0 text-micro text-agent-amber"
                               >
-                                {t("assets.kb.unindexed")}
-                              </span>
+                                <span
+                                  tabIndex={0}
+                                  aria-label={t("assets.kb.unindexed")}
+                                  className="shrink-0 ui-type-sub text-warning"
+                                >
+                                  {t("assets.kb.unindexed")}
+                                </span>
+                              </Tooltip>
                             )}
                           </button>
 
@@ -780,29 +792,30 @@ export function KnowledgeView() {
                               ? "—"
                               : formatAssetTime(document.updatedAt, locale)}
                           </span>
-                          <button
-                            type="button"
+                          <IconButton
+                            icon={<Trash2 className="h-3.5 w-3.5" />}
+                            label={t("common.delete")}
+                            size="xs"
+                            tone="danger"
                             onClick={() =>
                               void handleDeleteDocuments([document.relativePath])
                             }
-                            title={t("common.delete")}
-                            className="rounded-lg p-1.5 text-text-muted opacity-0 transition-colors hover:bg-error-bg hover:text-error focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                            className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+                          />
                         </div>
                       );
                     })}
                     {documents.length > visibleDocCount && (
-                      <button
-                        type="button"
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         onClick={() => setVisibleDocCount((value) => value + 50)}
-                        className="w-full border-t border-border/40 py-2.5 ui-type-note text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
+                        className="w-full rounded-none border-t border-border/40"
                       >
                         {t("assets.kb.loadMore", {
                           count: documents.length - visibleDocCount,
                         })}
-                      </button>
+                      </Button>
                     )}
                   </div>
                 )}
@@ -810,7 +823,7 @@ export function KnowledgeView() {
 
               {/* 批量操作条 */}
               {selectedPaths.size > 0 && !searchingNow && (
-                <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-surface-2/40 px-card py-2">
+                <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-surface-2 px-card py-2">
                   <span className="ui-type-note text-text-secondary">
                     {t("assets.kb.selectedCount", {
                       count: selectedPaths.size,
@@ -824,14 +837,14 @@ export function KnowledgeView() {
                     >
                       {t("assets.kb.cancelSelection")}
                     </Button>
-                    <button
-                      type="button"
+                    <Button
+                      variant="dangerSoft"
+                      size="sm"
+                      icon={<Trash2 className="h-3.5 w-3.5" />}
                       onClick={() => void handleDeleteDocuments([...selectedPaths])}
-                      className="flex items-center gap-1.5 rounded-lg border border-error/25 bg-error-bg px-3 py-1.5 ui-type-label text-error transition-colors hover:bg-error/10"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
                       {t("common.delete")}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -987,7 +1000,6 @@ function SearchResults({
     return (
       <EmptyState
         size="compact"
-        hue="blue"
         icon={<Search />}
         title={t("assets.kb.noMatches", { query: query.trim() })}
         description={t("assets.kb.searchDesc")}
@@ -1003,12 +1015,15 @@ function SearchResults({
           {result.total >= 50 ? t("assets.kb.maxShown") : ""}
         </span>
         {result.degraded && (
-          <span
-            title={t("assets.kb.degradedTitle")}
-            className="ui-type-sub text-agent-amber"
-          >
-            {t("assets.kb.degraded")}
-          </span>
+          <Tooltip content={t("assets.kb.degradedTitle")}>
+            <span
+              tabIndex={0}
+              aria-label={t("assets.kb.degradedTitle")}
+              className="ui-type-sub text-warning"
+            >
+              {t("assets.kb.degraded")}
+            </span>
+          </Tooltip>
         )}
       </div>
 
@@ -1017,7 +1032,7 @@ function SearchResults({
           key={`${hit.kbId}:${hit.relativePath}`}
           type="button"
           onClick={() => onOpen(hit.kbId, hit.relativePath)}
-          className="flex w-full items-start gap-3 rounded-xl border border-border bg-surface-2/40 p-3 text-left transition-colors hover:border-border-strong hover:bg-surface-2/40"
+          className="flex w-full items-start gap-3 rounded-xl border border-border bg-surface-2 p-3 text-left transition-colors hover:border-border-strong hover:bg-surface-hover"
         >
           <FileTypeIcon name={hit.relativePath} size={20} className="mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1">
@@ -1246,7 +1261,7 @@ function KnowledgePreview({
             message={error}
           />
         ) : !textual ? (
-          <div className="flex items-start gap-2 rounded-lg border border-border bg-surface-2/40 p-3 ui-type-body text-text-secondary">
+          <div className="flex items-start gap-2 rounded-lg border border-border bg-surface-2 p-3 ui-type-body text-text-secondary">
             <FileText className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
             <div>
               {t("assets.kb.nonTextHint")}
@@ -1255,7 +1270,7 @@ function KnowledgePreview({
         ) : (
           <div className="flex min-h-0 flex-1 flex-col">
             {meta?.truncated && (
-              <div className="mb-2 shrink-0 rounded-lg border border-border bg-surface-2/40 p-3 ui-type-note text-text-muted">
+              <div className="mb-2 shrink-0 rounded-lg border border-border bg-surface-2 p-3 ui-type-note text-text-muted">
                 {t("assets.kb.truncatedHint")}
               </div>
             )}
@@ -1269,7 +1284,7 @@ function KnowledgePreview({
               value={draft}
               onChange={setDraft}
               readOnly={meta?.truncated}
-              minHeightClass="min-h-[420px]"
+              minHeightClass={EDITOR_DRAWER_MIN_HEIGHT_CLASS}
             />
           </div>
         )}
@@ -1412,7 +1427,10 @@ function KnowledgeFormModal({
       </div>
 
       {error && (
-        <p className="mt-3 rounded-lg border border-error/40 bg-error-bg p-2.5 ui-type-note text-error">
+        <p
+          role="alert"
+          className="mt-3 rounded-lg border border-error/40 bg-error-bg p-inset ui-type-note text-error"
+        >
           {error}
         </p>
       )}
@@ -1491,16 +1509,25 @@ function FolderFormModal({
         parent: parentLabel || t("assets.kb.kbRoot"),
       })}
     >
-      <TextInput
-        autoFocus
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") void handleCreate();
-        }}
-        placeholder={t("assets.kb.folderPlaceholder")}
-      />
-      {error && <p className="mt-2 ui-type-note text-error">{error}</p>}
+      <Field
+        label={t("assets.kb.fieldName")}
+        required
+        hint={error ? <span className="text-error">{error}</span> : undefined}
+      >
+        <TextInput
+          autoFocus
+          aria-invalid={error ? true : undefined}
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value);
+            if (error) setError(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") void handleCreate();
+          }}
+          placeholder={t("assets.kb.folderPlaceholder")}
+        />
+      </Field>
 
       <DialogActions>
         <Button onClick={onClose}>{t("common.cancel")}</Button>
@@ -1525,7 +1552,6 @@ function EmptyKnowledge({ onCreate }: { onCreate: () => void }) {
   const t = useT();
   return (
     <EmptyState
-      hue="blue"
       icon={<Library />}
       title={t("assets.kb.emptyTitle")}
       description={t("assets.kb.emptyDesc")}

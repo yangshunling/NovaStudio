@@ -35,7 +35,6 @@ interface SelectProps {
   className?: string;
   /** 浮层最小宽度；默认 180，长选项可单独调大 */
   minMenuWidth?: number;
-  title?: string;
   "aria-label"?: string;
   /** Field cloneElement 注入：把外层 label / 说明关联到触发按钮 */
   id?: string;
@@ -51,7 +50,6 @@ export function Select({
   disabled = false,
   className = "",
   minMenuWidth = 180,
-  title,
   "aria-label": ariaLabel,
   id,
   "aria-labelledby": ariaLabelledBy,
@@ -151,7 +149,6 @@ export function Select({
         id={id}
         type="button"
         disabled={disabled}
-        title={title}
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}

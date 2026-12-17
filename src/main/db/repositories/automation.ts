@@ -1,11 +1,11 @@
 /**
  * 自动化任务操作（SQLite repository）
  *
- * 只包含该领域的 SQL 与行映射；连接与语句缓存见 ../connection。
+ * 只包含该领域的 SQL 与行映射；连接与语句缓存通过显式传入的 DbContext 提供。
  */
 
 import { randomUUID } from "crypto";
-import { prepare } from "../connection";
+import type { DbContext } from "../context";
 import { buildUpdate } from "../build-update";
 import type { AutomationStatus, AutomationTask } from "../../../shared/types";
 
@@ -13,27 +13,27 @@ import type { AutomationStatus, AutomationTask } from "../../../shared/types";
 // 自动化任务操作
 // ============================================================================
 
-export function listAutomationTasks(): AutomationTask[] {
-  const rows = prepare("SELECT * FROM automation_tasks ORDER BY created_at DESC").all() as any[];
+export function listAutomationTasks(ctx: DbContext): AutomationTask[] {
+  const rows = ctx.prepare("SELECT * FROM automation_tasks ORDER BY created_at DESC").all() as any[];
   return rows.map(rowToAutomationTask);
 }
 
-export function getAutomationTask(id: string): AutomationTask | null {
-  const row = prepare("SELECT * FROM automation_tasks WHERE id = ?").get(id) as any;
+export function getAutomationTask(ctx: DbContext, id: string): AutomationTask | null {
+  const row = ctx.prepare("SELECT * FROM automation_tasks WHERE id = ?").get(id) as any;
   return row ? rowToAutomationTask(row) : null;
 }
 
 /** 按执行会话反查自动化任务（自动化会话在 sessions 表里 source 也是 chat） */
-export function getAutomationTaskBySessionId(
+export function getAutomationTaskBySessionId(ctx: DbContext,
   sessionId: string,
 ): AutomationTask | null {
-  const row = prepare(
+  const row = ctx.prepare(
     "SELECT * FROM automation_tasks WHERE session_id = ? ORDER BY created_at DESC LIMIT 1",
   ).get(sessionId) as any;
   return row ? rowToAutomationTask(row) : null;
 }
 
-export function createAutomationTask(
+export function createAutomationTask(ctx: DbContext,
   prompt: string,
   projectId: string,
   agentId: string,
@@ -41,7 +41,7 @@ export function createAutomationTask(
 ): AutomationTask {
   const id = randomUUID();
   const now = Date.now();
-  prepare(
+  ctx.prepare(
     "INSERT INTO automation_tasks (id, prompt, project_id, agent_id, employee_id, status, session_id, created_at, started_at, completed_at, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
   ).run(id, prompt, projectId, agentId, employeeId, "pending", null, now, null, null, null);
   return { id, prompt, projectId, agentId, employeeId, status: "pending", sessionId: null, createdAt: now, startedAt: null, completedAt: null, error: null };
@@ -57,16 +57,16 @@ const AUTOMATION_TASK_COLUMNS: Record<string, string> = {
   error: "error",
 };
 
-export function updateAutomationTask(id: string, fields: Partial<Omit<AutomationTask, "id" | "prompt" | "projectId" | "agentId" | "createdAt">>): void {
+export function updateAutomationTask(ctx: DbContext, id: string, fields: Partial<Omit<AutomationTask, "id" | "prompt" | "projectId" | "agentId" | "createdAt">>): void {
   const update = buildUpdate(fields, AUTOMATION_TASK_COLUMNS);
   if (!update) return;
-  prepare(
+  ctx.prepare(
     `UPDATE automation_tasks SET ${update.set} WHERE id = ?`,
   ).run(...update.values, id);
 }
 
-export function deleteAutomationTask(id: string): void {
-  prepare("DELETE FROM automation_tasks WHERE id = ?").run(id);
+export function deleteAutomationTask(ctx: DbContext, id: string): void {
+  ctx.prepare("DELETE FROM automation_tasks WHERE id = ?").run(id);
 }
 
 function rowToAutomationTask(row: any): AutomationTask {

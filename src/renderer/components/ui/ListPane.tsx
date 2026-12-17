@@ -16,6 +16,7 @@ import type {
   MouseEvent,
 } from "react";
 import { PAGE_HUE_VAR, type PageHue } from "./Page";
+import { Tooltip } from "./Tooltip";
 
 /** 拖拽落点：放在目标行的上方或下方 */
 export type DropPosition = "before" | "after";
@@ -155,6 +156,7 @@ export function ListItem({
         className="ui-list-rail absolute left-0 top-1/2 h-5 w-indicator -translate-y-1/2 rounded-full"
       />
 
+      <Tooltip content={titleAttr ?? ""} disabled={!titleAttr}>
       <button
         type="button"
         onClick={onClick}
@@ -174,7 +176,6 @@ export function ListItem({
             clientY: Math.min(window.innerHeight - 8, rect.bottom - 4),
           } as unknown as MouseEvent);
         }}
-        title={titleAttr}
         aria-current={active ? "true" : undefined}
         aria-haspopup={onContextMenu ? "menu" : undefined}
         className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-2 text-left"
@@ -212,6 +213,7 @@ export function ListItem({
 
         {trailing}
       </button>
+      </Tooltip>
     </div>
   );
 }

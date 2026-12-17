@@ -117,13 +117,13 @@ export function ContextGauge({
     ratio >= 0.9
       ? "text-error"
       : ratio >= 0.7
-        ? "text-agent-amber"
+        ? "text-warning"
         : "text-accent";
   const fill =
     ratio >= 0.9
       ? "bg-error"
       : ratio >= 0.7
-        ? "bg-agent-amber"
+        ? "bg-warning"
         : "bg-accent";
 
   /*
@@ -139,7 +139,7 @@ export function ContextGauge({
     ratio >= 0.9
       ? "stroke-error"
       : ratio >= 0.7
-        ? "stroke-agent-amber"
+        ? "stroke-warning"
         : "stroke-accent";
 
   const latestCache =

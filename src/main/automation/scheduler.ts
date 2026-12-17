@@ -24,7 +24,12 @@ import type { Emit } from "../../shared/contracts/ipc";
 import type { AgentService } from "../agents/agent-service";
 import { BASE_CHAT_NAME } from "../agents/chat-identity";
 import { prepareSessionChatRun } from "../sessions/runtime";
-import * as db from "../db/sqlite";
+import type { DbContext } from "../db/context";
+import { getAutomationTask, listAutomationTasks, updateAutomationTask } from "../db/repositories/automation";
+import { getDigitalEmployee } from "../db/repositories/employees";
+import { getProject } from "../db/repositories/projects";
+import { createSession, setSessionConfigDir, touchSession } from "../db/repositories/sessions";
+import { getSetting } from "../db/repositories/settings";
 import { t } from "../i18n";
 
 /**
@@ -64,16 +69,16 @@ export interface AutomationScheduler {
 }
 
 /** 读取轮询周期：来自设置（秒），非法值回退默认，并夹在硬下限内 */
-function pollIntervalMs(): number {
-  const raw = db.getSetting("automationPollIntervalSec");
+function pollIntervalMs(ctx: DbContext): number {
+  const raw = getSetting(ctx, "automationPollIntervalSec");
   const sec = raw === null ? NaN : Number(raw);
   if (!Number.isFinite(sec) || sec < 1) return DEFAULT_POLL_INTERVAL_MS;
   return Math.max(Math.floor(sec) * 1000, MIN_POLL_INTERVAL_MS);
 }
 
 /** 读取并发上限：来自设置，非法值回退默认，并夹在硬上限内 */
-function concurrencyLimit(): number {
-  const raw = db.getSetting("automationConcurrency");
+function concurrencyLimit(ctx: DbContext): number {
+  const raw = getSetting(ctx, "automationConcurrency");
   const n = raw === null ? NaN : Number(raw);
   if (!Number.isFinite(n) || n < 1) return DEFAULT_CONCURRENCY;
   return Math.min(Math.floor(n), MAX_CONCURRENCY);
@@ -83,6 +88,7 @@ function concurrencyLimit(): number {
 export function createScheduler(
   agentService: AgentService,
   transport: SchedulerTransport,
+  ctx: DbContext,
 ): AutomationScheduler {
   const { emit, flushEvents } = transport;
   let timer: NodeJS.Timeout | null = null;
@@ -97,10 +103,10 @@ export function createScheduler(
   /** 更新任务状态并推送变更 */
   function patchTask(
     id: string,
-    patch: Parameters<typeof db.updateAutomationTask>[1],
+    patch: Parameters<typeof updateAutomationTask>[2],
   ): void {
-    db.updateAutomationTask(id, patch);
-    const task = db.getAutomationTask(id);
+    updateAutomationTask(ctx, id, patch);
+    const task = getAutomationTask(ctx, id);
     if (task) emit("automation:updated", task);
   }
 
@@ -110,7 +116,7 @@ export function createScheduler(
    * 不清理的话这些任务会永远停在「执行中」列转圈（既跑不了也停不下来）。
    */
   function recoverStuckTasks(): void {
-    for (const task of db.listAutomationTasks()) {
+    for (const task of listAutomationTasks(ctx)) {
       if (task.status !== "running") continue;
       patchTask(task.id, {
         status: "failed",
@@ -124,12 +130,11 @@ export function createScheduler(
     if (ticking || stopped) return;
     ticking = true;
     try {
-      const slots = concurrencyLimit() - running.size;
+      const slots = concurrencyLimit(ctx) - running.size;
       if (slots <= 0) return;
 
       // listAutomationTasks 是倒序（最新在前），最早的 pending 在末尾，故反转
-      const pending = db
-        .listAutomationTasks()
+      const pending = listAutomationTasks(ctx)
         .filter((t) => t.status === "pending")
         .reverse();
 
@@ -170,10 +175,10 @@ export function createScheduler(
     if (stopped || stopping.has(task.id)) return;
     patchTask(task.id, { status: "running", startedAt: Date.now() });
 
-    const project = db.getProject(task.projectId);
+    const project = getProject(ctx, task.projectId);
     if (!project) throw new Error(t("automation.error.projectNotFound"));
 
-    const cwd = agentService.resolveCwd(project.cwd, db.getSetting("defaultCwd"));
+    const cwd = agentService.resolveCwd(project.cwd, getSetting(ctx, "defaultCwd"));
 
     /*
      * 执行人：任务创建时已校验过，但员工可能在排队期间被停用 / 删除，
@@ -181,7 +186,7 @@ export function createScheduler(
      */
     let employee: DigitalEmployee | null = null;
     if (task.employeeId) {
-      const found = db.getDigitalEmployee(task.employeeId);
+      const found = getDigitalEmployee(ctx, task.employeeId);
       if (!found) throw new Error(t("automation.error.employeeMissing"));
       if (!found.enabled) {
         throw new Error(
@@ -196,7 +201,7 @@ export function createScheduler(
      * 来源必须标成 automation：它只服务任务详情，不能出现在会话列表里
      * （listSessions 只取 source = 'chat'）。
      */
-    const session = db.createSession(
+    const session = createSession(ctx, 
       task.agentId,
       task.projectId,
       cwd,
@@ -206,7 +211,7 @@ export function createScheduler(
       employee?.id ?? null,
     );
     patchTask(task.id, { sessionId: session.id });
-    db.touchSession(session.id, { countDelta: 1 });
+    touchSession(ctx, session.id, { countDelta: 1 });
 
     // 与聊天一致：按执行人物化运行时（配置目录 / MCP / 技能 / 系统提示词）
     let run: Awaited<ReturnType<typeof prepareSessionChatRun>>;
@@ -219,7 +224,7 @@ export function createScheduler(
         }),
       );
     }
-    if (run.configDir) db.setSessionConfigDir(session.id, run.configDir);
+    if (run.configDir) setSessionConfigDir(ctx, session.id, run.configDir);
     if (run.warnings.length > 0) {
       console.warn(
         `[automation] 会话运行时警告：\n${run.warnings.join("\n")}`,
@@ -233,7 +238,7 @@ export function createScheduler(
      */
     if (stopped || stopping.has(task.id)) {
       try {
-        db.touchSession(session.id, { countDelta: -1 });
+        touchSession(ctx, session.id, { countDelta: -1 });
       } catch {
         // 退出竞态下数据库可能已关闭，忽略
       }
@@ -290,7 +295,7 @@ export function createScheduler(
       return;
     }
 
-    db.touchSession(session.id, { countDelta: 1 });
+    touchSession(ctx, session.id, { countDelta: 1 });
     emit("agent:done", {
       sessionId: session.id,
       exitCode: outcome.exitCode,
@@ -330,7 +335,7 @@ export function createScheduler(
           } finally {
             if (timer) arm();
           }
-        }, pollIntervalMs());
+        }, pollIntervalMs(ctx));
       };
       arm();
     },
@@ -345,7 +350,7 @@ export function createScheduler(
       // 否则 Electron 退出后子进程会成为孤儿，或准备完成后又拉起新进程。
       for (const taskId of running) {
         stopping.add(taskId);
-        const task = db.getAutomationTask(taskId);
+        const task = getAutomationTask(ctx, taskId);
         if (task?.sessionId) agentService.abort(task.sessionId);
       }
     },
@@ -355,7 +360,7 @@ export function createScheduler(
     },
 
     stopTask(taskId: string): boolean {
-      const task = db.getAutomationTask(taskId);
+      const task = getAutomationTask(ctx, taskId);
       if (!task || task.status !== "running") return false;
 
       // 先登记「用户停止」：即使此刻进程刚结束，也不会被覆写成完成

@@ -5,7 +5,9 @@
  * 每次创建 / 更新都会重新计算下次触发时间：用户改完规则后不必等下一个轮询周期。
  */
 
-import * as db from "../../db/sqlite";
+import { getDbContext } from "../../db/default-context";
+import { createWorkflowTrigger, deleteWorkflowTrigger, listWorkflowTriggerBindings, listWorkflowTriggerIdsForWorkflow, listWorkflowTriggers, setWorkflowTriggers, updateWorkflowTrigger } from "../../db/repositories/triggers";
+import { getWorkflow } from "../../db/repositories/workflows";
 import { handle } from "../register";
 import { t } from "../../i18n";
 import {
@@ -27,11 +29,11 @@ function normalizeDraft(draft: WorkflowTriggerDraft): WorkflowTriggerDraft {
 }
 
 export function registerTriggerHandlers(): void {
-  handle("triggers:list", () => db.listWorkflowTriggers());
+  handle("triggers:list", () => listWorkflowTriggers(getDbContext()));
 
   handle("triggers:create", ({ draft }) => {
     const normalized = normalizeDraft(draft);
-    return db.createWorkflowTrigger(
+    return createWorkflowTrigger(getDbContext(), 
       normalized,
       normalized.enabled ? nextTriggerFireAt(normalized.schedule) : null,
     );
@@ -39,24 +41,24 @@ export function registerTriggerHandlers(): void {
 
   handle("triggers:update", ({ id, draft }) => {
     const normalized = normalizeDraft(draft);
-    return db.updateWorkflowTrigger(
+    return updateWorkflowTrigger(getDbContext(), 
       id,
       normalized,
       normalized.enabled ? nextTriggerFireAt(normalized.schedule) : null,
     );
   });
 
-  handle("triggers:delete", ({ id }) => db.deleteWorkflowTrigger(id));
+  handle("triggers:delete", ({ id }) => deleteWorkflowTrigger(getDbContext(), id));
 
-  handle("triggers:bindings", () => db.listWorkflowTriggerBindings());
+  handle("triggers:bindings", () => listWorkflowTriggerBindings(getDbContext()));
 
   handle("triggers:bindingsForWorkflow", ({ workflowId }) =>
-    db.listWorkflowTriggerIdsForWorkflow(workflowId),
+    listWorkflowTriggerIdsForWorkflow(getDbContext(), workflowId),
   );
 
   handle("triggers:setForWorkflow", ({ workflowId, triggerIds }) => {
-    if (!db.getWorkflow(workflowId)) return false;
-    db.setWorkflowTriggers(workflowId, triggerIds);
+    if (!getWorkflow(getDbContext(), workflowId)) return false;
+    setWorkflowTriggers(getDbContext(), workflowId, triggerIds);
     return true;
   });
 }

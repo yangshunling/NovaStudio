@@ -10,6 +10,7 @@
 
 import { RefreshCw } from "lucide-react";
 import { IconButton } from "./IconButton";
+import { Spinner } from "./Spinner";
 import { useT } from "../../i18n";
 
 interface RefreshButtonProps {
@@ -40,9 +41,11 @@ export function RefreshButton({
   return (
     <IconButton
       icon={
-        <RefreshCw
-          className={`${iconClassName} ${loading ? "animate-spin" : ""}`}
-        />
+        loading ? (
+          <Spinner className={iconClassName} />
+        ) : (
+          <RefreshCw className={iconClassName} />
+        )
       }
       label={label ?? t("shell.action.refresh")}
       size={size}

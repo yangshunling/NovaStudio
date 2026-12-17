@@ -35,7 +35,10 @@ import { Button } from "../ui/Button";
 import { SearchInput } from "../ui/SearchInput";
 import { Select } from "../ui/Select";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
-import { EmptyState, ErrorState, LoadingState } from "../ui/EmptyState";
+import { OptionChips } from "../ui/OptionChips";
+import { EmptyBlock, ErrorState, LoadingState } from "../ui/EmptyState";
+import { CARD_BASE } from "../asset/AssetUi";
+import { ProgressBar } from "../asset/ProgressBar";
 import { TodoComposer } from "./TodoComposer";
 import { TodoCalendar } from "./TodoCalendar";
 import { WeeklyReportDialog } from "./WeeklyReportDialog";
@@ -59,6 +62,12 @@ import { useT } from "../../i18n";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
 
 const VIEW_TAB_IDS: TodoFilter[] = ["pending", "all", "done"];
+
+/** 页面内容与双栏布局的固定尺寸（与审计清单约定一致） */
+const CONTENT_WIDTH_CLASS = "mx-auto w-full max-w-[1120px]";
+const TWO_COLUMN_GRID_CLASS =
+  "grid grid-cols-1 gap-6 min-[1080px]:grid-cols-[minmax(0,1fr)_300px]";
+const METER_WIDTH_CLASS = "hidden w-44 shrink-0 sm:block";
 
 /** 分组表头左侧的状态点：逾期红、今天蓝，其余随文本层级递减 */
 const GROUP_TONE: Record<DueBucket, string> = {
@@ -478,7 +487,6 @@ export function TodosView() {
     <Page>
       <PageHeader
         title={t("todos.title")}
-        hue="blue"
         icon={<ListTodo className="h-4 w-4" />}
         count={pendingCount}
         countSuffix={t("todos.countSuffix")}
@@ -495,7 +503,6 @@ export function TodosView() {
               icon={<Sparkles className="h-4 w-4" />}
               disabled={loading || todos.length === 0}
               onClick={() => setReportOpen(true)}
- title={t("todos.report.buttonTitle")}
             >
               {t("todos.report.button")}
             </Button>
@@ -512,11 +519,11 @@ export function TodosView() {
       />
 
       <PageBody>
-        <div className="mx-auto w-full max-w-[1120px]">
-          <div className="grid grid-cols-1 gap-6 min-[1080px]:grid-cols-[minmax(0,1fr)_300px]">
+        <div className={CONTENT_WIDTH_CLASS}>
+          <div className={TWO_COLUMN_GRID_CLASS}>
             <div className="min-w-0">
               {/* 概览：日期主视觉 + 摘要 + 进度 */}
-              <section className="relative overflow-hidden rounded-xl border border-border bg-surface-2/40 p-4">
+              <section className={`relative overflow-hidden ${CARD_BASE}`}>
                 <div className="relative flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
@@ -527,13 +534,13 @@ export function TodosView() {
                         {weekdayLabel}
                       </span>
                       {selectedDate !== null && (
-                        <button
-                          type="button"
+                        <Button
+                          variant="ghost"
+                          size="xs"
                           onClick={() => setSelectedDate(null)}
-                          className="ui-type-sub text-accent transition-colors hover:text-accent-hover"
                         >
-                           {t("todos.backToAll")}
-                        </button>
+                          {t("todos.backToAll")}
+                        </Button>
                       )}
                     </div>
                     <p className="mt-2 max-w-md ui-type-body text-text-secondary">
@@ -542,7 +549,7 @@ export function TodosView() {
                   </div>
 
                   {meterTotal > 0 && (
-                    <div className="hidden w-44 shrink-0 sm:block">
+                    <div className={METER_WIDTH_CLASS}>
                       <div className="flex items-baseline justify-between">
                         <span className="ui-type-sub text-text-muted">
                           {meterLabel}
@@ -551,12 +558,11 @@ export function TodosView() {
                           {progress}%
                         </span>
                       </div>
-                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-hover">
-                        <div
-                          className="h-full rounded-full bg-[var(--c-progress-fill)] transition-[width] duration-500 ease-out motion-reduce:transition-none"
-                          style={{ width: `${progress}%` }}
-                        />
-                      </div>
+                      <ProgressBar
+                        value={progress}
+                        ariaLabel={meterLabel}
+                        className="mt-2"
+                      />
                       <div className="mt-1.5 ui-type-sub tabular-nums text-text-muted">
  {t("todos.completedCount", {
                           done: meterDone,
@@ -593,7 +599,7 @@ export function TodosView() {
                       </Button>
                     )
                   ) : (
-                    <div className="ui-ring flex h-8 items-center gap-1.5 rounded-md bg-input-bg px-3">
+                    <div className="ui-ring flex h-control-sm items-center gap-1.5 rounded-input bg-input-bg px-3">
                       <ArrowUpDown className="h-3.5 w-3.5 shrink-0 text-text-muted" />
                       <Select
                         value={sort}
@@ -632,73 +638,63 @@ export function TodosView() {
                         <Tag className="h-3 w-3" />
                         {t("todos.tagsLabel")}
                       </span>
-                      {allTags.map((tag) => {
-                        const active = activeTags.includes(tag);
-                        return (
-                          <button
-                            key={tag}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() => toggleTagFilter(tag)}
-                            className={`rounded-md border px-2 py-0.5 ui-type-sub transition-colors ${
-                              active
-                                ? "border-accent/30 bg-accent-soft font-medium text-accent"
-                                : "border-border bg-transparent text-text-muted hover:text-text"
-                            }`}
-                          >
-                            #{tag}
-                          </button>
-                        );
-                      })}
+                      <OptionChips
+                        mode="multi"
+                        items={allTags.map((tag) => ({
+                          id: tag,
+                          label: `#${tag}`,
+                        }))}
+                        selected={activeTags}
+                        onToggle={(id) => toggleTagFilter(String(id))}
+                      />
                       {activeTags.length > 0 && (
-                        <button
-                          type="button"
+                        <Button
+                          variant="ghost"
+                          size="xs"
                           onClick={() => setActiveTags([])}
-                          className="ml-1 ui-type-sub text-text-muted underline underline-offset-2 transition-colors hover:text-text"
                         >
                           {t("todos.clear")}
-                        </button>
+                        </Button>
                       )}
                     </div>
                   )}
 
                   {visible.length === 0 ? (
-                    <div className="mt-4 rounded-xl border border-dashed border-border bg-surface-2/40">
-                      <EmptyState
-                        icon={<Inbox />}
-                        title={emptyTitle}
-                        description={emptyHint}
-                        action={
-                          (query.trim() ||
-                            activeTags.length > 0 ||
-                            selectedDate !== null) && (
-                            <div className="flex items-center justify-center gap-4">
-                              {(query.trim() || activeTags.length > 0) && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setQuery("");
-                                    setActiveTags([]);
-                                  }}
-                                  className="ui-type-note text-accent hover:underline"
-                                >
-                                  {t("todos.clearFilters")}
-                                </button>
-                              )}
-                              {selectedDate !== null && (
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedDate(null)}
-                                  className="ui-type-note text-accent hover:underline"
-                                >
-                                  {t("todos.backToAll")}
-                                </button>
-                              )}
-                            </div>
-                          )
-                        }
-                      />
-                    </div>
+                    <EmptyBlock
+                      className="mt-4"
+                      icon={<Inbox />}
+                      title={emptyTitle}
+                      description={emptyHint}
+                      action={
+                        (query.trim() ||
+                          activeTags.length > 0 ||
+                          selectedDate !== null) && (
+                          <div className="flex items-center justify-center gap-2">
+                            {(query.trim() || activeTags.length > 0) && (
+                              <Button
+                                variant="ghost"
+                                size="xs"
+                                onClick={() => {
+                                  setQuery("");
+                                  setActiveTags([]);
+                                }}
+                              >
+                                {t("todos.clearFilters")}
+                              </Button>
+                            )}
+                            {selectedDate !== null && (
+                              <Button
+                                variant="ghost"
+                                size="xs"
+                                onClick={() => setSelectedDate(null)}
+                              >
+                                {t("todos.backToAll")}
+                              </Button>
+                            )}
+                          </div>
+                        )
+                      }
+                    />
                   ) : selectedDate !== null ? (
                     <div className="mt-4">
                       <TodoGroupCard
@@ -804,8 +800,8 @@ function TodoGroupCard({
         : "text-text-secondary";
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-surface-2/40">
-      <header className="flex items-center gap-2 border-b border-border/60 bg-surface-hover/35 px-4 py-2.5">
+    <section className="overflow-hidden rounded-xl border border-border bg-surface-2">
+      <header className="flex items-center gap-2 border-b border-border bg-surface-hover px-4 py-2.5">
         <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${dot}`} />
         <h3 className={`ui-type-note font-medium ${labelTone}`}>{label}</h3>
         <span className="ui-type-sub tabular-nums text-text-muted">

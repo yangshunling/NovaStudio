@@ -4,7 +4,7 @@
  * 与 Skill / MCP 同构：磁盘目录是唯一事实来源。
  * - 每个知识库 = ~/.novastudio/knowledge/<slug>/，元信息存目录内 .kb.json
  * - 接受任意格式文件；只有文本类文件进入全文索引并被解析为正文
- * - 全文索引落在 SQLite FTS5（trigram），磁盘删除 / 外部修改会在检索前自动同步
+ * - 全文索引落在 SQLite FTS5（trigram），磁盘删除 / 外部修改由 watcher 事件驱动同步
  *
  * 本模块只负责扫描、文件 CRUD 与索引同步；运行时如何注入给数字员工
  * 在 knowledge/runtime.ts，IPC 选择框在 ipc/handlers/knowledge.ts。
@@ -15,13 +15,14 @@ import { t } from "../i18n";
 import { copyFile, mkdir, readFile, readdir, rm, stat } from "fs/promises";
 import { basename, extname, join, relative, resolve, sep } from "path";
 import { isTextFile } from "../../shared/file-kinds";
+import { getDbContext } from "../db/default-context";
 import {
   deleteKnowledgeDocument,
   deleteKnowledgeDocumentsByKb,
   getKnowledgeIndexMeta,
   searchKnowledgeDocuments,
   upsertKnowledgeDocument,
-} from "../db/sqlite";
+} from "../db/repositories/knowledge";
 import { DATA_DIR, isInside, isInsideReal } from "../utils/paths";
 import { createCachedList } from "../utils/cached-list";
 import { walkDirectory } from "../utils/walk";
@@ -303,6 +304,33 @@ export function listKnowledgeBases(): Promise<KnowledgeBaseAsset[]> {
   return listCache.get();
 }
 
+// ============================================================================
+// 目录变更通知（供 knowledge/watcher 重新对齐监听目标）
+// ============================================================================
+
+type KnowledgeBasesChangedListener = () => void;
+const knowledgeBasesChangedListeners = new Set<KnowledgeBasesChangedListener>();
+
+/** 订阅知识库新建 / 删除；返回取消订阅函数 */
+export function onKnowledgeBasesChanged(
+  listener: KnowledgeBasesChangedListener,
+): () => void {
+  knowledgeBasesChangedListeners.add(listener);
+  return () => {
+    knowledgeBasesChangedListeners.delete(listener);
+  };
+}
+
+function notifyKnowledgeBasesChanged(): void {
+  for (const listener of knowledgeBasesChangedListeners) {
+    try {
+      listener();
+    } catch {
+      // 监听方异常不能影响知识库本身的创建 / 删除
+    }
+  }
+}
+
 export async function getKnowledgeBase(
   id: string,
 ): Promise<KnowledgeBaseAsset | null> {
@@ -467,6 +495,7 @@ export async function createKnowledgeBase(
       // 顺序文件写入失败不影响创建：该知识库落到未排序组，按名称兜底
     });
     invalidateKnowledgeBaseCache();
+    notifyKnowledgeBasesChanged();
 
     return {
       ok: true,
@@ -536,7 +565,7 @@ export async function deleteKnowledgeBase(id: string): Promise<boolean> {
   if (!asset) return false;
   try {
     await rm(asset.path, { recursive: true, force: true });
-    deleteKnowledgeDocumentsByKb(id);
+    deleteKnowledgeDocumentsByKb(getDbContext(), id);
     // 顺手清掉顺序文件里的条目，避免残留；失败不影响删除结果
     const order = await readOrderFile();
     if (order.includes(asset.slug)) {
@@ -545,6 +574,7 @@ export async function deleteKnowledgeBase(id: string): Promise<boolean> {
       );
     }
     invalidateKnowledgeBaseCache();
+    notifyKnowledgeBasesChanged();
     return true;
   } catch {
     return false;
@@ -631,13 +661,13 @@ async function indexDocument(
   const absolute = join(asset.path, document.relativePath);
 
   if (!document.indexed) {
-    deleteKnowledgeDocument(asset.id, document.relativePath);
+    deleteKnowledgeDocument(getDbContext(), asset.id, document.relativePath);
     return;
   }
 
   try {
     const content = await readFile(absolute, "utf8");
-    upsertKnowledgeDocument({
+    upsertKnowledgeDocument(getDbContext(), {
       kbId: asset.id,
       relativePath: document.relativePath,
       name: document.name,
@@ -1083,7 +1113,7 @@ export async function deleteKnowledgeDocuments(
       const documents = await collectDocumentPaths(asset, target);
       await rm(target, { recursive: true, force: true });
       for (const document of documents) {
-        deleteKnowledgeDocument(asset.id, document.relativePath);
+        deleteKnowledgeDocument(getDbContext(), asset.id, document.relativePath);
       }
     } catch {
       ok = false;
@@ -1214,7 +1244,10 @@ export async function syncKnowledgeIndex(kbId?: string): Promise<void> {
   for (const asset of targets) {
     const scan = await scanDocuments(asset.path);
     const indexed = new Map(
-      getKnowledgeIndexMeta(asset.id).map((meta) => [meta.relativePath, meta]),
+      getKnowledgeIndexMeta(getDbContext(), asset.id).map((meta) => [
+        meta.relativePath,
+        meta,
+      ]),
     );
     const alive = new Set<string>();
 
@@ -1223,7 +1256,7 @@ export async function syncKnowledgeIndex(kbId?: string): Promise<void> {
 
       if (!document.indexed) {
         if (indexed.has(document.relativePath)) {
-          deleteKnowledgeDocument(asset.id, document.relativePath);
+          deleteKnowledgeDocument(getDbContext(), asset.id, document.relativePath);
         }
         continue;
       }
@@ -1241,7 +1274,9 @@ export async function syncKnowledgeIndex(kbId?: string): Promise<void> {
 
     // 磁盘上已不存在的文档，同步删除索引
     for (const path of indexed.keys()) {
-      if (!alive.has(path)) deleteKnowledgeDocument(asset.id, path);
+      if (!alive.has(path)) {
+        deleteKnowledgeDocument(getDbContext(), asset.id, path);
+      }
     }
   }
 }
@@ -1255,11 +1290,11 @@ export async function searchKnowledge(
     return { hits: [], total: 0, query: trimmed, degraded: false };
   }
 
-  // 索引同步已移出搜索路径（见 main/index.ts 的后台定时同步），
+  // 索引同步已移出搜索路径（见 knowledge/watcher 的后台事件驱动同步），
   // 搜索只读现有索引；上传 / 编辑 / 删除会在写入时立即更新索引。
   const assets = await listKnowledgeBases();
   const byId = new Map(assets.map((asset) => [asset.id, asset]));
-  const { rows, degraded } = searchKnowledgeDocuments({
+  const { rows, degraded } = searchKnowledgeDocuments(getDbContext(), {
     query: trimmed,
     kbId,
     limit: SEARCH_LIMIT,

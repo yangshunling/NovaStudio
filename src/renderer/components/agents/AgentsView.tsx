@@ -34,6 +34,12 @@ import { useAgentInstall } from "./useAgentInstall";
 import type { AgentInstallState } from "./useAgentInstall";
 import { useAgentUpgrade } from "./useAgentUpgrade";
 import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
+import { Pill } from "../ui/Pill";
+import { Tooltip } from "../ui/Tooltip";
+import { Collapsible } from "../ui/Collapsible";
+import { OptionChips } from "../ui/OptionChips";
+import { CARD_BASE } from "../asset/AssetUi";
 import { Combobox } from "../ui/Combobox";
 import { Field, FORM_INPUT_CLASS, inputClass } from "../ui/Field";
 import { Select } from "../ui/Select";
@@ -45,6 +51,12 @@ import { useT } from "../../i18n";
 import type { TranslationKey } from "@shared/i18n";
 
 const CLAUDE_ID = "claude";
+/** 配置页卡片统一表面与内边距 */
+const SECTION_CARD_CLASS = `${CARD_BASE} scroll-mt-14`;
+/** 日志区最大高度 */
+const LOG_MAX_HEIGHT_CLASS = "max-h-52";
+/** 安装引导最小高度 */
+const INSTALL_MIN_HEIGHT_CLASS = "min-h-[60vh]";
 
 /** 模型名 / 上下文并排输入：不撑满宽度，避免上下文框把模型名挤没 */
 const SPLIT_INPUT_CLASS = inputClass({ width: "auto" });
@@ -622,26 +634,25 @@ export function AgentsView() {
     <Page>
       <PageHeader
         title={t("agents.page.title")}
-        hue="blue"
         badge={
           selected && !selected.status.installed ? (
-            <span className="ui-type-sub text-error">{t("agents.status.notInstalled")}</span>
+            <Pill variant="error">{t("agents.status.notInstalled")}</Pill>
           ) : loading ? (
-            <span className="ui-type-sub text-text-muted">{t("agents.status.loading")}</span>
+            <Pill variant="neutral">{t("agents.status.loading")}</Pill>
           ) : dirty && saveState === "error" ? (
-            <button
-              type="button"
+            <Button
+              variant="dangerLink"
+              size="xs"
               onClick={() => void handleSave()}
-              className="ui-type-sub text-error hover:underline"
             >
               {t("agents.status.saveFailedRetry")}
-            </button>
+            </Button>
           ) : saveState === "saving" ? (
-            <span className="ui-type-sub text-text-muted">{t("agents.status.saving")}</span>
+            <Pill variant="neutral">{t("agents.status.saving")}</Pill>
           ) : dirty ? (
-            <span className="ui-type-sub text-accent">{t("agents.status.unsaved")}</span>
+            <Pill variant="accent">{t("agents.status.unsaved")}</Pill>
           ) : (
-            <span className="ui-type-sub text-text-muted">{t("agents.status.synced")}</span>
+            <Pill variant="neutral">{t("agents.status.synced")}</Pill>
           )
         }
         icon={<Bot className="h-4 w-4" />}
@@ -650,11 +661,12 @@ export function AgentsView() {
             <Button
               variant="ghost"
               size="sm"
-              className=""
               icon={
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${detecting ? "animate-spin" : ""}`}
-                />
+                detecting ? (
+                  <Spinner className="h-3.5 w-3.5" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5" />
+                )
               }
               onClick={refreshAgents}
               disabled={detecting || install.installing}
@@ -667,7 +679,6 @@ export function AgentsView() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className=""
                   onClick={() => void handleDiscard()}
                   disabled={
                     !dirty || loading || saveState === "saving"
@@ -678,7 +689,6 @@ export function AgentsView() {
                 <Button
                   variant="primary"
                   size="sm"
-                  className=""
                   icon={<Save className="h-3.5 w-3.5" />}
                   loading={saveState === "saving"}
                   onClick={() => void handleSave()}
@@ -689,11 +699,12 @@ export function AgentsView() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className=""
                   icon={
-                    <RotateCw
-                      className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
-                    />
+                    loading ? (
+                      <Spinner className="h-3.5 w-3.5" />
+                    ) : (
+                      <RotateCw className="h-3.5 w-3.5" />
+                    )
                   }
                   onClick={handleReload}
                   disabled={
@@ -711,7 +722,7 @@ export function AgentsView() {
       />
 
       <div className="flex min-h-0 flex-1">
-          <ListPane title="Agent" hue="blue" count={agents.length}>
+          <ListPane title="Agent" count={agents.length}>
             {agents.length === 0 ? (
               <EmptyState
                 size="compact"
@@ -788,24 +799,19 @@ export function AgentsView() {
                       hasApiKey={settings.hasApiKey}
                     />
 
-                    <nav className="ui-glass-strong ui-ring sticky top-0 z-20 flex flex-wrap items-center gap-1 rounded-xl p-1">
-                      {SECTION_NAV.map((item) => {
-                        const active = activeSection === item.id;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => scrollToSection(item.id)}
-                            className={`rounded-lg px-3 py-1.5 ui-type-label transition-colors ${
-                              active
-                                ? "bg-surface text-text "
-                                : "text-text-muted hover:text-text"
-                            }`}
-                          >
-                            {t(item.labelKey)}
-                          </button>
-                        );
-                      })}
+                    <nav className="ui-glass-strong ui-ring sticky top-0 z-20 rounded-xl p-1">
+                                           <OptionChips
+                        mode="single"
+                        items={SECTION_NAV.map((item) => ({
+                          id: item.id,
+                          label: t(item.labelKey),
+                        }))}
+                        selected={activeSection ?? ""}
+                        onSelect={(id) => {
+                          const next = SECTION_NAV.find((item) => item.id === id);
+                          if (next) scrollToSection(next.id);
+                        }}
+                      />
                     </nav>
 
                     <SectionCard
@@ -850,22 +856,24 @@ export function AgentsView() {
                               autoComplete="off"
                               className={`${FORM_INPUT_CLASS} pr-12`}
                             />
-                            <button
-                              type="button"
-                              onClick={() => setShowKey((value) => !value)}
-                              title={
+                            <IconButton
+                              icon={
+                                showKey ? (
+                                  <EyeOff className="h-4 w-4" />
+                                ) : (
+                                  <Eye className="h-4 w-4" />
+                                )
+                              }
+                              label={
                                 showKey
                                   ? t("agents.connection.hideKey")
                                   : t("agents.connection.showKey")
                               }
-                              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
-                            >
-                              {showKey ? (
-                                <EyeOff className="h-4 w-4" />
-                              ) : (
-                                <Eye className="h-4 w-4" />
-                              )}
-                            </button>
+                              size="xs"
+                              tone="muted"
+                              onClick={() => setShowKey((value) => !value)}
+                              className="absolute right-1.5 top-1/2 -translate-y-1/2"
+                            />
                           </div>
                         </Field>
 
@@ -909,14 +917,17 @@ export function AgentsView() {
                       description={t("agents.models.desc")}
                       icon={Sparkles}
                       action={
-                        <span
-                          title={t("agents.models.dedupeTitle")}
-                          className="shrink-0 ui-type-sub tabular-nums text-text-muted"
-                        >
-                          {t("agents.models.configuredCount", {
-                            count: liveModelCount,
-                          })}
-                        </span>
+                        <Tooltip content={t("agents.models.dedupeTitle")}>
+                          <span
+                            tabIndex={0}
+                            aria-label={t("agents.models.dedupeTitle")}
+                            className="shrink-0 ui-type-sub tabular-nums text-text-muted"
+                          >
+                            {t("agents.models.configuredCount", {
+                              count: liveModelCount,
+                            })}
+                          </span>
+                        </Tooltip>
                       }
                     >
                       <div className="space-y-4">
@@ -1002,25 +1013,25 @@ export function AgentsView() {
                     >
                       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-input-bg px-3 py-2.5 ui-type-sub text-text-muted">
                         <FolderOpen className="h-3.5 w-3.5 shrink-0" />
-                        <span
-                          title={settings.settingsPath}
-                          className="min-w-0 flex-1 break-all ui-type-code-sm"
-                        >
+                        <span className="min-w-0 flex-1 break-all ui-type-code-sm">
                           {settings.settingsPath}
                         </span>
-                        <button
-                          type="button"
+                        <Button
+                          variant="ghost"
+                          size="xs"
                           onClick={handleOpenConfig}
                           disabled={opening}
-                          className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 ui-type-note text-accent transition-colors hover:bg-accent-soft disabled:opacity-50"
+                          className="text-accent"
+                          icon={
+                            opening ? (
+                              <Spinner className="h-3.5 w-3.5" />
+                            ) : (
+                              <FolderOpen className="h-3.5 w-3.5" />
+                            )
+                          }
                         >
-                          {opening ? (
-                            <Spinner className="h-3.5 w-3.5" />
-                          ) : (
-                            <FolderOpen className="h-3.5 w-3.5" />
-                          )}
-                          <span className="text-accent">{t("agents.file.openDir")}</span>
-                        </button>
+                          {t("agents.file.openDir")}
+                        </Button>
                       </div>
                       <p className="mt-2 ui-type-sub text-text-muted">
                         {settings.exists
@@ -1068,13 +1079,12 @@ export function AgentsView() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            className=""
                             icon={
-                              <RefreshCw
-                                className={`h-3.5 w-3.5 ${
-                                  upgrade.checking ? "animate-spin" : ""
-                                }`}
-                              />
+                              upgrade.checking ? (
+                                <Spinner className="h-3.5 w-3.5" />
+                              ) : (
+                                <RefreshCw className="h-3.5 w-3.5" />
+                              )
                             }
                             onClick={() => void upgrade.checkUpgrade(true)}
                             disabled={upgrade.checking || upgrade.upgrading}
@@ -1084,7 +1094,6 @@ export function AgentsView() {
                           <Button
                             variant="primary"
                             size="sm"
-                            className=""
                             loading={upgrade.upgrading}
                             icon={<ArrowUpCircle className="h-3.5 w-3.5" />}
                             onClick={() => void upgrade.runUpgrade()}
@@ -1098,7 +1107,7 @@ export function AgentsView() {
                         </div>
 
                         {(upgrade.upgrading || upgrade.log) && (
-                          <pre className="max-h-52 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-border bg-input-bg px-3 py-2 ui-type-code text-text-secondary">
+                          <pre className={`${LOG_MAX_HEIGHT_CLASS} overflow-auto whitespace-pre-wrap break-all rounded-lg border border-border bg-input-bg px-3 py-2 ui-type-code text-text-secondary`}>
                             {upgrade.log || t("agents.upgrade.inProgress")}
                           </pre>
                         )}
@@ -1137,7 +1146,7 @@ function AgentStatusCard({
     : t("agents.statusCard.followDefault");
 
   return (
-    <section className="relative overflow-hidden rounded-xl border border-border bg-surface-2/40 p-4">
+    <section className={`relative overflow-hidden ${SECTION_CARD_CLASS}`}>
       <div className="relative flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
         <div className="flex min-w-0 items-center gap-3">
           <span className="grid h-8 w-8 shrink-0 place-items-center text-text-muted">
@@ -1148,15 +1157,11 @@ function AgentStatusCard({
               <h2 className="truncate ui-type-heading text-text">
                 {agent.displayName}
               </h2>
-              <span
-                className={`ui-type-sub ${
-                  agent.status.installed ? "text-success" : "text-error"
-                }`}
-              >
+              <Pill variant={agent.status.installed ? "success" : "error"}>
                 {agent.status.installed
                   ? t("agents.list.installed")
                   : t("agents.list.notInstalled")}
-              </span>
+              </Pill>
             </div>
             <p className="mt-0.5 truncate ui-type-note text-text-muted">
               {agent.status.version
@@ -1212,18 +1217,21 @@ function StatusMetric({
   return (
     <div className="min-w-0">
       <div className="ui-type-sub text-text-muted">{label}</div>
-      <div
-        className={`mt-0.5 max-w-[150px] truncate ui-type-body font-medium ${
-          tone === "success"
-            ? "text-success"
-            : tone === "muted"
-              ? "text-text-muted"
-              : "text-text"
-        }`}
-        title={value}
-      >
-        {value}
-      </div>
+      <Tooltip content={value}>
+        <div
+          tabIndex={0}
+          aria-label={value}
+          className={`mt-0.5 min-w-0 truncate ui-type-body font-medium ${
+            tone === "success"
+              ? "text-success"
+              : tone === "muted"
+                ? "text-text-muted"
+                : "text-text"
+          }`}
+        >
+          {value}
+        </div>
+      </Tooltip>
     </div>
   );
 }
@@ -1232,10 +1240,7 @@ function VersionTile({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-border bg-input-bg px-3 py-2.5">
       <div className="ui-type-sub text-text-muted">{label}</div>
-      <div
-        title={value}
-        className="mt-0.5 truncate font-mono text-body font-medium tabular-nums text-text"
-      >
+      <div className="mt-0.5 truncate ui-type-code font-medium tabular-nums text-text">
         {value}
       </div>
     </div>
@@ -1258,17 +1263,14 @@ function SectionCard({
   children: ReactNode;
 }) {
   return (
-    <section
-      id={id}
-      className="scroll-mt-14 rounded-xl border border-border bg-surface-2/40 p-4"
-    >
+    <section id={id} className={SECTION_CARD_CLASS}>
       <div className="mb-4 flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <span className="grid h-8 w-8 shrink-0 place-items-center text-text-muted">
             <Icon className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <h2 className="ui-type-body font-medium text-text">{title}</h2>
+            <h2 className="ui-type-title text-text">{title}</h2>
             {description && (
               <p className="mt-0.5 ui-type-note text-text-muted">
                 {description}
@@ -1303,12 +1305,13 @@ function AgentInstallView({
   onCopy: () => void;
 }) {
   const t = useT();
+  const [manualOpen, setManualOpen] = useState(false);
   const installed = Boolean(install.installedVersion);
   const busy = install.installing || detecting;
 
   return (
-    <div className="mx-auto flex min-h-[60vh] w-full max-w-2xl flex-col justify-center py-2">
-      <section className="relative overflow-hidden rounded-xl border border-border bg-surface-2/40 p-6">
+    <div className={`mx-auto flex ${INSTALL_MIN_HEIGHT_CLASS} w-full max-w-2xl flex-col justify-center py-2`}>
+      <section className={`overflow-hidden ${SECTION_CARD_CLASS}`}>
         <div className="flex flex-col items-center text-center">
           <span className="relative grid h-12 w-12 place-items-center text-text-muted">
             <Bot className="h-6 w-6" />
@@ -1327,15 +1330,11 @@ function AgentInstallView({
                 ? t("agents.install.doneTitle", { name: agent.displayName })
                 : t("agents.install.title", { name: agent.displayName })}
             </h2>
-            <span
-              className={`ui-type-sub ${
-                installed ? "text-accent" : "text-error"
-              }`}
-            >
+            <Pill variant={installed ? "accent" : "error"}>
               {installed
                 ? t("agents.install.pendingDetect")
                 : t("agents.install.notInstalled")}
-            </span>
+            </Pill>
           </div>
 
           <p className="mt-2 max-w-lg ui-type-body text-text-secondary">
@@ -1345,7 +1344,6 @@ function AgentInstallView({
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
             <Button
               variant="primary"
-              className=""
               loading={install.installing}
               icon={<Download className="h-4 w-4" />}
               onClick={() => void install.runInstall()}
@@ -1359,11 +1357,12 @@ function AgentInstallView({
             </Button>
             <Button
               variant="ghost"
-              className=""
               icon={
-                <RefreshCw
-                  className={`h-4 w-4 ${detecting ? "animate-spin" : ""}`}
-                />
+                detecting ? (
+                  <Spinner className="h-4 w-4" />
+                ) : (
+                  <RefreshCw className="h-4 w-4" />
+                )
               }
               onClick={() => void onDetect()}
               disabled={busy}
@@ -1395,7 +1394,7 @@ function AgentInstallView({
         </div>
 
         {install.error && (
-          <div className="mt-4 flex items-start gap-2 rounded-xl border border-error/30 bg-error-bg/40 px-3.5 py-3 text-left">
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-error/30 bg-error-bg px-3.5 py-3 text-left">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-error" />
             <div className="min-w-0">
               <p className="ui-type-note font-medium text-error">
@@ -1421,35 +1420,42 @@ function AgentInstallView({
                 </span>
               )}
             </div>
-            <pre className="max-h-52 overflow-auto whitespace-pre-wrap break-all px-3 py-2.5 ui-type-code text-text-secondary">
+            <pre className={`${LOG_MAX_HEIGHT_CLASS} overflow-auto whitespace-pre-wrap break-all px-3 py-2.5 ui-type-code text-text-secondary`}>
               {install.log || t("agents.install.preparing")}
             </pre>
           </div>
         )}
 
         {agent.installCommand ? (
-          <details className="mt-4 rounded-xl border border-border bg-input-bg/50 px-3.5 py-3 text-left">
-            <summary className="flex cursor-pointer list-none items-center gap-1.5 ui-type-note text-text-muted transition-colors hover:text-text [&::-webkit-details-marker]:hidden">
+          <div className="mt-4 rounded-xl border border-border bg-input-bg/50 px-3.5 py-3 text-left">
+            <button
+              type="button"
+              aria-expanded={manualOpen}
+              onClick={() => setManualOpen((value) => !value)}
+              className="flex w-full items-center gap-1.5 ui-type-note text-text-muted transition-colors hover:text-text"
+            >
               <Terminal className="h-3.5 w-3.5" />
               {t("agents.install.manualToggle")}
-            </summary>
-            <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-border bg-surface px-inset py-2">
-              <code className="min-w-0 flex-1 truncate ui-type-code text-text">
-                {agent.installCommand}
-              </code>
-              <button
-                type="button"
-                onClick={onCopy}
-                className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 ui-type-note text-accent transition-colors hover:bg-accent-soft"
-              >
-                <Copy className="h-3.5 w-3.5" />
-                {t("agents.install.copy")}
-              </button>
-            </div>
-            <p className="mt-2 ui-type-sub text-text-muted">
-              {t("agents.install.manualHint")}
-            </p>
-          </details>
+            </button>
+            <Collapsible open={manualOpen}>
+              <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-border bg-surface px-inset py-2">
+                <code className="min-w-0 flex-1 truncate ui-type-code text-text">
+                  {agent.installCommand}
+                </code>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  icon={<Copy className="h-3.5 w-3.5" />}
+                  onClick={onCopy}
+                >
+                  {t("agents.install.copy")}
+                </Button>
+              </div>
+              <p className="mt-2 ui-type-sub text-text-muted">
+                {t("agents.install.manualHint")}
+              </p>
+            </Collapsible>
+          </div>
         ) : (
           <p className="mt-4 text-left ui-type-note text-text-muted">
             {t("agents.install.docsHint", { name: agent.displayName })}

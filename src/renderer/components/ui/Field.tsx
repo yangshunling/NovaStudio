@@ -30,8 +30,8 @@ export function inputClass({
   const widthClass = width === "full" ? "w-full" : "";
   const densityClass =
     density === "form"
-      ? "px-inset py-inset ui-type-body"
-      : "px-3 py-2 ui-type-item";
+      ? "ui-control px-inset ui-type-body"
+      : "ui-control-sm px-3 ui-type-note";
   return `ui-ring rounded-lg bg-input-bg text-text placeholder-text-muted outline-none transition-colors focus:border-input-border-focus ${widthClass} ${densityClass}`.trim();
 }
 
@@ -40,7 +40,24 @@ export const FORM_INPUT_CLASS = inputClass();
 
 /** 列表行内联重命名输入框（与完整表单的 36px 输入框区分） */
 export const INLINE_INPUT_CLASS =
-  "ui-ring min-w-0 flex-1 rounded-md border border-input-border bg-input-bg px-2 py-1 text-text outline-none transition-colors focus:border-input-border-focus";
+  "ui-ring min-w-0 flex-1 rounded-md border border-input-border bg-input-bg px-2 py-1 ui-type-body text-text outline-none transition-colors focus:border-input-border-focus";
+
+/** 标准输入框：不带 Field 外壳的裸输入（搜索 / 下拉触发器 / 菜单内筛选） */
+export function Input({
+  className = "",
+  size = "md",
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & {
+  size?: "md" | "sm";
+}) {
+  const height = size === "md" ? "ui-control" : "ui-control-sm";
+  return (
+    <input
+      className={`ui-ring rounded-input bg-input-bg px-3 text-text placeholder-text-muted outline-none transition-colors focus:border-input-border-focus ${height} ${className}`.trim()}
+      {...props}
+    />
+  );
+}
 
 /** 单行输入框：外观固定，宽度默认撑满（固定宽度用外层 div 控制） */
 export function TextInput({

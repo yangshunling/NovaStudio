@@ -18,14 +18,18 @@
 import { create } from "zustand";
 import { ipc } from "../lib/ipc";
 import { confirmLeaveUnsaved } from "../lib/unsaved-guard";
-import { newId } from "../lib/utils";
 import { errorMessage } from "@shared/error";
 import { t } from "../i18n";
 import { toast } from "./toast";
-import { appendEvent } from "@shared/agent-events";
 import { DEFAULT_PERMISSION_MODE } from "@shared/permission";
 import { usePermissionPromptStore } from "./permissionPrompt";
 import { useComposerDraftsStore } from "./composerDrafts";
+import { KEY_SHOW_WORKSPACE, readBoolean, writeBoolean } from "../storage";
+import { QueueCoordinator, EMPTY_QUEUE } from "./chat/queueCoordinator";
+import type { QueuedMessage } from "./chat/queueCoordinator";
+import { createEventBatcher, type EventBatcher } from "./chat/eventBatcher";
+import { summarizeUsage } from "./chat/usage";
+import type { SessionUsage } from "./chat/usage";
 import type { AgentInfo } from "@shared/contracts/agent";
 import type {
   AgentEvent,
@@ -35,6 +39,9 @@ import type {
   Project,
   Session,
 } from "@shared/types";
+
+export { EMPTY_QUEUE };
+export type { SessionUsage };
 
 /** 主视图标识：state 与 setter 共用，避免联合类型各写一份 */
 type ViewMode =
@@ -56,50 +63,15 @@ type ViewMode =
 export const NEW_SESSION_DRAFT_KEY = "__new__";
 
 /** 右侧工作区面板展开偏好：重启后保持上次状态 */
-const SHOW_WORKSPACE_KEY = "nova-show-workspace";
+const SHOW_WORKSPACE_KEY = KEY_SHOW_WORKSPACE;
 
 function readShowWorkspacePreference(): boolean {
-  try {
-    return localStorage.getItem(SHOW_WORKSPACE_KEY) === "1";
-  } catch {
-    return false;
-  }
+  return readBoolean(SHOW_WORKSPACE_KEY, false);
 }
 
 function writeShowWorkspacePreference(show: boolean): void {
-  try {
-    localStorage.setItem(SHOW_WORKSPACE_KEY, show ? "1" : "0");
-  } catch {
-    // 存储不可用时只影响下次启动的默认状态
-  }
+  writeBoolean(SHOW_WORKSPACE_KEY, show);
 }
-
-/**
- * 暂存区里的一条消息。
- *
- * 运行中用户继续发送时不再被丢弃，而是按顺序排在这里；本轮结束后
- * 自动取出队首发送。中断（停止）后队列会暂停，由用户决定是否继续。
- */
-interface QueuedMessage {
-  id: string;
-  /** 实际发给 Agent 的完整提示词（可能含 @ 引用说明） */
-  prompt: string;
-  /** 随消息发送的图片；出队时与原消息一起发送 */
-  images?: InputImage[];
-  /** 暂存区里展示的正文：只放用户输入，引用说明另起行 */
-  display: string;
-  /** 引用标签：随消息一起落库，聊天里渲染成块 */
-  references?: DisplayReference[];
-  createdAt: number;
-  /**
-   * 入队时选定的回答者。出队时按这个值发送，
-   * 避免用户在排队期间切换员工影响已经排好的消息。
-   */
-  employeeId: string | null;
-}
-
-/** 空队列的稳定引用：selector 返回新数组会让 zustand 每帧都认为变了 */
-export const EMPTY_QUEUE: readonly QueuedMessage[] = Object.freeze([]);
 
 interface ChatState {
   // 状态
@@ -307,471 +279,12 @@ function rememberedProjectId(projects: Project[]): string | null {
     : null;
 }
 
-/** 一次 usage 事件（整轮汇总或单次调用的上下文快照） */
-type UsageEvent = Extract<AgentEvent, { type: "usage" }>;
-
 /**
- * 单个会话的用量汇总。
- *
- * 两个口径分开记：
- * - contextUsed / contextMax：最近一次 API 调用的上下文占用，用于仪表；
- * - input/output/cache/cost：整轮 result 的累加，用于「会话累计」。
- * 不能把整轮汇总当上下文占用：一轮里可能发生多次工具循环。
+ * 队列协调器与事件合批器在 store 创建后实例化（构造时需要注入 store 的
+ * getState/setState），actions 通过闭包在调用时访问它们。
  */
-export interface SessionUsage {
-  /** 最近一次 API 调用的上下文占用（输入 + 缓存创建 + 缓存读取） */
-  contextUsed: number;
-  /** 上下文窗口上限；CLI 未报告时使用默认值 */
-  contextMax: number;
-  /** contextMax 是否来自 CLI 的明确报告（否则为默认值，应由模型配置覆盖） */
-  contextMaxReported: boolean;
-  /** 最近一次 API 调用的输入侧明细，用于 hover 面板 */
-  contextInputTokens: number;
-  contextCacheCreationInputTokens: number;
-  contextCacheReadInputTokens: number;
-  contextOutputTokens: number;
-  inputTokens: number;
-  outputTokens: number;
-  cacheCreationInputTokens: number;
-  cacheReadInputTokens: number;
-  costUsd: number;
-  /** 已完成的问答轮数（按整轮 usage 计） */
-  turns: number;
-}
-
-/** Claude Code 未报告 contextWindow 时的保守上限 */
-const DEFAULT_CONTEXT_WINDOW = 200_000;
-
-function emptyUsage(): SessionUsage {
-  return {
-    contextUsed: 0,
-    contextMax: DEFAULT_CONTEXT_WINDOW,
-    contextMaxReported: false,
-    contextInputTokens: 0,
-    contextCacheCreationInputTokens: 0,
-    contextCacheReadInputTokens: 0,
-    contextOutputTokens: 0,
-    inputTokens: 0,
-    outputTokens: 0,
-    cacheCreationInputTokens: 0,
-    cacheReadInputTokens: 0,
-    costUsd: 0,
-    turns: 0,
-  };
-}
-
-function applyUsage(
-  previous: SessionUsage | undefined,
-  event: UsageEvent,
-): SessionUsage {
-  const base = previous ?? emptyUsage();
-  const context = event.inputTokens + event.cacheCreationInputTokens + event.cacheReadInputTokens;
-
-  if (event.scope === "context") {
-    return {
-      ...base,
-      contextUsed: context,
-      contextInputTokens: event.inputTokens,
-      contextCacheCreationInputTokens: event.cacheCreationInputTokens,
-      contextCacheReadInputTokens: event.cacheReadInputTokens,
-      contextOutputTokens: event.outputTokens,
-    };
-  }
-
-  return {
-    ...base,
-    /*
-     * 整轮汇总绝不能当上下文占用：一轮里可能发生多次工具循环，
-     * result.usage 是这些调用的累加，会轻松超过窗口上限（表现为 122%）。
-     * 上下文只由 scope: "context" 的快照更新；没有快照时保持 0，
-     * 仪表隐藏，而不是显示一个错误数字。
-     */
-    contextMax: event.contextWindow && event.contextWindow > 0
-      ? event.contextWindow
-      : base.contextMax,
-    contextMaxReported: event.contextWindow
-      ? true
-      : base.contextMaxReported,
-    inputTokens: base.inputTokens + event.inputTokens,
-    outputTokens: base.outputTokens + event.outputTokens,
-    cacheCreationInputTokens:
-      base.cacheCreationInputTokens + event.cacheCreationInputTokens,
-    cacheReadInputTokens: base.cacheReadInputTokens + event.cacheReadInputTokens,
-    costUsd: base.costUsd + (event.costUsd ?? 0),
-    turns: base.turns + 1,
-  };
-}
-
-/** 从历史消息里重建用量（冷启动 / 首次打开旧会话时） */
-function summarizeUsage(messages: Message[]): SessionUsage | undefined {
-  let usage: SessionUsage | undefined;
-  for (const message of messages) {
-    for (const event of message.content) {
-      if (event.type === "usage") usage = applyUsage(usage, event);
-    }
-  }
-  return usage;
-}
-
-/**
- * 流式事件的渲染层聚合。
- *
- * 主进程按 16ms 窗口推送，但每个事件仍是独立的 IPC 消息；渲染进程里每个 IPC
- * 回调都是独立任务，React 无法跨任务自动合批。于是一个 token 一个事件时，
- * 就变成每秒几十次完整渲染（每次还要重解析 Markdown）。
- *
- * 这里把窗口内到达的事件合并成**一次** store 更新。
- *
- * 文本批次用 48ms（约 20Hz）而不是 16ms：
- * - 可见文本由 AnswerPart 再按 80–200ms 节流，16ms 的 store 更新并不能让
- *   文字更早出现，只会让 assistant-ui 每帧重建一次线程快照、跑一遍
- *   convertMessage 缓存检查；
- * - 结构性事件（工具调用 / 结果 / 错误 / 收敛）立即 flush，不受该窗口影响。
- */
-const TEXT_FLUSH_MS = 48;
-let pendingEvents: Array<{ sessionId: string; event: AgentEvent }> = [];
-let pendingFlushTimer: ReturnType<typeof setTimeout> | null = null;
-
-/**
- * 每个会话当前这一轮的作答员工。
- *
- * 事件流里不带员工信息，而回答者是在发送时确定的；同一会话同时最多只有
- * 一轮在跑（dispatchPrompt 用 streamingBySession 拦截并发），所以按
- * sessionId 记一份就足够给新建的 assistant 消息打上归属。
- * done / 发送失败时清掉，避免会话切换后残留上一轮的值。
- */
-const activeEmployeeBySession = new Map<string, string | null>();
-
-/**
- * 首条消息创建会话的并发闸门。
- *
- * 未创建会话时连续发送（首条消息还在准备运行时目录，用户又发了一条）会
- * 各自进入 create 流程，产生两个会话、消息分属不同上下文。这里让所有并发
- * 首条消息复用同一个创建 Promise，落到同一个 sessionId，再由
- * deliverToSession 决定立即发送还是进入暂存区。
- */
-let creatingSession: Promise<string> | null = null;
-
-/**
- * 会话历史回放的请求序号表：sessionId → token。
- *
- * 用于两件事：
- * - 同一会话的回放仍在途时重复点击（A → B → A）复用已有请求，不重复拉取；
- * - 响应与 finally 只处理自己那一轮，避免旧请求提前清掉 loading 或覆盖新结果。
- */
-let replayTokenSeq = 0;
-const replayRequests = new Map<string, number>();
-
-/**
- * 结构性事件：工具调用 / 结果 / 错误 / 整轮收敛。
- * 这类事件数量少、必须及时落到界面，不跟文本一起等 48ms。
- * usage 是纯元数据，归入文本批次即可。
- */
-function isStructuralEvent(event: AgentEvent): boolean {
-  return (
-    event.type !== "text_delta" &&
-    event.type !== "thinking_delta" &&
-    event.type !== "usage"
-  );
-}
-
-function flushPendingEvents(): void {
-  if (pendingFlushTimer) {
-    clearTimeout(pendingFlushTimer);
-    pendingFlushTimer = null;
-  }
-  if (pendingEvents.length === 0) return;
-
-  // 先摘出队列再处理：处理过程中新到达的事件留到下一批
-  const batch = pendingEvents;
-  pendingEvents = [];
-
-  useChatStore.setState((state) => {
-    /* 同一会话的事件合并到一次 appendEvent 链上，避免逐事件复制数组 */
-    const bySession = new Map<string, AgentEvent[]>();
-    for (const { sessionId, event } of batch) {
-      const list = bySession.get(sessionId);
-      if (list) list.push(event);
-      else bySession.set(sessionId, [event]);
-    }
-
-    /*
-     * 只有真正变化的切片才换新对象。
-     *
-     * 每 16ms 无条件复制 streamingBySession / usageBySession 时，订阅整个
-     * 切片的地方（会话列表订阅 streamingBySession）会被迫以 60fps 重渲染
-     * —— 哪怕流式状态一个字都没变。Zustand 以 Object.is 判断选择器结果，
-     * 保持未变切片的引用就是最直接的重渲染屏障。
-     */
-    const messagesBySession = { ...state.messagesBySession };
-    let streamingBySession: Record<string, boolean> | null = null;
-    let usageBySession: Record<string, SessionUsage> | null = null;
-
-    for (const [sessionId, events] of bySession) {
-      // 用量与消息分开累计：上下文快照只改 contextUsed，
-      // 整轮 result 才累加 input/output/cost 与上下文上限。
-      let usage = usageBySession?.[sessionId] ?? state.usageBySession[sessionId];
-      let usageChanged = false;
-      for (const event of events) {
-        if (event.type !== "usage") continue;
-        usage = applyUsage(usage, event);
-        usageChanged = true;
-      }
-      if (usageChanged && usage) {
-        if (!usageBySession) usageBySession = { ...state.usageBySession };
-        usageBySession[sessionId] = usage;
-      }
-
-      const msgs = messagesBySession[sessionId] ?? [];
-      const last = msgs[msgs.length - 1];
-
-      if (last && last.role === "assistant") {
-        let content = last.content;
-        for (const event of events) content = appendEvent(content, event);
-        messagesBySession[sessionId] = [...msgs.slice(0, -1), { ...last, content }];
-        continue;
-      }
-
-      let content: AgentEvent[] = [];
-      for (const event of events) content = appendEvent(content, event);
-      messagesBySession[sessionId] = [
-        ...msgs,
-        {
-          id: newId(),
-          role: "assistant",
-          content,
-          timestamp: Date.now(),
-          employeeId: activeEmployeeBySession.get(sessionId) ?? null,
-        },
-      ];
-      // 未知会话收到事件（例如运行中刷新）：恢复“正在执行”状态
-      if (!streamingBySession) {
-        streamingBySession = { ...state.streamingBySession };
-      }
-      streamingBySession[sessionId] = true;
-    }
-
-    return {
-      messagesBySession,
-      ...(streamingBySession ? { streamingBySession } : {}),
-      ...(usageBySession ? { usageBySession } : {}),
-    };
-  });
-}
-
-// ============================================================================
-// 暂存区（同一会话的运行中排队）
-// ============================================================================
-
-/**
- * 真正把一条消息发给某个会话。
- *
- * 调用方保证该会话当前空闲。运行标记在第一个 await 之前同步写入，
- * 因此多次调用不会并发启动同一会话。
- */
-async function dispatchPrompt(
-  sessionId: string,
-  prompt: string,
-  employeeId: string | null,
-  images?: InputImage[],
-  display?: string,
-  references?: DisplayReference[],
-  options?: { reuseUserMessageId?: string; skipUserRecord?: boolean },
-): Promise<void> {
-  if (useChatStore.getState().streamingBySession[sessionId]) return;
-  const reuseUserMessageId = options?.reuseUserMessageId;
-  const skipUserRecord = options?.skipUserRecord === true;
-
-  /*
-   * 乐观消息与主进程落库保持一致：正文用 displayPrompt，
-   * 引用单独存成 reference 事件，界面据此渲染块状引用。
-   */
-  const visibleText = display ?? prompt;
-  const userMsg: Message = {
-    id: newId(),
-    role: "user",
-    content: [
-      ...(references ?? []).map(
-        (reference): AgentEvent => ({ type: "reference", ...reference }),
-      ),
-      ...(images ?? []).map(
-        (image): AgentEvent => ({
-          type: "image",
-          mediaType: image.mediaType,
-          data: image.data,
-        }),
-      ),
-      ...(visibleText ? [{ type: "text" as const, content: visibleText }] : []),
-    ],
-    timestamp: Date.now(),
-  };
-  useChatStore.setState((s) => ({
-    messagesBySession: {
-      ...s.messagesBySession,
-      // 重试已有轮次：复用原用户气泡，不再追加一条相同的提问
-      [sessionId]: reuseUserMessageId
-        ? (s.messagesBySession[sessionId] ?? [])
-        : [...(s.messagesBySession[sessionId] ?? []), userMsg],
-    },
-    streamingBySession: { ...s.streamingBySession, [sessionId]: true },
-    stoppingBySession: { ...s.stoppingBySession, [sessionId]: false },
-  }));
-
-  // 本轮回答者：事件流回来时据此给新建的 assistant 消息打归属
-  activeEmployeeBySession.set(sessionId, employeeId);
-
-  try {
-    // 回答者随消息一起传入：队列里的消息始终用入队时选定的员工
-    const result = await ipc.sendAgent(
-      sessionId,
-      prompt,
-      employeeId,
-      images,
-      display,
-      references,
-      skipUserRecord,
-    );
-    if (!result.ok) throw new Error(result.error);
-    if (result.canceled) {
-      /*
-       * 用户在准备阶段点了停止：主进程没有落用户消息、也没有拉起进程。
-       * 移除这里的乐观消息并复位流式状态；不写错误气泡，队列保持暂停。
-       * 重试轮次的用户消息本就属于历史，不能随取消一起移除。
-       */
-      activeEmployeeBySession.delete(sessionId);
-      useChatStore.setState((s) => ({
-        messagesBySession: {
-          ...s.messagesBySession,
-          [sessionId]: reuseUserMessageId
-            ? (s.messagesBySession[sessionId] ?? [])
-            : (s.messagesBySession[sessionId] ?? []).filter(
-                (message) => message.id !== userMsg.id,
-              ),
-        },
-        streamingBySession: { ...s.streamingBySession, [sessionId]: false },
-        stoppingBySession: { ...s.stoppingBySession, [sessionId]: false },
-      }));
-      return;
-    }
-    // done 事件会复位 streaming；此处不提前复位，避免中间闪烁
-  } catch (err) {
-    // 发送失败：写进消息流，并让暂存区保持暂停，
-    // 剩余消息等用户确认后再继续，避免连续失败刷屏。
-    activeEmployeeBySession.delete(sessionId);
-    useChatStore.setState((s) => ({
-      streamingBySession: { ...s.streamingBySession, [sessionId]: false },
-      messagesBySession: {
-        ...s.messagesBySession,
-        [sessionId]: [
-          ...(s.messagesBySession[sessionId] ?? []),
-          {
-            id: newId(),
-            role: "assistant",
-            content: [{ type: "error", message: String(err) }],
-            timestamp: Date.now(),
-            employeeId,
-          },
-        ],
-      },
-    }));
-  }
-}
-
-/**
- * 消费暂存区：取队首发送。
- * 运行中或队列为空时什么都不做；队列可能在 done 回调、发送动作、
- * 「继续发送」按钮三处被触发，这里统一收口，保证同一会话不会并发。
- */
-function drainQueue(sessionId: string): void {
-  const state = useChatStore.getState();
-  if (state.streamingBySession[sessionId]) return;
-
-  const head = state.queuedBySession[sessionId]?.[0];
-  if (!head) return;
-
-  useChatStore.setState((s) => {
-    const remaining = (s.queuedBySession[sessionId] ?? []).filter(
-      (item) => item.id !== head.id,
-    );
-    const queuedBySession = { ...s.queuedBySession };
-    if (remaining.length > 0) queuedBySession[sessionId] = remaining;
-    else delete queuedBySession[sessionId];
-    return { queuedBySession };
-  });
-
-  void dispatchPrompt(
-    sessionId,
-    head.prompt,
-    head.employeeId,
-    head.images,
-    head.display,
-    head.references,
-  );
-}
-
-/**
- * 向指定会话投递一条消息。
- *
- * 运行中 / 正在停止 / 队列非空时进入暂存区，否则立即发送。
- * 正常发送与「并发首条消息」共用这里，保证同一会话不会同时启动两次
- * dispatch，也让后来的消息排在正确的位置而不是被静默丢弃。
- */
-function deliverToSession(
-  sessionId: string,
-  employeeId: string | null,
-  prompt: string,
-  images?: InputImage[],
-  display?: string,
-  references?: DisplayReference[],
-): Promise<void> | void {
-  const state = useChatStore.getState();
-
-  /*
-   * 运行中不再丢弃消息：主进程同一会话只允许一个运行句柄，
-   * 但用户完全可以在等待期间继续提问。这里把消息放进暂存区，
-   * 本轮结束后由 _onDone 按先来后到自动发送。
-   *
-   * 队列已有内容时也排队（即使当前空闲）：中断后队列会暂停，
-   * 此时新消息应排在旧消息之后，避免打乱用户预期的顺序。
-   */
-  const queue = state.queuedBySession[sessionId] ?? [];
-  if (
-    state.streamingBySession[sessionId] ||
-    state.stoppingBySession[sessionId] ||
-    queue.length > 0
-  ) {
-    useChatStore.setState((s) => ({
-      queuedBySession: {
-        ...s.queuedBySession,
-        [sessionId]: [
-          ...(s.queuedBySession[sessionId] ?? []),
-          {
-            id: newId(),
-            prompt,
-            images,
-            references,
-            // 展示正文允许为空（只有引用块）；暂存区自行做兜底文案
-            display: display ?? prompt,
-            createdAt: Date.now(),
-            employeeId,
-          },
-        ],
-      },
-    }));
-    // 空闲说明队列之前被暂停了（中断 / 发送失败）：立刻恢复消费
-    drainQueue(sessionId);
-    return;
-  }
-
-  return dispatchPrompt(
-    sessionId,
-    prompt,
-    employeeId,
-    images,
-    display,
-    references,
-  );
-}
+let coordinator!: QueueCoordinator;
+let eventBatcher!: EventBatcher;
 
 export const useChatStore = create<ChatState>((set, get) => ({
   agents: [],
@@ -1081,15 +594,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
       return;
     }
     // 同一会话的回放仍在途（例如 A → B → A）：复用请求，只恢复加载指示
-    if (replayRequests.has(id)) {
+    if (coordinator.hasReplayRequest(id)) {
       set({ loadingHistoryFor: id });
       return;
     }
 
     // 乐观切换：先亮起选中态并进入"历史回放中"状态，历史到达后再填充消息。
     // 否则 await 期间界面毫无反馈，用户会误以为没点上而反复点击。
-    const token = ++replayTokenSeq;
-    replayRequests.set(id, token);
+    const token = coordinator.beginReplayRequest(id);
     set((s) => {
       const historyErrorBySession = { ...s.historyErrorBySession };
       delete historyErrorBySession[id];
@@ -1097,7 +609,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     });
     try {
       const session = await ipc.getSession(id, { limit: SESSION_PAGE_SIZE });
-      if (replayRequests.get(id) !== token) return;
+      if (!coordinator.isReplayCurrent(id, token)) return;
       set((s) => {
         const historyErrorBySession = { ...s.historyErrorBySession };
         delete historyErrorBySession[id];
@@ -1151,8 +663,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }));
     } finally {
       // 只清理本轮请求与标记（期间用户可能已切到别的会话）
-      if (replayRequests.get(id) === token) {
-        replayRequests.delete(id);
+      if (coordinator.finishReplayRequest(id, token)) {
         if (get().loadingHistoryFor === id) set({ loadingHistoryFor: null });
       }
     }
@@ -1266,17 +777,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const removed = new Set(deleted);
     for (const id of deleted) {
       usePermissionPromptStore.getState().clearSession(id);
-      activeEmployeeBySession.delete(id);
+      coordinator.clearActiveEmployee(id);
     }
     /*
      * 删除后可能还有最后一批流式事件在途。_onEvent 会把未知会话当成
      * 「运行中重连」恢复消息桶，若不在这里丢弃，已删会话会在内存里复活。
      */
-    if (pendingEvents.length > 0) {
-      pendingEvents = pendingEvents.filter(
-        (item) => !removed.has(item.sessionId),
-      );
-    }
+    eventBatcher.dropSessions(removed);
 
     set((s) => {
       // 逐表清掉被删除会话的运行时状态：只保留未删除的键
@@ -1476,120 +983,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
   // 对话
   // ==========================================================================
 
-  sendMessage: async (prompt, display, images, references) => {
-    const state = get();
-    const currentId = state.currentSessionId;
-
-    if (currentId) {
-      /*
-       * 当前回答者：优先用选择器的乐观快照，其次用会话记录。
-       * 这条消息从入队到真正发送都锁定这个值，避免中途换人串台。
-       */
-      const employeeId =
-        currentId in state.employeeIdBySession
-          ? state.employeeIdBySession[currentId]
-          : (state.sessions.find((session) => session.id === currentId)
-              ?.employeeId ?? null);
-
-      await deliverToSession(
-        currentId,
-        employeeId,
-        prompt,
-        images,
-        display,
-        references,
-      );
-      return;
-    }
-
-    // 无会话 → 预创建一个，拿到 sessionId 再发（保证事件可路由）
-    // Agent 由「当前选中 → 第一个已安装」推导，不硬编码任何具体 Agent
-    const picked =
-      state.selectedAgentId ||
-      state.agents.find((a) => a.status.installed)?.id;
-    // 抛给调用方：此时还没有会话，无法把错误写进消息流
-    if (!picked) throw new Error(t("chat.store.error.noAgent"));
-
-    // 项目可空：未绑定时主进程会回退到默认目录；员工随会话一起落库
-    const employeeId = state.selectedEmployeeId;
-
-    /*
-     * 并发首条消息复用同一个创建 Promise，避免一次创建出多个会话。
-     * 创建成功后统一交给 deliverToSession：先到的立即发送，后到的进入暂存区。
-     */
-    let pending = creatingSession;
-    if (!pending) {
-      // 会话创建是异步的：先把这条消息作为乐观预览显示出来，避免界面停在空态
-      set({
-        pendingFirstMessage: {
-          display: display ?? prompt,
-          hasImages: Boolean(images?.length),
-          references: references ?? [],
-        },
-      });
-      pending = ipc
-        .createSession(
-          state.currentProjectId,
-          picked,
-          employeeId,
-          state.selectedPermissionMode,
-          state.selectedModel,
-        )
-        .then((session) => {
-          const sessionId = session.id;
-          // 主进程已持久化 employeeId；这里同步一份，保证列表刷新前也能正确显示
-          set((s) => ({
-            /*
-             * 仅在用户还没选中别的会话时才把视图切到新会话：
-             * 创建请求期间用户可能已经点开了另一条历史会话，
-             * 无条件覆盖 currentSessionId 会把界面强行拽走。
-             */
-            ...(s.currentSessionId === null
-              ? {
-                  currentSessionId: sessionId,
-                  currentProjectId: session.projectId,
-                }
-              : {}),
-            messagesBySession: { ...s.messagesBySession, [sessionId]: [] },
-            streamingBySession: { ...s.streamingBySession, [sessionId]: false },
-            employeeIdBySession: {
-              ...s.employeeIdBySession,
-              [sessionId]: employeeId ?? null,
-            },
-          }));
-          // 立即刷新会话列表，让新会话出现（不等跑完）
-          void get()
-            .loadSessions()
-            .catch((err) => console.warn("[chat] 会话列表刷新失败", err));
-          return sessionId;
-        });
-      creatingSession = pending;
-      // 派生 Promise 只负责清空闸门；继承来的 rejection 在这里吞掉，
-      // 调用方 await 的仍是 pending 本身，创建失败照常抛出。
-      void pending
-        .finally(() => {
-          if (creatingSession === pending) {
-            creatingSession = null;
-            // 创建成功时稍后由 dispatchPrompt 追加真正的乐观用户消息；
-            // 失败时一并收起预览，避免残留一条没有对应会话的气泡
-            set({ pendingFirstMessage: null });
-          }
-        })
-        .catch(() => {});
-    }
-
-    const sessionId = await pending;
-    // 并发首条消息可能撞上第一条已经开始的运行：统一投递逻辑会把它排进暂存区。
-    const boundEmployeeId = get().employeeIdBySession[sessionId] ?? null;
-    await deliverToSession(
-      sessionId,
-      boundEmployeeId,
-      prompt,
-      images,
-      display,
-      references,
-    );
-  },
+  sendMessage: (prompt, display, images, references) =>
+    coordinator.sendMessage(prompt, display, images, references),
 
   retryTurn: async (assistantMessageId) => {
     const state = get();
@@ -1689,7 +1084,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         : (state.sessions.find((session) => session.id === sessionId)
             ?.employeeId ?? null);
 
-    await dispatchPrompt(
+    await coordinator.dispatchPrompt(
       sessionId,
       prompt,
       employeeId,
@@ -1748,8 +1143,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   resumeQueue: (sessionId) => {
-    const sid = sessionId ?? get().currentSessionId;
-    if (sid) drainQueue(sid);
+    coordinator.resumeQueue(sessionId);
   },
 
   setDraft: (key, value) => {
@@ -1810,13 +1204,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
   _onEvent: ({ sessionId, event }) => {
     // done 仅复位流状态，不入消息；先冲掉此前累积的增量，保证不丢内容
     if (event.type === "done") {
-      flushPendingEvents();
-      activeEmployeeBySession.delete(sessionId);
+      eventBatcher.flush();
+      coordinator.clearActiveEmployee(sessionId);
       set((s) => ({
         streamingBySession: { ...s.streamingBySession, [sessionId]: false },
         stoppingBySession: { ...s.stoppingBySession, [sessionId]: false },
       }));
-      drainQueue(sessionId);
+      coordinator.drainQueue(sessionId);
       return;
     }
 
@@ -1825,23 +1219,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
      * 合并规则与原先逐事件处理一致：只要最后一条是 assistant 就并入它，
      * 否则新建一条 assistant 消息（刷新后 store 为空时用这个分支恢复流状态）。
      */
-    pendingEvents.push({ sessionId, event });
-    // 工具/错误/收敛事件立刻落地；文本与 usage 合并到 48ms 窗口
-    if (isStructuralEvent(event)) {
-      flushPendingEvents();
-      return;
-    }
-    if (!pendingFlushTimer) {
-      pendingFlushTimer = setTimeout(flushPendingEvents, TEXT_FLUSH_MS);
-    }
+    eventBatcher.enqueue(sessionId, event);
   },
 
   _onDone: (data: { sessionId: string }) => {
     // 落库回填前必须先把缓冲里的增量应用完，否则会读到旧状态
-    flushPendingEvents();
+    eventBatcher.flush();
     // 主进程应先推 resolved；这里兜底，避免丢推送时弹窗残留
     usePermissionPromptStore.getState().clearSession(data.sessionId);
-    activeEmployeeBySession.delete(data.sessionId);
+    coordinator.clearActiveEmployee(data.sessionId);
     set((s) => ({
       streamingBySession: { ...s.streamingBySession, [data.sessionId]: false },
       stoppingBySession: { ...s.stoppingBySession, [data.sessionId]: false },
@@ -1869,7 +1255,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         .loadSessions()
         .catch((err) => console.warn("[chat] 会话列表刷新失败", err));
       // 本轮收尾后继续消费暂存区（运行中的消息在这里接力）
-      drainQueue(data.sessionId);
+      coordinator.drainQueue(data.sessionId);
       return;
     }
 
@@ -1914,7 +1300,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
        * 之后，而不是被回填结果覆盖。回填函数自身也会在检测到新运行
        * （streaming 已置位）时跳过覆盖。
        */
-      drainQueue(data.sessionId);
+      coordinator.drainQueue(data.sessionId);
     });
   },
 
@@ -1924,9 +1310,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
      * 只复位运行态，不消费暂存队列：点「停止」是明确的刹车，
      * 队列要等用户点「继续发送」才恢复。
      */
-    flushPendingEvents();
+    eventBatcher.flush();
     usePermissionPromptStore.getState().clearSession(data.sessionId);
-    activeEmployeeBySession.delete(data.sessionId);
+    coordinator.clearActiveEmployee(data.sessionId);
     set((s) => ({
       streamingBySession: { ...s.streamingBySession, [data.sessionId]: false },
       stoppingBySession: { ...s.stoppingBySession, [data.sessionId]: false },
@@ -1950,6 +1336,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }));
   },
 }));
+
+coordinator = new QueueCoordinator({
+  getState: () => useChatStore.getState(),
+  setState: (update) => useChatStore.setState(update),
+});
+eventBatcher = createEventBatcher({
+  getState: () => useChatStore.getState(),
+  setState: (updater) => useChatStore.setState(updater),
+  getActiveEmployeeId: (sessionId) => coordinator.getActiveEmployeeId(sessionId),
+});
 
 /** 选择器：当前会话的消息（无会话时返回冻结空数组，避免无谓重渲染） */
 export function selectCurrentMessages(s: ChatState): readonly Message[] {

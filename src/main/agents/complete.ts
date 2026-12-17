@@ -8,7 +8,8 @@
 
 import type { AgentProvider } from "./types";
 import { getProvider, listProviders } from "./registry";
-import * as db from "../db/sqlite";
+import { getDbContext } from "../db/default-context";
+import { getSetting } from "../db/repositories/settings";
 import { t } from "../i18n";
 
 /** 已确认具备一次性生成能力的 provider */
@@ -20,7 +21,7 @@ type CompletionProvider = AgentProvider & {
  * @param purpose 错误信息里的动作说明，例如「自动生成提交信息」
  */
 export function resolveCompletionProvider(purpose: string): CompletionProvider {
-  const configured = db.getSetting("defaultAgent")?.trim() ?? "";
+  const configured = getSetting(getDbContext(), "defaultAgent")?.trim() ?? "";
   if (configured) {
     const preferred = getProvider(configured);
     if (preferred?.complete) return preferred as CompletionProvider;

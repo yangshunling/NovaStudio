@@ -69,10 +69,7 @@ export function SkillsTab({
                 </BindChip>
               )}
             </AssetBindName>
-            <p
-              title={asset.path}
-              className="mt-0.5 truncate ui-type-code text-text-muted"
-            >
+            <p className="mt-0.5 truncate ui-type-code text-text-muted">
               {asset.path}
             </p>
           </>
@@ -109,10 +106,7 @@ export function SkillsTab({
                 </BindChip>
               )}
             </AssetBindName>
-            <p
-              title={asset?.path || skill.source || undefined}
-              className="mt-0.5 truncate ui-type-code text-text-muted"
-            >
+            <p className="mt-0.5 truncate ui-type-code text-text-muted">
               {asset?.path || skill.source || "—"}
             </p>
           </>

@@ -1,11 +1,11 @@
 /**
  * 工作流触发器（SQLite repository）
  *
- * 只包含该领域的 SQL 与行映射；连接与语句缓存见 ../connection。
+ * 只包含该领域的 SQL 与行映射；连接与语句缓存通过显式传入的 DbContext 提供。
  */
 
 import { randomUUID } from "crypto";
-import { getDb, prepare } from "../connection";
+import type { DbContext } from "../context";
 import type { WorkflowTrigger, WorkflowTriggerBinding, WorkflowTriggerDraft } from "../../../shared/types";
 import { normalizeTriggerSchedule } from "../../../shared/trigger-schedule";
 import { parseJsonSafe } from "../../../shared/json";
@@ -31,27 +31,27 @@ function rowToWorkflowTrigger(row: any): WorkflowTrigger {
   };
 }
 
-export function listWorkflowTriggers(): WorkflowTrigger[] {
-  const rows = getDb()
+export function listWorkflowTriggers(ctx: DbContext): WorkflowTrigger[] {
+  const rows = ctx
     .prepare("SELECT * FROM workflow_triggers ORDER BY created_at DESC")
     .all() as any[];
   return rows.map(rowToWorkflowTrigger);
 }
 
-export function getWorkflowTrigger(id: string): WorkflowTrigger | null {
-  const row = getDb()
+export function getWorkflowTrigger(ctx: DbContext, id: string): WorkflowTrigger | null {
+  const row = ctx
     .prepare("SELECT * FROM workflow_triggers WHERE id = ?")
     .get(id) as any;
   return row ? rowToWorkflowTrigger(row) : null;
 }
 
-export function createWorkflowTrigger(
+export function createWorkflowTrigger(ctx: DbContext,
   draft: WorkflowTriggerDraft,
   nextFireAt: number | null,
 ): WorkflowTrigger {
   const id = randomUUID();
   const now = Date.now();
-  prepare(
+  ctx.prepare(
     "INSERT INTO workflow_triggers (id, title, description, schedule_json, enabled, last_fired_at, next_fire_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
   ).run(
     id,
@@ -64,15 +64,15 @@ export function createWorkflowTrigger(
     now,
     now,
   );
-  return getWorkflowTrigger(id)!;
+  return getWorkflowTrigger(ctx, id)!;
 }
 
-export function updateWorkflowTrigger(
+export function updateWorkflowTrigger(ctx: DbContext,
   id: string,
   draft: WorkflowTriggerDraft,
   nextFireAt: number | null,
 ): WorkflowTrigger | null {
-  const info = getDb()
+  const info = ctx
     .prepare(
       "UPDATE workflow_triggers SET title = ?, description = ?, schedule_json = ?, enabled = ?, next_fire_at = ?, updated_at = ? WHERE id = ?",
     )
@@ -85,11 +85,11 @@ export function updateWorkflowTrigger(
       Date.now(),
       id,
     );
-  return info.changes > 0 ? getWorkflowTrigger(id) : null;
+  return info.changes > 0 ? getWorkflowTrigger(ctx, id) : null;
 }
 
 /** 只更新运行状态字段（调度器触发后 / 启动时重算下次时间用） */
-export function updateWorkflowTriggerRuntime(
+export function updateWorkflowTriggerRuntime(ctx: DbContext,
   id: string,
   patch: {
     lastFiredAt?: number;
@@ -97,10 +97,10 @@ export function updateWorkflowTriggerRuntime(
     lastError?: string | null;
   },
 ): WorkflowTrigger | null {
-  const current = getWorkflowTrigger(id);
+  const current = getWorkflowTrigger(ctx, id);
   if (!current) return null;
 
-  prepare(
+  ctx.prepare(
     "UPDATE workflow_triggers SET last_fired_at = ?, next_fire_at = ?, last_error = ?, updated_at = ? WHERE id = ?",
   ).run(
     patch.lastFiredAt !== undefined ? patch.lastFiredAt : current.lastFiredAt,
@@ -109,24 +109,24 @@ export function updateWorkflowTriggerRuntime(
     Date.now(),
     id,
   );
-  return getWorkflowTrigger(id);
+  return getWorkflowTrigger(ctx, id);
 }
 
-export function deleteWorkflowTrigger(id: string): boolean {
+export function deleteWorkflowTrigger(ctx: DbContext, id: string): boolean {
   let deleted = false;
-  getDb().transaction(() => {
-    prepare("DELETE FROM workflow_trigger_bindings WHERE trigger_id = ?").run(
+  ctx.transaction(() => {
+    ctx.prepare("DELETE FROM workflow_trigger_bindings WHERE trigger_id = ?").run(
       id,
     );
     deleted =
-      prepare("DELETE FROM workflow_triggers WHERE id = ?").run(id).changes >
+      ctx.prepare("DELETE FROM workflow_triggers WHERE id = ?").run(id).changes >
       0;
-  })();
+  });
   return deleted;
 }
 
-export function listWorkflowTriggerBindings(): WorkflowTriggerBinding[] {
-  const rows = getDb()
+export function listWorkflowTriggerBindings(ctx: DbContext): WorkflowTriggerBinding[] {
+  const rows = ctx
     .prepare("SELECT trigger_id, workflow_id FROM workflow_trigger_bindings")
     .all() as any[];
   return rows.map((row) => ({
@@ -135,8 +135,8 @@ export function listWorkflowTriggerBindings(): WorkflowTriggerBinding[] {
   }));
 }
 
-export function listWorkflowTriggerIdsForWorkflow(workflowId: string): string[] {
-  const rows = getDb()
+export function listWorkflowTriggerIdsForWorkflow(ctx: DbContext, workflowId: string): string[] {
+  const rows = ctx
     .prepare(
       "SELECT trigger_id FROM workflow_trigger_bindings WHERE workflow_id = ?",
     )
@@ -145,8 +145,8 @@ export function listWorkflowTriggerIdsForWorkflow(workflowId: string): string[] 
 }
 
 /** 绑定到某个触发器的工作流 id（调度器触发时使用） */
-export function listWorkflowIdsForTrigger(triggerId: string): string[] {
-  const rows = getDb()
+export function listWorkflowIdsForTrigger(ctx: DbContext, triggerId: string): string[] {
+  const rows = ctx
     .prepare(
       "SELECT workflow_id FROM workflow_trigger_bindings WHERE trigger_id = ?",
     )
@@ -155,23 +155,23 @@ export function listWorkflowIdsForTrigger(triggerId: string): string[] {
 }
 
 /** 用给定集合整体替换某个工作流的触发器绑定 */
-export function setWorkflowTriggers(
+export function setWorkflowTriggers(ctx: DbContext,
   workflowId: string,
   triggerIds: string[],
 ): void {
   const unique = [...new Set(triggerIds)];
-  getDb().transaction(() => {
-    prepare(
+  ctx.transaction(() => {
+    ctx.prepare(
       "DELETE FROM workflow_trigger_bindings WHERE workflow_id = ?",
     ).run(workflowId);
-    const insert = prepare(
+    const insert = ctx.prepare(
       "INSERT OR IGNORE INTO workflow_trigger_bindings (trigger_id, workflow_id) VALUES (?, ?)",
     );
     for (const triggerId of unique) {
       // 只接受真实存在的触发器，避免渲染层传入过期 id 造成孤儿绑定
-      if (!getWorkflowTrigger(triggerId)) continue;
+      if (!getWorkflowTrigger(ctx, triggerId)) continue;
       insert.run(triggerId, workflowId);
     }
-  })();
+  });
 }
 

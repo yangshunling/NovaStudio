@@ -137,7 +137,7 @@ Skill、MCP、知識庫與提示詞統一沉澱為可引用的資產，按需綁
 ### 安裝使用
 
 1. **安裝 Nova Studio** —— 從 [Releases](https://github.com/yangshunling/NovaStudio/releases) 下載對應平台的安裝包，或按下方說明從原始碼執行。
-   - **Windows**：`NovaStudio-Setup-<version>-win-x64.exe`
+   - **Windows**：`NovaStudio-<version>-win-x64.exe`
    - **macOS**：`NovaStudio-<version>-mac-x64.dmg`（Intel）或 `NovaStudio-<version>-mac-arm64.dmg`（Apple 晶片）
    - **Linux**：`NovaStudio-<version>-linux-x86_64.AppImage` 或 `NovaStudio-<version>-linux-amd64.deb`
 2. **啟動 Nova Studio** —— 自動偵測本機 Claude Code。

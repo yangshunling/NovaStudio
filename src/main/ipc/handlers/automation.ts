@@ -9,7 +9,11 @@ import type { AgentService } from "../../agents/agent-service";
 import type { AutomationScheduler } from "../../automation/scheduler";
 import { getProvider } from "../../agents/registry";
 import { removeSessionRuntime } from "../../sessions/runtime";
-import * as db from "../../db/sqlite";
+import { getDbContext } from "../../db/default-context";
+import { createAutomationTask, deleteAutomationTask, getAutomationTask, listAutomationTasks, updateAutomationTask } from "../../db/repositories/automation";
+import { getDigitalEmployee } from "../../db/repositories/employees";
+import { getProject } from "../../db/repositories/projects";
+import { deleteSession } from "../../db/repositories/sessions";
 import { push } from "../push";
 import { handle } from "../register";
 import { t } from "../../i18n";
@@ -18,11 +22,11 @@ export function registerAutomationHandlers(
   service: AgentService,
   scheduler: AutomationScheduler,
 ): void {
-  handle("automation:list", () => db.listAutomationTasks());
+  handle("automation:list", () => listAutomationTasks(getDbContext()));
 
   handle("automation:create", ({ prompt, projectId, agentId, employeeId }) => {
     if (!prompt.trim()) throw new Error(t("automation.error.promptEmpty"));
-    if (!db.getProject(projectId)) {
+    if (!getProject(getDbContext(), projectId)) {
       throw new Error(t("automation.error.projectRequired"));
     }
     if (!getProvider(agentId)) {
@@ -35,7 +39,7 @@ export function registerAutomationHandlers(
      */
     let resolvedEmployeeId: string | null = null;
     if (employeeId) {
-      const employee = db.getDigitalEmployee(employeeId);
+      const employee = getDigitalEmployee(getDbContext(), employeeId);
       if (!employee) {
         throw new Error(t("automation.error.employeeNotFound"));
       }
@@ -49,7 +53,7 @@ export function registerAutomationHandlers(
       resolvedEmployeeId = employee.id;
     }
 
-    const task = db.createAutomationTask(
+    const task = createAutomationTask(getDbContext(), 
       prompt,
       projectId,
       agentId,
@@ -61,7 +65,7 @@ export function registerAutomationHandlers(
 
   handle("automation:delete", async ({ id }) => {
     // 运行中的任务不允许删除
-    const task = db.getAutomationTask(id);
+    const task = getAutomationTask(getDbContext(), id);
     if (!task || task.status === "running") return false;
 
     /*
@@ -70,16 +74,16 @@ export function registerAutomationHandlers(
      */
     if (task.sessionId) {
       await service.releaseSession(task.sessionId);
-      db.deleteSession(task.sessionId);
+      deleteSession(getDbContext(), task.sessionId);
       await removeSessionRuntime(task.sessionId);
     }
 
-    db.deleteAutomationTask(id);
+    deleteAutomationTask(getDbContext(), id);
     return true;
   });
 
   handle("automation:retry", async ({ id }) => {
-    const task = db.getAutomationTask(id);
+    const task = getAutomationTask(getDbContext(), id);
     if (!task) return false;
     // 只有已完成 / 失败的任务可以重试
     if (task.status === "running" || task.status === "pending") return false;
@@ -87,12 +91,12 @@ export function registerAutomationHandlers(
     // 清理旧会话（CLI 侧数据 + 索引行），避免重试产生孤儿会话
     if (task.sessionId) {
       await service.releaseSession(task.sessionId);
-      db.deleteSession(task.sessionId);
+      deleteSession(getDbContext(), task.sessionId);
       // 会话运行时目录里可能已有图片附件，必须一起清理
       await removeSessionRuntime(task.sessionId);
     }
 
-    db.updateAutomationTask(id, {
+    updateAutomationTask(getDbContext(), id, {
       status: "pending",
       sessionId: null,
       startedAt: null,
@@ -104,7 +108,7 @@ export function registerAutomationHandlers(
     // 并发已满则先排队，等待下一个轮询周期
     scheduler.kick();
 
-    const updated = db.getAutomationTask(id);
+    const updated = getAutomationTask(getDbContext(), id);
     if (updated) push("automation:updated", updated);
     return true;
   });

@@ -1197,7 +1197,7 @@ export function WorkflowsView() {
               </p>
             )}
             {runDialogActiveCount >= MAX_ACTIVE_RUNS_PER_WORKFLOW && (
-              <p className="ui-type-note text-agent-amber">
+              <p className="ui-type-note text-warning">
                 {t("workflows.list.concurrencyLimit")}
               </p>
             )}

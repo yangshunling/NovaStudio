@@ -39,11 +39,6 @@ export function isSameDay(a: number, b: number): boolean {
   return startOfDay(a) === startOfDay(b);
 }
 
-/** 周几的单字标签：日 / 一 / … / 六 */
-export const WEEKDAY_LABELS: readonly string[] = [0, 1, 2, 3, 4, 5, 6].map((day) =>
-  translate("zh-CN", `todos.weekday.narrow.${day}` as TranslationKey),
-);
-
 /** 周几的单字标签（按当前语言） */
 export function weekdayNarrow(ts: number, locale: Locale = "zh-CN"): string {
   return translate(

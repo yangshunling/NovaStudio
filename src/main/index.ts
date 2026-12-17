@@ -26,11 +26,17 @@ import {
   initIpcHandlers,
   stopTerminals,
 } from "./ipc";
-import { initDatabase, closeDatabase, getSetting } from "./db/sqlite";
+import { initDatabase } from "./db/schema";
+import { closeDatabase, getDbContext } from "./db/default-context";
+import { getSetting } from "./db/repositories/settings";
 import { closeAllWorkspaceWatchers } from "./files/watcher";
 import { purgeLegacyWorkflowRuntimes } from "./workflow/artifacts";
 import { migrateLegacyAssets } from "./migration/legacy-assets";
-import { syncKnowledgeIndex } from "./knowledge/catalog";
+import {
+  requestKnowledgeSync,
+  startKnowledgeWatcher,
+  stopKnowledgeWatcher,
+} from "./knowledge/watcher";
 import { initUpdater } from "./updater";
 import { purgeStaleTempDirs } from "./utils/fs";
 import { logLifecycle } from "./utils/lifecycle-log";
@@ -80,8 +86,6 @@ protocol.registerSchemesAsPrivileged([
 const IS_WINDOWS = process.platform === "win32";
 
 let mainWindow: BrowserWindow | null = null;
-/** 知识库外部变更的后台索引同步（搜索路径不再扫盘） */
-let knowledgeSyncTimer: NodeJS.Timeout | null = null;
 /** Office 查看器的回环静态服务地址；启动时赋值，通过 preload 传给渲染层 */
 let viewerBaseUrl = "";
 
@@ -142,7 +146,7 @@ function resolveWindowIcon(): string | undefined {
 function initialWindowBackground(): string {
   try {
     // 渲染层每次换肤都会写入 nativeAppearance，直接跟随即可
-    const appearance = getSetting("nativeAppearance");
+    const appearance = getSetting(getDbContext(), "nativeAppearance");
     if (appearance === "dark") return DEFAULT_WINDOW_BACKGROUND;
     if (appearance === "light") return LIGHT_WINDOW_BACKGROUND;
   } catch {
@@ -208,8 +212,9 @@ function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1200,
     height: 800,
-    // 三栏（侧栏 216 + 会话列表 268 + 工作区 240）在 1024 以下会把对话区挤没
-    minWidth: 1024,
+    // 1024 以下渲染层自动把会话列表折叠成 48px 图标栏（见 SessionsView），
+    // 因此允许缩到 800px，兼顾 1366×768 笔记本分屏 / 窄窗口场景
+    minWidth: 800,
     minHeight: 600,
     show: false,
     backgroundColor: initialWindowBackground(),
@@ -378,7 +383,9 @@ async function bootstrap(): Promise<void> {
   installApplicationMenu();
 
   initDatabase();
-  setMainLocale(normalizeLocale(getSetting("language") ?? undefined));
+  setMainLocale(
+    normalizeLocale(getSetting(getDbContext(), "language") ?? undefined),
+  );
   // 会话图片附件协议：渲染层通过 nova-attachment:// 按需读取
   registerAttachmentProtocol();
   // 工作区文件预览协议：图片 / PDF 通过 nova-preview:// 流式读取，
@@ -409,24 +416,19 @@ async function bootstrap(): Promise<void> {
   // 更新器需要推送通道，必须在窗口与 IPC 绑定之后初始化
   initUpdater();
 
+  /*
+   * 外部编辑（用户直接在资源管理器里改文件）不会经过 Nova 的写入接口：
+   * 监听各知识库目录事件驱动增量同步，内部带 24h 兜底全量扫描。
+   */
+  startKnowledgeWatcher();
+
   // 后台补齐知识库全文索引：首次升级 / 外部新增的文件需要建一次索引
-  void syncKnowledgeIndex().catch((err) => {
+  void requestKnowledgeSync().catch((err) => {
     console.warn(
       "[knowledge] 启动索引失败：",
       errorMessage(err),
     );
   });
-
-  /*
-   * 外部编辑（用户直接在资源管理器里改文件）不会经过 Nova 的写入接口，
-   * 因此用低频定时同步吸收；搜索本身不再扫盘。
-   */
-  knowledgeSyncTimer = setInterval(() => {
-    void syncKnowledgeIndex().catch((err) => {
-      console.warn("[knowledge] 后台索引同步失败：", errorMessage(err));
-    });
-  }, 5 * 60 * 1000);
-  knowledgeSyncTimer.unref?.();
 
   /*
    * 退出步骤：本文件拥有的资源就地登记；IPC 层创建的资源在 initIpcHandlers
@@ -435,11 +437,7 @@ async function bootstrap(): Promise<void> {
   appLifecycle.register({
     name: "knowledge-index",
     order: 10,
-    run: () => {
-      if (!knowledgeSyncTimer) return;
-      clearInterval(knowledgeSyncTimer);
-      knowledgeSyncTimer = null;
-    },
+    run: stopKnowledgeWatcher,
   });
   appLifecycle.register({
     name: "viewer-server",

@@ -28,8 +28,6 @@ import {
   setWatchSource,
   subscribeWorkspaceChanges,
 } from "../../lib/file-watch";
-import { useChatStore } from "../../stores/chat";
-import { useFileViewerStore } from "../../stores/fileViewer";
 import { useElementVisible } from "../../hooks/useElementVisible";
 import { useContextMenu } from "../../hooks/useContextMenu";
 import { useGitStatusRefresh } from "../../hooks/useGitStatusRefresh";
@@ -57,8 +55,9 @@ import { clamp } from "@shared/math";
 import { Spinner } from "../ui/Spinner";
 import { SearchInput } from "../ui/SearchInput";
 import { useT } from "../../i18n";
+import { KEY_WORKSPACE_WIDTH, readNumber, writeNumber, remove as removeStorage } from "../../storage";
 
-const WORKSPACE_WIDTH_KEY = "nova-workspace-width";
+const WORKSPACE_WIDTH_KEY = KEY_WORKSPACE_WIDTH;
 const DEFAULT_WORKSPACE_WIDTH = 320;
 const MIN_WORKSPACE_WIDTH = 240;
 const MAX_WORKSPACE_WIDTH = 560;
@@ -83,14 +82,9 @@ const TREE_MENU_HEIGHT = 168;
 const TREE_EXPANSION_SOURCE = "workspace-panel" as const;
 
 function readStoredWidth(): number | null {
-  try {
-    const raw = localStorage.getItem(WORKSPACE_WIDTH_KEY);
-    if (!raw) return null;
-    const width = Number(raw);
-    return Number.isFinite(width) ? clampWidth(width) : null;
-  } catch {
-    return null;
-  }
+  const raw = readNumber(WORKSPACE_WIDTH_KEY);
+  if (raw === null) return null;
+  return clampWidth(raw);
 }
 
 interface GitStatusMeta {
@@ -231,7 +225,14 @@ function overlayDeletedEntries(
   });
 }
 
-interface WorkspacePanelProps {
+/** 文件预览标签的最小结构：删除文件 / 目录时用于清理指向它的标签 */
+export interface WorkspacePanelFileTab {
+  id: string;
+  projectId: string;
+  relativePath: string;
+}
+
+export interface WorkspacePanelProps {
   /**
    * 要展示的工作区。对话标签不传，取当前会话绑定的工作区；
    * 终端标签由外层传入终端所属的工作区。
@@ -250,7 +251,7 @@ interface WorkspacePanelProps {
   closable?: boolean;
   /**
    * 当前打开文件的相对路径，用于行高亮。
-   * 不传时跟随文件查看器的活动标签。
+   * 不传时跟随文件查看器的活动标签（activeTabId）。
    */
   activePath?: string | null;
   /** 是否提供右键「引用到输入框」；没有输入框的页面传 false */
@@ -261,6 +262,23 @@ interface WorkspacePanelProps {
    * 让目录行尾的变更计数始终是新的。
    */
   liveRefresh?: boolean;
+  /**
+   * 对话当前绑定的工作区 id：右键引用时据此决定用相对路径还是绝对路径。
+   * 面板跟随终端时可能与会话绑定的工作区不同；不传时视为与当前工作区一致。
+   */
+  chatProjectId?: string;
+  /** 点击头部收起按钮时回调，由外层更新工作区显示状态 */
+  onShowWorkspaceChange?: (show: boolean) => void;
+  /** 文件查看器：当前活动标签 id，用于文件树行高亮 */
+  activeTabId?: string | null;
+  /** 文件查看器：打开文件标签（未传 onOpenFile 时使用） */
+  openFile?: (projectId: string, relativePath: string, name: string) => void;
+  /** 文件查看器：激活标签；引用到输入框时传 null 切回对话 */
+  activateTab?: (id: string | null) => void;
+  /** 文件查看器：当前全部文件标签，删除文件 / 目录时用于定位并清理 */
+  fileTabs?: readonly WorkspacePanelFileTab[];
+  /** 文件查看器：批量关闭标签，删除文件 / 目录时用于清理 */
+  closeTabs?: (ids: string[]) => void;
 }
 
 export const WorkspacePanel = memo(function WorkspacePanel({
@@ -270,24 +288,23 @@ export const WorkspacePanel = memo(function WorkspacePanel({
   activePath,
   allowReference = true,
   liveRefresh = false,
+  chatProjectId,
+  onShowWorkspaceChange,
+  activeTabId = null,
+  openFile,
+  activateTab,
+  fileTabs,
+  closeTabs,
 }: WorkspacePanelProps = {}) {
   const t = useT();
-  const storeProject = useChatStore(
-    (s) => s.projects.find((p) => p.id === s.currentProjectId) ?? null,
-  );
-  const setShowWorkspace = useChatStore((s) => s.setShowWorkspace);
-  const project = projectProp === undefined ? storeProject : projectProp;
-  const openFile = useFileViewerStore((s) => s.openFile);
-  const activeTabId = useFileViewerStore((s) => s.activeTabId);
-  const activateCenterTab = useFileViewerStore((s) => s.activateTab);
-  /** 对话当前绑定的工作区：面板跟随终端时可能与展示的工作区不同 */
-  const chatProjectId = storeProject?.id ?? "";
+  const project = projectProp ?? null;
 
   const handleOpenFile = async (entry: FileEntry, owner: Project) => {
     if (onOpenFile) {
       onOpenFile(entry, owner);
       return;
     }
+    if (!openFile) return;
     const id = `${owner.id}:${entry.relativePath}`;
     if (
       activeTabId &&
@@ -301,6 +318,8 @@ export const WorkspacePanel = memo(function WorkspacePanel({
 
   const cwd = project?.cwd ?? "";
   const projectId = project?.id ?? "";
+  /** 对话当前绑定的工作区：面板跟随终端时可能与展示的工作区不同 */
+  const chatProjectIdValue = chatProjectId ?? projectId;
   const projectIdRef = useRef(projectId);
   // 同步赋值（而非 effect）：Git 刷新 hook 在 effect 里会立即读取它，
   // 必须保证项目切换后的第一个 effect 就能看到新值。
@@ -359,9 +378,9 @@ export const WorkspacePanel = memo(function WorkspacePanel({
    */
   useEffect(() => {
     if (!liveRefresh || !panelVisible || !projectId) return;
-    // 运行中兜底刷新：主进程侧有短 TTL + 并发去重，这里仍放慢到 6 秒，
-    // 避免长时间运行时频繁 spawn git。
-    const timer = setInterval(refreshGitStatus, 6000);
+    // 真正的实时性由 @workspace/changed 推送保证；这层只是兜底。
+    // 放慢到 30 秒，避免大仓库长时间运行时频繁 spawn git。
+    const timer = setInterval(refreshGitStatus, 30_000);
     return () => clearInterval(timer);
   }, [liveRefresh, panelVisible, projectId, refreshGitStatus]);
   const dragRef = useRef<{
@@ -379,15 +398,8 @@ export const WorkspacePanel = memo(function WorkspacePanel({
   const pendingWidthRef = useRef<number | null>(null);
 
   const persistWidth = (width: number | null) => {
-    try {
-      if (width === null) {
-        localStorage.removeItem(WORKSPACE_WIDTH_KEY);
-      } else {
-        localStorage.setItem(WORKSPACE_WIDTH_KEY, String(Math.round(width)));
-      }
-    } catch {
-      // localStorage 不可用时忽略：不影响本次拖拽
-    }
+    if (width === null) removeStorage(WORKSPACE_WIDTH_KEY);
+    else writeNumber(WORKSPACE_WIDTH_KEY, Math.round(width));
   };
 
   useEffect(() => {
@@ -609,7 +621,7 @@ export const WorkspacePanel = memo(function WorkspacePanel({
    */
   const referenceFile = useCallback(
     (entry: FileEntry, owner: Project) => {
-      const sameWorkspace = owner.id === chatProjectId;
+      const sameWorkspace = owner.id === chatProjectIdValue;
       const path = sameWorkspace
         ? entry.relativePath
         : `${owner.cwd.replace(/\\/g, "/").replace(/\/+$/, "")}/${entry.relativePath}`;
@@ -621,10 +633,10 @@ export const WorkspacePanel = memo(function WorkspacePanel({
         promptText: `@${path}`,
         isDirectory: entry.isDirectory,
       });
-      activateCenterTab(null);
+      activateTab?.(null);
       requestComposerFocus();
     },
-    [chatProjectId, activateCenterTab],
+    [chatProjectIdValue, activateTab],
   );
 
   /**
@@ -714,26 +726,25 @@ export const WorkspacePanel = memo(function WorkspacePanel({
     }
 
     // 该文件 / 该目录下的预览标签统一关掉
-    const viewer = useFileViewerStore.getState();
-    const closing = viewer.tabs
+    const currentTabs = fileTabs ?? [];
+    const closing = currentTabs
       .filter(
         (tab) => tab.projectId === owner.id && isUnder(tab.relativePath),
       )
       .map((tab) => tab.id);
-    if (closing.length > 0) {
+    if (closing.length > 0 && closeTabs) {
       const wasActive =
-        viewer.activeTabId !== null && closing.includes(viewer.activeTabId);
-      viewer.closeTabs(closing);
+        activeTabId !== null && closing.includes(activeTabId);
+      closeTabs(closing);
       if (wasActive) {
-        const remaining = useFileViewerStore.getState().tabs;
-        useFileViewerStore
-          .getState()
-          .activateTab(remaining[remaining.length - 1]?.id ?? null);
+        const closingSet = new Set(closing);
+        const remaining = currentTabs.filter((tab) => !closingSet.has(tab.id));
+        activateTab?.(remaining[remaining.length - 1]?.id ?? null);
       }
     }
 
     toast.success(t("workspaces.files.deleted", { name: entry.name }), 4000);
-  }, []);
+  }, [t, fileTabs, activeTabId, closeTabs, activateTab]);
 
   const isLoadingRoot = loadingPaths.has("");
   const hasWorkspace = Boolean(cwd);
@@ -920,7 +931,7 @@ export const WorkspacePanel = memo(function WorkspacePanel({
                 icon={<PanelRightClose className="h-4 w-4" />}
                 label={t("workspaces.panel.hide")}
                 size="sm"
-                onClick={() => setShowWorkspace(false)}
+                onClick={() => onShowWorkspaceChange?.(false)}
               />
             ) : undefined
           }

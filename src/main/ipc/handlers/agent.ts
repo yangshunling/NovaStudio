@@ -10,7 +10,10 @@ import {
 } from "../../agents/claude/settings";
 import { listClaudeModels } from "../../agents/claude/models";
 import type { AgentService } from "../../agents/agent-service";
-import * as db from "../../db/sqlite";
+import { getDbContext } from "../../db/default-context";
+import { getDigitalEmployee } from "../../db/repositories/employees";
+import { getSession, setSessionConfigDir, setSessionEmployee, touchSession } from "../../db/repositories/sessions";
+import { getSetting } from "../../db/repositories/settings";
 import { flushEvents, push } from "../push";
 import { handle } from "../register";
 import { revealPath } from "../nativeUi";
@@ -164,7 +167,7 @@ export function registerAgentHandlers(service: AgentService): void {
     /** 重试已有轮次：原用户消息已落库，本轮不再重复记录与计数 */
     skipUserRecord?: boolean;
   }): Promise<SendAgentResult> => {
-    const session = db.getSession(sessionId);
+    const session = getSession(getDbContext(), sessionId);
     if (!session)
       return {
         ok: false,
@@ -172,7 +175,7 @@ export function registerAgentHandlers(service: AgentService): void {
       };
     const recordUser = !skipUserRecord;
 
-    const cwd = service.resolveCwd(session.cwd, db.getSetting("defaultCwd"));
+    const cwd = service.resolveCwd(session.cwd, getSetting(getDbContext(), "defaultCwd"));
 
     /*
      * 本轮回答者：显式传入优先，否则沿用会话当前的员工。
@@ -183,7 +186,7 @@ export function registerAgentHandlers(service: AgentService): void {
 
     let employee: DigitalEmployee | null = null;
     if (requestedEmployeeId) {
-      const found = db.getDigitalEmployee(requestedEmployeeId);
+      const found = getDigitalEmployee(getDbContext(), requestedEmployeeId);
       if (!found) {
         return {
           ok: false,
@@ -204,7 +207,7 @@ export function registerAgentHandlers(service: AgentService): void {
       employeeId !== undefined &&
       requestedEmployeeId !== session.employeeId
     ) {
-      db.setSessionEmployee(sessionId, requestedEmployeeId);
+      setSessionEmployee(getDbContext(), sessionId, requestedEmployeeId);
     }
 
     /*
@@ -221,7 +224,7 @@ export function registerAgentHandlers(service: AgentService): void {
         error: t("agents.error.prepareRunFailed", { error: errorMessage(err) }),
       };
     }
-    if (run.configDir) db.setSessionConfigDir(sessionId, run.configDir);
+    if (run.configDir) setSessionConfigDir(getDbContext(), sessionId, run.configDir);
     if (run.warnings.length > 0) {
       console.warn(
         `[agent:send] 会话运行时警告：\n${run.warnings.join("\n")}`,
@@ -261,7 +264,7 @@ export function registerAgentHandlers(service: AgentService): void {
         titleSource.slice(0, SESSION_TITLE_MAX_CHARS)
       : undefined;
     if (recordUser) {
-      db.touchSession(sessionId, {
+      touchSession(getDbContext(), sessionId, {
         title: fallbackTitle,
         countDelta: 1,
       });
@@ -324,7 +327,7 @@ export function registerAgentHandlers(service: AgentService): void {
     });
     if (outcome.canceled) {
       // 取消发生在 touchSession 之后、用户消息落库之前：撤回计数
-      if (recordUser) db.touchSession(sessionId, { countDelta: -1 });
+      if (recordUser) touchSession(getDbContext(), sessionId, { countDelta: -1 });
       flushEvents();
       push("agent:aborted", { sessionId });
       return { ok: true, exitCode: -1, duration: 0, canceled: true };
@@ -332,7 +335,7 @@ export function registerAgentHandlers(service: AgentService): void {
     if (!outcome.ok) {
       // 运行没起来：把刚才记的用户消息撤回，避免消息数虚增导致
       // 「首条消息自动命名」和侧栏计数都失真。
-      if (recordUser) db.touchSession(sessionId, { countDelta: -1 });
+      if (recordUser) touchSession(getDbContext(), sessionId, { countDelta: -1 });
       return { ok: false, error: outcome.error ?? t("agents.error.runFailed") };
     }
 
@@ -340,7 +343,7 @@ export function registerAgentHandlers(service: AgentService): void {
 
     // 被用户中断的会话不记为完成：推送独立的 aborted 终态
     if (!outcome.aborted) {
-      if (recordUser) db.touchSession(sessionId, { countDelta: 1 });
+      if (recordUser) touchSession(getDbContext(), sessionId, { countDelta: 1 });
       push("agent:done", {
         sessionId,
         exitCode: outcome.exitCode,

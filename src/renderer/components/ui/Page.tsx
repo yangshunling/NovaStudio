@@ -137,7 +137,6 @@ export function PageHeader({
           {subtitle && (
             <div
               className="ui-type-code-sm truncate text-text-muted"
-              title={typeof subtitle === "string" ? subtitle : undefined}
             >
               {subtitle}
             </div>

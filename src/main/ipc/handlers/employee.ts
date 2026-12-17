@@ -6,7 +6,10 @@
  * 本层只做 CRUD，具体如何把这些配置注入运行时，由后续流程消费。
  */
 
-import * as db from "../../db/sqlite";
+import { getDbContext } from "../../db/default-context";
+import { createDigitalEmployee, deleteDigitalEmployee, getDigitalEmployee, listDigitalEmployees, updateDigitalEmployee } from "../../db/repositories/employees";
+import { clearEmployeeBindings, listSessionsByEmployee } from "../../db/repositories/sessions";
+import { listWorkflows } from "../../db/repositories/workflows";
 import { t } from "../../i18n";
 import { handle } from "../register";
 import { removeEmployeeRuntime } from "../../employees/runtime";
@@ -37,8 +40,7 @@ function normalizeDraft(draft: DigitalEmployeeDraft): DigitalEmployeeDraft {
 
 /** 找出引用了该员工的工作流；被引用的员工不能直接删除 */
 function findWorkflowsUsingEmployee(employeeId: string): string[] {
-  return db
-    .listWorkflows()
+  return listWorkflows(getDbContext())
     .filter((workflow) =>
       workflow.graph.nodes.some(
         (node) => node.config.employeeId === employeeId,
@@ -51,7 +53,7 @@ export function registerEmployeeHandlers(
   service: AgentService,
   runner: WorkflowRunner,
 ): void {
-  handle("employees:list", () => db.listDigitalEmployees());
+  handle("employees:list", () => listDigitalEmployees(getDbContext()));
 
   /*
    * 保存只落库，不碰磁盘。
@@ -61,15 +63,15 @@ export function registerEmployeeHandlers(
    * 这样反复编辑不会在磁盘上留下半成品，也不会和正在运行的进程抢文件。
    */
   handle("employees:create", ({ draft }) =>
-    db.createDigitalEmployee(normalizeDraft(draft)),
+    createDigitalEmployee(getDbContext(), normalizeDraft(draft)),
   );
 
   handle("employees:update", ({ id, draft }) =>
-    db.updateDigitalEmployee(id, normalizeDraft(draft)),
+    updateDigitalEmployee(getDbContext(), id, normalizeDraft(draft)),
   );
 
   handle("employees:delete", async ({ id, force }) => {
-    const employee = db.getDigitalEmployee(id);
+    const employee = getDigitalEmployee(getDbContext(), id);
     if (!employee) return true;
 
     /*
@@ -108,7 +110,7 @@ export function registerEmployeeHandlers(
      * 聊天会话也持有员工绑定。不直接拒绝删除（用户可能确实不再需要），
      * 但必须在第一次尝试时明确告知影响；确认后带 force 重试。
      */
-    const sessions = db.listSessionsByEmployee(id);
+    const sessions = listSessionsByEmployee(getDbContext(), id);
     if (sessions.length > 0 && !force) {
       const shown = sessions
         .slice(0, 3)
@@ -130,8 +132,8 @@ export function registerEmployeeHandlers(
     }
 
     // 强制删除后，会话退回普通模式：只清员工绑定，保留会话自己的 CLI 上下文
-    if (sessions.length > 0) db.clearEmployeeBindings(id);
-    db.deleteDigitalEmployee(id);
+    if (sessions.length > 0) clearEmployeeBindings(getDbContext(), id);
+    deleteDigitalEmployee(getDbContext(), id);
     await removeEmployeeRuntime(id);
     return true;
   });

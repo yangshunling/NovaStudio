@@ -11,29 +11,25 @@
  *   运行详情统一从 messages 表回放
  *
  * 运行状态全部落库，事件同时推送渲染层；渲染层断线后可重新拉取回放。
+ *
+ * 本文件保留运行入口与公共 API（start / resume / cancel / approve / shutdown）；
+ * 互斥与容量控制见 ./locker.ts，单节点执行链路见 ./node-executor.ts。
  */
 
 import { randomUUID } from "crypto";
 import { existsSync } from "fs";
 import { join } from "path";
-import { clamp } from "../../shared/math";
-import { HEADLESS_PERMISSION_MODE } from "../../shared/permission";
 import { getProvider, listProviders } from "../agents/registry";
 import { notifyActivityChanged } from "../lifecycle/activity";
-import { BASE_CHAT_NAME } from "../agents/chat-identity";
-import type { AgentInvocationInfo, PreparedAgentRun } from "../agents/types";
-import type { AgentService, RunOutcome } from "../agents/agent-service";
-import * as db from "../db/sqlite";
+import type { AgentService } from "../agents/agent-service";
+import type { DbContext } from "../db/context";
+import { listDigitalEmployees } from "../db/repositories/employees";
+import { getProject } from "../db/repositories/projects";
+import { appendWorkflowRunEvent, createWorkflowNodeRun, createWorkflowRun, getWorkflowRun, listWorkflowNodeAttempts, listWorkflowNodeRuns, updateWorkflowNodeRun, updateWorkflowRun } from "../db/repositories/workflow-runs";
+import { getWorkflow } from "../db/repositories/workflows";
 import {
-  DEFAULT_SETTINGS,
   type AgentEvent,
-  type DigitalEmployee,
-  type SessionOptions,
-  type Workflow,
   type WorkflowNode,
-  type WorkflowNodeAttemptKind,
-  type WorkflowNodeRun,
-  type WorkflowNodeRunStatus,
   type WorkflowRun,
   type WorkflowRunEvent,
   type WorkflowRunEventType,
@@ -44,71 +40,33 @@ import {
   createRunArtifactDir,
   ensureArtifactsRoot,
   ensureDir,
-  nodeArtifactDir,
-  truncate,
   writeJson,
-  writeText,
 } from "./artifacts";
 import {
   GraphValidationError,
   validateGraph,
 } from "../../shared/workflow-graph";
-import {
-  buildExecutionReport,
-  type ExecutionReportKnowledgeBase,
-} from "./execution-report";
-import { resolveEmployeeKnowledge } from "../knowledge/runtime";
-import {
-  createApprovalGate,
-  type ApprovalDecision,
-  type ApprovalMap,
-} from "./approval-gate";
-import {
-  buildPrompt,
-  buildRevisionPrompt,
-  buildSystemPrompt,
-} from "./prompts";
+import { createApprovalGate, type ApprovalDecision } from "./approval-gate";
 import { errorMessage } from "../../shared/error";
-import {
-  MAX_ACTIVE_RUNS,
-  MAX_ACTIVE_RUNS_PER_WORKFLOW,
-} from "../../shared/workflow-run";
 import { getMainLocale, t } from "../i18n";
+import { RunLocker } from "./locker";
+import {
+  createNodeExecutor,
+  effectiveMaxRetries,
+  nodeRunOf,
+  type ActiveRun,
+} from "./node-executor";
 
-/** 单节点输出交给下游时的摘要上限 */
-const UPSTREAM_SUMMARY_LIMIT = 4000;
+export { RunCapacityError, WorkflowBusyError } from "./locker";
+
 /** 单次运行输入的落库上限：防止把整篇文档塞进运行记录 */
 const RUN_INPUT_LIMIT = 20_000;
 /** 运行实例标识上限 */
 const RUN_LABEL_LIMIT = 120;
-/** 重试等待基数：第 N 次重试等待 N × 2s */
-const RETRY_BASE_MS = 2000;
-/** 单个节点尝试保留的实时事件上限：超出后只继续推增量，不再占用内存 */
-const LIVE_EVENT_LIMIT = 20_000;
 
 /** 同一工作流内并行执行的节点数上限。每个节点都是一个独立的 Agent 进程。 */
 const MAX_PARALLEL_NODES = 3;
 
-/**
- * 节点实际生效的自动重试次数。
- * 数据可能来自旧版本或外部导入，不能信任 UI 的 1-5 限制。
- */
-function effectiveMaxRetries(node: WorkflowNode): number {
-  if (node.config.failureStrategy !== "retry") return 0;
-  const raw = Number(node.config.maxRetries);
-  if (!Number.isFinite(raw)) return 1;
-  return clamp(Math.round(raw), 1, 5);
-}
-
-/**
- * 人工审核允许的「要求修改」轮数。
- * 旧数据没有该字段时默认 1 轮；范围 0-3，0 表示只能通过 / 驳回。
- */
-function effectiveMaxRevisions(node: WorkflowNode): number {
-  const raw = Number(node.config.maxRevisions);
-  if (!Number.isFinite(raw)) return 1;
-  return clamp(Math.round(raw), 0, 3);
-}
 
 /**
  * 运行实例标识。
@@ -137,85 +95,6 @@ function normalizeRunLabel(
 function normalizeRunInput(input: string | undefined): string | null {
   const trimmed = input?.trim();
   return trimmed ? trimmed.slice(0, RUN_INPUT_LIMIT) : null;
-}
-
-class CanceledError extends Error {
-  constructor() {
-    super(t("workflows.runner.runCanceled"));
-    this.name = "CanceledError";
-  }
-}
-
-/**
- * 等待人工审核超时。
- *
- * 必须与 CanceledError / 普通失败区分开：运行应记为 interrupted（可续跑），
- * 而不是写成「人工驳回」——那会让 resume 永久拒绝这条运行。
- */
-class ApprovalTimeoutError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ApprovalTimeoutError";
-  }
-}
-
-/**
- * 同一工作流的实例数已达上限。
- *
- * 用类型而不是错误文案判断：触发器调度器依赖这个语义决定是否排队重试，
- * 文案随时可能调整，类型不会。
- */
-export class WorkflowBusyError extends Error {
-  constructor(limit: number) {
-    super(t("workflows.runner.busyWorkflow", { limit }));
-    this.name = "WorkflowBusyError";
-  }
-}
-
-/** 全局实例数已达上限：多条工作流同时运行时兜底，避免节点进程数失控 */
-export class RunCapacityError extends Error {
-  constructor(limit: number) {
-    super(t("workflows.runner.capacityGlobal", { limit }));
-    this.name = "RunCapacityError";
-  }
-}
-
-interface ActiveRun {
-  id: string;
-  workflow: Workflow;
-  workspaceId: string;
-  workspacePath: string;
-  runDir: string;
-  /** 运行实例标识；续跑沿用原运行的标识 */
-  label: string | null;
-  /** 本次运行的输入，注入每个节点的任务提示词 */
-  input: string | null;
-  /** 完整计划顺序：用于产物目录编号与画布展示 */
-  order: WorkflowNode[];
-  /** 本次实际要执行的节点（续跑时是失败节点及其下游） */
-  executionOrder: WorkflowNode[];
-  /** 续跑时，已在上一次执行中完成、本次直接视为 done 的节点 */
-  seededDone: Set<string>;
-  predecessors: Map<string, string[]>;
-  employees: Map<string, DigitalEmployee>;
-  /** nodeId → 本次运行的节点执行记录 */
-  nodeRuns: Map<string, WorkflowNodeRun>;
-  canceled: boolean;
-  /** 失败停止：阻止尚未创建会话的节点继续启动 */
-  stopping: boolean;
-  /** 当前正在运行的节点会话；并行执行时可能有多个 */
-  sessions: Set<string>;
-  approvals: ApprovalMap;
-  /**
-   * nodeRunId → 本次尝试的原始事件（不落库）。
-   * 运行记录中途打开时用它回放已产生的对话，之后的增量走推送。
-   */
-  live: Map<
-    string,
-    { attempt: number; round: number; seq: number; events: AgentEvent[] }
-  >;
-  /** 后台执行链（prepareRunFiles → execute）；shutdown 时等待它收尾 */
-  task?: Promise<void>;
 }
 
 export interface WorkflowRunner {
@@ -279,6 +158,8 @@ export interface WorkflowRunner {
 
 interface WorkflowRunnerDeps {
   service: AgentService;
+  /** 数据库上下文（由装配层注入，便于脱离主进程单测） */
+  ctx: DbContext;
   emit: (event: WorkflowRunEvent) => void;
   /**
    * 节点执行中的实时事件。
@@ -308,99 +189,14 @@ interface WorkflowRunnerDeps {
 }
 
 export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
+  const { ctx } = deps;
   const activeRuns = new Map<string, ActiveRun>();
 
-  /** 人工审核门：等待 / 决定 / 超时（状态仍挂在每次运行的 approvals 上） */
-  const approvalGate = createApprovalGate((runId, nodeRunId, message) => {
-    emitEvent(runId, nodeRunId, "log", { level: "warning", message });
-  });
-  /**
-   * 已通过占位检查、但仍在异步校验（Agent 安装检测）中的运行。
-   *
-   * start() 里 await 之后才把 activeRuns 写好，这中间存在竞争窗口：
-   * 两次 start 都能看到“工作区空闲”。reservations 让占位与检查在同一帧完成。
-   */
-  const reservations = new Map<
-    string,
-    { workspaceId: string; workflowId: string }
-  >();
-  /**
-   * 正在删除的运行 id。
-   *
-   * resume() 的占位只存在于 reservations（key 为 runId），删除单次运行
-   * 既不是启动也不是续跑，必须单独占住，否则删除与续跑仍会交错。
-   */
-  const maintenanceRuns = new Set<string>();
-  /**
-   * 正在删除的工作区 / 工作流（引用计数）。
-   *
-   * 与 reservations 分开存放：reservations 表示「启动校验中的新运行」，
-   * 会参与并发名额计算；删除是维护锁，只需阻断 start / resume，
-   * 不能占用运行名额，也不能与并发删除互相提前解锁。
-   */
-  const maintenanceWorkspaces = new Map<string, number>();
-  const maintenanceWorkflows = new Map<string, number>();
+  /** 互斥与并发名额：reservation / maintenance 锁 / 容量检查 */
+  const locker = new RunLocker(ctx, () => activeRuns);
+
   /** 应用退出后禁止再启动新运行 / 新续跑 */
   let shutdownStarted = false;
-
-  /** 运行级互斥：执行中、启动校验中、删除中任一成立 */
-  function isRunBusy(runId: string): boolean {
-    return (
-      activeRuns.has(runId) ||
-      reservations.has(runId) ||
-      maintenanceRuns.has(runId)
-    );
-  }
-
-  function hasActiveRuns(): boolean {
-    return activeRuns.size > 0 || reservations.size > 0;
-  }
-
-  function workspaceBusy(workspaceId: string): boolean {
-    return (
-      [...activeRuns.values()].some((run) => run.workspaceId === workspaceId) ||
-      [...reservations.values()].some((run) => run.workspaceId === workspaceId) ||
-      workspaceMaintenanceBusy(workspaceId)
-    );
-  }
-
-  function workflowBusy(workflowId: string): boolean {
-    return (
-      [...activeRuns.values()].some((run) => run.workflow.id === workflowId) ||
-      [...reservations.values()].some((run) => run.workflowId === workflowId) ||
-      workflowMaintenanceBusy(workflowId)
-    );
-  }
-
-  /** 某工作流当前占用的实例数（含启动 / 删除占位） */
-  function activeRunCountForWorkflow(workflowId: string): number {
-    const running = [...activeRuns.values()].filter(
-      (run) => run.workflow.id === workflowId,
-    ).length;
-    const reserved = [...reservations.values()].filter(
-      (run) => run.workflowId === workflowId,
-    ).length;
-    return running + reserved;
-  }
-
-  /** 全局实例数（含启动 / 删除占位） */
-  function activeRunCount(): number {
-    return activeRuns.size + reservations.size;
-  }
-
-  /**
-   * 工作区 / 工作流删除期间的维护锁。
-   *
-   * 正常运行的实例可以并发，但「删工作区 / 删工作流」与「启动 / 续跑
-   * 实例」不能交错：后者会在目录 / 数据已经被删掉之后继续写产物。
-   */
-  function workspaceMaintenanceBusy(workspaceId: string): boolean {
-    return (maintenanceWorkspaces.get(workspaceId) ?? 0) > 0;
-  }
-
-  function workflowMaintenanceBusy(workflowId: string): boolean {
-    return (maintenanceWorkflows.get(workflowId) ?? 0) > 0;
-  }
 
   function emitEvent(
     runId: string,
@@ -414,26 +210,24 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
      * 再收到最后一批 token。
      */
     deps.flushEvents?.();
-    const event = db.appendWorkflowRunEvent({ runId, nodeRunId, type, payload });
+    const event = appendWorkflowRunEvent(ctx, { runId, nodeRunId, type, payload });
     deps.emit(event);
   }
 
-  function updateStatus(
-    nodeRunId: string,
-    status: WorkflowNodeRunStatus,
-    extra: Parameters<typeof db.updateWorkflowNodeRun>[1] = {},
-  ): void {
-    db.updateWorkflowNodeRun(nodeRunId, { status, ...extra });
-  }
+  /** 人工审核门：等待 / 决定 / 超时（状态仍挂在每次运行的 approvals 上） */
+  const approvalGate = createApprovalGate((runId, nodeRunId, message) => {
+    emitEvent(runId, nodeRunId, "log", { level: "warning", message });
+  });
 
-  function nodeRunOf(active: ActiveRun, nodeId: string): WorkflowNodeRun {
-    const current = db.getWorkflowNodeRun(active.nodeRuns.get(nodeId)!.id);
-    if (!current) {
-      throw new Error(t("workflows.runner.nodeRunNotFound", { nodeId }));
-    }
-    active.nodeRuns.set(nodeId, current);
-    return current;
-  }
+  /** 单节点执行器：状态机 / 尝试链路 / 审核交互，依赖通过回调注入 */
+  const nodeExecutor = createNodeExecutor({
+    service: deps.service,
+    ctx,
+    emitAgentEvent: deps.emitAgentEvent,
+    emitEvent,
+    resolveAgentId,
+    waitApproval,
+  });
 
   // ==========================================================================
   // 启动
@@ -451,13 +245,13 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     if (shutdownStarted) {
       throw new Error(t("workflows.runner.shutdownStart"));
     }
-    const workflow = db.getWorkflow(workflowId);
+    const workflow = getWorkflow(ctx, workflowId);
     if (!workflow) throw new Error(t("workflows.runner.workflowNotFound"));
     const source = options.source ?? "manual";
     const label = normalizeRunLabel(options.label, source);
     const input = normalizeRunInput(options.input);
 
-    const workspace = db.getProject(workflow.workspaceId);
+    const workspace = getProject(ctx, workflow.workspaceId);
     if (!workspace) {
       throw new Error(t("workflows.runner.workspaceMissingForWorkflow"));
     }
@@ -468,27 +262,11 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
         }),
       );
     }
-    if (workspaceMaintenanceBusy(workspace.id)) {
-      throw new Error(t("workflows.runner.workspaceDeleting"));
-    }
-    if (workflowMaintenanceBusy(workflow.id)) {
-      throw new Error(t("workflows.runner.workflowDeleting"));
-    }
-    if (
-      activeRunCountForWorkflow(workflow.id) >= MAX_ACTIVE_RUNS_PER_WORKFLOW
-    ) {
-      throw new WorkflowBusyError(MAX_ACTIVE_RUNS_PER_WORKFLOW);
-    }
-    if (activeRunCount() >= MAX_ACTIVE_RUNS) {
-      throw new RunCapacityError(MAX_ACTIVE_RUNS);
-    }
+    locker.assertCanStart(workspace.id, workflow.id);
 
     const runId = randomUUID();
     // 同步占位：后面的 await 期间，并发计数已包含本次启动，不会超额
-    reservations.set(runId, {
-      workspaceId: workspace.id,
-      workflowId: workflow.id,
-    });
+    locker.reserve(runId, workspace.id, workflow.id);
 
     let runCreated = false;
     let activeAttached = false;
@@ -507,7 +285,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
        * 校验过的员工就不可能在校验与写入之间被删除。
        */
       const employees = new Map(
-        db.listDigitalEmployees().map((employee) => [employee.id, employee]),
+        listDigitalEmployees(ctx).map((employee) => [employee.id, employee]),
       );
 
       let validated;
@@ -522,7 +300,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
 
       const runDir = createRunArtifactDir(workspace.cwd, workflow.id, runId);
       const now = Date.now();
-      db.createWorkflowRun({
+      createWorkflowRun(ctx, {
         id: runId,
         workflowId: workflow.id,
         workspaceId: workspace.id,
@@ -538,7 +316,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
         createdAt: now,
       });
       runCreated = true;
-      db.updateWorkflowRun(runId, { startedAt: now });
+      updateWorkflowRun(ctx, runId, { startedAt: now });
 
       for (const node of validated.order) {
         // employeeId 为空表示通用助手：节点运行记录不绑定员工
@@ -550,7 +328,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
             t("workflows.runner.employeeMissing", { name: node.name }),
           );
         }
-        db.createWorkflowNodeRun({
+        createWorkflowNodeRun(ctx, {
           id: randomUUID(),
           runId,
           nodeId: node.id,
@@ -579,8 +357,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
         predecessors: validated.predecessors,
         employees,
         nodeRuns: new Map(
-          db
-            .listWorkflowNodeRuns(runId)
+          listWorkflowNodeRuns(ctx, runId)
             .map((nodeRun) => [nodeRun.nodeId, nodeRun] as const),
         ),
         canceled: false,
@@ -612,7 +389,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
         });
       }
 
-      const run = db.getWorkflowRun(runId)!;
+      const run = getWorkflowRun(ctx, runId)!;
 
       const task = prepareRunFiles(active).then(() => execute(active)).catch((err) => {
         finish(active, "failed", errorMessage(err));
@@ -631,7 +408,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       if (runCreated) failStartupRun(runId, errorMessage(err));
       throw err;
     } finally {
-      reservations.delete(runId);
+      locker.releaseReservation(runId);
     }
   }
 
@@ -639,21 +416,21 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
   function failStartupRun(runId: string, error: string): void {
     try {
       const finishedAt = Date.now();
-      db.updateWorkflowRun(runId, {
+      updateWorkflowRun(ctx, runId, {
         status: "failed",
         error,
         finishedAt,
       });
-      for (const nodeRun of db.listWorkflowNodeRuns(runId)) {
+      for (const nodeRun of listWorkflowNodeRuns(ctx, runId)) {
         if (nodeRun.status === "pending" || nodeRun.status === "running") {
-          db.updateWorkflowNodeRun(nodeRun.id, {
+          updateWorkflowNodeRun(ctx, nodeRun.id, {
             status: "canceled",
             finishedAt,
           });
         }
       }
       emitEvent(runId, null, "run_finished", { status: "failed", error });
-      const finished = db.getWorkflowRun(runId);
+      const finished = getWorkflowRun(ctx, runId);
       if (finished) deps.onRunFinished?.(finished);
     } catch {
       // 收尾失败（例如数据库已关闭）不能掩盖真正的启动错误
@@ -706,19 +483,19 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     if (shutdownStarted) {
       throw new Error(t("workflows.runner.shutdownResume"));
     }
-    const run = db.getWorkflowRun(runId);
+    const run = getWorkflowRun(ctx, runId);
     if (!run) throw new Error(t("workflows.runner.runNotFound"));
     // 执行中 / 启动校验中 / 删除中的运行都不允许再次续跑
-    if (isRunBusy(runId)) {
+    if (locker.isRunBusy(runId)) {
       throw new Error(t("workflows.runner.runBusyOrDeleting"));
     }
     if (run.status === "running" || run.status === "awaiting_approval") {
       throw new Error(t("workflows.runner.runBusyWait"));
     }
 
-    const workflow = db.getWorkflow(run.workflowId);
+    const workflow = getWorkflow(ctx, run.workflowId);
     if (!workflow) throw new Error(t("workflows.runner.workflowNotFound"));
-    const workspace = db.getProject(run.workspaceId);
+    const workspace = getProject(ctx, run.workspaceId);
     if (!workspace?.cwd || !existsSync(workspace.cwd)) {
       throw new Error(
         t("workflows.runner.workspaceDirMissing", {
@@ -726,22 +503,9 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
         }),
       );
     }
-    if (workspaceMaintenanceBusy(workspace.id)) {
-      throw new Error(t("workflows.runner.workspaceDeleting"));
-    }
-    if (workflowMaintenanceBusy(workflow.id)) {
-      throw new Error(t("workflows.runner.workflowDeleting"));
-    }
-    if (
-      activeRunCountForWorkflow(workflow.id) >= MAX_ACTIVE_RUNS_PER_WORKFLOW
-    ) {
-      throw new WorkflowBusyError(MAX_ACTIVE_RUNS_PER_WORKFLOW);
-    }
-    if (activeRunCount() >= MAX_ACTIVE_RUNS) {
-      throw new RunCapacityError(MAX_ACTIVE_RUNS);
-    }
+    locker.assertCanStart(workspace.id, workflow.id);
 
-    const nodeRuns = db.listWorkflowNodeRuns(runId);
+    const nodeRuns = listWorkflowNodeRuns(ctx, runId);
     // 人工审核驳回意味着产物本身不合格，重跑没有意义：整条运行就此终止
     const rejectedNode = nodeRuns.find((item) => item.decision === "rejected");
     if (rejectedNode) {
@@ -762,10 +526,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       throw new Error(t("workflows.runner.resumeFromEmployeeOnly"));
     }
 
-    reservations.set(runId, {
-      workspaceId: workspace.id,
-      workflowId: workflow.id,
-    });
+    locker.reserve(runId, workspace.id, workflow.id);
 
     let active: ActiveRun | null = null;
     try {
@@ -775,7 +536,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       }
 
       const employees = new Map(
-        db.listDigitalEmployees().map((employee) => [employee.id, employee]),
+        listDigitalEmployees(ctx).map((employee) => [employee.id, employee]),
       );
       const validated = validateGraph(run.graph, employees, getMainLocale());
 
@@ -831,10 +592,10 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       for (const node of executionOrder) {
         const nodeRun = nodeRuns.find((item) => item.nodeId === node.id);
         if (!nodeRun) continue;
-        const attempts = db.listWorkflowNodeAttempts(nodeRun.id);
+        const attempts = listWorkflowNodeAttempts(ctx, nodeRun.id);
         const nextAttempt =
           Math.max(0, ...attempts.map((attempt) => attempt.attempt)) + 1;
-        db.updateWorkflowNodeRun(nodeRun.id, {
+        updateWorkflowNodeRun(ctx, nodeRun.id, {
           status: "pending",
           attempt: nextAttempt,
           round: 1,
@@ -854,12 +615,11 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
 
       // 先取好节点快照，再切 run 状态：避免状态已变 running 但 active 未挂上
       const refreshedNodeRuns = new Map(
-        db
-          .listWorkflowNodeRuns(runId)
+        listWorkflowNodeRuns(ctx, runId)
           .map((nodeRun) => [nodeRun.nodeId, nodeRun] as const),
       );
 
-      db.updateWorkflowRun(runId, {
+      updateWorkflowRun(ctx, runId, {
         status: "running",
         error: null,
         startedAt: Date.now(),
@@ -916,12 +676,12 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       activeRun.task = task;
       void task;
 
-      return db.getWorkflowRun(runId)!;
+      return getWorkflowRun(ctx, runId)!;
     } catch (err) {
       if (active) finish(active, "failed", errorMessage(err));
       throw err;
     } finally {
-      reservations.delete(runId);
+      locker.releaseReservation(runId);
     }
   }
 
@@ -995,7 +755,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
        * 下一个 race 就看不到它的结果，remaining 还在，会导致重复启动。
        * 由主循环处理完结果后再删除。
        */
-      const task = executeNode(active, node)
+      const task = nodeExecutor.executeNode(active, node)
         .then((outcome) => ({ node, outcome }))
         .catch((err) => ({ node, error: errorMessage(err) }));
       running.set(node.id, task);
@@ -1082,1107 +842,9 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     finish(active, "succeeded");
   }
 
-  async function executeNode(
-    active: ActiveRun,
-    node: WorkflowNode,
-  ): Promise<"succeeded" | "skipped" | "failed" | "canceled" | "interrupted"> {
-    // employee 为 null 表示节点使用通用助手，按 Agent 全局配置执行
-    const employee = node.config.employeeId
-      ? (active.employees.get(node.config.employeeId) ?? null)
-      : null;
-    if (node.config.employeeId && !employee) {
-      throw new Error(
-            t("workflows.runner.employeeMissing", { name: node.name }),
-          );
-    }
-
-    const initial = nodeRunOf(active, node.id);
-    updateStatus(initial.id, "running", {
-      startedAt: Date.now(),
-      error: null,
-      round: 1,
-    });
-    emitEvent(active.id, initial.id, "node_status", {
-      nodeId: node.id,
-      nodeName: node.name,
-      status: "running",
-      round: 1,
-    });
-
-    const maxRetries = effectiveMaxRetries(node);
-    let attempt = initial.attempt || 1;
-    /**
-     * 本次执行内的重试次数。
-     *
-     * attempt 是运行记录里的累计编号（续跑会从历史最大 attempt 继续递增），
-     * 不能直接拿它和 maxRetries 比较 —— 否则续跑后 attempt 恒大于配置值，
-     * 一次都不会重试。重试预算按「本次执行」重新计数。
-     */
-    let retriesUsed = 0;
-    let lastError = "";
-
-    while (true) {
-      if (active.canceled || active.stopping) throw new CanceledError();
-
-      if (!lastError) {
-        // 重试时以本轮实际开始时间为准：否则 startedAt 会一直停在首轮，
-        // 把等待重试的时间也算进节点耗时
-        const attemptStartedAt = Date.now();
-        updateStatus(initial.id, "running", {
-          attempt,
-          round: 1,
-          startedAt: attemptStartedAt,
-          finishedAt: null,
-          error: null,
-        });
-        emitEvent(active.id, initial.id, "node_status", {
-          nodeId: node.id,
-          nodeName: node.name,
-          status: "running",
-          attempt,
-          round: 1,
-        });
-
-        // 一次「执行尝试」包含初次执行与后续的人工要求修改；
-        // 执行失败重试才会开新的 attempt / 新会话。
-        const outcome = await runChain(active, node, employee, attempt);
-
-        if (outcome.ok) {
-          updateStatus(initial.id, "succeeded", {
-            attempt,
-            round: outcome.round,
-            startedAt: attemptStartedAt,
-            finishedAt: outcome.finishedAt,
-            error: null,
-            sessionId: outcome.sessionId,
-            artifactDir: outcome.attemptDir,
-            inputPath: outcome.inputPath,
-            outputPath: outcome.outputPath,
-            outputSummary: outcome.summary,
-          });
-          emitEvent(active.id, initial.id, "node_finished", {
-            nodeId: node.id,
-            nodeName: node.name,
-            status: "succeeded",
-            attempt,
-            round: outcome.round,
-            sessionId: outcome.sessionId,
-            outputPath: outcome.outputPath,
-          });
-          return "succeeded";
-        }
-
-        if (outcome.interrupted) {
-          /*
-           * 没人来审核：按「中断」收尾，节点置为 canceled 而不是 failed。
-           * 这样运行记录仍可续跑，用户回来确认后不会被迫从头重跑。
-           */
-          updateStatus(initial.id, "canceled", {
-            attempt,
-            round: outcome.round,
-            finishedAt: outcome.finishedAt,
-            error: outcome.error,
-            sessionId: outcome.sessionId,
-            artifactDir: outcome.attemptDir,
-            inputPath: outcome.inputPath,
-            outputPath: outcome.outputPath,
-            outputSummary: outcome.summary,
-          });
-          emitEvent(active.id, initial.id, "node_finished", {
-            nodeId: node.id,
-            nodeName: node.name,
-            status: "canceled",
-            attempt,
-            round: outcome.round,
-            error: outcome.error,
-          });
-          return "interrupted";
-        }
-
-        if (outcome.rejected) {
-          // 人工驳回 / 修改轮数耗尽：直接终止整条运行，不走失败重试策略
-          updateStatus(initial.id, "failed", {
-            attempt,
-            round: outcome.round,
-            finishedAt: outcome.finishedAt,
-            error: outcome.error,
-            sessionId: outcome.sessionId,
-            artifactDir: outcome.attemptDir,
-            inputPath: outcome.inputPath,
-            outputPath: outcome.outputPath,
-            outputSummary: outcome.summary,
-          });
-          emitEvent(active.id, initial.id, "node_finished", {
-            nodeId: node.id,
-            nodeName: node.name,
-            status: "failed",
-            attempt,
-            round: outcome.round,
-            error: outcome.error,
-          });
-          return "failed";
-        }
-
-        if (outcome.canceled) throw new CanceledError();
-        lastError = outcome.error || t("workflows.runner.nodeFailed");
-      }
-
-      // ---- 失败处理 ----
-      updateStatus(initial.id, "failed", {
-        attempt,
-        round: nodeRunOf(active, node.id).round,
-        error: lastError,
-      });
-
-      // 执行失败按重试策略处理；人工驳回 / 修改耗尽在上面已直接终止
-      if (retriesUsed < maxRetries) {
-        retriesUsed += 1;
-        updateStatus(initial.id, "retrying", {
-          attempt,
-          round: nodeRunOf(active, node.id).round,
-          error: lastError,
-        });
-        emitEvent(active.id, initial.id, "node_retry", {
-          nodeId: node.id,
-          nodeName: node.name,
-          attempt,
-          round: nodeRunOf(active, node.id).round,
-          maxRetries,
-          error: lastError,
-        });
-        // 退避按「本次执行的第几次重试」计算，而不是累计 attempt
-        await delay(active, RETRY_BASE_MS * retriesUsed);
-        attempt += 1;
-        // 必须清空上一轮错误，否则下一轮会跳过执行（只重试等待、不真正运行）
-        lastError = "";
-        db.updateWorkflowNodeRun(initial.id, { attempt, round: 1, error: null });
-        continue;
-      }
-
-      const finishedAt = Date.now();
-      if (node.config.failureStrategy === "skip") {
-        updateStatus(initial.id, "skipped", {
-          attempt,
-          round: nodeRunOf(active, node.id).round,
-          finishedAt,
-          error: lastError,
-        });
-        emitEvent(active.id, initial.id, "node_finished", {
-          nodeId: node.id,
-          nodeName: node.name,
-          status: "skipped",
-          attempt,
-          round: nodeRunOf(active, node.id).round,
-          error: lastError,
-        });
-        return "skipped";
-      }
-
-      updateStatus(initial.id, "failed", {
-        attempt,
-        round: nodeRunOf(active, node.id).round,
-        finishedAt,
-        error: lastError,
-      });
-      emitEvent(active.id, initial.id, "node_finished", {
-        nodeId: node.id,
-        nodeName: node.name,
-        status: "failed",
-        attempt,
-        round: nodeRunOf(active, node.id).round,
-        error: lastError,
-      });
-      return "failed";
-    }
-  }
-
-  interface AttemptOutcome {
-    ok: boolean;
-    canceled?: boolean;
-    /** 人工审核驳回 / 修改轮数耗尽：不套用失败重试策略 */
-    rejected?: boolean;
-    /** 审核等待超时：运行按中断收尾，可续跑 */
-    interrupted?: boolean;
-    error: string;
-    /** 本结果对应的修正轮次，从 1 开始 */
-    round: number;
-    /** 本轮执行结束时间（不含人工审核等待） */
-    finishedAt: number;
-    sessionId: string | null;
-    attemptDir: string;
-    inputPath: string;
-    outputPath: string;
-    summary: string;
-  }
-
-  /**
-   * 一次「执行尝试」的共享上下文。
-   *
-   * 同一 attempt 内的多轮修正必须复用：
-   * - sessionId：Nova 会话（消息落库与前端事件路由）
-   * - prepared：员工常驻 CLAUDE_CONFIG_DIR 与 MCP 配置
-   * 这样下一轮才能靠 --resume 接上同一个 CLI 会话。
-   */
-  interface AttemptChain {
-    attempt: number;
-    sessionId: string;
-    prepared: PreparedAgentRun;
-    warnings: string[];
-    agentLabel: string;
-    runtimeConfig: Record<string, string>;
-    systemPrompt: string;
-    knowledge: ExecutionReportKnowledgeBase[];
-  }
-
-  /**
-   * 为一次执行尝试创建会话与员工运行时环境。
-   *
-   * 只在 attempt 开始时调用一次：人工要求修改复用同一会话与同一套配置，
-   * 这样下一轮才能 --resume。员工配置使用运行开始时的快照，运行期间的
-   * 编辑不会影响本次执行。
-   */
-  async function createAttemptChain(
-    active: ActiveRun,
-    node: WorkflowNode,
-    employee: DigitalEmployee | null,
-    attempt: number,
-  ): Promise<AttemptChain> {
-    const nodeRun = nodeRunOf(active, node.id);
-    const agentId = resolveAgentId();
-    const provider = getProvider(agentId);
-    if (!provider) {
-      throw new Error(t("workflows.runner.agentNotFound", { agentId }));
-    }
-
-    let runtimeConfig: Record<string, string> = {};
-    try {
-      runtimeConfig = provider.describeRuntimeConfig?.() ?? {};
-    } catch (err) {
-      runtimeConfig = {
-        [t("workflows.runner.configReadFailed")]: errorMessage(err),
-      };
-    }
-
-    const warnings: string[] = [];
-    const capabilities = provider.manifest.capabilities;
-    // 通用助手没有员工档案，也就没有可注入的技能 / MCP / 知识库
-    const enabledSkills = employee?.skills.filter((skill) => skill.enabled) ?? [];
-    const enabledMcp =
-      employee?.mcpServers.filter((server) => server.enabled) ?? [];
-    if (enabledSkills.length > 0 && !capabilities.skills) {
-      warnings.push(
-        t("workflows.runner.skillsUnsupported", {
-          agentId,
-          count: enabledSkills.length,
-        }),
-      );
-    }
-    if (enabledMcp.length > 0 && !capabilities.mcp) {
-      warnings.push(
-        t("workflows.runner.mcpUnsupported", {
-          agentId,
-          count: enabledMcp.length,
-        }),
-      );
-    }
-
-    // 知识库属于员工能力的一部分：解析成目录清单后写进系统提示词
-    const knowledge = employee
-      ? await resolveEmployeeKnowledge(employee.knowledgeBases)
-      : { bases: [], promptSection: "", warnings: [] };
-    warnings.push(...knowledge.warnings);
-
-    const systemPrompt = buildSystemPrompt(employee, knowledge.promptSection);
-
-    const session = db.createSession(
-      agentId,
-      active.workspaceId,
-      active.workspacePath,
-      t("workflows.runner.sessionTitle", {
-        workflow: active.workflow.name,
-        node: node.name,
-        attempt,
-      }),
-      null,
-      "workflow",
-      employee?.id ?? null,
-    );
-    active.sessions.add(session.id);
-
-    const opts: SessionOptions = {};
-    if (systemPrompt) opts.systemPrompt = systemPrompt;
-
-    let prepared: PreparedAgentRun;
-    try {
-      /*
-       * provider 按员工快照准备共享配置（Claude 直接同步常驻目录）。
-       * 同一员工的并发同步由 employees/runtime 内部按员工串行排队。
-       */
-      prepared =
-        (await provider.prepareRun?.({
-          mode: "workflow",
-          sessionId: session.id,
-          cwd: active.workspacePath,
-          ...(employee ? { employee } : {}),
-          opts,
-        })) ?? {};
-    } catch (err) {
-      // 准备失败：会话还没有任何消息，直接回收，避免留下隐形空会话。
-      // 员工常驻目录是共享资产，不能在这里删除。
-      active.sessions.delete(session.id);
-      db.deleteSession(session.id);
-      throw err;
-    }
-
-    /*
-     * 会话的 CLI 文件定位依赖 config_dir：删除运行 / 历史回放都按它找。
-     * 必须在启动进程前落库，否则运行结束后找不到本次的 JSONL。
-     */
-    db.setSessionConfigDir(session.id, prepared.configDir ?? null);
-
-    warnings.push(...(prepared.warnings ?? []));
-    for (const message of warnings) {
-      emitEvent(active.id, nodeRun.id, "log", {
-        level: "warning",
-        message,
-        attempt,
-      });
-    }
-
-    return {
-      attempt,
-      sessionId: session.id,
-      prepared,
-      warnings,
-      agentLabel: t("workflows.runner.agentLabel", {
-        name: provider.manifest.displayName,
-        id: provider.manifest.id,
-      }),
-      runtimeConfig,
-      systemPrompt,
-      knowledge: knowledge.bases.map((base) => ({
-        name: base.name,
-        path: base.path,
-        fileCount: base.fileCount,
-      })),
-    };
-  }
-
-  async function runRound(
-    active: ActiveRun,
-    node: WorkflowNode,
-    employee: DigitalEmployee | null,
-    chain: AttemptChain,
-    round: number,
-    kind: WorkflowNodeAttemptKind,
-    feedback = "",
-  ): Promise<AttemptOutcome> {
-    const nodeRun = nodeRunOf(active, node.id);
-    const attemptDir = nodeArtifactDir(
-      active.runDir,
-      node,
-      active.order.findIndex((item) => item.id === node.id),
-      chain.attempt,
-      round,
-    );
-    await ensureDir(attemptDir);
-
-    // execution.md：完整执行现场（Agent 配置 / 注入能力 / 命令行 / 提示词 / 结果）
-    const inputPath = join(attemptDir, "execution.md");
-    const outputPath = join(attemptDir, "result.md");
-    const attemptStartedAt = Date.now();
-    const timeoutSetting = Number(db.getSetting("agentTimeoutMinutes"));
-    const timeoutMinutes =
-      Number.isFinite(timeoutSetting) && timeoutSetting > 0
-        ? Math.max(1, Math.round(timeoutSetting))
-        : DEFAULT_SETTINGS.agentTimeoutMinutes;
-    const maxRetries = effectiveMaxRetries(node);
-    const maxRevisions = effectiveMaxRevisions(node);
-
-    const reportState: {
-      invocation: AgentInvocationInfo | null;
-      outcome: RunOutcome | null;
-      error: string | null;
-      sessionRef: string | null;
-    } = {
-      invocation: null,
-      outcome: null,
-      error: null,
-      sessionRef: null,
-    };
-    const reportContext: {
-      prompt: string;
-    } = { prompt: "" };
-
-    let reportChain: Promise<void> = Promise.resolve();
-    /** 每轮都重写一份完整报告；链式写入保证最终内容是最新的 */
-    const writeReport = (): void => {
-      const content = buildExecutionReport(
-        {
-          runId: active.id,
-        workflowId: active.workflow.id,
-        workflowName: active.workflow.name,
-        workspacePath: active.workspacePath,
-        nodeId: node.id,
-        nodeName: node.name,
-        nodeType: node.type,
-        employeeId: employee?.id ?? null,
-        employeeName: employee?.name ?? null,
-        employeeRole: employee?.role ?? "",
-        attempt: chain.attempt,
-        round,
-        kind,
-        maxRetries,
-        maxRevisions,
-        failureStrategy: node.config.failureStrategy,
-        reviewMode: node.config.reviewMode,
-        startedAt: attemptStartedAt,
-        timeoutMinutes,
-        sessionId: chain.sessionId,
-        sessionRef: reportState.sessionRef,
-        agentLabel: chain.agentLabel,
-        runtimeConfig: chain.runtimeConfig,
-        prepared: chain.prepared,
-        invocation: reportState.invocation,
-        knowledge: chain.knowledge,
-        warnings: chain.warnings,
-        systemPrompt: chain.systemPrompt,
-        prompt: reportContext.prompt,
-          outcome: reportState.outcome,
-          error: reportState.error,
-        },
-        getMainLocale(),
-      );
-      reportChain = reportChain
-        .then(() => writeText(inputPath, content))
-        .catch(() => {
-          // 报告写入失败不影响执行
-        });
-    };
-
-    // 运行中的事件只留在内存里，供运行记录中途打开时回放
-    active.live.set(nodeRun.id, {
-      attempt: chain.attempt,
-      round,
-      seq: 0,
-      events: [],
-    });
-
-    const attemptId = randomUUID();
-    try {
-      // 先登记本轮调用；消息边界在运行结束后回填
-      db.createWorkflowNodeAttempt({
-        id: attemptId,
-        runId: active.id,
-        nodeRunId: nodeRun.id,
-        attempt: chain.attempt,
-        round,
-        kind,
-        sessionId: chain.sessionId,
-        artifactDir: attemptDir,
-      });
-      db.updateWorkflowNodeRun(nodeRun.id, {
-        sessionId: chain.sessionId,
-        inputPath,
-        // 先指向本轮路径：即使本轮失败，结果页也不会继续展示上一轮的旧结果
-        outputPath,
-        artifactDir: attemptDir,
-        outputSummary: null,
-        round,
-      });
-      writeReport();
-
-      const prompt =
-        kind === "revise"
-          ? buildRevisionPrompt(feedback)
-          : buildPrompt(active, node);
-      reportContext.prompt = prompt;
-      writeReport();
-
-      // 兄弟节点已经失败停止：不要为新节点再拉起 Agent 进程
-      if (active.canceled || active.stopping) {
-        return failedAttempt(
-          t("workflows.runner.runStopped"),
-          true,
-          chain.sessionId,
-          attemptDir,
-          inputPath,
-          outputPath,
-          round,
-        );
-      }
-
-      const texts: string[] = [];
-      const deltas: string[] = [];
-      /** 运行时错误（超时 / 启动失败等）：非零退出码时要给用户具体原因 */
-      let runtimeError = "";
-      /** 终态错误：result 行 error_*、启动失败、超时、非零退出 */
-      let fatalError = "";
-      const result = await deps.service.run({
-        sessionId: chain.sessionId,
-        prompt,
-        cwd: active.workspacePath,
-        /*
-         * 工作流是无人值守运行：不能等待人工授权。
-         * 显式指定 bypassPermissions（而不是跟随 Agent 默认值），
-         * 否则用户把默认权限调低后，需要授权的工具会被静默拒绝，
-         * 节点可能显示成功但产物残缺。节点的人工卡点是审核，不是逐工具授权。
-         */
-        permissionMode: HEADLESS_PERMISSION_MODE,
-        interactivePermissions: false,
-        // 消息按本轮执行者归属；null 表示通用助手
-        employeeId: employee?.id ?? null,
-        opts: chain.systemPrompt ? { systemPrompt: chain.systemPrompt } : {},
-        env: chain.prepared.env,
-        envRemove: chain.prepared.envRemove,
-        extraArgs: chain.prepared.extraArgs,
-        // 用户消息一落库就记下本轮起点：运行中查看详情时也能正确切分轮次
-        onUserMessage: (messageId) => {
-          db.updateWorkflowNodeAttemptMessages(attemptId, {
-            userMessageId: messageId,
-          });
-        },
-        onInvocation: (info) => {
-          reportState.invocation = info;
-          writeReport();
-        },
-        onEvent: (event) => {
-          // 实时链路：先在内存里留一份快照，再推给渲染层。
-          // seq 始终递增；快照超过上限后只停止保留前缀，
-          // 推送仍然连续，运行记录中途打开时按 seq 合并即可。
-          const live = active.live.get(nodeRun.id);
-          if (live && live.attempt === chain.attempt && live.round === round) {
-            live.seq += 1;
-            if (live.events.length < LIVE_EVENT_LIMIT) {
-              live.events.push(event);
-            }
-            deps.emitAgentEvent({
-              runId: active.id,
-              nodeRunId: nodeRun.id,
-              attempt: chain.attempt,
-              round,
-              seq: live.seq,
-              event,
-            });
-          }
-
-          if (event.type === "text") texts.push(event.content);
-          else if (event.type === "text_delta") deltas.push(event.delta);
-          else if (event.type === "error") {
-            runtimeError = event.message;
-            if (event.fatal) fatalError = event.message;
-          }
-        },
-      });
-
-      // 本轮消息边界：多轮共用会话时，运行详情靠它切分对话
-      db.updateWorkflowNodeAttemptMessages(attemptId, {
-        userMessageId: result.userMessageId ?? null,
-        assistantMessageId: result.assistantMessageId ?? null,
-      });
-
-      reportState.outcome =
-        result.exitCode !== 0
-          ? {
-              ...result,
-              ok: false,
-              error: runtimeError || result.error,
-            }
-          : result;
-      if (active.canceled) {
-        reportState.error = t("workflows.runner.runCanceled");
-      }
-      reportState.sessionRef =
-        db.getSession(chain.sessionId)?.agentSessionId ?? null;
-      writeReport();
-      await reportChain;
-
-      if (active.canceled) {
-        return failedAttempt(
-          t("workflows.runner.runCanceled"),
-          true,
-          chain.sessionId,
-          attemptDir,
-          inputPath,
-          outputPath,
-          round,
-        );
-      }
-      if (result.aborted) {
-        return failedAttempt(
-          t("workflows.runner.runInterrupted"),
-          true,
-          chain.sessionId,
-          attemptDir,
-          inputPath,
-          outputPath,
-          round,
-        );
-      }
-      if (!result.ok) {
-        return failedAttempt(
-          result.error ?? t("workflows.runner.agentStartFailed"),
-          false,
-          chain.sessionId,
-          attemptDir,
-          inputPath,
-          outputPath,
-          round,
-        );
-      }
-      if (result.exitCode !== 0) {
-        return failedAttempt(
-          runtimeError ||
-            t("workflows.runner.agentExitCode", { exitCode: result.exitCode }),
-          false,
-          chain.sessionId,
-          attemptDir,
-          inputPath,
-          outputPath,
-          round,
-        );
-      }
-      if (result.resumeFailed) {
-        // 修改轮没有接上原会话：不能把「全新上下文跑出来的内容」当成修改结果
-        return failedAttempt(
-          t("workflows.runner.reviseSessionLost"),
-          false,
-          chain.sessionId,
-          attemptDir,
-          inputPath,
-          outputPath,
-          round,
-        );
-      }
-
-      /*
-       * 终态错误即使已经产出部分正文，也不能算成功。
-       *
-       * CLI 可能在 result 行报告 error_*（max_turns / error_during_execution
-       * 等）却仍以 0 退出。这类错误来自 result 行本身，代表「本轮没跑完」；
-       * 若因为有部分正文就判成功，下游节点会拿到半截结果还以为是完整的。
-       */
-      if (fatalError) {
-        return failedAttempt(
-          fatalError,
-          false,
-          chain.sessionId,
-          attemptDir,
-          inputPath,
-          outputPath,
-          round,
-        );
-      }
-
-      /*
-       * 非终态错误（如 system/api_error，CLI 可能自行重试）只作为诊断：
-       * 有正文时保留成功，避免把可用的部分产物直接判死。
-       */
-      if (runtimeError && !result.assistantText?.trim()) {
-        return failedAttempt(
-          runtimeError,
-          false,
-          chain.sessionId,
-          attemptDir,
-          inputPath,
-          outputPath,
-          round,
-        );
-      }
-
-      /*
-       * 结果优先取 agent-service 返回的本轮正文：
-       * 它来自权威 message_end 块，能精确归属到当前轮。
-       * 缺少时再退回累积的 text / delta，兼容不提供部分消息的版本。
-       */
-      const output =
-        result.assistantText?.trim() ||
-        texts.join("\n\n").trim() ||
-        deltas.join("").trim() ||
-        t("workflows.runner.noTextOutput");
-      await writeText(outputPath, output);
-
-      return {
-        ok: true,
-        error: "",
-        round,
-        finishedAt: Date.now(),
-        sessionId: chain.sessionId,
-        attemptDir,
-        inputPath,
-        outputPath,
-        summary: truncate(output, UPSTREAM_SUMMARY_LIMIT),
-      };
-    } catch (err) {
-      // 异常（配置投影失败、落盘失败等）也要记到节点上，
-      // 而不是冒泡成「运行失败 + 节点被标记取消」这种无法排查的状态。
-      // 同时清掉实时快照：错误可能发生在内层 try 之前，不会走它的 finally。
-      active.live.delete(nodeRun.id);
-
-      const message = errorMessage(err);
-      reportState.error = message;
-      reportState.sessionRef =
-        db.getSession(chain.sessionId)?.agentSessionId ??
-        reportState.sessionRef;
-      writeReport();
-      await reportChain;
-
-      return failedAttempt(
-        message,
-        false,
-        chain.sessionId,
-        attemptDir,
-        inputPath,
-        outputPath,
-        round,
-      );
-    } finally {
-      // 保证报告文件在本轮结束前落盘
-      await reportChain;
-      active.live.delete(nodeRun.id);
-    }
-  }
-
-  /**
-   * 一次执行尝试的完整链路：初次执行 + 人工审核 + 要求修改。
-   *
-   * - 执行失败：直接返回，交给外层按失败策略处理（通常会开新 attempt）
-   * - 人工审核通过：返回成功
-   * - 要求修改：复用同一会话，round+1 再跑一轮
-   * - 驳回 / 修改轮数耗尽：标记 rejected，外层直接终止节点
-   */
-  async function runChain(
-    active: ActiveRun,
-    node: WorkflowNode,
-    employee: DigitalEmployee | null,
-    attempt: number,
-  ): Promise<AttemptOutcome> {
-    const nodeRun = nodeRunOf(active, node.id);
-    let chain: AttemptChain | null = null;
-    let lastOutcome: AttemptOutcome | null = null;
-    let lastFinishedAt = Date.now();
-
-    try {
-      try {
-        chain = await createAttemptChain(active, node, employee, attempt);
-      } catch (err) {
-        // 投影 / 会话创建失败：仍然按节点失败处理，让失败策略生效
-        const attemptDir = nodeArtifactDir(
-          active.runDir,
-          node,
-          active.order.findIndex((item) => item.id === node.id),
-          attempt,
-          1,
-        );
-        await ensureDir(attemptDir);
-        return failedAttempt(
-          errorMessage(err),
-          false,
-          null,
-          attemptDir,
-          join(attemptDir, "execution.md"),
-          join(attemptDir, "result.md"),
-          1,
-        );
-      }
-
-      let round = 1;
-      let kind: WorkflowNodeAttemptKind = attempt > 1 ? "retry" : "initial";
-      let feedback = "";
-
-      while (true) {
-        const outcome = await runRound(
-          active,
-          node,
-          employee,
-          chain,
-          round,
-          kind,
-          feedback,
-        );
-        lastOutcome = outcome;
-        lastFinishedAt = outcome.finishedAt;
-
-        if (!outcome.ok) return outcome;
-        if (node.config.reviewMode !== "manual") return outcome;
-
-        const decision = await reviewNodeOutput(
-          active,
-          node,
-          employee,
-          nodeRun.id,
-          attempt,
-          round,
-          outcome,
-        );
-
-        if (decision.action === "approve") return outcome;
-
-        if (decision.action === "reject") {
-          const reason = decision.note
-            ? t("workflows.runner.rejectedWithNote", { note: decision.note })
-            : t("workflows.runner.rejected");
-          emitEvent(active.id, nodeRun.id, "log", {
-            level: "warning",
-            message: t("workflows.runner.reasonTerminated", { reason }),
-            attempt,
-            round,
-          });
-          return {
-            ...outcome,
-            ok: false,
-            rejected: true,
-            error: reason,
-            finishedAt: lastFinishedAt,
-          };
-        }
-
-        // ---- 要求修改：复用同一会话与配置目录，开始下一轮 ----
-        const maxRevisions = effectiveMaxRevisions(node);
-        if (round - 1 >= maxRevisions) {
-          const reason = t("workflows.runner.maxRevisionsTerminated", {
-            maxRevisions,
-          });
-          // 与人工驳回一致：终止后不允许再通过「继续运行」绕过轮数限制
-          db.updateWorkflowNodeRun(nodeRun.id, {
-            decision: "rejected",
-            decisionNote: t("workflows.runner.maxRevisionsReached", {
-              maxRevisions,
-            }),
-            decidedAt: Date.now(),
-          });
-          emitEvent(active.id, nodeRun.id, "log", {
-            level: "warning",
-            message: reason,
-            attempt,
-            round,
-          });
-          return {
-            ...outcome,
-            ok: false,
-            rejected: true,
-            error: reason,
-            finishedAt: lastFinishedAt,
-          };
-        }
-
-        round += 1;
-        kind = "revise";
-        feedback = decision.note;
-        db.updateWorkflowNodeRun(nodeRun.id, {
-          attempt,
-          round,
-          error: null,
-          finishedAt: null,
-        });
-        updateStatus(nodeRun.id, "running", {
-          attempt,
-          round,
-          startedAt: Date.now(),
-          finishedAt: null,
-          error: null,
-        });
-        emitEvent(active.id, nodeRun.id, "node_status", {
-          nodeId: node.id,
-          nodeName: node.name,
-          status: "running",
-          attempt,
-          round,
-        });
-      }
-    } catch (err) {
-      if (err instanceof ApprovalTimeoutError) {
-        // 没人审核：按中断处理，保留产物，运行可续跑
-        if (lastOutcome) {
-          return {
-            ...lastOutcome,
-            ok: false,
-            interrupted: true,
-            error: err.message,
-            finishedAt: lastOutcome.finishedAt,
-          };
-        }
-        return failedAttempt(
-          err.message,
-          false,
-          null,
-          "",
-          "",
-          "",
-          1,
-          lastFinishedAt,
-        );
-      }
-      throw err;
-    } finally {
-      if (chain) {
-        active.sessions.delete(chain.sessionId);
-        /*
-         * 工作流不保留 CLI 会话文件：运行详情统一从 messages 表回放，
-         * JSONL 只在同一 attempt 的多轮修正期间用于 --resume。
-         * 这里删除本次会话的 CLI 文件；员工常驻目录本身继续保留。
-         * releaseSession 会等进程真正退出后再删，避免 Windows 文件占用。
-         */
-        try {
-          await deps.service.releaseSession(chain.sessionId);
-          db.clearSessionCliRef(chain.sessionId);
-        } catch {
-          // 退出竞态下清理失败不影响节点结果；残留引用由启动清理兜底
-        }
-      }
-    }
-  }
-
-  async function failedAttempt(
-    error: string,
-    canceled: boolean,
-    sessionId: string | null,
-    attemptDir: string,
-    inputPath: string,
-    outputPath: string,
-    round: number,
-    finishedAt = Date.now(),
-  ): Promise<AttemptOutcome> {
-    // 失败也留一份结果文件：用户点开产物目录能看到失败原因，
-    // 而不是只有一个空目录或空文件
-    if (outputPath) {
-      await writeText(
-        outputPath,
-        t("workflows.runner.executionFailed", { error }),
-      ).catch(() => {});
-    }
-    return {
-      ok: false,
-      canceled,
-      error,
-      round,
-      finishedAt,
-      sessionId,
-      attemptDir,
-      inputPath,
-      outputPath,
-      summary: "",
-    };
-  }
-
   // ==========================================================================
   // 审批 / 取消 / 收尾
   // ==========================================================================
-
-  /**
-   * 人工审核（执行后）：产物已经生成，等人工确认。
-   *
-   * 返回最终决定：
-   * - approve：节点可以完成
-   * - reject：产物不合格，终止整条运行
-   * - revise：带着评审意见在同一会话里再执行一轮
-   *
-   * 请求修改不写最终 decision，避免被当成「已审核」；
-   * 哪些轮次改过由 approval_decided 事件和 attempts 记录还原。
-   */
-  async function reviewNodeOutput(
-    active: ActiveRun,
-    node: WorkflowNode,
-    employee: DigitalEmployee | null,
-    nodeRunId: string,
-    attempt: number,
-    round: number,
-    outcome: AttemptOutcome,
-  ): Promise<ApprovalDecision> {
-    // 产物先落库：审批界面要能直接读到结果，而不是只有一个任务描述。
-    // 同时定格 finishedAt，避免把人工等待的时间算进节点耗时。
-    updateStatus(nodeRunId, "awaiting_approval", {
-      attempt,
-      round,
-      finishedAt: outcome.finishedAt,
-      sessionId: outcome.sessionId,
-      artifactDir: outcome.attemptDir,
-      inputPath: outcome.inputPath,
-      outputPath: outcome.outputPath,
-      outputSummary: outcome.summary,
-    });
-    db.updateWorkflowRun(active.id, { status: "awaiting_approval" });
-
-    const maxRevisions = effectiveMaxRevisions(node);
-    const remainingRevisions = Math.max(0, maxRevisions - (round - 1));
-    emitEvent(active.id, nodeRunId, "approval_required", {
-      nodeId: node.id,
-      nodeName: node.name,
-      employeeName: employee?.name ?? BASE_CHAT_NAME,
-      taskDetail: node.config.taskDetail,
-      attempt,
-      round,
-      remainingRevisions,
-      outputPath: outcome.outputPath,
-      summary: outcome.summary,
-    });
-
-    const decision = await waitApproval(active, nodeRunId);
-    if (decision.action === "cancel" || active.canceled) {
-      throw new CanceledError();
-    }
-    if (decision.action === "timeout") {
-      // 超时不是驳回：不写 decision，让这条运行之后还能继续执行
-      throw new ApprovalTimeoutError(
-        t("workflows.runner.approvalTimeout", {
-          name: node.name,
-          note: decision.note,
-        }),
-      );
-    }
-
-    emitEvent(active.id, nodeRunId, "approval_decided", {
-      nodeId: node.id,
-      decision: decision.action,
-      note: decision.note,
-      attempt,
-      round,
-    });
-
-    if (decision.action === "revise") {
-      // 修改不是最终决定：清空 decision 字段，节点回到 running 等下一轮
-      db.updateWorkflowNodeRun(nodeRunId, {
-        decision: null,
-        decisionNote: null,
-        decidedAt: null,
-      });
-      restoreRunStatusAfterDecision(active, nodeRunId);
-      return decision;
-    }
-
-    db.updateWorkflowNodeRun(nodeRunId, {
-      decision: decision.action === "approve" ? "approved" : "rejected",
-      decisionNote: decision.note || null,
-      decidedAt: Date.now(),
-    });
-    restoreRunStatusAfterDecision(active, nodeRunId);
-    return decision;
-  }
-
-  /**
-   * 并行分支可能还有别的节点在等审核：run 状态不能简单切回 running。
-   * 运行可能已被取消 / 终止，也不能被一次迟到的审批回翻。
-   */
-  function restoreRunStatusAfterDecision(
-    active: ActiveRun,
-    nodeRunId: string,
-  ): void {
-    const stillAwaiting =
-      active.approvals.size > 0 ||
-      db
-        .listWorkflowNodeRuns(active.id)
-        .some(
-          (item) => item.id !== nodeRunId && item.status === "awaiting_approval",
-        );
-    if (stillAwaiting) {
-      db.updateWorkflowRun(active.id, { status: "awaiting_approval" });
-      return;
-    }
-    const run = db.getWorkflowRun(active.id);
-    if (run?.status === "awaiting_approval") {
-      db.updateWorkflowRun(active.id, { status: "running" });
-    }
-  }
 
   function waitApproval(
     active: ActiveRun,
@@ -2219,21 +881,21 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
   ): void {
     if (!activeRuns.has(active.id)) return;
     const finishedAt = Date.now();
-    db.updateWorkflowRun(active.id, {
+    updateWorkflowRun(ctx, active.id, {
       status,
       error: error ?? null,
       finishedAt,
     });
 
     if (status !== "succeeded") {
-      for (const nodeRun of db.listWorkflowNodeRuns(active.id)) {
+      for (const nodeRun of listWorkflowNodeRuns(ctx, active.id)) {
         if (
           nodeRun.status === "pending" ||
           nodeRun.status === "running" ||
           nodeRun.status === "awaiting_approval" ||
           nodeRun.status === "retrying"
         ) {
-          db.updateWorkflowNodeRun(nodeRun.id, {
+          updateWorkflowNodeRun(ctx, nodeRun.id, {
             status: "canceled",
             finishedAt,
           });
@@ -2247,12 +909,12 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     });
     activeRuns.delete(active.id);
     notifyActivityChanged();
-    const finished = db.getWorkflowRun(active.id);
+    const finished = getWorkflowRun(ctx, active.id);
     if (finished) deps.onRunFinished?.(finished);
   }
 
   function nodeFailureMessage(active: ActiveRun, node: WorkflowNode): string {
-    const nodeRun = nodeRunOf(active, node.id);
+    const nodeRun = nodeRunOf(ctx, active, node.id);
     return (
       nodeRun.error || t("workflows.runner.nodeFailedNamed", { name: node.name })
     );
@@ -2260,11 +922,21 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
 
   function hasActiveRunForWorkflow(workflowId: string): boolean {
     // 包含“正在做启动校验”的占位运行，避免启动瞬间删除工作流
-    return workflowBusy(workflowId);
+    return locker.workflowBusy(workflowId);
   }
 
   function hasActiveRunInWorkspace(workspaceId: string): boolean {
-    return workspaceBusy(workspaceId);
+    return locker.workspaceBusy(workspaceId);
+  }
+
+  /** 某个运行是否正在启动 / 执行 / 删除 */
+  function isRunBusy(runId: string): boolean {
+    return locker.isRunBusy(runId);
+  }
+
+  /** 是否还有活跃工作流（含启动校验中的占位） */
+  function hasActiveRuns(): boolean {
+    return locker.hasActiveRuns();
   }
 
   /**
@@ -2274,18 +946,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
    * 删除操作也不能绕过这条保护、抽掉正在使用的运行时目录。
    */
   function hasActiveRunUsingEmployee(employeeId: string): boolean {
-    const uses = (graph: Workflow["graph"]): boolean =>
-      graph.nodes.some((node) => node.config.employeeId === employeeId);
-
-    for (const run of activeRuns.values()) {
-      if (uses(run.workflow.graph)) return true;
-    }
-    // 启动校验中的占位还没有挂到 activeRuns，退回当前工作流定义判断
-    for (const reservation of reservations.values()) {
-      const workflow = db.getWorkflow(reservation.workflowId);
-      if (workflow && uses(workflow.graph)) return true;
-    }
-    return false;
+    return locker.hasActiveRunUsingEmployee(employeeId);
   }
 
   /**
@@ -2299,34 +960,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     lock: { workspaceId?: string; workflowId?: string; runId?: string },
     fn: () => Promise<T>,
   ): Promise<T> {
-    const retain = (map: Map<string, number>, id: string) => {
-      map.set(id, (map.get(id) ?? 0) + 1);
-    };
-    const release = (map: Map<string, number>, id: string) => {
-      const next = (map.get(id) ?? 0) - 1;
-      if (next > 0) map.set(id, next);
-      else map.delete(id);
-    };
-
-    if (lock.workspaceId) retain(maintenanceWorkspaces, lock.workspaceId);
-    if (lock.workflowId) retain(maintenanceWorkflows, lock.workflowId);
-    if (lock.runId) maintenanceRuns.add(lock.runId);
-
-    const releaseLocks = () => {
-      if (lock.workspaceId) release(maintenanceWorkspaces, lock.workspaceId);
-      if (lock.workflowId) release(maintenanceWorkflows, lock.workflowId);
-      if (lock.runId) maintenanceRuns.delete(lock.runId);
-    };
-
-    let task: Promise<T>;
-    try {
-      task = Promise.resolve(fn());
-    } catch (err) {
-      // fn 同步抛错时也要释放维护锁，否则该工作区 / 工作流会永久处于删除中
-      releaseLocks();
-      return Promise.reject(err);
-    }
-    return task.finally(releaseLocks);
+    return locker.withMaintenance(lock, fn);
   }
 
   function liveTranscript(
@@ -2356,20 +990,20 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
       cancelApprovals(active);
 
       const finishedAt = Date.now();
-      db.updateWorkflowRun(active.id, {
+      updateWorkflowRun(ctx, active.id, {
         status: "interrupted",
         error: t("workflows.runner.appExitedInterrupted"),
         finishedAt,
       });
       // 同一会话内也要把节点状态收干净，不能只改 run 状态
-      for (const nodeRun of db.listWorkflowNodeRuns(active.id)) {
+      for (const nodeRun of listWorkflowNodeRuns(ctx, active.id)) {
         if (
           nodeRun.status === "pending" ||
           nodeRun.status === "running" ||
           nodeRun.status === "awaiting_approval" ||
           nodeRun.status === "retrying"
         ) {
-          db.updateWorkflowNodeRun(nodeRun.id, {
+          updateWorkflowNodeRun(ctx, nodeRun.id, {
             status: "canceled",
             finishedAt,
           });
@@ -2379,7 +1013,7 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
         status: "interrupted",
         error: t("workflows.runner.appExitedInterrupted"),
       });
-      const finished = db.getWorkflowRun(active.id);
+      const finished = getWorkflowRun(ctx, active.id);
       if (finished) deps.onRunFinished?.(finished);
     }
     /*
@@ -2400,16 +1034,6 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     if (tasks.length > 0) await Promise.allSettled(tasks);
   }
 
-  // 提示词构建集中在 ./prompts.ts，runner 只负责调用。
-
-  async function delay(active: ActiveRun, ms: number): Promise<void> {
-    const end = Date.now() + ms;
-    while (Date.now() < end) {
-      if (active.canceled || active.stopping) throw new CanceledError();
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-  }
-
   return {
     start,
     resume,
@@ -2425,4 +1049,3 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     shutdown,
   };
 }
-

@@ -25,7 +25,7 @@ import { EmptyState, LoadingState } from "../ui/EmptyState";
 import { Modal } from "../ui/Modal";
 import { Page } from "../ui/Page";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
-import { WorkspacePanel } from "../workspaces/WorkspacePanel";
+import { WorkspacePanelContainer } from "../workspaces/WorkspacePanelContainer";
 import { useChatStore } from "../../stores/chat";
 import {
   ACTIVE_RUN_STATUSES,
@@ -798,8 +798,8 @@ export function WorkflowRunView({
         )}
 
         {rejectedNode && (
-          <div className="flex items-start gap-2 border-b border-border bg-agent-amber/10 px-4 py-2.5 ui-type-note text-text-secondary">
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-agent-amber" />
+          <div className="flex items-start gap-2 border-b border-border bg-warning/10 px-4 py-2.5 ui-type-note text-text-secondary">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
             <span>
               {t("workflows.runView.rejectedBanner", {
                 name: rejectedNode.nodeName,
@@ -1023,7 +1023,7 @@ export function WorkflowRunView({
             避免三栏把节点详情压得过窄。
           */}
           <div className="flex shrink-0 max-[1400px]:absolute max-[1400px]:inset-y-0 max-[1400px]:right-0 max-[1400px]:z-40 max-[1400px]:shadow-[var(--c-shadow)]">
-            <WorkspacePanel
+            <WorkspacePanelContainer
               project={workspaceProject}
               activePath={previewFile?.relativePath ?? null}
               allowReference={false}

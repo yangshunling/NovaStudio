@@ -61,14 +61,14 @@ function StateTile({
               ? "var(--c-accent)"
               : hue
                 ? PAGE_HUE_VAR[hue]
-                : "var(--c-text-muted)",
+                : "var(--c-accent)",
         };
 
   return (
     <span
       aria-hidden
       className={`ui-tile grid shrink-0 place-items-center border ${
-        compact ? "h-8 w-8 rounded-md" : "h-11 w-11 rounded-lg"
+        compact ? "h-8 w-8 rounded-md" : "h-9 w-9 rounded-lg"
       }`}
       style={style}
     >

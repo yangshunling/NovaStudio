@@ -6,6 +6,7 @@
  */
 
 import type { ReactNode } from "react";
+import { Tooltip } from "./Tooltip";
 
 interface PillProps {
   icon?: ReactNode;
@@ -23,27 +24,27 @@ const variantClasses: Record<NonNullable<PillProps["variant"]>, string> = {
   neutral: "border-border text-text-muted",
   success: "border-success/25 text-success",
   error: "border-error/30 text-error",
-  warning: "border-agent-amber/30 text-agent-amber",
+  warning: "border-warning/30 text-warning",
 };
 
 export function Pill({
   icon,
   children,
   variant = "neutral",
-  maxWidth = "max-w-[100px]",
+  maxWidth = "",
   className = "",
   toneClassName,
   title,
 }: PillProps) {
-  return (
+  const body = (
     <span
-      title={title}
-      className={`inline-flex items-center gap-1 rounded-md border bg-transparent px-1.5 py-0.5 ui-type-sub ${
-        toneClassName ?? variantClasses[variant]
-      } ${className}`}
+      className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 ui-type-sub ${
+        toneClassName ? `bg-transparent ${toneClassName}` : variantClasses[variant]
+      } ${className}`.trim()}
     >
       {icon}
-      <span className={`truncate ${maxWidth}`}>{children}</span>
+      <span className={`truncate ${maxWidth}`.trim()}>{children}</span>
     </span>
   );
+  return title ? <Tooltip content={title}>{body}</Tooltip> : body;
 }

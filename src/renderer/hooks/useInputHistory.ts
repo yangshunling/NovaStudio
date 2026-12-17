@@ -14,9 +14,9 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from "react";
-import { parseJsonSafe } from "@shared/json";
+import { KEY_PREFIX_INPUT_HISTORY, readJson, writeJson } from "../storage";
 
-const STORAGE_KEY = "nova-prompt-history";
+const STORAGE_KEY = KEY_PREFIX_INPUT_HISTORY;
 /** 保留条数：足够翻回很久以前，又不至于让 localStorage 无限膨胀 */
 const MAX_ENTRIES = 200;
 
@@ -28,13 +28,8 @@ let entriesCache: string[] | null = null;
 
 function loadEntries(): string[] {
   if (entriesCache) return entriesCache;
-  let parsed: unknown = null;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    parsed = raw ? parseJsonSafe<unknown>(raw, null) : null;
-  } catch {
-    // 存储不可用：从空历史开始
-  }
+  // 存储不可用或内容损坏时 readJson 回退 null：从空历史开始
+  const parsed = readJson<unknown>(STORAGE_KEY, null);
   entriesCache = Array.isArray(parsed)
     ? parsed.filter((item): item is string => typeof item === "string")
     : [];
@@ -43,11 +38,8 @@ function loadEntries(): string[] {
 }
 
 function persistEntries(entries: string[]): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
-  } catch {
-    // 写不进去只影响下次启动后的回放，内存历史仍可用
-  }
+  // 写不进去只影响下次启动后的回放，内存历史仍可用（helper 内部已兜底）
+  writeJson(STORAGE_KEY, entries);
 }
 
 interface UseInputHistoryOptions {

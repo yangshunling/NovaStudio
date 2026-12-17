@@ -34,17 +34,17 @@
         if (legacyDark) theme = "nova-lapis";
         if (legacyLight) theme = "nova-porcelain";
 
+        /* 皮肤明暗清单由构建期注入（来自各皮肤 manifest），
+ * 不再在脚本里硬编码皮肤 id；新皮肤自动生效。 */
+        var DARK_SKINS = %NOVA_DARK_SKIN_IDS% || [];
         var appearance =
           parsed && typeof parsed.appearance === "string"
             ? parsed.appearance
             : hasCache
-              ? legacyDark ||
-                theme.indexOf("night") >= 0 ||
-                theme.indexOf("nocturne") >= 0 ||
-                theme.indexOf("lapis") >= 0 ||
-                theme.indexOf("obsidian") >= 0
-                ? "dark"
-                : "light"
+              ? (legacyDark ||
+                  (Array.isArray(DARK_SKINS) && DARK_SKINS.indexOf(theme) >= 0)
+ ? "dark"
+                  : "light")
               : "%NOVA_DEFAULT_APPEARANCE%";
         var dark = appearance === "dark";
 

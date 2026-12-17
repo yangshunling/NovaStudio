@@ -16,6 +16,9 @@ import type { TodoItem } from "@shared/types";
 import type { TranslationKey } from "@shared/i18n";
 import { startOfDay } from "@shared/time";
 import { useT } from "../../i18n";
+import { IconButton } from "../ui/IconButton";
+import { Button } from "../ui/Button";
+import { CARD_BASE } from "../asset/AssetUi";
 
 interface TodoCalendarProps {
   todos: TodoItem[];
@@ -24,6 +27,10 @@ interface TodoCalendarProps {
 }
 
 const WEEKDAY_INDEXES = [1, 2, 3, 4, 5, 6, 0] as const;
+/** 日期格尺寸：与紧凑控件同一档（28px） */
+const DAY_CELL_CLASS =
+  "relative mx-auto flex size-control-sm items-center justify-center rounded-md ui-type-note transition-colors";
+const MONTH_LABEL_CLASS = "min-w-24 text-center ui-type-body font-medium text-text";
 
 function startOfMonth(ts: number): number {
   const date = new Date(ts);
@@ -155,36 +162,28 @@ export function TodoCalendar({
   };
 
   return (
-    <section className="rounded-xl border border-border bg-surface-2/40 p-4">
+    <section className={CARD_BASE}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-0.5">
-          <button
-            type="button"
+          <IconButton
+            icon={<ChevronLeft className="h-4 w-4" />}
+            label={t("todos.calendar.prevMonth")}
+            size="xs"
+            tone="muted"
             onClick={() => shiftMonth(-1)}
-                       aria-label={t("todos.calendar.prevMonth")}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <span className="min-w-[92px] text-center ui-type-body font-medium text-text">
-            {monthLabel}
-          </span>
-          <button
-            type="button"
+          />
+          <span className={MONTH_LABEL_CLASS}>{monthLabel}</span>
+          <IconButton
+            icon={<ChevronRight className="h-4 w-4" />}
+            label={t("todos.calendar.nextMonth")}
+            size="xs"
+            tone="muted"
             onClick={() => shiftMonth(1)}
-            aria-label={t("todos.calendar.nextMonth")}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
+          />
         </div>
-        <button
-          type="button"
-          onClick={goToday}
-          className="shrink-0 rounded-md px-2 py-1 ui-type-sub text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
-        >
-                    {t("todos.date.today")}
-        </button>
+        <Button variant="ghost" size="xs" onClick={goToday}>
+          {t("todos.date.today")}
+        </Button>
       </div>
 
       <div className="mt-3 grid grid-cols-7 text-center">
@@ -220,7 +219,7 @@ export function TodoCalendar({
               ? "bg-accent-soft font-medium text-accent ring-1 ring-accent/30"
               : inMonth
                 ? "text-text-secondary hover:bg-surface-hover hover:text-text"
-                : "text-text-faint hover:bg-surface-hover/60";
+                : "text-text-faint hover:bg-surface-hover";
 
           const taskCount = mark ? mark.pending + mark.done : 0;
 
@@ -253,7 +252,7 @@ export function TodoCalendar({
                     })
               }
               aria-selected={isSelected}
-              className={`relative mx-auto flex h-8 w-8 items-center justify-center rounded-md ui-type-note transition-colors ${stateClass}`}
+              className={`${DAY_CELL_CLASS} ${stateClass}`}
             >
               {date.getDate()}
               {dot && (

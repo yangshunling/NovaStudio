@@ -1010,7 +1010,7 @@ function CopyMessageButton({ title }: { title: string }) {
 /**
  * 「正在运行」——回复进行中的常驻状态。
  *
- * 一个安静的状态灯 + 已用时间：这行本身会一直变化，不需要再叠流动效果。
+ * 文案 + 三柱脉冲 + 已用时间：脉冲与侧栏会话行的运行态保持同一套视觉语言。
  * 计时器放在叶子节点里，父组件不跟着每秒重渲染。
  */
 function WorkingIndicator() {
@@ -1042,9 +1042,13 @@ function WorkingIndicator() {
       role="status"
     >
       <span
-        className="ui-breathe h-1.5 w-1.5 rounded-full bg-accent"
+        className="ui-running-pulse flex h-2.5 shrink-0 items-end gap-[2px]"
         aria-hidden
-      />
+      >
+        <i />
+        <i />
+        <i />
+      </span>
       <span>{t("chat.messages.running")}</span>
       <span className="tabular-nums">{seconds}s</span>
     </div>

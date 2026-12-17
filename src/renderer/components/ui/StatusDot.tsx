@@ -12,8 +12,8 @@ interface StatusDotProps {
 
 const statusClasses: Record<StatusDotProps["status"], string> = {
   active: "bg-accent",
-  inactive: "bg-text-muted/30",
-  streaming: "bg-accent animate-pulse",
+  inactive: "bg-border-strong",
+  streaming: "bg-accent ui-breathe",
   success: "bg-success",
   error: "bg-error",
 };

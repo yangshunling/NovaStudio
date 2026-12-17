@@ -6,7 +6,9 @@
  */
 
 import type { AgentService } from "../../agents/agent-service";
-import * as db from "../../db/sqlite";
+import { getDbContext } from "../../db/default-context";
+import { getProject } from "../../db/repositories/projects";
+import { createWorkflow, getWorkflow, listWorkflows, updateWorkflow } from "../../db/repositories/workflows";
 import { deleteWorkflowData } from "../../workflow/cleanup";
 import type { WorkflowRunner } from "../../workflow/runner";
 import { handle } from "../register";
@@ -16,26 +18,26 @@ export function registerWorkflowHandlers(
   service: AgentService,
   runner: WorkflowRunner,
 ): void {
-  handle("workflows:list", () => db.listWorkflows());
+  handle("workflows:list", () => listWorkflows(getDbContext()));
 
   handle("workflows:create", ({ draft }) => {
     if (!draft.name.trim()) throw new Error(t("workflows.ipc.nameRequired"));
-    if (!db.getProject(draft.workspaceId)) {
+    if (!getProject(getDbContext(), draft.workspaceId)) {
       throw new Error(t("workflows.ipc.workspaceRequired"));
     }
-    return db.createWorkflow(draft);
+    return createWorkflow(getDbContext(), draft);
   });
 
   handle("workflows:update", ({ id, draft }) => {
     if (!draft.name.trim()) throw new Error(t("workflows.ipc.nameRequired"));
-    return db.updateWorkflow(id, draft);
+    return updateWorkflow(getDbContext(), id, draft);
   });
 
   handle("workflows:delete", async ({ id }) => {
     if (runner.hasActiveRunForWorkflow(id)) {
       throw new Error(t("workflows.ipc.workflowRunning"));
     }
-    const workflow = db.getWorkflow(id);
+    const workflow = getWorkflow(getDbContext(), id);
     if (!workflow) return false;
 
     // 运行记录、节点会话、产物目录、配置副本一并删除。
@@ -43,7 +45,7 @@ export function registerWorkflowHandlers(
     await runner.withMaintenance(
       { workspaceId: workflow.workspaceId, workflowId: workflow.id },
       () =>
-        deleteWorkflowData(workflow, { service }),
+        deleteWorkflowData(workflow, { service, ctx: getDbContext() }),
     );
     return true;
   });

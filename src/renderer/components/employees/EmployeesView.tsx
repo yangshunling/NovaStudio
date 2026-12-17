@@ -16,6 +16,7 @@ import { Page, PageBody, PageHeader } from "../ui/Page";
 import { Button } from "../ui/Button";
 import { SearchInput } from "../ui/SearchInput";
 import { Toggle } from "../ui/Toggle";
+import { Tooltip } from "../ui/Tooltip";
 import { ipc } from "../../lib/ipc";
 import { toEmployeeDraft } from "../../lib/employee-draft";
 import { toast } from "../../stores/toast";
@@ -87,7 +88,6 @@ export function EmployeesView() {
       {/* 顶栏：标题 / 搜索 / 新建 */}
       <PageHeader
         title={tr("assets.empView.title")}
-        hue="blue"
         count={employees.length}
         countSuffix={tr("assets.empView.countSuffix")}
         icon={<Users className="h-4 w-4" />}
@@ -187,7 +187,7 @@ function EmployeeCard({
           onOpen();
         }
       }}
-      className={`${CARD_SHELL} border-l-2 border-l-accent/50 cursor-pointer`}
+      className={`${CARD_SHELL} cursor-pointer border-l-2 border-l-accent/50`}
     >
       <div className="flex min-w-0 items-start gap-3">
         <EmployeeAvatar employee={employee} size={48} />
@@ -261,17 +261,21 @@ function UsageChip({
 }) {
   const tr = useT();
   return (
-    <span
-      title={
+    <Tooltip
+      content={
         count === 0
           ? tr("assets.empView.unbound", { label })
           : tr("assets.empView.bound", { count, label })
       }
-      className={`flex items-center gap-1 rounded-md border px-1.5 py-0.5 ${USAGE_TONES[tone]}`}
     >
-      <Icon className="h-3 w-3" />
-      {count} {label}
-    </span>
+      <span
+        tabIndex={0}
+        className={`inline-flex items-center gap-1 rounded-md border bg-transparent px-1.5 py-0.5 ui-type-sub ${USAGE_TONES[tone]}`}
+      >
+        <Icon className="h-3 w-3" />
+        {count} {label}
+      </span>
+    </Tooltip>
   );
 }
 
@@ -285,7 +289,6 @@ function EmptyEmployees({ onCreate }: { onCreate?: () => void }) {
   const tr = useT();
   return (
     <EmptyState
-      hue="blue"
       icon={<Users />}
       title={tr("assets.empView.emptyTitle")}
       description={tr("assets.empView.emptyDesc")}

@@ -249,28 +249,5 @@ export function groupAssistantEvents(events: AgentEvent[]): RenderItem[] {
     if (run.agentId) allRunsByAgent.set(run.agentId, run);
   }
 
-  return items;
-}
-
-/** 取出消息里所有子代理调用对应的 callId（供 parts 转换跳过原始工具卡片） */
-export function subagentCallIds(events: AgentEvent[]): Set<string> {
-  const ids = new Set<string>();
-  for (const item of groupAssistantEvents(events)) {
-    if (item.kind !== "subagents") continue;
-    for (const run of item.runs) {
-      if (run.callId) ids.add(run.callId);
-    }
-  }
-  return ids;
-}
-
-/** 渲染层展示用的结果预览：取第一段非空正文，截断到合理长度 */
-export function subagentPreview(run: SubagentRun): string {
-  const raw = run.result ?? run.prompt ?? "";
-  const first = raw
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .find(Boolean);
-  if (!first) return run.description;
-  return first.length > 160 ? `${first.slice(0, 160)}…` : first;
+ return items;
 }

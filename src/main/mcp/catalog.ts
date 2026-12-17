@@ -25,7 +25,8 @@ import type {
   McpTransport,
   McpWriteResult,
 } from "../../shared/types";
-import * as db from "../db/sqlite";
+import { getDbContext } from "../db/default-context";
+import { listDigitalEmployees, updateEmployeeBindings } from "../db/repositories/employees";
 import { createCachedList } from "../utils/cached-list";
 import {
   claudeUserConfigPath,
@@ -414,7 +415,7 @@ async function saveWithCatalog(
 
 /** MCP 重命名后，把员工里对旧服务名的引用同步到新名字 */
 function remapEmployeeMcpRefs(oldName: string, newName: string): void {
-  for (const employee of db.listDigitalEmployees()) {
+  for (const employee of listDigitalEmployees(getDbContext())) {
     let changed = false;
     const next = employee.mcpServers.map((ref) => {
       const key = ref.assetId.includes(":")
@@ -425,7 +426,7 @@ function remapEmployeeMcpRefs(oldName: string, newName: string): void {
       return { ...ref, assetId: `${SOURCE}:${newName}`, name: newName };
     });
     if (!changed) continue;
-    db.updateEmployeeBindings(
+    updateEmployeeBindings(getDbContext(), 
       employee.id,
       JSON.stringify(next),
       JSON.stringify(employee.skills),
@@ -499,7 +500,7 @@ export async function saveMcpDefinition(
 
 /** MCP 服务被删除后，把员工里对它的引用一并移除，避免留下失效绑定 */
 function dropEmployeeMcpRefs(name: string): void {
-  for (const employee of db.listDigitalEmployees()) {
+  for (const employee of listDigitalEmployees(getDbContext())) {
     const next = employee.mcpServers.filter((ref) => {
       const key = ref.assetId.includes(":")
         ? ref.assetId.slice(ref.assetId.indexOf(":") + 1)
@@ -507,7 +508,7 @@ function dropEmployeeMcpRefs(name: string): void {
       return key !== name;
     });
     if (next.length === employee.mcpServers.length) continue;
-    db.updateEmployeeBindings(
+    updateEmployeeBindings(getDbContext(), 
       employee.id,
       JSON.stringify(next),
       JSON.stringify(employee.skills),

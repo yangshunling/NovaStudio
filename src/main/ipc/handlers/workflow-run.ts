@@ -8,7 +8,9 @@
 import { shell } from "electron";
 import { readdir, stat } from "fs/promises";
 import { join } from "path";
-import * as db from "../../db/sqlite";
+import { getDbContext } from "../../db/default-context";
+import { readSessionMessages } from "../../db/repositories/sessions";
+import { getWorkflowNodeRun, getWorkflowRun, listActiveWorkflowRuns, listWorkflowNodeAttempts, listWorkflowNodeNotices, listWorkflowNodeRuns, listWorkflowRuns, listWorkflowRunsByWorkspace } from "../../db/repositories/workflow-runs";
 import type { Message, WorkflowArtifactFile } from "../../../shared/types";
 import type { AgentService } from "../../agents/agent-service";
 import type { WorkflowRunner } from "../../workflow/runner";
@@ -72,30 +74,30 @@ export function registerWorkflowRunHandlers(
   );
 
   handle("workflow:run:get", ({ runId }) => {
-    const run = db.getWorkflowRun(runId);
+    const run = getWorkflowRun(getDbContext(), runId);
     if (!run) return null;
     return {
       run,
-      nodes: db.listWorkflowNodeRuns(runId),
+      nodes: listWorkflowNodeRuns(getDbContext(), runId),
     };
   });
 
   handle("workflow:run:list", ({ workflowId }) =>
-    db.listWorkflowRuns(workflowId),
+    listWorkflowRuns(getDbContext(), workflowId),
   );
 
   handle("workflow:run:listByWorkspace", ({ workspaceId }) =>
-    db.listWorkflowRunsByWorkspace(workspaceId),
+    listWorkflowRunsByWorkspace(getDbContext(), workspaceId),
   );
 
-  handle("workflow:run:listActive", () => db.listActiveWorkflowRuns());
+  handle("workflow:run:listActive", () => listActiveWorkflowRuns(getDbContext()));
 
   handle("workflow:run:resume", ({ runId, nodeRunId }) =>
     runner.resume(runId, nodeRunId),
   );
 
   handle("workflow:run:delete", async ({ runId }) => {
-    const run = db.getWorkflowRun(runId);
+    const run = getWorkflowRun(getDbContext(), runId);
     if (!run) return false;
     if (run.status === "running" || run.status === "awaiting_approval") {
       throw new Error(t("workflows.ipc.runBusyStopFirst"));
@@ -109,7 +111,7 @@ export function registerWorkflowRunHandlers(
       throw new Error(t("workflows.ipc.runStartingOrDeleting"));
     }
     return runner.withMaintenance({ runId }, () =>
-      deleteRunData(runId, { service }),
+      deleteRunData(runId, { service, ctx: getDbContext() }),
     );
   });
 
@@ -120,13 +122,13 @@ export function registerWorkflowRunHandlers(
   );
 
   handle("workflow:run:nodeDetail", async ({ runId, nodeRunId }) => {
-    const nodeRun = db.getWorkflowNodeRun(nodeRunId);
+    const nodeRun = getWorkflowNodeRun(getDbContext(), nodeRunId);
     if (!nodeRun || nodeRun.runId !== runId) return null;
 
     const dir = nodeRun.artifactDir;
 
     // 每次调用（执行 / 重试 / 修改）一条记录；旧数据没有 attempt 行时回退到节点自身
-    const attempts = db.listWorkflowNodeAttempts(nodeRun.id);
+    const attempts = listWorkflowNodeAttempts(getDbContext(), nodeRun.id);
     const sources: Array<{
       attempt: number;
       round: number;
@@ -155,7 +157,7 @@ export function registerWorkflowRunHandlers(
     const loadMessages = (sessionId: string): Message[] => {
       const cached = messageCache.get(sessionId);
       if (cached) return cached;
-      const list = db.readSessionMessages(sessionId) ?? [];
+      const list = readSessionMessages(getDbContext(), sessionId) ?? [];
       messageCache.set(sessionId, list);
       return list;
     };
@@ -181,7 +183,7 @@ export function registerWorkflowRunHandlers(
     return {
       execution: await readTextFile(nodeRun.inputPath),
       result: await readTextFile(nodeRun.outputPath),
-      notices: db.listWorkflowNodeNotices(nodeRun.id),
+      notices: listWorkflowNodeNotices(getDbContext(), nodeRun.id),
       files: dir ? await listArtifactFiles(dir) : [],
       attempts: sources.map((source) => ({
         attempt: source.attempt,
@@ -197,7 +199,7 @@ export function registerWorkflowRunHandlers(
   });
 
   handle("workflow:run:openNodeArtifacts", async ({ runId, nodeRunId }) => {
-    const nodeRun = db.getWorkflowNodeRun(nodeRunId);
+    const nodeRun = getWorkflowNodeRun(getDbContext(), nodeRunId);
     if (!nodeRun || nodeRun.runId !== runId || !nodeRun.artifactDir) return false;
     return revealPath(nodeRun.artifactDir);
   });
@@ -206,7 +208,7 @@ export function registerWorkflowRunHandlers(
   handle(
     "workflow:run:readNodeFile",
     async ({ runId, nodeRunId, relativePath }) => {
-      const nodeRun = db.getWorkflowNodeRun(nodeRunId);
+      const nodeRun = getWorkflowNodeRun(getDbContext(), nodeRunId);
       if (!nodeRun || nodeRun.runId !== runId || !nodeRun.artifactDir) {
         return null;
       }
@@ -221,7 +223,7 @@ export function registerWorkflowRunHandlers(
   handle(
     "workflow:run:openNodeFile",
     async ({ runId, nodeRunId, relativePath }) => {
-      const nodeRun = db.getWorkflowNodeRun(nodeRunId);
+      const nodeRun = getWorkflowNodeRun(getDbContext(), nodeRunId);
       if (!nodeRun || nodeRun.runId !== runId || !nodeRun.artifactDir) {
         return false;
       }

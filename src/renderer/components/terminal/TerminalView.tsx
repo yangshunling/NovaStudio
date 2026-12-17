@@ -32,6 +32,7 @@ import { Button } from "../ui/Button";
 import { PageHeader } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
 import { t as translate, useT } from "../../i18n";
+import { KEY_TERMINAL_FONT_SIZE, readNumber, writeNumber } from "../../storage";
 
 /**
  * 终端默认使用操作系统自带的等宽字体。
@@ -46,20 +47,15 @@ const SYSTEM_MONO_FONT =
 const DEFAULT_TERMINAL_FONT_SIZE = 15;
 const MIN_TERMINAL_FONT_SIZE = 11;
 const MAX_TERMINAL_FONT_SIZE = 24;
-const FONT_SIZE_KEY = "nova-terminal-font-size";
+const FONT_SIZE_KEY = KEY_TERMINAL_FONT_SIZE;
 
 function readStoredFontSize(): number {
-  try {
-    const raw = localStorage.getItem(FONT_SIZE_KEY);
-    const size = raw ? Number(raw) : NaN;
-    if (Number.isFinite(size)) {
-      return Math.min(
-        MAX_TERMINAL_FONT_SIZE,
-        Math.max(MIN_TERMINAL_FONT_SIZE, Math.round(size)),
-      );
-    }
-  } catch {
-    // localStorage 不可用时使用默认字号
+  const raw = readNumber(FONT_SIZE_KEY);
+  if (raw !== null && Number.isFinite(raw)) {
+    return Math.min(
+      MAX_TERMINAL_FONT_SIZE,
+      Math.max(MIN_TERMINAL_FONT_SIZE, Math.round(raw)),
+    );
   }
   return DEFAULT_TERMINAL_FONT_SIZE;
 }
@@ -118,11 +114,7 @@ export function TerminalView({
     const clamped = clampFontSize(next);
     if (clamped === fontSizeRef.current) return;
     setFontSize(clamped);
-    try {
-      localStorage.setItem(FONT_SIZE_KEY, String(clamped));
-    } catch {
-      // 仅影响下次启动的默认字号
-    }
+    writeNumber(FONT_SIZE_KEY, clamped);
   };
 
   /*

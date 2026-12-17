@@ -16,6 +16,7 @@ import { Copy, Minus, Square, X } from "lucide-react";
 import logoUrl from "../../assets/logo-mark.png";
 import { ipc } from "../../lib/ipc";
 import { useT } from "../../i18n";
+import { Tooltip } from "../ui/Tooltip";
 
 export function WindowTitleBar() {
   const t = useT();
@@ -55,45 +56,50 @@ export function WindowTitleBar() {
       {/* 右簇：窗口控制 */}
       <div className="ui-titlebar-side">
         <div className="ui-titlebar-controls">
-          <button
-            type="button"
-            className="ui-window-btn"
-            title={t("titlebar.minimize")}
-            aria-label={t("titlebar.minimize")}
-            onClick={() => void ipc.minimizeWindow()}
-          >
-            <Minus className="h-3.5 w-3.5" strokeWidth={1.5} />
-          </button>
-          <button
-            type="button"
-            className="ui-window-btn"
-            title={
+          <Tooltip content={t("titlebar.minimize")}>
+            <button
+              type="button"
+              className="ui-window-btn"
+              aria-label={t("titlebar.minimize")}
+              onClick={() => void ipc.minimizeWindow()}
+            >
+              <Minus className="h-3.5 w-3.5" />
+            </button>
+          </Tooltip>
+          <Tooltip
+            content={
               maximized ? t("titlebar.restore") : t("titlebar.maximize")
             }
-            aria-label={
-              maximized ? t("titlebar.restore") : t("titlebar.maximize")
-            }
-            onClick={() => {
-              void ipc.toggleMaximizeWindow().then((state) => {
-                setMaximized(state.maximized);
-              });
-            }}
           >
-            {maximized ? (
-              <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
-            ) : (
-              <Square className="h-3.5 w-3.5" strokeWidth={1.5} />
-            )}
-          </button>
-          <button
-            type="button"
-            className="ui-window-btn ui-window-btn--close"
-            title={t("titlebar.close")}
-            aria-label={t("titlebar.close")}
-            onClick={() => void ipc.closeWindow()}
-          >
-            <X className="h-3.5 w-3.5" strokeWidth={1.5} />
-          </button>
+            <button
+              type="button"
+              className="ui-window-btn"
+              aria-label={
+                maximized ? t("titlebar.restore") : t("titlebar.maximize")
+              }
+              onClick={() => {
+                void ipc.toggleMaximizeWindow().then((state) => {
+                  setMaximized(state.maximized);
+                });
+              }}
+            >
+              {maximized ? (
+                <Copy className="h-3.5 w-3.5" />
+              ) : (
+                <Square className="h-3.5 w-3.5" />
+              )}
+            </button>
+          </Tooltip>
+          <Tooltip content={t("titlebar.close")}>
+            <button
+              type="button"
+              className="ui-window-btn ui-window-btn--close"
+              aria-label={t("titlebar.close")}
+              onClick={() => void ipc.closeWindow()}
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </Tooltip>
         </div>
       </div>
     </header>

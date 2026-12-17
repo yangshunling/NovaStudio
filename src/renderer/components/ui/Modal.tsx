@@ -17,12 +17,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { isTopOverlay, popOverlay, pushOverlay } from "./overlayStack";
 import { useFocusTrap } from "./useFocusTrap";
 import { usePresence } from "../../hooks/usePresence";
-import { useT } from "../../i18n";
+import { CloseButton } from "./CloseButton";
 
 /** ModalHeader 把标题 id 登记给最近的 Modal，供 aria-labelledby 使用 */
 const ModalTitleContext = createContext<((id: string) => void) | null>(null);
@@ -50,7 +49,7 @@ interface ModalProps {
 export function Modal({
   open,
   onClose,
-  widthClass = "w-[480px] max-w-[90vw]",
+  widthClass = "w-[var(--c-layout-modal-md,480px)] max-w-[90vw]",
   size,
   className = "",
   ariaLabel,
@@ -155,7 +154,6 @@ interface ModalHeaderProps {
 
 /** 模态框标题栏：左侧标题 + 右侧关闭按钮 */
 export function ModalHeader({ title, onClose, className = "mb-4" }: ModalHeaderProps) {
-  const t = useT();
   const titleId = useId();
   const registerTitle = useContext(ModalTitleContext);
 
@@ -171,15 +169,7 @@ export function ModalHeader({ title, onClose, className = "mb-4" }: ModalHeaderP
       >
         {title}
       </h2>
-      <button
-        type="button"
-        onClick={onClose}
-        className="rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
-        title={t("shell.action.close")}
-        aria-label={t("shell.action.close")}
-      >
-        <X className="h-4 w-4" />
-      </button>
+      <CloseButton onClose={onClose} />
     </div>
   );
 }

@@ -16,7 +16,8 @@ import type {
   WriteFileResult,
 } from "../../shared/types";
 import { normalizeNewlines } from "../../shared/text";
-import * as db from "../db/sqlite";
+import { getDbContext } from "../db/default-context";
+import { getProject } from "../db/repositories/projects";
 import { writeFileAtomicBytes } from "../utils/fs";
 import { isInside } from "../utils/paths";
 import { errorMessage } from "../../shared/error";
@@ -587,7 +588,7 @@ export async function readEmbeddedImage(
 }
 
 async function projectRoot(projectId: string): Promise<string> {
-  const project = db.getProject(projectId);
+  const project = getProject(getDbContext(), projectId);
   if (!project?.cwd) throw new Error(t("workspaces.files.errors.projectMissing"));
   return realpath(project.cwd);
 }

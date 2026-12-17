@@ -11,14 +11,12 @@
  * 只存相对路径；恢复时读取失败的目录会从集合里移除，不留「展开但空白」的行。
  */
 
-import { parseJsonSafe } from "@shared/json";
+import { KEY_PREFIX_TREE_EXPANSION, readSet, writeSet } from "../storage";
 
 export type TreeExpansionSource = "workspace-panel" | "files-tab";
 
-const KEY_PREFIX = "nova:tree-expanded:";
-
 function storageKey(projectId: string, source: TreeExpansionSource): string {
-  return `${KEY_PREFIX}${source}:${projectId}`;
+  return `${KEY_PREFIX_TREE_EXPANSION}${source}:${projectId}`;
 }
 
 export function readExpandedPaths(
@@ -26,15 +24,7 @@ export function readExpandedPaths(
   source: TreeExpansionSource = "workspace-panel",
 ): Set<string> {
   if (!projectId) return new Set();
-  try {
-    const raw = localStorage.getItem(storageKey(projectId, source));
-    if (!raw) return new Set();
-    const parsed = parseJsonSafe<unknown>(raw, null);
-    if (!Array.isArray(parsed)) return new Set();
-    return new Set(parsed.filter((item): item is string => typeof item === "string"));
-  } catch {
-    return new Set();
-  }
+  return readSet<string>(storageKey(projectId, source));
 }
 
 export function writeExpandedPaths(
@@ -43,12 +33,5 @@ export function writeExpandedPaths(
   source: TreeExpansionSource = "workspace-panel",
 ): void {
   if (!projectId) return;
-  try {
-    localStorage.setItem(
-      storageKey(projectId, source),
-      JSON.stringify([...paths]),
-    );
-  } catch {
-    // 存储不可用（隐私模式 / 配额）：只影响重载后的恢复，不影响当前交互
-  }
+  writeSet<string>(storageKey(projectId, source), paths);
 }

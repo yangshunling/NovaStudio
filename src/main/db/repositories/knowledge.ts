@@ -1,10 +1,10 @@
 /**
  * 知识库全文索引（SQLite repository）
  *
- * 只包含该领域的 SQL 与行映射；连接与语句缓存见 ../connection。
+ * 只包含该领域的 SQL 与行映射；连接与语句缓存通过显式传入的 DbContext 提供。
  */
 
-import { getDb, prepare } from "../connection";
+import type { DbContext } from "../context";
 import { isKnowledgeFtsReady } from "../fts-state";
 
 // ============================================================================
@@ -23,8 +23,8 @@ interface KnowledgeSearchRow {
   snippet: string;
 }
 
-export function getKnowledgeIndexMeta(kbId: string): KnowledgeIndexMeta[] {
-  const rows = getDb()
+export function getKnowledgeIndexMeta(ctx: DbContext, kbId: string): KnowledgeIndexMeta[] {
+  const rows = ctx
     .prepare(
       `SELECT relative_path AS relativePath, size, updated_at AS updatedAt
        FROM knowledge_documents WHERE kb_id = ?`,
@@ -37,7 +37,7 @@ export function getKnowledgeIndexMeta(kbId: string): KnowledgeIndexMeta[] {
 /** 短词 LIKE 只扫正文前 8KB，避免大文档全表扫描 */
 const EXCERPT_CHARS = 8192;
 
-export function upsertKnowledgeDocument(input: {
+export function upsertKnowledgeDocument(ctx: DbContext, input: {
   kbId: string;
   relativePath: string;
   name: string;
@@ -45,7 +45,7 @@ export function upsertKnowledgeDocument(input: {
   updatedAt: number;
   content: string;
 }): void {
-  const existing = getDb()
+  const existing = ctx
     .prepare(
       "SELECT id, content FROM knowledge_documents WHERE kb_id = ? AND relative_path = ?",
     )
@@ -53,16 +53,16 @@ export function upsertKnowledgeDocument(input: {
     | { id: number; content: string }
     | undefined;
 
-  const tx = getDb().transaction(() => {
+  ctx.transaction(() => {
     if (existing) {
       if (isKnowledgeFtsReady()) {
-        getDb()
+        ctx
           .prepare(
             "INSERT INTO knowledge_fts(knowledge_fts, rowid, content) VALUES ('delete', ?, ?)",
           )
           .run(existing.id, existing.content);
       }
-      getDb()
+      ctx
         .prepare(
           `UPDATE knowledge_documents
            SET name = ?, size = ?, updated_at = ?, content = ?, content_excerpt = ?
@@ -77,14 +77,14 @@ export function upsertKnowledgeDocument(input: {
           existing.id,
         );
       if (isKnowledgeFtsReady()) {
-        getDb()
+        ctx
           .prepare("INSERT INTO knowledge_fts(rowid, content) VALUES (?, ?)")
           .run(existing.id, input.content);
       }
       return;
     }
 
-    const info = getDb()
+    const info = ctx
       .prepare(
         `INSERT INTO knowledge_documents
          (kb_id, relative_path, name, size, updated_at, content, content_excerpt)
@@ -100,51 +100,50 @@ export function upsertKnowledgeDocument(input: {
         input.content.slice(0, EXCERPT_CHARS),
       );
     if (isKnowledgeFtsReady()) {
-      getDb()
+      ctx
         .prepare("INSERT INTO knowledge_fts(rowid, content) VALUES (?, ?)")
         .run(info.lastInsertRowid, input.content);
     }
   });
-  tx();
 }
 
-export function deleteKnowledgeDocument(
+export function deleteKnowledgeDocument(ctx: DbContext,
   kbId: string,
   relativePath: string,
 ): void {
-  const row = getDb()
+  const row = ctx
     .prepare(
       "SELECT id, content FROM knowledge_documents WHERE kb_id = ? AND relative_path = ?",
     )
     .get(kbId, relativePath) as { id: number; content: string } | undefined;
   if (!row) return;
 
-  getDb().transaction(() => {
+  ctx.transaction(() => {
     if (isKnowledgeFtsReady()) {
-      getDb()
+      ctx
         .prepare(
           "INSERT INTO knowledge_fts(knowledge_fts, rowid, content) VALUES ('delete', ?, ?)",
         )
         .run(row.id, row.content);
     }
-    prepare("DELETE FROM knowledge_documents WHERE id = ?").run(row.id);
-  })();
+    ctx.prepare("DELETE FROM knowledge_documents WHERE id = ?").run(row.id);
+  });
 }
 
-export function deleteKnowledgeDocumentsByKb(kbId: string): void {
-  const rows = getDb()
+export function deleteKnowledgeDocumentsByKb(ctx: DbContext, kbId: string): void {
+  const rows = ctx
     .prepare("SELECT id, content FROM knowledge_documents WHERE kb_id = ?")
     .all(kbId) as { id: number; content: string }[];
 
-  getDb().transaction(() => {
+  ctx.transaction(() => {
     if (isKnowledgeFtsReady()) {
-      const del = prepare(
+      const del = ctx.prepare(
         "INSERT INTO knowledge_fts(knowledge_fts, rowid, content) VALUES ('delete', ?, ?)",
       );
       for (const row of rows) del.run(row.id, row.content);
     }
-    prepare("DELETE FROM knowledge_documents WHERE kb_id = ?").run(kbId);
-  })();
+    ctx.prepare("DELETE FROM knowledge_documents WHERE kb_id = ?").run(kbId);
+  });
 }
 
 /** 把查询拆成检索词；空查询返回空数组 */
@@ -226,7 +225,7 @@ function buildSnippet(content: string, terms: string[], radius = 60): string {
  * 检索词都不短于 3 个字符时走 FTS5 trigram；否则（中文两字词、单字母等）
  * 降级为 LIKE 扫描，保证「产品」「AI」这类查询也能命中。
  */
-export function searchKnowledgeDocuments(input: {
+export function searchKnowledgeDocuments(ctx: DbContext, input: {
   query: string;
   kbId?: string;
   limit: number;
@@ -242,7 +241,7 @@ export function searchKnowledgeDocuments(input: {
       .join(" AND ");
     const scope = input.kbId ? " AND d.kb_id = ?" : "";
     try {
-      const rows = getDb()
+      const rows = ctx
         .prepare(
           `SELECT d.kb_id AS kbId, d.relative_path AS relativePath,
                   snippet(knowledge_fts, 0, char(1), char(2), '…', 24) AS snippet
@@ -270,7 +269,7 @@ export function searchKnowledgeDocuments(input: {
   if (input.kbId) values.push(input.kbId);
   values.push(input.limit);
 
-  const rows = getDb()
+  const rows = ctx
     .prepare(
       `SELECT kb_id AS kbId, relative_path AS relativePath, content
        FROM knowledge_documents

@@ -350,7 +350,6 @@ export function PromptsView() {
           {/* 左：提示词列表 */}
           <ListPane
             title={t("prompts.listTitle")}
-            hue="blue"
             count={items.length}
             action={
               <IconButton
@@ -360,8 +359,7 @@ export function PromptsView() {
                 onClick={startCreate}
               />
             }
-          >
-            <div className="px-1 pb-2">
+            toolbar={
               <SearchInput
                 value={query}
                 onChange={setQuery}
@@ -369,11 +367,11 @@ export function PromptsView() {
                 size="sm"
                 widthClass="w-full"
               />
-            </div>
+            }
+          >
             {items.length === 0 ? (
               <EmptyState
                 size="compact"
-                hue="blue"
                 title={t("prompts.emptyTitle")}
               />
             ) : filtered.length === 0 ? (
@@ -494,7 +492,7 @@ export function PromptsView() {
                           title: event.target.value,
                         }))
                       }
-                      className="w-full shrink-0 border-0 bg-transparent p-0 ui-type-display tracking-tight text-text outline-none placeholder:text-placeholder"
+                      className="w-full shrink-0 border-0 bg-transparent p-0 ui-type-display text-text outline-none placeholder:text-placeholder"
                     />
 
                     <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 ui-type-sub text-text-muted">
@@ -573,7 +571,6 @@ function EmptyPrompt({ onCreate }: { onCreate: () => void }) {
   const t = useT();
   return (
     <EmptyState
-      hue="blue"
       icon={<MessageSquareText />}
       title={t("prompts.emptyStateTitle")}
       description={t("prompts.emptyStateDesc")}

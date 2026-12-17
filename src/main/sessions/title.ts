@@ -7,7 +7,8 @@
  */
 
 import { resolveCompletionProvider } from "../agents/complete";
-import * as db from "../db/sqlite";
+import { getDbContext } from "../db/default-context";
+import { getSession, setSessionTitle } from "../db/repositories/sessions";
 import {
   SESSION_TITLE_SCHEMA,
   buildSessionTitlePrompt,
@@ -59,10 +60,10 @@ export async function generateSessionTitle(
      * 生成期间会话可能已被删除，用户也可能手动改名。
      * 只有标题仍是调用方写入的临时值时才覆盖：用户的选择优先。
      */
-    const latest = db.getSession(input.sessionId);
+    const latest = getSession(getDbContext(), input.sessionId);
     if (!latest || latest.title !== input.fallbackTitle) return null;
 
-    db.setSessionTitle(input.sessionId, title);
+    setSessionTitle(getDbContext(), input.sessionId, title);
     return title;
   } catch (err) {
     // 标题只是锦上添花：失败保留临时标题，不影响本轮对话

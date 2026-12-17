@@ -18,6 +18,31 @@ import {
 } from "./SettingsLayout";
 
 const FONT_SIZE_OPTIONS = [12, 13, 14, 15, 16] as const;
+/** 字体选择器宽度：容下较长字族名 */
+const FONT_SELECT_WIDTH_CLASS = "w-56";
+
+/**
+ * 主题缩略预览：直接用皮肤自己的 token（data-theme 让变量在子树内生效），
+ * 所有色块通过工具类绑定 token，尺寸用固定档位。
+ */
+function SkinPreview({ skinId }: { skinId: string }) {
+  return (
+    <span
+      data-theme={skinId}
+      aria-hidden
+      className="flex h-20 items-stretch gap-1.5 overflow-hidden rounded-lg border border-border bg-bg p-2"
+    >
+      <span className="flex w-8 shrink-0 flex-col gap-1 rounded-md bg-surface-2 p-1">
+        <span className="h-1 w-full rounded-full bg-text-muted" />
+        <span className="h-1 w-3/4 rounded-full bg-text-muted" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col justify-between rounded-md bg-surface p-1.5">
+        <span className="h-1.5 w-12 rounded-full bg-accent" />
+        <span className="h-1.5 w-8 rounded-full bg-text-secondary" />
+      </span>
+    </span>
+  );
+}
 
 function ThemeCard() {
   const t = useT();
@@ -45,42 +70,7 @@ function ThemeCard() {
                     : "border-border hover:border-border-strong hover:bg-surface-hover"
                 }`}
               >
-                {/* 预览直接用皮肤自己的 token：data-theme 让变量在子树内生效 */}
-                <span
-                  data-theme={skin.id}
-                  className="flex h-20 items-stretch gap-1.5 overflow-hidden rounded-lg border p-2"
-                  style={{
-                    background: "var(--c-bg)",
-                    borderColor: "var(--c-border)",
-                  }}
-                >
-                  <span
-                    className="flex w-8 shrink-0 flex-col gap-1 rounded-md p-1"
-                    style={{ background: "var(--c-surface-2)" }}
-                  >
-                    <span
-                      className="h-1 w-full rounded-full"
-                      style={{ background: "var(--c-text-muted)" }}
-                    />
-                    <span
-                      className="h-1 w-3/4 rounded-full"
-                      style={{ background: "var(--c-text-muted)" }}
-                    />
-                  </span>
-                  <span
-                    className="flex min-w-0 flex-1 flex-col justify-between rounded-md p-1.5"
-                    style={{ background: "var(--c-surface)" }}
-                  >
-                    <span
-                      className="h-1.5 w-12 rounded-full"
-                      style={{ background: "var(--c-accent)" }}
-                    />
-                    <span
-                      className="h-1.5 w-8 rounded-full"
-                      style={{ background: "var(--c-text-secondary)" }}
-                    />
-                  </span>
-                </span>
+                <SkinPreview skinId={skin.id} />
 
                 <span className="mt-2.5 flex items-center justify-between gap-2">
                   <span className="ui-type-body font-medium text-text">
@@ -190,7 +180,7 @@ function FontCard() {
           freeText={false}
           placeholder={t("settings.appearance.font.systemDefault")}
           aria-label={t("settings.appearance.font.label")}
-          className="w-56"
+          className={FONT_SELECT_WIDTH_CLASS}
           minMenuWidth={240}
           // 每个候选名用自身字体渲染，打开下拉就能看出字形差异
           optionStyle={(option) => ({ fontFamily: fontFamilyCss(option.value) })}

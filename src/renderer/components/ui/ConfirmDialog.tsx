@@ -48,7 +48,7 @@ export function ConfirmDialog() {
       width="sm"
     >
       {message && (
-        <p className="whitespace-pre-line ui-type-item text-text-secondary">
+        <p className="whitespace-pre-line ui-type-body text-text-secondary">
           {message}
         </p>
       )}
