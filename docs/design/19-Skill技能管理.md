@@ -17,7 +17,8 @@ Nova 不维护自己的技能主库：
 - 新增 / 导入直接写入 `~/.claude/skills`；
 - 目录下所有技能都可以在 Nova 中编辑 / 删除；
 - 保存时直接写回文件；
-- 运行时按员工选择把子集投影到运行时 home：优先创建目录链接，失败时回退复制。
+- 运行时按员工选择把子集投影到运行时 home：优先创建目录链接，失败时回退复制；
+- 设置 `CLAUDE_CONFIG_DIR` 时目录变为 `$CLAUDE_CONFIG_DIR/skills`（见 `src/main/agents/claude/config.ts`）。
 
 ---
 
@@ -110,17 +111,17 @@ function parseFrontmatter(raw: string): { name: string; description: string } {
 
 ```ts
 if (!declaredName) {
-  problems.push("frontmatter 缺少 name");
+  problems.push("SKILL.md 缺少 name");
   valid = false;
 } else if (!/^[a-z0-9][a-z0-9-]*$/.test(declaredName)) {
-  problems.push("name 只能包含小写字母、数字和连字符，且不能以连字符开头");
+  problems.push("技能目录名不合法");
   valid = false;
 } else if (declaredName !== name) {
-  problems.push(`frontmatter name（${declaredName}）与目录名不一致`);
+  problems.push(`SKILL.md 的 name（${declaredName}）与目录名不一致`);
 }
 
 if (!description) {
-  problems.push("frontmatter 缺少 description，Agent 难以判断何时调用");
+  problems.push("SKILL.md 缺少 description");
 }
 ```
 
@@ -152,7 +153,8 @@ async function scanRoot(root, origin): Promise<SkillAsset[]> {
 - 跳过 `.git` / `node_modules` / `.DS_Store`；
 - 文件统计最多 200 个、深度 3；
 - `updatedAt` 取 SKILL.md 的 mtime；
-- 按 `slug` 排序。
+- 按 `slug` 排序；
+- 列表结果缓存 3 秒；导入 / 删除 / 写入文件后主动失效。
 
 ### 4.1 统计脚本
 
@@ -335,8 +337,8 @@ Claude provider 的 `prepareRun`（投影逻辑在 `src/main/employees/runtime.t
 1. 创建 `~/.novastudio/runtime/<employeeId>/claude-home/skills`；
 2. 遍历员工 `skills` 中 `enabled` 的项；
 3. 新版 `assetId` → `~/.claude/skills/<key>`；
-4. 旧版 `source` 存在 → 直接用该路径，目标目录名取 `basename(source)`；
-5. 不存在 → warning 并跳过；
+4. 旧版（无 `assetId`）`source` 存在且位于 `~/.claude/skills` 内 → 直接用该路径，目标目录名取 `basename(source)`；越界则 warning 并跳过；
+5. 引用非法 / `targetKey` 非法 / 源目录不存在 → warning 并跳过（已投影的旧目标会被移除）；
 6. 在 `skills/<targetKey>` 创建指向源目录的链接（Windows 为 junction）；跨盘 / 权限失败时回退复制；
 7. 每次同步都会删除不再被员工选中的链接或旧副本；
 8. `CLAUDE_CONFIG_DIR` 指向 `~/.novastudio/runtime/<employeeId>/claude-home`。
@@ -347,24 +349,33 @@ Claude provider 的 `prepareRun`（投影逻辑在 `src/main/employees/runtime.t
 
 ### 8.3 去重
 
-`src/main/employees/assets.ts` 的 `resolveEmployeeSkills` 负责去重：
+`src/main/employees/assets.ts` 的 `resolveEmployeeSkills` 负责解析与去重，`runtime.ts` 的 `projectSkills` 负责建链 / 回退复制：
 
 ```ts
-const seenSkills = new Set<string>();
-for (const ref of employee.skills.filter(s => s.enabled)) {
-  const key = skillKey(ref);
-  if (!key || seenSkills.has(key)) continue;
-  seenSkills.add(key);
-  ...
-  const targetKey = ref.assetId ? key : basename(source) || key;
-  if (seenSkills.has(`target:${targetKey}`)) continue;
-  seenSkills.add(`target:${targetKey}`);
-  await cp(source, join(skillsDir, targetKey), { recursive: true });
+const skillsRoot = resolve(claudeSkillsDir());
+const key = sanitizeSkillKey(ref.assetId || ref.name || "");
+if (!key) { warnings?.push(...); continue; }
+if (seenKeys.has(key)) continue;
+seenKeys.add(key);
+
+let source = join(skillsRoot, key);
+if (!ref.assetId && ref.source && existsSync(ref.source)) {
+  const candidate = resolve(ref.source);
+  if (!isInside(skillsRoot, candidate)) { warnings?.push(...); continue; }
+  source = candidate;
 }
+
+const targetKey = ref.assetId ? key : sanitizeSkillKey(basename(source) || key);
+if (!targetKey) { warnings?.push(...); continue; }
+if (seenTargets.has(targetKey)) continue;
+seenTargets.add(targetKey);
 ```
 
+- 引用键与目标目录名都要经过 `sanitizeSkillKey` 校验（拒绝路径分隔符、`..`、Windows 非法字符等）；
 - 同时按源 key 与目标 key 去重；
-- 旧版路径可能指向同名不同位置，避免覆盖。
+- 旧版 `source` 必须落在 `~/.claude/skills` 内，拒绝指向任意路径的历史数据；
+- 旧版路径可能指向同名不同位置，避免覆盖；
+- `resolveEmployeeSkills` 只产出解析结果，不复制文件。
 
 ### 8.4 注入清单
 
@@ -391,6 +402,7 @@ return {
   - 打开目录。
 - 导入：界面只提供「导入技能 SKILL」目录导入（选中父目录可批量导入其下的技能）；单文件导入保留在 `skills:import` IPC 层，未在界面暴露；
 - 删除：二次确认。
+- 员工绑定：`components/employees/skills/SkillsTab.tsx` 直接展示技能库并勾选启用 / 移除；旧版 `source` 绑定会标记「旧版路径」并提示迁移。
 
 `components/asset/EditorUi.tsx` / `AssetUi.tsx` 提供通用编辑布局。
 

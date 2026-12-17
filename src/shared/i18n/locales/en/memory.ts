@@ -57,4 +57,8 @@ export const memory: Record<keyof typeof zh, string> = {
   "memory.error.contentTooLong": "Memory content cannot exceed {{max}} characters",
   "memory.error.sensitive": "Content contains sensitive information (keys, passwords, etc.) and cannot be saved as a memory",
   "memory.error.duplicate": "An identical memory already exists",
+  "memory.building": "Building memory…",
+  "memory.building.short": "Building",
+  "memory.dialog.description": "Capture a long-term preference that applies across projects. New sessions will pick it up automatically.",
+  "memory.field.contentTip": "Keep each memory to a single preference.",
 };

@@ -533,6 +533,9 @@ export const ipc = {
       on("todos:changed", cb),
     memoryChanged: (cb: (payload: IpcPushMap["memory:changed"]) => void) =>
       on("memory:changed", cb),
+    memoryArchiveStatus: (
+      cb: (payload: IpcPushMap["memory:archiveStatus"]) => void,
+    ) => on("memory:archiveStatus", cb),
     usageChanged: (cb: (payload: IpcPushMap["usage:changed"]) => void) =>
       on("usage:changed", cb),
     reportChunk: (cb: (payload: IpcPushMap["report:chunk"]) => void) =>

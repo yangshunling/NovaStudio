@@ -44,6 +44,8 @@ import { useIpcSubscription } from "../../hooks/useIpcSubscription";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import { useT } from "../../i18n";
 import { toast } from "../../stores/toast";
+import { useMemoryStatusStore } from "../../stores/memoryStatus";
+import { Spinner } from "../ui/Spinner";
 import { confirmDialog } from "../../stores/confirm";
 import {
   Page,
@@ -53,6 +55,7 @@ import {
 } from "../ui/Page";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
+import { RefreshButton } from "../ui/RefreshButton";
 import { SearchInput } from "../ui/SearchInput";
 import { OptionChips } from "../ui/OptionChips";
 import {
@@ -65,8 +68,6 @@ import {
   Dialog,
   DialogActions,
 } from "../ui/Dialog";
-import { Field, TextArea } from "../ui/Field";
-import { Select } from "../ui/Select";
 import { Toggle } from "../ui/Toggle";
 import { CARD_BASE, formatAssetTime } from "../asset/AssetUi";
 
@@ -116,8 +117,10 @@ function contentLength(content: string): number {
 export function MemoryView() {
   const t = useT();
   const locale = useAppSettingsStore((s) => s.language);
+  const memoryBuilding = useMemoryStatusStore((s) => s.building);
   const [items, setItems] = useState<MemoryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async (initial: boolean): Promise<void> => {
@@ -143,6 +146,23 @@ export function MemoryView() {
   useIpcSubscription("memory:changed", () => {
     void load(false);
   });
+
+  // 页头刷新按钮：重新拉取列表，按钮自身显示旋转态，不闪整页加载
+  const refresh = useCallback(async (): Promise<void> => {
+    setRefreshing(true);
+    try {
+      const list = await ipc.listMemories({
+        scopeKind: "global",
+        scopeId: "",
+      });
+      setItems(list);
+      setError(null);
+    } catch (err) {
+      toast.error(toMessage(err));
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
 
   const [kindFilter, setKindFilter] = useState<MemoryKind | "all">("all");
   const [query, setQuery] = useState("");
@@ -296,19 +316,28 @@ export function MemoryView() {
     <Page>
       <PageHeader
         title={t("memory.pageTitle")}
-        hue="amber"
+        hue="blue"
         icon={<Brain className="h-4 w-4" />}
         count={activeCount}
         countSuffix={t("memory.countSuffix")}
         subtitle={t("memory.scopeHint")}
         actions={
-          <Button
-            variant="primary"
+          <>
+            <RefreshButton
+              loading={refreshing}
+              onClick={() => void refresh()}
+              size="sm"
+              tone="muted"
+              iconClassName="h-3.5 w-3.5"
+            />
+            <Button
+              variant="primary"
               icon={<Plus className="h-4 w-4" />}
               onClick={openCreate}
             >
-            {t("memory.action.new")}
-          </Button>
+              {t("memory.action.new")}
+            </Button>
+          </>
         }
       />
 
@@ -324,9 +353,19 @@ export function MemoryView() {
           selected={kindFilter}
           onSelect={(id) => setKindFilter(id as MemoryKind | "all")}
         />
-        <span className="ml-auto hidden ui-type-note text-text-muted lg:inline">
-          {t("memory.scope.global")}
-        </span>
+        {memoryBuilding ? (
+          <span
+            role="status"
+            className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-accent/30 bg-accent-soft px-2 py-1 ui-type-note text-accent"
+          >
+            <Spinner className="h-3 w-3" />
+            {t("memory.building")}
+          </span>
+        ) : (
+          <span className="ml-auto hidden ui-type-note text-text-muted lg:inline">
+            {t("memory.scope.global")}
+          </span>
+        )}
       </PageToolbar>
 
       <PageBody>
@@ -337,7 +376,7 @@ export function MemoryView() {
         ) : items.length === 0 ? (
           <EmptyState
             icon={<Brain className="h-4 w-4" />}
-            hue="amber"
+            hue="blue"
             title={t("memory.empty.title")}
             description={t("memory.empty.description")}
             action={
@@ -497,36 +536,35 @@ export function MemoryView() {
             ? t("memory.dialog.editTitle")
             : t("memory.dialog.createTitle")
         }
-        width="md"
+        description={t("memory.dialog.description")}
+        width="lg"
       >
-        <div className="flex flex-col gap-4">
-          <Field label={t("memory.field.kind")} required>
-            <Select
-              value={draft.kind}
-              onChange={(value) =>
-                setDraft((current) => ({
-                  ...current,
-                  kind: value as MemoryKind,
-                }))
-              }
-              options={GLOBAL_MEMORY_KINDS.map((kind) => ({
-                value: kind,
-                label: kindLabel(t, kind),
-              }))}
-            />
-          </Field>
-
-          <Field
-            label={t("memory.field.content")}
-            required
-            hint={t("memory.field.contentHint", {
-              count: contentLength(draft.content),
-              max: MEMORY_CONTENT_MAX_LENGTH,
-            })}
-          >
-            <TextArea
+        <div className="flex flex-col gap-5">
+          {/* 内容：主输入区，标题行右侧直接展示字数 */}
+          <div>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <label
+                htmlFor="memory-content-input"
+                className="ui-type-label text-text-secondary"
+              >
+                {t("memory.field.content")}
+                <span className="ml-0.5 text-error">*</span>
+              </label>
+              <span
+                className={`ui-type-note tabular-nums ${
+                  contentLength(draft.content) >= MEMORY_CONTENT_MAX_LENGTH
+                    ? "text-warning"
+                    : "text-text-muted"
+                }`}
+              >
+                {contentLength(draft.content)} / {MEMORY_CONTENT_MAX_LENGTH}
+              </span>
+            </div>
+            <textarea
+              id="memory-content-input"
               rows={3}
               maxLength={MEMORY_CONTENT_MAX_LENGTH}
+              autoFocus
               value={draft.content}
               placeholder={t("memory.placeholder.content")}
               onChange={(event) =>
@@ -535,42 +573,128 @@ export function MemoryView() {
                   content: event.target.value,
                 }))
               }
+              className="ui-ring w-full resize-none rounded-xl border border-input-border bg-input-bg px-3.5 py-3 ui-type-body leading-relaxed text-text outline-none transition-colors placeholder:text-placeholder focus:border-input-border-focus"
             />
-          </Field>
+            <p className="mt-1.5 ui-type-note text-text-muted">
+              {t("memory.field.contentTip")}
+            </p>
+          </div>
 
-          <Field
-            label={t("memory.field.importance")}
-            hint={t("memory.field.importanceHint")}
-          >
-            <OptionChips
-              mode="single"
-              variant="rect"
-              size="md"
-              items={[1, 2, 3, 4, 5].map((level) => ({
-                id: level,
-                label: String(level),
-              }))}
-              selected={draft.importance}
-              onSelect={(id) =>
-                setDraft((current) => ({
-                  ...current,
-                  importance: Number(id),
-                }))
-              }
-            />
-          </Field>
-
-          <Field label={t("memory.field.pinned")} hint={t("memory.field.pinnedHint")}>
-            <div>
-              <Toggle
-                checked={draft.pinned}
-                onChange={(checked) =>
-                  setDraft((current) => ({ ...current, pinned: checked }))
-                }
-                label={t("memory.field.pinned")}
-              />
+          {/* 分类：卡片式单选，带图标与选中态 */}
+          <div>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="ui-type-label text-text-secondary">
+                {t("memory.field.kind")}
+                <span className="ml-0.5 text-error">*</span>
+              </span>
             </div>
-          </Field>
+            <div
+              role="radiogroup"
+              aria-label={t("memory.field.kind")}
+              className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+            >
+              {GLOBAL_MEMORY_KINDS.map((kind) => {
+                const KindIcon = KIND_ICONS[kind];
+                const active = draft.kind === kind;
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() =>
+                      setDraft((current) => ({ ...current, kind }))
+                    }
+                    className={`group flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                      active
+                        ? "border-accent/50 bg-accent-soft text-accent"
+                        : "border-border bg-surface-2 text-text-secondary hover:border-border-strong hover:bg-surface-hover hover:text-text"
+                    }`}
+                  >
+                    <span
+                      aria-hidden
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
+                        active
+                          ? "bg-accent/15 text-accent"
+                          : "bg-surface-hover text-text-muted group-hover:text-text"
+                      }`}
+                    >
+                      <KindIcon className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="truncate ui-type-note font-medium">
+                      {kindLabel(t, kind)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 重要度：5 档分段按钮 */}
+          <div>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="ui-type-label text-text-secondary">
+                {t("memory.field.importance")}
+              </span>
+              <span className="ui-type-note text-text-muted">
+                {t("memory.field.importanceHint")}
+              </span>
+            </div>
+            <div
+              role="radiogroup"
+              aria-label={t("memory.field.importance")}
+              className="grid grid-cols-5 gap-1.5"
+            >
+              {[1, 2, 3, 4, 5].map((level) => {
+                const active = draft.importance === level;
+                return (
+                  <button
+                    key={level}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() =>
+                      setDraft((current) => ({
+                        ...current,
+                        importance: level,
+                      }))
+                    }
+                    className={`flex h-10 items-center justify-center gap-1.5 rounded-lg border ui-type-body font-medium tabular-nums transition-colors ${
+                      active
+                        ? "border-accent/50 bg-accent-soft text-accent"
+                        : "border-border bg-surface-2 text-text-secondary hover:border-border-strong hover:bg-surface-hover hover:text-text"
+                    }`}
+                  >
+                    {level}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 置顶：整行开关卡片 */}
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2 px-3.5 py-3">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-hover text-accent">
+                <Pin className="h-3.5 w-3.5" />
+              </span>
+              <div className="min-w-0">
+                <div className="ui-type-body font-medium text-text">
+                  {t("memory.field.pinned")}
+                </div>
+                <p className="mt-0.5 ui-type-note text-text-muted">
+                  {t("memory.field.pinnedHint")}
+                </p>
+              </div>
+            </div>
+            <Toggle
+              checked={draft.pinned}
+              onChange={(checked) =>
+                setDraft((current) => ({ ...current, pinned: checked }))
+              }
+              label={t("memory.field.pinned")}
+            />
+          </div>
         </div>
 
         <DialogActions>
@@ -587,6 +711,7 @@ export function MemoryView() {
           </Button>
         </DialogActions>
       </Dialog>
+
     </Page>
   );
 }

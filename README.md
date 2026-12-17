@@ -187,6 +187,7 @@ npm run package:linux # Package the Linux AppImage / deb into release/
 - **Assets**: unified management of MCP, Skill, knowledge bases, and prompts.
 - **Automation**: triggers, task board, to-dos, and weekly reports.
 - **Workspace**: file editing, Git, and terminal.
+- **Global memory**: manage cross-project preferences in the memory page, auto-archive preferences triggered by keywords after chat turns, and inject a per-session snapshot into the system prompt.
 - **Observability**: local usage ledger, statistics, and Excel export.
 - **Delivery**: Windows / macOS / Linux packages, CI releases, and update checks.
 - **Internationalization**: client UI with 7 language options: Simplified/Traditional Chinese, English, Korean, Japanese, Spanish, Russian.

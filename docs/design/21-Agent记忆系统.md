@@ -45,15 +45,16 @@
 1. **v1 只做全局记忆作用域**；`scope_kind` / `scope_id` 预留三类作用域扩展。
 2. **记忆按 6+1 个分类组织**：`identity` / `communication` / `collaboration` / `feedback` / `output` / `environment` / `other`，这组分类同时是抽取模型的「偏好分析维度 checklist」。
 3. **写入采用「手动 + 每轮关键词触发的自动归档」极简方案（v1 已确认）**：
-   - **L1 手动写入**：记忆管理页手动增删改，**立即落库**，不调模型；聊天「记住：…」前缀作为后续可选项；
-   - **L2 自动归档**：每轮聊天运行结束，先对**本轮用户消息**做关键词匹配；**命中才**调用 `provider.complete()` 归纳一组「本轮 + 上一轮」问答，并与同类型已有记忆做语义对比，输出 `add / update / merge / skip`；未命中什么都不做；
+   - **L1 手动写入**：记忆管理页手动增删改 / 置顶，**立即落库**，不调模型；聊天「记住：…」前缀作为后续可选项；
+   - **L2 自动归档**：每轮聊天运行结束，先对**本轮用户消息**做关键词匹配（关键词按 7 种界面语言维护）；**命中才**调用 `provider.complete()` 归纳一组「本轮 + 上一轮」问答，并与当前全局作用域已有 active 记忆做语义对比，输出 `add / update / merge / skip`；未命中什么都不做；
+   - 自动归档当前**始终开启**：代码中没有 `memoryEnabled` 开关判断，记忆页也没有自动归档开关；
    - 不做空闲调度、水位线、周期扫描与每日整理（表结构保留，留待后续按需启用）。
 4. **DB 为准 + Markdown 派生**：SQLite 是唯一事实来源；`global.md` 是只读派生物，Agent 不允许直接编辑，手动修改必须走 UI → IPC。
 5. **读取注入用会话快照**：每个会话首次运行时编译一份冻结的记忆快照写进系统提示词，会话期间不随记忆写入而变，保证 `--resume` 的 prompt cache 稳定；新会话 / 新工作流运行使用最新已提交版本。
-6. **热冷分层**：少量 `pinned` / 高重要度记忆内联进系统提示词（预算硬上限），完整列表在 `global.md` 中给出路径，Agent 需要细节时自行读取。
-7. **来源可追溯**：每条自动记忆记录来源会话 / 消息；会话删除只断引用，保留标题快照。
-8. **人工与置顶优先**：自动整理不得删除或覆盖用户手动编写的、已置顶的记忆，只允许归档自动条目。
-9. **模型输出不可信**：所有抽取 / 整理建议都经宿主校验（枚举、长度、敏感信息、去重、作用域）后才在事务内提交。
+6. **热冷分层**：少量 `pinned` / 高重要度记忆内联进系统提示词（预算控制），完整列表在 `global.md` 中给出路径，Agent 需要细节时自行读取。
+7. **来源可追溯**：每条自动记忆记录来源会话 / 消息；保留会话标题快照（会话删除时断开来源引用的清理 helper 已提供 `detachSessionSource`，但当前删除会话路径尚未接线）。
+8. **人工与置顶优先**：自动归档的 `update / merge` 不得覆盖用户手动编写（`source='manual'`）或已置顶（`pinned=1`）的记忆，命中时跳过；归档流程也不物理删除条目。
+9. **模型输出不可信**：所有抽取 / 整理建议都经宿主校验（枚举归一、长度、敏感信息、去重、作用域、保护规则）后才在事务内提交。
 
 ---
 
@@ -101,7 +102,7 @@
 | **纠偏** | 助手做了 A，用户改成 B（尤其反复出现） | 归纳成一条红线，归 `feedback`；单次任务细节不算 |
 | **确认** | 用户对某种做法明确肯定（「对，就这样」「以后按这个格式」） | 对应偏好，置信度可略低 |
 | **环境陈述** | 用户提到系统、工具、路径、语言版本（且不绑定某项目） | `environment` |
-| **「记住：…」** | 宿主前缀规则实时命中 | 直接写入，不经过抽取模型 |
+| **「记住：…」** | 规划中的宿主前缀规则（当前未实现，见 5.8） | 未来直接写入，不经过抽取模型 |
 
 ### 3.4 注入可见性
 
@@ -120,7 +121,7 @@ v1 所有运行场景统一注入全局记忆：
 
 ## 4. 数据模型
 
-v1 新增 3 张表，通过新迁移 `src/main/db/migrations/002-memory.ts` 创建并注册到 `MIGRATIONS`；不改已有表。**v1 不建 `memory_fts`**：全局记忆条目量级是几十条，UI 搜索用 `content LIKE '%q%'` 足够；等员工 / 项目作用域上线、条目数变大再加 trigram FTS（与 `knowledge_fts` 同构）。
+v1 新增 3 张表，通过新迁移 `src/main/db/migrations/002-memory.ts` 创建并注册到 `MIGRATIONS`；不改已有表。当前迁移版本为 3（`003-drop-knowledge-search.ts` 移除知识库检索表），与记忆无关。**v1 不建 `memory_fts`**：全局记忆条目量级是几十条，UI 搜索在渲染层对已加载列表做 `content` 小写子串包含筛选，IPC / 仓储也支持 `instr(lower(content), lower(?)) > 0` 过滤；等员工 / 项目作用域上线、条目数变大再加 FTS。
 
 ### 4.1 `memories` — 记忆条目
 
@@ -135,12 +136,12 @@ CREATE TABLE IF NOT EXISTS memories (
   pinned INTEGER NOT NULL DEFAULT 0,         -- 1 = 置顶，必进系统提示词
   status TEXT NOT NULL DEFAULT 'active',     -- active | archived
   source TEXT NOT NULL DEFAULT 'manual',     -- manual | extract | consolidate
-  source_session_id TEXT,                    -- 来源会话（会话删除后置 NULL，不建外键）
+  source_session_id TEXT,                    -- 来源会话（不建外键；清理 helper 已提供，删除会话路径尚未接入置 NULL）
   source_session_title TEXT,                 -- 来源标题快照，会话删了也能展示
   source_message_id TEXT,                    -- 来源消息（可选）
   source_employee_id TEXT,                   -- 产生该记忆的员工；全局记忆也可记录来源员工
   confidence REAL NOT NULL DEFAULT 1,        -- 0..1
-  content_hash TEXT NOT NULL,                -- 归一化内容哈希（去空白/标点/小写后 SHA-256）
+  content_hash TEXT NOT NULL,                -- 归一化内容哈希（去空白、转小写、去首尾标点后 SHA-256）
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   last_used_at INTEGER,                      -- 最近一次被注入的时间
@@ -169,9 +170,9 @@ CREATE INDEX IF NOT EXISTS idx_memories_source_session
 字段约束：
 
 - `content` 是**一条原子偏好**（可独立成立、可被证伪），不是段落摘要；超长在写入端截断 / 拒绝。
-- `kind` 用于提示词分组与 UI 筛选，不是封闭枚举：未知值按 `other` 展示。
-- `status = 'archived'` 保留记录不物理删除，便于整理日志回溯；UI 默认只看 active，可切到归档列表并恢复。
-- `pinned`、手动创建的条目受保护（见 5.5）。
+- `kind` 用于提示词分组与 UI 筛选，不是封闭枚举：未知值按 `other` 归一 / 展示。
+- `status = 'archived'` 仅作为预留字段：当前没有归档入口、归档列表切换或恢复接口；仓储查询固定 `status = 'active'`，UI 只能看到 active 条目，删除为物理删除。后续实现每日整理归档时再启用。
+- `pinned`、手动创建的条目受保护（见 5.6）。
 - `content_hash` 是纯宿主规则，不调模型。
 
 一条真实记录的形态：
@@ -222,7 +223,7 @@ CREATE TABLE IF NOT EXISTS memory_jobs (
   scope_kind TEXT NOT NULL DEFAULT 'global', -- 任务所属作用域，v1 均为 global / ''
   scope_id TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL,                      -- running | succeeded | failed
-  stats_json TEXT NOT NULL DEFAULT '{}',     -- { added, updated, archived, skipped }
+  stats_json TEXT NOT NULL DEFAULT '{}',     -- 当前自动归档写 { added, updated, merged, skipped }
   digest_md TEXT,                            -- 整理产出的变更摘要（供 UI 查看）
   error TEXT,
   started_at INTEGER NOT NULL,
@@ -238,30 +239,33 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_memory_jobs_one_running_consolidate
   WHERE kind = 'consolidate' AND status = 'running';
 ```
 
-- 可观测：每次抽取 / 整理一条记录，失败原因可查。
-- 整理互斥：`consolidate` 按作用域由部分唯一索引保证同时只有一个 `running`；启动时把遗留的 `running` 标记为 `failed`（与 `interruptStaleWorkflowRuns` 同思路）。
+- 可观测：每次自动归档写入一条记录（`kind='extract'`，成功 / 失败），失败原因与 `digest_md` 可查（目前无 UI 展示，仅落库）。
+- 整理互斥：`consolidate` 按作用域由部分唯一索引保证同时只有一个 `running`；该索引为后续每日整理预留，**当前启动时没有清理遗留 `running` 任务的逻辑**（归档只写终态 `succeeded` / `failed`）。
 
 ### 4.4 生命周期与删除语义
 
 | 事件 | 处理 |
 |---|---|
-| 删除会话 | 记忆保留；`source_session_id` 置 NULL，`source_session_title` 快照仍可展示来源；删除该会话在 `memory_ingestions` 的所有作用域水位线 |
-| 删除工作区 | v1 无项目作用域记忆；但会级联删除其会话，需顺带置空这些会话来源的 `source_session_id` 并删水位线。后续启用项目记忆后追加：删除 `scope_kind='project' AND scope_id=?` 的记忆与 jobs |
+| 删除会话 | 当前代码：只删 `sessions` 行与运行时目录，**不触碰记忆**——`memories` 保留（含 `source_session_id` 原值与来源标题快照 `source_session_title`），`memory_ingestions` 也不删除；`detachSessionSource` / `clearIngestionsForSession` 已实现但尚未接入删除路径 |
+| 删除工作区 | v1 无项目作用域记忆；删除工作区会级联删除其会话，但当前同样未调用记忆清理 helper，来源引用保持原值。后续启用项目记忆后追加：删除 `scope_kind='project' AND scope_id=?` 的记忆与 jobs |
 | 删除员工 | v1 无员工作用域记忆。后续启用员工记忆后追加：删除 `scope_kind='employee' AND scope_id=?` 的记忆与 jobs |
-| 记忆归档 | `status='archived'`，保留记录，可从 UI 恢复为 active |
-| 清空全部记忆 | 设置页 / 记忆页提供「清空全部记忆」，二次确认，事务内删除 `memories` / `memory_ingestions` / `memory_jobs`，并删除 `~/.novastudio/memory/global.md` 与 `runtime/*/memory/global.md` 快照，确保清空立即生效 |
-| 关闭自动记忆 | 调度器不再抽取 / 整理，已有记忆保留可查可删可手动维护 |
+| 记忆归档（预留） | 表结构支持 `status='archived'`，但当前没有写入 archived 的流程，也没有 UI 恢复入口 |
+| 清空全部记忆（未实现） | 仓储提供 `clearAllMemoryData(ctx)`（事务删除 `memories` / `memory_ingestions` / `memory_jobs`），但**没有 IPC / 设置页 / 记忆页入口**，也没有删除 `global.md` 或会话快照的调用 |
+| 关闭自动记忆（未实现） | 自动归档没有开关；`memoryEnabled` 当前未被读写，命中关键词即触发归档 |
 
-> 清理入口统一封装在 `repositories/memories.ts`：`deleteMemoriesByScope(ctx, scope)`、`clearIngestionsForSessions(ctx, sessionIds)`、`detachSessionSource(ctx, sessionIds)`，供会话 / 工作区 / 员工删除路径调用，避免散落 SQL。后续扩展作用域时只需在对应删除流程里补一行调用。
+> 清理 helper 已封装在 `repositories/memories.ts`：`deleteMemoriesByScope(ctx, scope)`、`clearAllMemoryData(ctx)`、`clearIngestionsForSession(ctx, sessionId)`、`detachSessionSource(ctx, sessionIds)`、`removeSessionMemorySnapshot(sessionId)`（`memory/inject.ts`）；其中 `deleteMemoriesByScope` / `clearAllMemoryData` / `clearIngestionsForSession` / `detachSessionSource` / `removeSessionMemorySnapshot` 目前在业务删除路径中均未被调用，属于预留能力。
 
 ### 4.5 设置键（`settings` 表）
 
+当前记忆相关代码**没有读写任何 `memory*` 设置键**（自动归档不可关闭，无空闲调度 / 每日整理）：
+
 | 键 | 默认值 | 含义 | 状态 |
 |---|---|---|---|
-| `memoryEnabled` | `'true'` | 自动归档总开关（关掉后只保留手动写入） | v1 使用 |
-| `memoryIdleSeconds` | `'90'` | 会话空闲多久触发批量抽取 | 预留（后续启用） |
-| `memoryConsolidateTime` | `'03:00'` | 每日整理时刻 | 预留（后续启用） |
-| `memoryLastConsolidatedDay` | 无 | 上次整理日期 `YYYY-MM-DD` | 预留（后续启用） |
+| `defaultCwd`（已有通用键） | 无 | 自动归档调用 `complete()` 时，若会话 `cwd` 为空或已不存在则回退该设置；仍为空时回退用户主目录 `homedir()` | 当前使用 |
+| `memoryEnabled` | — | 原设计为自动归档总开关；`archive.ts` 已移除该判断，无 UI 开关 | 未读写（未实现） |
+| `memoryIdleSeconds` | `'90'` | 会话空闲多久触发批量抽取 | 预留（未读写） |
+| `memoryConsolidateTime` | `'03:00'` | 每日整理时刻 | 预留（未读写） |
+| `memoryLastConsolidatedDay` | 无 | 上次整理日期 `YYYY-MM-DD` | 预留（未读写） |
 
 ---
 
@@ -280,72 +284,77 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_memory_jobs_one_running_consolidate
 
 | 链路 | 触发时机 | 是否调模型 | 处理对象 |
 |---|---|---|---|
-| **L1 手动写入**（已实现） | 记忆管理页新建 / 编辑 / 删除 / 置顶 / 恢复 | 否 | 用户输入直接入库 |
-| **L2 自动归档**（v1 本次实施） | 每轮聊天运行结束 → **关键词命中** | 是，一次 `complete()` | 本轮问答 + 上一轮问答（截断） |
+| **L1 手动写入**（已实现） | 记忆管理页新建 / 编辑 / 删除 / 置顶 | 否 | 用户输入直接入库 |
+| **L2 自动归档**（v1 本次实施） | 每轮聊天运行成功结束 → **关键词命中** | 是，一次 `complete()` | 本轮问答 + 上一轮问答（截断） |
 | **L3 每日整理**（暂不做，后续扩展） | — | — | — |
 
 ```mermaid
 flowchart LR
   A[每轮聊天结束] --> B{本轮用户消息<br/>关键词命中?}
   B -->|未命中| Z[什么都不做]
-  B -->|命中| C[取本轮问答 + 上一轮问答<br/>截断]
-  C --> D[complete() 归纳候选记忆<br/>并与同类型 active 记忆语义对比]
+  B -->|命中| S[推送 memory:archiveStatus building=true]
+  S --> C[取本轮问答 + 上一轮问答<br/>截断]
+  C --> D[complete() 归纳候选记忆<br/>并与已有 active 记忆语义对比]
   D --> E[宿主校验<br/>手动/置顶保护 · 长度 · 敏感 · targetId]
   E --> F[事务写 memories + memory_jobs]
-  F --> G[重建 global.md + 推送 memory:changed]
+  F --> G[有变更时重建 global.md + 推送 memory:changed]
+  G --> H[推送 memory:archiveStatus building=false]
 ```
 
 ### 5.3 关键词匹配（前置门禁）
 
-- **匹配对象**：本轮用户消息的纯文本（不含助手回复）；纯字符串匹配，不调模型、零成本。
-- **匹配失败直接返回**：不读记忆、不调模型、不写库，不产生任何后台任务。
-- **词表**（常量数组维护，可随时增减）：
+- **匹配对象**：本轮用户消息的纯文本（不含助手回复）；统一转小写后做子串包含匹配（`matchMemoryTrigger`），不调模型、零成本；多字词优先，避免「别」这类单字误伤「特别 / 区别」。
+- **匹配失败直接返回**：不读记忆、不调模型、不写库、不推送构建状态。
+- **词表**：`src/shared/memory-archive.ts` 的 `MEMORY_TRIGGER_KEYWORDS`，按 **7 种界面语言**（zh-CN / zh-TW / en / ja / ko / es / ru）分组维护，多字词优先：
 
-| 类别 | 触发词示例 |
+| 语言 | 触发词示例 |
 |---|---|
-| 偏好类 | `以后`、`接下来`、`往后`、`每次`、`总是`、`一律`、`默认` |
-| 禁止类 | `不要`、`别`、`禁止`、`避免`、`不许` |
-| 要求类 | `必须`、`记得`、`记住`、`务必`、`一定要` |
-| 习惯 / 身份类 | `我习惯`、`我喜欢`、`我是`、`我们这边` |
-| 工具类 | `请用`、`优先`、`统一用` |
+| 简体中文 | `以后`、`后续`、`接下来`、`每次`、`总是`、`默认`、`不要`、`禁止`、`必须`、`记得`、`记住`、`我习惯`、`我喜欢`、`我是`、`请用`、`优先`、`统一用`、`改成`、`而不是`、`用中文` |
+| 繁体中文 | `之後`、`接下來`、`總是`、`必須`、`記得`、`記住`、`我習慣`、`請用`、`統一用`、`用中文` |
+| English | `from now on`、`going forward`、`always`、`never`、`prefer`、`remember`、`do not`、`don't`、`please use`、`make sure`、`must`、`default to`、`instead of`、`avoid` |
+| 日本語 | `これから`、`今後`、`毎回`、`必ず`、`覚えて`、`しないで`、`使ってください`、`優先して`、`日本語で` |
+| 한국어 | `앞으로`、`이후`、`매번`、`항상`、`꼭`、`반드시`、`기억해`、`하지 마`、`사용해줘`、`기본값`、`영어로` |
+| Español | `a partir de ahora`、`de ahora en adelante`、`siempre`、`nunca`、`recuerda`、`no uses`、`prefiero`、`debe`、`en lugar de` |
+| Русский | `с этого момента`、`впредь`、`всегда`、`никогда`、`запомни`、`не используй`、`запрещено`、`предпочитаю`、`вместо` |
 
-- **范围**：只处理 `source='chat'` 的聊天会话；工作流节点、自动化任务会话不触发（内容是产物 / 任务指令）。
-- **接入点**：复用 `AgentService` 已有的成功收尾回调 `onRunSucceeded({ sessionId, source })`（仅 `source === 'chat'`）→ 在 `ipc/index.ts` 调用 `scheduleMemoryArchive()`（内部 `setImmediate` + 全量异常捕获）→ 记忆归档入口再判定 `memoryEnabled` 与关键词 → 异步执行归档（不阻塞主流程、失败不影响对话）。
+- **范围**：只处理聊天会话（`session.source ?? 'chat' === 'chat'`）；工作流节点、自动化任务会话不触发（内容是产物 / 任务指令）。
+- **接入点**：复用 `AgentService` 已有的成功收尾回调 `onRunSucceeded({ sessionId, source })`（`ipc/index.ts` 中仅 `source === 'chat'` 时调用 `scheduleMemoryArchive(ctx, sessionId, hooks)`）→ 内部 `setImmediate` + 全量异常捕获，异步调用 `archiveChatTurn` → 归档入口校验会话来源、本轮内容与关键词（**不再判断 `memoryEnabled`**）→ 命中后先置 `building=true` 再调模型、落库与重建；不阻塞主流程、失败不影响对话。
 
 ### 5.4 归纳输入：本轮问答 + 上一轮问答
 
-命中关键词后，取以下内容组成一次归纳输入：
+命中关键词后，取以下内容组成一次归纳输入（常量见 `src/main/memory/archive.ts`）：
 
-1. **本轮问答**：本轮用户消息纯文本 + 本轮助手最终文字（只取 `text` 事件；剔除 thinking、tool_call、tool_result、图片、usage、warning、error），截断约 6k 字符；
-2. **上一轮问答**：最近一轮的 user 消息 + assistant 最终文字，截断约 2~3k 字符，仅用于消歧指代（如「不要这样写」「还是按刚才那个格式」），不作为新信号来源；
-3. **不包含**更早的会话历史，也不重读整段会话；
-4. **附带上下文**：6+1 分类定义与判定规则（是否对所有回答者成立、换项目是否成立、是否长期稳定、不记密钥 / 一次性任务）、当前全局作用域**所有 active 记忆**（按 `kind` 分组列出 `id` + `content`，条目少时全量给出）。
+1. **本轮问答**：本轮用户消息纯文本（所有 `text` 事件拼接，截断 `CURRENT_USER_MAX = 2000` 字符）+ 本轮助手最后一段非空 `text` 事件正文（截断 `CURRENT_ASSISTANT_MAX = 4000` 字符；不取 thinking、tool_call、tool_result、图片、usage、warning、error）；
+2. **上一轮问答**：最近一轮的 user 消息纯文本与 assistant 最后一段非空文字，各自截断 `PREVIOUS_TURN_MAX = 1500` 字符，仅用于消歧指代（如「不要这样写」「还是按刚才那个格式」），不作为新信号来源；
+3. **不包含**更早的会话历史，也不重读整段会话；同一轮若有重试产生的多条 assistant 消息，取最新一条；
+4. **附带上下文**：7 个 `kind` 的中文说明、判定规则（是否对所有回答者成立、换项目是否成立、是否长期稳定、不记密钥 / 一次性任务）、当前全局作用域的 active 记忆——按 `pinned DESC, importance DESC, updated_at DESC, created_at DESC` 取前 `EXISTING_MEMORIES_MAX = 100` 条，**平铺**列出 `- [id] (kind) content`（不按 kind 分组）。
 
 ### 5.5 语义归纳与去重（核心）
 
-流程分两步（可在同一次结构化输出里完成）：
+流程分两步（在同一次结构化输出里完成）：
 
-1. **归纳候选记忆**：结合本轮 + 上一轮问答，总结出一条（或多条）候选偏好，给出 `kind`、`content`、`importance`、`confidence`；没有值得记的就输出空列表。
-2. **与同类型记忆语义对比**：把候选记忆与该 `kind` 下**全部 active 记忆**逐一比较，决定：
+1. **归纳候选记忆**：结合本轮 + 上一轮问答，总结出一条（或多条）候选偏好，给出 `kind`、`content`、`importance`、`confidence`、`reason`；没有值得记的就输出空 ops 列表。
+2. **与同类记忆语义对比**：把候选记忆与该 `kind` 下 **active 记忆**逐一比较，决定：
 
 | `op` | 含义 | 处理 |
 |---|---|---|
-| `add` | 没有语义等价条目 | 新增插入 |
-| `update`（带 `targetId`） | 同一偏好，但新表述更准确 / 更完整 | 用新内容替换目标条目的 `content` / `importance` |
-| `merge`（带 `targetId`） | 两条表达同一偏好的不同侧面，可整合成一句更完整的表述 | 合并为一条更新到目标条目 |
-| `skip` | 已有等价内容 | 不做任何修改 |
+| `add` | 没有语义等价条目 | 新增插入（`targetId` 填 `""`） |
+| `update`（带 `targetId`） | 同一偏好，但新表述更准确 / 更完整 | 用新内容替换目标条目的 `content` / `importance`（保持目标原 `kind`） |
+| `merge`（带 `targetId`） | 两条表达同一偏好的不同侧面，可整合成一句更完整的表述 | 合并为一条更新到目标条目（保持目标原 `kind`） |
+| `skip` | 已有等价内容或候选重复 | 不做任何修改（`targetId` 填对应 id，无则 `""`） |
 
 > **语义去重是主手段，内容哈希只做兜底**：`content_hash` 用于挡住字面完全相同的重复、以及数据库部分唯一索引 `idx_memories_scope_hash_active` 的硬约束；`update` / `merge` 后重新计算哈希。
 > **合并边界**：只合并「同一个偏好」的不同表述 / 侧面；不同主题（如「先给结论」与「用中文」）不得合并成一条，一条记忆始终只表达一件事。
+> **`update / merge` 保持目标分类**：即使模型给候选换了 `kind`，宿主写入时也强制沿用目标条目的 `kind`，避免错分把记忆移到其它分类。
 
-输出契约（固定 JSON Schema，复用 `resolveCompletionProvider().complete()`，不建会话、不开工具、不写聊天历史）：
+输出契约（固定 JSON Schema `MEMORY_ARCHIVE_SCHEMA`，复用 `resolveCompletionProvider("自动归档记忆").complete()`，传 `timeoutMs: 60000` 与 `jsonSchema`，不建会话、不开工具、不写聊天历史）：
 
 ```json
 {
   "ops": [
     {
       "op": "update",               // add | update | merge | skip
-      "targetId": "已有记忆 id",     // update / merge 必填
+      "targetId": "已有记忆 id",     // update / merge 必填；add 为 ""；skip 可填对应 id 或 ""
       "kind": "communication",      // identity|communication|collaboration|feedback|output|environment|other
       "content": "回答先给结论，再给依据，并补充关键证据",
       "importance": 4,
@@ -356,25 +365,35 @@ flowchart LR
 }
 ```
 
+Schema 仅为每个 op 要求 `required: ["op"]`；其余字段缺省时由宿主按默认值 / 校验处理。`parseMemoryArchiveOps` 兼容纯 JSON、代码围栏、夹带说明文字（截取首尾大括号）以及根为数组的形态；非法 `op` 或非对象元素在解析阶段被过滤，JSON 完全不可解析 / 缺少 `ops` 数组时抛错并记为失败任务。
+
 ### 5.6 宿主校验（模型输出不可信）
 
-1. `op` 只接受 `add / update / merge / skip`；
-2. `kind` 必须在 6+1 枚举内，否则归 `other` / 丢弃；
-3. `content` 去首尾空白、非空、≤ 200 字；命中敏感信息正则（Key / Token / 密码 / 私钥 / `.env` 赋值等）直接丢弃；
-4. `update / merge` 的 `targetId` 必须存在、同作用域、`status='active'`，且**不是手动添加（`source='manual'`）或置顶（`pinned=1`）的条目**——手动 / 置顶记忆不被自动覆盖，不满足时降级为 `add` 或丢弃；
-5. 低置信度（如 `confidence < 0.6`）不允许 `update / merge`，只允许 `add / skip`；
-6. 写入前计算 `content_hash`，与同作用域其他 active 记忆冲突则跳过（数据库唯一索引兜底）；
-7. 每条 `op` 独立校验，单条不合规不影响同批其他条目。
+实际规则（`parseMemoryArchiveOps` + `archive.ts` 的 `planActions` + `rules.ts` 的 `validateMemoryDraft`）：
+
+1. `op` 只接受 `add / update / merge / skip`；非法值与非对象条目在解析阶段被过滤；
+2. `kind` 不在当前作用域允许的 7 个枚举内时归一为 `other`（不丢弃）；
+3. `content` 去首尾空白（统一 `\r\n` → `\n`）、非空、按 Unicode 码点 ≤ 200 字；命中敏感信息正则（常见 API Key / Token / 私钥 PEM / Bearer / password= 等 / 中文「密码 / 密钥 / 令牌」赋值）直接跳过；
+4. `confidence` 缺失或非数字按 `0.8` 处理并夹到 `0..1`；`update / merge` 且 `confidence < 0.6` 时**整条跳过**（`stats.skipped++`），不降级为 `add`；
+5. `update / merge` 的 `targetId`：
+   - 缺失 / 不存在：**降级为 `add`**（继续走新增去重）；
+   - 存在但不同作用域、`status !== 'active'`、`pinned=1` 或 `source='manual'`：跳过，不覆盖手动 / 置顶条目；
+   - 同批次已有其它 op 指向同一 `targetId`：跳过；
+   - 新内容与目标现有 `content` / `kind` / `importance` 完全一致：跳过；
+6. 写入前计算 `content_hash`：`add` 与同作用域现有 active 记忆或本批 pending 哈希冲突时跳过；`update / merge` 与其它 active 记忆或 pending 哈希冲突时跳过（数据库唯一索引兜底）；`updateMemory` 写入新哈希并更新 `updated_at`；
+7. 每条 `op` 独立校验，单条不合规不影响同批其他条目；`stats` 分开统计 `added / updated / merged / skipped`。
 
 ### 5.7 写入与失败处理
 
 - 模型调用与解析在事务外；校验通过后**单个事务**内：
-  - `INSERT / UPDATE memories`（新增条目标记 `source='extract'`，记录 `source_session_id`、`source_session_title` 标题快照、`source_message_id`、`confidence`、`source_employee_id`（如有））；
-  - 写 `memory_jobs` 一条 `kind='extract'`、`status='succeeded'` 的记录，`stats_json` 记 `{ added, updated, merged, skipped }`，`digest_md` 记本次决策与 `reason`（便于排查误更新）；
-- 提交后重建 `~/.novastudio/memory/global.md`，推送 `memory:changed`，记忆管理页实时出现新记忆（卡片显示「自动抽取」与来源会话标题）；
+  - `INSERT / UPDATE memories`：新增条目标记 `source='extract'`，记录 `source_session_id`、`source_session_title` 标题快照、`source_message_id`（助手消息 id，无则用户消息 id）、`confidence`、`source_employee_id`（助手 `employeeId` → 会话 `employeeId` → `null`）；`update / merge` 调用 `updateMemory` 更新 `content / importance / content_hash / updated_at`（保留原 `kind`、`source` 与来源字段）；
+  - 写 `memory_jobs` 一条 `kind='extract'`、`status='succeeded'` 的记录，`stats_json` 记 `{ added, updated, merged, skipped }`，`digest_md` 记本次 ops 决策与 `reason`（便于排查误更新）；
+- 归档函数在模型会话 `cwd` 存在时用其作为 `complete()` 工作目录，否则回退设置 `defaultCwd`，再回退 `homedir()`；
+- 提交后仅当本批产生了实际动作（`added/updated/merged` 至少一条）才重建 `~/.novastudio/memory/global.md` 并调用 `onChanged` 推送 `memory:changed`；若 ops 全为 `skip` 或空数组，仍写成功任务日志但不重建文件、不推送（记忆页没有变化）；
 - 不推进 `memory_ingestions` 水位线（v1 不使用该表）；
 - **无状态幂等**：每轮只取本轮 + 上一轮问答；重复表述由语义对比 + `content_hash` + 唯一索引共同挡住；
-- 失败（模型不可用 / 超时 / JSON 解析失败）只记录日志并写一条 `memory_jobs` failed（尽力而为），不影响聊天、工作流、自动化与用量入账；下一轮命中关键词时会重新尝试。
+- 失败（模型不可用 / 超时 60s / JSON 解析失败 / 写库异常）只记录控制台日志并尽力写一条 `memory_jobs` `status='failed'`（模型失败无 digest；解析失败把原始响应截断 500 字放入 `digest_md`），`error` 截断 1000 字；不影响聊天、工作流、自动化与用量入账；下一轮命中关键词时会重新尝试；
+- 构建状态：命中关键词后调用 `onStatusChange(true)`，由 `ipc/index.ts` 推送 `memory:archiveStatus`；归档结束（成功或失败）在 `finally` 中调用 `onStatusChange(false)`。并发多个会话归档时以「是否还有任意会话正在归档」聚合，只在聚合状态从无到有 / 从有到无时推送。
 
 ### 5.8 后续扩展（暂不纳入 v1）
 
@@ -388,7 +407,7 @@ flowchart LR
 ```
 第 1 轮：用户问普通问题           → 未命中关键词 → 跳过（0 模型调用）
 第 2 轮：用户说「以后回答先给结论」 → 命中「以后」 → 归纳 → 与 communication 类记忆语义对比 → add
-第 3 轮：用户说「以后回答都要结论先行，再给依据」→ 命中「以后 / 都要」→ 归纳 → 与已有条目语义对比 → merge/update
+第 3 轮：用户说「以后回答都要结论先行，再给依据」→ 命中「以后」→ 归纳 → 与已有条目语义对比 → merge/update
 第 4 轮：会话继续普通问答         → 未命中 → 跳过
 ```
 
@@ -402,29 +421,32 @@ flowchart LR
 校验通过 → 单个事务内：
   · INSERT / UPDATE memories（自动归档 add / update / merge）
   · INSERT memory_jobs（kind='extract'，stats_json / digest_md）
-→ 事务提交后：重建 ~/.novastudio/memory/global.md（临时文件 + rename 原子替换）
-→ 推送 memory:changed
+→ 事务提交后（仅当有实际新增 / 更新 / 合并）：
+  重建 ~/.novastudio/memory/global.md（临时文件 + rename 原子替换）
+  → 推送 memory:changed
 ```
 
 - 模型调用、解析都在事务外；只有最终写库进事务，避免长事务阻塞主进程同步 SQLite。
 - v1 不更新 `memory_ingestions` 水位线（无状态抽取）。
 - 抽取失败 / JSON 损坏：记录日志并尽力写 `memory_jobs` failed；不影响聊天，下一轮命中关键词时自然重试。
+- 手动写入（`memory:create` / `update` / `delete` / `setPinned`）同样在落库后重建 `global.md` 并推送 `memory:changed`。
 
 ### 6.2 派生物：`~/.novastudio/memory/global.md`
 
-- 位置：`DATA_DIR`（`~/.novastudio/`）下新增 `memory/` 目录。
-- 内容：全部 active 全局记忆，按 `kind` 分组，按置顶 / 重要度 / 更新时间排序，纯 Markdown，可读可备份。
+- 位置：`DATA_DIR`（`~/.novastudio/`）下的 `memory/global.md`；`store.ts` 还预留了 `memory/employee/<id>.md`、`memory/project/<id>.md` 路径，当前只写 global。
+- 内容：全部 active 全局记忆，按固定分类顺序 `MEMORY_PROMPT_KIND_ORDER = [feedback, collaboration, communication, output, environment, identity, other]` 分组；组内沿用仓储查询顺序（`pinned DESC, importance DESC, updated_at DESC, created_at DESC`）；置顶条目前缀 `📌 `；纯 Markdown，可读可备份；无条目时写 `_暂无全局记忆_`。
+- 写入方式：先写 `<path>.<pid>.<ts>.tmp` 再 rename 原子替换；失败只 `console.warn`，不影响数据库写入。
 
 ```markdown
 # 全局记忆
 
-> 由 Nova 从数据库生成，是只读派生视图；修改请通过应用内的记忆页面进行。
+> 由 Nova 从数据库生成，是只读派生视图；修改请通过应用内的「记忆管理」页面进行。
 
-## 沟通与表达偏好
-- 用中文回答，先给结论再给依据
-...
 ## 纠偏与红线
-- 回答必须给出依据，不确定时明确说明，不要编造
+- 📌 回答必须给出依据，不确定时明确说明，不要编造
+...
+## 沟通与表达
+- 用中文回答，先给结论再给依据
 ...
 ```
 
@@ -433,23 +455,25 @@ flowchart LR
 
 ### 6.3 派生物：会话级注入快照（保 prompt cache）
 
-- 存放在会话运行时目录：`~/.novastudio/runtime/<sessionId>/memory/global.md`（`RUNTIME_ROOT` 下，随会话删除）。
-- 会话第一次运行时，从 DB 编译注入段落并写入该快照；**同一会话后续轮次始终复用**，即使后台抽取写入了新记忆也不变。
+- 存放在会话运行时目录：`~/.novastudio/runtime/<sessionId>/memory/global.md`（`RUNTIME_ROOT` 下，随会话运行时删除）。
+- `resolveGlobalMemorySection(sessionId)` 第一次为该会话生成注入段落时，把编译结果原子写入该快照并返回；**同一会话后续轮次只要快照文件存在就直接读取**，即使后台归档写入了新记忆也不变（空段落同样会写成空文件，后续返回空串）。
   - 当前会话里用户刚纠正 / 说过的话已经在上下文中，不需要回灌。
   - 新会话、新工作流节点、新自动化任务启动时读取最新已提交记忆。
   - 避免 `--append-system-prompt-file` 因记忆变化频繁改写系统提示词、打掉 `--resume` 的 prompt cache。
-- 文件丢失（运行时目录被清理）时下次运行自动重建一次。
-- 后续可在输入框菜单加「刷新记忆快照」手动重建当前会话快照。
+- 文件丢失（运行时目录被清理）或读取失败时下次运行自动重新编译并写快照一次。
+- 后续可在输入框菜单加「刷新记忆快照」手动重建当前会话快照（当前未实现）。
 
 ### 6.4 编译规则与预算
 
-对一次运行，查出 active 全局记忆，编译成一段 Markdown：
+`selectPromptItems(items)` 对 active 全局记忆（顺序来自 `listActiveMemories`：`pinned DESC, importance DESC, updated_at DESC, created_at DESC`）逐条挑选：
 
-- **必选**：`pinned = 1` 的条目（置顶上限建议 ≤ 10 条，UI 提示）；
-- **可选**：其余按 `importance DESC, use_count DESC, updated_at DESC` 取前 N 条；
-- **预算**：全局默认上限 15 条，整段提示词硬上限约 1200~1500 字符；超限截断可选条目并保留 pinned（若 pinned 自身超限，提示用户在 UI 精简）；
-- 排序稳定（pinned → importance → created_at ASC），同样的记忆集合编译出字节级一致的文本，利于缓存；
-- 被注入条目的 `last_used_at` / `use_count` 异步批量回写（不放在热路径同一事务里，避免每次发送都写库）。
+- **必选**：`pinned = 1` 的条目全部选中，不占可选条数配额，也不因预算被截断（pinned 过长时整段可能超出预算，当前没有 UI 精简提示）；
+- **可选**：非置顶条目，按上述顺序遍历，满足 `optionalCount < MEMORY_PROMPT_MAX_ITEMS`（15）且加入后总长度不超过 `MEMORY_PROMPT_CHAR_BUDGET`（1400 字符，按 JS 字符串长度计）才选中；否则继续尝试后续更短条目；
+- **预算计算**：初始已计入标题两行 + 80 字符预留，若 `global.md` 存在再预留 120 字符给末尾「完整记忆文件」路径行；每条内容成本为 `content.length + 2`；已选 pinned 的长度同样计入 `used`，因此会挤压可选条目的预算，但 pinned 本身不会被预算剔除；
+- 没有任何条目被选中时返回空串；
+- 渲染顺序固定：按 `MEMORY_PROMPT_KIND_ORDER` 分组，组内保持选中顺序，因此同一批记忆编译结果字节级一致，利于缓存；
+- 被注入条目的 `last_used_at` / `use_count` 在**首次生成快照后**由 `touchMemoriesUsed(ctx, ids)` 同步事务批量回写（每个会话只在编译快照时执行一次，不在该会话每轮发送时重复写库）；
+- 输出末尾仅在 `~/.novastudio/memory/global.md` 文件存在时追加「完整记忆文件（需要更多细节时读取）：<绝对路径>」行。
 
 输出格式：
 
@@ -457,7 +481,6 @@ flowchart LR
 ## 长期记忆
 
 以下是过往会话沉淀的用户偏好，仅作参考；与当前用户指令或项目文件冲突时，以当前信息为准。
-需要更多细节时，可读取下列完整记忆文件。
 
 ### 纠偏与红线
 - 回答必须给出依据，不确定时明确说明，不要编造
@@ -468,21 +491,25 @@ flowchart LR
 ### 环境与工具
 - 本机 Windows + Git Bash，脚本优先兼容 POSIX shell
 
-完整记忆文件（需要更多细节时读取）：C:\Users\...\runtime\<sessionId>\memory\global.md
+完整记忆文件（需要更多细节时读取）：C:\Users\...\.novastudio\memory\global.md
 ```
+
+> 说明：提示词里的「完整记忆文件」指向派生物 `~/.novastudio/memory/global.md`，不是会话快照；会话快照只是冻结的提示词段落。
 
 ### 6.5 提示词注入点
 
-记忆段落由宿主计算后传入 provider，provider 只负责拼接，保持对具体 Agent 的中立：
+当前实现不是在 sessions/runtime 里统一解析记忆，而是各运行链路在准备提示词时直接调用 `resolveGlobalMemorySection(session.id)`（含会话快照逻辑）：
 
-| 位置 | 改动 |
+| 位置 | 实际行为 |
 |---|---|
-| `src/main/sessions/runtime.ts` `prepareSessionChatRun` / `ensureSessionBaseRuntime` | 读取到 `session` 与 `employee` 后调用 `resolveMemorySection(...)`（含会话快照逻辑），把 `memorySection` 放进 `ChatRuntimeInput` |
-| `src/main/agents/types.ts` `ChatRuntimeInput` | 新增 `memorySection?: string` |
-| `src/main/agents/claude/chat-runtime.ts` | base 路径把 `BASE_CHAT_PROMPT` 与 `memorySection` 拼接；员工路径把 `memorySection` 传入 `composeEmployeeChatPrompt` |
-| `src/main/employees/runtime.ts` `composeEmployeeChatPrompt` | 增加 `memorySection` 参数，拼接顺序：身份 → 身份规则 → 员工系统提示词 → 知识库 → 记忆 → （工作流协作约定） |
-| `src/main/agents/types.ts` `AgentRunInput` + `src/main/workflow/runner.ts` `createAttemptChain` / `workflow/prompts.ts` `buildSystemPrompt` | 工作流节点注入由 runner 查好 `memorySection` 传入；`buildSystemPrompt` 支持新参数（缺省空串，保持旧调用与测试兼容） |
-| `src/main/automation/scheduler.ts` | 复用 `prepareSessionChatRun(session, employee)`，无需额外改动即可获得记忆 |
+| `src/main/sessions/runtime.ts` `prepareSessionChatRun` / `ensureSessionBaseRuntime` | 只做宿主侧编排，调用 `provider.prepareChatRun(input)` 并透传返回的 `systemPrompt`；**不调用**记忆解析，`ChatRuntimeInput` 也没有 `memorySection` 字段 |
+| `src/main/agents/claude/chat-runtime.ts` `prepareClaudeChatRun` | base（通用助手）路径：`purpose !== "materialize"` 时调用 `resolveGlobalMemorySection(session.id)`，把 `BASE_CHAT_PROMPT` 与记忆段落用空行拼接；员工路径：仅 `send` 时解析记忆并传入 `composeEmployeeChatPrompt(employee, knowledge.promptSection, memorySection)`（`materialize` 提前物化时跳过知识与记忆扫描） |
+| `src/main/employees/runtime.ts` `composeEmployeeChatPrompt(employee, knowledgeSection, memorySection = "")` | 拼接顺序：身份 → 身份规则 → 员工系统提示词 → 知识库 → 记忆；不含工作流协作约定 |
+| `src/main/workflow/node-executor.ts` | 每个节点创建会话后调用 `resolveGlobalMemorySection(session.id)`，把 `memorySection` 与 `knowledge.promptSection` 一起传给 `buildSystemPrompt` |
+| `src/main/workflow/prompts.ts` `buildSystemPrompt(employee, knowledgeSection, memorySection = "")` | 拼接顺序：身份 → 员工系统提示词（通用助手为空）→ 知识库 → 记忆 → 工作流协作约定；`memorySection` 缺省空串，兼容旧调用 |
+| `src/main/agents/types.ts` | `ChatRuntimeInput` / `AgentRunInput` 均未新增 `memorySection` 字段（由 provider / node-executor 内部解析） |
+| `src/main/automation/scheduler.ts` | 复用 `prepareSessionChatRun(session, employee)`，经由 `prepareClaudeChatRun` 自动获得记忆；自动化会话不触发自动归档（`onRunSucceeded` 只在 chat 触发） |
+| `src/main/workflow/runner.ts` | 不传记忆参数；节点提示词构建集中在 `node-executor.ts` |
 
 ---
 
@@ -502,28 +529,28 @@ flowchart LR
 - 记忆内容来自会话，可能混入间接提示注入；注入系统提示词时明确其仅为参考信息，不赋予执行指令优先级；抽取阶段只从用户消息与助手最终答复中提炼，不读取工具输出内容；
 - `kind` 校验 + 长度校验 + 敏感过滤 + 去重在宿主侧完成，模型无法绕过；
 - 记忆文件只读物化、路径固定在 `~/.novastudio/memory/` 与 `runtime/<sessionId>/memory/`，不接受用户输入路径，避免路径穿越；
-- 单用户本机数据，无跨用户泄露面；清空全部按 4.4 清理。
+- 单用户本机数据，无跨用户泄露面；清空全部能力当前只有仓储 helper，尚未提供入口（见 4.4）。
 
 ### 7.3 成本控制
 
 | 任务 | 频率 | 输入规模 |
 |---|---|---|
-| L2 增量抽取 | 每个活跃 chat 会话空闲片段一次（只有新消息） | 截断后 ≤ 12k 字符 |
-| L3 每日整理 | 每天最多一次（有变化才跑） | 仅新增 / 变更记忆 + 受保护记忆，条数封顶 |
-| 注入 | 每个会话 / 运行一次，会话内冻结 | 硬上限约 1500 字符 |
+| L2 自动归档 | 每个聊天轮次成功结束后，命中关键词才调用一次 `complete()`（未命中 0 次） | 本轮用户 ≤ 2000 字 + 助手 ≤ 4000 字 + 上一轮各 ≤ 1500 字 + 最多 100 条已有记忆 + 规则说明；单次调用超时 60s |
+| L3 每日整理（未实现） | — | — |
+| 注入 | 每个会话 / 工作流节点首次运行时编译并冻结 | 可选条目最多 15 条且受 1400 字符预算约束，pinned 全量必选可能超出预算 |
 
-- 复用 `provider.complete()`（不建会话、不带工具、不产生消息历史与用量账本的聊天行；如需记账可在后续把完成类调用纳入独立统计）；
-- `CompleteOptions` 目前没有模型覆盖字段；v1 允许走默认 Agent，后续如需低成本模型，可在 `CompleteOptions` 增加可选 `model` 并让设置页提供「记忆整理模型」；
-- 自动记忆总开关默认开启抽取；关闭后只保留手动写入；
-- 连续失败退避；单会话 / 整理任务串行队列（复用 `createSerialQueue`）。
+- 复用 `resolveCompletionProvider("自动归档记忆").complete()`（不建会话、不带工具、不产生消息历史与用量账本聊天行；`CompleteOptions` 现支持 `timeoutMs` 与 `jsonSchema`，记忆归档已使用）；
+- `CompleteOptions` 目前没有模型覆盖字段；v1 走设置里的默认 Agent（未配置则首个支持 `complete` 的 provider），后续如需低成本模型，可在 `CompleteOptions` 增加可选 `model` 并让设置页提供「记忆整理模型」；
+- 自动归档**始终开启**，没有 `memoryEnabled` 开关，当前也没有关闭自动写入的入口；
+- 没有连续失败退避、没有串行队列 / 整理任务调度器；`scheduleMemoryArchive` 每次直接 `setImmediate` 触发一次独立异步归档。
 
 ### 7.4 失败隔离
 
 所有记忆写入 / 抽取 / 整理都是旁路：
 
-- 聊天 / 工作流 / 自动化主链路不 `await` 记忆任务；
+- 聊天 / 工作流 / 自动化主链路不 `await` 记忆任务（`scheduleMemoryArchive` 使用 `setImmediate`，`archiveChatTurn` 内部吞掉全部异常）；
 - 记忆抽取失败只影响记忆更新，不影响本轮结果、通知与用量入账；
-- 应用退出时关闭记忆调度器，等待中的 LLM 调用可放弃，水位线未推进下次重试。
+- 没有常驻调度器或水位线：应用退出时未完成的归档 Promise 随进程结束被放弃，不推进任何状态；下一轮命中关键词时会重新发起新的归档。
 
 ---
 
@@ -533,27 +560,31 @@ flowchart LR
 
 | 位置 | 内容 | 状态 |
 |---|---|---|
-| 「记忆管理」一级视图（侧栏「运行时」分组，位于「用量统计」上方） | 顶部固定全局作用域（为后续员工 / 项目切换预留）；搜索框；生效中 / 已归档切换；6+1 分类筛选 chips（带计数）；按分类分组的卡片列表：内容、置顶标记、来源（手动 / 自动抽取 / 每日整理 + 来源会话标题）、更新时间、重要度刻度；支持新建 / 编辑 / 删除 / 置顶 / 恢复归档；空态引导 | 已实现 |
-| 记忆管理页「自动归档」开关 | 读写 `memoryEnabled`，默认开启；关闭后只保留手动维护（`memory:getSettings` / `memory:updateSettings`） | 已实现 |
-| 分类 / 状态筛选 + `memory:changed` 实时刷新 | 自动归档写入后列表自动出现新条目 | 已实现（刷新）/ 已实现（筛选） |
+| 「记忆管理」一级视图（侧栏「运行时」分组，位于「用量统计」上方） | 页头：标题、当前生效条数、刷新按钮、「新建记忆」；工具条：搜索框（对已加载记忆的 `content` 做客户端小写子串筛选）、全部 + 6+1 分类 chips（带计数，按搜索后的集合计数）、归档构建中状态或「全局记忆」标签；主体：按 7 类固定顺序分组的卡片列表，卡片展示内容、置顶标记、来源（手动添加 / 自动抽取 / 每日整理）、更新时间、来源会话标题（如有）、重要度 5 格刻度；卡片操作：置顶 / 取消置顶、编辑、删除（二次确认）；新建 / 编辑对话框含内容字数计数、分类卡片单选、重要度 1-5、置顶开关；空态与筛选空态引导 | 已实现 |
+| 状态 / 归档切换与恢复 | 仅展示 active 条目；没有「生效中 / 已归档」切换、没有恢复归档入口（仓储固定查 active） | 未实现 |
+| 记忆管理页「自动归档」开关 | 读取 / 写入 `memoryEnabled`；当前无开关，`archive.ts` 已移除该判断 | 未实现 |
+| 分类筛选 + `memory:changed` 实时刷新 | 手动操作与自动归档产生变更后列表静默刷新（`useIpcSubscription("memory:changed")`） | 已实现 |
+| 构建状态指示 | 关键词命中开始归档后主进程推送 `memory:archiveStatus`；`renderer/stores/memoryStatus.ts` 维护 `building` 状态（至少展示 500ms 避免闪烁）；记忆页工具条显示「正在构建记忆…」，侧栏「记忆管理」显示 spinner / 圆点 / 「构建中」 | 已实现 |
 | 设置 → 记忆 | 预留：自动归档开关、空闲延迟、每日整理时间、立即整理、清空全部记忆 | 后续 |
 | 聊天输入框 | `记住：…` 前缀写入后 toast 提示「已记入全局记忆」；「刷新记忆快照」入口 | 后续 |
 
-界面遵循现有设计系统与七语言 i18n（`shared/i18n/locales/*` 同步补齐，`tests/i18n-locales.test.ts` 会校验键一致性）。
+界面遵循现有设计系统与七语言 i18n（`shared/i18n/locales/*/memory.ts` 同步补齐，`tests/i18n-locales.test.ts` 会校验键一致性）。
 
 ### 8.2 IPC 契约
 
-新增通道注册到 `shared/contracts/ipc.ts`（类型来自 `shared/types.ts`），主进程新建 `ipc/handlers/memory.ts` 并在 `ipc/index.ts` 注册：
+新增通道注册到 `shared/contracts/ipc.ts`（类型来自 `shared/types/memory.ts`，经 `shared/types.ts` 汇出），主进程 `ipc/handlers/memory.ts` 并在 `ipc/index.ts` 注册：
 
 | 通道 | 说明 |
 |---|---|
-| `memory:list` | `{ scopeKind, scopeId, status?, kind?, query? }` → `MemoryItem[]`（带来源展示信息）；v1 UI 固定传 `global` / `''`，契约从一开始就按作用域传参，后续加员工 / 工作区不改造 |
-| `memory:create` / `memory:update` / `memory:delete` | 手动 CRUD；按作用域校验 `kind`、content 限长、敏感信息过滤、去重（已实现） |
-| `memory:setPinned` | 置顶 / 取消置顶（已实现） |
-| `memory:restore` | 恢复归档条目（已实现） |
-| push `memory:changed` | `{ at }`，列表页据此刷新（已实现，沿用 `usage:changed` 模式） |
-| 规划：`memory:getSettings` / `memory:updateSettings` | 自动归档开关（P1）等 |
-| 规划：`memory:listJobs` / `memory:consolidateNow` / `memory:clearAll` | 任务记录 / 手动整理 / 清空全部（后续） |
+| `memory:list` | `{ scopeKind, scopeId, kind?, query? }` → `MemoryItem[]`；只返回 `status='active'`，按 `pinned DESC, importance DESC, updated_at DESC, created_at DESC` 排序；支持 `kind` 与 `query`（仓储用 `instr(lower(content), lower(?)) > 0`）；v1 UI 调用时只传 `global` / `''` 不带筛选，筛选在渲染层完成，契约按作用域传参，后续加员工 / 工作区不改造 |
+| `memory:create` | `{ scopeKind, scopeId, draft }` → `MemoryItem`；只接受 `global` / `''`，校验草稿、同作用域内容哈希去重，落库后重建 `global.md` 并推送 `memory:changed` |
+| `memory:update` | `{ id, draft }` → `MemoryItem | null`；从现有条目推导作用域，校验与去重，落库后重建与推送 |
+| `memory:delete` | `{ id }` → `boolean`；物理删除，成功后重建与推送 |
+| `memory:setPinned` | `{ id, pinned }` → `MemoryItem | null`；置顶 / 取消置顶，成功后重建与推送 |
+| push `memory:changed` | `{ at }`，列表页据此静默刷新（已实现） |
+| push `memory:archiveStatus` | `{ building }`，自动归档开始 / 全部结束时推送，`App.tsx` 订阅写入 `useMemoryStatusStore`（已实现） |
+| `memory:getSettings` / `memory:updateSettings`（未实现） | 自动归档开关等设置读写；当前契约中不存在 |
+| `memory:restore` / `memory:listJobs` / `memory:consolidateNow` / `memory:clearAll`（未实现） | 恢复归档 / 任务记录 / 手动整理 / 清空全部；当前契约、handler、渲染层调用均不存在 |
 
 ---
 
@@ -570,13 +601,14 @@ flowchart LR
 | 读取与注入 | `src/main/memory/inject.ts`：编译提示词段落、会话冻结快照 `runtime/<sessionId>/memory/global.md`、`touchMemoriesUsed` | 已实现 |
 | 提示词注入点 | `src/main/agents/claude/chat-runtime.ts`、`src/main/employees/runtime.ts`、`src/main/workflow/prompts.ts`、`src/main/workflow/node-executor.ts`（自动化复用聊天链路） | 已实现 |
 | IPC / Handler | `src/shared/contracts/ipc.ts`、`src/main/ipc/handlers/memory.ts`、`src/main/ipc/index.ts`、`src/main/ipc/handlerRegistry.ts`、`src/renderer/lib/ipc.ts` | 已实现 |
-| 渲染层 | `src/renderer/components/memory/MemoryView.tsx`；`App.tsx` / `Sidebar.tsx` / `CommandPalette.tsx` 入口；七语言 `shared/i18n/locales/*/memory.ts` | 已实现 |
-| 迁移测试更新 | `tests/db-migrations.test.ts` 适配最新版本 2 并断言 002 表 | 已实现 |
+| 渲染层 | `src/renderer/components/memory/MemoryView.tsx`；`src/renderer/stores/memoryStatus.ts` 构建状态 store；`App.tsx` 订阅 `memory:archiveStatus`，`Sidebar.tsx` 显示构建中状态，`CommandPalette.tsx` 入口；七语言 `shared/i18n/locales/*/memory.ts` | 已实现 |
+| 迁移测试更新 | `tests/db-migrations.test.ts` 适配最新版本 3（`MIGRATIONS.length`），断言 002 建表及 003 移除 `knowledge_documents` / `knowledge_fts` | 已实现 |
 | **P1 自动归档**：关键词门禁 / prompt / Schema / 解析 | `src/shared/memory-archive.ts`（纯函数，主进程与测试共用） | 已实现 |
 | **P1 自动归档**：编排与写入 | `src/main/memory/archive.ts`（读最近两轮 → `complete()` → 宿主校验与语义去重 → 事务写 `memories` + `memory_jobs` → 重建 `global.md` → 回调 push；永不抛错） | 已实现 |
 | **P1 自动归档**：运行结束触发 | 复用 `AgentService` 已有的 `onRunSucceeded`，在 `src/main/ipc/index.ts` 仅对 `source === 'chat'` 调用 `scheduleMemoryArchive`（`setImmediate` 异步旁路） | 已实现 |
-| **P1 自动归档**：开关 | 记忆管理页页头开关 + `memory:getSettings` / `memory:updateSettings` 读写 `memoryEnabled` | 已实现 |
-| **P1 自动归档**：测试 | `tests/memory-archive.test.ts`（关键词门禁、prompt 上下文、ops 解析与非法 op 过滤）+ 已登记进 `package.json` 的 `test` | 已实现 |
+| **P1 自动归档**：构建状态推送 | `archive.ts` 命中关键词后通过 `activeArchives` 集合聚合 `building`，经 `onStatusChange` 由 `ipc/index.ts` 推送 `memory:archiveStatus`；`App.tsx` 写入 `useMemoryStatusStore`；`memoryStatus.ts` 含 500ms 最小展示时长 | 已实现 |
+| **P1 自动归档**：开关 | 原计划的记忆管理页开关 + `memory:getSettings` / `memory:updateSettings` / `memoryEnabled` 读写均已移除：当前归档无条件执行，契约与 UI 均无开关 | 未实现（已移除） |
+| **P1 自动归档**：测试 | `tests/memory-archive.test.ts`（关键词门禁命中 / 普通问答不命中、7 语言命中、prompt 上下文、ops 解析与非法 op 过滤、非 JSON 抛错）+ 已登记进 `package.json` 的 `test` | 已实现 |
 
 ---
 
@@ -586,18 +618,18 @@ flowchart LR
 
 - `memories` 表、repository、类型、IPC CRUD（全局作用域）；
 - 全局记忆编译与注入（含会话快照、工作流节点、自动化）；
-- 手动新建 / 编辑 / 删除 / 置顶、恢复归档；
-- 物化文件 `global.md` 与清空全部记忆；
+- 手动新建 / 编辑 / 删除 / 置顶（恢复归档未实现）；
+- 物化文件 `global.md`（清空全部记忆只有仓储 helper，未接入 UI / IPC）；
 - 记忆管理页（侧栏「运行时」分组，「用量统计」上方）+ 七语言文案；
 - 验收：新会话能读到手动写入的全局记忆；同一会话内记忆变化不改变其系统提示词。
 
 ### P1 — 关键词触发的自动归档【已实现】
 
-- `AgentService` 收尾回调 `onRunFinished` + 关键词门禁；
-- 取本轮问答 + 上一轮问答 → `complete()` + JSON Schema 归纳 → 与同类型 active 记忆语义对比（`add / update / merge / skip`）；
-- 宿主校验（分类、长度、敏感信息、`targetId` 有效且非手动/置顶、哈希兜底）；
-- 事务写 `memories` + `memory_jobs`；重建 `global.md` + 推送 `memory:changed`；
-- 记忆管理页「自动归档」开关（默认开启）；
+- `AgentService` 收尾回调 `onRunSucceeded`（仅 `source === 'chat'`）+ 关键词门禁（7 语言）；
+- 取本轮问答 + 上一轮问答 → `complete()` + JSON Schema 归纳 → 与已有 active 记忆语义对比（`add / update / merge / skip`）；
+- 宿主校验（分类归一、长度、敏感信息、`targetId` 有效且非手动/置顶、哈希兜底）；
+- 事务写 `memories` + `memory_jobs`；有变更时重建 `global.md` + 推送 `memory:changed`；归档期间推送 `memory:archiveStatus`；
+- 记忆管理页「自动归档」开关未实现（已从实现中移除，归档始终开启）；
 - 验收：命中关键词的聊天轮次结束后自动出现 / 合并记忆；未命中零模型调用；同义偏好不会产生重复条目；手动与置顶记忆不被覆盖；失败不影响对话。
 
 ### P2 — 后续扩展与质量闭环
@@ -629,6 +661,6 @@ flowchart LR
 - [ ] 自动归档输出经 `kind` 枚举、`content` 限长、敏感信息模式校验；不合规内容不入库。
 - [ ] 注入段有预算上限、有冲突优先级声明、排序稳定；同一会话内快照字节级稳定。
 - [ ] `global.md` 可从 DB 重建；提示词中只出现存在的文件路径；Agent 不能直接改 `global.md`。
-- [ ] 删除会话保留记忆并保留来源标题快照；清空全部记忆清理 3 张表及所有快照文件。
+- [ ] 删除会话保留记忆并保留来源标题快照（当前未断开 `source_session_id`，清理 helper 尚未接入）；清空全部记忆（未实现）未来需清理 3 张表及所有快照文件。
 - [ ] 记忆链路全部旁路：抽取 / 整理失败不影响聊天、工作流、自动化与用量账本。
 - [ ] 七语言 i18n 键齐全；新增测试登记进 `npm test`；`npm run typecheck` 通过。

@@ -13,11 +13,29 @@ test("关键词门禁：命中偏好 / 禁止 / 要求词", () => {
   assert.equal(matchMemoryTrigger("记得跑测试"), "记得");
 });
 
+test("关键词门禁：新增自然表达命中", () => {
+  assert.equal(matchMemoryTrigger("我希望你说话口语一点"), "我希望");
+  assert.equal(matchMemoryTrigger("后续都按这个格式来"), "后续");
+  assert.equal(matchMemoryTrigger("改成用中文回答"), "改成");
+  assert.equal(matchMemoryTrigger("Please use Chinese from now on"), "from now on");
+});
+
+test("关键词门禁：多语言命中", () => {
+  assert.equal(matchMemoryTrigger("之後都回覆簡短一點"), "之後");
+  assert.equal(matchMemoryTrigger("これからは日本語で答えて"), "これから");
+  assert.equal(matchMemoryTrigger("앞으로 답변은 간단하게 해줘"), "앞으로");
+  assert.equal(matchMemoryTrigger("de ahora en adelante responde en español"), "de ahora en adelante");
+  assert.equal(matchMemoryTrigger("с этого момента отвечай кратко"), "с этого момента");
+});
+
 test("关键词门禁：普通问答不命中", () => {
   assert.equal(matchMemoryTrigger("今天天气怎么样"), null);
   assert.equal(matchMemoryTrigger("帮我看看这个函数为什么报错"), null);
   assert.equal(matchMemoryTrigger("特别感谢，先这样"), null);
   assert.equal(matchMemoryTrigger(""), null);
+  assert.equal(matchMemoryTrigger("¿Cómo estás?"), null);
+  assert.equal(matchMemoryTrigger("오늘 날씨 어때?"), null);
+  assert.equal(matchMemoryTrigger("今日の天気はどう？"), null);
 });
 
 test("归纳 prompt 带上本轮、上一轮与已有记忆", () => {

@@ -57,4 +57,8 @@ export const memory: Record<keyof typeof zh, string> = {
   "memory.error.contentTooLong": "Содержимое не должно превышать {{max}} символов",
   "memory.error.sensitive": "Содержимое содержит конфиденциальные данные (ключи, пароли и т. п.) и не может быть сохранено",
   "memory.error.duplicate": "Такая запись уже существует",
+  "memory.building": "Создание памяти…",
+  "memory.building.short": "Создание",
+  "memory.dialog.description": "Запишите долгосрочное предпочтение, общее для всех проектов. Новые сессии подхватят его автоматически.",
+  "memory.field.contentTip": "Одна запись — одно предпочтение.",
 };

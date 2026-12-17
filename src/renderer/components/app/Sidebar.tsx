@@ -19,6 +19,8 @@ import {
 import { hasUpdateNotice, useUpdaterStore } from "../../stores/updater";
 import { toast } from "../../stores/toast";
 import { usePermissionPromptStore } from "../../stores/permissionPrompt";
+import { useMemoryStatusStore } from "../../stores/memoryStatus";
+import { Spinner } from "../ui/Spinner";
 import type { WorkflowRun } from "@shared/types";
 import { IconButton } from "../ui/IconButton";
 import { Tooltip } from "../ui/Tooltip";
@@ -200,6 +202,7 @@ export function Sidebar({
   const setViewMode = useChatStore((s) => s.setViewMode);
   const setShowSettings = useChatStore((s) => s.setShowSettings);
   const showSettings = useChatStore((s) => s.showSettings);
+  const memoryBuilding = useMemoryStatusStore((s) => s.building);
   const updateNotice = useUpdaterStore((s) => hasUpdateNotice(s.state));
   /** 任意会话待处理的工具授权总数：即使会话分组折叠 / 不在当前会话也能看到 */
   const pendingPermissions = usePermissionPromptStore((s) =>
@@ -557,11 +560,27 @@ export function Sidebar({
             onClick={() => setViewMode("agents")}
           />
           <SidebarItem
-            icon={<Brain className="h-4 w-4 shrink-0" />}
+            icon={
+              memoryBuilding ? (
+                <Spinner className="h-4 w-4 shrink-0 text-accent" />
+              ) : (
+                <Brain className="h-4 w-4 shrink-0" />
+              )
+            }
             label={tr("sidebar.items.memory")}
             collapsed={collapsed}
             active={viewMode === "memory"}
             onClick={() => setViewMode("memory")}
+            dot={memoryBuilding ? "accent" : undefined}
+            hint={memoryBuilding ? tr("memory.building") : undefined}
+            trailing={
+              memoryBuilding ? (
+                <span className="inline-flex items-center gap-1 ui-type-note text-accent">
+                  <span className="ui-breathe h-1.5 w-1.5 rounded-full bg-accent" />
+                  {tr("memory.building.short")}
+                </span>
+              ) : null
+            }
           />
           <SidebarItem
             icon={<ChartNoAxesCombined className="h-4 w-4 shrink-0" />}

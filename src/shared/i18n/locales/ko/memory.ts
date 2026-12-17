@@ -57,4 +57,8 @@ export const memory: Record<keyof typeof zh, string> = {
   "memory.error.contentTooLong": "기억 내용은 {{max}}자를 초과할 수 없습니다",
   "memory.error.sensitive": "내용에 민감한 정보(키, 비밀번호 등)가 포함되어 기억으로 저장할 수 없습니다",
   "memory.error.duplicate": "동일한 기억이 이미 있습니다",
+  "memory.building": "기억 구성 중…",
+  "memory.building.short": "구성 중",
+  "memory.dialog.description": "프로젝트를 넘어 통용되는 장기 선호를 기록합니다. 저장하면 새 세션에 자동으로 반영됩니다.",
+  "memory.field.contentTip": "한 기억에는 하나의 선호만 적으세요.",
 };

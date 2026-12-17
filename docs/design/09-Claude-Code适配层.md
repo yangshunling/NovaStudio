@@ -32,7 +32,8 @@
 claude -p \
   --output-format stream-json \
   --verbose \
-  --include-partial-messages
+  --include-partial-messages \
+  --input-format stream-json
 ```
 
 ### 2.2 恢复会话
@@ -41,7 +42,8 @@ claude -p \
 claude -p --resume <session_id> \
   --output-format stream-json \
   --verbose \
-  --include-partial-messages
+  --include-partial-messages \
+  --input-format stream-json
 ```
 
 ### 2.3 关键开关
@@ -55,22 +57,40 @@ claude -p --resume <session_id> \
 | `--resume <id>` | 恢复会话 | 多轮上下文 |
 | `--permission-mode <mode>` | 会话级权限快照 | `default` → `manual`；未知值不传 |
 | `--permission-prompt-tool stdio` | 交互式工具授权 | CLI 用 `can_use_tool` 询问，应答写回 stdin |
-| `--input-format stream-json` | 用户消息按 content block 传入 | 图片输入 / 控制应答必需 |
+| `--input-format stream-json` | 用户消息按 content block 传入 | 当前**始终传入**：图片输入、控制应答、中断控制请求都写回同一根 stdin |
+| `--forward-subagent-text` | 把子代理文本 / 思考 / 工具调用带 `parent_tool_use_id` 转发到主事件流 | 新版本能力；detect 时用 `claude --help` 探测一次并缓存，旧版本不传 |
 | `--append-system-prompt-file <path>` | 追加系统提示词 | 多行文本不能走命令行 |
-| `--mcp-config` / `--strict-mcp-config` | 员工 MCP 投影 | 隔离全局 MCP |
-| `--system-prompt-snapshot off` | 每轮重新渲染系统提示词 | 切换员工时提示词必须跟着变 |
+| `--mcp-config` / `--strict-mcp-config` | 员工 MCP 投影 | 隔离全局 MCP（base home 不传 `--strict-mcp-config`） |
+| `--system-prompt-snapshot off` | 每轮重新渲染系统提示词 | 聊天运行通过 `extraArgs` 传入；切换员工时提示词必须跟着变 |
 
 ### 2.4 不传的参数
 
-- **`--model` 仅在会话显式选择模型时传**：未选择时不传，模型由 `~/.claude/settings.json` 的 `ANTHROPIC_MODEL` / 别名决定。
-- **`--permission-mode` 能映射就传**：会话级快照优先于 `permissions.defaultMode`；只有 provider 无法识别的值才不传、退回本机配置。工作流与自动化固定传 `bypassPermissions`。
+- **`--model` 仅在会话显式选择模型时传**：未选择时不传，模型由 `~/.claude/settings.json` 的 `ANTHROPIC_MODEL` / 别名决定；空字符串清洗后视同未选择。
+- **`--permission-mode` 能映射就传**：会话级快照优先于 `permissions.defaultMode`；`permission.ts` 的 `toCliPermissionMode` 只放行 `manual` / `auto` / `acceptEdits` / `plan` / `dontAsk` / `bypassPermissions`，其中 settings 名 `default` 映射为 CLI 名 `manual`，其余无法识别的值才不传、退回本机配置。工作流与自动化固定传 `bypassPermissions`。
 - **会话运行不传 `--no-session-persistence`**：人工审核「要求修改」需要在同一 CLI 会话里续聊。一次性 `complete()` 生成（标题 / 提交信息 / 周报）会传该开关，避免留下临时会话。
+- **`--permission-prompt-tool stdio` 仅在 `allowPermissionPrompts === true` 时传**：聊天入口传 true；工作流与自动化无人值守，保持 false，CLI 按自身权限规则处理。该开关同时让 CLI 把 `AskUserQuestion` 工具暴露给模型并经控制通道发来问卷。
+
+### 2.4.1 一次性文本生成（`complete`）
+
+```bash
+claude -p --output-format text --tools "" --no-session-persistence
+# 调用方传入 jsonSchema 时（如会话标题）：
+claude -p --output-format json --tools "" --no-session-persistence \
+  --json-schema '<schema json>'
+```
+
+- `--output-format json` 时结果从 `structured_output` 取（个别版本回退 `result` 里的 JSON 文本）；
+- `complete()` 默认 120 秒超时、异常输出只保留诊断尾部（stdout 尾部 2MB / stderr 尾部 4000 字符），支持 `signal` 取消。
 
 ### 2.5 prompt 走 stdin
 
 ```ts
-stdin: opts.prompt
+// index.ts 当前始终启用 stream-json 输入
+const streamInput = true;
+stdin: buildUserInput(opts.prompt, opts.images, streamInput)
 ```
+
+`buildUserInput`（`input.ts`）把正文与图片编码成单行 NDJSON 的 stream-json user 消息（图片在前、非空正文在后；纯图片不塞空 text 块）。`usesStreamJsonInput(images, streamJson)` 仍保留「有图 / 交互授权时用 stream-json，否则纯文本」的纯函数语义供测试与复用；`start()` 中 `streamInput` 固定为 `true`，因为控制应答与中断控制请求都要写回同一根 stdin，且 stdin 在收到 `result` 行前保持打开。
 
 **为什么**：Windows 下经 `cmd.exe` 启动时，命令行参数中的换行会把整条命令截断，`--output-format` / `--mcp-config` 等后半段开关会整个丢失。工作流 prompt 与系统提示词几乎必然包含换行。
 
@@ -97,16 +117,17 @@ if (systemPromptFile) {
   "--verbose",
   "--include-partial-messages",
   ...(sessionRef ? ["--resume", sessionRef] : []),
-  ...(permissionMode ? ["--permission-mode", cliPermissionMode] : []),
+  ...(forwardSubagentText ? ["--forward-subagent-text"] : []),
+  ...(cliPermissionMode ? ["--permission-mode", cliPermissionMode] : []),
   ...(model ? ["--model", model] : []),
   ...(interactive ? ["--permission-prompt-tool", "stdio"] : []),
-  ...(streamInput ? ["--input-format", "stream-json"] : []),
+  "--input-format", "stream-json",
   ...(systemPromptFile ? ["--append-system-prompt-file", path] : []),
   ...extraArgs,   // --mcp-config / --strict-mcp-config / --system-prompt-snapshot off 等
 ]
 ```
 
-prompt 通过 stdin 传入，不在参数里。
+prompt 通过 stdin 传入，不在参数里。`interactive = opts.allowPermissionPrompts === true`。
 
 ### 2.8 `onInvocation`
 
@@ -117,14 +138,21 @@ prompt 通过 stdin 传入，不在参数里。
   command: "claude",
   args: [...],
   cwd,
-  stdin: "任务输入（prompt 通过 stdin 传入，内容见「任务输入」章节）",
+  // 当前始终为 stream-json 输入的说明文案（i18n: agents.invocation.stdinStreamJson）
+  stdin: "任务输入（stream-json 用户消息；内容见「任务输入」章节）",
   env,
   envRemove,
   notes: [
     "prompt 通过 stdin 传入，不在命令行参数中（避免 Windows cmd.exe 截断换行）",
+    "使用 --input-format stream-json 传入用户消息",
+    // 仅 interactive 时：
+    "本轮启用交互式工具授权：--permission-prompt-tool stdio（控制应答写回 stdin）",
+    // 仅有系统提示词时：
     "系统提示词写入临时文件后通过 --append-system-prompt-file 传入",
-    "未显式选择模型时未传 --model：模型由本机 Claude settings.json 决定",
-    "权限值无法映射时才未传 --permission-mode：退回本机 settings.json；能映射时传入会话级快照",
+    // 二选一：
+    "模型来自会话配置：<model>（不写回 settings.json）" | "未传 --model：模型由本机 Claude settings.json 决定",
+    // 二选一：
+    "权限模式来自会话级配置：<mode>" | "未传 --permission-mode：权限由本机 Claude settings.json 决定",
   ],
 }
 ```
@@ -181,7 +209,28 @@ export function extractSessionId(line: string): string | null {
 
 ### 3.3 子代理对话
 
-`parent_tool_use_id` 非空且非空串 → 忽略。子代理（Task 工具）的对话不进入主对话视图。
+`parent_tool_use_id` 非空且非空串 → **不进入主对话正文**，而是把该行的完整 `assistant` 块与 `tool_result` 包装成 `subagent_event`（`callId = parent_tool_use_id`），归到对应委派卡片的详情里；空字符串按主链处理（部分网关/版本用 `""` 表示无父调用）。实时转发依赖新版本 CLI 的 `--forward-subagent-text`；会话 JSONL 回放里 `isSidechain: true` 的子代理记录直接跳过主历史，详情由 `subagents/agent-<id>.jsonl` 按需读取。
+
+主事件流另外解析子代理生命周期：
+
+- `system` 的 `task_started` / `task_progress` / `task_updated` / `task_notification` → `subagent_status`（仅关心 `local_agent` 类任务，shell 等后台任务不进入委派视图）；
+- `user` 消息里的 `<task-notification>` 文本（或 `origin.kind === "task-notification"`）→ `subagent_status`，不渲染成用户气泡；
+- Agent / Task 工具回执携带的 `tool_use_result`（异步启动 / 同步完成）→ `subagent_status`，补全 `agentId` / 模型 / 状态 / 结果；
+- 异步启动回执文本 `Async agent launched successfully` 作为缺少结构化结果时的兜底识别。
+
+### 3.4 控制通道与用户询问
+
+控制帧与对话事件共用 stdout。`decodeControlObject` 只处理：
+
+- `type: "control_request"` 且 `request.subtype === "can_use_tool"` → `permission_request`：
+  - 归一化 `toolName` / `displayName` / `description` / `input` / `permission_suggestions` / `decision_reason` / `decision_reason_type` / `tool_use_id`；
+  - 当 `tool_name === "AskUserQuestion"` 时用 `parseAskUserQuestions(request.input)` 把 `questions`（`question` / `header` / `options` / `multiSelect`）归一化，供界面渲染问卷卡片；
+  - 缺 `request_id` 或 `tool_name` 的帧忽略，让 CLI 按自身规则处理。
+- `type: "control_cancel_request"` → `permission_cancel`，宿主只清掉待处理项，不写回应答。
+
+宿主应答经 `permission.ts` 的 `encodeControlResponse` 写回 stdin：`type: "control_response"`，且 `request_id` 位于 `response` 对象内部（与 `control_request` 的顶层字段相反）。`allow` 时宿主把原始工具入参（或 `updatedInput`）原样回传；`AskUserQuestion` 的答案（`question` 文本 → 选项 label / 自定义文本）合并进 `updatedInput.answers` 后再写回。`AskUserQuestion` 跳过问题用 `allow` + 空 `answers`。
+
+反向控制请求由 `control.ts` 生成：`stop_task`（按 `task_id = agentId` 结束后台子代理）与 `interrupt`（中断当前回合）。用户点「停止」时 `abortControlLines` 先逐个 `stop_task` 再发 `interrupt`，超时后才强杀进程树。`decodeStreamLine` 在 `result` 行上返回 `closeInput: true`，运行层据此关闭 stdin 让 CLI 退出。
 
 ---
 
@@ -201,13 +250,18 @@ Claude 的 `assistant` 事件**按 content block 逐条发**：一个 text 块�
 interface MessageBuffer {
   id: string | null;        // 当前 assistant 消息的 message.id
   blocks: AgentEvent[];     // 该消息已收到的全部可展示块
+  sawTextDelta: boolean;    // 已收到 text_delta，完整 text 块不再重复发
+  sawThinkingDelta: boolean;// 已收到 thinking_delta，完整 thinking 块不再重复发
 }
 ```
 
-- `stream_event.message_start` → 清空 buffer；
-- `assistant` → 把本次块并入 buffer，只立即发送可展示的块（`tool_call`，以及尚无 delta 的 text / thinking）；**不在这里发 `message_end`**，避免 O(k²) 的整段重发；
-- `message_stop` / `result` → 用 `{ type: "message_end", blocks: [...buffer.blocks] }` 一次性收敛；
+- `stream_event.message_start` → 清空 buffer（含两个 delta 标记），并把 `event.message.usage` 转为 `usage` 事件（`scope: "context"`，上下文占用仪表的可靠来源）；
+- `assistant` → 按 `message.id` 归组（`message.id` 变化时兜底清空），把本次块并入 buffer，只立即发送可展示的块：`tool_call`，以及尚无 delta 的 text / thinking，并附带本次 `message.usage` 的上下文 `usage`；**不在这里发 `message_end`**，避免 O(k²) 的整段重发；
+- `stream_event.message_stop` → 若 buffer 非空，用 `{ type: "message_end", blocks: [...buffer.blocks] }` 一次性收敛并清空；
+- `result` → 若 buffer 仍有未收敛块也补发一次 `message_end`；
 - `appendEvent` 会把末尾累积块整段替换成这份全集，于是 delta 与完整块不重复，同一条消息里先到的块也不会被后到的块删掉。
+- `assistant` 记录带 `isApiErrorMessage: true` 或字符串 `error` 时直接转成 `error` 事件并清空 buffer，避免错误信息被当模型发言；
+- `assistant` / `message_start` 的 usage 只提供上下文快照，`result` 行的 usage 提供整轮累计（含 `modelUsage` 推导的 `contextWindow` 与 token 最多的主模型）。
 
 ### 4.3 工具回执是执行边界
 
@@ -215,12 +269,19 @@ interface MessageBuffer {
 
 ```ts
 if (type === "user") {
-  const events = mapToolResultBlocks(content, names);
+  // 先识别 <task-notification> → subagent_status
+  const notification = mapTaskNotificationText(message?.content);
+  if (notification) return notification;
+
+  const events = mapToolResultBlocks(message?.content, names);
+  // 再根据 tool_use_result 追加子代理状态，合并为 combined = [...events, ...subagentEvents]
   if (events.length > 0) {
     buffer.blocks = [];
     buffer.id = null;
+    buffer.sawTextDelta = false;
+    buffer.sawThinkingDelta = false;
   }
-  return events.length > 0 ? events : null;
+  return combined.length > 0 ? combined : null;
 }
 ```
 
@@ -235,33 +296,44 @@ type CallNames = Map<string, string>; // tool_use id → name
 ```
 
 - `mapAssistantBlocks` 遇到 `tool_use` 时记录 `names.set(block.id, block.name)`；
-- `mapToolResultBlocks` 用 `names.get(block.tool_use_id)` 补上 name，取不到回退 `"tool"`。
+- `mapToolResultBlocks` 用 `names.get(block.tool_use_id)` 补上 name，取不到回退 `"tool"`；同时把 `tool_result.content` 里的 `text` 块拼成 `output`，`image` 块（base64）单独提取为 `images`，避免把 base64 塞进正文。
 
 ### 4.5 内容块映射
 
 ```ts
-function mapAssistantBlocks(content, names): AgentEvent[] {
+function mapAssistantBlocks(content, names, resolveLineStarts?): AgentEvent[] {
   for (const block of content) {
-    if (block.type === "thinking") push thinking;
-    if (block.type === "text") push text;
-    if (block.type === "tool_use") {
-      names.set(id, name);
-      const display = describeTool(name, input);
-      push { type: "tool_call", callId, name, input, kind, target };
+    if (block.type === "thinking" && block.thinking) push { type: "thinking", content };
+    if (block.type === "text" && block.text) push { type: "text", content };
+    if (block.type === "tool_use" && typeof block.name === "string") {
+      if (block.id) names.set(block.id, block.name);
+      const display = describeTool(block.name, block.input);
+      push {
+        type: "tool_call", callId: block.id, name: block.name,
+        input: block.input ?? {}, kind: display.kind, target: display.target,
+        lineStarts: resolveLineStarts?.(block.name, block.input),
+      };
     }
     // redacted_thinking / image 等忽略
   }
 }
 ```
 
+`describeTool` 位于 `src/main/agents/tool-display.ts`：除 read / write / exec / search / other 外，还会把 `Agent` / `Task` 归为 `subagent`。`resolveLineStarts` 由 `file-lines.ts` 的 `createLineStartsResolver(cwd)` 注入，在工具真正执行前从磁盘旧文件定位 Edit / MultiEdit 的起始行号（Write / NotebookEdit 固定为第 1 行），最多读取 2MB 文件并带 mtime+size 缓存。
+
 ### 4.6 result 错误子类型
 
 ```ts
 if (type === "result") {
+  const usage = mapResultUsage(obj);
   const isError = obj.is_error === true || subtype.startsWith("error");
-  if (!isError) return null;
+  const finalBlocks = buffer.blocks.length > 0
+    ? { type: "message_end", blocks: [...buffer.blocks] } : null;
+  buffer.blocks = [];
+  if (!isError) return finalBlocks ? (usage ? [finalBlocks, usage] : finalBlocks) : usage;
   const message = errors.join("\n").trim() || result.trim() || `Agent 执行失败（${subtype}）`;
-  return { type: "error", message };
+  const error = { type: "error", message, fatal: true };
+  return usage ? [error, usage] : error;
 }
 ```
 
@@ -272,21 +344,26 @@ if (type === "result") {
  "errors":["No conversation found with session ID: ..."]}
 ```
 
+失败轮次可能已产生 token 消耗，因此 `result` 错误会连同 `usage` 一起上报；`error.fatal = true` 供宿主判定整轮失败（`system` 通道的 `api_error` 不标记 fatal）。
+
 ### 4.7 解码器生命周期
 
 ```ts
-export function createDecoder() {
+export function createDecoder(options?: { resolveLineStarts? }) {
   const names = new Map();
-  const buffer = { id: null, blocks: [] };
-  return (line) => decode(line, names, buffer);
+  const buffer = { id: null, blocks: [], sawTextDelta: false, sawThinkingDelta: false };
+  return (line) => decode(line, names, buffer, options?.resolveLineStarts);
 }
+
+// 流式热路径：一次 JSON.parse 同时取 session_id、事件、控制帧与 closeInput
+export function createStreamDecoder(options?: { resolveLineStarts? }) { ... }
 ```
 
-**每次运行新建解码器**：工具 id → 名称的映射只在本次运行内有效。
+`start()` 使用 `createStreamDecoder` 接管实际解析（同时产出事件、控制帧与 `sessionId`），`createDecoder` 作为兜底通道并供测试使用。**每次运行新建解码器**：工具 id → 名称的映射只在本次运行内有效。
 
 ### 4.8 非 JSON 行
 
-直接忽略（Claude 自己打印的告警等）。
+直接忽略（Claude 自己打印的告警等）。`decode` 与 `decodeStreamLine` 共用 `decodeObject`；`system` 记录由 `mapSystemRecord` 统一映射：`api_error` → `error`，`informational` 按 `level === "error"` 映射 error / warning，`task_*` 映射 `subagent_status`，其余子类型忽略。
 
 ---
 
@@ -323,15 +400,21 @@ function encodeCwd(cwd: string): string {
 ### 5.3 定位文件
 
 ```ts
-function locateSessionFile(cwd, sessionId, configDir): string | null {
-  // 快路径：由 cwd 推目录名直接命中
+export async function locateSessionFile(
+  cwd: string,
+  sessionId: string,
+  configDir?: string | null,
+): Promise<string | null> {
+  if (!cwd || !sessionId) return null;
+  if (!SESSION_ID_PATTERN.test(sessionId)) return null;
+  const root = projectsRoot(configDir); // join(configDir || claudeConfigDir(), "projects")
   const fast = join(root, encodeCwd(cwd), `${sessionId}.jsonl`);
-  if (existsSync(fast)) return fast;
+  if (await exists(fast)) return fast;
 
   // 兜底：全量扫描
-  for (const dir of readdirSync(root)) {
+  for (const dir of await readdir(root)) {
     const candidate = join(root, dir, `${sessionId}.jsonl`);
-    if (existsSync(candidate)) return candidate;
+    if (await exists(candidate)) return candidate;
   }
   return null;
 }
@@ -355,20 +438,30 @@ const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 {"type":"attachment"|"queue-operation"|"atis-latch"|...}
 ```
 
-- 渲染 `user` / `assistant`，以及 `system` 里的 `api_error` / `informational`（转成 error / warning 事件）；
+- 渲染 `user` / `assistant`，以及 `system` 里的 `api_error` / `informational`（转成 error / warning 事件），`task_*` 子代理记录转 `subagent_status`；
 - `isSidechain: true` 的子代理对话跳过；
+- `user` 记录带 `isMeta` 或 `isCompactSummary` 时跳过（系统注入 / 压缩摘要，不是用户发言）；
+- `<task-notification>` 形式的 user 记录（或 `origin.kind === "task-notification"`）转成 `subagent_status` 挂到对应委派消息，不渲染成用户气泡；若调用发起时有记录，还会用通知时间推算 `durationMs`；
 - `user.content` 为字符串 → 用户输入；
-- `user.content` 为数组 → 先取数组里的真实正文 / 图片，再单独取 `tool_result` 追加到上一条 assistant 消息；
-- `assistant.content` 经 `mapAssistantBlocks` 转事件；没有可展示块（例如纯 image）时不进消息流，避免空气泡；
+- `user.content` 为数组 → 先用 `userContentBlocks` 取数组里的真实正文 / base64 图片；再单独取 `tool_result` 追加到上一条 assistant 消息，并根据同记录的 `toolUseResult` 补 `subagent_status` 与 diff 行号（Edit / Write / MultiEdit，定位不到不编造）；
+- `assistant.content` 经 `mapAssistantBlocks` 转事件；`isApiErrorMessage` 或字符串 `error` 记录转成 `error` 事件；没有可展示块（例如纯 image）时不进消息流，避免空气泡；
+- CLI 会把同一条 assistant 响应按 content block 拆成多条记录（`message.id` 相同），回放时按 `lastAssistantMessageId` 合并到同一条消息，并行工具调用才能聚成一组；
+- 回放结束后用 `<sessionId>/subagents/agent-*.meta.json` 补齐子代理模型 / 描述 / 类型与状态（`finished` → completed，否则 stopped）；
 - `attachment` / `queue-operation` / `atis-latch` 等其余系统记录跳过。
+
+> 会话运行时切换 home 时，`copySessionFileToProjects` 会把旧 `configDir` 下的会话 JSONL 迁移到会话共享的 `projects/`（目标已存在则跳过），保证 `--resume` 不断档。
 
 ### 5.6 版本号
 
 ```ts
-export function fileVersion(ref, cwd, configDir): string | null {
-  const file = locateSessionFile(cwd, ref, configDir);
+export async function fileVersion(ref, cwd, configDir): Promise<string | null> {
+  const file = await locateSessionFile(cwd, ref, configDir);
   if (!file) return null;
-  return String(statSync(file).mtimeMs);
+  try {
+    return String((await stat(file)).mtimeMs);
+  } catch {
+    return null;
+  }
 }
 ```
 
@@ -377,11 +470,11 @@ export function fileVersion(ref, cwd, configDir): string | null {
 ### 5.7 删除
 
 ```ts
-rmSync(file, { force: true });
-rmdirSync(dirname(file)); // 仅空目录成功，非空抛错被忽略
+await rm(file, { force: true });      // 单文件只删自己
+await rmdir(dirname(file));           // 仅空目录成功，非空抛错被忽略
 ```
 
-**绝不做递归删除**：同一目录下可能存在其他会话文件。
+**绝不做递归删除**：同一目录下可能存在其他会话文件。子代理完整对话由 `readSubagentTranscript` 读取 `<sessionId>/subagents/agent-<agentId>.jsonl`（同样校验 `SESSION_ID_PATTERN`），缺失返回 `null`。
 
 ---
 
@@ -412,14 +505,21 @@ export function writeClaudeMcpServers(next: Record<string, unknown>): void;
 
 - 只读改写顶层 `mcpServers`，保留其他键；
 - 文件存在但无法解析时**拒绝写入**，避免覆盖用户其它重要配置；
-- 使用临时文件 + rename 的原子写入（`writeFileAtomicSync`）。
+- 使用临时文件 + rename 的原子写入（`writeJsonFileAtomicSync`）。
+
+`stripApiEndpoint(pathname)` 会去掉误粘贴在路径末尾的 `/v1/messages`、`/v1/completions`、`/responses` 等接口后缀（保留 `/anthropic` 这类网关前缀），settings 写入与模型列表候选地址共用同一规则。
 
 ### 6.3 官方端点判断
 
 ```ts
 export function isOfficialBaseUrl(baseUrl: string): boolean {
-  if (!baseUrl.trim()) return true; // 空值按官方处理
-  return new URL(baseUrl).hostname.toLowerCase() === "api.anthropic.com";
+  const trimmed = baseUrl.trim();
+  if (!trimmed) return true; // 空值按官方处理
+  try {
+    return new URL(trimmed).hostname.toLowerCase() === "api.anthropic.com";
+  } catch {
+    return false;
+  }
 }
 ```
 
@@ -441,7 +541,7 @@ export function isOfficialBaseUrl(baseUrl: string): boolean {
 | `apiKey` | `env.ANTHROPIC_AUTH_TOKEN` 或 `env.ANTHROPIC_API_KEY` |
 | `apiKeyHint` | 脱敏：`••••` + 后 4 位 |
 | `provider` | `CLAUDE_CODE_USE_BEDROCK` / `_VERTEX` / `_FOUNDRY`，互斥 |
-| `authMode` | `apiKeyHelper` > `ANTHROPIC_AUTH_TOKEN` > `ANTHROPIC_API_KEY` |
+| `authMode` | `apiKeyHelper` 非空 → `api-key-helper`；否则有 `ANTHROPIC_AUTH_TOKEN` → `auth-token`；否则 `api-key` |
 | `apiKeyHelper` | settings 顶层 `apiKeyHelper` |
 | `customHeaders` | `env.ANTHROPIC_CUSTOM_HEADERS` |
 | `httpsProxy` / `noProxy` | `env.HTTPS_PROXY` / `env.NO_PROXY` |
@@ -472,21 +572,23 @@ function formatModelEntry(entry) { ... }
 
 - `_MODEL` 存完整 ID（含上下文）；
 - `_MODEL_NAME` 只存基础模型名；
-- `modelCount` 按基础模型名去重统计。
+- `modelCount` 按基础模型名去重统计；
+- `parseModelEntry` 在 `settings.ts`，`formatModelEntry` 在 `models.ts`（解析 / 拼装规则共用）。
 
 ### 7.3 写入规则
 
 `saveClaudeSettings(draft)`：
 
 - 主要改动 `env` 与 `permissions.defaultMode`，另会写入 / 删除 settings 顶层 `apiKeyHelper`；其余 hooks / plugins / statusLine 保留；
-- `apiKey` 语义：`undefined` 保持、`""` 清除、其他更新；
-- `authMode` 决定落点：
+- 写完返回最新的 `getClaudeSettingsView()`；
+- `apiKey` 语义：`undefined` 保持、`""` 清除、其他更新；先删掉 `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` 再按落点写入；
+- `authMode` 缺省时按 `isOfficialBaseUrl(baseUrl)` 推导（官方 → `api-key`，第三方 → `auth-token`），决定落点：
   - `api-key` → `ANTHROPIC_API_KEY`（x-api-key）
   - `auth-token` → `ANTHROPIC_AUTH_TOKEN`（Bearer）
-  - `api-key-helper` → settings 顶层 `apiKeyHelper`，不写 env key
-- 三个 provider 开关互斥：设置一个时删除另外两个；
-- 正整数校验：`API_TIMEOUT_MS` / `CLAUDE_CODE_MAX_OUTPUT_TOKENS` / `MAX_THINKING_TOKENS`；
-- `permissionMode`：`manual` 归一为 `default`（settings 里叫 default，命令行开关叫 manual）；
+  - `api-key-helper` → settings 顶层 `apiKeyHelper`（必填），不写 env key；仅当 `draft.authMode` 显式提供时才写入 / 删除 `apiKeyHelper`；
+- 三个 provider 开关互斥：设置一个时删除另外两个；`provider` 缺省时不改动现有开关；
+- 正整数校验：`API_TIMEOUT_MS` / `CLAUDE_CODE_MAX_OUTPUT_TOKENS` / `MAX_THINKING_TOKENS`（空串表示清除，非法值抛错）；
+- `permissionMode`：`manual` 归一为 `default`，空值回落 `DEFAULT_PERMISSION_MODE`（settings 里叫 default，命令行开关叫 manual）；
 - 原子写入。
 
 ### 7.4 `isEnvEnabled`
@@ -506,16 +608,18 @@ GET <baseUrl>/v1/models?limit=1000    // 首选
 GET <baseUrl>/models?limit=1000       // 兜底：部分网关只在根路径提供
 ```
 
-- Base URL 已带 `/v1` 时不重复拼；
+- Base URL 已带 `/v1` 时只请求 `/models?limit=1000`，不重复拼；
 - 误粘贴完整接口地址（`/v1/messages` 等）时先还原成根路径；
+- 以 `/anthropic` 结尾的兼容入口（如 DeepSeek）额外回退到去掉 `/anthropic` 的父路径，再试 `/v1/models` 与 `/models`；
 - 空 Base URL 用官方 `https://api.anthropic.com`；
 - 请求头：
   - `accept: application/json`
   - `anthropic-version: 2023-06-01`
+  - `ANTHROPIC_CUSTOM_HEADERS` 解析后追加
   - `auth-token` → `Authorization: Bearer <key>`
   - `api-key` → `x-api-key: <key>`
-  - `ANTHROPIC_CUSTOM_HEADERS` 解析后追加
-- 15 秒超时；
+  - `authMode` 缺省时按 `isOfficialBaseUrl` 推导（官方 → api-key，第三方 → auth-token）；未传 key 直接报错；
+- 15 秒超时（整组候选地址共用同一个 AbortController）；
 - 主进程发起，避免渲染层 CORS。
 
 ### 8.2 可选能力与降级
@@ -524,7 +628,8 @@ GET <baseUrl>/models?limit=1000       // 兜底：部分网关只在根路径提
 很多兼容网关只实现 `/v1/messages`，`/v1/models` 会返回 404。此时
 
 - 依次尝试候选地址；
-- 全部 404 / 405 时返回空列表 + `unsupported` 说明；
+- 404 / 405（或 200 但响应不是可用模型列表）时换下一个候选；
+- 全部尝试完仍无结果时返回空列表 + `unsupported` 说明（附已尝试路径）；
 - 界面把它展示为「可手动输入模型 ID」的中性提示，不当作配置错误。
 
 `apiKeyHelper` 模式同理：无法代其请求模型列表，返回 `unsupported` 提示。
@@ -541,15 +646,16 @@ GET <baseUrl>/models?limit=1000       // 兜底：部分网关只在根路径提
 { "data": ["model-a", "model-b"] }
 ```
 
-去重、过滤空 id、保留可选 `displayName`。
+去重、过滤空 id、保留可选 `displayName` 与 `contextWindow`（兼容 `context_window` / `contextWindow`，仅接受正有限数并四舍五入）。`parseModels` 已导出供测试复用。
 
 ### 8.4 自定义请求头解析
 
 ```ts
-export function parseCustomHeaders(raw: string): Record<string, string>;
+// 模块内部函数，未导出
+function parseCustomHeaders(raw: string): Record<string, string>;
 ```
 
-每行 `Name: Value`，忽略空行与 `#` 注释。
+每行 `Name: Value`，忽略空行与 `#` 注释；键名 / 值两端 trim。
 
 ---
 
@@ -571,26 +677,27 @@ if (input.mode !== "workflow" || !input.employee) return {};
 ```
 ~/.novastudio/runtime/<employeeId>/
 ├── claude-home/
-│   ├── settings.json        # 从 ~/.claude/settings.json 同步
-│   ├── .credentials.json    # 从 ~/.claude/.credentials.json 同步（chmod 0600）
+│   ├── settings.json        # 从 <configDir>/settings.json 同步
+│   ├── .credentials.json    # 从 <configDir>/.credentials.json 同步（chmod 0600）
 │   ├── skills/              # 只链接员工选中的技能
 │   └── projects/            # CLI 会话 JSONL，--resume 的凭据
 └── mcp.json                 # 只包含员工选中的 MCP
 ```
 
-聊天会话的 home 在 `~/.novastudio/runtime/<sessionId>/employees/<employeeId>/claude-home/`；未绑定员工时用 `~/.novastudio/runtime/<sessionId>/claude-home/`。两者与员工运行时共用同一套投影逻辑，并共享 `runtime/<sessionId>/projects/`。
+聊天会话的 home 在 `~/.novastudio/runtime/<sessionId>/employees/<employeeId>/claude-home/`；未绑定员工时用 `~/.novastudio/runtime/<sessionId>/claude-home/`。所有 home 的 `projects/` 是指向共享 `runtime/<sessionId>/projects/` 的目录链接（junction / dir link），因此 `--resume` 能贯穿不同员工。未绑定员工的 base home 还会把 `<configDir>`（`$CLAUDE_CONFIG_DIR` 或 `~/.claude`）下的 `skills` / `plugins` / `agents` / `commands` / `output-styles` 目录链接进来并复制全局 `CLAUDE.md`，其 `mcp.json` 写入全局 `mcpServers` 且**不传** `--strict-mcp-config`（保留项目级 `.mcp.json` 加载）；员工 home 只叠加该员工的技能 / MCP，并传 `--strict-mcp-config`。base 与员工 home 还会写入 `systemPrompt`（通用助手 / 员工人设 + 知识库 + 全局记忆段，`purpose === "materialize"` 时跳过知识库与记忆扫描）。
 
 ### 9.3 同步规则
 
-1. `settings.json` / `.credentials.json` 按 mtime + size 比对，变化才覆盖；缺失时写 warning，并区分「没有凭证」与「已通过环境变量 / settingsKey / apiKeyHelper 认证」；
-2. 技能：勾选项优先创建目录链接，失败（跨盘 / 权限）回退复制；解绑立即删除；
-3. MCP：从全局 `~/.claude.json` 取定义，每次全量重写 `mcp.json`；空集也写，配合 `--strict-mcp-config` 阻断全局 MCP；
-4. 同一员工的同步串行执行，避免聊天与工作流同时删建链接；
-5. 旧版 `~/.novastudio/employee/<id>` / `employee-runtime/<id>` 在首次使用时迁移，`claude-home/projects` 整体保留。
+1. `settings.json` / `.credentials.json` 按 mtime + size 比对，变化才覆盖；缺失时写 warning，并区分「没有凭证」与「已通过环境变量 / settings.json 的 key / apiKeyHelper 认证」（`hasClaudeAuth` 还会检查凭证文件是否存在）；
+2. 技能：勾选项优先创建目录链接，失败（跨盘 / 权限）回退复制并给出 warning；解绑立即删除；`targetKey` 经 `isInside` 校验，禁止越出 home 的 skills 目录；
+3. MCP：每次全量重写 `mcp.json`（空集也写）；定义优先取旧版内联字段（`assetId` 为空时），否则按 `assetId` 从全局用户配置（`$CLAUDE_CONFIG_DIR/.claude.json` 或 `~/.claude.json`）的 `mcpServers` 取值；工作流与员工 home 配合 `--strict-mcp-config` 阻断全局 MCP；
+4. 同一员工的同步串行执行（聊天物化与工作流同步共用同一条员工串行队列），避免同时删建链接；
+5. 旧版 `~/.novastudio/employee/<id>` / `employee-runtime/<id>` 在首次使用时迁移：优先整体 rename `claude-home`（失败退回复制并删除旧目录），`claude-home/projects` 整体保留；旧目录里的 skills / mcp.json 属于派生品，不迁移。聊天路径调用 `ensureEmployeeRuntimeLayout` 也会幂等执行旧资产目录清理。
 
 ### 9.4 返回
 
 ```ts
+// 工作流（prepareClaudeWorkflowRun）
 {
   configDir,
   env: { CLAUDE_CONFIG_DIR: configDir },
@@ -598,17 +705,26 @@ if (input.mode !== "workflow" || !input.employee) return {};
   warnings,
   injected: { mcpServers: [...], skills: [...] },
 }
+
+// 聊天（prepareClaudeChatRun）另带 systemPrompt；
+// 员工 home 的 extraArgs 为 ["--mcp-config", "<home>/mcp.json", "--strict-mcp-config", "--system-prompt-snapshot", "off"]，
+// base home 为 ["--mcp-config", "<home>/mcp.json", "--system-prompt-snapshot", "off"]；
+// purpose === "materialize" 只提前物化目录，返回 configDir / env / warnings。
 ```
+
+`syncEmployeeRuntime` 自身返回 `{ employeeId, configDir, mcpConfigPath, warnings, syncedAt, injected }`。
 
 ### 9.5 为什么用 `--strict-mcp-config`
 
-防止全局 MCP 意外泄漏给节点。即使员工一个 MCP 都没选，也传空 `mcpServers`。
+防止全局 MCP 意外泄漏给节点与员工 home。即使员工一个 MCP 都没选，也传空 `mcpServers`。
 
 ### 9.6 为什么 attempt 内配置目录稳定
 
 人工审核「要求修改」需要在同一个 CLI 会话里续聊，因此 `configDir` 在整个 attempt 内保持不变，下一轮才能靠 `--resume` 找到会话文件。attempt 结束时只删除该会话的 JSONL，员工运行时目录作为共享环境继续保留；运行时可随时按数据库定义重建，唯一不可再生的是 `projects/`。
 
 ### 9.7 旧版内联 MCP
+
+`src/main/employees/assets.ts`：
 
 ```ts
 function inlineMcpDefinition(ref) {
@@ -621,7 +737,7 @@ function inlineMcpDefinition(ref) {
 }
 ```
 
-`splitArgs` / `parseKeyValueLines` 来自 `shared/mcp.ts`，与 UI 预览共用同一套规则。
+`splitArgs` / `parseKeyValueLines` 来自 `shared/mcp.ts`，与 UI 预览共用同一套规则。仅在旧版员工引用没有 `assetId` 时优先使用内联定义，缺省回退全局 `mcpServers`。
 
 ---
 
@@ -636,20 +752,31 @@ function inlineMcpDefinition(ref) {
 - API Key（脱敏提示）；
 - 每个已配置的模型别名；
 - 宿主环境里所有 `ANTHROPIC_*` / `CLAUDE_*` / `MCP_*` 变量：
-  - 名字含 `token|secret|password|auth|api[-_]?key|access[-_]?key|credential` → `（已隐藏，长度 N）`
+  - 名字含 `token|secret|password|passwd|auth|api[-_]?key|access[-_]?key|credential`（不分大小写）→ `（已隐藏，长度 N）`
   - 其他 → 原值。
 
-**为什么记录宿主环境**：宿主进程里的接入变量会继承给 CLI，经常是“配置没错但行为不对”的真正原因。
+**为什么记录宿主环境**：宿主进程里的接入变量会继承给 CLI，经常是“配置没错但行为不对”的真正原因。读取或展示异常时只返回一条读失败说明。
 
 ---
 
-## 11. 版本探测
+## 11. 版本探测与升级
 
 ```ts
-detect: () => probeVersion("claude")
+detect: async () => {
+  const status = await probeVersion("claude");
+  if (status.installed) probeForwardSubagentText(); // claude --help，5 秒超时，缓存结果
+  return status;
+}
 ```
 
 执行 `claude --version`，10 秒超时，失败视为未安装。
+
+升级相关（`upgrade.ts`）：
+
+- `checkUpgrade`：先 GET `https://registry.npmjs.org/@anthropic-ai/claude-code/latest`（20 秒超时），失败退回 `npm view @anthropic-ai/claude-code version`（60 秒超时），用 `compareVersions` 判断是否有新版本；
+- `install`：仅未安装时执行 `npm install -g @anthropic-ai/claude-code@latest`，完成后重新探测；PATH 尚未刷新导致探测不到时返回明确的「安装后未检测到」提示；
+- `upgrade`：优先执行 `claude update`（10 分钟超时）；版本未升高且 CLI 未表示已是最新、且退出码非 0 或输出提到包管理器时，回退 `npm install -g @anthropic-ai/claude-code@latest`；
+- `install` 与 `upgrade` 共用 `inFlight` 锁，同一时间只允许一个安装 / 升级任务；命令输出实时推送并最多保留尾部 32KB。
 
 ---
 

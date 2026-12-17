@@ -57,4 +57,8 @@ export const memory: Record<keyof typeof zh, string> = {
   "memory.error.contentTooLong": "記憶內容不能超過 {{max}} 字",
   "memory.error.sensitive": "內容包含敏感資訊（金鑰、密碼等），不能儲存為記憶",
   "memory.error.duplicate": "已存在相同的記憶",
+  "memory.building": "正在建構記憶…",
+  "memory.building.short": "建構中",
+  "memory.dialog.description": "記錄一條跨專案通用的長期偏好，儲存後新會話會自動帶上。",
+  "memory.field.contentTip": "建議一條記憶只寫一件事。",
 };

@@ -19,6 +19,8 @@ import { useAutomationStore } from "./stores/automation";
 import { preloadAssets } from "./stores/assets";
 import { initUpdaterSync } from "./stores/updater";
 import { useAgentStream } from "./hooks/useAgentStream";
+import { useIpcSubscription } from "./hooks/useIpcSubscription";
+import { useMemoryStatusStore } from "./stores/memoryStatus";
 import { useEverOpened } from "./hooks/useEverOpened";
 import { loadSkinSettings } from "./hooks/useTheme";
 import { platform } from "./lib/ipc";
@@ -125,6 +127,9 @@ function ViewFallback() {
 
 export default function App() {
   useAgentStream();
+  useIpcSubscription("memory:archiveStatus", ({ building }) =>
+    useMemoryStatusStore.getState().setBuilding(building),
+  );
   const tr = useT();
   const language = useAppSettingsStore((s) => s.language);
 

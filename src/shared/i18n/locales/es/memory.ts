@@ -57,4 +57,8 @@ export const memory: Record<keyof typeof zh, string> = {
   "memory.error.contentTooLong": "El contenido no puede superar los {{max}} caracteres",
   "memory.error.sensitive": "El contenido incluye información sensible (claves, contraseñas, etc.) y no puede guardarse como memoria",
   "memory.error.duplicate": "Ya existe una memoria idéntica",
+  "memory.building": "Construyendo memoria…",
+  "memory.building.short": "Construyendo",
+  "memory.dialog.description": "Registra una preferencia a largo plazo válida para cualquier proyecto. Las nuevas sesiones la incluirán automáticamente.",
+  "memory.field.contentTip": "Una memoria debe recoger una sola preferencia.",
 };

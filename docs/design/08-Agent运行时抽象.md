@@ -21,7 +21,7 @@
 
 - 具体 CLI 的 JSON 解析（在 provider 内，见 `09-Claude-Code适配层`）；
 - 会话列表 / UI；
-- 工作流调度（见 08-10）。
+- 工作流调度（见 13-15）。
 
 **核心原则**：provider 拥有自己的传输方式、行切分、事件解码、会话存储；宿主只消费归一化后的 `AgentEvent` 与 `RunResult`。
 
@@ -60,7 +60,7 @@ export interface AgentProvider {
 
   install?(onProgress?: (chunk: string) => void): Promise<AgentInstallResult>;
 
-  sessionFilePath?(ref: string, ctx: SessionContext): string | null;
+  sessionFilePath?(ref: string, ctx: SessionContext): Promise<string | null>;
 
   normalizeSessionRef(rawId: string, ctx: SessionContext): string;
 
@@ -69,6 +69,12 @@ export interface AgentProvider {
   readHistory(ref: string, ctx: SessionContext): Promise<Message[]>;
 
   deleteSession(ref: string, ctx: SessionContext): Promise<void>;
+
+  readSubagentTranscript?(
+    ref: string,
+    ctx: SessionContext,
+    agentId: string,
+  ): Promise<Message[] | null>;
 }
 ```
 
@@ -85,6 +91,7 @@ export interface AgentProvider {
 | `complete` | 一次性文本生成（提交信息、标题、周报等） |
 | `install` | 一键安装 Agent；缺省时设置页只展示手动安装命令 |
 | `sessionFilePath` | CLI 侧会话文件的绝对路径（`#` 引用会话）；缺省时不提供该引用 |
+| `readSubagentTranscript` | 读取某个子代理的完整对话（详情抽屉懒加载）；缺省 / 找不到时返回 `null` |
 
 ### 2.2 `AgentManifest` / 能力声明
 
@@ -382,7 +389,7 @@ endInput()      { child.stdin?.end(); }       // 显式关闭
 
 prompt 必须走 stdin：Windows 下命令行参数中的换行会被 cmd 截断，后半段参数全部丢失。
 
-0.3.0 起 stdin 还承担双向控制通道：启用交互式工具授权时，`stream-json` 输入先写入，CLI 通过 stdout 发来 `can_use_tool`，宿主把 `control_response` 写回同一根 stdin，收到 `result` 行后再关闭。
+stdin 同时承担双向控制通道：当前 Claude provider 统一使用 `stream-json` 输入并保持 stdin 打开，CLI 通过 stdout 发来 `can_use_tool`，宿主把 `control_response` 写回同一根 stdin，收到 `result` 行后再由 line-run 关闭。中断时的 `stop_task` / `interrupt` 控制请求也写回同一根 stdin。
 
 ### 4.7 `stripAnsi`
 
@@ -432,6 +439,8 @@ export interface LineRunConfig {
   stdin?: string;
   keepStdinOpen?: boolean;           // 双向控制通道：写完不关，等 result
   onControlMessage?: (control: AgentControlMessage) => void;
+  /** 中断前写入 stdin 的控制行（如 stop_task / interrupt）；参数为仍在运行的子代理任务 id */
+  abortControlLines?(taskIds: string[]): string[];
   extractSessionId(line: string): string | null;
   decode(line: string): AgentEvent | AgentEvent[] | null;
   /** 合并解析：一次 JSON.parse 同时给出 sessionId / 事件 / 控制帧 / 是否关 stdin */
@@ -474,7 +483,7 @@ stateDiagram-v2
 ```ts
 timer = setTimeout(() => {
   const message = `Agent timed out after ${Math.round(timeoutMs / 60000)} min`;
-  emit({ type: "error", message });   // 必须在 muted 之前发
+  emit({ type: "error", message, fatal: true });   // 必须在 muted 之前发
   muted = true;
   transport?.kill();
   finish(-1, message);
@@ -490,8 +499,10 @@ abort() {
   if (settled) return;
   aborted = true;
   muted = true;
-  transport?.kill();
-  setTimeout(() => finish(-1), 1500); // kill 可能不触发 exit
+  // 优雅中断：stdin 仍打开且配置了 abortControlLines 时，先写控制行
+  // （Claude 为逐个 stop_task + interrupt），关闭 stdin，等待 1500ms 优雅宽限，
+  // 仍未退出再强杀进程树；总兜底 1500 + 1500ms 后主动 finish(-1)。
+  // 否则直接 kill，并在 1500ms 后兜底 finish(-1)。
 }
 ```
 
@@ -521,12 +532,15 @@ const handleLine = (raw) => {
       return;
     }
     if (out.closeInput) endInput();          // result 到达：关闭 stdin
+    if (!out.event) return;
     for (const event of toArray(out.event)) emit(event);
     return;
   }
   const sid = config.extractSessionId(line);
   if (sid) handlers.onSessionId(sid);
-  for (const event of toArray(config.decode(line))) emit(event);
+  const decoded = config.decode(line);
+  if (!decoded) return;
+  for (const event of toArray(decoded)) emit(event);
 };
 ```
 
@@ -534,15 +548,17 @@ const handleLine = (raw) => {
 
 ### 5.9 控制通道
 
-`keepStdinOpen` 打开时，`RunSession.respondControl(line)` 向 stdin 追加一行（运行结束 / 中断后返回 false）。`line-run` 不解释控制协议，只负责把 `decodeLine` 拆出的 `control` 交给 `onControlMessage`，并把 `closeInput`（Claude 为 `result` 行）转成 `endInput()`。
+`keepStdinOpen` 打开时，`RunSession.respondControl(line)` 向 stdin 追加一行（运行结束 / 中断后返回 false）。`line-run` 不解释控制协议，只负责把 `decodeLine` 拆出的 `control` 交给 `onControlMessage`，并把 `closeInput`（Claude 为 `result` 行）转成 `endInput()`。中断时若提供 `abortControlLines`，会先把这些控制行写入 stdin 再关闭，并在 1500ms 宽限后才强杀进程树（见 5.5）。
 
 ---
 
 ## 6. 事件模型
 
-类型见 `src/shared/types.ts`：
+类型见 `src/shared/types/agent-events.ts`（`src/shared/types.ts` 统一 re-export）：
 
 ```ts
+export type ToolKind = "read" | "write" | "exec" | "search" | "subagent" | "other";
+
 export type AgentEvent =
   | { type: "thinking"; content: string }
   | { type: "text"; content: string }
@@ -558,16 +574,21 @@ export type AgentEvent =
   | { type: "warning"; message: string }
   | { type: "usage"; inputTokens: number; outputTokens: number;
       cacheCreationInputTokens: number; cacheReadInputTokens: number;
-      scope?: "context"; contextWindow?: number; costUsd?: number; durationMs?: number }
-  | { type: "done" }
+      scope?: "context"; contextWindow?: number; model?: string;
+      costUsd?: number; durationMs?: number }
+  | { type: "subagent_status"; callId?: string; agentId?: string;
+      status: "running" | "completed" | "stopped" | "failed";
+      subagentType?: string; description?: string; model?: string;
+      startedAt?: number; durationMs?: number; result?: string }
+  | { type: "subagent_event"; callId: string; event: AgentEvent }
   | { type: "message_end"; blocks: AgentEvent[] };
 ```
 
 合并规则与实现见 `src/shared/agent-events.ts`（`appendEvent`）。
 
-- `text` / `thinking` 始终作为新块追加；`*_delta` 追加到末尾同类型块。
-- `message_end` 倒序移除末尾连续的累积块（thinking / text / tool_call）并换成本次 `blocks`；夹在中间的 `usage` 会先摘出、替换完再放回，避免正文重复。
-- `tool_call` / `tool_result` / `error` / `warning` / `image` / `usage` 直接追加。
+- `text` / `thinking` 始终作为新块追加；`*_delta` 追加到末尾同类型块（尾部夹着旁路事件时，继续拼到它前面最近一个同类型块）。
+- `message_end` 倒序移除末尾连续的累积块（thinking / text / tool_call）并换成本次 `blocks`；尾部夹着的旁路事件（`usage` / `subagent_status` / `subagent_event`）会先摘出、替换完再放回，避免正文重复。
+- `tool_call` / `tool_result` / `error` / `warning` / `image` / `usage` / `subagent_status` / `subagent_event` 直接追加。
 
 **宿主只依赖这些语义，不出现具体工具名。**
 
@@ -577,15 +598,15 @@ export type AgentEvent =
 
 ```ts
 export interface ToolDisplay {
-  kind: ToolKind;   // "read" | "write" | "exec" | "search" | "other"
+  kind: ToolKind;   // "read" | "write" | "exec" | "search" | "subagent" | "other"
   target: string;
 }
 
 export function describeTool(name: string, input: unknown): ToolDisplay;
 ```
 
-- 工具名 → 分类的映射在 provider 侧（因为只有 provider 知道工具叫什么）：内置表覆盖 read/view、write/edit/patch/multiedit、grep/glob/search、bash/shell/sh，其余归 `other`；
-- 操作对象从共享字段表 `TOOL_TARGET_KEYS`（`src/shared/tool-input.ts`）中按优先级取：`path` / `file` / `filePath` / `file_path` / `command` / `pattern` / `query`；
+- 工具名 → 分类的映射在 provider 侧（因为只有 provider 知道工具叫什么）：内置表覆盖 read/view、write/edit/patch/multiedit、grep/glob/search、bash/shell/sh、agent/task（归 `subagent`），其余归 `other`；
+- 操作对象从共享字段表 `TOOL_TARGET_KEYS`（`src/shared/tool-input.ts`）中按优先级取：`path` / `file` / `filePath` / `file_path` / `command` / `pattern` / `query`；Agent / Task 工具的操作对象取 `description` / `subagent_type` / `prompt`（截断 200 字符）；
 - 行号 `lineStarts` 由 provider 尽力提供（实时在磁盘上定位，回放读会话文件），拿不到就缺省；
 - 所有工具都进入消息流，包括 Bash；是否折叠由展示层决定。
 
@@ -626,18 +647,20 @@ export interface AgentService {
 }
 ```
 
-`RunOutcome` 除 `ok` / `exitCode` / `duration` / `aborted` / `canceled` / `error` 外，还带 `userMessageId`、`assistantMessageId`、`assistantText`（本轮权威正文，供工作流归属产物）与 `resumeFailed`。
+`RunOutcome` 除 `ok` / `exitCode` / `duration` / `aborted` / `canceled` / `error` 外，还带 `userMessageId`、`userMessagePersisted`（用户消息是否已真正写入 messages 表）、`assistantMessageId`、`assistantText`（本轮权威正文，供工作流归属产物）与 `resumeFailed`。
 
 ### 7.2 内部状态
 
 ```ts
 const running = new Map<string, RunSession>();
+const preparing = new Map<string, { canceled: boolean }>();
 const runningEmployees = new Map<string, string | null>();
 const pendingPermissions = new Map<string, PendingPermission>();
 const historyCache = new Map<string, { version: string; messages: Message[] }>();
 ```
 
 - `running`：同一会话只允许一个运行；
+- `preparing`：准备阶段占位（历史导入、图片落盘等 await 窗口也算会话忙，`abort()` 置取消标记）；
 - `runningEmployees`：本轮实际回答者快照（会话绑定可在运行中改成「下一轮」的员工，不能用于判断「谁在运行」）；
 - `pendingPermissions`：待回答的工具授权询问，键为 `sessionId + requestId`，不落库；
 - `historyCache`：LRU，上限 32；缓存键是 `agentId + configDir + agentSessionId`。
@@ -670,7 +693,7 @@ sequenceDiagram
     P-->>Svc: onEvent
     Svc->>Svc: appendEvent 累积 assistantContent
     Svc->>调用方: emit('agent:event')（非 workflow 会话）
-    alt CLI 发起 can_use_tool（仅聊天 + 可能询问的模式）
+    alt CLI 发起 can_use_tool（仅聊天交互授权，interactivePermissions=true）
       P-->>Svc: onControl(permission_request)
       Svc->>调用方: emit('agent:permission:request')
       调用方->>Svc: respondPermission(allow / deny)
@@ -689,20 +712,24 @@ sequenceDiagram
 ### 7.4 用户消息先落库
 
 ```ts
-db.saveSessionMessage(sessionId, userMsg);
-params.onUserMessage?.(userMsg.id);
+if (userMessagePersisted) {
+  saveSessionMessage(ctx, sessionId, { ...userMsg, content: persistedUserContent });
+  params.onUserMessage?.(userMessageId);
+}
 ```
 
-即使运行失败，用户也能看到原始指令。工作流用 `onUserMessage` 立即记录本轮起点。
+即使运行失败，用户也能看到原始指令。工作流用 `onUserMessage` 立即记录本轮起点；重试已有轮次传 `recordUserMessage: false` 时不重复落库。
 
-用户消息内容依次放引用（`reference` 事件）、图片（`image` 事件），最后放非空正文；`contextPrompt`（带「@回答者」前缀）只送入 CLI 上下文，不落库、不显示。
+用户消息内容依次放引用（`reference` 事件）、图片（`image` 事件），最后放非空正文（`displayPrompt`，缺省回退 `prompt`）；图片落库前会 `externalizeImageEvents` 转成附件 ref。`contextPrompt`（带「@回答者」前缀）只送入 CLI 上下文，不落库、不显示。`userMessageId` 可沿用渲染层传入的乐观 id（trim 后非空且不超过 128 字符）。
 
 ### 7.5 assistant 消息落库
 
-- 只累积非 `done` 事件；
-- 无论成功 / 失败 / 中断，只要 `assistantContent.length > 0` 就落库；
+- 运行中所有事件经 `appendEvent` 累积进 `assistantContent`；
+- 中断 / 超时 / 非零退出时，先把仍处于 `running` 的子代理补成 `subagent_status(stopped)` 再落库；
+- 无论成功 / 失败 / 中断，只要 `assistantContent.length > 0` 就落库（工具输出图片同样先落盘转 ref）；
 - 落库时写入 `employeeId`（本轮回答者），历史回复因此保留当时的头像；
-- 落库内容与渲染层使用同一套 `appendEvent`，保证内存与 DB 一致。
+- 落库内容与渲染层使用同一套 `appendEvent`，保证内存与 DB 一致；
+- 整轮 `usage`（`scope` 缺省）在 finally 中写入用量账本并推送 `usage:changed`，失败 / 中断轮次也记录。
 
 ### 7.6 resume 失效自愈
 
@@ -712,7 +739,7 @@ const resumeFailed =
   Boolean(sessionRef) && !runSession.aborted && isResumeFailure(failureText);
 if (resumeFailed) {
   historyCache.delete(previousKey);
-  db.clearAgentSessionId(sessionId);
+  clearAgentSessionId(ctx, sessionId);
   // 推送 warning
 }
 ```
@@ -733,7 +760,7 @@ unable to resume
 ```ts
 if (!resumeFailed && captured.rawId) {
   const ref = provider.normalizeSessionRef(captured.rawId, { cwd });
-  if (ref !== session.agentSessionId) db.updateAgentSessionId(sessionId, ref);
+  if (ref !== session.agentSessionId) updateAgentSessionId(ctx, sessionId, ref);
 }
 ```
 
@@ -743,7 +770,7 @@ if (!resumeFailed && captured.rawId) {
 
 ```ts
 getSessionWithHistory(sessionId) {
-  const persisted = db.readSessionMessages(sessionId);
+  const persisted = readSessionMessages(ctx, sessionId);
   if (persisted) return { ...session, messages: persisted };
   return { ...session, messages: readHistoryCached(session) };
 }
@@ -751,9 +778,10 @@ getSessionWithHistory(sessionId) {
 
 - 优先 DB（含工具调用细节）；
 - DB 无数据时回退 provider 从 CLI 侧回放（文本、`tool_call` 与工具回执都会重建）；
-- 旧消息的 `tool_call` 缺 `lineStarts` 时，按 `callId` 从 provider 回放结果补全（只补缺失，不覆盖已有值）。
+- 旧消息的 `tool_call` 缺 `lineStarts` 时，按 `callId` 从 provider 回放结果补全（只补缺失，不覆盖已有值）；
+- 旧消息缺少子代理委派元数据（`subagent_status`）时，按 `callId` 从 provider 回放补齐，并过滤掉被误当作用户气泡落库的 `<task-notification>`（`backfillSubagents`）。
 
-**分页**：`getSessionPage()` 用 `db.readSessionMessagesPage()` 只解析最近 N 条（1–500），返回 `hasMoreMessages`；`beforeTimestamp` / `beforeMessageId` 作为游标继续向前取。本地已有消息但当前页为空时不再回放 CLI 历史。
+**分页**：`getSessionPage()` 用 `readSessionMessagesPage(ctx, ...)` 只解析最近 N 条（1–500），返回 `hasMoreMessages`；`beforeTimestamp` / `beforeMessageId` 作为游标继续向前取。本地已有消息但当前页为空时不再回放 CLI 历史。
 
 ### 7.9 历史缓存
 
@@ -791,8 +819,8 @@ releaseSession(sessionId) {
 ### 7.11 超时
 
 ```ts
-function resolveTimeoutMs(): number {
-  const raw = db.getSetting("agentTimeoutMinutes");
+function resolveTimeoutMs(ctx: DbContext): number {
+  const raw = getSetting(ctx, "agentTimeoutMinutes");
   const minutes = raw === null ? NaN : Number(raw);
   if (!Number.isFinite(minutes) || minutes <= 0) {
     return DEFAULT_SETTINGS.agentTimeoutMinutes * 60_000;
@@ -811,10 +839,10 @@ function resolveTimeoutMs(): number {
 
 工具授权是带外控制，不进入 `AgentEvent`，也不落库：
 
-1. provider 在 `allowPermissionPrompts` 为真且权限模式可能询问时启用双向通道（Claude 为 `--permission-prompt-tool stdio`）；
+1. provider 在 `allowPermissionPrompts` 为真时启用双向通道（Claude 为 `--permission-prompt-tool stdio`；不再按权限模式收窄，`bypassPermissions` 下也借此暴露 AskUserQuestion 问卷）；
 2. CLI 的 `can_use_tool` 经 `onControl({ type: "permission_request" })` 到达，`AgentService` 以 `sessionId + requestId` 挂入 `pendingPermissions`，推送 `agent:permission:request`；
-3. 渲染层回答后调用 `respondPermission`，allow 时若界面没改写入参，会把原始 `input` 作为 `updatedInput` 回传（CLI 用它执行本次调用）；deny 时带提示文案；
-4. 询问 5 分钟无人回答自动拒绝；没有可用窗口 / 无人值守运行直接拒绝；中断、删除会话、运行结束、窗口关闭会清掉该会话的待处理项并推 `agent:permission:resolved`。
+3. 渲染层回答后调用 `respondPermission`，allow 时若界面没改写入参，会把原始 `input` 作为 `updatedInput` 回传（CLI 用它执行本次调用）；AskUserQuestion 请求还会把用户答案合入 `updatedInput.answers`（仅携带 `questions` 的请求才写，普通授权误带也不透传）；deny 时带提示文案；
+4. 询问 5 分钟无人回答自动拒绝；没有可用窗口 / 无人值守运行直接拒绝（`reason: "unavailable"`）；CLI 取消询问（`permission_cancel`）只清掉待处理项（`reason: "canceled"`）；中断、删除会话、运行结束、窗口关闭会清掉该会话的待处理项并推 `agent:permission:resolved`。
 
 `respondPermission` 的 `ok:false` 表示请求已失效（超时 / 已被回答 / 运行已结束），界面据此清理弹窗。
 

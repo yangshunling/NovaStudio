@@ -2,7 +2,7 @@
  * 全局记忆自动归档（关键词触发 + 语义去重）
  *
  * 流程：
- *   每轮聊天成功结束后 → 检查 memoryEnabled → 读取该会话最近两轮问答
+ *   每轮聊天成功结束后 → 读取该会话最近两轮问答
  *   → 对本轮用户消息做关键词门禁（未命中直接返回，不调模型）
  *   → 组装「本轮问答 + 上一轮问答 + 已有同类记忆」prompt
  *   → provider.complete() + JSON Schema 输出 ops（add/update/merge/skip）
@@ -83,6 +83,28 @@ export interface MemoryArchiveDeps {
   complete?: (prompt: string, cwd: string) => Promise<string>;
   /** 提交成功且记忆有变化后回调（装配层用来推送 memory:changed） */
   onChanged?: () => void;
+  /** 归档开始（关键词命中后）/ 全部结束时的状态回调 */
+  onStatusChange?: (building: boolean) => void;
+}
+
+/** 当前正在归档的会话集合；仅用于汇总「是否正在构建记忆」 */
+const activeArchives = new Set<string>();
+
+function setArchiveActive(
+  sessionId: string,
+  active: boolean,
+  notify?: (building: boolean) => void,
+): void {
+  const wasBuilding = activeArchives.size > 0;
+  if (active) activeArchives.add(sessionId);
+  else activeArchives.delete(sessionId);
+  const building = activeArchives.size > 0;
+  if (wasBuilding === building) return;
+  try {
+    notify?.(building);
+  } catch (err) {
+    console.warn("[memory] 归档状态回调失败：", err);
+  }
 }
 
 interface ConversationTurn {
@@ -339,11 +361,8 @@ export async function archiveChatTurn(
   deps: MemoryArchiveDeps = {},
 ): Promise<MemoryArchiveOutcome> {
   let startedAt = Date.now();
+  let markedBuilding = false;
   try {
-    if (getSetting(ctx, "memoryEnabled") === "false") {
-      return { status: "skipped", reason: "disabled" };
-    }
-
     const session = getSession(ctx, sessionId);
     if (!session || (session.source ?? "chat") !== "chat") {
       return { status: "skipped", reason: "not-chat" };
@@ -362,6 +381,10 @@ export async function archiveChatTurn(
     if (!matchedKeyword) {
       return { status: "skipped", reason: "no-trigger" };
     }
+
+    // 只有命中关键词、真正开始构建时才提示用户
+    markedBuilding = true;
+    setArchiveActive(sessionId, true, deps.onStatusChange);
 
     const currentAssistant = assistantTextOf(current.assistant);
     const previous = turns.length >= 2 ? turns[turns.length - 2] : undefined;
@@ -485,11 +508,16 @@ export async function archiveChatTurn(
     console.warn("[memory] 自动归档异常：", message);
     recordFailedJob(ctx, message, startedAt);
     return { status: "failed", error: message, matchedKeyword: "" };
+  } finally {
+    if (markedBuilding) {
+      setArchiveActive(sessionId, false, deps.onStatusChange);
+    }
   }
 }
 
 export interface MemoryArchiveHooks {
   onChanged?: () => void;
+  onStatusChange?: (building: boolean) => void;
 }
 
 /**
@@ -507,6 +535,7 @@ export function scheduleMemoryArchive(
       void archiveChatTurn(ctx, sessionId, {
         complete: deps.complete,
         onChanged: hooks.onChanged,
+        onStatusChange: hooks.onStatusChange,
       }).catch((err) => {
         console.warn("[memory] 自动归档未捕获异常：", err);
       });

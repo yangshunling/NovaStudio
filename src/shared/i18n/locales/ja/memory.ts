@@ -57,4 +57,8 @@ export const memory: Record<keyof typeof zh, string> = {
   "memory.error.contentTooLong": "メモリの内容は {{max}} 文字以内にしてください",
   "memory.error.sensitive": "内容に機密情報（キー、パスワードなど）が含まれているため、メモリとして保存できません",
   "memory.error.duplicate": "同じメモリが既に存在します",
+  "memory.building": "メモリを構築中…",
+  "memory.building.short": "構築中",
+  "memory.dialog.description": "プロジェクトをまたいで通用する長期的な好みを記録します。保存すると新しいセッションに自動で反映されます。",
+  "memory.field.contentTip": "1 つのメモリには 1 つの好みだけを書きましょう。",
 };

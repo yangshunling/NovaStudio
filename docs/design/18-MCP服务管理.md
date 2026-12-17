@@ -54,7 +54,7 @@ export interface McpServerAsset {
 }
 ```
 
-编辑表单结构（仅旧版内联 MCP 迁移与 `mcp:create/update` 兼容接口使用；当前主界面只编辑原始 JSON）：
+编辑表单结构（仅旧版内联 MCP 迁移与 `mcp:create` 兼容接口使用；当前主界面只编辑原始 JSON）：
 
 ```ts
 export interface McpServerDraft {
@@ -245,7 +245,7 @@ function commitMcpServer(oldName, newName, value) {
   const servers = readClaudeMcpServers();
   const renamed = oldName !== null && oldName !== newName;
 
-  if (oldName !== newName && servers has newName) {
+  if (oldName !== newName && Object.prototype.hasOwnProperty.call(servers, newName)) {
     return { ok: false, error: `已存在同名 MCP 服务：${newName}` };
   }
 
@@ -272,7 +272,7 @@ function commitMcpServer(oldName, newName, value) {
 
 ```ts
 function remapEmployeeMcpRefs(oldName, newName) {
-  for (const employee of db.listDigitalEmployees()) {
+  for (const employee of listDigitalEmployees(getDbContext())) {
     let changed = false;
     const next = employee.mcpServers.map(ref => {
       const key = ref.assetId.includes(":")
@@ -282,7 +282,8 @@ function remapEmployeeMcpRefs(oldName, newName) {
       changed = true;
       return { ...ref, assetId: `claude-global:${newName}`, name: newName };
     });
-    if (changed) db.updateEmployeeBindings(employee.id, JSON.stringify(next), JSON.stringify(employee.skills));
+    if (!changed) continue;
+    updateEmployeeBindings(getDbContext(), employee.id, JSON.stringify(next), JSON.stringify(employee.skills));
   }
 }
 ```
@@ -291,11 +292,15 @@ function remapEmployeeMcpRefs(oldName, newName) {
 
 ```ts
 function dropEmployeeMcpRefs(name) {
-  for (const employee of db.listDigitalEmployees()) {
-    const next = employee.mcpServers.filter(ref => key(ref) !== name);
-    if (next.length !== employee.mcpServers.length) {
-      db.updateEmployeeBindings(employee.id, JSON.stringify(next), JSON.stringify(employee.skills));
-    }
+  for (const employee of listDigitalEmployees(getDbContext())) {
+    const next = employee.mcpServers.filter(ref => {
+      const key = ref.assetId.includes(":")
+        ? ref.assetId.slice(ref.assetId.indexOf(":") + 1)
+        : ref.assetId || ref.name;
+      return key !== name;
+    });
+    if (next.length === employee.mcpServers.length) continue;
+    updateEmployeeBindings(getDbContext(), employee.id, JSON.stringify(next), JSON.stringify(employee.skills));
   }
 }
 ```
@@ -321,15 +326,21 @@ function dropEmployeeMcpRefs(name) {
 ```ts
 function collectImportEntries(raw) {
   // 1. 数组：[{ name?, ...config }, ...]
-  if (Array.isArray(raw)) return raw.map((item, i) => [name || `mcp-${i+1}`, item]);
+  if (Array.isArray(raw)) {
+    return raw.map((item, i) => {
+      const value = item && typeof item === "object" ? item : {};
+      return [asString(value.name) || `mcp-${i + 1}`, item];
+    });
+  }
+  if (!raw || typeof raw !== "object") return [];
 
   // 2. { mcpServers: { name: config } }
-  if (raw.mcpServers && typeof raw.mcpServers === "object") {
+  if (raw.mcpServers && typeof raw.mcpServers === "object" && !Array.isArray(raw.mcpServers)) {
     return Object.entries(raw.mcpServers);
   }
 
   // 3. 单个服务对象
-  return [[raw.name || "mcp-server", raw]];
+  return [[asString(raw.name) || "mcp-server", raw]];
 }
 ```
 
@@ -338,11 +349,20 @@ function collectImportEntries(raw) {
 ```ts
 async function importMcpServers(json) {
   const entries = collectImportEntries(JSON.parse(json));
-  const all = await listMcpServers();   // 一次扫描
+  const all = [...(await listMcpServers())];   // 一次扫描
 
   for (const [name, config] of entries) {
     const parsed = parseServerObject(config, name);
-    const result = await saveWithCatalog(null, draftFrom(parsed), all);
+    const result = await saveWithCatalog(null, {
+      name: parsed.name,
+      description: parsed.description,
+      transport: parsed.transport,
+      command: parsed.command,
+      args: parsed.args.join("\n"),
+      env: formatKeyValue(parsed.env),
+      url: parsed.url,
+      headers: formatKeyValue(parsed.headers),
+    }, all);
     if (result.ok) { imported.push(result.asset); all.push(result.asset); }
     else errors.push(`${parsed.name}：${result.error}`);
   }
@@ -376,9 +396,9 @@ async function importMcpServers(json) {
 Claude provider 的 `prepareRun`（`src/main/agents/claude/prepare.ts` 委托 `employees/runtime.ts`）：
 
 1. 读取全局 `readClaudeMcpServers()`；
-2. 遍历员工 `mcpServers` 中 `enabled` 的项；
+2. 遍历员工 `mcpServers` 中 `enabled` 的项（按引用键去重）；
 3. 新版 `assetId` → 从全局配置取定义；
-4. 旧版内联 `command/args/env` → 直接渲染；
+4. 旧版（无 `assetId`）→ 优先用内联 `command/args/env`，没有内联命令时回退按 `name` 从全局配置取；
 5. 缺失 → warning 并跳过；
 6. 写 `~/.novastudio/runtime/<employeeId>/mcp.json`：
 
@@ -421,6 +441,8 @@ Claude provider 的 `prepareRun`（`src/main/agents/claude/prepare.ts` 委托 `e
 - 导入：粘贴 JSON / 选择文件；
 - 打开配置文件。
 
+员工绑定由 `components/employees/mcp/McpTab.tsx` 直接展示 MCP 库并勾选启用 / 移除；旧版内联绑定标记「旧版内联」，可一键写入 Claude MCP 配置完成迁移。
+
 `components/mcp/presentation.ts` 提供展示辅助（标签、图标、摘要）。
 
 ---
@@ -431,7 +453,7 @@ Claude provider 的 `prepareRun`（`src/main/agents/claude/prepare.ts` 委托 `e
 |---|---|
 | 资产读写 | `src/main/mcp/catalog.ts` |
 | Claude 配置 | `src/main/agents/claude/config.ts` |
-| 运行时投影 | `src/main/agents/claude/prepare.ts` |
+| 运行时投影 | `src/main/agents/claude/prepare.ts`、`chat-runtime.ts`；`src/main/employees/runtime.ts`、`assets.ts` |
 | IPC | `src/main/ipc/handlers/mcp.ts` |
 | 纯函数 | `src/shared/mcp.ts` |
 | UI | `src/renderer/components/mcp/McpView.tsx`、`presentation.ts` |

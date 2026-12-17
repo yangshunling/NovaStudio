@@ -55,4 +55,8 @@ export const memory = {
   "memory.error.contentTooLong": "记忆内容不能超过 {{max}} 字",
   "memory.error.sensitive": "内容包含敏感信息（密钥、密码等），不能保存为记忆",
   "memory.error.duplicate": "已存在相同的记忆",
+  "memory.building": "正在构建记忆…",
+  "memory.building.short": "构建中",
+  "memory.dialog.description": "记录一条跨项目通用的长期偏好，保存后新会话会自动带上。",
+  "memory.field.contentTip": "建议一条记忆只写一件事。",
 } as const;

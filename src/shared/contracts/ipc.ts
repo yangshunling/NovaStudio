@@ -933,6 +933,8 @@ export interface IpcPushMap {
   "todos:changed": { pending: number };
   /** 记忆条目新增 / 修改 / 删除 / 置顶后推送，列表页据此刷新 */
   "memory:changed": { at: number };
+  /** 自动归档进行中 / 结束状态（侧栏与记忆页显示「正在构建记忆」） */
+  "memory:archiveStatus": { building: boolean };
   /** 新一轮用量入账；统计页据此就地刷新 */
   "usage:changed": { at: number };
   /** 已监听目录内有文件变化：dirs 为相对路径，空串表示根目录 */

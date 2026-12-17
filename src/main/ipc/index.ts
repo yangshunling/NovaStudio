@@ -141,6 +141,8 @@ export function initIpcHandlers(window: BrowserWindow): void {
       if (source === "chat") {
         scheduleMemoryArchive(ctx, sessionId, {
           onChanged: () => push("memory:changed", { at: Date.now() }),
+          onStatusChange: (building) =>
+            push("memory:archiveStatus", { building }),
         });
       }
     },

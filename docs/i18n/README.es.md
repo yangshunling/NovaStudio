@@ -187,6 +187,7 @@ npm run package:linux # Empaquetar AppImage / deb de Linux en release/
 - **Recursos**: gestión unificada de MCP, Skill, bases de conocimiento y prompts.
 - **Automatización**: disparadores, tablero de tareas, pendientes e informes semanales.
 - **Espacio de trabajo**: edición de archivos, Git y terminal.
+- **Memoria global**: gestiona preferencias comunes entre proyectos en la página de memoria, archiva automáticamente cuando un turno de chat coincide con palabras clave y las inyecta en el prompt del sistema como instantánea por sesión.
 - **Observabilidad**: libro de uso local, estadísticas y exportación a Excel.
 - **Entrega**: paquetes para Windows / macOS / Linux, lanzamientos con CI y comprobación de actualizaciones.
 - **Internacionalización**: interfaz del cliente con 7 idiomas: chino simplificado/tradicional, inglés, coreano, japonés, español y ruso.
