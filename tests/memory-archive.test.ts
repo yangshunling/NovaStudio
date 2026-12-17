@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   buildMemoryArchivePrompt,
+  MEMORY_ARCHIVE_SCHEMA,
   matchMemoryTrigger,
   parseMemoryArchiveOps,
+  resolveMemoryArchiveScope,
 } from "../src/shared/memory-archive.ts";
 
 test("关键词门禁：命中偏好 / 禁止 / 要求词", () => {
@@ -121,4 +123,54 @@ test("解析结构化 ops：非 JSON 或缺 ops 时抛错", () => {
   assert.throws(() => parseMemoryArchiveOps("not json"));
   assert.throws(() => parseMemoryArchiveOps("{\"foo\":[]}"));
   assert.throws(() => parseMemoryArchiveOps(""));
+});
+
+test("归纳 prompt：绑定工作区时同时包含全局与项目作用域", () => {
+  const prompt = buildMemoryArchivePrompt({
+    currentUser: "以后这个项目的迁移文件不要改已发布的",
+    currentAssistant: "好的。",
+    existing: [{ id: "g1", kind: "communication", content: "用中文回答" }],
+    project: {
+      name: "NovaStudio",
+      cwd: "E:\\Project\\NovaStudio",
+      existing: [
+        { id: "p1", kind: "convention", content: "IPC 通道需三处登记" },
+      ],
+    },
+  });
+  assert.match(prompt, /NovaStudio/);
+  assert.match(prompt, /scope=global/);
+  assert.match(prompt, /scope=project/);
+  assert.match(prompt, /convention：/);
+  assert.match(prompt, /\[p1\] \(convention\) IPC 通道需三处登记/);
+  assert.match(prompt, /全局记忆.*与项目记忆/);
+});
+
+test("解析结构化 ops：保留 scope 并按 kind 兜底推断作用域", () => {
+  const ops = parseMemoryArchiveOps(
+    JSON.stringify({
+      ops: [
+        { op: "add", scope: "project", kind: "pitfall", content: "a" },
+        { op: "add", kind: "convention", content: "b" },
+        { op: "add", scope: "project", kind: "communication", content: "c" },
+        { op: "add", scope: "global", kind: "feedback", content: "d" },
+      ],
+    }),
+  );
+  assert.equal(ops[0].scope, "project");
+  assert.equal(resolveMemoryArchiveScope(ops[0], true), "project");
+  assert.equal(resolveMemoryArchiveScope(ops[0], false), null);
+  assert.equal(resolveMemoryArchiveScope(ops[1], true), "project");
+  assert.equal(resolveMemoryArchiveScope(ops[1], false), "global");
+  assert.equal(resolveMemoryArchiveScope(ops[2], true), "project");
+  assert.equal(resolveMemoryArchiveScope(ops[2], false), null);
+  assert.equal(resolveMemoryArchiveScope(ops[3], true), "global");
+});
+
+test("归档 Schema：包含作用域字段与项目分类枚举", () => {
+  const item = MEMORY_ARCHIVE_SCHEMA.properties.ops.items.properties;
+  assert.deepEqual([...item.scope.enum], ["global", "project"]);
+  assert.ok(item.kind.enum.includes("feedback"));
+  assert.ok(item.kind.enum.includes("convention"));
+  assert.ok(item.kind.enum.includes("pitfall"));
 });

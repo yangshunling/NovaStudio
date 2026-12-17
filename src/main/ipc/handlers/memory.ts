@@ -1,12 +1,12 @@
 /**
- * 记忆管理 IPC（v1 全局作用域）
+ * 记忆管理 IPC（全局记忆 + 项目记忆）
  *
- * 手动增删改查 + 置顶 / 恢复。所有写入都在宿主侧校验（分类、长度、
- * 敏感信息、内容哈希去重），事务落库后重建 ~/.novastudio/memory/global.md
- * 并推送 memory:changed。
+ * 手动增删改查 + 置顶。所有写入都在宿主侧校验（分类、长度、
+ * 敏感信息、内容哈希去重），落库后重建对应作用域的物化文件
+ * （global.md / project/<id>.md）并推送 memory:changed。
  *
- * 作用域从第一天就按 (scopeKind, scopeId) 传参；v1 只接受 global / ''，
- * 后续员工 / 项目记忆沿用同一组通道。
+ * 作用域按 (scopeKind, scopeId) 传参：global / '' 与 project / <projects.id>；
+ * 员工记忆后续沿用同一组通道。
  */
 
 import { getDbContext } from "../../db/default-context";
@@ -19,12 +19,13 @@ import {
   setMemoryPinned,
   updateMemory,
 } from "../../db/repositories/memories";
-import { materializeGlobalMemory } from "../../memory/store";
+import { getProject } from "../../db/repositories/projects";
+import { materializeScopeMemory } from "../../memory/store";
 import { validateMemoryDraft } from "../../memory/rules";
 import {
   GLOBAL_SCOPE,
   isMemoryScopeKind,
-  isMemoryKind,
+  isMemoryKindForScope,
   type MemoryScope,
 } from "../../../shared/memory";
 import type {
@@ -39,17 +40,23 @@ async function notifyChanged(): Promise<void> {
   push("memory:changed", { at: Date.now() });
 }
 
-/** v1 只开放全局作用域；非法 / 未开放作用域直接拒绝 */
+/** 允许 global / project；员工作用域未开放，非法参数直接拒绝 */
 function resolveScope(scopeKind: unknown, scopeId: unknown): MemoryScope {
   if (!isMemoryScopeKind(scopeKind)) {
     throw new Error(t("memory.error.badScope"));
   }
   const id = typeof scopeId === "string" ? scopeId : "";
-  if (scopeKind !== "global") {
-    throw new Error(t("memory.error.scopeUnsupported"));
+  if (scopeKind === "global") {
+    if (id !== "") throw new Error(t("memory.error.badScope"));
+    return GLOBAL_SCOPE;
   }
-  if (id !== "") throw new Error(t("memory.error.badScope"));
-  return GLOBAL_SCOPE;
+  if (scopeKind === "project") {
+    if (!id.trim() || !getProject(getDbContext(), id)) {
+      throw new Error(t("memory.error.projectNotFound"));
+    }
+    return { kind: "project", id };
+  }
+  throw new Error(t("memory.error.scopeUnsupported"));
 }
 
 function validateDraft(scope: MemoryScope, draft: Partial<MemoryDraft>) {
@@ -69,7 +76,9 @@ export function registerMemoryHandlers(): void {
     ({ scopeKind, scopeId, kind, query }) => {
       const scope = resolveScope(scopeKind, scopeId);
       const normalizedKind: MemoryKind | "all" | undefined =
-        kind === "all" || isMemoryKind(kind) ? kind : undefined;
+        kind === "all" || isMemoryKindForScope(scope.kind, kind)
+          ? (kind as MemoryKind | "all")
+          : undefined;
       return listMemories(getDbContext(), scope, {
         kind: normalizedKind,
         query,
@@ -91,7 +100,7 @@ export function registerMemoryHandlers(): void {
       source: "manual",
       confidence: 1,
     });
-    await materializeGlobalMemory(ctx);
+    await materializeScopeMemory(ctx, scope);
     await notifyChanged();
     return item;
   });
@@ -109,7 +118,7 @@ export function registerMemoryHandlers(): void {
     }
     const item = updateMemory(ctx, id, validated.draft, validated.contentHash);
     if (item) {
-      await materializeGlobalMemory(ctx);
+      await materializeScopeMemory(ctx, scope);
       await notifyChanged();
     }
     return item;
@@ -117,9 +126,13 @@ export function registerMemoryHandlers(): void {
 
   handle("memory:delete", async ({ id }) => {
     const ctx = getDbContext();
+    const existing = getMemory(ctx, id);
     const deleted = deleteMemory(ctx, id);
-    if (deleted) {
-      await materializeGlobalMemory(ctx);
+    if (deleted && existing) {
+      await materializeScopeMemory(ctx, {
+        kind: existing.scopeKind,
+        id: existing.scopeId,
+      });
       await notifyChanged();
     }
     return deleted;
@@ -129,7 +142,10 @@ export function registerMemoryHandlers(): void {
     const ctx = getDbContext();
     const item = setMemoryPinned(ctx, id, Boolean(pinned));
     if (item) {
-      await materializeGlobalMemory(ctx);
+      await materializeScopeMemory(ctx, {
+        kind: item.scopeKind,
+        id: item.scopeId,
+      });
       await notifyChanged();
     }
     return item;

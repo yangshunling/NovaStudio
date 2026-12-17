@@ -8,7 +8,7 @@
  * 真正的模型调用、宿主校验与落库在主进程 memory/archive.ts。
  */
 
-import { GLOBAL_MEMORY_KINDS } from "./memory.ts";
+import { GLOBAL_MEMORY_KINDS, PROJECT_MEMORY_KINDS } from "./memory.ts";
 import type { MemoryKind } from "./types/memory.ts";
 
 /**
@@ -299,9 +299,15 @@ export interface MemoryArchivePromptInput {
   previousUser?: string;
   previousAssistant?: string;
   existing: ReadonlyArray<{ id: string; kind: MemoryKind; content: string }>;
+  /** 会话绑定了工作区时传入：提示词同时归纳全局记忆与项目记忆 */
+  project?: {
+    name: string;
+    cwd?: string;
+    existing: ReadonlyArray<{ id: string; kind: MemoryKind; content: string }>;
+  };
 }
 
-const KIND_DESCRIPTIONS: Record<MemoryKind, string> = {
+const KIND_DESCRIPTIONS: Record<string, string> = {
   identity: "身份与背景：称呼、职业/领域背景、专业水平",
   communication: "沟通与表达：语言、语气、篇幅、结构、格式、术语偏好",
   collaboration: "协作方式：何时直接动手/先确认、歧义处理、进度汇报方式",
@@ -310,6 +316,21 @@ const KIND_DESCRIPTIONS: Record<MemoryKind, string> = {
   environment: "环境与工具：系统/Shell、常用语言、包管理/命令默认值",
   other: "其他：无法归入以上分类但确属稳定通用的偏好",
 };
+
+/** 项目记忆分类说明（抽取维度 checklist） */
+const PROJECT_KIND_DESCRIPTIONS: Record<string, string> = {
+  convention: "项目约定：本仓库特有的目录放置、命名、错误处理、测试与提交习惯",
+  decision: "技术决策：已选型或已定方案及原因、被否决的替代方案",
+  pitfall: "踩坑与注意：易错点、禁区、已知陷阱与规避方法",
+  fact: "项目事实：稳定的模块职责、入口、关键依赖、外部服务与数据流",
+  term: "领域术语：业务词在本项目中的含义与对应模块",
+  other: "其他：无法归入以上分类但确属本项目长期稳定的知识",
+};
+
+/** 仅属于项目记忆的分类（全局记忆没有这些分类） */
+const PROJECT_ONLY_KINDS: ReadonlySet<string> = new Set(
+  PROJECT_MEMORY_KINDS.filter((kind) => kind !== "other"),
+);
 
 function existingMemoryLine(memory: {
   id: string;
@@ -323,6 +344,8 @@ function existingMemoryLine(memory: {
 export function buildMemoryArchivePrompt(
   input: MemoryArchivePromptInput,
 ): string {
+  if (input.project) return buildDualScopePrompt(input, input.project);
+
   const kindLines = GLOBAL_MEMORY_KINDS.map(
     (kind) => `- ${kind}：${KIND_DESCRIPTIONS[kind]}`,
   ).join("\n");
@@ -379,6 +402,92 @@ export function buildMemoryArchivePrompt(
   ].join("\n");
 }
 
+/** 会话绑定工作区：一次归纳同时产出全局记忆与项目记忆 */
+function buildDualScopePrompt(
+  input: MemoryArchivePromptInput,
+  project: NonNullable<MemoryArchivePromptInput["project"]>,
+): string {
+  const globalKindLines = GLOBAL_MEMORY_KINDS.map(
+    (kind) => `- ${kind}：${KIND_DESCRIPTIONS[kind]}`,
+  ).join("\n");
+  const projectKindLines = PROJECT_MEMORY_KINDS.map(
+    (kind) => `- ${kind}：${PROJECT_KIND_DESCRIPTIONS[kind]}`,
+  ).join("\n");
+
+  const globalExisting =
+    input.existing.length > 0
+      ? input.existing.map(existingMemoryLine).join("\n")
+      : "（暂无已有记忆）";
+  const projectExisting =
+    project.existing.length > 0
+      ? project.existing.map(existingMemoryLine).join("\n")
+      : "（暂无已有项目记忆）";
+
+  const previousParts: string[] = [];
+  if (input.previousUser?.trim()) {
+    previousParts.push(`用户：${input.previousUser.trim()}`);
+  }
+  if (input.previousAssistant?.trim()) {
+    previousParts.push(`助手：${input.previousAssistant.trim()}`);
+  }
+  const previousBlock =
+    previousParts.length > 0
+      ? previousParts.join("\n\n")
+      : "（无上一轮对话）";
+
+  const projectLine = project.cwd
+    ? `名称：${project.name}（工作目录：${project.cwd}）`
+    : `名称：${project.name}`;
+
+  return [
+    "你是 Nova 的记忆整理助手。请从对话中同时归纳两类长期记忆——全局记忆（跨项目生效的用户偏好）与项目记忆（只对当前项目成立的长期知识），并分别与已有记忆去重。",
+    "",
+    "## 作用域（scope 必须从以下 2 个值中选择）",
+    "- global：对所有回答者、所有项目都成立的用户偏好或纠偏反馈；",
+    "- project：只对当前项目成立、对未来在该项目的会话有复用价值的事实、约定、决策、踩坑或术语。",
+    "",
+    "## 当前项目",
+    projectLine,
+    "",
+    "## 全局记忆分类（scope=global 时 kind 必须从以下 7 个值中选择）",
+    globalKindLines,
+    "",
+    "## 项目记忆分类（scope=project 时 kind 必须从以下 6 个值中选择）",
+    projectKindLines,
+    "",
+    "## 当前已有的全局记忆（供语义对比）",
+    globalExisting,
+    "",
+    "## 当前已有的项目记忆（供语义对比）",
+    projectExisting,
+    "",
+    "## 上一轮问答（仅用于消歧指代，不作为新信号来源）",
+    previousBlock,
+    "",
+    "## 本轮问答（核心依据）",
+    `用户：${input.currentUser.trim()}`,
+    "",
+    `助手：${input.currentAssistant.trim() || "（无回复）"}`,
+    "",
+    "## 判定规则",
+    "1. 先判作用域：换一个完全无关的项目仍然成立 → global；只在当前项目成立 → project；",
+    "2. 全局记忆只记录对所有回答者、所有项目成立的稳定偏好或纠偏反馈；不记：密钥/密码/Token、个人敏感信息、一次性任务状态、临时上下文、项目/代码库专属事实、助手自己说的话；",
+    "3. 项目记忆只记录当前项目长期稳定、有复用价值的项目知识；不记：仓库 README/CLAUDE.md/配置文件里已能直接看到的事实、一次性的任务进度/计划/待办、工具输出原文、大段代码、报错堆栈、密钥、用户个人偏好（属于 global）、助手自己说的话；",
+    "4. 如果本轮没有值得记录的内容，返回 {\"ops\": []}，不要硬凑；",
+    "5. 一条记忆只表达一个原子事实或偏好，用与用户本轮消息相同的语言写一句完整的话，不超过 200 字；",
+    "6. 归纳候选后，分别与【当前已有的全局记忆】或【当前已有的项目记忆】中同一 scope、同一分类的条目做语义对比（不是字面匹配，而是意思是否相同）：",
+    "   - 没有语义等价的条目 → op=\"add\"，targetId 填 \"\"；",
+    "   - 同一个偏好/事实但新表述更准确 / 更完整 → op=\"update\"，targetId 填对应已有条目 id；",
+    "   - 同一个偏好/事实的不同侧面可以整合成一句更完整的表述 → op=\"merge\"，targetId 填对应已有条目 id；",
+    "   - 已有等价内容，或候选只是重复 → op=\"skip\"，targetId 填对应已有条目 id（没有则填 \"\"）；",
+    "7. 不得把不同主题合并成一条；不得用新候选替换语义不同的已有条目；targetId 必须来自与 scope 相同的已有记忆列表；",
+    "8. importance 取 1-5（5 最重要）；confidence 取 0-1；reason 用一句话说明本次决策理由。",
+    "",
+    "## 输出",
+    "只输出一个符合给定 JSON Schema 的对象：{\"ops\": [...]}，不要输出任何额外文字。",
+  ].join("\n");
+}
+
 export const MEMORY_ARCHIVE_SCHEMA = {
   type: "object",
   properties: {
@@ -392,14 +501,25 @@ export const MEMORY_ARCHIVE_SCHEMA = {
             type: "string",
             enum: ["add", "update", "merge", "skip"],
           },
+          scope: {
+            type: "string",
+            enum: ["global", "project"],
+            description:
+              "记忆作用域：global=全局记忆，project=项目记忆（仅会话绑定工作区时可用）；缺省时按 kind 推断",
+          },
           targetId: {
             type: "string",
             description: "update / merge / skip 时对应的已有记忆 id；add 时为空字符串",
           },
           kind: {
             type: "string",
-            enum: [...GLOBAL_MEMORY_KINDS],
-            description: "记忆分类",
+            enum: Array.from(
+              new Set<string>([
+                ...GLOBAL_MEMORY_KINDS,
+                ...PROJECT_MEMORY_KINDS,
+              ]),
+            ),
+            description: "记忆分类（需与 scope 允许的分类匹配）",
           },
           content: {
             type: "string",
@@ -433,6 +553,7 @@ export type MemoryArchiveOpName = "add" | "update" | "merge" | "skip";
 
 export interface MemoryArchiveOp {
   op: MemoryArchiveOpName;
+  scope?: unknown;
   targetId: string | null;
   kind: unknown;
   content: unknown;
@@ -493,6 +614,7 @@ export function parseMemoryArchiveOps(raw: string): MemoryArchiveOp[] {
     const target = toText(record.targetId).trim();
     ops.push({
       op,
+      scope: record.scope,
       targetId: target ? target : null,
       kind: record.kind,
       content: record.content,
@@ -502,4 +624,21 @@ export function parseMemoryArchiveOps(raw: string): MemoryArchiveOp[] {
     });
   }
   return ops;
+}
+
+/**
+ * 归一化模型给出的 op 作用域：
+ * - 显式 global / project 优先；project 仅在会话绑定了工作区时有效（否则丢弃返回 null）；
+ * - 缺省或非法值按 kind 推断：项目专属分类且在项目上下文 → project，否则 global。
+ */
+export function resolveMemoryArchiveScope(
+  op: Pick<MemoryArchiveOp, "scope" | "kind">,
+  hasProject: boolean,
+): "global" | "project" | null {
+  const raw = typeof op.scope === "string" ? op.scope.trim().toLowerCase() : "";
+  if (raw === "global") return "global";
+  if (raw === "project") return hasProject ? "project" : null;
+  const kind = typeof op.kind === "string" ? op.kind : "";
+  if (hasProject && PROJECT_ONLY_KINDS.has(kind)) return "project";
+  return "global";
 }

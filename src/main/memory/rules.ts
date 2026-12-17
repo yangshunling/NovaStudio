@@ -12,7 +12,6 @@ import { createHash } from "crypto";
 import {
   MEMORY_CONTENT_MAX_LENGTH,
   MEMORY_KINDS_BY_SCOPE,
-  isMemoryKind,
   type MemoryScope,
 } from "../../shared/memory";
 import type { MemoryDraft, MemoryKind } from "../../shared/types";
@@ -66,7 +65,12 @@ export function hashMemoryContent(content: string): string {
 
 function normalizeKind(kind: unknown, scope: MemoryScope): MemoryKind {
   const allowed = MEMORY_KINDS_BY_SCOPE[scope.kind];
-  if (isMemoryKind(kind) && allowed.includes(kind)) return kind;
+  if (
+    typeof kind === "string" &&
+    (allowed as readonly string[]).includes(kind)
+  ) {
+    return kind as MemoryKind;
+  }
   return "other";
 }
 

@@ -15,7 +15,7 @@ import type {
   MemorySource,
 } from "../../../shared/types";
 import {
-  GLOBAL_MEMORY_KINDS,
+  MEMORY_KINDS_BY_SCOPE,
   type MemoryScope,
 } from "../../../shared/memory";
 
@@ -23,9 +23,12 @@ import {
 // 行映射
 // ============================================================================
 
-function toMemoryKind(value: unknown): MemoryKind {
-  return typeof value === "string" &&
-    (GLOBAL_MEMORY_KINDS as readonly string[]).includes(value)
+function toMemoryKind(
+  value: unknown,
+  scopeKind: MemoryScopeKind,
+): MemoryKind {
+  const allowed = MEMORY_KINDS_BY_SCOPE[scopeKind] as readonly string[];
+  return typeof value === "string" && allowed.includes(value)
     ? (value as MemoryKind)
     : "other";
 }
@@ -35,11 +38,12 @@ function toScopeKind(value: unknown): MemoryScopeKind {
 }
 
 function rowToMemory(row: any): MemoryItem {
+  const scopeKind = toScopeKind(row.scope_kind);
   return {
     id: row.id,
-    scopeKind: toScopeKind(row.scope_kind),
+    scopeKind,
     scopeId: row.scope_id ?? "",
-    kind: toMemoryKind(row.kind),
+    kind: toMemoryKind(row.kind, scopeKind),
     content: row.content ?? "",
     importance:
       typeof row.importance === "number" && Number.isFinite(row.importance)
@@ -253,6 +257,26 @@ export function deleteMemoriesByScope(
   return ctx
     .prepare("DELETE FROM memories WHERE scope_kind = ? AND scope_id = ?")
     .run(scope.kind, scope.id).changes;
+}
+
+/** 删除某作用域的全部记忆数据（memories / memory_jobs / memory_ingestions） */
+export function deleteMemoryScopeData(
+  ctx: DbContext,
+  scope: MemoryScope,
+): void {
+  ctx.transaction(() => {
+    ctx
+      .prepare("DELETE FROM memories WHERE scope_kind = ? AND scope_id = ?")
+      .run(scope.kind, scope.id);
+    ctx
+      .prepare("DELETE FROM memory_jobs WHERE scope_kind = ? AND scope_id = ?")
+      .run(scope.kind, scope.id);
+    ctx
+      .prepare(
+        "DELETE FROM memory_ingestions WHERE scope_kind = ? AND scope_id = ?",
+      )
+      .run(scope.kind, scope.id);
+  });
 }
 
 /** 清空全部记忆数据（三张表），供「清空全部记忆」使用 */

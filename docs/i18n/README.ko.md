@@ -4,10 +4,10 @@
 
 <p align="center">
   <a href="https://github.com/yangshunling/NovaStudio/releases"><img src="https://img.shields.io/github/v/release/yangshunling/NovaStudio?style=flat&amp;label=version&amp;color=2EA44F" alt="최신 버전" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="플랫폼: Windows, macOS, Linux" />
-  <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="라이선스: MIT" />
   <img src="https://img.shields.io/badge/Electron-31-47848F?style=flat&amp;logo=electron&amp;logoColor=white" alt="Electron: 31" />
   <img src="https://img.shields.io/badge/React-18-61DAFB?style=flat&amp;logo=react&amp;logoColor=white" alt="React: 18" />
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="플랫폼: Windows, macOS, Linux" />
+  <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="라이선스: MIT" />
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
 
 <h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>Nova Studio 다운로드</ins></a></h3>
 
-<p align="center">v1.0.0 · Windows x64 · macOS(Intel / Apple Silicon) · Linux(AppImage / deb)</p>
+<p align="center">Windows x64 · macOS(Intel / Apple Silicon) · Linux(AppImage / deb)</p>
 
 <p align="center">
   <a href="../../resources/preview/封面.png"><img src="../../resources/preview/封面.png" alt="Nova Studio 브랜드 커버: 창 하나로 AI 디지털 팀 전체를 관리" width="100%" /></a>
@@ -110,17 +110,17 @@ Nova를 떠나지 않고도 오른쪽에 파일 트리, Git 상태, 터미널이
 
 ## 06 · 사용량 통계
 
-모든 대화, 워크플로, 자동화 실행이 로컬 사용량 원장에 기록되어 토큰 소비와 비용을 한눈에 볼 수 있습니다.
+모든 대화, 워크플로, 자동화 실행이 로컬 사용량 원장에 기록됩니다.
 
 <p align="center"><a href="../../resources/preview/用量统计.png"><img src="../../resources/preview/用量统计.png" alt="사용량 통계: 개요 지표, 토큰 소비 누적 차트, 토큰 구성, 시간대 히트맵, 세션 Top 랭킹" width="100%"></a></p>
 
 <p align="center"><sub>구간 개요 · 토큰 추세와 구성 · 시간대 히트맵 · 세션 Top 랭킹</sub></p>
 
-- 구간 개요: 총 소비, 비용, 대화 턴, 턴당 평균, 활성 세션, 일평균, 피크, 캐시 읽기 비율을 오늘 / 최근 7일 / 최근 30일 / 최근 90일 / 전체 기준으로 표시하며, 오늘은 시간별, 90일은 주별, 나머지는 일별로 집계합니다.
-- 추세와 구성: 토큰 유형(입력 / 캐시 쓰기 / 캐시 읽기 / 출력)별 누적 차트와 표 전환, 임의 시간 구간을 클릭해 상세 내역 확인, 캐시 적중률 제공.
-- 다차원 분석: 7 × 24 시간대 히트맵, 세션 Top 랭킹, 출처(대화 / 워크플로 / 자동화), 디지털 직원, 모델, 워크스페이스별 분포 순위.
-- 필터와 내보내기: 출처, 디지털 직원, 모델로 모든 카드를 필터링하고 필터 컨텍스트가 포함된 Excel 상세 내역을 한 번에 내보냅니다.
-- 비용은 CLI가 보고한 값을 우선 사용하며, 보고되지 않은 경우 모델 단가로 추정해 추정치로 표시합니다.
+- 구간 개요: 토큰, 비용, 대화 턴, 캐시 읽기 비율을 오늘 / 최근 7일 / 최근 30일 / 최근 90일 / 전체 기준으로 표시.
+- 추세와 구성: 토큰 유형별 누적 차트, 표 보기 전환 및 클릭 시 상세 내역 표시.
+- 다차원 분석: 시간대 히트맵, 세션 Top 랭킹, 출처·디지털 직원·모델·워크스페이스별 순위.
+- 필터와 내보내기: 출처·디지털 직원·모델로 필터링하고 Excel 상세 내역을 한 번에 내보내기.
+- 비용은 CLI 보고 값을 우선 사용하며, 미보고 시 모델 단가로 추정.
 
 <a name="local-first"></a>
 
@@ -137,9 +137,6 @@ Nova 클라우드 계정, 모델 호스팅, 지식 베이스 벡터화, 다중 �
 ### 설치 및 사용
 
 1. **Nova Studio 설치** — [Releases](https://github.com/yangshunling/NovaStudio/releases)에서 사용 중인 플랫폼에 맞는 설치 패키지를 내려받거나, 아래 안내대로 소스에서 실행합니다.
-   - **Windows**: `NovaStudio-<version>-win-x64.exe`
-   - **macOS**: `NovaStudio-<version>-mac-x64.dmg`(Intel) 또는 `NovaStudio-<version>-mac-arm64.dmg`(Apple Silicon)
-   - **Linux**: `NovaStudio-<version>-linux-x86_64.AppImage` 또는 `NovaStudio-<version>-linux-amd64.deb`
 2. **Nova Studio 실행** — 로컬 Claude Code를 자동으로 감지합니다.
 3. **Claude Code 설치** — 설치가 감지되지 않으면 원클릭 설치를 클릭합니다.
 4. **세션 시작** — 바로 대화를 시작하고, 파일 접근이 필요할 때 워크스페이스를 연결합니다.
@@ -187,10 +184,9 @@ npm run package:linux # Linux AppImage / deb를 release/에 패키징
 - **자산**: MCP, Skill, 지식 베이스, 프롬프트 통합 관리.
 - **자동화**: 트리거, 태스크 보드, 할 일, 주간 보고서.
 - **워크스페이스**: 파일 편집, Git, 터미널.
-- **전역 기억**: 기억 관리 페이지에서 프로젝트를 넘나드는 공통 선호를 관리하고, 채팅 턴에서 키워드가 일치하면 자동 아카이브하며, 세션 스냅샷으로 시스템 프롬프트에 주입.
 - **관측성**: 로컬 사용량 원장, 통계, Excel 내보내기.
 - **배포**: Windows / macOS / Linux 패키징, CI 릴리스, 업데이트 확인.
-- **국제화**: 클라이언트 UI에서 간체/번체 중국어, 영어, 한국어, 일본어, 스페인어, 러시아어 7개 언어 전환 지원.
+- **전역 기억**: 기억 관리 페이지에서 프로젝트를 넘나드는 공통 선호를 관리.
 
 ### 다음
 

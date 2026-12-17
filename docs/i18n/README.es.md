@@ -4,10 +4,10 @@
 
 <p align="center">
   <a href="https://github.com/yangshunling/NovaStudio/releases"><img src="https://img.shields.io/github/v/release/yangshunling/NovaStudio?style=flat&amp;label=version&amp;color=2EA44F" alt="Última versión" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="Plataforma: Windows, macOS, Linux" />
-  <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="Licencia: MIT" />
   <img src="https://img.shields.io/badge/Electron-31-47848F?style=flat&amp;logo=electron&amp;logoColor=white" alt="Electron: 31" />
   <img src="https://img.shields.io/badge/React-18-61DAFB?style=flat&amp;logo=react&amp;logoColor=white" alt="React: 18" />
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="Plataforma: Windows, macOS, Linux" />
+  <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="Licencia: MIT" />
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
 
 <h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>Descargar Nova Studio</ins></a></h3>
 
-<p align="center">v1.0.0 · Windows x64 · macOS (Intel y Apple Silicon) · Linux (AppImage / deb)</p>
+<p align="center">Windows x64 · macOS (Intel y Apple Silicon) · Linux (AppImage / deb)</p>
 
 <p align="center">
   <a href="../../resources/preview/封面.png"><img src="../../resources/preview/封面.png" alt="Portada de Nova Studio: una ventana para todo tu equipo digital de IA" width="100%" /></a>
@@ -110,17 +110,17 @@ Un árbol de archivos persistente, estado de Git y terminal a la derecha, sin sa
 
 ## 06 · Estadísticas de uso
 
-Cada chat, flujo de trabajo y ejecución automatizada se registra en un libro de uso local, para que el consumo de tokens y el coste estén siempre claros.
+Cada chat, flujo de trabajo y ejecución automatizada se registra en un libro de uso local.
 
 <p align="center"><a href="../../resources/preview/用量统计.png"><img src="../../resources/preview/用量统计.png" alt="Estadísticas de uso: métricas generales, gráfico apilado de consumo de tokens, composición de tokens, mapa de calor por franja horaria y sesiones destacadas" width="100%"></a></p>
 
 <p align="center"><sub>Resumen por rango · tendencia y composición de tokens · mapa de calor horario · sesiones destacadas</sub></p>
 
-- Resumen por rango: tokens totales, coste, turnos, media por turno, sesiones activas, media diaria, pico y porcentaje de lectura de caché, con Hoy / 7 días / 30 días / 90 días / Todo; hoy se agrupa por horas, 90 días por semanas y el resto por días.
-- Tendencia y composición: apilado por tipo de token (entrada / escritura de caché / lectura de caché / salida), con cambio entre gráfico y tabla; haz clic en cualquier intervalo para ver su desglose, junto a la tasa de acierto de caché.
-- Análisis multidimensional: mapa de calor 7 × 24 por franja horaria, ranking de sesiones destacadas y ranking por origen (chat / flujo de trabajo / automatización), empleado digital, modelo y espacio de trabajo.
-- Filtros y exportación: filtra todas las tarjetas por origen, empleado digital y modelo, y exporta a Excel los detalles filtrados con un clic.
-- El coste proviene del informe del CLI cuando está disponible; en caso contrario se estima según el precio del modelo y se marca como estimado.
+- Resumen por rango: tokens, coste, turnos y porcentaje de lectura de caché, con Hoy / 7 días / 30 días / 90 días / Todo.
+- Tendencia y composición: gráfico apilado de tokens con vista de tabla y desglose al hacer clic.
+- Análisis multidimensional: mapa de calor horario, sesiones destacadas y rankings por origen, empleado digital, modelo y espacio de trabajo.
+- Filtros y exportación: filtra por origen, empleado digital y modelo y exporta los detalles a Excel con un clic.
+- El coste proviene del informe del CLI cuando está disponible; si no, se estima según el precio del modelo.
 
 <a name="local-first"></a>
 
@@ -137,9 +137,6 @@ Sin cuentas en la nube de Nova, alojamiento de modelos, vectorización de bases 
 ### Instalar y usar
 
 1. **Instala Nova Studio** — descarga el instalador para tu plataforma desde [Releases](https://github.com/yangshunling/NovaStudio/releases) o ejecútalo desde el código fuente como se describe abajo.
-   - **Windows**: `NovaStudio-<version>-win-x64.exe`
-   - **macOS**: `NovaStudio-<version>-mac-x64.dmg` (Intel) o `NovaStudio-<version>-mac-arm64.dmg` (Apple Silicon)
-   - **Linux**: `NovaStudio-<version>-linux-x86_64.AppImage` o `NovaStudio-<version>-linux-amd64.deb`
 2. **Inicia Nova Studio** — detecta automáticamente el Claude Code local.
 3. **Instala Claude Code** — si no se detecta, haz clic en instalación con un clic.
 4. **Empieza una sesión** — chatea directamente; vincula un espacio de trabajo cuando necesites acceso a archivos.
@@ -187,10 +184,9 @@ npm run package:linux # Empaquetar AppImage / deb de Linux en release/
 - **Recursos**: gestión unificada de MCP, Skill, bases de conocimiento y prompts.
 - **Automatización**: disparadores, tablero de tareas, pendientes e informes semanales.
 - **Espacio de trabajo**: edición de archivos, Git y terminal.
-- **Memoria global**: gestiona preferencias comunes entre proyectos en la página de memoria, archiva automáticamente cuando un turno de chat coincide con palabras clave y las inyecta en el prompt del sistema como instantánea por sesión.
 - **Observabilidad**: libro de uso local, estadísticas y exportación a Excel.
 - **Entrega**: paquetes para Windows / macOS / Linux, lanzamientos con CI y comprobación de actualizaciones.
-- **Internacionalización**: interfaz del cliente con 7 idiomas: chino simplificado/tradicional, inglés, coreano, japonés, español y ruso.
+- **Memoria global**: gestiona preferencias comunes entre proyectos en la página de memoria.
 
 ### Próximamente
 

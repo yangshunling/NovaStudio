@@ -1,12 +1,14 @@
 /**
  * 记忆领域模型
  *
- * v1 只启用全局作用域；scopeKind / scopeId 为后续员工 / 项目（工作区）记忆预留。
+ * 作用域：global（全局记忆）与 project（项目 / 工作区记忆）已启用；
+ * employee 为后续员工记忆预留。
  */
 
 export type MemoryScopeKind = "global" | "employee" | "project";
 
-export type MemoryKind =
+/** 全局记忆分类（6+1） */
+export type GlobalMemoryKind =
   | "identity"
   | "communication"
   | "collaboration"
@@ -14,6 +16,28 @@ export type MemoryKind =
   | "output"
   | "environment"
   | "other";
+
+/** 项目记忆分类 */
+export type ProjectMemoryKind =
+  | "convention"
+  | "decision"
+  | "pitfall"
+  | "fact"
+  | "term"
+  | "other";
+
+/** 员工记忆分类（预留） */
+export type EmployeeMemoryKind =
+  | "preference"
+  | "convention"
+  | "pitfall"
+  | "fact"
+  | "other";
+
+export type MemoryKind =
+  | GlobalMemoryKind
+  | ProjectMemoryKind
+  | EmployeeMemoryKind;
 
 export type MemoryStatus = "active" | "archived";
 

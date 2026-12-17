@@ -23,6 +23,8 @@ import { deleteProject, getProject } from "../db/repositories/projects";
 import { clearSessionCliRef, deleteSession, listSessionIdsByProject, listWorkflowSessionIdsWithCliRef } from "../db/repositories/sessions";
 import { deleteWorkflowRun, deleteWorkflowRuns } from "../db/repositories/workflow-runs";
 import { deleteWorkflow, listWorkflowsByWorkspace } from "../db/repositories/workflows";
+import { deleteMemoryScopeData } from "../db/repositories/memories";
+import { removeScopeMemoryFile } from "../memory/store";
 import { removeSessionRuntime } from "../sessions/runtime";
 import type { Workflow } from "../../shared/types";
 
@@ -111,6 +113,11 @@ export async function deleteWorkspaceData(
   const projectSessionIds = listSessionIdsByProject(ctx, projectId);
   await deps.service.releaseProject(projectId);
   deleteProject(ctx, projectId);
+
+  // 工作区的项目记忆随工作区一起清理（全局记忆不受影响）
+  const projectScope = { kind: "project" as const, id: projectId };
+  deleteMemoryScopeData(ctx, projectScope);
+  await removeScopeMemoryFile(projectScope);
 
   // 会话级运行时目录随会话一起清理；工作流会话没有这类目录，幂等
   await Promise.all(

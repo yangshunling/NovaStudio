@@ -4,10 +4,10 @@
 
 <p align="center">
   <a href="https://github.com/yangshunling/NovaStudio/releases"><img src="https://img.shields.io/github/v/release/yangshunling/NovaStudio?style=flat&amp;label=version&amp;color=2EA44F" alt="最新版本" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="平台：Windows、macOS、Linux" />
-  <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="许可：MIT" />
   <img src="https://img.shields.io/badge/Electron-31-47848F?style=flat&amp;logo=electron&amp;logoColor=white" alt="Electron：31" />
   <img src="https://img.shields.io/badge/React-18-61DAFB?style=flat&amp;logo=react&amp;logoColor=white" alt="React：18" />
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="平台：Windows、macOS、Linux" />
+  <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="许可：MIT" />
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
 
 <h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>下载 Nova Studio</ins></a></h3>
 
-<p align="center">v1.0.0 · Windows x64 · macOS（Intel 与 Apple 芯片）· Linux（AppImage / deb）</p>
+<p align="center">Windows x64 · macOS（Intel 与 Apple 芯片）· Linux（AppImage / deb）</p>
 
 <p align="center">
   <a href="../../resources/preview/封面.png"><img src="../../resources/preview/封面.png" alt="Nova Studio 品牌封面：一个窗口，管理你的整个 AI 数字团队" width="100%" /></a>
@@ -110,17 +110,17 @@ Skill、MCP、知识库与提示词统一沉淀为可引用的资产，按需绑
 
 ## 06 · 用量统计
 
-每一次对话、工作流与自动化运行都会记入本地用量账本，token 消耗与费用一目了然。
+每一次对话、工作流与自动化运行都会记入本地用量账本。
 
 <p align="center"><a href="../../resources/preview/用量统计.png"><img src="../../resources/preview/用量统计.png" alt="用量统计：总览指标、token 消耗堆叠图、Token 构成、时段热力图与会话 Top 榜" width="100%"></a></p>
 
 <p align="center"><sub>区间总览 · token 趋势与构成 · 时段热力图 · 会话 Top 榜</sub></p>
 
-- 区间总览：总消耗、费用、对话轮次、平均每轮、活跃会话、日均、峰值与缓存读占，按今日 / 近 7 天 / 近 30 天 / 近 90 天 / 全部切换；今日按小时、90 天按周、其余按天分桶。
-- 趋势与构成：按 token 类型（输入 / 缓存写 / 缓存读 / 输出）堆叠展示，可在图表与表格间切换；点击任意时间桶展开明细，并给出缓存命中率。
-- 多维分析：7 × 24 时段热力图、会话 Top 榜，以及来源（对话 / 工作流 / 自动化）、数字员工、模型与工作区分布排行。
-- 筛选与导出：按来源、数字员工与模型筛选所有卡片，一键导出带筛选上下文的 Excel 明细。
-- 费用口径以 CLI 回报为准；未回报时按模型价目估算，并在页面标注。
+- 区间总览：token 总消耗、费用、轮次与缓存读占比，按今日 / 近 7 天 / 近 30 天 / 近 90 天 / 全部切换。
+- 趋势与构成：token 类型堆叠图，支持表格视图与点击展开明细。
+- 多维分析：时段热力图、会话 Top 榜，以及来源、数字员工、模型与工作区排行。
+- 筛选与导出：按来源、数字员工与模型筛选，一键导出 Excel 明细。
+- 费用以 CLI 回报为准；未回报时按模型价目估算。
 
 <a name="local-first"></a>
 
@@ -137,9 +137,6 @@ Skill、MCP、知识库与提示词统一沉淀为可引用的资产，按需绑
 ### 安装使用
 
 1. **安装 Nova Studio** —— 从 [Releases](https://github.com/yangshunling/NovaStudio/releases) 下载对应平台的安装包，或按下方说明从源码运行。
-   - **Windows**：`NovaStudio-<version>-win-x64.exe`
-   - **macOS**：`NovaStudio-<version>-mac-x64.dmg`（Intel）或 `NovaStudio-<version>-mac-arm64.dmg`（Apple 芯片）
-   - **Linux**：`NovaStudio-<version>-linux-x86_64.AppImage` 或 `NovaStudio-<version>-linux-amd64.deb`
 2. **启动 Nova Studio** —— 自动检测本机 Claude Code。
 3. **安装 Claude Code** —— 若检测到未安装，点击一键安装。
 4. **新建会话** —— 直接开始对话，需要读写文件时再绑定工作区。
@@ -187,10 +184,9 @@ npm run package:linux # 打包 Linux AppImage / deb 到 release/
 - **资产**：统一管理 MCP、Skill、知识库与提示词。
 - **自动化**：定时触发器、任务看板、待办与周报。
 - **工作区**：文件编辑、Git 与终端。
-- **全局记忆**：记忆管理页维护跨项目通用偏好，聊天轮次命中关键词后自动归档，并按会话快照注入系统提示词。
 - **可观测性**：本地用量账本、统计与 Excel 导出。
 - **交付**：Windows / macOS / Linux 打包、CI 发布与更新检测。
-- **国际化**：客户端界面支持简体中文、繁體中文、English、한국어、日本語、Español、Русский 共 7 种语言切换。
+- **全局记忆**：记忆管理页维护跨项目通用偏好。
 
 ### 接下来
 
