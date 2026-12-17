@@ -449,6 +449,7 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.multiSelect": "Multi-select",
   "chat.session.deleteSession": "Delete session",
   "chat.session.loadingAria": "Loading session list",
+  "chat.session.showMore": "Show more ({{count}} remaining)",
 
   // ---------------------------------------------------------------------------
   // Thinking / tool cards

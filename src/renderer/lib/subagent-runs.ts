@@ -226,7 +226,7 @@ export function groupAssistantEvents(events: AgentEvent[]): RenderItem[] {
       continue;
     }
 
-    if (ev.type === "usage" || ev.type === "done" || ev.type === "message_end") {
+    if (ev.type === "usage" || ev.type === "message_end") {
       // 旁路元数据不打断委派分组
       if (ev.type === "message_end") {
         flushGroup();

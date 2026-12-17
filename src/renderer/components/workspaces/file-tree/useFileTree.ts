@@ -24,6 +24,12 @@ import {
   type TreeExpansionSource,
 } from "../../../lib/tree-expansion";
 
+/** 恢复展开目录时同时读取的最大目录数 */
+const RESTORE_CONCURRENCY = 4;
+
+/** 搜索结果最多渲染的条数（超出时界面给出截断提示） */
+export const SEARCH_RESULT_LIMIT = 300;
+
 interface UseFileTreeOptions {
   projectId: string;
   /** 展开状态持久化来源，同时作为文件监听来源标识 */
@@ -46,6 +52,12 @@ interface FileTreeController {
   setQuery: (query: string) => void;
   reload: () => void;
   toggleDirectory: (entry: FileEntry) => Promise<void>;
+  /**
+   * 定位并展开某个目录（含全部祖先），按需补读缺失的子目录。
+   * 用于搜索结果跳转：不能用 toggle，否则已展开目录反而会被收起、
+   * 祖先未展开时清空搜索后仍看不到目标。
+   */
+  revealDirectory: (relativePath: string) => Promise<void>;
   retryDirectory: (entry: FileEntry) => Promise<void>;
   /** 删除成功后同步剔除已缓存的节点、子目录与展开记录 */
   removeEntryFromTree: (entry: FileEntry) => void;
@@ -74,6 +86,10 @@ export function useFileTree({
   const expandedPathsRef = useRef(expandedPaths);
   expandedPathsRef.current = expandedPaths;
 
+  /** 定位展开时避免重复读取已经缓存的目录 */
+  const childrenByPathRef = useRef(childrenByPath);
+  childrenByPathRef.current = childrenByPath;
+
   const reload = useCallback(() => setReloadKey((value) => value + 1), []);
 
   // 根目录懒加载
@@ -83,8 +99,9 @@ export function useFileTree({
     setChildrenByPath({});
     setDirErrors({});
     // 重载（Vite 热更新 / 视图重新挂载）后恢复上次展开的目录
-    const restored = readExpandedPaths(projectId, source);
-    setExpandedPaths(restored);
+    const restoredSet = readExpandedPaths(projectId, source);
+    const restored = [...restoredSet];
+    setExpandedPaths(restoredSet);
     setError(null);
 
     if (!projectId) {
@@ -110,36 +127,47 @@ export function useFileTree({
         });
       });
 
-    // 恢复展开状态时把子目录一并读回来，避免出现「展开但内容为空」
-    for (const dir of restored) {
-      setLoadingPaths((current) => new Set(current).add(dir));
-      ipc
-        .listFiles(projectId, dir)
-        .then((entries) => {
-          if (cancelled) return;
-          setChildrenByPath((current) => ({ ...current, [dir]: entries }));
-        })
-        .catch((err) => {
-          // 目录已不存在 / 无权限：移除展开标记并记录该目录的错误，避免展开但空白
-          if (cancelled) return;
-          setDirErrors((current) => ({ ...current, [dir]: toMessage(err) }));
-          setExpandedPaths((current) => {
-            if (!current.has(dir)) return current;
-            const next = new Set(current);
-            next.delete(dir);
-            writeExpandedPaths(projectId, next, source);
-            return next;
-          });
-        })
-        .finally(() => {
-          if (cancelled) return;
-          setLoadingPaths((current) => {
-            const next = new Set(current);
-            next.delete(dir);
-            return next;
-          });
-        });
-    }
+    // 恢复展开状态时把子目录一并读回来，避免出现「展开但内容为空」。
+    // 分批读取，每批最多 RESTORE_CONCURRENCY 个，避免瞬时并发过多。
+    void (async () => {
+      for (
+        let start = 0;
+        start < restored.length;
+        start += RESTORE_CONCURRENCY
+      ) {
+        if (cancelled) return;
+        const batch = restored.slice(start, start + RESTORE_CONCURRENCY);
+        await Promise.all(
+          batch.map(async (dir) => {
+            setLoadingPaths((current) => new Set(current).add(dir));
+            try {
+              const entries = await ipc.listFiles(projectId, dir);
+              if (cancelled) return;
+              setChildrenByPath((current) => ({ ...current, [dir]: entries }));
+            } catch (err) {
+              // 目录已不存在 / 无权限：移除展开标记并记录该目录的错误，避免展开但空白
+              if (cancelled) return;
+              setDirErrors((current) => ({ ...current, [dir]: toMessage(err) }));
+              setExpandedPaths((current) => {
+                if (!current.has(dir)) return current;
+                const next = new Set(current);
+                next.delete(dir);
+                writeExpandedPaths(projectId, next, source);
+                return next;
+              });
+            } finally {
+              if (!cancelled) {
+                setLoadingPaths((current) => {
+                  const next = new Set(current);
+                  next.delete(dir);
+                  return next;
+                });
+              }
+            }
+          }),
+        );
+      }
+    })();
 
     return () => {
       cancelled = true;
@@ -222,6 +250,73 @@ export function useFileTree({
       });
     }
   };
+
+  /** 展开目标目录及其所有祖先，并加载尚未缓存的目录内容 */
+  const revealDirectory = useCallback(
+    async (relativePath: string) => {
+      const activeProjectId = projectIdRef.current;
+      if (!activeProjectId) return;
+      const segments = relativePath.split("/").filter(Boolean);
+      if (segments.length === 0) return;
+
+      const chain: string[] = [];
+      let accumulated = "";
+      for (const segment of segments) {
+        accumulated = accumulated ? `${accumulated}/${segment}` : segment;
+        chain.push(accumulated);
+      }
+
+      const previous = expandedPathsRef.current;
+      const next = new Set(previous);
+      for (const dir of chain) next.add(dir);
+      if (next.size !== previous.size) {
+        expandedPathsRef.current = next;
+        setExpandedPaths(next);
+        writeExpandedPaths(activeProjectId, next, source);
+      }
+
+      setDirErrors((current) => {
+        let changed = false;
+        const copy = { ...current };
+        for (const dir of chain) {
+          if (dir in copy) {
+            delete copy[dir];
+            changed = true;
+          }
+        }
+        return changed ? copy : current;
+      });
+
+      for (const dir of chain) {
+        if (childrenByPathRef.current[dir]) continue;
+        setLoadingPaths((current) => new Set(current).add(dir));
+        try {
+          const entries = await ipc.listFiles(activeProjectId, dir);
+          if (projectIdRef.current !== activeProjectId) return;
+          childrenByPathRef.current = {
+            ...childrenByPathRef.current,
+            [dir]: entries,
+          };
+          setChildrenByPath((current) => ({ ...current, [dir]: entries }));
+        } catch (err) {
+          if (projectIdRef.current !== activeProjectId) return;
+          setDirErrors((current) => ({
+            ...current,
+            [dir]: toMessage(err),
+          }));
+        } finally {
+          if (projectIdRef.current === activeProjectId) {
+            setLoadingPaths((current) => {
+              const nextLoading = new Set(current);
+              nextLoading.delete(dir);
+              return nextLoading;
+            });
+          }
+        }
+      }
+    },
+    [source],
+  );
 
   /** 目录读取失败后就地重试，成功后自动展开 */
   const retryDirectory = async (entry: FileEntry) => {
@@ -309,6 +404,7 @@ export function useFileTree({
     setQuery,
     reload,
     toggleDirectory,
+    revealDirectory,
     retryDirectory,
     removeEntryFromTree,
   };

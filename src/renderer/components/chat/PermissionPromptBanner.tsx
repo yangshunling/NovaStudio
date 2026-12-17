@@ -160,8 +160,8 @@ function AskQuestionCard({
 
   return (
     <div
-      role="alert"
-      aria-live="assertive"
+      role="region"
+      aria-label={t("chat.permissionPrompt.askTitle")}
       className="mb-2 rounded-md border border-accent/30 bg-accent/5 px-2.5 py-2"
     >
       <div className="flex items-center gap-2">
@@ -276,7 +276,7 @@ function AskQuestionCard({
       </div>
 
       {error && (
-        <p className="mt-1.5 pl-5 ui-type-sub text-error">
+        <p role="alert" className="mt-1.5 pl-5 ui-type-sub text-error">
           {t("chat.permissionPrompt.deliveryError", { error })}
         </p>
       )}
@@ -392,8 +392,8 @@ export function PermissionPromptBanner() {
 
   return (
     <div
-      role="alert"
-      aria-live="assertive"
+      role="region"
+      aria-label={t("chat.permissionPrompt.title")}
       className="mb-2 rounded-md border border-error/30 bg-error-bg/25 px-2.5 py-2"
     >
       <div className="flex items-center gap-2">
@@ -457,7 +457,7 @@ export function PermissionPromptBanner() {
       </div>
 
       {error && (
-        <p className="mt-1.5 pl-5 ui-type-sub text-error">
+        <p role="alert" className="mt-1.5 pl-5 ui-type-sub text-error">
           {t("chat.permissionPrompt.deliveryError", { error })}
         </p>
       )}

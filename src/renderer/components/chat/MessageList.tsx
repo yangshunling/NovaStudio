@@ -159,9 +159,6 @@ function EventBlock({
       // 用量只在运行记录里保留，不在每条消息末尾展示
       return null;
 
-    case "done":
-      return null;
-
     default:
       return null;
   }

@@ -1,16 +1,15 @@
 /**
  * 工作区 Git 集成
  *
- * 与 status.ts（文件树标记）分开：这里提供 Git 面板需要的完整能力 ——
- * 暂存 / 未暂存 / 未跟踪、分支、diff、提交历史与提交操作。
+ * 这里提供 Git 面板需要的完整能力 —— 暂存 / 未暂存 / 未跟踪、分支、diff、
+ * 提交历史与提交操作；status.ts（文件树标记）复用这里的扫描结果与缓存。
  *
  * 所有命令都通过 execFile 以参数数组执行，不经过 shell，避免路径 / 分支名
  * 被解释成命令；文件路径统一相对工作区解析并做越界校验。
  */
 
-import { execFile } from "node:child_process";
-import { access, readFile, realpath } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { access, readFile } from "node:fs/promises";
+import { isAbsolute, join, resolve } from "node:path";
 import type { GitStatusKind } from "../../shared/types";
 import { clamp } from "../../shared/math";
 import {
@@ -27,66 +26,17 @@ import {
 import { isInside } from "../utils/paths";
 import { errorMessage } from "../../shared/error";
 import { getMainLocale, t } from "../i18n";
-import { invalidateGitStatusCache } from "./status";
+import {
+  GIT_DEFAULT_TIMEOUT_MS,
+  GIT_REMOTE_TIMEOUT_MS,
+  relativeToWorkspace,
+  resolveWorkspaceRoot,
+  runGit,
+} from "./exec";
 
-const GIT_TIMEOUT_MS = 20_000;
-/** 推送 / 拉取 / 获取要等网络，超时放宽 */
-const GIT_REMOTE_TIMEOUT_MS = 120_000;
-const GIT_MAX_BUFFER = 64 * 1024 * 1024;
+const GIT_TIMEOUT_MS = GIT_DEFAULT_TIMEOUT_MS;
 /** diff 超过这个长度就截断，避免渲染进程被超大 diff 卡死 */
 const MAX_DIFF_CHARS = 400_000;
-
-interface GitRunResult {
-  ok: boolean;
-  code: number;
-  stdout: string;
-  stderr: string;
-  message: string;
-}
-
-function runGit(
-  cwd: string,
-  args: string[],
-  timeoutMs = GIT_TIMEOUT_MS,
-  extraEnv?: NodeJS.ProcessEnv,
-): Promise<GitRunResult> {
-  return new Promise((resolveRun) => {
-    execFile(
-      "git",
-      ["-C", cwd, ...args],
-      {
-        encoding: "utf8",
-        windowsHide: true,
-        timeout: timeoutMs,
-        maxBuffer: GIT_MAX_BUFFER,
-        /*
-         * 所有用户提供的路径一律按字面量解释，禁止 git 把 `:(top)xxx`、
-         * 通配符等当作 pathspec 魔法（否则可能突破工作区目录边界）。
-         */
-        env: {
-          ...process.env,
-          GIT_LITERAL_PATHSPECS: "1",
-          ...extraEnv,
-        },
-      },
-      (error, stdout, stderr) => {
-        const code =
-          error && typeof (error as NodeJS.ErrnoException).code === "number"
-            ? Number((error as NodeJS.ErrnoException).code)
-            : error
-              ? 1
-              : 0;
-        resolveRun({
-          ok: !error,
-          code,
-          stdout: String(stdout ?? ""),
-          stderr: String(stderr ?? ""),
-          message: error instanceof Error ? error.message : "",
-        });
-      },
-    );
-  });
-}
 
 function emptyStatus(error: string, errorCode?: GitStatusDetail["errorCode"]): GitStatusDetail {
   return {
@@ -143,13 +93,20 @@ function formatStep(current: number | null, total: number | null): string | unde
  * - rebase 优先于 cherry-pick：rebase 每个提交都会写 CHERRY_PICK_HEAD
  * - rebase-apply 同时服务 `git am`，用 applying 文件区分
  */
-async function detectOperation(cwd: string): Promise<DetectedOperation | null> {
-  const result = await runGit(cwd, ["rev-parse", "--git-dir"]);
-  if (!result.ok) return null;
+async function detectOperation(
+  cwd: string,
+  gitDirOption?: string,
+): Promise<DetectedOperation | null> {
+  let gitDir = gitDirOption;
+  if (!gitDir) {
+    const result = await runGit(cwd, ["rev-parse", "--git-dir"]);
+    if (!result.ok) return null;
 
-  const raw = result.stdout.trim();
-  if (!raw) return null;
-  const gitDir = isAbsolute(raw) ? raw : resolve(cwd, raw);
+    const raw = result.stdout.trim();
+    if (!raw) return null;
+    gitDir = isAbsolute(raw) ? raw : resolve(cwd, raw);
+  }
+  if (!gitDir) return null;
 
   const rebaseMerge = join(gitDir, "rebase-merge");
   if (await pathExists(rebaseMerge)) {
@@ -230,10 +187,10 @@ async function detectOperation(cwd: string): Promise<DetectedOperation | null> {
 }
 
 /**
- * Git 面板状态的短 TTL 缓存 + 并发去重。
+ * Git 工作区状态的短 TTL 缓存 + 并发去重。
  *
- * `readStatusDetail` 每次会并发执行 rev-parse / status / detectOperation
- * 等多条 git 命令；文件树与控制台同时刷新、或轮询与手动刷新重叠时很容易
+ * `readStatusDetail` 每次会执行 rev-parse 与 status 等 git 命令；文件树
+ * （`readGitStatus`）与控制台同时刷新、或轮询与手动刷新重叠时很容易
  * 重复扫描同一工作区。写操作通过 `invalidateGitCaches` 立即失效。
  */
 const DETAIL_CACHE_TTL_MS = 400;
@@ -244,7 +201,6 @@ const detailCache = new Map<
 const detailInflight = new Map<string, Promise<GitStatusDetail>>();
 
 export function invalidateGitCaches(cwd?: string): void {
-  invalidateGitStatusCache(cwd);
   if (cwd) {
     detailCache.delete(cwd);
     return;
@@ -273,47 +229,64 @@ export async function readStatusDetail(cwd: string): Promise<GitStatusDetail> {
   return promise;
 }
 
+function emptyRevParseStatus(result: { message: string }): GitStatusDetail {
+  const notInstalled =
+    result.message.includes("ENOENT") || result.message.includes("not found");
+  return emptyStatus(
+    t(
+      notInstalled
+        ? "workspaces.git.errors.notInstalled"
+        : "workspaces.git.errors.notRepo",
+    ),
+    notInstalled ? "git-not-installed" : "not-repo",
+  );
+}
+
 async function computeStatusDetail(cwd: string): Promise<GitStatusDetail> {
-  const root = await runGit(cwd, ["rev-parse", "--show-toplevel"]);
-  if (!root.ok) {
-    const notInstalled =
-      root.message.includes("ENOENT") || root.message.includes("not found");
-    return emptyStatus(
-      t(
-        notInstalled
-          ? "workspaces.git.errors.notInstalled"
-          : "workspaces.git.errors.notRepo",
-      ),
-      notInstalled ? "git-not-installed" : "not-repo",
-    );
+  // 一次 rev-parse 同时取仓库根目录与 git-dir，减少一次 git 进程启动
+  const root = await runGit(cwd, [
+    "rev-parse",
+    "--show-toplevel",
+    "--git-dir",
+  ]);
+  if (!root.ok) return emptyRevParseStatus(root);
+
+  const lines = root.stdout
+    .split(/\r?\n/)
+    .filter((line) => line.length > 0);
+  let repoRoot = "";
+  let gitDir = "";
+  if (lines.length === 2) {
+    [repoRoot, gitDir] = lines;
+  } else {
+    // 仓库路径含换行等极端情况下按行切分会错位：退回独立调用（trim 保留内部换行）
+    const [rootOnly, gitDirOnly] = await Promise.all([
+      runGit(cwd, ["rev-parse", "--show-toplevel"]),
+      runGit(cwd, ["rev-parse", "--git-dir"]),
+    ]);
+    if (!rootOnly.ok) return emptyRevParseStatus(rootOnly);
+    repoRoot = rootOnly.stdout.trim();
+    gitDir = gitDirOnly.ok ? gitDirOnly.stdout.trim() : "";
   }
 
-  const repoRoot = root.stdout.trim();
   if (!repoRoot) return emptyStatus(t("workspaces.git.errors.cannotLocateRepo"));
 
   /*
    * Windows 下 cwd 可能是 8.3 短路径（如 YANGSL~1），而 git 返回的是长路径；
    * 直接用 relative 会把同一目录算成越界。两边都 realpath 后再比较。
    */
-  let realRoot = repoRoot;
-  let realCwd = cwd;
-  try {
-    [realRoot, realCwd] = await Promise.all([
-      realpath(repoRoot),
-      realpath(cwd),
-    ]);
-  } catch {
-    // 路径不可解析时保留原值，后续校验仍会拦住真正的越界
-  }
-
-  const prefix = relative(realRoot, realCwd)
-    .replace(/\\/g, "/")
-    .replace(/\/+$/, "");
-  if (prefix === ".." || prefix.startsWith("../")) {
+  const workspace = await resolveWorkspaceRoot(cwd, repoRoot);
+  if (!workspace) {
     return emptyStatus(t("workspaces.git.errors.workspaceOutsideRepo"), "workspace-outside");
   }
 
-  const [status, head, operation] = await Promise.all([
+  const resolvedGitDir = gitDir
+    ? isAbsolute(gitDir)
+      ? gitDir
+      : resolve(cwd, gitDir)
+    : undefined;
+
+  const [status, operation] = await Promise.all([
     runGit(cwd, [
       "status",
       "--porcelain=v1",
@@ -321,23 +294,26 @@ async function computeStatusDetail(cwd: string): Promise<GitStatusDetail> {
       "--branch",
       "--untracked-files=all",
     ]),
-    runGit(cwd, ["rev-parse", "--verify", "HEAD"]),
-    detectOperation(cwd),
+    detectOperation(cwd, resolvedGitDir),
   ]);
 
   if (!status.ok) {
     return emptyStatus(status.stderr.trim() || t("workspaces.git.errors.statusReadFailed"));
   }
 
-  const parsed = parsePorcelain(status.stdout, prefix);
+  const parsed = parsePorcelain(status.stdout, workspace.prefix);
+  // 正常情况下从 `## ...` 分支头即可判断是否有提交；缺少该头时才退回 rev-parse
+  const hasHead =
+    parsed.hasHead ??
+    (await runGit(cwd, ["rev-parse", "--verify", "HEAD"])).ok;
   return {
     available: true,
-    repoRoot: realRoot,
+    repoRoot: workspace.realRoot,
     branch: parsed.branch,
     detached: parsed.detached,
     ahead: parsed.ahead,
     behind: parsed.behind,
-    hasHead: head.ok,
+    hasHead,
     inProgress: operation ? toInProgress(operation) : null,
     files: parsed.files,
   };
@@ -348,6 +324,8 @@ interface ParsedStatus {
   detached: boolean;
   ahead: number;
   behind: number;
+  /** 由 `## ...` 分支头推断是否已有提交；缺少分支头时为 null */
+  hasHead: boolean | null;
   files: GitFileStatus[];
 }
 
@@ -358,6 +336,7 @@ function parsePorcelain(raw: string, prefix: string): ParsedStatus {
   let detached = false;
   let ahead = 0;
   let behind = 0;
+  let hasHead: boolean | null = null;
 
   for (let i = 0; i < records.length; i += 1) {
     const record = records[i];
@@ -366,11 +345,22 @@ function parsePorcelain(raw: string, prefix: string): ParsedStatus {
     if (record.startsWith("## ")) {
       const header = record.slice(3);
       if (header.startsWith("HEAD (no branch)")) {
+        hasHead = true;
         detached = true;
         branch = "HEAD";
-      } else if (header.startsWith("No commits yet on ")) {
-        branch = header.slice("No commits yet on ".length).trim() || null;
+      } else if (
+        header.startsWith("No commits yet on ") ||
+        header.startsWith("Initial commit on ")
+      ) {
+        // 空仓库（尚无任何提交）：porcelain v1 的 --branch 头没有 ahead/behind
+        hasHead = false;
+        const unbornPrefix = header.startsWith("No commits yet on ")
+          ? "No commits yet on "
+          : "Initial commit on ";
+        branch =
+          header.slice(unbornPrefix.length).split("...")[0].trim() || null;
       } else {
+        hasHead = true;
         const branchPart = header.split("...")[0].trim();
         branch = branchPart || null;
         const aheadMatch = /ahead (\d+)/.exec(header);
@@ -433,18 +423,7 @@ function parsePorcelain(raw: string, prefix: string): ParsedStatus {
     });
   }
 
-  return { branch, detached, ahead, behind, files };
-}
-
-function relativeToWorkspace(
-  repoPath: string,
-  prefix: string,
-): string | null {
-  const normalizedPrefix = prefix.replace(/\/+$/, "");
-  if (!normalizedPrefix) return repoPath;
-  if (repoPath === normalizedPrefix) return null;
-  if (!repoPath.startsWith(`${normalizedPrefix}/`)) return null;
-  return repoPath.slice(normalizedPrefix.length + 1);
+  return { branch, detached, ahead, behind, hasHead, files };
 }
 
 function mapStatusChar(char: string): GitStatusKind | null {
@@ -638,8 +617,7 @@ export async function readCommitFileDiff(
       "--",
       ...paths,
     ],
-    GIT_TIMEOUT_MS,
-    { GIT_LITERAL_PATHSPECS: "1" },
+    { timeoutMs: GIT_TIMEOUT_MS },
   );
   if (!result.ok) {
     return {
@@ -849,9 +827,8 @@ export async function discardPaths(
   const outputs: string[] = [];
   for (const args of commands) {
     // 文件名可能包含 * ? [ ]，丢弃是破坏性操作，必须按字面路径处理
-    const result = await runGit(cwd, args, GIT_TIMEOUT_MS, {
-      GIT_LITERAL_PATHSPECS: "1",
-    });
+    // （runGit 默认带 GIT_LITERAL_PATHSPECS=1）
+    const result = await runGit(cwd, args, { timeoutMs: GIT_TIMEOUT_MS });
     const output = `${result.stdout}${result.stderr}`.trim();
     if (output) outputs.push(output);
     if (!result.ok) {
@@ -1164,7 +1141,7 @@ async function runGitOperation(
   timeoutMs = GIT_TIMEOUT_MS,
   extraEnv?: NodeJS.ProcessEnv,
 ): Promise<GitOperationResult> {
-  const result = await runGit(cwd, args, timeoutMs, extraEnv);
+  const result = await runGit(cwd, args, { timeoutMs, extraEnv });
   const output = `${result.stdout}${result.stderr}`.trim();
   if (result.ok) return { ok: true, output: output || undefined };
   return {

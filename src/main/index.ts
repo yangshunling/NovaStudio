@@ -33,6 +33,12 @@ import { closeAllWorkspaceWatchers } from "./files/watcher";
 import { purgeLegacyWorkflowRuntimes } from "./workflow/artifacts";
 import { migrateLegacyAssets } from "./migration/legacy-assets";
 import {
+  listKnowledgeBases,
+  onKnowledgeBasesChanged,
+  syncKnowledgeIndex,
+} from "./knowledge/catalog";
+import {
+  configureKnowledgeWatcher,
   requestKnowledgeSync,
   startKnowledgeWatcher,
   stopKnowledgeWatcher,
@@ -419,7 +425,13 @@ async function bootstrap(): Promise<void> {
   /*
    * 外部编辑（用户直接在资源管理器里改文件）不会经过 Nova 的写入接口：
    * 监听各知识库目录事件驱动增量同步，内部带 24h 兜底全量扫描。
+   * 监听器本身不依赖 catalog，这里在装配层注入真实协作者。
    */
+  configureKnowledgeWatcher({
+    listKnowledgeBases,
+    onKnowledgeBasesChanged,
+    syncKnowledgeIndex,
+  });
   startKnowledgeWatcher();
 
   // 后台补齐知识库全文索引：首次升级 / 外部新增的文件需要建一次索引

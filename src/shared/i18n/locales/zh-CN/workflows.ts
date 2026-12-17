@@ -510,5 +510,6 @@ export const workflows = {
   "workflows.runView.noticeApproval": "审核",
   "workflows.runView.noticeInfo": "提示",
   "workflows.runView.noExecutionInfo": "（没有执行信息）",
+  "workflows.runView.loadEarlierMessages": "载入更早的消息",
   "workflows.runView.previewTitleWithPath": "预览 · {{path}}",
 } as const;

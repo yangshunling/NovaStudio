@@ -623,5 +623,6 @@ export const workflows: Record<keyof typeof zh, string> = {
   "workflows.runView.noticeApproval": "검토",
   "workflows.runView.noticeInfo": "알림",
   "workflows.runView.noExecutionInfo": "(실행 정보 없음)",
+  "workflows.runView.loadEarlierMessages": "이전 메시지 불러오기",
   "workflows.runView.previewTitleWithPath": "미리보기 · {{path}}",
 };

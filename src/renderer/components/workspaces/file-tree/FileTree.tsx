@@ -380,7 +380,7 @@ function FileTreeRow({
    * 每层缩进 12px，窄栏里深层目录也不会把文件名挤没。
    */
   const rowClass =
-    "ui-cv-row ui-tree-row relative flex h-control-sm w-full items-center gap-1.5 rounded-md pr-1.5 text-left ui-type-body transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
+    "ui-cv-row ui-tree-row relative flex h-control-sm w-full items-center gap-1.5 rounded-md pr-1.5 text-left ui-type-body transition-colors outline-none";
 
   return (
     <div>
@@ -399,7 +399,7 @@ function FileTreeRow({
           style={{ paddingLeft: 6 + depth * 12 }}
         >
           <ChevronRight
-            className={`h-3.5 w-3.5 shrink-0 text-text-muted transition-transform duration-150 ${
+            className={`h-3.5 w-3.5 shrink-0 text-text-muted transition-transform ${
               expanded ? "rotate-90" : ""
             }`}
           />

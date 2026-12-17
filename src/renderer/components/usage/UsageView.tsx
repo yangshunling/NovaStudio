@@ -80,6 +80,18 @@ const FILTER_DEFAULT_MODEL = "__default__";
 
 const RANGE_IDS: readonly UsageRange[] = ["today", "7d", "30d", "90d", "all"];
 
+/** 两个查询条件是否指向同一份数据（空值统一视为 all） */
+function sameUsageQuery(a: UsageQuery, b: UsageQuery): boolean {
+  const norm = (value: string | null | undefined) =>
+    !value || value === FILTER_ALL ? FILTER_ALL : value;
+  return (
+    a.range === b.range &&
+    norm(a.source) === norm(b.source) &&
+    norm(a.employeeId) === norm(b.employeeId) &&
+    norm(a.model) === norm(b.model)
+  );
+}
+
 /** 工具条筛选框：和卡片同一套表面 + 发丝线，选中 / 展开时提亮 */
 const FILTER_TRIGGER =
   "h-control-sm min-w-28 max-w-44 rounded-lg border border-border bg-surface-2 px-2.5 ui-type-note text-text-secondary transition-colors hover:border-border-strong hover:text-text aria-expanded:border-accent/60 aria-expanded:text-text";
@@ -567,6 +579,7 @@ export function UsageView() {
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<UsageBucket | null>(null);
   const [tick, setTick] = useState(0);
@@ -640,7 +653,12 @@ export function UsageView() {
     () => window.clearTimeout(usageTimerRef.current),
   );
 
-  const shownRange = summary?.range ?? range;
+  /** 当前 summary 是否对应当前筛选；不等时说明界面正在展示上一帧旧数据 */
+  const summaryMatchesQuery =
+    summary !== null &&
+    summary.query !== undefined &&
+    sameUsageQuery(summary.query, query);
+  const shownRange = summary?.query?.range ?? summary?.range ?? range;
   const totals = summary?.totals;
   const totalTokens = totals?.tokens.total ?? 0;
   const avgPerTurn = totals && totals.turns > 0 ? totalTokens / totals.turns : 0;
@@ -729,17 +747,30 @@ export function UsageView() {
     [t],
   );
 
-  const exportExcel = useCallback(() => {
-    if (!summary) return;
+  const exportExcel = useCallback(async () => {
+    // 只导出与当前筛选匹配的数据：请求仍在途 / 上次刷新失败时旧数据不能冒充新筛选
+    if (!summary || !summaryMatchesQuery || refreshing || exporting) return;
+    const dataQuery = summary.query ?? query;
+    const querySource = dataQuery.source ?? FILTER_ALL;
+    const queryEmployee = dataQuery.employeeId ?? FILTER_ALL;
+    const queryModel = dataQuery.model ?? FILTER_ALL;
     /* 文件名带上筛选上下文：不同筛选导出的文件不会互相覆盖语义 */
     const filterTags = [
-      source !== FILTER_ALL ? usageSourceLabel(source, locale) : null,
-      employeeId !== FILTER_ALL
-        ? (employeeOptions.find((o) => o.value === employeeId)?.label ??
-          employeeId)
+      querySource !== FILTER_ALL
+        ? usageSourceLabel(querySource, locale)
         : null,
-      model !== FILTER_ALL
-        ? (modelOptions.find((o) => o.value === model)?.label ?? model)
+      queryEmployee !== FILTER_ALL
+        ? queryEmployee === FILTER_NONE
+          ? t("usage.filter.genericAssistant")
+          : (employeeOptions.find((o) => o.value === queryEmployee)?.label ??
+            t("usage.filter.deletedEmployee"))
+        : null,
+      queryModel !== FILTER_ALL
+        ? (modelOptions.find((o) => o.value === queryModel)?.label ??
+          usageModelLabel(
+            queryModel === FILTER_DEFAULT_MODEL ? null : queryModel,
+            locale,
+          ))
         : null,
     ]
       .filter(Boolean)
@@ -754,34 +785,38 @@ export function UsageView() {
         generatedAt: Date.now(),
       },
     });
-    const blob = new Blob([buffer], {
-      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `nova-usage-${shownRange}${
+    const fileName = `nova-usage-${shownRange}${
       filterTags ? `-${filterTags}` : ""
     }-${new Date().toISOString().slice(0, 10)}.xlsx`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1200);
-    toast.info(
-      filterTags
-        ? t("usage.exportToast", {
-            range: shownRangeLabel,
-            filters: filterTags,
-          })
-        : t("usage.exportToastNoFilters", { range: shownRangeLabel }),
-    );
+    setExporting(true);
+    try {
+      /* 走主进程保存框写盘：用户取消返回 null，不提示成功 */
+      const savedPath = await ipc.exportUsageWorkbook(
+        fileName,
+        new Uint8Array(buffer),
+      );
+      if (!savedPath) return;
+      toast.info(
+        filterTags
+          ? t("usage.exportToast", {
+              range: shownRangeLabel,
+              filters: filterTags,
+            })
+          : t("usage.exportToastNoFilters", { range: shownRangeLabel }),
+      );
+    } catch (err) {
+      toast.error(toMessage(err), 5000);
+    } finally {
+      setExporting(false);
+    }
   }, [
     summary,
+    summaryMatchesQuery,
+    refreshing,
+    exporting,
     shownRange,
     shownRangeLabel,
-    source,
-    employeeId,
-    model,
+    query,
     employeeOptions,
     modelOptions,
     locale,
@@ -890,7 +925,14 @@ export function UsageView() {
               size="sm"
               icon={<Download className="h-4 w-4" />}
               onClick={exportExcel}
-              disabled={!summary || summary.totals.turns === 0}
+              loading={exporting}
+              disabled={
+                !summary ||
+                !summaryMatchesQuery ||
+                refreshing ||
+                exporting ||
+                summary.totals.turns === 0
+              }
             >
               {t("usage.exportExcel")}
             </Button>
@@ -961,7 +1003,7 @@ export function UsageView() {
         ) : (
           <div
             className={`${CONTENT_WIDTH_CLASS} transition-opacity ${
-              refreshing ? "opacity-55" : ""
+              refreshing || !summaryMatchesQuery ? "opacity-55" : ""
             }`}
           >
             {error && (

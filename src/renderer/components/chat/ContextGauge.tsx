@@ -220,7 +220,7 @@ export function ContextGauge({
 
       {/* 明细：不占布局，向上展开；hover / 聚焦 / 点击均可查看 */}
       <div
-        className={`pointer-events-none absolute bottom-full right-0 z-50 mb-2 w-72 rounded-lg border border-border/70 bg-surface p-3 shadow-[var(--c-shadow)] transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 ${
+        className={`pointer-events-none absolute bottom-full right-0 z-50 mb-2 w-72 rounded-lg border border-border/70 bg-surface p-3 shadow-[var(--c-shadow)] transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 ${
           open ? "opacity-100" : "opacity-0"
         }`}
       >

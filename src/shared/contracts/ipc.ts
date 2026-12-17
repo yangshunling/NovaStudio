@@ -204,6 +204,12 @@ interface IpcInvokeMap {
          * 原用户消息已在上一轮落库，重试只产生新的助手回复。
          */
         skipUserRecord?: boolean;
+        /**
+         * 渲染层为本次用户消息生成的 id（乐观消息 id）。
+         * 主进程落库时沿用同一个 id，保证前端内存消息与数据库记录 id 一致，
+         * 分页游标 / 重试 / 合并去重才不会因为 id 不同而失配。
+         */
+        userMessageId?: string;
       },
     ];
     result: SendAgentResult;
@@ -842,6 +848,14 @@ interface IpcInvokeMap {
   "usage:facets": {
     args: [{ range: UsageRange }];
     result: UsageFacets;
+  };
+  /**
+   * 导出用量明细为 xlsx：主进程弹出原生保存对话框并写入文件。
+   * 返回实际保存路径；用户取消返回 null。
+   */
+  "usage:export": {
+    args: [{ fileName: string; data: Uint8Array }];
+    result: string | null;
   };
 }
 

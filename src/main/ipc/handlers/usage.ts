@@ -9,6 +9,7 @@ import { getDbContext } from "../../db/default-context";
 import { listDigitalEmployees } from "../../db/repositories/employees";
 import { aggregateUsage, listUsageByEmployee, listUsageByModel, listUsageByProject, listUsageBySession, listUsageGroups, usageFacetEmployees, usageFacetModels, usageLedgerStartedAt } from "../../db/repositories/usage";
 import { handle } from "../register";
+import { saveBinaryFile } from "../nativeUi";
 import {
   USAGE_FILTER_DEFAULT_MODEL,
   USAGE_FILTER_NONE,
@@ -132,6 +133,12 @@ function buildSummary(query: UsageQuery): UsageSummary {
 
   return {
     range: query.range,
+    query: {
+      range: query.range,
+      source: query.source ?? null,
+      employeeId: query.employeeId ?? null,
+      model: query.model ?? null,
+    },
     granularity,
     from: window.from,
     to: window.to,
@@ -176,4 +183,11 @@ function buildFacets(range: UsageRange): UsageFacets {
 export function registerUsageHandlers(): void {
   handle("usage:summary", (query) => buildSummary(query));
   handle("usage:facets", ({ range }) => buildFacets(range));
+  handle("usage:export", ({ fileName, data }) => {
+    if (!fileName.trim()) throw new Error("导出文件名不能为空");
+    if (!(data instanceof Uint8Array)) throw new Error("导出数据格式无效");
+    return saveBinaryFile(data, fileName.trim(), [
+      { name: "Excel", extensions: ["xlsx"] },
+    ]);
+  });
 }

@@ -414,6 +414,7 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.multiSelect": "複数選択",
   "chat.session.deleteSession": "セッションを削除",
   "chat.session.loadingAria": "セッション一覧を読み込み中",
+  "chat.session.showMore": "さらに表示（残り {{count}} 件）",
 
   // ---------------------------------------------------------------------------
   // 思考 / ツールカード

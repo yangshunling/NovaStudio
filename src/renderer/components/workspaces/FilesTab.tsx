@@ -11,17 +11,13 @@ import type { FileEntry, Project } from "@shared/types";
 import type { GitStatusDetail } from "@shared/git";
 import type { FileTab } from "../../stores/fileViewer";
 import { ipc } from "../../lib/ipc";
-import { toMessage } from "../../lib/utils";
 import {
   confirmDiscardFileChanges,
-  dirtyFileNamesUnder,
   forgetFileTab,
-  forgetFileTabsUnder,
   getFileDirtyVersion,
   isFileTabDirty,
   subscribeFileDirty,
 } from "../../lib/file-dirty";
-import { confirmDialog } from "../../stores/confirm";
 import { toast } from "../../stores/toast";
 import { requestComposerReference } from "../../lib/chat-events";
 import { useElementVisible } from "../../hooks/useElementVisible";
@@ -47,9 +43,11 @@ import {
 import { FileTree } from "./file-tree/FileTree";
 import {
   buildGitStatusIndex,
+  SEARCH_RESULT_LIMIT,
   searchLoadedTree,
   useFileTree,
 } from "./file-tree/useFileTree";
+import { useFileDeletion } from "./file-tree/useFileDeletion";
 
 const FILES_TAB_ID_PREFIX = "files:";
 
@@ -90,6 +88,7 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
     setQuery,
     reload,
     toggleDirectory,
+    revealDirectory,
     retryDirectory,
     removeEntryFromTree,
   } = useFileTree({
@@ -308,66 +307,17 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
   };
 
   /** 右键：删除文件 / 文件夹（移入回收站），删除前检查未保存草稿 */
-  const deleteEntry = async (entry: FileEntry) => {
-    const target = entry.isDirectory
-      ? t("workspaces.common.folder")
-      : t("workspaces.common.file");
-    const dirtyNames = dirtyFileNamesUnder(project.id, entry.relativePath);
-    const dirtyList = dirtyNames
-      .slice(0, 3)
-      .map((name) => t("workspaces.files.deleteDirtyName", { name }))
-      .join(t("common.joiner"));
-    const dirty = dirtyNames.length > 0
-      ? t("workspaces.files.deleteDirtyNote", {
-          names:
-            dirtyList +
-            (dirtyNames.length > 3
-              ? t("workspaces.files.deleteMoreSuffix")
-              : ""),
-        })
-      : "";
-    const confirmed = await confirmDialog({
-      title: t("workspaces.files.deleteTitle", {
-        target,
-        name: entry.name,
-      }),
-      message: t("workspaces.files.deleteMessage", {
-        path: entry.relativePath,
-        target: entry.isDirectory
-          ? t("workspaces.files.deleteDirContents")
-          : t("workspaces.common.file"),
-        dirty,
-      }),
-      confirmLabel: t("common.delete"),
-      tone: "danger",
-    });
-    if (!confirmed) return;
-
-    try {
-      await ipc.deleteProjectFile(project.id, entry.relativePath);
-    } catch (err) {
-      toast.error(toMessage(err), 5000);
-      return;
-    }
-
-    const prefix = `${entry.relativePath}/`;
-    const isUnder = (path: string) =>
-      path === entry.relativePath || path.startsWith(prefix);
-    forgetFileTabsUnder(project.id, entry.relativePath);
-    removeEntryFromTree(entry);
-
-    // 关闭指向该文件 / 目录的预览标签
-    const closing = openTabs.filter((tab) => isUnder(tab.relativePath)).map((tab) => tab.id);
-    if (closing.length > 0) {
-      const closingSet = new Set(closing);
-      const remaining = openTabs.filter((tab) => !closingSet.has(tab.id));
-      setOpenTabs(remaining);
-      if (activeTabId && closingSet.has(activeTabId)) {
-        setActiveTabId(remaining[remaining.length - 1]?.id ?? null);
-      }
-    }
-    toast.success(t("workspaces.files.deleted", { name: entry.name }), 4000);
-  };
+  const deleteEntry = useFileDeletion({
+    removeEntryFromTree,
+    dirtyNoteKey: "workspaces.files.deleteDirtyNote",
+    fileTabs: openTabs,
+    activeTabId,
+    closeTabs: (ids) => {
+      const closing = new Set(ids);
+      setOpenTabs((current) => current.filter((tab) => !closing.has(tab.id)));
+    },
+    activateTab: setActiveTabId,
+  });
 
   // Git 页「打开文件」等外部跳转
   useEffect(() => {
@@ -440,36 +390,46 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
                   {t("workspaces.files.filterEmpty", { query: query.trim() })}
                 </div>
               ) : (
-                <div className="space-y-0.5">
-                  {searchResults.slice(0, 300).map((entry) => (
-                    <button
-                      key={entry.relativePath}
-                      type="button"
-                      title={entry.relativePath}
-                      onClick={() => {
-                        if (entry.isDirectory) {
-                          setQuery("");
-                          void toggleDirectory(entry);
-                        } else {
-                          void openFile(entry.relativePath, entry.name);
-                        }
-                      }}
-                      className="flex h-control-sm w-full items-center gap-1.5 rounded-md px-2 text-left ui-type-body text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
-                    >
-                      {entry.isDirectory ? (
-                        <FolderTypeIcon />
-                      ) : (
-                        <FileTypeIcon name={entry.name} />
-                      )}
-                      <span className="min-w-0 shrink-0 max-w-[45%] truncate">
-                        {entry.name}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate ui-type-sub text-text-muted">
-                        {entry.relativePath}
-                      </span>
-                    </button>
-                  ))}
-                </div>
+                <>
+                  <div className="space-y-0.5">
+                    {searchResults.slice(0, SEARCH_RESULT_LIMIT).map((entry) => (
+                      <button
+                        key={entry.relativePath}
+                        type="button"
+                        title={entry.relativePath}
+                        onClick={() => {
+                          if (entry.isDirectory) {
+                            setQuery("");
+                            void revealDirectory(entry.relativePath);
+                          } else {
+                            void openFile(entry.relativePath, entry.name);
+                          }
+                        }}
+                        className="flex h-control-sm w-full items-center gap-1.5 rounded-md px-2 text-left ui-type-body text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
+                      >
+                        {entry.isDirectory ? (
+                          <FolderTypeIcon />
+                        ) : (
+                          <FileTypeIcon name={entry.name} />
+                        )}
+                        <span className="min-w-0 shrink-0 max-w-[45%] truncate">
+                          {entry.name}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate ui-type-sub text-text-muted">
+                          {entry.relativePath}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  {searchResults.length > SEARCH_RESULT_LIMIT && (
+                    <div className="px-3 py-1.5 ui-type-sub text-text-muted">
+                      {t("workspaces.files.filterTruncated", {
+                        shown: SEARCH_RESULT_LIMIT,
+                        total: searchResults.length,
+                      })}
+                    </div>
+                  )}
+                </>
               )
             ) : rootItems.length === 0 ? (
               <div className="px-3 py-8 text-center ui-type-note text-text-muted">
@@ -495,7 +455,7 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
                 onOpen={(entry) => void openFile(entry.relativePath, entry.name)}
                 onReference={referenceEntry}
                 onReveal={(entry) => void revealEntry(entry)}
-                onDelete={(entry) => void deleteEntry(entry)}
+                onDelete={(entry) => void deleteEntry(entry, project)}
               />
             )}
           </div>

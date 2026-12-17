@@ -31,7 +31,7 @@ export const USAGE_SERIES: ReadonlyArray<{
 
 const CHART_HEIGHT = 240;
 /** 表格视图滚动区与图表同高 */
-const CHART_HEIGHT_CLASS = "h-[240px]";
+const CHART_HEIGHT_CLASS = "h-[var(--c-layout-chart)]";
 const MARGIN = { left: 52, right: 8, top: 14, bottom: 28 };
 const GAP = 2;
 /** 柱体入场错峰步长（毫秒），上限避免长序列等太久 */

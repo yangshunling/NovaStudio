@@ -281,6 +281,7 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.files.refreshTree": "重新整理檔案樹",
   "workspaces.files.loadingDir": "正在讀取目錄",
   "workspaces.files.filterEmpty": "已載入的目錄中沒有符合「{{query}}」的檔案",
+  "workspaces.files.filterTruncated": "僅顯示前 {{shown}} 項，共 {{total}} 項",
   "workspaces.files.emptyDir": "空目錄",
   "workspaces.files.resizeTreeAria": "調整檔案樹寬度",
   "workspaces.files.resizeTreeTitle": "拖曳調整檔案樹寬度",

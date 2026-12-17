@@ -48,6 +48,23 @@ export async function saveTextFile(
 }
 
 /**
+ * 弹出「另存为」并写入二进制文件（如 xlsx 导出）；用户取消返回 null。
+ */
+export async function saveBinaryFile(
+  data: Uint8Array,
+  defaultName: string,
+  filters: { name: string; extensions: string[] }[],
+): Promise<string | null> {
+  const window = getMainWindow();
+  if (!window) throw new Error(t("shell.main.windowNotReady"));
+
+  const result = await dialog.showSaveDialog(window, { defaultPath: defaultName, filters });
+  if (result.canceled || !result.filePath) return null;
+  await writeFile(result.filePath, Buffer.from(data));
+  return result.filePath;
+}
+
+/**
  * 用系统文件管理器打开路径。
  *
  * 目录不存在 / 没有默认打开方式时退回到「在文件夹中显示」，

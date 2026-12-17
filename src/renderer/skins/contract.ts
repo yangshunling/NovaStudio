@@ -123,6 +123,7 @@ export const REQUIRED_TOKENS: readonly string[] = [
   "--c-layout-session-list",
   "--c-layout-workspace",
   "--c-layout-drawer",
+  "--c-layout-drawer-xl",
   "--c-layout-header",
   "--c-layout-titlebar",
   // Windows 窗口关闭键的悬停色（固定语义色，不随皮肤强调色变化）
@@ -133,6 +134,9 @@ export const REQUIRED_TOKENS: readonly string[] = [
   "--c-layout-modal-w",
   "--c-layout-modal-h",
   "--c-layout-menu",
+  // 用量图表高度与聊天单列最大宽度（与组件布局保持一致）
+  "--c-layout-chart",
+  "--c-layout-chat-column",
   // 间距（皮肤可变层）
   "--c-space-inset",
   "--c-space-card",

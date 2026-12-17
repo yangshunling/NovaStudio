@@ -29,7 +29,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useChatStore } from "../../stores/chat";
-import { requestComposerFocus } from "../../lib/chat-events";
+import { startNewSession } from "../../hooks/useStartNewSession";
 import { useT } from "../../i18n";
 import type { TranslationKey } from "@shared/i18n";
 import { Modal } from "../ui/Modal";
@@ -156,11 +156,13 @@ export function CommandPalette({
         hint: t("shell.commandPalette.newSession.hint"),
         Icon: MessageSquarePlus,
         run: () => {
-          const state = useChatStore.getState();
-          state.newSession();
-          void setViewMode("chat");
-          requestComposerFocus();
           onClose();
+          void (async () => {
+            // 先过站内未保存确认再改动会话状态：取消时不应留下半截状态
+            await setViewMode("chat");
+            if (useChatStore.getState().viewMode !== "chat") return;
+            await startNewSession(t);
+          })();
         },
       },
       {

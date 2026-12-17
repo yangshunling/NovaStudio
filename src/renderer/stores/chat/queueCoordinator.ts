@@ -228,6 +228,9 @@ export class QueueCoordinator {
         display,
         references,
         skipUserRecord,
+        // 重试复用已落库的原用户消息 id；普通发送沿用本地乐观消息 id，
+        // 让主进程落库记录与界面内存消息 id 一致
+        skipUserRecord ? reuseUserMessageId : userMsg.id,
       );
       if (!result.ok) throw new Error(result.error);
       if (result.canceled) {

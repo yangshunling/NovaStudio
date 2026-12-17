@@ -326,9 +326,13 @@ export function readSessionMessagesPage(ctx: DbContext,
   },
 ): SessionMessagePage | null {
   const limit = Math.max(1, Math.min(500, Math.round(input.limit)));
+  // 锚点必须限定在当前会话内：跨会话的消息 id 不能参与本会话的分页定位
   const anchor = input.beforeMessageId
-    ? (ctx.prepare("SELECT timestamp, rowid FROM messages WHERE id = ?").get(
+    ? (ctx.prepare(
+        "SELECT timestamp, rowid FROM messages WHERE id = ? AND session_id = ?",
+      ).get(
         input.beforeMessageId,
+        sessionId,
       ) as { timestamp: number; rowid: number } | undefined)
     : undefined;
 

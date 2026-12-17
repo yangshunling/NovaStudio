@@ -10,12 +10,7 @@ import { FolderOpen, PanelRightClose, RotateCw } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
-import { confirmDialog } from "../../stores/confirm";
-import {
-  confirmDiscardFileChanges,
-  dirtyFileNamesUnder,
-  forgetFileTabsUnder,
-} from "../../lib/file-dirty";
+import { confirmDiscardFileChanges } from "../../lib/file-dirty";
 import { useElementVisible } from "../../hooks/useElementVisible";
 import { useGitStatusRefresh } from "../../hooks/useGitStatusRefresh";
 import {
@@ -36,9 +31,11 @@ import { FileTree } from "./file-tree/FileTree";
 import {
   buildGitStatusIndex,
   overlayDeletedEntries,
+  SEARCH_RESULT_LIMIT,
   searchLoadedTree,
   useFileTree,
 } from "./file-tree/useFileTree";
+import { useFileDeletion } from "./file-tree/useFileDeletion";
 
 const WORKSPACE_WIDTH_KEY = KEY_WORKSPACE_WIDTH;
 const DEFAULT_WORKSPACE_WIDTH = 320;
@@ -184,6 +181,7 @@ export const WorkspacePanel = memo(function WorkspacePanel({
     setQuery,
     reload,
     toggleDirectory,
+    revealDirectory,
     retryDirectory,
     removeEntryFromTree,
   } = useFileTree({
@@ -297,76 +295,14 @@ export const WorkspacePanel = memo(function WorkspacePanel({
    * 成功后先本地摘除该行（监听事件随后触发的重拉是幂等的），并清理指向它的
    * 预览标签与展开状态，避免留下打不开的页签和点不开的目录。
    */
-  const deleteFile = useCallback(async (entry: FileEntry, owner: Project) => {
-    const target = entry.isDirectory
-      ? t("workspaces.common.folder")
-      : t("workspaces.common.file");
-    const dirtyNames = dirtyFileNamesUnder(owner.id, entry.relativePath);
-    const dirtyList = dirtyNames
-      .slice(0, 3)
-      .map((name) => t("workspaces.files.deleteDirtyName", { name }))
-      .join(t("common.joiner"));
-    const dirty = dirtyNames.length > 0
-      ? t("workspaces.files.deleteDirtyNotePanel", {
-          names:
-            dirtyList +
-            (dirtyNames.length > 3
-              ? t("workspaces.files.deleteMoreSuffix")
-              : ""),
-        })
-      : "";
-    const confirmed = await confirmDialog({
-      title: t("workspaces.files.deleteTitle", {
-        target,
-        name: entry.name,
-      }),
-      message: t("workspaces.files.deleteMessage", {
-        path: entry.relativePath,
-        target: entry.isDirectory
-          ? t("workspaces.files.deleteDirContents")
-          : t("workspaces.common.file"),
-        dirty,
-      }),
-      confirmLabel: t("common.delete"),
-      tone: "danger",
-    });
-    if (!confirmed) return;
-
-    try {
-      await ipc.deleteProjectFile(owner.id, entry.relativePath);
-    } catch (err) {
-      toast.error(toMessage(err), 5000);
-      return;
-    }
-    // 已删除文件的未保存草稿与脏登记一并清理
-    forgetFileTabsUnder(owner.id, entry.relativePath);
-    removeEntryFromTree(entry);
-
-    /** 自身与全部后代（文件树路径统一以 / 分隔） */
-    const prefix = `${entry.relativePath}/`;
-    const isUnder = (path: string) =>
-      path === entry.relativePath || path.startsWith(prefix);
-
-    // 该文件 / 该目录下的预览标签统一关掉
-    const currentTabs = fileTabs ?? [];
-    const closing = currentTabs
-      .filter(
-        (tab) => tab.projectId === owner.id && isUnder(tab.relativePath),
-      )
-      .map((tab) => tab.id);
-    if (closing.length > 0 && closeTabs) {
-      const wasActive =
-        activeTabId !== null && closing.includes(activeTabId);
-      closeTabs(closing);
-      if (wasActive) {
-        const closingSet = new Set(closing);
-        const remaining = currentTabs.filter((tab) => !closingSet.has(tab.id));
-        activateTab?.(remaining[remaining.length - 1]?.id ?? null);
-      }
-    }
-
-    toast.success(t("workspaces.files.deleted", { name: entry.name }), 4000);
-  }, [t, fileTabs, activeTabId, closeTabs, activateTab, removeEntryFromTree]);
+  const deleteFile = useFileDeletion({
+    removeEntryFromTree,
+    dirtyNoteKey: "workspaces.files.deleteDirtyNotePanel",
+    fileTabs: fileTabs ?? [],
+    activeTabId,
+    closeTabs,
+    activateTab,
+  });
 
   const hasWorkspace = Boolean(cwd);
 
@@ -609,37 +545,47 @@ export const WorkspacePanel = memo(function WorkspacePanel({
                 {t("workspaces.files.filterEmpty", { query: query.trim() })}
               </div>
             ) : (
-              <div role="list" className="space-y-0.5">
-                {searchResults.slice(0, 300).map((entry) => (
-                  <button
-                    key={entry.relativePath}
-                    type="button"
-                    role="listitem"
-                    title={entry.relativePath}
-                    onClick={() => {
-                      if (entry.isDirectory) {
-                        setQuery("");
-                        void toggleDirectory(entry);
-                      } else if (project) {
-                        void handleOpenFile(entry, project);
-                      }
-                    }}
-                    className="flex h-control-sm w-full items-center gap-1.5 rounded-md px-2 text-left ui-type-body text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
-                  >
-                    {entry.isDirectory ? (
-                      <FolderTypeIcon />
-                    ) : (
-                      <FileTypeIcon name={entry.name} />
-                    )}
-                    <span className="min-w-0 shrink-0 max-w-[45%] truncate">
-                      {entry.name}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate ui-type-sub text-text-muted">
-                      {entry.relativePath}
-                    </span>
-                  </button>
-                ))}
-              </div>
+              <>
+                <div role="list" className="space-y-0.5">
+                  {searchResults.slice(0, SEARCH_RESULT_LIMIT).map((entry) => (
+                    <button
+                      key={entry.relativePath}
+                      type="button"
+                      role="listitem"
+                      title={entry.relativePath}
+                      onClick={() => {
+                        if (entry.isDirectory) {
+                          setQuery("");
+                          void revealDirectory(entry.relativePath);
+                        } else if (project) {
+                          void handleOpenFile(entry, project);
+                        }
+                      }}
+                      className="flex h-control-sm w-full items-center gap-1.5 rounded-md px-2 text-left ui-type-body text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
+                    >
+                      {entry.isDirectory ? (
+                        <FolderTypeIcon />
+                      ) : (
+                        <FileTypeIcon name={entry.name} />
+                      )}
+                      <span className="min-w-0 shrink-0 max-w-[45%] truncate">
+                        {entry.name}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate ui-type-sub text-text-muted">
+                        {entry.relativePath}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                {searchResults.length > SEARCH_RESULT_LIMIT && (
+                  <div className="px-3 py-1.5 ui-type-sub text-text-muted">
+                    {t("workspaces.files.filterTruncated", {
+                      shown: SEARCH_RESULT_LIMIT,
+                      total: searchResults.length,
+                    })}
+                  </div>
+                )}
+              </>
             )
           ) : displayRootItems.length === 0 ? (
             <EmptyState

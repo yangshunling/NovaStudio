@@ -558,7 +558,7 @@ function SkillDrawer({
       onClose={onClose}
       requestClose={requestClose}
       ariaLabel={t("skills.drawerAria")}
-      widthClass="w-[960px] max-w-[94vw]"
+      width="xl"
     >
       {/* 头部 */}
       <DrawerHeader>

@@ -629,7 +629,7 @@ function ThreadEmpty({
   return (
     <div className="flex min-h-full flex-col justify-center py-12">
       <div className="mx-auto w-full max-w-[var(--c-layout-content)]">
-        <div className="@container max-w-[760px]">
+        <div className="@container max-w-[var(--c-layout-chat-column)]">
           {/* 标题：主语是任务，不是欢迎语 */}
           <h1 className="ui-type-hero font-medium text-text">
             {t("chat.empty.title")}
@@ -675,7 +675,7 @@ function ThreadEmpty({
                     key={labelKey}
                     type="button"
                     onClick={() => onSuggestion(t(promptKey))}
-                    className="group flex items-start gap-3 rounded-lg border border-border bg-surface-2/40 p-3 text-left transition-[translate,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-shadow-sm)]"
+                    className="group flex items-start gap-3 rounded-lg border border-border bg-surface-2/40 p-3 text-left transition-[translate,border-color,box-shadow] hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-shadow-sm)]"
                   >
                     <span
                       className={`grid h-8 w-8 shrink-0 place-items-center ${hue}`}

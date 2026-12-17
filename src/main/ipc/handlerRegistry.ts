@@ -173,4 +173,5 @@ export const HANDLER_REGISTRY = {
   "prompts:delete": "prompt",
   "usage:summary": "usage",
   "usage:facets": "usage",
+  "usage:export": "usage",
 } as const satisfies Record<IpcInvokeChannel, string>;

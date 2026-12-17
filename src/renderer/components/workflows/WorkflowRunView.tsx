@@ -35,6 +35,7 @@ import {
 import type {
   AgentEvent,
   FileEntry,
+  Message,
   WorkflowNodeLiveTranscript,
   WorkflowNodeRun,
   WorkflowNodeRunDetail,
@@ -80,11 +81,57 @@ type LiveMap = Record<string, LiveEntry>;
 /** 与主进程保持一致的事件上限：超出后只保留最近一段，避免长节点吃满内存 */
 const MAX_LIVE_EVENTS = 20_000;
 
+/**
+ * 合并相邻的同类型增量事件。
+ *
+ * 逐条 appendEvent 处理相邻 text_delta / thinking_delta 与先合并 delta
+ * 再处理一次的结果完全等价（都是拼接到同一个块），但可以避免每来一个
+ * token 就复制一次正文与事件数组。只合并真正相邻的同类型事件，
+ * 非增量事件保持原有顺序与边界。
+ */
+function coalesceDeltas(events: readonly AgentEvent[]): AgentEvent[] {
+  const merged: AgentEvent[] = [];
+  for (const event of events) {
+    const last = merged[merged.length - 1];
+    if (event.type === "text_delta" && last?.type === "text_delta") {
+      merged[merged.length - 1] = {
+        type: "text_delta",
+        delta: last.delta + event.delta,
+      };
+    } else if (
+      event.type === "thinking_delta" &&
+      last?.type === "thinking_delta"
+    ) {
+      merged[merged.length - 1] = {
+        type: "thinking_delta",
+        delta: last.delta + event.delta,
+      };
+    } else {
+      merged.push(event);
+    }
+  }
+  return merged;
+}
+
+/** 把事件批量折叠到已有事件流上；只在真正需要追加时复制数组 */
+function foldAppendedEvents(
+  folded: AgentEvent[],
+  incoming: readonly AgentEvent[],
+): AgentEvent[] {
+  let events = folded;
+  for (const event of coalesceDeltas(incoming)) {
+    events = appendEvent(events, event);
+  }
+  return events;
+}
+
 /** 按 seq 顺序把原始事件折叠成可渲染的事件流（与聊天页的收敛规则一致） */
 function foldLiveItems(items: LiveItem[]): AgentEvent[] {
   const sorted = [...items].sort((a, b) => a.seq - b.seq);
   let events: AgentEvent[] = [];
-  for (const item of sorted) events = appendEvent(events, item.event);
+  for (const event of coalesceDeltas(sorted.map((item) => item.event))) {
+    events = appendEvent(events, event);
+  }
   return events;
 }
 
@@ -106,42 +153,95 @@ function liveEntryFrom(
   };
 }
 
-/** 追加一条推送事件 */
-function mergeLiveItem(
+interface LivePayload {
+  nodeRunId: string;
+  attempt: number;
+  round: number;
+  seq: number;
+  event: AgentEvent;
+}
+
+/**
+ * 按节点分批合并一组推送事件。
+ *
+ * 顺序语义与逐条合并完全一致：尝试 / 轮次变化时重置条目；重复或更旧的
+ * seq 跳过；连续 seq 追加；出现缺口或超出上限时整体重排并重算 folded。
+ * 区别在于整个批次只在末尾更新一次条目，items 只拼接一次，
+ * 相邻的同类 delta 先合并再折叠，避免逐事件复制整段历史。
+ */
+function mergeLiveNodeBatch(
   prev: LiveMap,
   nodeRunId: string,
-  attempt: number,
-  round: number,
-  item: LiveItem,
+  payloads: readonly LivePayload[],
 ): LiveMap {
-  const current = prev[nodeRunId];
-  if (!current || current.attempt !== attempt || current.round !== round) {
-    return { ...prev, [nodeRunId]: liveEntryFrom(attempt, round, [item]) };
-  }
-  if (item.seq <= current.seq) return prev; // 重复或更旧的事件
-  if (item.seq === current.seq + 1) {
-    const items = [...current.items, item];
-    if (items.length > MAX_LIVE_EVENTS) {
-      // 超出上限：只保留最近一段，并保持 seq 与主进程一致
-      const entry = liveEntryFrom(attempt, round, items);
-      entry.seq = item.seq;
-      return { ...prev, [nodeRunId]: entry };
+  const existing = prev[nodeRunId];
+  let hasEntry = Boolean(existing);
+  let attempt = existing?.attempt ?? 0;
+  let round = existing?.round ?? 0;
+  let seq = existing?.seq ?? 0;
+  let baseItems: LiveItem[] = existing?.items ?? [];
+  let baseFolded: AgentEvent[] = existing?.folded ?? [];
+  const appendedItems: LiveItem[] = [];
+  const appendedEvents: AgentEvent[] = [];
+  let changed = false;
+
+  /** 把当前累积的增量落成完整条目（缺口 / 超限裁剪时使用） */
+  const materialize = (items: LiveItem[], nextSeq?: number): void => {
+    const entry = liveEntryFrom(attempt, round, items);
+    const entrySeq = nextSeq === undefined ? entry.seq : nextSeq;
+    baseItems = entry.items;
+    baseFolded = entry.folded;
+    seq = entrySeq;
+    appendedItems.length = 0;
+    appendedEvents.length = 0;
+  };
+
+  for (const payload of payloads) {
+    const item: LiveItem = { seq: payload.seq, event: payload.event };
+    if (!hasEntry || attempt !== payload.attempt || round !== payload.round) {
+      const entry = liveEntryFrom(payload.attempt, payload.round, [item]);
+      hasEntry = true;
+      attempt = entry.attempt;
+      round = entry.round;
+      seq = entry.seq;
+      baseItems = entry.items;
+      baseFolded = entry.folded;
+      appendedItems.length = 0;
+      appendedEvents.length = 0;
+      changed = true;
+      continue;
     }
-    return {
-      ...prev,
-      [nodeRunId]: {
-        attempt,
-        round,
-        seq: item.seq,
-        items,
-        folded: appendEvent(current.folded, item.event),
-      },
-    };
+    if (item.seq <= seq) continue; // 重复或更旧的事件
+    if (item.seq === seq + 1) {
+      if (baseItems.length + appendedItems.length + 1 > MAX_LIVE_EVENTS) {
+        // 超出上限：只保留最近一段，并保持 seq 与主进程一致
+        materialize([...baseItems, ...appendedItems, item], item.seq);
+      } else {
+        appendedItems.push(item);
+        appendedEvents.push(item.event);
+        seq = item.seq;
+      }
+      changed = true;
+      continue;
+    }
+    // 中间有缺口（快照还没到）：整体重排后重算
+    const previousSeq = seq;
+    materialize([...baseItems, ...appendedItems, item]);
+    seq = Math.max(seq, previousSeq, item.seq);
+    changed = true;
   }
-  // 中间有缺口（快照还没到）：整体重排后重算
-  const entry = liveEntryFrom(attempt, round, [...current.items, item]);
-  entry.seq = Math.max(entry.seq, current.seq, item.seq);
-  return { ...prev, [nodeRunId]: entry };
+
+  if (!changed || !hasEntry) return prev;
+  const items =
+    appendedItems.length > 0 ? [...baseItems, ...appendedItems] : baseItems;
+  const folded =
+    appendedEvents.length > 0
+      ? foldAppendedEvents(baseFolded, appendedEvents)
+      : baseFolded;
+  return {
+    ...prev,
+    [nodeRunId]: { attempt, round, seq, items, folded },
+  };
 }
 
 /** 合并节点详情接口返回的快照（通常是推送的前缀） */
@@ -458,15 +558,8 @@ export function WorkflowRunView({
    */
   useEffect(() => {
     setLiveMap({});
-    type LivePayload = {
-      runId: string;
-      nodeRunId: string;
-      attempt: number;
-      round: number;
-      seq: number;
-      event: AgentEvent;
-    };
-    let pending: LivePayload[] = [];
+    type PendingPayload = LivePayload & { runId: string };
+    let pending: PendingPayload[] = [];
     let timer: ReturnType<typeof setTimeout> | null = null;
     const LIVE_FLUSH_MS = 64;
 
@@ -475,16 +568,21 @@ export function WorkflowRunView({
       if (pending.length === 0) return;
       const batch = pending;
       pending = [];
+      // 按节点分组（Map 保留节点首次到达顺序，组内保持事件到达顺序），
+      // 每个节点一次更新，避免同一批事件反复克隆整个 liveMap。
+      const grouped = new Map<string, LivePayload[]>();
+      for (const payload of batch) {
+        let list = grouped.get(payload.nodeRunId);
+        if (!list) {
+          list = [];
+          grouped.set(payload.nodeRunId, list);
+        }
+        list.push(payload);
+      }
       setLiveMap((prev) => {
         let next = prev;
-        for (const payload of batch) {
-          next = mergeLiveItem(
-            next,
-            payload.nodeRunId,
-            payload.attempt,
-            payload.round,
-            { seq: payload.seq, event: payload.event },
-          );
+        for (const [nodeRunId, payloads] of grouped) {
+          next = mergeLiveNodeBatch(next, nodeRunId, payloads);
         }
         return next;
       });
@@ -605,7 +703,7 @@ export function WorkflowRunView({
       title: t("workflows.runView.cancelTitle"),
       message: t("workflows.runView.cancelMessage"),
       confirmLabel: t("workflows.runView.cancelConfirm"),
-      cancelLabel: t("workflows.runView.resumeConfirm"),
+      cancelLabel: t("common.cancel"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -831,7 +929,7 @@ export function WorkflowRunView({
 
         <div className="relative flex min-h-0 flex-1">
           {/* 左：节点列表 */}
-          <aside className="flex w-[300px] shrink-0 flex-col border-r border-border bg-[var(--c-panel-bg)]">
+          <aside className="flex w-[var(--c-size-side-panel)] shrink-0 flex-col border-r border-border bg-[var(--c-panel-bg)]">
             <div className="flex items-center justify-between px-4 pb-2 pt-4">
               <p className="ui-type-note font-medium text-text-muted">
                 {t("workflows.runView.nodes")}
@@ -1128,6 +1226,161 @@ const NodeListItem = memo(function NodeListItem({
 });
 
 // ============================================================================
+// 历史消息窗口化
+//
+// 与聊天页的消息窗口同一思路：按渲染成本而不是条数限制首次挂载量。
+// 长节点可能留下上百条工具调用与超长正文，一次性全部挂载会把整段正文
+// 交给 Markdown 解析，打开节点时明显卡顿。
+// ============================================================================
+
+/** 首次最多挂载的正文预算（字符） */
+const ATTEMPT_INITIAL_TEXT_BUDGET = 120_000;
+/** 首次最多挂载多少条消息 */
+const ATTEMPT_INITIAL_MESSAGE_WINDOW = 40;
+/** 「载入更早」每次追加的正文预算（字符） */
+const ATTEMPT_LOAD_EARLIER_BUDGET = 80_000;
+/** 「载入更早」每次最多展开多少条 */
+const ATTEMPT_LOAD_EARLIER_STEP = 40;
+/** 单个事件折算的正文权重 */
+const ATTEMPT_EVENT_WEIGHT = 120;
+
+/** 估算一条消息的渲染成本 */
+function attemptMessageWeight(message: Message): number {
+  let chars = 0;
+  for (const event of message.content) {
+    if (event.type === "text" || event.type === "thinking") {
+      chars += event.content.length;
+    } else if (event.type === "tool_result") {
+      chars += event.output.length;
+    } else if (event.type === "tool_call") {
+      chars += event.kind === "write" ? 2_000 : ATTEMPT_EVENT_WEIGHT * 2;
+    } else if (event.type === "subagent_event") {
+      const inner = event.event;
+      if (inner.type === "text" || inner.type === "thinking") {
+        chars += inner.content.length;
+      } else {
+        chars += ATTEMPT_EVENT_WEIGHT;
+      }
+    }
+  }
+  return chars + message.content.length * ATTEMPT_EVENT_WEIGHT;
+}
+
+/** 最近的窗口起点：从末尾往前累加，直到超出预算 */
+function attemptWindowStart(messages: readonly Message[]): number {
+  let weight = 0;
+  let count = 0;
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const next = attemptMessageWeight(messages[i]);
+    if (
+      count > 0 &&
+      (count >= ATTEMPT_INITIAL_MESSAGE_WINDOW ||
+        weight + next > ATTEMPT_INITIAL_TEXT_BUDGET)
+    ) {
+      break;
+    }
+    weight += next;
+    count += 1;
+  }
+  return Math.max(0, messages.length - count);
+}
+
+/** 「载入更早」：从当前窗口继续往前，直到用完本次预算 */
+function attemptEarlierStart(
+  messages: readonly Message[],
+  start: number,
+): number {
+  let weight = 0;
+  let count = 0;
+  let index = start - 1;
+  for (; index >= 0; index -= 1) {
+    const next = attemptMessageWeight(messages[index]);
+    if (
+      count > 0 &&
+      (count >= ATTEMPT_LOAD_EARLIER_STEP ||
+        weight + next > ATTEMPT_LOAD_EARLIER_BUDGET)
+    ) {
+      break;
+    }
+    weight += next;
+    count += 1;
+  }
+  return Math.max(0, index + 1);
+}
+
+function AttemptMessages({
+  messages,
+  sessionId,
+  resetKey,
+}: {
+  messages: Message[];
+  sessionId: string | null;
+  /** 节点 / 运行标识：变化时把窗口重置回最近一段 */
+  resetKey: string;
+}) {
+  const t = useT();
+  const [messageWindow, setMessageWindow] = useState<{
+    key: string;
+    start: number;
+  }>(() => ({
+    key: resetKey,
+    start: attemptWindowStart(messages),
+  }));
+  const defaultStart = useMemo(
+    () => attemptWindowStart(messages),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [resetKey, messages.length],
+  );
+  // 切换节点 / 运行后，首帧就使用新消息列表的窗口，避免沿用旧起点
+  const baseStart =
+    messageWindow.key === resetKey ? messageWindow.start : defaultStart;
+  const start = Math.min(
+    Math.max(baseStart, 0),
+    Math.max(0, messages.length - 1),
+  );
+  const visibleMessages = useMemo(
+    () => messages.slice(start),
+    [messages, start],
+  );
+
+  // 节点或运行变化时重置窗口（例如从短节点切到长节点）
+  useEffect(() => {
+    setMessageWindow({ key: resetKey, start: attemptWindowStart(messages) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resetKey]);
+
+  const loadEarlier = () => {
+    setMessageWindow((current) => {
+      const base =
+        current.key === resetKey
+          ? current.start
+          : attemptWindowStart(messages);
+      return { key: resetKey, start: attemptEarlierStart(messages, base) };
+    });
+  };
+
+  return (
+    <>
+      {start > 0 && (
+        <div className="flex justify-center">
+          <Button variant="ghost" size="xs" onClick={loadEarlier}>
+            {t("workflows.runView.loadEarlierMessages")}
+          </Button>
+        </div>
+      )}
+      {visibleMessages.map((message) => (
+        <MessageGroup
+          key={message.id}
+          events={message.content}
+          isUser={message.role === "user"}
+          sessionId={sessionId}
+        />
+      ))}
+    </>
+  );
+}
+
+// ============================================================================
 // 节点详情
 // ============================================================================
 
@@ -1357,14 +1610,11 @@ function NodeDetailPanel({
                       {t("workflows.runView.noAttemptConversation")}
                     </p>
                   ) : (
-                    attempt.messages.map((message) => (
-                      <MessageGroup
-                        key={message.id}
-                        events={message.content}
-                        isUser={message.role === "user"}
-                        sessionId={attempt.sessionId}
-                      />
-                    ))
+                    <AttemptMessages
+                      messages={attempt.messages}
+                      sessionId={attempt.sessionId}
+                      resetKey={`${runId}:${node.id}`}
+                    />
                   )}
                 </div>
               </section>

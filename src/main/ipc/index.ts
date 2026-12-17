@@ -7,6 +7,7 @@
 
 import { BrowserWindow } from "electron";
 import { getDbContext } from "../db/default-context";
+import { getProject } from "../db/repositories/projects";
 import { getSession } from "../db/repositories/sessions";
 import { updateWorkflowTriggerRuntime } from "../db/repositories/triggers";
 import { getWorkflowRun } from "../db/repositories/workflow-runs";
@@ -32,6 +33,7 @@ import { registerProjectHandlers } from "./handlers/project";
 import { registerSettingsHandlers } from "./handlers/settings";
 import { registerDialogHandlers } from "./handlers/dialog";
 import { registerFileHandlers } from "./handlers/file";
+import { configureWorkspaceWatcher } from "../files/watcher";
 import { registerAutomationHandlers } from "./handlers/automation";
 import { registerTerminalHandlers } from "./handlers/terminal";
 import { registerEmployeeHandlers } from "./handlers/employee";
@@ -196,6 +198,11 @@ export function initIpcHandlers(window: BrowserWindow): void {
   registerProjectHandlers(service, runner);
   registerSettingsHandlers();
   registerDialogHandlers();
+  // 工作区监听与数据库 / IPC 推送解耦：在这里注入项目路径查询与事件出口
+  configureWorkspaceWatcher({
+    getProjectCwd: (projectId) => getProject(ctx, projectId)?.cwd ?? null,
+    emit: (event) => push("workspace:changed", event),
+  });
   registerFileHandlers();
   terminalManager = createTerminalManager(push);
   registerTerminalHandlers(terminalManager);

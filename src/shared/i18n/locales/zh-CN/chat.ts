@@ -402,6 +402,7 @@ export const chat = {
   "chat.session.multiSelect": "多选",
   "chat.session.deleteSession": "删除会话",
   "chat.session.loadingAria": "正在加载会话列表",
+  "chat.session.showMore": "显示更多（剩余 {{count}} 个）",
 
   // ---------------------------------------------------------------------------
   // 思考 / 工具卡片

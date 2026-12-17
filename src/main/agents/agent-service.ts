@@ -117,6 +117,14 @@ interface RunParams {
    * 重试已有轮次时传 false：原用户消息已经落库，避免历史里出现两条相同提问。
    */
   recordUserMessage?: boolean;
+  /**
+   * 渲染层为本次用户消息生成的乐观消息 id。
+   *
+   * 落库时优先沿用该 id（trim 后非空且长度不超过 128 才采用，否则回退
+   * randomUUID()），让数据库记录与前端内存消息 id 一致，分页游标 / 重试 /
+   * 合并去重时不会失配。
+   */
+  userMessageId?: string;
   /** 本轮回答者：数字员工 id；null / 缺省表示走 Agent 全局配置 */
   employeeId?: string | null;
   /** 宿主侧旁路监听：除推送到渲染层外，引擎也需要实时拿到事件 */
@@ -151,6 +159,11 @@ export interface RunOutcome {
   error?: string;
   /** 本轮落库的用户消息 id；会话不存在等早期失败时为空 */
   userMessageId?: string;
+  /**
+   * 用户消息是否已经真正写入 messages 表。
+   * 失败收尾时宿主据此决定是否回滚会话计数：已落库则不能减，否则计数会失真。
+   */
+  userMessagePersisted?: boolean;
   /** 本轮落库的 assistant 消息 id；没有可保存内容时为空 */
   assistantMessageId?: string;
   /**
@@ -797,8 +810,19 @@ export function createAgentService(
        */
       const visiblePrompt =
         params.displayPrompt !== undefined ? params.displayPrompt : prompt;
+      /*
+       * 沿用渲染层的乐观消息 id：仅接受 trim 后非空且长度受限的值，
+       * 避免空白 / 超长 id 进入数据库；其余情况回退随机生成。
+       */
+      const providedUserId =
+        typeof params.userMessageId === "string"
+          ? params.userMessageId.trim()
+          : "";
       const userMsg: Message = {
-        id: randomUUID(),
+        id:
+          providedUserId && providedUserId.length <= 128
+            ? providedUserId
+            : randomUUID(),
         role: "user",
         content: [
           ...(params.displayReferences ?? []).map(
@@ -817,15 +841,16 @@ export function createAgentService(
         ],
         timestamp: Date.now(),
       };
+      const userMessagePersisted = params.recordUserMessage !== false;
       /*
        * 图片落盘后再落库：DB 只保存 ref，避免把几 MB 的 base64 写进
        * messages 行、并在每次打开会话时重复经 IPC 搬运。
        * 单张落盘失败时保留 base64，消息完整性优先。
+       * 重试轮次不重复落库用户消息，也不应再把附件写盘留下无引用文件。
        */
-      const persistedUserContent = await externalizeImageEvents(
-        sessionId,
-        userMsg.content,
-      );
+      const persistedUserContent = userMessagePersisted
+        ? await externalizeImageEvents(sessionId, userMsg.content)
+        : userMsg.content;
       /*
        * 图片落盘同样有 await：期间到达的停止 / 退出请求必须在这里刹车，
        * 否则取消会丢失，进程仍会被拉起。尚未写用户消息，可干净返回。
@@ -839,14 +864,14 @@ export function createAgentService(
           canceled: true,
         };
       }
-      if (params.recordUserMessage !== false) {
+      if (userMessagePersisted) {
         saveSessionMessage(ctx, sessionId, {
           ...userMsg,
           content: persistedUserContent,
         });
       }
       const userMessageId = userMsg.id;
-      if (params.recordUserMessage !== false) {
+      if (userMessagePersisted) {
         params.onUserMessage?.(userMessageId);
       }
 
@@ -948,10 +973,7 @@ export function createAgentService(
           configDir: session.configDir ?? null,
           timeoutMs: resolveTimeoutMs(ctx),
           onEvent: (event) => {
-            // done 事件仅复位流式状态，不进入消息内容（与渲染进程 _onEvent 一致）
-            if (event.type !== "done") {
-              assistantContent = appendEvent(assistantContent, event);
-            }
+            assistantContent = appendEvent(assistantContent, event);
             if (event.type === "usage" && event.scope !== "context") {
               usageRef.current = event;
             }
@@ -972,6 +994,7 @@ export function createAgentService(
         return {
           ...failed(errorMessage(err)),
           userMessageId,
+          userMessagePersisted,
         };
       }
       runRef.current = runSession;
@@ -1096,6 +1119,7 @@ export function createAgentService(
           duration: result.duration,
           aborted: runSession.aborted,
           userMessageId,
+          userMessagePersisted,
           assistantMessageId: assistantMessageId ?? undefined,
           assistantText: lastAssistantText(assistantContent),
           resumeFailed,

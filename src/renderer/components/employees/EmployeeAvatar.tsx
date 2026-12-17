@@ -38,7 +38,7 @@ export function EmployeeAvatar({
           height: sizeVar,
         } as CSSProperties
       }
-      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-2 ring-1 ring-border ui-type-medium leading-none text-text-secondary ${className}`}
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-2 ring-1 ring-border ui-type-body leading-none text-text-secondary ${className}`}
     >
       {employee.avatar ? (
         <img

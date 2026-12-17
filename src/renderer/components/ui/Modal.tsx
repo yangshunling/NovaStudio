@@ -9,17 +9,9 @@
  * ModalHeader 的标题会自动登记为 role="dialog" 的可读名称。
  */
 
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { isTopOverlay, popOverlay, pushOverlay } from "./overlayStack";
-import { useFocusTrap } from "./useFocusTrap";
+import { useOverlayLayer } from "./useOverlayLayer";
 import { usePresence } from "../../hooks/usePresence";
 import { CloseButton } from "./CloseButton";
 
@@ -57,7 +49,6 @@ export function Modal({
   children,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
-  const layerRef = useRef({});
   const [titleId, setTitleId] = useState<string | null>(null);
   const handleRequestClose = requestClose ?? onClose;
   // open=false 后保留 140ms 播退场，避免弹窗「啪」地消失
@@ -65,50 +56,8 @@ export function Modal({
   const mounted = open || keptMounted;
   const closing = !open && keptMounted;
 
-  // 入栈 / 出栈，保证 Esc 只关最顶层
-  useEffect(() => {
-    if (!open) return;
-    const layer = layerRef.current;
-    pushOverlay(layer);
-    return () => popOverlay(layer);
-  }, [open]);
-
-  // Tab / Shift+Tab 限制在面板内部
-  useFocusTrap(panelRef, layerRef.current, open);
-
-  // Esc 关闭
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (
-        e.key === "Escape" &&
-        !e.defaultPrevented &&
-        isTopOverlay(layerRef.current)
-      ) {
-        handleRequestClose();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, handleRequestClose]);
-
-  // 打开时把焦点交给弹窗，关闭时还给原来的元素。
-  // 内部控件带 autoFocus 时以它为准，不抢焦点。
-  useEffect(() => {
-    if (!open) return;
-    const previous =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    const frame = requestAnimationFrame(() => {
-      const panel = panelRef.current;
-      if (panel && !panel.contains(document.activeElement)) panel.focus();
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-      previous?.focus({ preventScroll: true });
-    };
-  }, [open]);
+  // 入栈 / 出栈、Esc 关闭、初始聚焦与归还、焦点陷阱
+  useOverlayLayer(panelRef, open, handleRequestClose);
 
   if (!mounted) return null;
 

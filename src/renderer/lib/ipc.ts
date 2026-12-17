@@ -109,6 +109,7 @@ export const ipc = {
     display?: string,
     references?: DisplayReference[],
     skipUserRecord?: boolean,
+    userMessageId?: string,
   ): Promise<SendAgentResult> =>
     call("agent:send", {
       sessionId,
@@ -118,6 +119,7 @@ export const ipc = {
       references,
       employeeId,
       ...(skipUserRecord ? { skipUserRecord: true } : {}),
+      ...(userMessageId ? { userMessageId } : {}),
     }),
   abortAgent: (sessionId: string) => call("agent:abort", { sessionId }),
   respondPermission: (
@@ -462,6 +464,9 @@ export const ipc = {
   // === 用量统计 ===
   getUsageSummary: (query: UsageQuery) => call("usage:summary", query),
   getUsageFacets: (range: UsageRange) => call("usage:facets", { range }),
+  /** 导出 xlsx：主进程弹保存框并写盘；取消返回 null */
+  exportUsageWorkbook: (fileName: string, data: Uint8Array) =>
+    call("usage:export", { fileName, data }),
 
   // === 主进程推送订阅（返回取消订阅函数） ===
   on: {

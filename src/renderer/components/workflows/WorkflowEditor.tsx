@@ -793,7 +793,7 @@ export function WorkflowEditor({
 
         <div className="relative flex min-h-0 flex-1">
           {/* 左侧：节点面板 + 数字员工 */}
-          <aside className="flex w-[280px] shrink-0 flex-col border-r border-border bg-[var(--c-panel-bg)]">
+          <aside className="flex w-[var(--c-size-side-panel)] shrink-0 flex-col border-r border-border bg-[var(--c-panel-bg)]">
             <div className="p-4">
               <p className="mb-3 px-1 ui-type-note font-medium text-text-muted">
                 {t("workflows.editor.nodesSection")}

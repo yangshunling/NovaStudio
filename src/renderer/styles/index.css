@@ -48,9 +48,10 @@
  */
 :root,
 .ui-chat-scale {
-  /* 派生字号（基准 12px 时依次为 9 / 10 / 11 / 12 / 13 / 14 / 15 / 17 / 19） */
-  --c-font-size-micro: calc(var(--c-font-size) - 3px);
-  --c-font-size-caption: calc(var(--c-font-size) - 2px);
+  /* 派生字号（基准 12px 时依次为 10 / 11 / 11 / 12 / 13 / 14 / 15 / 17 / 19）
+   * micro / caption 设下限，避免小基准字号产出 9px / 10px 这类不可读字号。 */
+  --c-font-size-micro: max(10px, calc(var(--c-font-size) - 3px));
+  --c-font-size-caption: max(11px, calc(var(--c-font-size) - 2px));
   --c-font-size-meta: calc(var(--c-font-size) - 1px);
   --c-font-size-body: var(--c-font-size);
   --c-font-size-body-lg: calc(var(--c-font-size) + 1px);

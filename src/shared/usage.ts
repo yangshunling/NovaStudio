@@ -106,6 +106,11 @@ interface UsageHourMatrix {
 
 export interface UsageSummary {
   range: UsageRange;
+  /**
+   * 生成这份汇总时使用的查询条件。
+   * 渲染层据此让展示与导出始终对应当前数据，而不是拿到新筛选却导出旧数据。
+   */
+  query: UsageQuery;
   granularity: UsageGranularity;
   from: number;
   to: number;

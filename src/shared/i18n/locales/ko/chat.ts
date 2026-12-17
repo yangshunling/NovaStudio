@@ -402,6 +402,7 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.multiSelect": "다중 선택",
   "chat.session.deleteSession": "세션 삭제",
   "chat.session.loadingAria": "세션 목록 불러오는 중",
+  "chat.session.showMore": "더 보기 ({{count}}개 남음)",
 
   // ---------------------------------------------------------------------------
   // 사고 / 도구 카드

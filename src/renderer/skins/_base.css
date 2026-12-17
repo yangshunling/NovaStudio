@@ -105,6 +105,7 @@
   --c-layout-session-list: 268px;
   --c-layout-workspace: clamp(240px, 28vw, 320px);
   --c-layout-drawer: 560px;
+  --c-layout-drawer-xl: 960px;
   /* 文本弱化层级（各皮肤可覆盖；默认退化为 muted，保证旧皮肤仍可用） */
   --c-text-faint: var(--c-text-muted);
   --c-placeholder: var(--c-text-muted);
@@ -122,6 +123,10 @@
   --c-layout-modal-w: 80vw;
   --c-layout-modal-h: 80vh;
   --c-layout-menu: 200px;
+  /* 用量统计图表高度（SVG 视图与表格等价物同高） */
+  --c-layout-chart: 240px;
+  /* 聊天区单列最大宽度：空会话入口等单列排版 */
+  --c-layout-chat-column: 760px;
 
   /* === 间距（皮肤可变层） ===
    *

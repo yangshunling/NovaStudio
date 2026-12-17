@@ -234,8 +234,32 @@ export default function App() {
       console.error("[nova] 自动化任务加载失败：", err);
       toast.error(t("app.errors.loadAutomationTasks"), 5000);
     });
-    // 资产目录扫描一次即可：后续页面切换读缓存，外部变更由刷新按钮触发重扫
-    preloadAssets();
+    /*
+     * 资产目录扫描一次即可：后续页面切换读缓存，外部变更由刷新按钮触发重扫。
+     * 不在首屏同步发出：页面自身的 useAssetCatalog 会按需加载，这里延后到
+     * 首帧绘制后的空闲期（约 1.5s）再预热，避免和首屏数据争抢 IPC / 主线程。
+     */
+    let assetsTimer: ReturnType<typeof setTimeout> | null = null;
+    let assetsIdleId: number | null = null;
+    const scheduleAssetsPreload = (): void => {
+      assetsTimer = setTimeout(() => {
+        assetsTimer = null;
+        preloadAssets();
+      }, 1500);
+    };
+    const assetsFrame = requestAnimationFrame(() => {
+      if (typeof window.requestIdleCallback === "function") {
+        assetsIdleId = window.requestIdleCallback(
+          () => {
+            assetsIdleId = null;
+            scheduleAssetsPreload();
+          },
+          { timeout: 2000 },
+        );
+      } else {
+        scheduleAssetsPreload();
+      }
+    });
     /*
      * 首屏稳定后再预热 Shiki（2.7MB 语言包 + 622KB wasm）。
      * 动态 import 保证它不进入首屏依赖图；延后到 4 秒并交给空闲回调，
@@ -248,7 +272,12 @@ export default function App() {
           // 预热失败不影响按需加载
         });
     }, 4000);
-    return () => clearTimeout(prewarmTimer);
+    return () => {
+      clearTimeout(prewarmTimer);
+      cancelAnimationFrame(assetsFrame);
+      if (assetsIdleId !== null) window.cancelIdleCallback(assetsIdleId);
+      if (assetsTimer !== null) clearTimeout(assetsTimer);
+    };
   }, [detectAgents, loadProjects, loadSessions, loadTasks]);
 
   return (

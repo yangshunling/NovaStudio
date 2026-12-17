@@ -75,6 +75,9 @@ const MENU_HEIGHT = 232;
 /** 分组折叠状态：纯界面偏好，存 localStorage；不可用时退化为内存态 */
 const COLLAPSED_KEY = "nova-session-groups-collapsed";
 
+/** 每个分组默认渲染的行数；超出部分折叠到「显示更多」后面，避免大列表一次性全渲染 */
+const GROUP_RENDER_STEP = 60;
+
 /**
  * 行内时间。
  *
@@ -248,6 +251,34 @@ export function SessionListPanel({
     () => groupSessions(filteredSessions, Date.now(), locale),
     [filteredSessions, locale],
   );
+  /** 各分组已展开的行数上限；搜索条件变化时重置，避免旧上限串到新结果 */
+  const [visibleCounts, setVisibleCounts] = useState<Record<string, number>>({});
+  useEffect(() => {
+    setVisibleCounts({});
+  }, [query]);
+  /** 实际要渲染到 DOM 的分组（每组的行数受上限约束） */
+  const renderedGroups = useMemo(
+    () =>
+      groups.map((group) => {
+        const limit = visibleCounts[group.id] ?? GROUP_RENDER_STEP;
+        const visibleItems =
+          group.items.length > limit
+            ? group.items.slice(0, limit)
+            : group.items;
+        return {
+          ...group,
+          visibleItems,
+          hiddenCount: group.items.length - visibleItems.length,
+        };
+      }),
+    [groups, visibleCounts],
+  );
+  const showMoreInGroup = (groupId: string) => {
+    setVisibleCounts((current) => ({
+      ...current,
+      [groupId]: (current[groupId] ?? GROUP_RENDER_STEP) + GROUP_RENDER_STEP,
+    }));
+  };
   /** 键盘导航的 roving 焦点：只有一行（或上次聚焦的那行）可 Tab 进入 */
   const [focusedSessionId, setFocusedSessionId] = useState<string | null>(null);
   const rowContainerRef = useRef<HTMLDivElement>(null);
@@ -279,16 +310,17 @@ export function SessionListPanel({
 
   /**
    * 可见行的顺序（已折叠的分组不参与）。
-   * Shift 连选只在当前看得到的行之间展开，避免顺手选中折叠组里的会话。
+   * 只统计实际渲染出来的行：折叠组 / 被渲染上限隐藏的行不参与，
+   * 避免 Shift 连选或「全选」静默选中看不见的会话。
    */
   const visibleOrder = useMemo(() => {
     const ids: string[] = [];
-    for (const group of groups) {
+    for (const group of renderedGroups) {
       if (collapsedGroups.has(group.id)) continue;
-      for (const item of group.items) ids.push(item.id);
+      for (const item of group.visibleItems) ids.push(item.id);
     }
     return ids;
-  }, [groups, collapsedGroups]);
+  }, [renderedGroups, collapsedGroups]);
   /** 全选与 Shift 连选一样只覆盖当前可见的行（折叠组/被搜索过滤的不算） */
   const allSelected =
     visibleOrder.length > 0 &&
@@ -622,7 +654,7 @@ export function SessionListPanel({
               }
             />
           ) : (
-            groups.map((group) => {
+            renderedGroups.map((group) => {
               const collapsed = collapsedGroups.has(group.id);
               // 折叠分组时也要能看出里面有没有在等授权 / 正在跑的会话
               const pendingCount = group.items.reduce(
@@ -672,7 +704,7 @@ export function SessionListPanel({
                     {/* 展开动画由 Collapsible 的高度过渡承担；不再叠 stagger，
                         否则每次展开都要等最长 280ms 的逐行延迟，列表会先空后满 */}
                     <div className="space-y-1">
-                      {group.items.map((session) => (
+                      {group.visibleItems.map((session) => (
                         <SessionRow
                           key={session.id}
                           group={group.id}
@@ -724,6 +756,17 @@ export function SessionListPanel({
                           onNewTerminal={() => openSessionTerminal(session)}
                         />
                       ))}
+                      {group.hiddenCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => showMoreInGroup(group.id)}
+                          className="ui-type-sub w-full rounded-md px-2 py-1.5 text-left text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
+                        >
+                          {t("chat.session.showMore", {
+                            count: group.hiddenCount,
+                          })}
+                        </button>
+                      )}
                     </div>
                   </Collapsible>
                 </div>
@@ -945,7 +988,7 @@ function SessionRow({
           openMenuAt(rect.right - MENU_WIDTH, rect.bottom + 4);
         }
       }}
-      className={`ui-cv-row ui-interactive relative flex min-h-13 items-center gap-2.5 rounded-lg px-3 py-2 ${rowTone}`}
+      className={`ui-cv-row ui-interactive relative flex min-h-13 items-center gap-2.5 rounded-lg px-3 py-2 [content-visibility:auto] [contain-intrinsic-size:auto_52px] ${rowTone}`}
     >
       {/* 多选态用复选框替代选中竖条；浏览态保留左侧细竖条，比整块变色更克制 */}
       {selectionMode ? (

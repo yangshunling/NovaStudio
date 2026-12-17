@@ -314,6 +314,7 @@ export const workspaces = {
   "workspaces.files.loadingDir": "正在读取目录",
   "workspaces.files.filterEmpty":
     "已加载的目录中没有匹配「{{query}}」的文件",
+  "workspaces.files.filterTruncated": "仅显示前 {{shown}} 项，共 {{total}} 项",
   "workspaces.files.emptyDir": "空目录",
   "workspaces.files.resizeTreeAria": "调整文件树宽度",
   "workspaces.files.resizeTreeTitle": "拖动调整文件树宽度",

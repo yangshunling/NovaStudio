@@ -2,9 +2,8 @@
  * 会话相关 IPC：创建 / 列表 / 详情 / 重命名 / 删除 / 绑定项目
  */
 
-import { randomUUID } from "node:crypto";
 import { homedir } from "os";
-import type { Message, Session } from "../../../shared/types";
+import type { Session } from "../../../shared/types";
 import {
   DEFAULT_PERMISSION_MODE,
   HEADLESS_PERMISSION_MODE,
@@ -15,18 +14,18 @@ import { getDbContext } from "../../db/default-context";
 import { getAutomationTaskBySessionId } from "../../db/repositories/automation";
 import { getDigitalEmployee } from "../../db/repositories/employees";
 import { getProject } from "../../db/repositories/projects";
-import { createSession, deleteSession, getSession, hasSessionMessages, importSessionMessages, listSessions, saveSessionMessage, setSessionConfigDir, setSessionEmployee, setSessionModel, setSessionPermissionMode, setSessionPinned, setSessionProject, setSessionTitle } from "../../db/repositories/sessions";
+import { createSession, deleteSession, getSession, listSessions, setSessionConfigDir, setSessionEmployee, setSessionModel, setSessionPermissionMode, setSessionPinned, setSessionTitle } from "../../db/repositories/sessions";
 import { getSetting } from "../../db/repositories/settings";
 import {
   ensureSessionBaseRuntime,
   ensureSessionEmployeeRuntime,
   removeSessionRuntime,
 } from "../../sessions/runtime";
-import { externalizeImageEvents } from "../../attachments/store";
 import {
   formatSessionTranscript,
   transcriptFileName,
 } from "../../sessions/transcript";
+import { setSessionProject as applySessionProject } from "../../sessions/project-switch";
 import { saveTextFile } from "../nativeUi";
 import { handle } from "../register";
 import { getMainLocale, t } from "../../i18n";
@@ -401,82 +400,12 @@ export function registerSessionHandlers(service: AgentService): void {
    * 本地消息记录仍然保留，并在消息流里插入一条 system 分隔提示，
    * 告诉用户「以上为旧对话，不参与当前上下文」。
    */
-  handle("session:setProject", async ({ sessionId, projectId }) => {
-    const session = getSession(getDbContext(), sessionId);
-    if (!session) return null;
-    if (session.source !== "chat") {
-      throw new Error(t("chat.session.error.cannotSwitchWorkspace"));
-    }
-
-    /*
-     * 渲染层的 streaming 状态不是权威来源（刷新 / DevTools reload 后会丢）。
-     * 运行中切换目录会改写 cwd 与 agentSessionId，而运行收尾又会把旧引用
-     * 写回，导致「提示已重置上下文，实际没有」——必须在主进程拦住。
-     */
-    if (service.isRunning(sessionId)) {
-      throw new Error(t("chat.session.error.runningCannotSwitchWorkspace"));
-    }
-
-    const project = projectId ? getProject(getDbContext(), projectId) : null;
-    if (projectId && !project) throw new Error(t("chat.session.error.projectNotFound"));
-
-    const nextProjectId = project?.id ?? null;
-    const changed = (session.projectId ?? null) !== nextProjectId;
-    const cwd = service.resolveCwd(
-      project?.cwd,
-      getSetting(getDbContext(), "defaultCwd"),
-      homedir(),
-    );
-    const hadContext =
-      Boolean(session.agentSessionId) || hasSessionMessages(getDbContext(), sessionId);
-
-    /*
-     * 旧会话的历史可能只存在于 CLI 侧。清空引用后就无法再回放，
-     * 因此在改动 cwd 之前先把 CLI 历史导入本地，保证切换后旧对话仍可查看。
-     */
-    if (changed && session.agentSessionId && !hasSessionMessages(getDbContext(), sessionId)) {
-      try {
-        const withHistory = await service.getSessionWithHistory(sessionId);
-        if (withHistory?.messages?.length) {
-          // 导入前把 CLI 历史里的 base64 图片转成附件 ref
-          const persisted = await Promise.all(
-            withHistory.messages.map(async (message) => ({
-              ...message,
-              content: await externalizeImageEvents(sessionId, message.content),
-            })),
-          );
-          importSessionMessages(getDbContext(), sessionId, persisted);
-        }
-      } catch (err) {
-        console.warn("[session] 切换工作区前导入 CLI 历史失败：", err);
-      }
-    }
-
-    // 只在确实换了目录、且会话已有上下文时才重置引用
-    const resetAgentSession = changed && Boolean(session.agentSessionId);
-
-    setSessionProject(getDbContext(), sessionId, nextProjectId, cwd, resetAgentSession);
-
-    // 有旧对话才插入分隔提示；空会话直接换目录，不需要提醒
-    let marker: Message | null = null;
-    if (changed && hadContext) {
-      marker = {
-        id: randomUUID(),
-        role: "system",
-        content: [
-          {
-            type: "text",
-            content: project
-              ? t("chat.session.marker.switchedWorkspace", { name: project.name })
-              : t("chat.session.marker.unboundWorkspace"),
-          },
-        ],
-        timestamp: Date.now(),
-      };
-      saveSessionMessage(getDbContext(), sessionId, marker);
-    }
-
-    const updated = getSession(getDbContext(), sessionId);
-    return updated ? { session: updated, marker } : null;
-  });
+  handle("session:setProject", ({ sessionId, projectId }) =>
+    applySessionProject({
+      ctx: getDbContext(),
+      service,
+      sessionId,
+      projectId,
+    }),
+  );
 }
