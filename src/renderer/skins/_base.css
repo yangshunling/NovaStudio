@@ -115,7 +115,10 @@
   /* 窗口关闭键的悬停色：Windows 语义色，独立于皮肤强调色 */
   --c-window-close: #c42b1c;
   --c-window-close-foreground: #ffffff;
+  /* 阅读型内容宽度：聊天消息 / 文件预览 / Git 面板等单列场景 */
   --c-layout-content: 896px;
+  /* 宽内容宽度：数据看板等多列场景（如用量统计页主体） */
+  --c-layout-wide: 1240px;
   --c-layout-modal-w: 80vw;
   --c-layout-modal-h: 80vh;
   --c-layout-menu: 200px;

@@ -17,16 +17,12 @@ import type { AgentInvocationInfo } from "../agents/types";
 import { BASE_CHAT_NAME } from "../agents/chat-identity.ts";
 import {
   intlLocaleOf,
-  translate,
+  makeTranslator,
   type Locale,
-  type TranslationKey,
+  type Translate,
 } from "../../shared/i18n/index.ts";
 
-type T = (key: TranslationKey, params?: Record<string, string | number>) => string;
-
-function makeT(locale: Locale): T {
-  return (key, params) => translate(locale, key, params);
-}
+type T = Translate;
 
 export interface ExecutionReportKnowledgeBase {
   name: string;
@@ -176,7 +172,7 @@ export function buildExecutionReport(
   input: ExecutionReportInput,
   locale: Locale = "zh-CN",
 ): string {
-  const t = makeT(locale);
+  const t = makeTranslator(locale);
   const lines: string[] = [];
 
   lines.push(

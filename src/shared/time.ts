@@ -12,6 +12,7 @@ import {
   type TranslationKey,
 } from "./i18n/index.ts";
 
+
 /** 一天的毫秒数 */
 export const DAY_MS = 24 * 60 * 60 * 1000;
 

@@ -129,6 +129,7 @@ export const REQUIRED_TOKENS: readonly string[] = [
   "--c-window-close",
   "--c-window-close-foreground",
   "--c-layout-content",
+  "--c-layout-wide",
   "--c-layout-modal-w",
   "--c-layout-modal-h",
   "--c-layout-menu",

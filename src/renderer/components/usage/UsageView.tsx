@@ -83,9 +83,9 @@ const RANGE_IDS: readonly UsageRange[] = ["today", "7d", "30d", "90d", "all"];
 /** 工具条筛选框：和卡片同一套表面 + 发丝线，选中 / 展开时提亮 */
 const FILTER_TRIGGER =
   "h-control-sm min-w-28 max-w-44 rounded-lg border border-border bg-surface-2 px-2.5 ui-type-note text-text-secondary transition-colors hover:border-border-strong hover:text-text aria-expanded:border-accent/60 aria-expanded:text-text";
-/** 页面主体最大宽度：跟随皮肤的内容区 token */
+/** 页面主体最大宽度：数据看板用宽内容 token，而非聊天 / 预览的阅读宽度 */
 const CONTENT_WIDTH_CLASS =
-  "mx-auto flex w-full max-w-[var(--c-layout-content)] flex-col gap-4";
+  "mx-auto flex w-full max-w-[var(--c-layout-wide)] flex-col gap-4";
 /** Top 榜 token 列的最小宽度，保证右对齐不发虚 */
 const TOKEN_COLUMN_MIN_WIDTH_CLASS = "min-w-14";
 /** 抽屉内构成明细的四列模板（色块 / 名称 / 数值 / 占比） */

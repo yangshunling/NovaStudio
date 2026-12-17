@@ -15,6 +15,7 @@ import {
   type Locale,
   type TranslationKey,
 } from "../../../shared/i18n/index.ts";
+import { pad2 } from "../../../shared/time.ts";
 
 interface UsageWorkbookMeta {
   /** 例如「近 30 天」 */
@@ -213,10 +214,6 @@ function rowXml(
   return `<row r="${row}" ht="${height}" customHeight="1">${cells.join(
     "",
   )}</row>`;
-}
-
-function pad2(value: number): string {
-  return String(value).padStart(2, "0");
 }
 
 function formatStamp(ts: number): string {

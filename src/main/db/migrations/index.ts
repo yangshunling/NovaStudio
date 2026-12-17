@@ -10,8 +10,6 @@ import type { Migration } from "./types";
 
 export const MIGRATIONS: readonly Migration[] = [initialMigration];
 
-export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
-
 export { backfillSortOrder, ensureColumn } from "./helpers";
 export {
   assertValidMigrations,

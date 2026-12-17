@@ -52,3 +52,10 @@ export function translate(
     return value === undefined ? match : String(value);
   });
 }
+
+/** 绑定语言的翻译函数：导出 / 报表等需要按指定语言批量翻译的场景使用 */
+export type Translate = (key: TranslationKey, params?: TranslationParams) => string;
+
+export function makeTranslator(locale: Locale): Translate {
+  return (key, params) => translate(locale, key, params);
+}
