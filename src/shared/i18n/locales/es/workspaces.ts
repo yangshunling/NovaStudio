@@ -328,6 +328,8 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.files.loadingDir": "Leyendo directorio",
   "workspaces.files.filterEmpty":
     "Ningún archivo de los directorios cargados coincide con “{{query}}”",
+  "workspaces.files.filterTruncated":
+    "Mostrando los primeros {{shown}} de {{total}} resultados",
   "workspaces.files.emptyDir": "Directorio vacío",
   "workspaces.files.resizeTreeAria": "Cambiar tamaño del árbol de archivos",
   "workspaces.files.resizeTreeTitle": "Arrastra para cambiar el tamaño del árbol de archivos",

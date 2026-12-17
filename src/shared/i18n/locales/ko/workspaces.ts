@@ -310,6 +310,8 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.files.loadingDir": "디렉터리 읽는 중",
   "workspaces.files.filterEmpty":
     "로드된 디렉터리에 「{{query}}」와(과) 일치하는 파일이 없습니다",
+  "workspaces.files.filterTruncated":
+    "처음 {{shown}}개 항목만 표시됨 (전체 {{total}}개)",
   "workspaces.files.emptyDir": "빈 디렉터리",
   "workspaces.files.resizeTreeAria": "파일 트리 너비 조정",
   "workspaces.files.resizeTreeTitle": "끌어서 파일 트리 너비 조정",

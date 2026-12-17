@@ -6,7 +6,11 @@
  */
 
 import { BrowserWindow } from "electron";
-import * as db from "../db/sqlite";
+import { getDbContext } from "../db/default-context";
+import { getProject } from "../db/repositories/projects";
+import { getSession } from "../db/repositories/sessions";
+import { updateWorkflowTriggerRuntime } from "../db/repositories/triggers";
+import { getWorkflowRun } from "../db/repositories/workflow-runs";
 import { createAgentService, type AgentService } from "../agents/agent-service";
 import {
   createWorkflowRunner,
@@ -29,6 +33,7 @@ import { registerProjectHandlers } from "./handlers/project";
 import { registerSettingsHandlers } from "./handlers/settings";
 import { registerDialogHandlers } from "./handlers/dialog";
 import { registerFileHandlers } from "./handlers/file";
+import { configureWorkspaceWatcher } from "../files/watcher";
 import { registerAutomationHandlers } from "./handlers/automation";
 import { registerTerminalHandlers } from "./handlers/terminal";
 import { registerEmployeeHandlers } from "./handlers/employee";
@@ -42,6 +47,8 @@ import { registerTriggerHandlers } from "./handlers/trigger";
 import { registerTodoHandlers } from "./handlers/todo";
 import { registerReportHandlers } from "./handlers/report";
 import { registerPromptHandlers } from "./handlers/prompt";
+import { registerMemoryHandlers } from "./handlers/memory";
+import { scheduleMemoryArchive } from "../memory/archive";
 import { registerUsageHandlers } from "./handlers/usage";
 import { registerGitHandlers } from "./handlers/git";
 import { registerUpdaterHandlers } from "./handlers/updater";
@@ -108,15 +115,17 @@ export function attachMainWindow(window: BrowserWindow | null): void {
  */
 export function initIpcHandlers(window: BrowserWindow): void {
   attachMainWindow(window);
+  const ctx = getDbContext();
 
   const service = createAgentService(push, {
+    ctx,
     canAskUser: () => getMainWindow() !== null,
     // 授权询问：窗口在后台时通过系统通知把用户拉回来；前台由界面横幅承接
     onPermissionPrompt: (view) => {
       notifyPermissionRequired({
         requestId: view.requestId,
         sessionId: view.sessionId,
-        sessionTitle: db.getSession(view.sessionId)?.title ?? "",
+        sessionTitle: getSession(ctx, view.sessionId)?.title ?? "",
         toolName: view.displayName,
         description: view.description,
       });
@@ -126,8 +135,16 @@ export function initIpcHandlers(window: BrowserWindow): void {
       dismissPermissionNotification(sessionId, requestId);
     },
     // 聊天 / 自动化运行成功：工作流由下方运行事件统一汇报
-    onRunSucceeded: ({ source, title, durationMs }) => {
+    onRunSucceeded: ({ sessionId, source, title, durationMs }) => {
       notifyRunSucceeded({ source, title, durationMs });
+      // 自动归档：仅聊天会话；异步旁路，任何失败都不影响对话主流程
+      if (source === "chat") {
+        scheduleMemoryArchive(ctx, sessionId, {
+          onChanged: () => push("memory:changed", { at: Date.now() }),
+          onStatusChange: (building) =>
+            push("memory:archiveStatus", { building }),
+        });
+      }
     },
   });
   agentService = service;
@@ -135,6 +152,7 @@ export function initIpcHandlers(window: BrowserWindow): void {
   // 删除工作流 / 工作区前需要查询是否有活跃运行，因此运行器先于 handler 创建
   const runner = createWorkflowRunner({
     service,
+    ctx,
     emit: (event) => {
       push("workflow:run:event", event);
 
@@ -143,7 +161,7 @@ export function initIpcHandlers(window: BrowserWindow): void {
        * 通知放在事件出口而不是 runner 内部，runner 继续保持不感知 Electron。
        */
       if (event.type === "approval_required") {
-        const run = db.getWorkflowRun(event.runId);
+        const run = getWorkflowRun(ctx, event.runId);
         notifyWorkflowApprovalRequired({
           workflowName: run?.workflowName ?? "",
           nodeName:
@@ -156,7 +174,7 @@ export function initIpcHandlers(window: BrowserWindow): void {
         event.payload.status === "succeeded"
       ) {
         notifyWorkflowSucceeded({
-          workflowName: db.getWorkflowRun(event.runId)?.workflowName ?? "",
+          workflowName: getWorkflowRun(ctx, event.runId)?.workflowName ?? "",
         });
       }
     },
@@ -169,7 +187,7 @@ export function initIpcHandlers(window: BrowserWindow): void {
         run.status === "failed" || run.status === "interrupted"
           ? run.error ?? run.status
           : null;
-      const updated = db.updateWorkflowTriggerRuntime(run.triggerId, {
+      const updated = updateWorkflowTriggerRuntime(ctx, run.triggerId, {
         lastError: error,
       });
       if (updated) push("triggers:updated", updated);
@@ -181,7 +199,7 @@ export function initIpcHandlers(window: BrowserWindow): void {
    * 异常退出可能在工作流会话的 CLI 目录里留下 JSONL。工作流运行详情
    * 从 messages 表回放，不需要这些文件，启动时兜底删除。
    */
-  void purgeStaleWorkflowSessionFiles(service).catch((err) => {
+  void purgeStaleWorkflowSessionFiles(service, ctx).catch((err) => {
     console.warn("[workflow] 清理遗留会话文件失败：", err);
   });
 
@@ -190,6 +208,11 @@ export function initIpcHandlers(window: BrowserWindow): void {
   registerProjectHandlers(service, runner);
   registerSettingsHandlers();
   registerDialogHandlers();
+  // 工作区监听与数据库 / IPC 推送解耦：在这里注入项目路径查询与事件出口
+  configureWorkspaceWatcher({
+    getProjectCwd: (projectId) => getProject(ctx, projectId)?.cwd ?? null,
+    emit: (event) => push("workspace:changed", event),
+  });
   registerFileHandlers();
   terminalManager = createTerminalManager(push);
   registerTerminalHandlers(terminalManager);
@@ -203,6 +226,7 @@ export function initIpcHandlers(window: BrowserWindow): void {
   registerTodoHandlers();
   registerReportHandlers();
   registerPromptHandlers();
+  registerMemoryHandlers();
   registerUsageHandlers();
   registerGitHandlers();
   registerUpdaterHandlers();
@@ -211,13 +235,14 @@ export function initIpcHandlers(window: BrowserWindow): void {
   registerUnsavedHandlers();
 
   // 调度器先于 handler 创建：停止任务的 handler 需要拿到调度器实例
-  scheduler = createScheduler(service, { emit: push, flushEvents });
+  scheduler = createScheduler(service, { emit: push, flushEvents }, ctx);
   registerAutomationHandlers(service, scheduler);
   scheduler.start();
 
   // 触发器调度器依赖工作流运行器；启动时会把下次触发时间重算到未来
   triggerScheduler = createTriggerScheduler({
     runner,
+    ctx,
     emit: (trigger) => push("triggers:updated", trigger),
   });
   triggerScheduler.start();

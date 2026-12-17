@@ -10,7 +10,8 @@
  */
 
 import { useEffect, useState } from "react";
-import { Check, Folder, FolderCog, FolderMinus, Search } from "lucide-react";
+import { Check, Folder, FolderCog, FolderMinus } from "lucide-react";
+import { SearchInput } from "../ui/SearchInput";
 import type { Project } from "@shared/types";
 import { ipc } from "../../lib/ipc";
 import { shortPath } from "../../lib/utils";
@@ -220,16 +221,13 @@ export function WorkspaceMenuPanel({
 
       {onQueryChange && (
         <div className="px-1 pb-1">
-          <div className="flex items-center gap-2 rounded-md bg-surface-hover px-2 py-1.5">
-            <Search className="h-3.5 w-3.5 shrink-0 text-text-muted" />
-            <input
-              ref={searchRef}
-              value={query ?? ""}
-              onChange={(e) => onQueryChange(e.target.value)}
-              placeholder={t("chat.workspace.searchPlaceholder")}
-              className="min-w-0 flex-1 bg-transparent ui-type-note text-text outline-none placeholder:text-text-muted"
-            />
-          </div>
+          <SearchInput
+            ref={searchRef}
+            widthClass="w-full"
+            value={query ?? ""}
+            onChange={onQueryChange}
+            placeholder={t("chat.workspace.searchPlaceholder")}
+          />
         </div>
       )}
 

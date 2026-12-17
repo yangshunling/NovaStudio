@@ -12,11 +12,15 @@ import type { TodoItem } from "@shared/types";
 import { completionSeries, completionStreak, isOverdue } from "./todoUtils";
 import { useT } from "../../i18n";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
+import { Tooltip } from "../ui/Tooltip";
+import { CARD_BASE } from "../asset/AssetUi";
 
 const RING_SIZE = 92;
 const RING_STROKE = 6;
 const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+/** 柱状图每根柱子的入场错峰步长 */
+const BAR_STAGGER_MS = 40;
 
 export function TodoStats({ todos }: { todos: TodoItem[] }) {
   const t = useT();
@@ -56,7 +60,7 @@ export function TodoStats({ todos }: { todos: TodoItem[] }) {
   const maxCount = Math.max(1, ...stats.series.map((day) => day.count));
 
   return (
-    <section className="rounded-xl border border-border bg-surface-2/40 p-4">
+    <section className={CARD_BASE}>
       <div className="flex items-baseline justify-between">
         <h3 className="ui-type-note font-medium text-text-secondary">
           {t("todos.stats.title")}
@@ -91,11 +95,11 @@ export function TodoStats({ todos }: { todos: TodoItem[] }) {
               strokeLinecap="round"
               strokeDasharray={RING_CIRCUMFERENCE}
               strokeDashoffset={offset}
-              className="transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none"
+              className="transition-[stroke-dashoffset] duration-[var(--c-motion-base)] ease-[var(--c-ease-standard)] motion-reduce:transition-none"
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-title font-medium tabular-nums text-text">
+            <span className="ui-type-title font-medium tabular-nums text-text">
               {Math.round(stats.rate * 100)}%
             </span>
             <span className="ui-type-sub text-text-muted">
@@ -108,7 +112,7 @@ export function TodoStats({ todos }: { todos: TodoItem[] }) {
           <div className="ui-type-sub text-text-muted">
             {t("todos.stats.doneTotal")}
           </div>
-          <div className="mt-0.5 text-heading font-medium tabular-nums text-text">
+          <div className="mt-0.5 ui-type-heading font-medium tabular-nums text-text">
             {stats.done}
             <span className="ml-0.5 ui-type-note font-normal text-text-muted">
               {t("todos.stats.unit")}
@@ -156,27 +160,35 @@ export function TodoStats({ todos }: { todos: TodoItem[] }) {
                 key={day.ts}
                 className="flex min-w-0 flex-1 flex-col items-center gap-1.5"
               >
-                <div
-                  className="flex h-9 w-full items-end justify-center"
-                                   title={t("todos.stats.dayTooltip", {
+                <Tooltip
+                  content={t("todos.stats.dayTooltip", {
                     day: day.label,
                     count: day.count,
                   })}
                 >
                   <div
-                    className={`todo-bar w-2 rounded-full ${
-                      day.count === 0
-                        ? "bg-surface-hover"
-                        : day.isToday
-                          ? "bg-accent"
-                          : "bg-text-faint"
-                    }`}
-                    style={{
-                      height,
-                      animationDelay: `${index * 40}ms`,
-                    }}
-                  />
-                </div>
+                    tabIndex={0}
+                    aria-label={t("todos.stats.dayTooltip", {
+                      day: day.label,
+                      count: day.count,
+                    })}
+                    className="flex h-9 w-full items-end justify-center"
+                  >
+                    <div
+                      className={`todo-bar w-2 rounded-full ${
+                        day.count === 0
+                          ? "bg-surface-hover"
+                          : day.isToday
+                            ? "bg-accent"
+                            : "bg-text-faint"
+                      }`}
+                      style={{
+                        height,
+                        animationDelay: `${index * BAR_STAGGER_MS}ms`,
+                      }}
+                    />
+                  </div>
+                </Tooltip>
                 <span
                   className={`ui-type-sub ${
                     day.isToday
@@ -207,10 +219,10 @@ function Metric({
   tone?: "default" | "error";
 }) {
   return (
-    <div className="rounded-lg border border-border bg-surface/60 px-3 py-2">
+    <div className="rounded-lg border border-border bg-surface px-3 py-2">
       <div className="ui-type-sub text-text-muted">{label}</div>
       <div
-        className={`mt-0.5 text-title font-medium tabular-nums ${
+        className={`mt-0.5 ui-type-title font-medium tabular-nums ${
           tone === "error" ? "text-error" : "text-text"
         }`}
       >

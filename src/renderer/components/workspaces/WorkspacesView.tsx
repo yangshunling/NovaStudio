@@ -303,7 +303,6 @@ export function WorkspacesView() {
         >
           <div className="px-1 pb-2">
             <SearchInput
-              size="sm"
               widthClass="w-full"
               value={query}
               onChange={setQuery}

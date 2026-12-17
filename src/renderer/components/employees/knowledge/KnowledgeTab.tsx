@@ -63,10 +63,7 @@ export function KnowledgeTab({
           <AssetBindName name={asset.name}>
             <BindChip icon={FileText}>{asset.documentCount}</BindChip>
           </AssetBindName>
-          <p
-            title={asset.path}
-            className="mt-0.5 line-clamp-2 ui-type-body text-text-muted"
-          >
+          <p className="mt-0.5 line-clamp-2 ui-type-body text-text-muted">
             {asset.description || t("assets.kbTab.noDesc")}
           </p>
         </>

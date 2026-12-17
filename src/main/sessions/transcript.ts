@@ -14,11 +14,13 @@
 
 import type { AgentEvent, Message, Session } from "../../shared/types";
 import {
+  makeTranslator,
   translate,
   type Locale,
   type TranslationKey,
-  type TranslationParams,
+  type Translate,
 } from "../../shared/i18n/index.ts";
+import { formatDateTime } from "../../shared/time.ts";
 
 /** 单个工具输入 / 输出的最大字符数：避免一份导出被日志撑到几十 MB */
 const MAX_BLOCK_CHARS = 20_000;
@@ -33,18 +35,14 @@ interface TranscriptOptions {
   locale?: Locale;
 }
 
-type T = (key: TranslationKey, params?: TranslationParams) => string;
-
-function makeT(locale: Locale): T {
-  return (key, params) => translate(locale, key, params);
-}
+type T = Translate;
 
 export function formatSessionTranscript(
   session: Session,
   options: TranscriptOptions,
 ): string {
   const locale = options.locale ?? "zh-CN";
-  const t = makeT(locale);
+  const t = makeTranslator(locale);
   const messages = session.messages ?? [];
   const lines: string[] = [
     `# ${session.title || t("shell.transcript.untitledSession")}`,
@@ -271,14 +269,4 @@ function cap(text: string, t: T): string {
     text: text.slice(0, MAX_BLOCK_CHARS),
     count: text.length,
   });
-}
-
-function formatDateTime(ms: number): string {
-  const date = new Date(ms);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
-    date.getDate(),
-  )} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(
-    date.getSeconds(),
-  )}`;
 }

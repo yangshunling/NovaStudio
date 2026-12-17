@@ -240,7 +240,7 @@ export function Combobox({
           else openMenu();
           inputRef.current?.focus();
         }}
-        className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
+        className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
       >
         <ChevronDown
           className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`}
@@ -262,7 +262,7 @@ export function Combobox({
               width: position.width,
               maxHeight: 320,
             }}
-            className="ui-dropdown-in ui-glass-strong ui-ring fixed z-[60] overflow-y-auto rounded-xl p-1.5"
+            className="ui-dropdown-in ui-glass-strong ui-ring ui-depth fixed z-[60] overflow-y-auto rounded-xl p-1.5"
           >
             {visibleOptions.length === 0 ? (
               <div className="px-2.5 py-2 ui-type-note text-text-muted">

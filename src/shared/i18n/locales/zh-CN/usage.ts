@@ -143,6 +143,7 @@ export const usage = {
   "usage.workbook.costUsd": "费用（USD）",
   "usage.workbook.turns": "轮次",
   "usage.workbook.sessions": "会话",
+  "usage.workbook.weekday": "星期",
   "usage.workbook.title": "Nova 用量统计",
   "usage.workbook.meta":
     "区间：{{range}}　筛选：{{filters}}　导出时间：{{time}}",

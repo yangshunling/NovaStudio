@@ -46,7 +46,7 @@ export class ErrorBoundary extends Component<Props, State> {
         <p className="max-w-lg text-center ui-type-note text-text-muted">
           {t("shell.errorBoundary.description")}
         </p>
-        <pre className="max-h-40 max-w-2xl overflow-auto rounded-md border border-error bg-error-bg px-4 py-3 ui-type-sub text-error">
+        <pre className="max-h-40 max-w-2xl overflow-auto rounded-md border border-error bg-error-bg px-4 py-3 ui-type-code text-error">
           {error.message}
         </pre>
         <div className="flex items-center gap-2">

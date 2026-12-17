@@ -14,7 +14,8 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, Search, Settings2, UserRound } from "lucide-react";
+import { Check, ChevronDown, Settings2, UserRound } from "lucide-react";
+import { SearchInput } from "../ui/SearchInput";
 import { useChatStore } from "../../stores/chat";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { useT } from "../../i18n";
@@ -272,16 +273,13 @@ export function EmployeeSelector() {
           </div>
 
           <div className="px-1 pb-1">
-            <div className="flex items-center gap-2 rounded-md bg-surface-hover px-2 py-1.5">
-              <Search className="h-3.5 w-3.5 shrink-0 text-text-muted" />
-              <input
-                ref={searchRef}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t("chat.employee.searchPlaceholder")}
-                className="min-w-0 flex-1 bg-transparent ui-type-note text-text outline-none placeholder:text-text-muted"
-              />
-            </div>
+            <SearchInput
+              ref={searchRef}
+              widthClass="w-full"
+              value={query}
+              onChange={setQuery}
+              placeholder={t("chat.employee.searchPlaceholder")}
+            />
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">

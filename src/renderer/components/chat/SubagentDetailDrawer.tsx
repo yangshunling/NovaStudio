@@ -17,6 +17,7 @@ import { Spinner } from "../ui/Spinner";
 import { StreamingMarkdown } from "../ui/MarkdownRenderer";
 import { SubagentTranscript } from "./SubagentTranscript";
 import {
+  SUBAGENT_STATUS_TONE,
   SubagentStatusPill,
   formatSubagentDuration,
 } from "./SubagentStatusPill";
@@ -99,6 +100,8 @@ export function SubagentDetailDrawer({
    * 它的 fixed 遮罩 / 面板会被同级的输入区盖住（输入框浮在抽屉上面），
    * 且 .ui-msg-in 的 transform 动画期间还会把 fixed 的包含块变成消息本身。
    */
+  const tone = SUBAGENT_STATUS_TONE[run.status];
+
   return createPortal(
     <Drawer
       onClose={onClose}
@@ -106,7 +109,9 @@ export function SubagentDetailDrawer({
       width="lg"
     >
       <DrawerHeader>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-text-secondary">
+        <span
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${tone.icon}`}
+        >
           <Bot className="h-4 w-4" />
         </span>
         <div className="min-w-0 flex-1">
@@ -123,7 +128,9 @@ export function SubagentDetailDrawer({
       </DrawerHeader>
 
       <DrawerBody className="space-y-4">
-        <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-surface-2/40 p-3">
+        <div
+          className={`grid grid-cols-2 gap-3 rounded-xl border p-3 ${tone.card}`}
+        >
           {run.subagentType && (
             <MetaItem label={t("chat.subagent.taskType")} value={run.subagentType} />
           )}
@@ -141,12 +148,22 @@ export function SubagentDetailDrawer({
           )}
         </div>
 
-        {run.result && (
+               {run.result && (
           <section>
-            <h3 className="mb-1.5 ui-type-label text-text-secondary">
+            <h3 className="mb-1.5 flex items-center gap-1.5 ui-type-label text-text-secondary">
+              <span
+                aria-hidden
+                className={`inline-block h-1.5 w-1.5 rounded-full ${tone.dot}`}
+              />
               {t("chat.subagent.result")}
             </h3>
-            <div className="rounded-xl border border-border bg-surface-2/40 p-3">
+            <div
+              className={`rounded-xl border p-3 ${
+                run.status === "failed" || run.isError
+                  ? "border-error/30 bg-error/[0.04]"
+                  : "border-success/25 bg-success/[0.03]"
+              }`}
+            >
               <StreamingMarkdown content={run.result} streaming={false} />
             </div>
           </section>
@@ -178,7 +195,11 @@ export function SubagentDetailDrawer({
         )}
 
         <section>
-          <h3 className="mb-1.5 ui-type-label text-text-secondary">
+          <h3 className="mb-1.5 flex items-center gap-1.5 ui-type-label text-text-secondary">
+            <span
+              aria-hidden
+              className={`inline-block h-1.5 w-1.5 rounded-full ${tone.dot}`}
+            />
             {t("chat.subagent.process")}
           </h3>
           {loading ? (

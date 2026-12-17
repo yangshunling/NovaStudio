@@ -16,7 +16,8 @@ import type {
   WriteFileResult,
 } from "../../shared/types";
 import { normalizeNewlines } from "../../shared/text";
-import * as db from "../db/sqlite";
+import { getDbContext } from "../db/default-context";
+import { getProject } from "../db/repositories/projects";
 import { writeFileAtomicBytes } from "../utils/fs";
 import { isInside } from "../utils/paths";
 import { errorMessage } from "../../shared/error";
@@ -327,12 +328,11 @@ export async function readProjectFile(
     }
 
     if (IMAGE_MIME_TYPES[extension] || extension === "pdf") {
-      if (fileStat.size > MAX_EMBED_BYTES) {
-        return {
-          ok: true,
-          file: binaryPreview(name, relativePath, mimeType, fileStat.size, t("workspaces.files.errors.previewTooLarge")),
-        };
-      }
+      /*
+       * 图片与 PDF 已改由 nova-preview:// 流式读取（协议层支持 Range），
+       * 不再把内容内联成 base64 经 IPC 返回，因此不再受 MAX_EMBED_BYTES 限制。
+       * 该上限只保留给仍需 base64 内联的场景（如 Markdown 内嵌图片）。
+       */
       return {
         ok: true,
         file: {
@@ -587,7 +587,7 @@ export async function readEmbeddedImage(
 }
 
 async function projectRoot(projectId: string): Promise<string> {
-  const project = db.getProject(projectId);
+  const project = getProject(getDbContext(), projectId);
   if (!project?.cwd) throw new Error(t("workspaces.files.errors.projectMissing"));
   return realpath(project.cwd);
 }

@@ -12,7 +12,14 @@ import { LOCALE_OPTIONS, normalizeLocale } from "@shared/i18n";
 import { Button } from "../ui/Button";
 import { Select } from "../ui/Select";
 import { Toggle } from "../ui/Toggle";
+import { Tooltip } from "../ui/Tooltip";
 import { SettingsCard, SettingsPage, SettingsRow } from "./SettingsLayout";
+
+/** 设置行内下拉框的统一宽度（右边缘对齐） */
+const SETTING_SELECT_CLASS =
+  "ui-ring w-40 rounded-lg bg-input-bg px-inset py-inset ui-type-note text-text";
+const DEFAULT_CWD_MAX_WIDTH_CLASS =
+  "max-w-[var(--c-size-toolbar-max)] truncate ui-type-note text-text-secondary";
 
 function DefaultAgentRow() {
   const t = useT();
@@ -36,8 +43,7 @@ function DefaultAgentRow() {
             ? t("settings.general.defaultAgent.none")
             : t("settings.general.defaultAgent.placeholder")
         }
-        className="ui-ring w-40 rounded-lg bg-input-bg px-inset py-inset ui-type-note text-text"
-        minMenuWidth={180}
+        className={SETTING_SELECT_CLASS}
         options={installed.map((agent) => ({
           value: agent.id,
           label: agent.displayName,
@@ -64,12 +70,15 @@ function DefaultCwdRow() {
       label={t("settings.general.defaultCwd.label")}
       hint={t("settings.general.defaultCwd.hint")}
     >
-      <span
-        className="max-w-[260px] truncate ui-type-note text-text-secondary"
-        title={defaultCwd || homeLabel}
-      >
-        {defaultCwd || homeLabel}
-      </span>
+      <Tooltip content={defaultCwd || homeLabel}>
+        <span
+          tabIndex={0}
+          aria-label={defaultCwd || homeLabel}
+          className={DEFAULT_CWD_MAX_WIDTH_CLASS}
+        >
+          {defaultCwd || homeLabel}
+        </span>
+      </Tooltip>
       <Button size="sm" variant="ghost" onClick={() => void handlePick()}>
         {t("settings.general.defaultCwd.choose")}
       </Button>
@@ -99,8 +108,7 @@ function LanguageRow() {
       <Select
         value={language}
         onChange={(next) => void update({ language: normalizeLocale(next) })}
-        className="ui-ring w-40 rounded-lg bg-input-bg px-inset py-inset ui-type-note text-text"
-        minMenuWidth={160}
+        className={SETTING_SELECT_CLASS}
         options={LOCALE_OPTIONS.map((option) => ({
           value: option.value,
           label: option.label,

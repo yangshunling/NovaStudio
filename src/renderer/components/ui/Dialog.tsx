@@ -21,10 +21,10 @@ import { Modal, ModalHeader } from "./Modal";
 type DialogWidth = "sm" | "md" | "lg" | "xl";
 
 const DIALOG_WIDTHS: Record<DialogWidth, string> = {
-  sm: "w-[440px] max-w-[90vw]",
-  md: "w-[520px] max-w-[92vw]",
-  lg: "w-[640px] max-w-[92vw]",
-  xl: "w-[900px] max-w-[94vw]",
+  sm: "w-[var(--c-layout-dialog-sm,440px)] max-w-[90vw]",
+  md: "w-[var(--c-layout-dialog-md,520px)] max-w-[92vw]",
+  lg: "w-[var(--c-layout-dialog-lg,640px)] max-w-[92vw]",
+  xl: "w-[var(--c-layout-dialog-xl,900px)] max-w-[94vw]",
 };
 
 interface DialogProps {

@@ -13,6 +13,7 @@ import {
   Workflow,
 } from "lucide-react";
 import { Modal, ModalHeader } from "../ui/Modal";
+import { Tooltip } from "../ui/Tooltip";
 import { useChatStore } from "../../stores/chat";
 import { hasUpdateNotice, useUpdaterStore } from "../../stores/updater";
 import { loadAppSettings } from "../../hooks/useAppSettings";
@@ -60,8 +61,8 @@ export function SettingsModal({ open = true }: { open?: boolean }) {
       size={{
         width: "var(--c-layout-modal-w)",
         height: "var(--c-layout-modal-h)",
-        maxWidth: "1200px",
-        maxHeight: "800px",
+        maxWidth: "var(--c-layout-modal-max-w, 1200px)",
+        maxHeight: "var(--c-layout-modal-max-h, 800px)",
       }}
     >
       {/* 弹框头 */}
@@ -74,7 +75,7 @@ export function SettingsModal({ open = true }: { open?: boolean }) {
       {/* 弹框正文：左侧菜单 + 右侧内容 */}
       <div className="flex flex-1 overflow-hidden">
         {/* 左侧菜单 */}
-        <aside className="flex w-[var(--c-layout-menu)] shrink-0 flex-col gap-1 border-r border-border bg-surface-2/40 p-2.5">
+        <aside className="flex w-[var(--c-layout-menu)] shrink-0 flex-col gap-1 border-r border-border bg-surface-2 p-2.5">
           <p className="px-2 pb-1.5 pt-1 ui-type-sub font-medium text-text-muted">
             {t("settings.modal.title")}
           </p>
@@ -88,14 +89,18 @@ export function SettingsModal({ open = true }: { open?: boolean }) {
                 aria-current={active ? "page" : undefined}
                 className={`relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 ui-type-body font-medium transition-colors ${
                   active
-                    ? "bg-selected text-accent"
+                    ? "ui-row-active text-text"
                     : "text-text-secondary hover:bg-surface-hover hover:text-text"
                 }`}
               >
                 <span
+                  aria-hidden
+                  className="ui-row-rail absolute left-0 top-1/2 h-5 w-indicator -translate-y-1/2 rounded-full"
+                />
+                <span
                   className={`grid h-6 w-6 shrink-0 place-items-center rounded-md ${
                     active
-                      ? "bg-accent text-accent-foreground"
+                      ? "bg-accent-soft text-accent"
                       : "bg-surface-hover text-text-muted"
                   }`}
                 >
@@ -103,12 +108,13 @@ export function SettingsModal({ open = true }: { open?: boolean }) {
                 </span>
                 {t(labelKey)}
                 {id === "about" && updateNotice && (
-                  <span
-                    role="img"
-                    aria-label={t("sidebar.updateAvailable")}
-                    title={t("sidebar.updateAvailable")}
-                    className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-error"
-                  />
+                  <Tooltip content={t("sidebar.updateAvailable")}>
+                    <span
+                      role="img"
+                      aria-label={t("sidebar.updateAvailable")}
+                      className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-error"
+                    />
+                  </Tooltip>
                 )}
               </button>
             );

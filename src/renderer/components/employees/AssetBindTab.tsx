@@ -11,7 +11,9 @@ import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Trash2 } from "lucide-react";
 import { Toggle } from "../ui/Toggle";
-import { Spinner } from "../ui/Spinner";
+import { ErrorState, LoadingState } from "../ui/EmptyState";
+import { IconButton } from "../ui/IconButton";
+import { Tooltip } from "../ui/Tooltip";
 import { BindAction, EmptyTab } from "./BindUi";
 import { useT } from "../../i18n";
 
@@ -19,7 +21,7 @@ type BindChipTone = "muted" | "warn" | "error" | "success";
 
 const CHIP_TONE_CLASS: Record<BindChipTone, string> = {
   muted: "text-text-muted",
-  warn: "text-agent-amber",
+  warn: "text-warning",
   error: "text-error",
   success: "text-success",
 };
@@ -39,17 +41,17 @@ export function BindChip({
   className?: string;
   children: ReactNode;
 }) {
-  return (
+  const chip = (
     <span
-      title={title}
       className={`flex shrink-0 items-center gap-1 rounded-md border border-border px-1.5 py-0.5 ui-type-note ${
         className || CHIP_TONE_CLASS[tone]
       }`}
     >
-      {Icon && <Icon className="h-2.5 w-2.5" />}
+      {Icon && <Icon className="h-3 w-3" />}
       {children}
     </span>
   );
+  return title ? <Tooltip content={title}>{chip}</Tooltip> : chip;
 }
 
 /** 资产名 + 状态芯片的标题行 */
@@ -94,8 +96,9 @@ interface AssetBindTabProps<TAsset, TBinding extends { enabled: boolean }> {
   renderOrphanActions?: (binding: TBinding, index: number) => ReactNode;
 }
 
-const CARD_CLASS =
-  "rounded-lg border border-border bg-surface-2/40 p-3";
+/** 绑定条目卡片：统一卡片表面，只有描边不加 hover上浮 */
+/** 绑定条目卡片：与全站卡片同一套表面，静态展示不加 hover 上浮 */
+const CARD_CLASS = "min-w-0 rounded-xl border border-border bg-surface-2 p-inset";
 
 export function AssetBindTab<TAsset, TBinding extends { enabled: boolean }>({
   intro,
@@ -148,105 +151,106 @@ export function AssetBindTab<TAsset, TBinding extends { enabled: boolean }>({
     onChange([...bindings, makeBinding(asset)]);
   };
 
+  if (error) {
+    return (
+      <div className="space-y-3">
+        <p className="ui-type-body text-text-muted">{intro}</p>
+        <ErrorState size="compact" message={error} />
+      </div>
+    );
+  }
+  if (loading) {
+    return (
+      <div className="space-y-3">
+        <p className="ui-type-body text-text-muted">{intro}</p>
+        <LoadingState size="compact" text={loadingText} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-3">
       <p className="ui-type-body text-text-muted">{intro}</p>
 
-      {error && (
-        <div className="rounded-lg border border-error/40 bg-error-bg p-3 ui-type-note text-error">
-          {error}
+      {catalog.length === 0 ? (
+        <EmptyTab icon={empty.icon} text={empty.text} hint={empty.hint} />
+      ) : (
+        <div className="space-y-2">
+          {catalog.map((asset) => {
+            const id = getAssetId(asset);
+            const index = bindings.findIndex(
+              (binding) => getBindingAssetId(binding) === id,
+            );
+            const binding = index >= 0 ? bindings[index] : null;
+
+            return (
+              <div
+                key={id}
+                className={`${CARD_CLASS} ${
+                  binding && !binding.enabled ? "opacity-65" : ""
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {binding && (
+                    <Toggle
+                      checked={binding.enabled}
+                      onChange={(enabled) => toggle(index, enabled)}
+                      label={toggleLabel}
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    {renderAssetMeta(asset, binding)}
+                  </div>
+                  <BindAction
+                    bound={binding !== null}
+                    onAdd={() => add(asset)}
+                    onRemove={() => remove(index)}
+                  />
+                </div>
+                {renderAssetNote?.(asset, binding)}
+              </div>
+            );
+          })}
         </div>
       )}
 
-      {loading ? (
-        <div className="flex h-24 items-center justify-center gap-2 ui-type-body text-text-muted">
-          <Spinner className="h-4 w-4" />
-          {loadingText}
+      {orphanBindings.length > 0 && (
+        <div className="space-y-2">
+          <p className="ui-type-note text-text-muted">{orphanHint}</p>
+          {orphanBindings.map(({ binding, index }) => {
+            const id = getBindingAssetId(binding);
+            const asset = id ? byId.get(id) : undefined;
+
+            return (
+              <div
+                key={id || `orphan-${index}`}
+                className={`${CARD_CLASS} ${
+                  binding.enabled ? "" : "opacity-65"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <Toggle
+                    checked={binding.enabled}
+                    onChange={(enabled) => toggle(index, enabled)}
+                    label={toggleLabel}
+                  />
+                  <div className="min-w-0 flex-1">
+                    {renderOrphanMeta(binding, asset)}
+                  </div>
+                  {renderOrphanActions?.(binding, index)}
+                  <IconButton
+                    icon={<Trash2 className="h-4 w-4" />}
+                    label={t("assets.bind.removeFromEmployee")}
+                    size="sm"
+                    tone="danger"
+                    onClick={() => remove(index)}
+                  />
+                </div>
+                {renderOrphanNote?.(binding, asset)}
+              </div>
+            );
+          })}
         </div>
-      ) : (
-        <>
-          {catalog.length === 0 ? (
-            <EmptyTab icon={empty.icon} text={empty.text} hint={empty.hint} />
-          ) : (
-            <div className="space-y-2">
-              {catalog.map((asset) => {
-                const id = getAssetId(asset);
-                const index = bindings.findIndex(
-                  (binding) => getBindingAssetId(binding) === id,
-                );
-                const binding = index >= 0 ? bindings[index] : null;
-
-                return (
-                  <div
-                    key={id}
-                    className={`${CARD_CLASS} ${
-                      binding && !binding.enabled ? "opacity-65" : ""
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      {binding && (
-                        <Toggle
-                          checked={binding.enabled}
-                          onChange={(enabled) => toggle(index, enabled)}
-                          label={toggleLabel}
-                        />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        {renderAssetMeta(asset, binding)}
-                      </div>
-                      <BindAction
-                        bound={binding !== null}
-                        onAdd={() => add(asset)}
-                        onRemove={() => remove(index)}
-                      />
-                    </div>
-                    {renderAssetNote?.(asset, binding)}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {orphanBindings.length > 0 && (
-            <div className="space-y-2">
-              <p className="ui-type-note text-text-muted">{orphanHint}</p>
-              {orphanBindings.map(({ binding, index }) => {
-                const id = getBindingAssetId(binding);
-                const asset = id ? byId.get(id) : undefined;
-
-                return (
-                  <div
-                    key={id || `orphan-${index}`}
-                    className={`${CARD_CLASS} ${
-                      binding.enabled ? "" : "opacity-65"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <Toggle
-                        checked={binding.enabled}
-                        onChange={(enabled) => toggle(index, enabled)}
-                        label={toggleLabel}
-                      />
-                      <div className="min-w-0 flex-1">
-                        {renderOrphanMeta(binding, asset)}
-                      </div>
-                      {renderOrphanActions?.(binding, index)}
-                      <button
-                        type="button"
-                        onClick={() => remove(index)}
-                        title={t("assets.bind.removeFromEmployee")}
-                        className="shrink-0 rounded-lg p-2 text-text-muted transition-colors hover:bg-error-bg hover:text-error"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                    {renderOrphanNote?.(binding, asset)}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </>
       )}
     </div>
   );

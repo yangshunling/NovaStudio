@@ -78,16 +78,17 @@ export function OptionChips(props: OptionChipsProps) {
         ? props.selected.has(id)
         : props.selected.includes(id);
 
+  const disabled = "disabled:cursor-not-allowed disabled:opacity-55";
   const chipClass = (active: boolean) =>
     variant === "pill"
-      ? `rounded-md border ui-type-note transition-colors ${
+      ? `rounded-md border ui-type-note transition-colors ${disabled} ${
           size === "sm" ? "px-2 py-1" : "px-3 py-1.5"
         } ${
           active
             ? "border-accent/30 bg-accent-soft font-medium text-accent"
             : "border-border bg-transparent text-text-secondary hover:bg-surface-hover hover:text-text"
         }`
-      : `flex-1 rounded-lg border px-3 py-2 ui-type-body font-medium transition-colors ${
+      : `flex-1 rounded-lg border px-3 py-2 ui-type-body font-medium transition-colors ${disabled} ${
           active
             ? "border-accent/30 bg-accent-soft text-accent"
             : "border-border bg-transparent text-text-secondary hover:bg-surface-hover hover:text-text"
@@ -119,7 +120,7 @@ export function OptionChips(props: OptionChipsProps) {
           >
             {item.label}
             {item.count !== undefined && (
-              <span className="ml-1 opacity-70">{item.count}</span>
+              <span className="ml-1 tabular-nums opacity-70">{item.count}</span>
             )}
           </button>
         );

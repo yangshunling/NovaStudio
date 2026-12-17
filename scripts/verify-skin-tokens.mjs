@@ -49,6 +49,9 @@ function listOf(name) {
 const required = listOf("REQUIRED_TOKENS");
 const optional = listOf("OPTIONAL_TOKENS");
 const derived = listOf("DERIVED_TOKENS");
+const declaredBySkin = contractSrc.includes("SKIN_DECLARED_TOKENS")
+  ? listOf("SKIN_DECLARED_TOKENS")
+  : [];
 
 const tokensIn = (body) =>
   new Set([...body.matchAll(/(--c-[a-z0-9-]+)\s*:/g)].map((x) => x[1]));
@@ -101,10 +104,14 @@ for (const id of skins) {
   }
   const effective = new Set([...base, ...skin]);
   const missing = required.filter((t) => !effective.has(t));
+  const notDeclared = declaredBySkin.filter((t) => !skin.has(t));
   if (missing.length) {
     fail(`${id}: 缺少 ${missing.join(", ")}`);
   } else {
     console.log(`OK    ${id}: ${effective.size} 个 token，必填项全部解析`);
+  }
+  if (notDeclared.length && declaredBySkin.length) {
+    console.log(`WARN  ${id}: 以下 token 未由皮肤自身声明，回退到 _base 兜底：${notDeclared.join(", ")}`);
   }
 }
 

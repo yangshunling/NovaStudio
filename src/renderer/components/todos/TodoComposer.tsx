@@ -10,7 +10,8 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 import type { TodoDraft, TodoPriority } from "@shared/types";
 import { Button } from "../ui/Button";
-import { TextArea, TextInput } from "../ui/Field";
+import { Field, TextArea, TextInput } from "../ui/Field";
+import { Tooltip } from "../ui/Tooltip";
 import { OptionChips } from "../ui/OptionChips";
 import { TagInput } from "./TagInput";
 import {
@@ -32,6 +33,9 @@ import { toMessage } from "../../lib/utils";
  * 快速添加只输入标题就回车，不应该产生没有任何日期的条目 —— 否则它会
  * 沉进「无日期」分组，和「今天要做什么」的直觉相反。
  */
+/** 截止日期输入框固定宽度：容下 yyyy-mm-dd 与原生日期控件 */
+const DATE_FIELD_WIDTH_CLASS = "w-36";
+
 function defaultDueFor(selectedDate: number | null): number {
   return selectedDate ?? startOfDay(Date.now());
 }
@@ -102,13 +106,13 @@ export function TodoComposer({
 
   return (
     <div
-      className={`overflow-hidden rounded-xl border bg-surface-2/40 transition-colors focus-within:border-accent/60 ${
+           className={`overflow-hidden rounded-xl border bg-surface-2 transition-colors focus-within:border-accent/60 ${
         expanded ? "border-accent/40" : "border-border"
       }`}
     >
       <div className="flex items-center gap-2.5 px-3 py-2.5">
         <span
-          className={`grid h-6 w-6 shrink-0 place-items-center transition-colors ${
+          className={`grid size-control-sm shrink-0 place-items-center transition-colors ${
             filled ? "text-accent" : "text-text-muted"
           }`}
         >
@@ -142,27 +146,31 @@ export function TodoComposer({
             })}
           </span>
         )}
-        <button
-          type="button"
-          onClick={() => setExpanded((value) => !value)}
-          title={
+        <Tooltip
+          content={
             expanded
               ? t("todos.composer.collapseInfo")
               : t("todos.composer.expandInfo")
           }
-          className={`flex h-7 shrink-0 items-center gap-1 rounded-md px-2 ui-type-note transition-colors hover:bg-surface-hover hover:text-text ${
-            expanded ? "text-text" : "text-text-muted"
-          }`}
         >
- {expanded
-            ? t("todos.composer.collapse")
-            : t("todos.composer.expand")}
-          <ChevronDown
-            className={`h-3.5 w-3.5 transition-transform ${
-              expanded ? "rotate-180" : ""
-            }`}
-          />
-        </button>
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={() => setExpanded((value) => !value)}
+            className={expanded ? "text-text" : "text-text-muted"}
+            icon={
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${
+                  expanded ? "rotate-180" : ""
+                }`}
+              />
+            }
+          >
+            {expanded
+              ? t("todos.composer.collapse")
+              : t("todos.composer.expand")}
+          </Button>
+        </Tooltip>
       </div>
 
       {expanded && (
@@ -175,30 +183,22 @@ export function TodoComposer({
             className="resize-none"
           />
 
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <div className="flex items-center gap-2">
-              <span className="ui-type-note text-text-muted">
-                {t("todos.composer.priority")}
-              </span>
+          <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
+            <Field label={t("todos.composer.priority")}>
               <OptionChips
                 mode="single"
                 items={priorityOptions(locale)}
                 selected={priority}
                 onSelect={(id) => setPriority(id as TodoPriority)}
               />
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="ui-type-note text-text-muted">
-                {t("todos.composer.due")}
-              </span>
-              <div className="w-36">
-                <TextInput
-                  type="date"
-                  value={dueDate}
-                  onChange={(event) => setDueDate(event.target.value)}
-                />
-              </div>
-            </div>
+            </Field>
+            <Field label={t("todos.composer.due")} className={DATE_FIELD_WIDTH_CLASS}>
+              <TextInput
+                type="date"
+                value={dueDate}
+                onChange={(event) => setDueDate(event.target.value)}
+              />
+            </Field>
             <Button
               variant="primary"
               size="sm"
@@ -211,16 +211,13 @@ export function TodoComposer({
             </Button>
           </div>
 
-          <div>
-                       <div className="mb-1.5 ui-type-label text-text-secondary">
-              {t("todos.composer.tags")}
-            </div>
+          <Field label={t("todos.composer.tags")}>
             <TagInput
               value={tags}
               onChange={setTags}
               suggestions={suggestions}
             />
-          </div>
+          </Field>
         </div>
       )}
     </div>

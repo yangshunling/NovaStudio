@@ -12,9 +12,9 @@ import { Tooltip } from "./Tooltip";
 type IconButtonSize = "xs" | "sm" | "md" | "icon";
 
 const SIZE_CLASS: Record<IconButtonSize, string> = {
-  xs: "h-7 w-7",
-  sm: "h-8 w-8",
-  md: "h-9 w-9",
+  xs: "size-control-sm",
+  sm: "size-control",
+  md: "size-control-lg",
   /** 跟随 --c-size-icon-btn（聊天 / 终端顶栏） */
   icon: "size-icon-btn",
 };
@@ -24,13 +24,13 @@ type IconButtonTone = "default" | "muted" | "accent" | "danger";
 const TONE_CLASS: Record<IconButtonTone, string> = {
   /** 继承 .ui-btn-round 的默认文字色 */
   default: "",
-  muted: "text-text-muted",
-  accent: "text-text-muted hover:text-accent",
+  muted: "text-text-muted hover:text-text",
+  accent: "text-accent hover:text-accent-hover",
   danger: "text-text-muted hover:bg-error-bg hover:text-error",
 };
 
 const BASE_CLASS =
-  "ui-btn-round ui-icon-action flex shrink-0 items-center justify-center rounded-full transition-colors active:scale-95 disabled:cursor-not-allowed disabled:opacity-40";
+   "ui-btn-round flex shrink-0 items-center justify-center rounded-full transition-colors active:scale-95 disabled:cursor-not-allowed disabled:opacity-55";
 
 interface IconButtonProps
   extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {

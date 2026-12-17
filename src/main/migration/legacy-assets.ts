@@ -14,7 +14,8 @@
 import { existsSync } from "fs";
 import { cp, mkdir, readFile, readdir, rename, stat } from "fs/promises";
 import { join } from "path";
-import * as db from "../db/sqlite";
+import { getDbContext } from "../db/default-context";
+import { listDigitalEmployees, updateEmployeeBindings } from "../db/repositories/employees";
 import {
   claudeSkillsDir,
   readClaudeMcpServers,
@@ -167,7 +168,7 @@ function remapEmployeeRefs(
   mcpMapBySlug: Map<string, string>,
   skillMapBySlug: Map<string, string>,
 ): void {
-  for (const employee of db.listDigitalEmployees()) {
+  for (const employee of listDigitalEmployees(getDbContext())) {
     const mcpServers = employee.mcpServers.map((ref) => {
       if (!ref.assetId.startsWith("library:")) return ref;
       const slug = ref.assetId.slice("library:".length);
@@ -190,7 +191,7 @@ function remapEmployeeRefs(
       JSON.stringify(mcpServers) !== JSON.stringify(employee.mcpServers) ||
       JSON.stringify(skills) !== JSON.stringify(employee.skills)
     ) {
-      db.updateEmployeeBindings(
+      updateEmployeeBindings(getDbContext(), 
         employee.id,
         JSON.stringify(mcpServers),
         JSON.stringify(skills),

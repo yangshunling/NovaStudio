@@ -115,6 +115,11 @@ export function FilePreview({
   const editable = Boolean(
     file && !file.truncated && file.content !== undefined && EDITABLE_KINDS.has(file.kind),
   );
+  const documentKind =
+    file &&
+    (file.kind === "markdown" || file.kind === "html" || file.kind === "svg")
+      ? file.kind
+      : null;
   const dirty = editing && !isSameText(draft, savedContent);
   /*
    * 实时预览（编辑态预览 / 分屏）按 300ms 节流：
@@ -213,6 +218,14 @@ export function FilePreview({
            */
           setDraft(cached.draft);
           setSavedContent(cached.savedContent);
+          // 恢复编辑草稿时直接进入源码视图，避免落在预览态看起来像没进入编辑
+          if (
+            result.file.kind === "markdown" ||
+            result.file.kind === "html" ||
+            result.file.kind === "svg"
+          ) {
+            setDocumentMode("source");
+          }
           setEditing(true);
           setBaseMtimeMs(cached.baseMtimeMs ?? result.file.mtimeMs);
           if (!isSameText(cached.savedContent, content)) {
@@ -371,6 +384,9 @@ export function FilePreview({
     setSaveError(null);
     setExternalChanged(false);
     setSaveConflict(false);
+    // 文档类预览（Markdown / HTML / SVG）进入编辑即展示源码文本域；
+    // 若沿用「预览」模式，编辑态只会渲染草稿预览，看起来像点了没反应。
+    if (documentKind) setDocumentMode("source");
     setEditing(true);
   };
 
@@ -474,14 +490,6 @@ export function FilePreview({
     if (!(await confirmDiscard())) return;
     onClose?.();
   };
-
-  const documentKind =
-    file &&
-    (file.kind === "markdown" ||
-      file.kind === "html" ||
-      file.kind === "svg")
-      ? file.kind
-      : null;
 
   return (
     <main className="relative flex h-full min-h-0 flex-col overflow-hidden">
@@ -616,10 +624,10 @@ export function FilePreview({
       {externalChanged && editing && (
         <div
           role="status"
-          className="shrink-0 border-b border-agent-amber/35 bg-agent-amber/10 px-4 py-2 ui-type-note text-text-secondary"
+          className="shrink-0 border-b border-warning/35 bg-warning/10 px-4 py-2 ui-type-note text-text-secondary"
         >
           <div className="flex flex-wrap items-center gap-2">
-            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-agent-amber" />
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-warning" />
             <span className="min-w-0 flex-1">
               {saveConflict
                 ? t("workspaces.filePreview.externalModifiedSaveCancelled")
@@ -1005,7 +1013,7 @@ function DocumentPreview({
         : { src: previewDocumentUrl(tab.projectId, tab.relativePath) })}
       title={fileName}
       sandbox="allow-scripts"
-      className="h-full w-full border-0 bg-white"
+      className="h-full w-full border-0 bg-surface"
     />
   );
 }

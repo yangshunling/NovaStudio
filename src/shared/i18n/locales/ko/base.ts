@@ -357,6 +357,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "skills.emptyDesc":
     "SKILL.md가 포함된 스킬 폴더를 Claude 전역 스킬 디렉터리(~/.claude/skills)에 가져온 다음 디지털 직원에서 체크해 바인딩하세요.",
   "skills.import": "스킬 가져오기",
+  "mcp.title": "MCP 서비스",
   "mcp.countSuffix": "개 서비스",
   "mcp.searchPlaceholder": "이름 / 설명 검색",
   "mcp.refresh": "MCP 구성 다시 스캔",

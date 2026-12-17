@@ -12,6 +12,7 @@ import {
   type TranslationKey,
 } from "./i18n/index.ts";
 
+
 /** 一天的毫秒数 */
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -29,20 +30,17 @@ export function startOfDay(ts: number): number {
 
 /** 本周一 0 点（周一为一周起点） */
 export function startOfWeek(ts: number): number {
-  const today = startOfDay(ts);
-  const weekday = (new Date(today).getDay() + 6) % 7;
-  return today - weekday * DAY_MS;
+  const date = new Date(startOfDay(ts));
+  const weekday = (date.getDay() + 6) % 7;
+  // 用日历日期回退而不是减 weekday*DAY_MS：跨夏令时切换日仍落在本地 0 点
+  date.setDate(date.getDate() - weekday);
+  return date.getTime();
 }
 
 /** 两个时间戳是否落在同一个本地日期 */
 export function isSameDay(a: number, b: number): boolean {
   return startOfDay(a) === startOfDay(b);
 }
-
-/** 周几的单字标签：日 / 一 / … / 六 */
-export const WEEKDAY_LABELS: readonly string[] = [0, 1, 2, 3, 4, 5, 6].map((day) =>
-  translate("zh-CN", `todos.weekday.narrow.${day}` as TranslationKey),
-);
 
 /** 周几的单字标签（按当前语言） */
 export function weekdayNarrow(ts: number, locale: Locale = "zh-CN"): string {

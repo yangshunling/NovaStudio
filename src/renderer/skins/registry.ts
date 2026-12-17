@@ -78,10 +78,20 @@ const SKIN_TEXT_KEYS: Partial<
   },
 };
 
+/**
+ * 翻译 key 约定：`shell.skin.<材质词>.name` / `.description`（材质词 = id 去掉 `nova-` 前缀）。
+ * 先用显式映射兜底，再按约定动态推导，新增皮肤只需按约定补语言文件。
+ */
 export function skinTextKeys(
   id: string,
 ): { name: TranslationKey; description: TranslationKey } | undefined {
-  return SKIN_TEXT_KEYS[id];
+  if (SKIN_TEXT_KEYS[id]) return SKIN_TEXT_KEYS[id];
+  const short = id.replace(/^nova-/, "");
+  if (!short) return undefined;
+  return {
+    name: `shell.skin.${short}.name` as TranslationKey,
+    description: `shell.skin.${short}.description` as TranslationKey,
+  };
 }
 
 /** 按 id 取皮肤；未知 id 回退默认皮肤（避免历史设置里的旧 id 导致白屏） */

@@ -328,6 +328,8 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.files.loadingDir": "Reading directory",
   "workspaces.files.filterEmpty":
     "No files in loaded directories match “{{query}}”",
+  "workspaces.files.filterTruncated":
+    "Showing the first {{shown}} of {{total}} results",
   "workspaces.files.emptyDir": "Empty directory",
   "workspaces.files.resizeTreeAria": "Resize file tree",
   "workspaces.files.resizeTreeTitle": "Drag to resize the file tree",

@@ -8,6 +8,8 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { useT } from "../../i18n";
+import { IconButton } from "../ui/IconButton";
+import { Pill } from "../ui/Pill";
 
 interface TagInputProps {
   value: string[];
@@ -65,21 +67,18 @@ export function TagInput({
   return (
     <div className="ui-ring rounded-lg bg-input-bg p-2">
       <div className="flex flex-wrap items-center gap-1.5">
-        {value.map((tag) => (
-          <span
-            key={tag}
-            className="flex items-center gap-1 rounded-md border border-accent/25 px-1.5 py-0.5 ui-type-note text-accent"
-          >
+               {value.map((tag) => (
+          <Pill key={tag} variant="accent" className="gap-0.5">
             #{tag}
-            <button
-              type="button"
+            <IconButton
+              icon={<X className="h-3 w-3" />}
+              label={t("todos.tags.remove", { tag })}
+              size="xs"
+              tone="muted"
               onClick={() => remove(tag)}
-              title={t("todos.tags.remove", { tag })}
-              className="rounded-sm p-0.5 transition-colors hover:bg-surface-hover"
-            >
-              <X className="h-3 w-3" />
-            </button>
-          </span>
+              className="-mr-1 size-4 border-0 bg-transparent shadow-none"
+            />
+          </Pill>
         ))}
         <input
           value={draft}
@@ -99,7 +98,7 @@ export function TagInput({
             }
           }}
           placeholder={atLimit ? t("todos.tags.max", { max }) : placeholder ?? t("todos.tags.placeholder")}
-          className="min-w-[120px] flex-1 bg-transparent px-0.5 py-0.5 ui-type-body text-text outline-none placeholder-text-muted disabled:cursor-not-allowed"
+          className="min-w-24 flex-1 bg-transparent px-0.5 py-0.5 ui-type-body text-text outline-none placeholder-text-muted disabled:cursor-not-allowed"
         />
       </div>
 

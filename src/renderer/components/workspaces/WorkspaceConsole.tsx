@@ -169,7 +169,7 @@ export function WorkspaceConsole({
               title: git?.inProgress?.label,
               icon: git?.inProgress ? (
                 <AlertTriangle
-                  className="h-3 w-3 shrink-0 text-agent-amber"
+                  className="h-3 w-3 shrink-0 text-warning"
                   aria-label={git.inProgress.label}
                 />
               ) : undefined,

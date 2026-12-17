@@ -225,6 +225,7 @@ export function QuestionNav() {
 
   return (
     <div
+      data-question-nav
       aria-label={t("chat.questionNav.ariaLabel")}
       className="absolute right-2 top-1/2 z-20 flex max-h-full w-7 -translate-y-1/2 flex-col items-center gap-1"
     >

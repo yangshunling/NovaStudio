@@ -202,16 +202,13 @@ export function TodoEditorDialog({
           </Field>
         </div>
 
-        <div>
-          <div className="mb-1.5 ui-type-label text-text-secondary">
-                        {t("todos.editor.tagsLabel")}
-          </div>
+        <Field label={t("todos.editor.tagsLabel")}>
           <TagInput
             value={tags}
             onChange={setTags}
             suggestions={suggestions}
           />
-        </div>
+        </Field>
 
         {todo && (
           <p className="ui-type-sub text-text-muted">

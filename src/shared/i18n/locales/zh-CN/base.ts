@@ -340,6 +340,7 @@ export const base = {
   "skills.emptyTitle": "管理你的技能资产",
   "skills.emptyDesc": "把包含 SKILL.md 的技能文件夹导入 Claude 全局技能目录（~/.claude/skills），然后在数字员工中勾选绑定。",
   "skills.import": "导入技能",
+  "mcp.title": "MCP 服务",
   "mcp.countSuffix": " 个服务",
   "mcp.searchPlaceholder": "搜索名称 / 描述",
   "mcp.refresh": "重新扫描 MCP 配置",

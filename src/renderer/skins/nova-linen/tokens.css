@@ -56,6 +56,11 @@
   --c-error: #a82a37;
   --c-error-bg: rgba(168, 42, 55, 0.08);
   --c-success: #1c6b47;
+  --c-warning: #8a5c00;
+  --c-warning-bg: rgba(138, 92, 0, 0.10);
+  --c-scrim: rgba(28, 26, 23, 0.45);
+  --c-on-scrim: #ffffff;
+  --c-btn-danger-text: #ffffff;
   --c-diff-add: #0a6b34;
   --c-diff-add-bg: #d8efdd;
   --c-diff-del: #a8232c;

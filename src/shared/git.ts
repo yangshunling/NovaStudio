@@ -59,14 +59,6 @@ export function gitOperationLabel(
   return translate(locale, GIT_OPERATION_LABEL_KEYS[kind]);
 }
 
-export const GIT_OPERATION_LABELS: Record<GitOperationKind, string> = {
-  merge: gitOperationLabel("merge"),
-  rebase: gitOperationLabel("rebase"),
-  "cherry-pick": gitOperationLabel("cherry-pick"),
-  revert: gitOperationLabel("revert"),
-  bisect: gitOperationLabel("bisect"),
-};
-
 export interface GitStatusDetail {
   available: boolean;
   /** 仓库根目录；工作区可能是仓库的一个子目录 */

@@ -15,7 +15,7 @@ export function AgentPill({
   agents,
   agentId,
   iconSize = 12,
-  maxWidth = "max-w-[100px]",
+  maxWidth = "",
   className = "",
 }: {
   agents: AgentInfo[];

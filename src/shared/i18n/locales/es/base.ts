@@ -342,6 +342,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "skills.emptyDesc":
     "Importa carpetas de skills que contengan SKILL.md al directorio global de skills de Claude (~/.claude/skills) y luego vincúlalas en los empleados digitales.",
   "skills.import": "Importar skill",
+  "mcp.title": "Servicios MCP",
   "mcp.countSuffix": " servicios",
   "mcp.searchPlaceholder": "Buscar nombre / descripción",
   "mcp.refresh": "Volver a escanear la configuración de MCP",

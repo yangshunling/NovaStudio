@@ -4,7 +4,9 @@
 
 import { existsSync, statSync } from "fs";
 import type { AgentService } from "../../agents/agent-service";
-import * as db from "../../db/sqlite";
+import { getDbContext } from "../../db/default-context";
+import { listAutomationTasks, updateAutomationTask } from "../../db/repositories/automation";
+import { createProject, getProject, listProjects, reorderProjects } from "../../db/repositories/projects";
 import { readGitStatus } from "../../git/status";
 import { deleteWorkspaceData } from "../../workflow/cleanup";
 import type { WorkflowRunner } from "../../workflow/runner";
@@ -16,7 +18,7 @@ export function registerProjectHandlers(
   service: AgentService,
   runner: WorkflowRunner,
 ): void {
-  handle("project:list", () => db.listProjects());
+  handle("project:list", () => listProjects(getDbContext()));
 
   handle("project:create", ({ name, cwd }) => {
     const trimmed = name.trim();
@@ -27,8 +29,7 @@ export function registerProjectHandlers(
 
     const normalize = (value: string) =>
       value.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
-    const duplicate = db
-      .listProjects()
+    const duplicate = listProjects(getDbContext())
       .find((project) => normalize(project.cwd) === normalize(cwd));
     if (duplicate) {
       throw new Error(
@@ -36,14 +37,14 @@ export function registerProjectHandlers(
       );
     }
 
-    return db.createProject(trimmed, cwd);
+    return createProject(getDbContext(), trimmed, cwd);
   });
 
   handle("project:reorder", ({ ids }) => {
     if (!Array.isArray(ids) || ids.length === 0) {
       throw new Error(t("workspaces.errors.projectReorderInvalid"));
     }
-    return db.reorderProjects(ids);
+    return reorderProjects(getDbContext(), ids);
   });
 
   handle("project:delete", async ({ id }) => {
@@ -56,9 +57,9 @@ export function registerProjectHandlers(
      * await 期间轮询器又为这个工作区创建新会话（随后被级联删除）。
      * 必须在第一个 await 之前完成。
      */
-    for (const task of db.listAutomationTasks()) {
+    for (const task of listAutomationTasks(getDbContext())) {
       if (task.projectId !== id || task.status !== "pending") continue;
-      db.updateAutomationTask(task.id, {
+      updateAutomationTask(getDbContext(), task.id, {
         status: "failed",
         error: t("workspaces.errors.projectDeletingTaskCancelled"),
         completedAt: Date.now(),
@@ -68,19 +69,19 @@ export function registerProjectHandlers(
     // 工作区 = 项目：会话、工作流、运行记录、产物、配置副本一起清理。
     // 清理期间占住工作区，避免触发器 / 另一个页面在此刻启动工作流。
     await runner.withMaintenance({ workspaceId: id }, () =>
-      deleteWorkspaceData(id, { service }),
+      deleteWorkspaceData(id, { service, ctx: getDbContext() }),
     );
     return true;
   });
 
   handle("project:reveal", async ({ id }) => {
-    const project = db.getProject(id);
+    const project = getProject(getDbContext(), id);
     if (!project) return false;
     return revealPath(project.cwd);
   });
 
   handle("project:gitStatus", ({ projectId }) => {
-    const project = db.getProject(projectId);
+    const project = getProject(getDbContext(), projectId);
     if (!project?.cwd) {
       return { available: false, branch: null, files: [] };
     }

@@ -10,7 +10,8 @@
  * - 每行给出标题、时间、消息数与绑定项目，让列表本身就能回答「这是哪次对话」。
  * - 置顶 / 重命名 / 分享 / 新建终端 / 多选 / 删除收进右键菜单；键盘可用
  *   菜单键或 Shift+F10 打开。行内不再有常驻操作按钮，标题因此能铺满整行。
- *   运行中在时间位置显示旋转图标。
+ *   运行中不占正文：时间位替换为脉冲柱，第二行仍保持
+ *   「项目 · 消息数 · 时间」的干净排版。
  * - 多选：右键「多选」进入选择态，点击行（Shift 连选）勾选，表头提供
  *   全选 / 批量删除 / 退出。批量删除复用单个删除的主进程流程，逐个中断
  *   运行并清理 CLI 数据，失败项保留在列表里。
@@ -39,8 +40,7 @@ import {
   X,
 } from "lucide-react";
 import { parseJsonSafe } from "@shared/json";
-import { NEW_SESSION_DRAFT_KEY, useChatStore } from "../../stores/chat";
-import { useComposerDraftsStore } from "../../stores/composerDrafts";
+import { useChatStore } from "../../stores/chat";
 import { usePermissionPromptStore } from "../../stores/permissionPrompt";
 import { useFileViewerStore } from "../../stores/fileViewer";
 import { useTerminalStore } from "../../stores/terminal";
@@ -54,6 +54,7 @@ import { translate, type Locale } from "@shared/i18n";
 import { requestComposerFocus } from "../../lib/chat-events";
 import { useContextMenu } from "../../hooks/useContextMenu";
 import { usePersistentState } from "../../hooks/usePersistentState";
+import { useStartNewSession } from "../../hooks/useStartNewSession";
 import { EmptyState } from "../ui/EmptyState";
 import { SearchInput } from "../ui/SearchInput";
 import { IconButton } from "../ui/IconButton";
@@ -73,6 +74,9 @@ const MENU_HEIGHT = 232;
 
 /** 分组折叠状态：纯界面偏好，存 localStorage；不可用时退化为内存态 */
 const COLLAPSED_KEY = "nova-session-groups-collapsed";
+
+/** 每个分组默认渲染的行数；超出部分折叠到「显示更多」后面，避免大列表一次性全渲染 */
+const GROUP_RENDER_STEP = 60;
 
 /**
  * 行内时间。
@@ -193,7 +197,12 @@ function groupSessions(
   ];
 }
 
-export function SessionListPanel() {
+export function SessionListPanel({
+  /** 窄屏覆盖层抽屉传入：在表头显示关闭按钮，选中 / 新建会话后自动收起 */
+  onRequestClose,
+}: {
+  onRequestClose?: () => void;
+} = {}) {
   const t = useT();
   const locale = useAppSettingsStore((s) => s.language);
   const sessions = useChatStore((s) => s.sessions);
@@ -214,40 +223,19 @@ export function SessionListPanel() {
   const deleteSessions = useChatStore((s) => s.deleteSessions);
   const renameSession = useChatStore((s) => s.renameSession);
   const pinSession = useChatStore((s) => s.pinSession);
-  const newSession = useChatStore((s) => s.newSession);
   const openTerminal = useTerminalStore((s) => s.open);
   const terminals = useTerminalStore((s) => s.terminals);
   const activateCenterTab = useFileViewerStore((s) => s.activateTab);
+  const startNewSession = useStartNewSession();
 
   /**
-   * 新建会话 = 直接开始输入。
-   *
-   * 工作区是可选的上下文，不再强制先选；需要时用输入框旁的选择器或
-   * `#` 快捷入口。同时切回「对话」标签，避免输入框被文件 / 终端盖住。
+   * 新建会话 = 直接开始输入；窄屏抽屉里成功新建后顺手收起抽屉。
+   * 完整流程与「+」入口收敛在 useStartNewSession。
    */
-  const startNewSession = async () => {
-    const state = useChatStore.getState();
-    // 已在「新会话」草稿态：清空后不可恢复，有未发送内容时先确认
-    if (state.currentSessionId === null) {
-      const composer = useComposerDraftsStore.getState();
-      const hasDraft =
-        Boolean(state.draftsBySession[NEW_SESSION_DRAFT_KEY]?.trim()) ||
-        (composer.imagesByKey[NEW_SESSION_DRAFT_KEY]?.length ?? 0) > 0 ||
-        (composer.referencesByKey[NEW_SESSION_DRAFT_KEY]?.length ?? 0) > 0;
-      if (hasDraft) {
-        const confirmed = await confirmDialog({
-          title: t("chat.session.discardDraftTitle"),
-          message: t("chat.session.discardDraftMessage"),
-          confirmLabel: t("chat.session.discardDraftConfirm"),
-          tone: "danger",
-        });
-        if (!confirmed) return;
-      }
-    }
-    useComposerDraftsStore.getState().clearDraft(NEW_SESSION_DRAFT_KEY);
-    newSession();
-    activateCenterTab(null);
-    requestComposerFocus();
+  const handleNewSession = () => {
+    void startNewSession().then((started) => {
+      if (started) onRequestClose?.();
+    });
   };
 
   /** 会话搜索：按标题过滤（不区分大小写）；与分组折叠共用 visibleOrder */
@@ -263,6 +251,34 @@ export function SessionListPanel() {
     () => groupSessions(filteredSessions, Date.now(), locale),
     [filteredSessions, locale],
   );
+  /** 各分组已展开的行数上限；搜索条件变化时重置，避免旧上限串到新结果 */
+  const [visibleCounts, setVisibleCounts] = useState<Record<string, number>>({});
+  useEffect(() => {
+    setVisibleCounts({});
+  }, [query]);
+  /** 实际要渲染到 DOM 的分组（每组的行数受上限约束） */
+  const renderedGroups = useMemo(
+    () =>
+      groups.map((group) => {
+        const limit = visibleCounts[group.id] ?? GROUP_RENDER_STEP;
+        const visibleItems =
+          group.items.length > limit
+            ? group.items.slice(0, limit)
+            : group.items;
+        return {
+          ...group,
+          visibleItems,
+          hiddenCount: group.items.length - visibleItems.length,
+        };
+      }),
+    [groups, visibleCounts],
+  );
+  const showMoreInGroup = (groupId: string) => {
+    setVisibleCounts((current) => ({
+      ...current,
+      [groupId]: (current[groupId] ?? GROUP_RENDER_STEP) + GROUP_RENDER_STEP,
+    }));
+  };
   /** 键盘导航的 roving 焦点：只有一行（或上次聚焦的那行）可 Tab 进入 */
   const [focusedSessionId, setFocusedSessionId] = useState<string | null>(null);
   const rowContainerRef = useRef<HTMLDivElement>(null);
@@ -294,16 +310,17 @@ export function SessionListPanel() {
 
   /**
    * 可见行的顺序（已折叠的分组不参与）。
-   * Shift 连选只在当前看得到的行之间展开，避免顺手选中折叠组里的会话。
+   * 只统计实际渲染出来的行：折叠组 / 被渲染上限隐藏的行不参与，
+   * 避免 Shift 连选或「全选」静默选中看不见的会话。
    */
   const visibleOrder = useMemo(() => {
     const ids: string[] = [];
-    for (const group of groups) {
+    for (const group of renderedGroups) {
       if (collapsedGroups.has(group.id)) continue;
-      for (const item of group.items) ids.push(item.id);
+      for (const item of group.visibleItems) ids.push(item.id);
     }
     return ids;
-  }, [groups, collapsedGroups]);
+  }, [renderedGroups, collapsedGroups]);
   /** 全选与 Shift 连选一样只覆盖当前可见的行（折叠组/被搜索过滤的不算） */
   const allSelected =
     visibleOrder.length > 0 &&
@@ -513,51 +530,65 @@ export function SessionListPanel() {
       }
       count={selection ? undefined : sessions.length}
       action={
-        selection ? (
-          <div className="flex items-center gap-0.5">
-            <button
-              type="button"
-              onClick={toggleSelectAll}
-              disabled={deleting}
-              className="rounded-md px-1.5 py-1 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {allSelected
-                ? t("chat.session.deselectAll")
-                : t("chat.session.selectAll")}
-            </button>
+        <div className="flex items-center gap-0.5">
+          {selection ? (
+            <>
+              <button
+                type="button"
+                onClick={toggleSelectAll}
+                disabled={deleting}
+                className="rounded-md px-1.5 py-1 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {allSelected
+                  ? t("chat.session.deselectAll")
+                  : t("chat.session.selectAll")}
+              </button>
+              <IconButton
+                icon={
+                  deleting ? (
+                    <Spinner
+                      label={t("chat.session.deleting")}
+                      className="h-4 w-4"
+                    />
+                  ) : (
+                    <Trash2 className="h-4 w-4" />
+                  )
+                }
+                label={t("chat.session.deleteSelected", {
+                  count: selection.size,
+                })}
+                tone="danger"
+                size="sm"
+                disabled={selection.size === 0 || deleting}
+                onClick={() => void requestBatchDelete()}
+              />
+              <IconButton
+                icon={<X className="h-4 w-4" />}
+                label={t("chat.session.exitSelection")}
+                tone="muted"
+                size="sm"
+                disabled={deleting}
+                onClick={exitSelection}
+              />
+            </>
+          ) : (
             <IconButton
-              icon={
-                deleting ? (
-                  <Spinner label={t("chat.session.deleting")} className="h-4 w-4" />
-                ) : (
-                  <Trash2 className="h-4 w-4" />
-                )
-              }
-              label={t("chat.session.deleteSelected", {
-                count: selection.size,
-              })}
-              tone="danger"
-              size="sm"
-              disabled={selection.size === 0 || deleting}
-              onClick={() => void requestBatchDelete()}
+              icon={<MessageSquarePlus className="h-4 w-4" />}
+              label={t("chat.session.newSession")}
+              tone="accent"
+              onClick={handleNewSession}
             />
+          )}
+          {onRequestClose && (
             <IconButton
               icon={<X className="h-4 w-4" />}
-              label={t("chat.session.exitSelection")}
+              label={t("chat.tabs.close")}
               tone="muted"
               size="sm"
-              disabled={deleting}
-              onClick={exitSelection}
+              onClick={onRequestClose}
             />
-          </div>
-        ) : (
-          <IconButton
-            icon={<MessageSquarePlus className="h-4 w-4" />}
-            label={t("chat.session.newSession")}
-            tone="accent"
-            onClick={startNewSession}
-          />
-        )
+          )}
+        </div>
       }
     >
       {sessions.length === 0 && !sessionsLoaded ? (
@@ -597,7 +628,6 @@ export function SessionListPanel() {
         >
           <div className="px-1 pb-2">
             <SearchInput
-              size="sm"
               widthClass="w-full"
               value={query}
               onChange={setQuery}
@@ -623,7 +653,7 @@ export function SessionListPanel() {
               }
             />
           ) : (
-            groups.map((group) => {
+            renderedGroups.map((group) => {
               const collapsed = collapsedGroups.has(group.id);
               // 折叠分组时也要能看出里面有没有在等授权 / 正在跑的会话
               const pendingCount = group.items.reduce(
@@ -673,7 +703,7 @@ export function SessionListPanel() {
                     {/* 展开动画由 Collapsible 的高度过渡承担；不再叠 stagger，
                         否则每次展开都要等最长 280ms 的逐行延迟，列表会先空后满 */}
                     <div className="space-y-1">
-                      {group.items.map((session) => (
+                      {group.visibleItems.map((session) => (
                         <SessionRow
                           key={session.id}
                           group={group.id}
@@ -705,6 +735,7 @@ export function SessionListPanel() {
                             // 输入框，焦点落在一个不可见的元素上。
                             activateCenterTab(null);
                             requestComposerFocus();
+                            onRequestClose?.();
                           }}
                           onDelete={() => {
                             // 单删失败要明确告知，不能像批量删除那样静默保留
@@ -724,6 +755,17 @@ export function SessionListPanel() {
                           onNewTerminal={() => openSessionTerminal(session)}
                         />
                       ))}
+                      {group.hiddenCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => showMoreInGroup(group.id)}
+                          className="ui-type-sub w-full rounded-md px-2 py-1.5 text-left text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
+                        >
+                          {t("chat.session.showMore", {
+                            count: group.hiddenCount,
+                          })}
+                        </button>
+                      )}
                     </div>
                   </Collapsible>
                 </div>
@@ -882,11 +924,9 @@ function SessionRow({
   }
 
   const meta: string[] = [];
-  if (!isStreaming) {
-    if (projectName) meta.push(projectName);
-    if (session.messageCount) {
-      meta.push(t("chat.session.messageCount", { count: session.messageCount }));
-    }
+  if (projectName) meta.push(projectName);
+  if (session.messageCount) {
+    meta.push(t("chat.session.messageCount", { count: session.messageCount }));
   }
 
   const rowTone = selectionMode
@@ -947,7 +987,7 @@ function SessionRow({
           openMenuAt(rect.right - MENU_WIDTH, rect.bottom + 4);
         }
       }}
-      className={`ui-cv-row ui-interactive relative flex min-h-13 items-center gap-2.5 rounded-lg px-3 py-2 ${rowTone}`}
+      className={`ui-cv-row ui-interactive relative flex min-h-13 items-center gap-2.5 rounded-lg px-3 py-2 [content-visibility:auto] [contain-intrinsic-size:auto_52px] ${rowTone}`}
     >
       {/* 多选态用复选框替代选中竖条；浏览态保留左侧细竖条，比整块变色更克制 */}
       {selectionMode ? (
@@ -984,21 +1024,9 @@ function SessionRow({
               {t("chat.session.waitingPermission")}
             </span>
           )}
-          {isStreaming && (
-            <span className="flex shrink-0 items-center gap-1.5 text-accent">
-              {permissionCount > 0 && (
-                <span className="text-text-muted">·</span>
-              )}
-              <Spinner
-                label={t("chat.session.runningLabel")}
-                className="h-3.5 w-3.5"
-              />
-              {t("chat.session.running")}
-            </span>
-          )}
           {queuedCount > 0 && (
             <span className="flex min-w-0 items-center gap-1.5">
-              {(isStreaming || permissionCount > 0) && (
+              {permissionCount > 0 && (
                 <span className="shrink-0 text-text-muted">·</span>
               )}
               <span className="shrink-0 text-accent">
@@ -1008,18 +1036,28 @@ function SessionRow({
           )}
           {meta.map((item, index) => (
             <span key={item} className="flex min-w-0 items-center gap-1.5">
-              {(index > 0 ||
-                isStreaming ||
-                queuedCount > 0 ||
-                permissionCount > 0) && (
+              {(index > 0 || queuedCount > 0 || permissionCount > 0) && (
                 <span className="shrink-0 text-text-muted">·</span>
               )}
               <span className="truncate">{item}</span>
             </span>
           ))}
-          <span className="ml-auto flex shrink-0 items-center tabular-nums">
-            {sessionTimeLabel(session.updatedAt, group, locale)}
-          </span>
+          {isStreaming ? (
+            <span
+              role="status"
+              aria-label={t("chat.session.runningLabel")}
+              title={t("chat.session.runningLabel")}
+              className="ui-running-pulse ml-auto flex h-2.5 shrink-0 items-end gap-[2px]"
+            >
+              <i aria-hidden />
+              <i aria-hidden />
+              <i aria-hidden />
+            </span>
+          ) : (
+            <span className="ml-auto flex shrink-0 items-center tabular-nums">
+              {sessionTimeLabel(session.updatedAt, group, locale)}
+            </span>
+          )}
         </div>
       </div>
 

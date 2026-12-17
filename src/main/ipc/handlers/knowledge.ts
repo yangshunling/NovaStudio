@@ -20,11 +20,11 @@ import {
   readKnowledgeDocument,
   reorderKnowledgeBases,
   resolveDocumentPath,
-  searchKnowledge,
   updateKnowledgeBase,
   writeKnowledgeDocument,
 } from "../../knowledge/catalog";
-import * as db from "../../db/sqlite";
+import { getDbContext } from "../../db/default-context";
+import { listDigitalEmployees } from "../../db/repositories/employees";
 import { handle } from "../register";
 import { pickPaths, revealPath } from "../nativeUi";
 
@@ -56,8 +56,7 @@ export function registerKnowledgeHandlers(): void {
     const asset = await getKnowledgeBase(id);
     if (!asset) return false;
 
-    const users = db
-      .listDigitalEmployees()
+    const users = listDigitalEmployees(getDbContext())
       .filter((employee) =>
         employee.knowledgeBases.some(
           (ref) => ref.assetId === asset.id || ref.assetId === id,
@@ -112,10 +111,6 @@ export function registerKnowledgeHandlers(): void {
 
   handle("knowledge:deleteDocuments", ({ id, paths }) =>
     deleteKnowledgeDocuments(id, paths),
-  );
-
-  handle("knowledge:search", ({ query, kbId }) =>
-    searchKnowledge(query, kbId),
   );
 
   handle("knowledge:readDocument", ({ id, relativePath }) =>

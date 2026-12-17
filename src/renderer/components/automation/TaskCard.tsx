@@ -5,7 +5,7 @@
  * hover 显示操作按钮（重试 / 删除）；执行中显示旋转图标与「停止」按钮
  */
 
-import { RotateCcw, AlertCircle, Square, Clock, UserRound } from "lucide-react";
+import { RotateCcw, AlertCircle, Eye, Square, Clock, UserRound } from "lucide-react";
 import { ConfirmDeleteButton } from "../ui/ConfirmDeleteButton";
 import { IconButton } from "../ui/IconButton";
 import { AgentPill } from "../ui/AgentPill";
@@ -52,41 +52,40 @@ export function TaskCard({
   // 执行中（有 sessionId）/ 已完成 / 失败 都可以查看详情
   const canViewDetail = (isRunning && !!task.sessionId) || isCompleted || isFailed;
 
+  const shortPrompt =
+    task.prompt.length > 24 ? `${task.prompt.slice(0, 24)}…` : task.prompt;
+  const detailLabel = t("automation.card.viewDetailAria", { prompt: shortPrompt });
+
   return (
     <div
-      role={canViewDetail ? "button" : undefined}
-      tabIndex={canViewDetail ? 0 : undefined}
-      aria-label={
-        canViewDetail
-          ? t("automation.card.viewDetailAria", { prompt: task.prompt })
-          : undefined
-      }
       aria-busy={pending ? true : undefined}
-      onKeyDown={(event) => {
-        if (!canViewDetail) return;
-        if (event.target !== event.currentTarget) return;
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onViewDetail();
-        }
-      }}
-      className={`group relative rounded-xl border border-border bg-surface-2/40 p-card transition-[translate,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-shadow-sm)] ${
-        canViewDetail ? "cursor-pointer" : ""
-      }`}
-      onClick={() => canViewDetail && onViewDetail()}
+      className="group relative rounded-xl border border-border bg-surface-2/40 p-card transition-[translate,border-color,box-shadow] hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-shadow-sm)]"
     >
-      {/* 状态点 + Prompt — 右侧留出操作按钮空间 */}
-      <div className="flex items-start gap-2 pr-24">
+      {/* 状态点 + Prompt — 右侧留出操作按钮空间。
+          查看详情放在独立的按钮里，避免在 role="button" 卡片内嵌套其它按钮。 */}
+      <div className="flex items-start gap-2 pr-32">
         <StatusDot
           status={isRunning ? "streaming" : isCompleted ? "success" : isFailed ? "error" : "inactive"}
           className="mt-1.5"
         />
-        <p
-          className="line-clamp-2 min-w-0 flex-1 ui-type-item text-text"
-          title={task.prompt}
-        >
-          {task.prompt}
-        </p>
+        {canViewDetail ? (
+          <button
+            type="button"
+            onClick={onViewDetail}
+            aria-label={detailLabel}
+            title={task.prompt}
+            className="line-clamp-2 min-w-0 flex-1 text-left ui-type-item text-text hover:text-text"
+          >
+            {task.prompt}
+          </button>
+        ) : (
+          <p
+            className="line-clamp-2 min-w-0 flex-1 ui-type-item text-text"
+            title={task.prompt}
+          >
+            {task.prompt}
+          </p>
+        )}
       </div>
 
       {/* 错误信息（失败时）：最多两行，完整原因通过 title 查看 */}
@@ -164,7 +163,14 @@ export function TaskCard({
               }
               tone="accent"
               disabled={Boolean(pending)}
-              onClick={(e) => { e.stopPropagation(); if (!pending) onRetry(); }}
+              onClick={() => { if (!pending) onRetry(); }}
+            />
+          )}
+          {canViewDetail && (
+            <IconButton
+              icon={<Eye className="h-4 w-4" />}
+              label={detailLabel}
+              onClick={onViewDetail}
             />
           )}
           <span className={pending ? "pointer-events-none opacity-40" : ""}>
@@ -173,9 +179,16 @@ export function TaskCard({
         </div>
       )}
 
-      {/* 执行中：旋转图标 + 停止按钮 */}
+      {/* 执行中：旋转图标 + 查看详情 + 停止按钮 */}
       {isRunning && (
         <div className="absolute right-2 top-2 flex items-center gap-1">
+          {canViewDetail && (
+            <IconButton
+              icon={<Eye className="h-4 w-4" />}
+              label={detailLabel}
+              onClick={onViewDetail}
+            />
+          )}
           {pending === "stop" ? (
             <Spinner
               className="h-4 w-4 text-accent"
@@ -189,7 +202,7 @@ export function TaskCard({
             label={t("automation.card.stop")}
             tone="danger"
             disabled={Boolean(pending)}
-            onClick={(e) => { e.stopPropagation(); if (!pending) onStop(); }}
+            onClick={() => { if (!pending) onStop(); }}
           />
         </div>
       )}

@@ -404,6 +404,7 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.multiSelect": "多選",
   "chat.session.deleteSession": "刪除工作階段",
   "chat.session.loadingAria": "正在載入工作階段清單",
+  "chat.session.showMore": "顯示更多（剩餘 {{count}} 個）",
 
   // ---------------------------------------------------------------------------
   // 思考 / 工具卡片

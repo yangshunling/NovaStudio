@@ -1,11 +1,11 @@
 /**
  * 工作流操作（SQLite repository）
  *
- * 只包含该领域的 SQL 与行映射；连接与语句缓存见 ../connection。
+ * 只包含该领域的 SQL 与行映射；连接与语句缓存通过显式传入的 DbContext 提供。
  */
 
 import { randomUUID } from "crypto";
-import { getDb, prepare } from "../connection";
+import type { DbContext } from "../context";
 import type { Workflow, WorkflowDraft, WorkflowGraph, WorkflowNode } from "../../../shared/types";
 import { clamp } from "../../../shared/math";
 import { parseJsonSafe } from "../../../shared/json";
@@ -98,22 +98,22 @@ function rowToWorkflow(row: any): Workflow {
   };
 }
 
-export function listWorkflows(): Workflow[] {
-  const rows = getDb()
+export function listWorkflows(ctx: DbContext): Workflow[] {
+  const rows = ctx
     .prepare("SELECT * FROM workflows ORDER BY updated_at DESC")
     .all() as any[];
   return rows.map(rowToWorkflow);
 }
 
-export function getWorkflow(id: string): Workflow | null {
-  const row = prepare("SELECT * FROM workflows WHERE id = ?").get(id) as any;
+export function getWorkflow(ctx: DbContext, id: string): Workflow | null {
+  const row = ctx.prepare("SELECT * FROM workflows WHERE id = ?").get(id) as any;
   return row ? rowToWorkflow(row) : null;
 }
 
-export function createWorkflow(draft: WorkflowDraft): Workflow {
+export function createWorkflow(ctx: DbContext, draft: WorkflowDraft): Workflow {
   const id = randomUUID();
   const now = Date.now();
-  prepare(
+  ctx.prepare(
     "INSERT INTO workflows (id, workspace_id, name, description, graph_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
   ).run(
     id,
@@ -124,11 +124,11 @@ export function createWorkflow(draft: WorkflowDraft): Workflow {
     now,
     now,
   );
-  return getWorkflow(id)!;
+  return getWorkflow(ctx, id)!;
 }
 
-export function updateWorkflow(id: string, draft: WorkflowDraft): Workflow | null {
-  const info = getDb()
+export function updateWorkflow(ctx: DbContext, id: string, draft: WorkflowDraft): Workflow | null {
+  const info = ctx
     .prepare(
       "UPDATE workflows SET workspace_id = ?, name = ?, description = ?, graph_json = ?, updated_at = ? WHERE id = ?",
     )
@@ -140,11 +140,11 @@ export function updateWorkflow(id: string, draft: WorkflowDraft): Workflow | nul
       Date.now(),
       id,
     );
-  return info.changes > 0 ? getWorkflow(id) : null;
+  return info.changes > 0 ? getWorkflow(ctx, id) : null;
 }
 
-export function listWorkflowsByWorkspace(workspaceId: string): Workflow[] {
-  const rows = getDb()
+export function listWorkflowsByWorkspace(ctx: DbContext, workspaceId: string): Workflow[] {
+  const rows = ctx
     .prepare(
       "SELECT * FROM workflows WHERE workspace_id = ? ORDER BY updated_at DESC",
     )
@@ -152,12 +152,12 @@ export function listWorkflowsByWorkspace(workspaceId: string): Workflow[] {
   return rows.map(rowToWorkflow);
 }
 
-export function deleteWorkflow(id: string): void {
-  getDb().transaction(() => {
-    prepare("DELETE FROM workflow_trigger_bindings WHERE workflow_id = ?").run(
+export function deleteWorkflow(ctx: DbContext, id: string): void {
+  ctx.transaction(() => {
+    ctx.prepare("DELETE FROM workflow_trigger_bindings WHERE workflow_id = ?").run(
       id,
     );
-    prepare("DELETE FROM workflows WHERE id = ?").run(id);
-  })();
+    ctx.prepare("DELETE FROM workflows WHERE id = ?").run(id);
+  });
 }
 

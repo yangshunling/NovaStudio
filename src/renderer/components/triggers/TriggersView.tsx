@@ -27,16 +27,17 @@ import { useT } from "../../i18n";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import type { TranslationKey } from "@shared/i18n";
 import { useIpcSubscription } from "../../hooks/useIpcSubscription";
-import { EmptyBlock, EmptyState, ErrorState } from "../ui/EmptyState";
+import { EmptyBlock, EmptyState, ErrorState, FilterEmpty } from "../ui/EmptyState";
 import { SkeletonCardGrid } from "../ui/Skeleton";
 import { Page, PageBody, PageHeader } from "../ui/Page";
 import {
   CARD_DESCRIPTION,
   CARD_FOOTER,
-  CARD_SHELL,
   CARD_TITLE,
   cardIconTile,
 } from "../ui/cardStyles";
+import { CARD_BASE } from "../asset/AssetUi";
+import { Tooltip } from "../ui/Tooltip";
 import { OptionChips } from "../ui/OptionChips";
 import { Pill } from "../ui/Pill";
 import { toast } from "../../stores/toast";
@@ -308,7 +309,6 @@ export function TriggersView() {
     <Page>
       <PageHeader
         title={t("triggers.title")}
-        hue="blue"
         count={triggers.length}
         countSuffix={t("triggers.countSuffix")}
         icon={<Zap className="h-4 w-4" />}
@@ -379,18 +379,17 @@ export function TriggersView() {
               value={bindingQuery}
               onChange={setBindingQuery}
               placeholder={t("triggers.bindSearchPlaceholder")}
-              size="sm"
               widthClass="w-full"
               className="mb-2"
             />
             {filteredWorkflows.length === 0 ? (
-              <p className="py-6 text-center ui-type-note text-text-muted">
-                {t("triggers.bindFilterEmpty", {
+              <FilterEmpty
+                title={t("triggers.bindFilterEmpty", {
                   query: bindingQuery.trim(),
                 })}
-              </p>
+              />
             ) : (
-              <div className="max-h-[320px] space-y-1.5 overflow-y-auto pr-0.5">
+              <div className={`${BIND_LIST_MAX_HEIGHT_CLASS} space-y-1.5 overflow-y-auto pr-0.5`}>
                 {filteredWorkflows.map((workflow) => {
                   const selected = bindingWorkflowIds.includes(workflow.id);
                   return (
@@ -406,8 +405,7 @@ export function TriggersView() {
                         type="checkbox"
                         checked={selected}
                         onChange={() => toggleBinding(workflow.id)}
-                        className="h-4 w-4 shrink-0"
-                        style={{ accentColor: "var(--c-accent)" }}
+                        className={CHECKBOX_CLASS}
                       />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate ui-type-body font-medium text-text">
@@ -445,6 +443,11 @@ export function TriggersView() {
   );
 }
 
+/** 绑定列表滚动区高度上限 */
+const BIND_LIST_MAX_HEIGHT_CLASS = "max-h-80";
+/** 原生 checkbox 统一尺寸与强调色 */
+const CHECKBOX_CLASS = "h-4 w-4 shrink-0 accent-accent";
+
 // ============================================================================
 // 卡片
 // ============================================================================
@@ -472,7 +475,7 @@ function TriggerCard({
   const enabled = trigger.enabled;
 
   return (
-    <article className={`${CARD_SHELL} border-l-2 border-l-accent/50`}>
+    <article className={`${CARD_BASE} flex flex-col border-l-2 border-l-accent/50`}>
       {/* 头部：与其它资产卡片同构 —— 图标底座 + 标题 + 右上角开关 */}
       <div className="flex min-w-0 items-start gap-3">
         <span
@@ -484,14 +487,15 @@ function TriggerCard({
         </span>
         <div className="min-w-0 flex-1 overflow-hidden">
           <div className="flex min-w-0 items-start justify-between gap-2">
-            <h3
-              className={`${CARD_TITLE} ${
-                enabled ? "text-text" : "text-text-secondary"
-              }`}
-              title={trigger.title}
-            >
-              {trigger.title}
-            </h3>
+            <Tooltip content={trigger.title}>
+              <h3
+                className={`${CARD_TITLE} ${
+                  enabled ? "text-text" : "text-text-secondary"
+                }`}
+              >
+                {trigger.title}
+              </h3>
+            </Tooltip>
             <span
               className={pending ? "pointer-events-none opacity-50" : ""}
               aria-busy={pending || undefined}
@@ -562,8 +566,8 @@ function TriggerCard({
 
       {trigger.lastError && (
         <p
-          className="mt-2 line-clamp-2 break-words rounded-md bg-error-bg/60 px-2 py-1 ui-type-note text-error"
-          title={trigger.lastError}
+          role="alert"
+          className="mt-2 line-clamp-2 break-words rounded-md bg-error-bg px-2 py-1 ui-type-note text-error"
         >
           {t("triggers.lastError", { error: trigger.lastError })}
         </p>
@@ -575,14 +579,13 @@ function TriggerCard({
         {workflowNames.length > 0 ? (
           <>
             {workflowNames.slice(0, 3).map((name) => (
-              <Pill
-                key={name}
-                variant="neutral"
-                maxWidth="max-w-[140px]"
-                title={name}
-              >
-                {name}
-              </Pill>
+              <Tooltip key={name} content={name}>
+                <span tabIndex={0} aria-label={name} className="inline-flex min-w-0">
+                  <Pill variant="neutral" maxWidth="max-w-32">
+                    {name}
+                  </Pill>
+                </span>
+              </Tooltip>
             ))}
             {workflowNames.length > 3 && (
               <span className="ui-type-sub text-text-muted">
@@ -609,7 +612,6 @@ function TriggerCard({
           <Button
             size="xs"
             onClick={onBind}
-            title={t("triggers.bindWorkflow")}
             icon={<WorkflowIcon className="h-3.5 w-3.5" />}
           >
             {t("triggers.bind")}
@@ -617,7 +619,6 @@ function TriggerCard({
           <Button
             size="xs"
             onClick={onEdit}
-            title={t("triggers.editTrigger")}
             icon={<Pencil className="h-3.5 w-3.5" />}
           >
             {t("triggers.edit")}
@@ -852,10 +853,10 @@ function TriggerDialog({
             />
           </Field>
 
-          <div>
-            <div className="mb-1.5 ui-type-label text-text-secondary">
-              {t("triggers.scheduleKind")}
-            </div>
+          <Field
+            label={t("triggers.scheduleKind")}
+            hint={kindHint ? t(kindHint) : undefined}
+          >
             <OptionChips
               mode="single"
               variant="rect"
@@ -866,18 +867,21 @@ function TriggerDialog({
               selected={kind}
               onSelect={(id) => setKind(id as ScheduleKind)}
             />
-            <p className="mt-1 ui-type-note text-text-muted">
-              {kindHint ? t(kindHint) : ""}
-            </p>
-          </div>
+          </Field>
 
           {kind === "interval" ? (
             <Field
               label={t("triggers.intervalLabel")}
-              hint={t("triggers.intervalHint", {
-                min: TRIGGER_INTERVAL_MIN,
-                max: TRIGGER_INTERVAL_MAX,
-              })}
+              hint={
+                minutesError ? (
+                  <span className="text-error">{minutesError}</span>
+                ) : (
+                  t("triggers.intervalHint", {
+                    min: TRIGGER_INTERVAL_MIN,
+                    max: TRIGGER_INTERVAL_MAX,
+                  })
+                )
+              }
             >
               <div className="flex items-center gap-2">
                 <div className="w-32">
@@ -901,11 +905,6 @@ function TriggerDialog({
                   {t("triggers.unitMinutes")}
                 </span>
               </div>
-              {minutesError && (
-                <p className="mt-1.5 ui-type-note text-error" role="alert">
-                  {minutesError}
-                </p>
-              )}
               <OptionChips
                 mode="single"
                 size="sm"
@@ -924,10 +923,14 @@ function TriggerDialog({
           ) : (
             <>
               {kind === "weekly" && (
-                <div>
-                  <div className="mb-1.5 ui-type-label text-text-secondary">
-                    {t("triggers.weekday")}
-                  </div>
+                <Field
+                  label={t("triggers.weekday")}
+                  hint={
+                    weekdaysError ? (
+                      <span className="text-error">{weekdaysError}</span>
+                    ) : undefined
+                  }
+                >
                   <OptionChips
                     mode="multi"
                     size="md"
@@ -940,17 +943,18 @@ function TriggerDialog({
                     selected={weekdays}
                     onToggle={(id) => toggleWeekday(Number(id))}
                   />
-                  {weekdaysError && (
-                    <p className="mt-1 ui-type-note text-error" role="alert">
-                      {weekdaysError}
-                    </p>
-                  )}
-                </div>
+                </Field>
               )}
 
               <Field
                 label={t("triggers.fireTime")}
-                hint={t("triggers.fireTimeHint")}
+                hint={
+                  timeError ? (
+                    <span className="text-error">{timeError}</span>
+                  ) : (
+                    t("triggers.fireTimeHint")
+                  )
+                }
               >
                 <div className="w-36">
                   <TextInput
@@ -961,16 +965,11 @@ function TriggerDialog({
                     className={timeError ? "border-error" : ""}
                   />
                 </div>
-                {timeError && (
-                  <p className="mt-1.5 ui-type-note text-error" role="alert">
-                    {timeError}
-                  </p>
-                )}
               </Field>
             </>
           )}
 
-          <div className="flex items-center justify-between rounded-lg bg-surface-2/40 px-3 py-2.5">
+          <div className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2.5">
             <div className="min-w-0">
               <p className="ui-type-body font-medium text-text">
                 {t("triggers.enable")}
@@ -995,7 +994,7 @@ function TriggerDialog({
               {t("triggers.fixScheduleError")}
             </div>
           ) : (
-            <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2/40 px-3 py-2 ui-type-note text-text-secondary">
+            <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-2 ui-type-note text-text-secondary">
               <Repeat className="h-3.5 w-3.5 shrink-0 text-accent" />
               {t("triggers.willTrigger", {
                 schedule: describeTriggerSchedule(schedule, locale),
@@ -1052,7 +1051,6 @@ function EmptyTriggers() {
 
   return (
     <EmptyState
-      hue="blue"
       icon={<Zap />}
       title={t("triggers.emptyTitle")}
       description={t("triggers.emptyDesc")}
@@ -1061,9 +1059,9 @@ function EmptyTriggers() {
         {steps.map(({ icon: Icon, title, description }) => (
           <div
             key={title}
-            className="rounded-lg border border-border bg-surface/60 p-3"
+            className="rounded-lg border border-border bg-surface-2 p-3"
           >
-            <span className="grid h-8 w-8 place-items-center text-text-muted">
+            <span className="ui-tile grid h-8 w-8 place-items-center rounded-lg border border-border bg-surface text-text-muted">
               <Icon className="h-4 w-4" />
             </span>
             <p className="mt-2 ui-type-label text-text">{title}</p>

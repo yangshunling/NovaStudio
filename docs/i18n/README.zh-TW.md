@@ -137,7 +137,7 @@ Skill、MCP、知識庫與提示詞統一沉澱為可引用的資產，按需綁
 ### 安裝使用
 
 1. **安裝 Nova Studio** —— 從 [Releases](https://github.com/yangshunling/NovaStudio/releases) 下載對應平台的安裝包，或按下方說明從原始碼執行。
-   - **Windows**：`NovaStudio-Setup-<version>-win-x64.exe`
+   - **Windows**：`NovaStudio-<version>-win-x64.exe`
    - **macOS**：`NovaStudio-<version>-mac-x64.dmg`（Intel）或 `NovaStudio-<version>-mac-arm64.dmg`（Apple 晶片）
    - **Linux**：`NovaStudio-<version>-linux-x86_64.AppImage` 或 `NovaStudio-<version>-linux-amd64.deb`
 2. **啟動 Nova Studio** —— 自動偵測本機 Claude Code。
@@ -163,17 +163,17 @@ npm run package:linux # 打包 Linux AppImage / deb 到 release/
 
 ## 文件
 
-28 篇工程文件，涵蓋產品定位、架構決策與實作細節。
+26 篇工程文件，涵蓋產品定位、架構決策與實作細節。
 
 | 分組 | 文件 |
 |---|---|
-| 產品與架構 | [產品定位與功能全景](../design/00-产品定位与功能全景.md) · [技術棧與工程結構](../design/01-技术栈与工程结构.md) · [系統架構與關鍵決策](../design/02-系统架构与关键决策.md) · [資料模型與資料庫](../design/03-数据模型与数据库.md) · [IPC 契約參考](../design/04-IPC契约参考.md) |
-| 執行環境 | [Agent 執行環境抽象](../design/05-Agent运行时抽象.md) · [Claude Code 適配層](../design/06-Claude-Code适配层.md) · [工作階段與聊天子系統](../design/07-会话与聊天子系统.md) · [Claude Code CLI 參數參考](../design/27-Claude-Code-CLI参数参考.md) |
-| 工作流程 | [圖模型與驗證](../design/08-工作流-图模型与校验.md) · [排程與執行](../design/09-工作流-调度与执行.md) · [審核、續跑與產出](../design/10-工作流-审核续跑与产物.md) |
-| 能力資產 | [數位員工與能力綁定](../design/11-数字员工与能力绑定.md) · [MCP 服務管理](../design/12-MCP服务管理.md) · [Skill 技能管理](../design/13-Skill技能管理.md) · [知識庫與全文檢索](../design/14-知识库与全文检索.md) · [任務中心與觸發器](../design/16-任务中心与触发器.md) |
-| 個人工作 | [待辦、提示詞與週報](../design/26-待办提示词与周报.md) |
-| 工作區與介面 | [工作區：檔案、Git 與終端機](../design/15-工作区-文件-Git-终端.md) · [前端架構與狀態管理](../design/17-前端架构与状态管理.md) · [頁面與互動規格](../design/18-页面与交互规格.md) · [設計系統與主題面板](../design/19-设计系统与皮肤.md) · [設定與 Agent 配置](../design/20-设置与Agent配置.md) · [工作區設計語言](../design/25-工作区设计语言.md) |
-| 工程保障 | [安全與資料隔離](../design/21-安全与数据隔离.md) · [建置、打包、發佈與更新](../design/22-构建打包发布与更新.md) · [測試與品質保障](../design/23-测试与质量保障.md) · [複刻實作指南](../design/24-复刻实施指南.md) |
+| 產品與設計 | [產品定位與功能全景](../design/00-产品定位与功能全景.md) · [頁面與互動規格](../design/01-页面与交互规格.md) · [設計系統與主題面板](../design/02-设计系统与皮肤.md) |
+| 架構與基礎 | [技術棧與工程結構](../design/03-技术栈与工程结构.md) · [系統架構與關鍵決策](../design/04-系统架构与关键决策.md) · [資料模型與資料庫](../design/05-数据模型与数据库.md) · [IPC 契約參考](../design/06-IPC契约参考.md) · [前端架構與狀態管理](../design/07-前端架构与状态管理.md) · [Agent 執行環境抽象](../design/08-Agent运行时抽象.md) · [Claude Code 適配層](../design/09-Claude-Code适配层.md) |
+| 個人工作 | [工作階段與聊天子系統](../design/10-会话与聊天子系统.md) · [待辦、提示詞與週報](../design/11-待办提示词与周报.md) |
+| 工作區與工程能力 | [工作區：檔案、Git 與終端機](../design/12-工作区-文件-Git-终端.md) · [圖模型與驗證](../design/13-工作流-图模型与校验.md) · [排程與執行](../design/14-工作流-调度与执行.md) · [審核、續跑與產出](../design/15-工作流-审核续跑与产物.md) · [任務中心與觸發器](../design/16-任务中心与触发器.md) · [數位員工與能力綁定](../design/17-数字员工与能力绑定.md) |
+| 能力資產 | [MCP 服務管理](../design/18-MCP服务管理.md) · [Skill 技能管理](../design/19-Skill技能管理.md) · [知識庫與全文檢索](../design/20-知识库与全文检索.md) |
+| 執行環境與設定 | [Agent 記憶系統](../design/21-Agent记忆系统.md) · [設定與 Agent 配置](../design/22-设置与Agent配置.md) |
+| 工程保障 | [安全與資料隔離](../design/23-安全与数据隔离.md) · [建置、打包、發佈與更新](../design/24-构建打包发布与更新.md) · [測試與品質保障](../design/25-测试与质量保障.md) |
 
 ## 路線圖
 
@@ -187,6 +187,7 @@ npm run package:linux # 打包 Linux AppImage / deb 到 release/
 - **資產**：統一管理 MCP、Skill、知識庫與提示詞。
 - **自動化**：定時觸發器、任務看板、待辦與週報。
 - **工作區**：檔案編輯、Git 與終端機。
+- **全域記憶**：記憶管理頁維護跨專案通用偏好，對話回合命中關鍵詞後自動歸檔，並依工作階段快照注入系統提示詞。
 - **可觀測性**：本機用量帳本、統計與 Excel 匯出。
 - **交付**：Windows / macOS / Linux 打包、CI 發布與更新檢查。
 - **國際化**：用戶端介面支援簡體中文、繁體中文、English、한국어、日本語、Español、Русский 共 7 種語言切換。

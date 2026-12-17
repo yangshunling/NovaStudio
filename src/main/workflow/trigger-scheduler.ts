@@ -14,7 +14,9 @@
  *   需要同一时刻再叠一个相同实例）。
  */
 
-import * as db from "../db/sqlite";
+import type { DbContext } from "../db/context";
+import { getWorkflowTrigger, listWorkflowIdsForTrigger, listWorkflowTriggers, updateWorkflowTriggerRuntime } from "../db/repositories/triggers";
+import { getWorkflow } from "../db/repositories/workflows";
 import { nextTriggerFireAt } from "../../shared/trigger-schedule";
 import type { WorkflowTrigger } from "../../shared/types";
 import {
@@ -39,6 +41,8 @@ export interface TriggerScheduler {
 
 interface TriggerSchedulerDeps {
   runner: WorkflowRunner;
+  /** 数据库上下文（由装配层注入，便于脱离主进程单测） */
+  ctx: DbContext;
   /** 状态变化推送给渲染进程；窗口未就绪时由 push 层静默丢弃 */
   emit: (trigger: WorkflowTrigger) => void;
 }
@@ -58,6 +62,7 @@ function pendingKey(triggerId: string, workflowId: string): string {
 export function createTriggerScheduler(
   deps: TriggerSchedulerDeps,
 ): TriggerScheduler {
+  const { ctx } = deps;
   let timer: NodeJS.Timeout | null = null;
   let ticking = false;
   /** 已停止：退出时正在进行的 drain 不能再启动新的工作流 */
@@ -70,7 +75,7 @@ export function createTriggerScheduler(
     trigger: WorkflowTrigger,
     patch: { lastFiredAt?: number; nextFireAt?: number | null },
   ): void {
-    const updated = db.updateWorkflowTriggerRuntime(trigger.id, patch);
+    const updated = updateWorkflowTriggerRuntime(ctx, trigger.id, patch);
     if (updated) deps.emit(updated);
   }
 
@@ -84,7 +89,7 @@ export function createTriggerScheduler(
       nextFireAt: nextTriggerFireAt(trigger.schedule, now),
     });
 
-    for (const workflowId of db.listWorkflowIdsForTrigger(trigger.id)) {
+    for (const workflowId of listWorkflowIdsForTrigger(ctx, trigger.id)) {
       // 该工作流自己正在跑：本次跳过，不排队补跑
       if (deps.runner.hasActiveRunForWorkflow(workflowId)) continue;
       const key = pendingKey(trigger.id, workflowId);
@@ -121,11 +126,11 @@ export function createTriggerScheduler(
        * 这些情况下不能再“补跑”，否则用户明明已经关掉了定时任务，
        * 工作区一空下来它却自己启动了。
        */
-      const trigger = db.getWorkflowTrigger(item.triggerId);
+      const trigger = getWorkflowTrigger(ctx, item.triggerId);
       const stillBound = trigger
-        ? db.listWorkflowIdsForTrigger(item.triggerId).includes(item.workflowId)
+        ? listWorkflowIdsForTrigger(ctx, item.triggerId).includes(item.workflowId)
         : false;
-      if (!trigger?.enabled || !stillBound || !db.getWorkflow(item.workflowId)) {
+      if (!trigger?.enabled || !stillBound || !getWorkflow(ctx, item.workflowId)) {
         pending.delete(key);
         continue;
       }
@@ -138,7 +143,7 @@ export function createTriggerScheduler(
         pending.delete(key);
 
         // 成功启动后清掉上一次的失败原因，触发器卡片会立刻恢复
-        const cleared = db.updateWorkflowTriggerRuntime(item.triggerId, {
+        const cleared = updateWorkflowTriggerRuntime(ctx, item.triggerId, {
           lastError: null,
         });
         if (cleared) deps.emit(cleared);
@@ -155,7 +160,7 @@ export function createTriggerScheduler(
           console.error(
             `[trigger] 工作流 ${item.workflowId} 等待运行名额超时，本次触发已放弃`,
           );
-          const updated = db.updateWorkflowTriggerRuntime(item.triggerId, {
+          const updated = updateWorkflowTriggerRuntime(ctx, item.triggerId, {
             lastError: t("workflows.trigger.busyTimeout", {
               minutes: Math.round(MAX_BUSY_WAIT_MS / 60_000),
               message,
@@ -167,7 +172,7 @@ export function createTriggerScheduler(
             `[trigger] 触发器 ${item.triggerId} 启动工作流 ${item.workflowId} 失败：${message}`,
           );
           // 图校验失败 / 工作流被删 / Agent 未安装等：记到触发器上，页面可见
-          const updated = db.updateWorkflowTriggerRuntime(item.triggerId, {
+          const updated = updateWorkflowTriggerRuntime(ctx, item.triggerId, {
             lastError: message,
           });
           if (updated) deps.emit(updated);
@@ -186,7 +191,7 @@ export function createTriggerScheduler(
       await drain(attempted);
 
       const now = Date.now();
-      for (const trigger of db.listWorkflowTriggers()) {
+      for (const trigger of listWorkflowTriggers(ctx)) {
         if (!trigger.enabled) continue;
 
         // 旧数据 / 异常退出可能缺下次时间：补一个，不补跑
@@ -214,7 +219,7 @@ export function createTriggerScheduler(
 
       // 重启后从「现在」重新计算，不追补关闭期间错过的时刻
       const now = Date.now();
-      for (const trigger of db.listWorkflowTriggers()) {
+      for (const trigger of listWorkflowTriggers(ctx)) {
         const next = trigger.enabled
           ? nextTriggerFireAt(trigger.schedule, now)
           : null;

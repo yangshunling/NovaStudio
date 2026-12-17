@@ -512,5 +512,6 @@ export const workflows: Record<keyof typeof zh, string> = {
   "workflows.runView.noticeApproval": "レビュー",
   "workflows.runView.noticeInfo": "通知",
   "workflows.runView.noExecutionInfo": "（実行情報なし）",
+  "workflows.runView.loadEarlierMessages": "以前のメッセージを読み込む",
   "workflows.runView.previewTitleWithPath": "プレビュー · {{path}}",
 };

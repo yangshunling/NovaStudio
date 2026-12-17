@@ -15,6 +15,7 @@ import {
   type Locale,
   type TranslationKey,
 } from "../../../shared/i18n/index.ts";
+import { pad2, weekdayShort } from "../../../shared/time.ts";
 
 interface UsageWorkbookMeta {
   /** 例如「近 30 天」 */
@@ -33,6 +34,7 @@ interface UsageWorkbookInput {
 
 const WORKBOOK_HEADER_KEYS: readonly TranslationKey[] = [
   "usage.table.time",
+  "usage.workbook.weekday",
   "usage.series.cacheRead",
   "usage.series.input",
   "usage.series.cacheWrite",
@@ -215,15 +217,38 @@ function rowXml(
   )}</row>`;
 }
 
-function pad2(value: number): string {
-  return String(value).padStart(2, "0");
-}
-
 function formatStamp(ts: number): string {
   const date = new Date(ts);
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(
     date.getDate(),
   )} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+/**
+ * 导出表格的时间列与星期列。
+ *
+ * 页面上的桶标题是「日期 · 周X」（小时桶还带时段），Excel 里拆成两列
+ * 便于筛选与排序：
+ * - 日桶：YYYY-MM-DD ｜ 周X
+ * - 小时桶：YYYY-MM-DD HH:00–HH:00 ｜ 周X
+ * - 周桶：沿用桶标题的日期区间 ｜ —（区间没有单一星期）
+ */
+function bucketTimeCells(
+  bucket: UsageBucket,
+  locale: Locale,
+): { time: string; weekday: string } {
+  if (bucket.key.startsWith("w")) {
+    return { time: bucket.title, weekday: "—" };
+  }
+  const date = new Date(bucket.start);
+  const weekday = weekdayShort(bucket.start, locale);
+  const day = `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(
+    date.getDate(),
+  )}`;
+  if (!bucket.key.includes("T")) return { time: day, weekday };
+  const startHour = pad2(date.getHours());
+  const endHour = pad2((date.getHours() + 1) % 24);
+  return { time: `${day} ${startHour}:00–${endHour}:00`, weekday };
 }
 
 const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -343,16 +368,18 @@ export function buildUsageWorkbook(input: UsageWorkbookInput): ArrayBuffer {
     const textStyle = zebra ? 10 : 2;
     const intStyle = zebra ? 11 : 3;
     const moneyStyle = zebra ? 12 : 4;
+    const { time, weekday } = bucketTimeCells(bucket, locale);
     return rowXml(row, 18, [
-      textCell(`A${row}`, textStyle, bucket.title),
-      numberCell(`B${row}`, intStyle, Math.round(bucket.tokens.cacheRead)),
-      numberCell(`C${row}`, intStyle, Math.round(bucket.tokens.input)),
-      numberCell(`D${row}`, intStyle, Math.round(bucket.tokens.cacheWrite)),
-      numberCell(`E${row}`, intStyle, Math.round(bucket.tokens.output)),
-      numberCell(`F${row}`, intStyle, Math.round(bucket.tokens.total)),
-      numberCell(`G${row}`, moneyStyle, Math.round(bucket.costUsd * 10000) / 10000),
-      numberCell(`H${row}`, intStyle, Math.round(bucket.turns)),
-      numberCell(`I${row}`, intStyle, Math.round(bucket.sessions)),
+      textCell(`A${row}`, textStyle, time),
+      textCell(`B${row}`, textStyle, weekday),
+      numberCell(`C${row}`, intStyle, Math.round(bucket.tokens.cacheRead)),
+      numberCell(`D${row}`, intStyle, Math.round(bucket.tokens.input)),
+      numberCell(`E${row}`, intStyle, Math.round(bucket.tokens.cacheWrite)),
+      numberCell(`F${row}`, intStyle, Math.round(bucket.tokens.output)),
+      numberCell(`G${row}`, intStyle, Math.round(bucket.tokens.total)),
+      numberCell(`H${row}`, moneyStyle, Math.round(bucket.costUsd * 10000) / 10000),
+      numberCell(`I${row}`, intStyle, Math.round(bucket.turns)),
+      numberCell(`J${row}`, intStyle, Math.round(bucket.sessions)),
     ]);
   });
 
@@ -360,14 +387,15 @@ export function buildUsageWorkbook(input: UsageWorkbookInput): ArrayBuffer {
   const dataEndRow = FIRST_DATA_ROW + buckets.length - 1;
   const totalXml = rowXml(totalRow, 20, [
     textCell(`A${totalRow}`, 7, tr("usage.workbook.total")),
-    numberCell(`B${totalRow}`, 8, Math.round(totals.cacheRead)),
-    numberCell(`C${totalRow}`, 8, Math.round(totals.input)),
-    numberCell(`D${totalRow}`, 8, Math.round(totals.cacheWrite)),
-    numberCell(`E${totalRow}`, 8, Math.round(totals.output)),
-    numberCell(`F${totalRow}`, 8, Math.round(totals.total)),
-    numberCell(`G${totalRow}`, 9, Math.round(totals.costUsd * 10000) / 10000),
-    numberCell(`H${totalRow}`, 8, Math.round(totals.turns)),
-    textCell(`I${totalRow}`, 7, "—"),
+    textCell(`B${totalRow}`, 7, "—"),
+    numberCell(`C${totalRow}`, 8, Math.round(totals.cacheRead)),
+    numberCell(`D${totalRow}`, 8, Math.round(totals.input)),
+    numberCell(`E${totalRow}`, 8, Math.round(totals.cacheWrite)),
+    numberCell(`F${totalRow}`, 8, Math.round(totals.output)),
+    numberCell(`G${totalRow}`, 8, Math.round(totals.total)),
+    numberCell(`H${totalRow}`, 9, Math.round(totals.costUsd * 10000) / 10000),
+    numberCell(`I${totalRow}`, 8, Math.round(totals.turns)),
+    textCell(`J${totalRow}`, 7, "—"),
   ]);
 
   const title = rowXml(1, 30, [textCell("A1", 5, tr("usage.workbook.title"))]);
@@ -386,18 +414,19 @@ export function buildUsageWorkbook(input: UsageWorkbookInput): ArrayBuffer {
   const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <sheetPr><tabColor rgb="FF0F57B0"/></sheetPr>
-<dimension ref="A1:I${totalRow}"/>
+<dimension ref="A1:J${totalRow}"/>
 <sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
 <sheetFormatPr defaultRowHeight="18"/>
 <cols>
-<col min="1" max="1" width="26" customWidth="1"/>
-<col min="2" max="6" width="12" customWidth="1"/>
-<col min="7" max="7" width="14" customWidth="1"/>
-<col min="8" max="9" width="10" customWidth="1"/>
+<col min="1" max="1" width="24" customWidth="1"/>
+<col min="2" max="2" width="10" customWidth="1"/>
+<col min="3" max="7" width="12" customWidth="1"/>
+<col min="8" max="8" width="14" customWidth="1"/>
+<col min="9" max="10" width="10" customWidth="1"/>
 </cols>
 <sheetData>${title}${metaRow}${headerRow}${dataRows.join("")}${totalXml}</sheetData>
-<autoFilter ref="A3:I${dataEndRow}"/>
-<mergeCells count="2"><mergeCell ref="A1:I1"/><mergeCell ref="A2:I2"/></mergeCells>
+<autoFilter ref="A3:J${dataEndRow}"/>
+<mergeCells count="2"><mergeCell ref="A1:J1"/><mergeCell ref="A2:J2"/></mergeCells>
 </worksheet>`;
 
   const bytes = zip([

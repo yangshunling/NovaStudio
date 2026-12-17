@@ -168,7 +168,6 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
             }
             className={FORM_INPUT_CLASS}
             minMenuWidth={420}
-            title={projects.find((project) => project.id === projectId)?.cwd}
             aria-label={t("automation.create.projectLabel")}
             options={projects.map((project) => ({
               value: project.id,

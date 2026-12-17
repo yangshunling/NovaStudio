@@ -55,18 +55,25 @@ export function usePersistentState<T>(
     }
   });
 
+  /** 与最新状态同步，让连续调用 setter 时函数式更新拿到正确的前值 */
+  const valueRef = useRef(value);
+  valueRef.current = value;
+
   const set = useCallback(
     (next: T | ((prev: T) => T)) => {
-      setValue((prev) => {
-        const resolved =
-          typeof next === "function" ? (next as (p: T) => T)(prev) : next;
-        try {
-          storageRef.current?.setItem(key, serializeRef.current(resolved));
-        } catch {
-          // 写入失败时仅本次会话生效
-        }
-        return resolved;
-      });
+      const resolved =
+        typeof next === "function"
+          ? (next as (p: T) => T)(valueRef.current)
+          : next;
+      valueRef.current = resolved;
+      setValue(resolved);
+      // 持久化放在 state updater 之外：updater 必须是纯函数，
+      // React 并发模式下可能执行多次，副作用不能写在里面
+      try {
+        storageRef.current?.setItem(key, serializeRef.current(resolved));
+      } catch {
+        // 写入失败时仅本次会话生效
+      }
     },
     [key],
   );

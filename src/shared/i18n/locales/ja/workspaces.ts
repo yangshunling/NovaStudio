@@ -279,6 +279,7 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.files.refreshTree": "ファイルツリーを更新",
   "workspaces.files.loadingDir": "ディレクトリを読み込み中",
   "workspaces.files.filterEmpty": "読み込み済みのディレクトリに「{{query}}」に一致するファイルがありません",
+  "workspaces.files.filterTruncated": "先頭 {{shown}} 件のみ表示（全 {{total}} 件）",
   "workspaces.files.emptyDir": "空のディレクトリ",
   "workspaces.files.resizeTreeAria": "ファイルツリーの幅を調整",
   "workspaces.files.resizeTreeTitle": "ドラッグしてファイルツリーの幅を調整",

@@ -48,9 +48,10 @@
  */
 :root,
 .ui-chat-scale {
-  /* 派生字号（基准 12px 时依次为 9 / 10 / 11 / 12 / 13 / 14 / 15 / 17 / 19） */
-  --c-font-size-micro: calc(var(--c-font-size) - 3px);
-  --c-font-size-caption: calc(var(--c-font-size) - 2px);
+  /* 派生字号（基准 12px 时依次为 10 / 11 / 11 / 12 / 13 / 14 / 15 / 17 / 19）
+   * micro / caption 设下限，避免小基准字号产出 9px / 10px 这类不可读字号。 */
+  --c-font-size-micro: max(10px, calc(var(--c-font-size) - 3px));
+  --c-font-size-caption: max(11px, calc(var(--c-font-size) - 2px));
   --c-font-size-meta: calc(var(--c-font-size) - 1px);
   --c-font-size-body: var(--c-font-size);
   --c-font-size-body-lg: calc(var(--c-font-size) + 1px);
@@ -114,6 +115,10 @@
   --color-error: var(--c-error);
   --color-error-bg: var(--c-error-bg);
   --color-success: var(--c-success);
+  --color-warning: var(--c-warning);
+  --color-warning-bg: var(--c-warning-bg);
+  --color-scrim: var(--c-scrim);
+  --color-on-scrim: var(--c-on-scrim);
   --color-diff-add: var(--c-diff-add);
   --color-diff-add-bg: var(--c-diff-add-bg);
   --color-diff-del: var(--c-diff-del);
@@ -157,6 +162,8 @@
   --text-body-lg: var(--c-font-size-body-lg);
   --text-title: var(--c-font-size-title);
   --text-heading: var(--c-font-size-heading);
+  --text-display: var(--c-font-size-display);
+  --text-hero: var(--c-font-size-hero);
 
   /* 圆角：与 Tailwind 的 rounded-* 刻度一一对应，因此组件可直接用工具类 */
   --radius-sm: var(--c-radius-sm);
@@ -180,7 +187,9 @@
   --spacing-avatar: var(--c-size-avatar);
   --spacing-icon-btn: var(--c-size-icon-btn);
   /* 高频结构尺寸：h-control-sm / size-icon-sm 等工具类 */
+  --spacing-control: var(--c-size-control);
   --spacing-control-sm: var(--c-size-control-sm);
+  --spacing-control-lg: var(--c-size-control-lg);
   --spacing-icon-sm: var(--c-size-icon-sm);
   --spacing-icon-xs: var(--c-size-icon-xs);
   --spacing-badge: var(--c-size-badge);
@@ -248,13 +257,30 @@ body {
 /* === 键盘焦点（全局兜底） ===
  *
  * 组件里大量 `outline-none` 是为了去掉鼠标点击时的系统描边，但键盘用户因此
- * 完全看不到焦点位置。这里给按钮 / 链接 / 菜单项补一个统一焦点环：本文件未分层，
- * 优先级高于 Tailwind 的 utilities 层，因此能覆盖 `outline-none`；
+ * 完全看不到焦点位置。这里给按钮 / 链接 / 菜单项补一个统一焦点环。
+ *
+ * 先在 @layer base 里统一剥离浏览器默认焦点环，确保任何第三方组件即便没写
+ * `outline-none`，也不会同时出现"浏览器默认 + Nova 焦点环"双层。
+ *
+ * 下方未分层的焦点规则优先级更高，能覆盖 Tailwind utilities 层的 outline-none；
  * 组件自己的 `.ui-btn:focus-visible` 仍可覆盖颜色与偏移。
  *
  * 表单控件（input / textarea / select）不在此列：文本输入常驻聚焦，
  * 统一由所在 `.ui-ring` 容器描边变色提示焦点，避免多出一圈强调色外框。
  */
+@layer base {
+  :where(
+    button,
+    [role="button"],
+    a[href],
+    summary,
+    [role="menuitem"],
+    [tabindex]:not([tabindex="-1"])
+  ):focus-visible {
+    outline: none;
+  }
+}
+
 :where(
   button,
   [role="button"],
@@ -286,8 +312,10 @@ body {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
     scroll-behavior: auto !important;
   }
   /* 仅压缩时长不够：stagger 的 animation-delay 仍会让卡片分批「晚出现」 */
@@ -369,12 +397,12 @@ body {
 .ui-terminal,
 .ui-terminal .xterm,
 .ui-terminal .xterm .xterm-viewport {
-  background-color: var(--c-terminal-bg, #0a0a0a);
+  background-color: var(--c-terminal-bg, var(--c-surface));
 }
 
 /* 输入法候选浮层在浅色皮肤下也不该是一块黑底 */
 .ui-terminal .xterm .composition-view {
-  background-color: var(--c-terminal-bg, #0a0a0a);
+  background-color: var(--c-terminal-bg, var(--c-surface));
   color: var(--c-text);
 }
 
@@ -404,6 +432,24 @@ body {
     box-shadow var(--c-motion-fast) var(--c-ease-standard);
 }
 
+/* 控件高度：与 tailwind spacing-control / control-sm 同名并存；这里补成
+ * 真正的高度工具类（h-control / h-control-sm / h-control-lg）输入、按钮、
+ * 下拉触发器统一使用，高度来自 --c-size-control-*。 */
+.ui-control {
+  height: var(--c-size-control);
+}
+.ui-control-sm {
+  height: var(--c-size-control-sm);
+}
+.ui-control-lg {
+  height: var(--c-size-control-lg);
+}
+
+/* 浮起的实面面板阴影：窄屏覆盖层等需要与纸面分离时可叠加 */
+.ui-panel-shadow {
+  box-shadow: var(--c-shadow);
+}
+
 /* 只做表面过渡、不带手型：用于外层容器本身不可点的整行结构 */
 .ui-surface-transition {
   transition:
@@ -418,7 +464,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 36px;
+  height: var(--c-size-control-lg);
   padding: 0 var(--c-space-card);
   /* 按钮圆角独立成 token：不再固定为胶囊 */
   border-radius: var(--c-btn-radius);
@@ -447,14 +493,14 @@ body {
 
 /* 中号按钮（页头 / 工具栏）：比基座矮一档，字号跟随 meta */
 .ui-btn-sm {
-  height: 32px;
+  height: var(--c-size-control);
   padding: 0 12px;
   font-size: var(--c-font-size-meta);
 }
 
 /* 小号按钮（卡片底栏 / 行内动作） */
 .ui-btn-xs {
-  height: 28px;
+  height: var(--c-size-control-sm);
   padding: 0 10px;
   font-size: var(--c-font-size-meta);
 }
@@ -492,12 +538,12 @@ body {
     border-color var(--c-motion-fast) var(--c-ease-standard),
     background var(--c-motion-fast) var(--c-ease-standard);
 }
-.ui-btn-ghost:hover {
+.ui-btn-ghost:hover:not(:disabled) {
   color: var(--c-btn-ghost-hover-text);
   border-color: var(--c-btn-ghost-hover-border);
   background: var(--c-btn-ghost-hover-bg);
 }
-.ui-btn-ghost:active {
+.ui-btn-ghost:active:not(:disabled) {
   filter: brightness(0.96);
 }
 
@@ -505,7 +551,7 @@ body {
 .ui-btn-danger {
   border: 1px solid var(--c-error);
   background: var(--c-error);
-  color: var(--c-bg);
+  color: var(--c-btn-danger-text, var(--c-bg));
   transition: filter var(--c-motion-fast) var(--c-ease-standard),
     transform var(--c-motion-fast) var(--c-ease-standard);
 }
@@ -551,22 +597,10 @@ body {
     background-color var(--c-motion-fast) var(--c-ease-standard),
     transform var(--c-motion-fast) var(--c-ease-standard);
 }
-.ui-btn-round:hover {
+.ui-btn-round:hover:not(:disabled) {
   color: var(--c-btn-round-hover-text);
   border-color: var(--c-btn-round-hover-border);
   transform: translateY(-1px);
-}
-
-/* 面板头部的圆形图标按钮：加一层浅色圆底，避免图标直接浮在背景上 */
-.ui-icon-action {
-  background: var(--c-surface-hover);
-  border-color: transparent;
-  box-shadow: none;
-}
-.ui-icon-action:hover {
-  background: var(--c-surface-active);
-  border-color: transparent;
-  color: var(--c-text);
 }
 
 /* 玻璃拟态表面（顶栏 / 输入区 / 工具行） */
@@ -618,9 +652,11 @@ body {
  * 头像绝对定位在槽内（不参与 flex 布局），不再挤占正文宽度 —— 否则助手
  * 正文会比输入框窄一个「头像 + 间距」的宽度，左右两侧观感也不一致。
  * 槽宽 = 头像尺寸 + 10px 间距，头像正好落在内边距里，不产生横向溢出。
+ * 槽外再留出两倍页面级边距（2 × --c-space-card = 32px），窄窗口时消息历史
+ * 与输入区不会紧贴左右边缘。
  */
 .ui-chat-gutter {
-  padding-inline: calc(var(--c-size-avatar) + 10px);
+  padding-inline: calc(var(--c-size-avatar) + 10px + var(--c-space-card) * 2);
 }
 
 .ui-chat-avatar-left,
@@ -1023,8 +1059,8 @@ select.ui-ring {
 .ui-nav-item-active {
   background: linear-gradient(
     180deg,
-    var(--c-sel-top),
-    var(--c-sel-bottom)
+    var(--c-sel-top, var(--c-selection-bg)),
+    var(--c-sel-bottom, var(--c-selection-bg))
   );
   box-shadow: inset 0 1px 0 var(--c-bevel-highlight, transparent);
   color: var(--c-text);
@@ -1083,8 +1119,8 @@ select.ui-ring {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 18px;
-  height: 18px;
+  min-width: var(--c-size-badge);
+  height: var(--c-size-badge);
   padding: 0 6px;
   border-radius: var(--c-radius-full);
   background: color-mix(in srgb, var(--c-text) 6%, transparent);
@@ -1120,8 +1156,8 @@ select.ui-ring {
 .ui-list-active {
   background: linear-gradient(
     180deg,
-    var(--c-sel-top),
-    var(--c-sel-bottom)
+    var(--c-sel-top, var(--c-selection-bg)),
+    var(--c-sel-bottom, var(--c-selection-bg))
   );
   box-shadow: inset 0 1px 0 var(--c-bevel-highlight, transparent);
 }
@@ -1144,6 +1180,47 @@ select.ui-ring {
 
 .ui-row-rail {
   background: var(--c-accent);
+}
+
+/* 运行中会话的时间位：替换为固定宽度的三柱脉冲，行宽与对齐不跳动 */
+.ui-running-pulse > i {
+  display: block;
+  width: 2.5px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--c-accent);
+  transform-origin: bottom center;
+  transform: scaleY(0.3);
+  animation: ui-running-pulse 1.05s ease-in-out infinite;
+}
+.ui-running-pulse > i:nth-child(1) {
+  animation-delay: 0s;
+}
+.ui-running-pulse > i:nth-child(2) {
+  animation-delay: 0.16s;
+}
+.ui-running-pulse > i:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@keyframes ui-running-pulse {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-running-pulse > i {
+    animation: none;
+    transform: scaleY(0.7);
+    opacity: 0.9;
+  }
 }
 
 .ui-list-rail {
@@ -1174,10 +1251,6 @@ select.ui-ring {
 /* 列表分组标题：不加任何分隔线。
  * 分组靠箭头（可折叠）+ 名称 + 数量胶囊表达，间距本身就是分隔；
  * 再画一条横线只会把列表切碎。 */
-.ui-group-seam::after {
-  content: none;
-}
-
 /* 用户气泡：实色表面，靠表面阶与描边和正文区分 */
 .ui-bubble-user {
   background: var(--c-bubble-user);
@@ -1213,7 +1286,7 @@ select.ui-ring {
   transition: border-color var(--c-motion-fast) var(--c-ease-standard);
 }
 .ui-composer:focus-within {
-  border-color: color-mix(in srgb, var(--c-accent) 60%, transparent);
+  border-color: var(--c-input-border-focus);
 }
 
 /* 文件拖到输入区上方：极淡强调色底提示可释放，不改变布局 */
@@ -1264,8 +1337,7 @@ select.ui-ring {
  * ============================================================================ */
 .todo-bar {
   transform-origin: bottom;
-  animation: todo-bar-grow calc(var(--c-motion-base) * 2) var(--c-ease-standard)
-    both;
+  animation: todo-bar-grow var(--c-motion-loop) var(--c-ease-standard) both;
 }
 
 @keyframes todo-bar-grow {
@@ -1287,8 +1359,7 @@ select.ui-ring {
 .usage-bar-col {
   transform-box: fill-box;
   transform-origin: 50% 100%;
-  animation: usage-bar-grow calc(var(--c-motion-base) * 2.6)
-    var(--c-ease-standard) both;
+  animation: usage-bar-grow var(--c-motion-loop) var(--c-ease-standard) both;
 }
 
 @keyframes usage-bar-grow {
@@ -1318,7 +1389,8 @@ select.ui-ring {
  * 延迟 180ms 淡入：毫秒级命中的会话不会闪一下进度条。
  * ============================================================================ */
 .history-loading {
-  animation: history-loading-in var(--c-motion-base) var(--c-ease-standard) 180ms both;
+  animation: history-loading-in var(--c-motion-base) var(--c-ease-standard)
+    var(--c-motion-fast) both;
 }
 
 @keyframes history-loading-in {
@@ -1350,7 +1422,7 @@ select.ui-ring {
   border-radius: inherit;
   background: var(--c-progress-fill);
   box-shadow: var(--c-progress-glow);
-  animation: history-progress-slide var(--c-motion-loop) cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  animation: history-progress-slide var(--c-motion-loop) var(--c-ease-standard) infinite;
 }
 
 @keyframes history-progress-slide {
@@ -1375,70 +1447,211 @@ select.ui-ring {
 
 /* ============================================================================
  * Markdown 正文
+ *
+ * 排版规则集中在 .nova-markdown 内，MarkdownRenderer.tsx 只负责语义标签与
+ * 结构（对齐 / 列表符号 / 表格滚动容器 / 代码块交互）。
+ *
+ * 字号沿用排版角色量表（正文 body-lg / h1 display / h2 heading / h3 item），
+ * 保持改动前的阅读字号不变；间距统一用 em，跟随字号自适应。
+ * 标题前留大、后留小，让标题与段落之间形成稳定的阅读节奏。
+ *
+ * 根节点的基础字号 / 行高必须留在 @layer 外：要覆盖 .ui-type-prose 的
+ * 同名声明；其余元素规则放在 components 层，让 text-center 这类工具类
+ * 仍然可以覆盖对齐等单点样式。
  * ============================================================================ */
 .nova-markdown {
   font-size: var(--c-font-size-body-lg);
-  /* 与 ui-type-prose 同源：正文行高由皮肤 token 决定，随字号缩放 */
-  line-height: var(--c-leading-prose);
+  line-height: 1.75;
+  overflow-wrap: break-word;
 }
 
-/* 首尾块外边距归零。
- *
- * 段落 / 列表 / 引用等自带 mb-2，容器（气泡、卡片）又有自己的内边距：
- * 末块的下边距会叠加到容器底部，使正文底部留白明显大于顶部。
- * 这里只处理直接子级即可覆盖常见结构。 */
-.nova-markdown > :first-child {
-  margin-top: 0;
-}
+@layer components {
+  /* 首尾块外边距归零：块间距由下文规则负责，容器自身已有内边距 */
+  .nova-markdown > :first-child {
+    margin-top: 0;
+  }
 
-.nova-markdown > :last-child {
-  margin-bottom: 0;
-}
+  .nova-markdown > :last-child {
+    margin-bottom: 0;
+  }
 
-/* 内联代码 */
-.nova-markdown code:not(pre code) {
-  background: var(--c-accent-soft);
-  border: 1px solid var(--c-ring-border);
-  color: var(--c-accent);
-  padding: 1px 5px;
-  border-radius: var(--radius-sm);
-  font-family: var(--c-font-mono);
-  font-size: 0.85em;
-}
+  /* 段落 */
+  .nova-markdown p {
+    margin: 0.85em 0;
+  }
 
-/* 代码块 */
-.nova-markdown pre {
-  background: var(--c-surface-2) !important;
-  border: 1px solid var(--c-ring-border);
-  border-radius: var(--c-radius-md);
-  box-shadow: var(--c-shadow-sm);
-}
-.nova-markdown pre code {
-  background: transparent;
-}
+  /* 标题：前留大、后留小 */
+  .nova-markdown h1,
+  .nova-markdown h2,
+  .nova-markdown h3,
+  .nova-markdown h4,
+  .nova-markdown h5,
+  .nova-markdown h6 {
+    color: var(--c-text);
+    font-weight: 600;
+  }
+  .nova-markdown h1 {
+    margin: 1.5em 0 0.6em;
+    font-size: var(--c-font-size-display);
+    line-height: 1.3;
+  }
+  .nova-markdown h2 {
+    margin: 1.45em 0 0.55em;
+    font-size: var(--c-font-size-heading);
+    line-height: 1.35;
+  }
+  .nova-markdown h3 {
+    margin: 1.3em 0 0.45em;
+    font-size: var(--c-font-size-body-lg);
+    line-height: 1.4;
+  }
+  .nova-markdown h4 {
+    margin: 1.15em 0 0.4em;
+    font-size: var(--c-font-size-body);
+    line-height: 1.45;
+  }
+  .nova-markdown h5,
+  .nova-markdown h6 {
+    margin: 1.05em 0 0.35em;
+    font-size: var(--c-font-size-body);
+    line-height: 1.5;
+  }
+  .nova-markdown h6 {
+    color: var(--c-text-secondary);
+  }
 
-/* 表格 */
-.nova-markdown table {
-  border: 1px solid var(--c-ring-border);
-  border-radius: var(--c-radius-md);
-  overflow: hidden;
-  border-collapse: collapse;
-}
-.nova-markdown th {
-  background: var(--c-accent-soft);
-  border-color: var(--c-ring-border) !important;
-  font-family: var(--c-font-sans);
-  letter-spacing: var(--c-display-tracking);
-}
-.nova-markdown blockquote {
-  border-left: 2px solid var(--c-accent);
-  color: var(--c-text-secondary);
-}
-.nova-markdown a {
-  color: var(--c-accent);
-}
-.nova-markdown a:hover {
-  text-decoration-color: var(--c-accent-hover);
+  /* 列表：项间距与嵌套缩进 */
+  .nova-markdown ul,
+  .nova-markdown ol {
+    margin: 0.75em 0;
+    padding-left: 1.6em;
+  }
+  .nova-markdown li {
+    margin: 0.32em 0;
+  }
+  .nova-markdown li > p {
+    margin: 0.4em 0;
+  }
+  .nova-markdown li > ul,
+  .nova-markdown li > ol {
+    margin: 0.35em 0;
+  }
+  .nova-markdown ul.contains-task-list {
+    padding-left: 0.35em;
+  }
+  .nova-markdown li.task-list-item {
+    list-style: none;
+  }
+  .nova-markdown li.task-list-item > input[type="checkbox"] {
+    margin: 0 0.5em 0 0;
+    vertical-align: -0.05em;
+  }
+
+  /* 引用 */
+  .nova-markdown blockquote {
+    margin: 1.1em 0;
+    padding: 0.15em 0 0.15em 1.1em;
+    border-left: 3px solid var(--c-border-strong);
+    color: var(--c-text-secondary);
+  }
+  .nova-markdown blockquote > :first-child {
+    margin-top: 0;
+  }
+  .nova-markdown blockquote > :last-child {
+    margin-bottom: 0;
+  }
+
+  /* 行内代码 */
+  .nova-markdown :not(pre) > code {
+    padding: 0.15em 0.4em;
+    border: 1px solid var(--c-border);
+    border-radius: var(--c-radius-sm);
+    background: var(--c-surface-2);
+    color: var(--c-text);
+    font-family: var(--c-font-mono);
+    font-size: 0.88em;
+  }
+
+  /* 代码块（高亮前后同一套外框） */
+  .nova-markdown pre {
+    margin: 1.1em 0;
+    padding: 1em 1.15em;
+    border: 1px solid var(--c-border);
+    border-radius: var(--c-radius-lg);
+    background: var(--c-surface);
+    font-family: var(--c-font-mono);
+    font-size: var(--c-font-size-meta);
+    line-height: 1.65;
+    overflow-x: auto;
+  }
+  .nova-markdown pre code {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: inherit;
+  }
+
+  /* 表格：包裹层负责边框与横向滚动，单元格留足内边距 */
+  .nova-markdown .nova-md-table {
+    margin: 1.1em 0;
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--c-border);
+    border-radius: var(--c-radius-md);
+  }
+  .nova-markdown table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--c-font-size-body);
+    line-height: 1.55;
+  }
+  .nova-markdown th,
+  .nova-markdown td {
+    padding: 0.6em 0.9em;
+    border-bottom: 1px solid var(--c-border);
+    text-align: left;
+    vertical-align: top;
+  }
+  .nova-markdown th {
+    background: var(--c-surface-2);
+    color: var(--c-text);
+    font-weight: 500;
+  }
+  .nova-markdown td {
+    color: var(--c-text-secondary);
+  }
+  .nova-markdown tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  /* 分隔线 */
+  .nova-markdown hr {
+    margin: 1.75em 0;
+    border: 0;
+    border-top: 1px solid var(--c-border);
+  }
+
+  /* 图片 */
+  .nova-markdown img {
+    margin: 0.9em 0;
+    max-width: 100%;
+    border-radius: var(--c-radius-md);
+  }
+
+  .nova-markdown strong {
+    font-weight: 600;
+  }
+
+  /* 链接：默认不显示下划线，悬停时浮现，避免长文被下划线切碎 */
+  .nova-markdown a {
+    color: var(--c-accent);
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-underline-offset: 2px;
+  }
+  .nova-markdown a:hover {
+    text-decoration-color: var(--c-accent-hover);
+  }
 }
 
 /* ============================================================================
@@ -1461,18 +1674,22 @@ select.ui-ring {
 /* 播完必须把 transform 交还给普通样式：页面里有 position: fixed 的菜单，
  * 如果动画一直保留 transform，fixed 会以页面为包含块而错位。 */
 .ui-page-enter {
-  animation: ui-enter-rise 240ms var(--c-ease-standard) backwards;
+  animation: ui-enter-rise var(--c-motion-base) var(--c-ease-standard) backwards;
 }
 
 /* 弹层入场：遮罩淡入，模态居中轻微上浮，抽屉从右侧滑入 14px */
 .ui-overlay-in {
-  animation: ui-fade-in 160ms var(--c-ease-standard) backwards;
+  animation: ui-fade-in var(--c-motion-fast) var(--c-ease-standard) backwards;
 }
 .ui-modal-in {
-  animation: ui-modal-in 180ms var(--c-ease-standard) backwards;
+  animation: ui-modal-in var(--c-motion-base) var(--c-ease-standard) backwards;
 }
 .ui-drawer-in {
-  animation: ui-drawer-in 200ms var(--c-ease-standard) backwards;
+  animation: ui-drawer-in var(--c-motion-base) var(--c-ease-standard) backwards;
+}
+/* 左侧覆盖层抽屉（窄屏会话列表）：从左侧滑入，与右侧 Drawer 对称 */
+.ui-drawer-left-in {
+  animation: ui-drawer-left-in var(--c-motion-base) var(--c-ease-standard) backwards;
 }
 
 @keyframes ui-fade-in {
@@ -1503,35 +1720,46 @@ select.ui-ring {
     transform: translateX(0);
   }
 }
+@keyframes ui-drawer-left-in {
+  from {
+    opacity: 0.6;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
 
 /* backwards：延迟期间保持起始态，播完交还给普通样式，
  * 否则 fill-mode 会一直锁住 transform，卡片 hover 上浮就失效了。 */
 .ui-stagger > * {
-  animation: ui-enter-rise 260ms var(--c-ease-standard) backwards;
+  animation: ui-enter-rise calc(var(--c-motion-base) + var(--c-stagger-step, 40ms))
+    var(--c-ease-standard) backwards;
 }
 .ui-stagger > *:nth-child(1) {
   animation-delay: 0ms;
 }
 .ui-stagger > *:nth-child(2) {
-  animation-delay: 40ms;
+  animation-delay: calc(var(--c-stagger-step, 40ms) * 1);
 }
 .ui-stagger > *:nth-child(3) {
-  animation-delay: 80ms;
+  animation-delay: calc(var(--c-stagger-step, 40ms) * 2);
 }
 .ui-stagger > *:nth-child(4) {
-  animation-delay: 120ms;
+  animation-delay: calc(var(--c-stagger-step, 40ms) * 3);
 }
 .ui-stagger > *:nth-child(5) {
-  animation-delay: 160ms;
+  animation-delay: calc(var(--c-stagger-step, 40ms) * 4);
 }
 .ui-stagger > *:nth-child(6) {
-  animation-delay: 200ms;
+  animation-delay: calc(var(--c-stagger-step, 40ms) * 5);
 }
 .ui-stagger > *:nth-child(7) {
-  animation-delay: 240ms;
+  animation-delay: calc(var(--c-stagger-step, 40ms) * 6);
 }
 .ui-stagger > *:nth-child(n + 8) {
-  animation-delay: 280ms;
+  animation-delay: calc(var(--c-stagger-step, 40ms) * 7);
 }
 
 /* ============================================================================
@@ -1555,7 +1783,7 @@ select.ui-ring {
 
 .ui-dropdown-out {
   transform-origin: bottom center;
-  animation: ui-dropdown-out 120ms var(--c-ease-standard) forwards;
+  animation: ui-dropdown-out var(--c-motion-fast) var(--c-ease-standard) forwards;
 }
 
 @keyframes ui-dropdown-out {
@@ -1607,8 +1835,7 @@ select.ui-ring {
 .ui-skeleton {
   background: color-mix(in srgb, var(--c-text-muted) 18%, transparent);
   border-radius: var(--c-radius-md);
-  animation: ui-skeleton-pulse calc(var(--c-motion-loop) * 0.9) ease-in-out
-    infinite;
+  animation: ui-skeleton-pulse var(--c-motion-loop) ease-in-out infinite;
 }
 
 @keyframes ui-skeleton-pulse {
@@ -1632,7 +1859,7 @@ select.ui-ring {
    直接铺灰块会让「还没来得及看清」的骨架闪一下。延迟期间保持透明，
    数据先到就完全看不到骨架。 */
 .ui-skeleton-delay {
-  animation: ui-skeleton-appear 1ms linear 160ms both;
+  animation: ui-skeleton-appear 1ms linear var(--c-motion-fast) both;
 }
 
 @keyframes ui-skeleton-appear {
@@ -1641,37 +1868,6 @@ select.ui-ring {
   }
   to {
     opacity: 1;
-  }
-}
-
-/* ============================================================================
- * Toast 剩余时间条
- *
- * 时长由组件内联给出（每条 toast 的 duration 不同），这里只定义运动：
- * 从左往右缩到 0。悬停暂停由 animation-play-state 控制，
- * 与 stores/toast.ts 里的计时器同时暂停，两边不会各走各的。
- * ============================================================================ */
-.ui-toast-progress {
-  transform-origin: left center;
-  animation-name: ui-toast-progress;
-  animation-timing-function: linear;
-  animation-fill-mode: forwards;
-}
-
-@keyframes ui-toast-progress {
-  from {
-    transform: scaleX(1);
-  }
-  to {
-    transform: scaleX(0);
-  }
-}
-
-/* 减少动效时不画进度条：全局规则会把所有动画压到 0.01ms，
-   进度条会瞬间缩没，看起来像一条空槽。 */
-@media (prefers-reduced-motion: reduce) {
-  .ui-toast-progress {
-    display: none;
   }
 }
 
@@ -1703,24 +1899,24 @@ select.ui-ring {
  * 并且只让透明度与极小的 scale 参与，避免遮挡层拖泥带水。
  * ============================================================================ */
 .ui-overlay-out {
-  animation: ui-fade-out 140ms var(--c-ease-standard) forwards;
+  animation: ui-fade-out var(--c-motion-fast) var(--c-ease-standard) forwards;
 }
 
 .ui-modal-out {
-  animation: ui-modal-out 140ms var(--c-ease-standard) forwards;
+  animation: ui-modal-out var(--c-motion-fast) var(--c-ease-standard) forwards;
 }
 
 .ui-drawer-out {
-  animation: ui-drawer-out 150ms var(--c-ease-standard) forwards;
+  animation: ui-drawer-out var(--c-motion-fast) var(--c-ease-standard) forwards;
 }
 
 /* 守卫取消关闭后淡回来：不重播滑入，避免「退出去又滑回来」 */
 .ui-drawer-restore {
-  animation: ui-fade-in 140ms var(--c-ease-standard);
+  animation: ui-fade-in var(--c-motion-fast) var(--c-ease-standard);
 }
 
 .ui-toast-out {
-  animation: ui-toast-out 140ms var(--c-ease-standard) forwards;
+  animation: ui-toast-out var(--c-motion-fast) var(--c-ease-standard) forwards;
 }
 
 @keyframes ui-fade-out {
@@ -1754,6 +1950,7 @@ select.ui-ring {
   .ui-overlay-out,
   .ui-modal-out,
   .ui-drawer-out,
+  .ui-drawer-left-in,
   .ui-toast-out {
     animation: none;
   }
@@ -1766,7 +1963,7 @@ select.ui-ring {
  * 6px 的上浮足够让人看到「文字落在了这里」，又不会把阅读节奏拽走。
  * ============================================================================ */
 .ui-msg-in {
-  animation: ui-msg-in 200ms var(--c-ease-standard) backwards;
+  animation: ui-msg-in var(--c-motion-base) var(--c-ease-standard) backwards;
 }
 
 @keyframes ui-msg-in {
@@ -1788,7 +1985,7 @@ select.ui-ring {
 
 /* 运行状态灯：极慢的呼吸，用来表达「还在跑」而不抢正文 */
 .ui-breathe {
-  animation: ui-breathe calc(var(--c-motion-loop) * 1.4) ease-in-out infinite;
+  animation: ui-breathe var(--c-motion-loop) ease-in-out infinite;
 }
 
 @keyframes ui-breathe {
@@ -1843,7 +2040,7 @@ select.ui-ring {
 }
 
 /* 右侧已有问题导航时，回到底部让位给它的下箭头，避免两个入口 */
-.ui-chat-scroll-area:has([aria-label="问题导航"]) .ui-scroll-jump {
+.ui-chat-scroll-area:has([data-question-nav]) .ui-scroll-jump {
   display: none;
 }
 

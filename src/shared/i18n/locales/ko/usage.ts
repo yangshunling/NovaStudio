@@ -146,6 +146,7 @@ export const usage: Record<keyof typeof zh, string> = {
   "usage.workbook.costUsd": "비용(USD)",
   "usage.workbook.turns": "턴",
   "usage.workbook.sessions": "세션",
+  "usage.workbook.weekday": "요일",
   "usage.workbook.title": "Nova 사용량 통계",
   "usage.workbook.meta":
     "구간: {{range}}　필터: {{filters}}　내보낸 시간: {{time}}",

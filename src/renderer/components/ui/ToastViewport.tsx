@@ -6,7 +6,6 @@
  *
  * 交互与无障碍：
  * - 鼠标悬停 / 键盘聚焦时暂停倒计时，离开后按剩余时间继续；
- * - 底部一条细进度条表示剩余时间，暂停时同步停住；
  * - 错误用 role="alert"（立即播报），其余用 role="status"（礼貌播报）。
  *   容器不再声明 aria-live：每个提醒自带 live role，嵌套两层会让读屏念两遍。
  */
@@ -28,15 +27,14 @@ const TOP_OFFSET =
 
 const TONE_STYLE: Record<
   ToastTone,
-  { icon: typeof CheckCircle2; className: string; bar: string }
+  { icon: typeof CheckCircle2; className: string }
 > = {
   success: {
     icon: CheckCircle2,
     className: "text-success",
-    bar: "bg-success/70",
   },
-  error: { icon: AlertCircle, className: "text-error", bar: "bg-error/70" },
-  info: { icon: Info, className: "text-accent", bar: "bg-accent/70" },
+  error: { icon: AlertCircle, className: "text-error" },
+  info: { icon: Info, className: "text-accent" },
 };
 
 export function ToastViewport() {
@@ -53,7 +51,7 @@ export function ToastViewport() {
       className="pointer-events-none fixed inset-x-0 z-[200] flex flex-col items-center gap-2 px-4"
     >
       {toasts.map((item) => {
-        const { icon: Icon, className, bar } = TONE_STYLE[item.tone];
+        const { icon: Icon, className } = TONE_STYLE[item.tone];
         return (
           <div
             key={item.id}
@@ -99,17 +97,6 @@ export function ToastViewport() {
                 <X className="h-3.5 w-3.5" />
               </button>
             </Tooltip>
-            {/* 剩余时间：常驻提醒（duration<=0）与退场中不画 */}
-            {item.duration > 0 && !item.closing && (
-              <span
-                aria-hidden
-                className={`ui-toast-progress absolute inset-x-0 bottom-0 h-0.5 ${bar}`}
-                style={{
-                  animationDuration: `${item.duration}ms`,
-                  animationPlayState: item.paused ? "paused" : "running",
-                }}
-              />
-            )}
           </div>
         );
       })}

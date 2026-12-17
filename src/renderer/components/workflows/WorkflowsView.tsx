@@ -790,7 +790,6 @@ export function WorkflowsView() {
             >
               <div className="px-1 pb-2">
                 <SearchInput
-                  size="sm"
                   widthClass="w-full"
                   value={workspaceQuery}
                   onChange={setWorkspaceQuery}
@@ -1197,7 +1196,7 @@ export function WorkflowsView() {
               </p>
             )}
             {runDialogActiveCount >= MAX_ACTIVE_RUNS_PER_WORKFLOW && (
-              <p className="ui-type-note text-agent-amber">
+              <p className="ui-type-note text-warning">
                 {t("workflows.list.concurrencyLimit")}
               </p>
             )}

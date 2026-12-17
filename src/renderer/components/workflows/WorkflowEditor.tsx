@@ -51,6 +51,7 @@ import claudeAvatarUrl from "../../assets/claude.png";
 import { Button } from "../ui/Button";
 import { Page } from "../ui/Page";
 import { Select } from "../ui/Select";
+import { SearchInput } from "../ui/SearchInput";
 import { WorkflowCanvas, WF_NODE_W } from "./WorkflowCanvas";
 import { defaultNodeConfig } from "./defaults";
 import {
@@ -720,7 +721,6 @@ export function WorkflowEditor({
               onChange={(next) => {
                 setWorkspaceId(next);
               }}
-              title={t("workflows.editor.workspaceSelectTitle")}
               className="ui-ring h-8 shrink-0 rounded-lg bg-input-bg px-2.5 ui-type-note text-text transition-colors focus:border-input-border-focus"
               options={[
                 {
@@ -794,7 +794,7 @@ export function WorkflowEditor({
 
         <div className="relative flex min-h-0 flex-1">
           {/* 左侧：节点面板 + 数字员工 */}
-          <aside className="flex w-[280px] shrink-0 flex-col border-r border-border bg-[var(--c-panel-bg)]">
+          <aside className="flex w-[var(--c-size-side-panel)] shrink-0 flex-col border-r border-border bg-[var(--c-panel-bg)]">
             <div className="p-4">
               <p className="mb-3 px-1 ui-type-note font-medium text-text-muted">
                 {t("workflows.editor.nodesSection")}
@@ -1100,12 +1100,13 @@ function NodeInspector({
               {t("workflows.editor.inspector.executor")}
             </label>
             {employees.length > 3 && (
-              <input
+              <SearchInput
+                widthClass="w-full"
+                className="mb-2"
                 value={employeeQuery}
-                onChange={(event) => setEmployeeQuery(event.target.value)}
+                onChange={setEmployeeQuery}
                 placeholder={t("workflows.editor.inspector.searchExecutorPlaceholder")}
-                aria-label={t("workflows.editor.inspector.searchExecutor")}
-                className={`${INPUT_CLASS} mb-2`}
+                ariaLabel={t("workflows.editor.inspector.searchExecutor")}
               />
             )}
             <Select

@@ -49,6 +49,10 @@ export const REQUIRED_TOKENS: readonly string[] = [
   "--c-error",
   "--c-error-bg",
   "--c-success",
+  "--c-warning",
+  "--c-warning-bg",
+  "--c-scrim",
+  "--c-on-scrim",
   // 图表：用量统计的四个系列色 + 填充块内文字色。
   // 顺序固定为 缓存读取 / 输入 / 缓存写入 / 输出，换肤不改变语义。
   "--c-chart-cache-read",
@@ -119,15 +123,20 @@ export const REQUIRED_TOKENS: readonly string[] = [
   "--c-layout-session-list",
   "--c-layout-workspace",
   "--c-layout-drawer",
+  "--c-layout-drawer-xl",
   "--c-layout-header",
   "--c-layout-titlebar",
   // Windows 窗口关闭键的悬停色（固定语义色，不随皮肤强调色变化）
   "--c-window-close",
   "--c-window-close-foreground",
   "--c-layout-content",
+  "--c-layout-wide",
   "--c-layout-modal-w",
   "--c-layout-modal-h",
   "--c-layout-menu",
+  // 用量图表高度与聊天单列最大宽度（与组件布局保持一致）
+  "--c-layout-chart",
+  "--c-layout-chat-column",
   // 间距（皮肤可变层）
   "--c-space-inset",
   "--c-space-card",
@@ -138,6 +147,7 @@ export const REQUIRED_TOKENS: readonly string[] = [
   // 工具条 / 文件树等高频结构尺寸：组件不再写任意值
   "--c-size-control",
   "--c-size-control-sm",
+  "--c-size-control-lg",
   "--c-size-toolbar-max",
   "--c-size-chip-x",
   "--c-size-chip-gap",
@@ -158,6 +168,7 @@ export const REQUIRED_TOKENS: readonly string[] = [
   "--c-btn-primary-border",
   "--c-btn-primary-text",
   "--c-btn-primary-shadow",
+  "--c-btn-danger-text",
   "--c-btn-ghost-border",
   "--c-btn-ghost-text",
   "--c-btn-ghost-hover-text",
@@ -183,6 +194,31 @@ export const REQUIRED_TOKENS: readonly string[] = [
 ];
 
 /**
+ * 每套皮肤必须显式声明的 token（不能只依赖 _base.css 的兜底默认值）。
+ * 与 REQUIRED_TOKENS 的区别：这些项影响明暗对比，默认值只是形状保底。
+ */
+export const SKIN_DECLARED_TOKENS: readonly string[] = [
+  "--c-text-faint",
+  "--c-placeholder",
+  "--c-warning",
+  "--c-warning-bg",
+  "--c-scrim",
+  "--c-on-scrim",
+  "--c-agent-amber",
+  "--c-agent-violet",
+  "--c-agent-sky",
+  "--c-agent-teal",
+  "--c-agent-rose",
+  "--c-agent-lime",
+  "--c-git-added",
+  "--c-git-modified",
+  "--c-git-deleted",
+  "--c-git-renamed",
+  "--c-git-copied",
+  "--c-git-conflicted",
+];
+
+/**
  * 可选 token：使用处都带 var() 第二参数兜底，未声明即表示该皮肤
  * 不需要对应的装饰或刻意采用默认值。
  */
@@ -196,7 +232,6 @@ export const OPTIONAL_TOKENS: readonly string[] = [
   // 第三阶表面：浮层 / 输入框 / 抬起卡片（新皮肤使用，旧皮肤未声明时走兜底）
   "--c-surface-3",
   // 焦点光晕：输入区与品牌时刻的柔和外环
-  "--c-glow",
   // 材质：倒角高光 / 倒角暗边 / 浮起阴影 / 凹陷阴影
   "--c-bevel-highlight",
   "--c-bevel-shadow",
@@ -209,6 +244,10 @@ export const OPTIONAL_TOKENS: readonly string[] = [
   // 选中态：半透明强调色叠层。深色皮肤需要更高的不透明度才看得清
   "--c-sel-top",
   "--c-sel-bottom",
+  // 终端容器背景（由 TerminalView 按当前皮肤写入，styles/index.css 兜底读 --c-surface）
+  "--c-terminal-bg",
+  // 焦点光晕：保留给品牌时刻/输入区柔光环使用
+  "--c-glow",
   // 分区色：页面身份用的低饱和色相，只落在页头图标 / 卡片图标 / 关键读数上
   "--c-hue-teal",
   "--c-hue-amber",

@@ -10,6 +10,11 @@ import { Save } from "lucide-react";
 import { Button } from "../ui/Button";
 import { useT } from "../../i18n";
 
+/** 编辑器文本域的默认最小高度 */
+export const EDITOR_MIN_HEIGHT_CLASS = "min-h-[300px]";
+/** 抽屉内文档编辑器的最小高度 */
+export const EDITOR_DRAWER_MIN_HEIGHT_CLASS = "min-h-[420px]";
+
 /**
  * 编辑器顶部：左侧说明，右侧保存按钮。
  * 保存按钮由调用方通过 `disabled` 控制（未改动 / 不可编辑时禁用）。
@@ -42,8 +47,8 @@ export function EditorBar({
         {label}
       </div>
       <div className="flex min-w-0 shrink-0 items-center gap-2">
-        {error && (
-          <span className="truncate ui-type-note text-error" title={error}>
+               {error && (
+          <span role="alert" className="truncate ui-type-note text-error">
             {error}
           </span>
         )}
@@ -68,13 +73,22 @@ export function CodeTextarea({
   onChange,
   readOnly = false,
   placeholder,
-  minHeightClass = "min-h-[300px]",
+  minHeightClass = EDITOR_MIN_HEIGHT_CLASS,
+  rows,
+  ariaLabel,
+  ariaInvalid,
+  className = "",
 }: {
   value: string;
   onChange?: (value: string) => void;
   readOnly?: boolean;
   placeholder?: string;
   minHeightClass?: string;
+  rows?: number;
+  /** 无可见标签时的可读名称 */
+  ariaLabel?: string;
+  ariaInvalid?: boolean;
+  className?: string;
 }) {
   return (
     <textarea
@@ -83,9 +97,12 @@ export function CodeTextarea({
       readOnly={readOnly}
       spellCheck={false}
       placeholder={placeholder}
-      className={`ui-ring w-full flex-1 resize-none rounded-lg border border-input-border bg-input-bg p-inset font-mono text-body-lg text-text outline-none ${minHeightClass} ${
+      rows={rows}
+      aria-label={ariaLabel}
+      aria-invalid={ariaInvalid ? true : undefined}
+           className={`ui-ring w-full flex-1 resize-none rounded-lg border border-input-border bg-input-bg p-inset ui-type-code text-text outline-none ${minHeightClass} ${
         readOnly ? "opacity-80" : "focus:border-input-border-focus"
-      }`}
+      } ${className}`.trim()}
     />
   );
 }

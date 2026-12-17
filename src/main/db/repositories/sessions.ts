@@ -1,11 +1,11 @@
 /**
  * 会话与消息操作（SQLite repository）
  *
- * 只包含该领域的 SQL 与行映射；连接与语句缓存见 ../connection。
+ * 只包含该领域的 SQL 与行映射；连接与语句缓存通过显式传入的 DbContext 提供。
  */
 
 import { randomUUID } from "crypto";
-import { getDb, prepare } from "../connection";
+import type { DbContext } from "../context";
 import { parseJsonSafe } from "../../../shared/json";
 import type { Message, Session, SessionSource } from "../../../shared/types";
 import { t } from "../../i18n";
@@ -18,7 +18,7 @@ import { t } from "../../i18n";
  * 创建新会话。title 取首条用户消息前缀。
  * projectId 可为 null —— 会话可以先创建、稍后再绑定工作目录。
  */
-export function createSession(
+export function createSession(ctx: DbContext,
   agentId: string,
   projectId: string | null,
   cwd: string,
@@ -33,7 +33,7 @@ export function createSession(
   const now = Date.now();
   const resolvedTitle = title || t("shell.main.db.newSessionTitle");
 
-  prepare(
+  ctx.prepare(
     "INSERT INTO sessions (id, project_id, employee_id, agent_id, agent_session_id, title, cwd, config_dir, permission_mode, model, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
   ).run(
     id,
@@ -78,7 +78,7 @@ export function createSession(
  * （如 Claude 的会话文件按 cwd 归档）无法可靠恢复，主动开启新上下文，
  * 本地已持久化的消息不受影响。
  */
-export function setSessionProject(
+export function setSessionProject(ctx: DbContext,
   sessionId: string,
   projectId: string | null,
   cwd: string,
@@ -86,12 +86,12 @@ export function setSessionProject(
 ): void {
   const now = Date.now();
   if (resetAgentSession) {
-    prepare(
+    ctx.prepare(
       "UPDATE sessions SET project_id = ?, cwd = ?, agent_session_id = NULL, updated_at = ? WHERE id = ?",
     ).run(projectId, cwd, now, sessionId);
     return;
   }
-  prepare(
+  ctx.prepare(
     "UPDATE sessions SET project_id = ?, cwd = ?, updated_at = ? WHERE id = ?",
   ).run(projectId, cwd, now, sessionId);
 }
@@ -100,15 +100,15 @@ export function setSessionProject(
  * 清空会话的 CLI 引用（CLI 侧会话已不存在 / 无法恢复时使用）。
  * 保留本地 messages，界面历史不丢；下一次运行会自动开启新上下文。
  */
-export function clearAgentSessionId(sessionId: string): void {
-  prepare(
+export function clearAgentSessionId(ctx: DbContext, sessionId: string): void {
+  ctx.prepare(
     "UPDATE sessions SET agent_session_id = NULL, updated_at = ? WHERE id = ?",
   ).run(Date.now(), sessionId);
 }
 
 /** 更新会话的 agent session 引用（用于多轮 --resume；引用形态由 provider 解释） */
-export function updateAgentSessionId(sessionId: string, agentSessionId: string): void {
-  prepare(
+export function updateAgentSessionId(ctx: DbContext, sessionId: string, agentSessionId: string): void {
+  ctx.prepare(
     "UPDATE sessions SET agent_session_id = ?, updated_at = ? WHERE id = ?",
   ).run(agentSessionId, Date.now(), sessionId);
 }
@@ -120,11 +120,11 @@ export function updateAgentSessionId(sessionId: string, agentSessionId: string):
  * 会话的 CLI 上下文由会话级 projects 目录承载，换员工不能丢上下文。
  * 也不更新 updated_at，避免仅切换员工就把会话顶到列表最前。
  */
-export function setSessionEmployee(
+export function setSessionEmployee(ctx: DbContext,
   sessionId: string,
   employeeId: string | null,
 ): void {
-  prepare("UPDATE sessions SET employee_id = ? WHERE id = ?").run(
+  ctx.prepare("UPDATE sessions SET employee_id = ? WHERE id = ?").run(
     employeeId,
     sessionId,
   );
@@ -137,11 +137,11 @@ export function setSessionEmployee(
  * 换档位不应该重置 --resume。与切换员工一样不更新 updated_at，
  * 避免只是改权限就把会话顶到列表最前。
  */
-export function setSessionPermissionMode(
+export function setSessionPermissionMode(ctx: DbContext,
   sessionId: string,
   permissionMode: string,
 ): void {
-  prepare("UPDATE sessions SET permission_mode = ? WHERE id = ?").run(
+  ctx.prepare("UPDATE sessions SET permission_mode = ? WHERE id = ?").run(
     permissionMode,
     sessionId,
   );
@@ -153,11 +153,11 @@ export function setSessionPermissionMode(
  * 与权限模式一样不影响 agent_session_id：换模型不重置 --resume，
  * 也不更新 updated_at，避免只是改模型就把会话顶到列表最前。
  */
-export function setSessionModel(
+export function setSessionModel(ctx: DbContext,
   sessionId: string,
   model: string | null,
 ): void {
-  prepare("UPDATE sessions SET model = ? WHERE id = ?").run(model, sessionId);
+  ctx.prepare("UPDATE sessions SET model = ? WHERE id = ?").run(model, sessionId);
 }
 
 /**
@@ -166,11 +166,11 @@ export function setSessionModel(
  * 必须在启动进程前落库：历史回放 / --resume 都按这个目录定位会话 JSONL，
  * 晚一步就等于在旧目录里找一个不存在的会话。
  */
-export function setSessionConfigDir(
+export function setSessionConfigDir(ctx: DbContext,
   sessionId: string,
   configDir: string | null,
 ): void {
-  prepare("UPDATE sessions SET config_dir = ? WHERE id = ?").run(
+  ctx.prepare("UPDATE sessions SET config_dir = ? WHERE id = ?").run(
     configDir,
     sessionId,
   );
@@ -182,23 +182,23 @@ export function setSessionConfigDir(
  * 工作流 attempt 结束时 JSONL 已删除，本地 messages 仍然保留，
  * 因此可以安全地丢掉这两个定位字段，避免后续反复扫描 projects 目录。
  */
-export function clearSessionCliRef(sessionId: string): void {
-  prepare(
+export function clearSessionCliRef(ctx: DbContext, sessionId: string): void {
+  ctx.prepare(
     "UPDATE sessions SET agent_session_id = NULL, config_dir = NULL WHERE id = ?",
   ).run(sessionId);
 }
 
 /** 仍持有 CLI 引用的工作流会话（启动时清理异常退出遗留的 JSONL） */
-export function listWorkflowSessionIdsWithCliRef(): string[] {
-  const rows = prepare(
+export function listWorkflowSessionIdsWithCliRef(ctx: DbContext): string[] {
+  const rows = ctx.prepare(
     "SELECT id FROM sessions WHERE source = 'workflow' AND agent_session_id IS NOT NULL",
   ).all() as Array<{ id: string }>;
   return rows.map((row) => row.id);
 }
 
 /** 使用某数字员工的会话（用于删除前的影响提示） */
-export function listSessionsByEmployee(employeeId: string): Session[] {
-  const rows = getDb()
+export function listSessionsByEmployee(ctx: DbContext, employeeId: string): Session[] {
+  const rows = ctx
     .prepare(
       "SELECT * FROM sessions WHERE employee_id = ? AND source = 'chat' ORDER BY updated_at DESC",
     )
@@ -212,15 +212,15 @@ export function listSessionsByEmployee(employeeId: string): Session[] {
  * config_dir / agent_session_id 属于会话本身，不能随员工清除：
  * 会话级 projects 里还有完整的 CLI 对话，下一次发送会切到 base-home 继续。
  */
-export function clearEmployeeBindings(employeeId: string): void {
-  prepare("UPDATE sessions SET employee_id = NULL WHERE employee_id = ?").run(
+export function clearEmployeeBindings(ctx: DbContext, employeeId: string): void {
+  ctx.prepare("UPDATE sessions SET employee_id = NULL WHERE employee_id = ?").run(
     employeeId,
   );
 }
 
 /** 更新会话标题 */
-export function setSessionTitle(sessionId: string, title: string): void {
-  prepare("UPDATE sessions SET title = ?, updated_at = ? WHERE id = ?").run(
+export function setSessionTitle(ctx: DbContext, sessionId: string, title: string): void {
+  ctx.prepare("UPDATE sessions SET title = ?, updated_at = ? WHERE id = ?").run(
     title,
     Date.now(),
     sessionId,
@@ -231,8 +231,8 @@ export function setSessionTitle(sessionId: string, title: string): void {
  * 置顶 / 取消置顶会话。
  * 不改 updated_at：置顶是浏览偏好，不应把会话重新算进「今天」或改变排序时间。
  */
-export function setSessionPinned(sessionId: string, pinned: boolean): void {
-  prepare("UPDATE sessions SET pinned_at = ? WHERE id = ?").run(
+export function setSessionPinned(ctx: DbContext, sessionId: string, pinned: boolean): void {
+  ctx.prepare("UPDATE sessions SET pinned_at = ? WHERE id = ?").run(
     pinned ? Date.now() : null,
     sessionId,
   );
@@ -242,8 +242,8 @@ export function setSessionPinned(sessionId: string, pinned: boolean): void {
  * 追加一条消息到 messages 表（content_json 存储 AgentEvent[] 的 JSON 序列化）。
  * 一次 run 产生一条 user 消息 + 一条 assistant 消息；多次 run（对话场景）自然追加。
  */
-export function saveSessionMessage(sessionId: string, msg: Message): void {
-  prepare(
+export function saveSessionMessage(ctx: DbContext, sessionId: string, msg: Message): void {
+  ctx.prepare(
     "INSERT INTO messages (id, session_id, role, employee_id, content_json, timestamp) VALUES (?, ?, ?, ?, ?, ?)",
   ).run(
     msg.id,
@@ -288,17 +288,17 @@ function parseMessageRows(rows: any[]): Message[] {
  * assistant 内容最大可达数 MB，`JSON.stringify` 是同步的；放到当前 IPC 批次
  * 结束后执行，避免回复收尾时和渲染层的事件处理挤在同一帧。
  */
-export async function saveSessionMessageAsync(
+export async function saveSessionMessageAsync(ctx: DbContext,
   sessionId: string,
   msg: Message,
 ): Promise<void> {
   await new Promise<void>((resolve) => setImmediate(resolve));
-  saveSessionMessage(sessionId, msg);
+  saveSessionMessage(ctx, sessionId, msg);
 }
 
 /** 读取会话的全部持久化消息（按时间正序）。无数据时返回 null，表示回退到 provider 回放。 */
-export function readSessionMessages(sessionId: string): Message[] | null {
-  const rows = prepare(
+export function readSessionMessages(ctx: DbContext, sessionId: string): Message[] | null {
+  const rows = ctx.prepare(
     "SELECT * FROM messages WHERE session_id = ? ORDER BY timestamp ASC, rowid ASC",
   ).all(sessionId) as any[];
   if (rows.length === 0) return null;
@@ -317,7 +317,7 @@ interface SessionMessagePage {
  * 先用 rowid 定位锚点再取前 N 条，避免同一毫秒内的消息在页边界被跳过。
  * 返回 null 表示本地没有任何消息（调用方可回退到 provider 历史）。
  */
-export function readSessionMessagesPage(
+export function readSessionMessagesPage(ctx: DbContext,
   sessionId: string,
   input: {
     limit: number;
@@ -326,25 +326,29 @@ export function readSessionMessagesPage(
   },
 ): SessionMessagePage | null {
   const limit = Math.max(1, Math.min(500, Math.round(input.limit)));
+  // 锚点必须限定在当前会话内：跨会话的消息 id 不能参与本会话的分页定位
   const anchor = input.beforeMessageId
-    ? (prepare("SELECT timestamp, rowid FROM messages WHERE id = ?").get(
+    ? (ctx.prepare(
+        "SELECT timestamp, rowid FROM messages WHERE id = ? AND session_id = ?",
+      ).get(
         input.beforeMessageId,
+        sessionId,
       ) as { timestamp: number; rowid: number } | undefined)
     : undefined;
 
   const rows = anchor
-    ? (prepare(
+    ? (ctx.prepare(
         `SELECT * FROM messages
          WHERE session_id = ? AND (timestamp < ? OR (timestamp = ? AND rowid < ?))
          ORDER BY timestamp DESC, rowid DESC LIMIT ?`,
       ).all(sessionId, anchor.timestamp, anchor.timestamp, anchor.rowid, limit + 1) as any[])
     : input.beforeTimestamp !== undefined
-      ? (prepare(
+      ? (ctx.prepare(
           `SELECT * FROM messages
            WHERE session_id = ? AND timestamp < ?
            ORDER BY timestamp DESC, rowid DESC LIMIT ?`,
         ).all(sessionId, input.beforeTimestamp, limit + 1) as any[])
-      : (prepare(
+      : (ctx.prepare(
           `SELECT * FROM messages
            WHERE session_id = ?
            ORDER BY timestamp DESC, rowid DESC LIMIT ?`,
@@ -357,24 +361,24 @@ export function readSessionMessagesPage(
 }
 
 /** 会话是否已有本地消息（用于判断运行前是否需要从 CLI 侧补全历史） */
-export function hasSessionMessages(sessionId: string): boolean {
+export function hasSessionMessages(ctx: DbContext, sessionId: string): boolean {
   return Boolean(
-    prepare("SELECT 1 FROM messages WHERE session_id = ? LIMIT 1").get(
+    ctx.prepare("SELECT 1 FROM messages WHERE session_id = ? LIMIT 1").get(
       sessionId,
     ),
   );
 }
 
 /** 批量导入历史消息（一次事务，避免逐条写入放大 IO） */
-export function importSessionMessages(
+export function importSessionMessages(ctx: DbContext,
   sessionId: string,
   messages: Message[],
 ): void {
   if (messages.length === 0) return;
-  const insert = prepare(
+  const insert = ctx.prepare(
     "INSERT OR IGNORE INTO messages (id, session_id, role, employee_id, content_json, timestamp) VALUES (?, ?, ?, ?, ?, ?)",
   );
-  getDb().transaction(() => {
+  ctx.transaction(() => {
     for (const message of messages) {
       insert.run(
         message.id || randomUUID(),
@@ -385,20 +389,20 @@ export function importSessionMessages(
         message.timestamp,
       );
     }
-  })();
+  });
 }
 
 /** 本地 messages 是否已经覆盖该会话的完整历史 */
-export function isSessionHistoryComplete(sessionId: string): boolean {
-  const row = prepare(
+export function isSessionHistoryComplete(ctx: DbContext, sessionId: string): boolean {
+  const row = ctx.prepare(
     "SELECT history_complete FROM sessions WHERE id = ?",
   ).get(sessionId) as { history_complete?: number } | undefined;
   return row?.history_complete === 1;
 }
 
 /** 标记会话的本地消息已经覆盖完整历史 */
-export function markSessionHistoryComplete(sessionId: string): void {
-  prepare(
+export function markSessionHistoryComplete(ctx: DbContext, sessionId: string): void {
+  ctx.prepare(
     "UPDATE sessions SET history_complete = 1 WHERE id = ?",
   ).run(sessionId);
 }
@@ -407,18 +411,18 @@ export function markSessionHistoryComplete(sessionId: string): void {
  * 刷新会话索引：更新时间戳、消息计数增量；首条消息时一并写标题。
  * 对话正文不入库（由对应 Agent 的 provider 回放）。
  */
-export function touchSession(
+export function touchSession(ctx: DbContext,
   sessionId: string,
   opts?: { title?: string; countDelta?: number },
 ): void {
   const now = Date.now();
   const delta = opts?.countDelta ?? 0;
   if (opts?.title) {
-    prepare(
+    ctx.prepare(
       "UPDATE sessions SET title = ?, updated_at = ?, message_count = message_count + ? WHERE id = ?",
     ).run(opts.title, now, delta, sessionId);
   } else {
-    prepare(
+    ctx.prepare(
       "UPDATE sessions SET updated_at = ?, message_count = message_count + ? WHERE id = ?",
     ).run(now, delta, sessionId);
   }
@@ -450,8 +454,8 @@ function rowToSession(row: any): Session {
  * 获取聊天会话列表（按更新时间倒序）。
  * 工作流 / 自动化会话只服务于各自的运行详情，不应出现在会话列表里。
  */
-export function listSessions(): Session[] {
-  const rows = getDb()
+export function listSessions(ctx: DbContext): Session[] {
+  const rows = ctx
     .prepare(
       // source 列是 NOT NULL DEFAULT 'chat'，不需要 COALESCE；
       // 包一层函数会让部分索引 idx_sessions_chat_updated 失效。
@@ -464,14 +468,14 @@ export function listSessions(): Session[] {
 /**
  * 获取会话元数据。正文不入库——由 agent-service 调 provider 回放后填充 messages 字段。
  */
-export function getSession(id: string): Session | null {
-  const row = prepare("SELECT * FROM sessions WHERE id = ?").get(id) as any;
+export function getSession(ctx: DbContext, id: string): Session | null {
+  const row = ctx.prepare("SELECT * FROM sessions WHERE id = ?").get(id) as any;
   return row ? rowToSession(row) : null;
 }
 
 /** 列出某项目下所有会话 id（含工作流会话；用于删除项目时的完整清理） */
-export function listSessionIdsByProject(projectId: string): string[] {
-  const rows = getDb()
+export function listSessionIdsByProject(ctx: DbContext, projectId: string): string[] {
+  const rows = ctx
     .prepare("SELECT id FROM sessions WHERE project_id = ?")
     .all(projectId) as Array<{ id: string }>;
   return rows.map((r) => r.id);
@@ -481,7 +485,7 @@ export function listSessionIdsByProject(projectId: string): string[] {
  * 删除会话索引行（messages 经外键级联删除）。
  * CLI 侧会话文件的清理由 IPC handler 调适配器 deleteSessionFile 完成。
  */
-export function deleteSession(id: string): void {
-  prepare("DELETE FROM sessions WHERE id = ?").run(id);
+export function deleteSession(ctx: DbContext, id: string): void {
+  ctx.prepare("DELETE FROM sessions WHERE id = ?").run(id);
 }
 

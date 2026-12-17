@@ -2,7 +2,7 @@ import { defineConfig, externalizeDepsPlugin } from "electron-vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import type { Plugin } from "vite";
-import { createReadStream } from "node:fs";
+import { createReadStream, readdirSync, readFileSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { extname, resolve, sep } from "path";
 import {
@@ -19,12 +19,29 @@ import {
  * shared/skin-default.ts 的值替换进去，保证「注册表 / 首帧脚本 / 主进程
  * 窗口底色」三处不会各自漂移。
  */
+function collectDarkSkinIds(): string[] {
+  const skinsDir = resolve("src/renderer/skins");
+  const ids: string[] = [];
+  for (const entry of readdirSync(skinsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name.startsWith("_")) continue;
+    const manifest = resolve(skinsDir, entry.name, "index.ts");
+    try {
+      const text = readFileSync(manifest, "utf8");
+      if (/appearance:\s*"dark"/.test(text)) ids.push(entry.name);
+    } catch {
+      // 没有 manifest 的目录不是皮肤
+    }
+  }
+  return ids;
+}
+
 function injectDefaultSkin(): Plugin {
   const replacements: Record<string, string> = {
     "%NOVA_DEFAULT_SKIN%": DEFAULT_SKIN_ID,
     "%NOVA_DEFAULT_APPEARANCE%": DEFAULT_SKIN_APPEARANCE,
     "%NOVA_DEFAULT_WINDOW_BACKGROUND%": DEFAULT_WINDOW_BACKGROUND,
     "%LIGHT_WINDOW_BACKGROUND%": LIGHT_WINDOW_BACKGROUND,
+    "%NOVA_DARK_SKIN_IDS%": JSON.stringify(collectDarkSkinIds()),
   };
   return {
     name: "nova-default-skin",

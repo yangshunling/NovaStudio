@@ -4,7 +4,8 @@
  * 所有路径参数都是相对工作区根目录的相对路径；服务层会做越界校验。
  */
 
-import * as db from "../../db/sqlite";
+import { getDbContext } from "../../db/default-context";
+import { getProject } from "../../db/repositories/projects";
 import {
   abortOperation,
   checkoutBranch,
@@ -30,7 +31,7 @@ import { handle } from "../register";
 import { t } from "../../i18n";
 
 function projectCwd(projectId: string): string {
-  const project = db.getProject(projectId);
+  const project = getProject(getDbContext(), projectId);
   if (!project?.cwd) throw new Error(t("workspaces.errors.workspaceNotFound"));
   return project.cwd;
 }

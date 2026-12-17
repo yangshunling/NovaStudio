@@ -1,10 +1,10 @@
 /**
  * 工作流运行（SQLite repository）
  *
- * 只包含该领域的 SQL 与行映射；连接与语句缓存见 ../connection。
+ * 只包含该领域的 SQL 与行映射；连接与语句缓存通过显式传入的 DbContext 提供。
  */
 
-import { getDb, prepare } from "../connection";
+import type { DbContext } from "../context";
 import { buildUpdate } from "../build-update";
 import type { WorkflowGraph, WorkflowNode, WorkflowNodeAttemptKind, WorkflowNodeRun, WorkflowNodeRunStatus, WorkflowRun, WorkflowRunEvent, WorkflowRunEventType, WorkflowRunStatus } from "../../../shared/types";
 import { parseWorkflowGraph } from "./workflows";
@@ -17,33 +17,33 @@ import { t } from "../../i18n";
  * 事件 / 节点运行 / 运行主记录在一个事务里删除；
  * 会话与磁盘目录由调用方清理（需要 provider 与文件系统参与）。
  */
-export function deleteWorkflowRuns(workflowId: string): {
+export function deleteWorkflowRuns(ctx: DbContext, workflowId: string): {
   runIds: string[];
   sessionIds: string[];
 } {
-  const runRows = getDb()
+  const runRows = ctx
     .prepare("SELECT id FROM workflow_runs WHERE workflow_id = ?")
     .all(workflowId) as { id: string }[];
   const runIds = runRows.map((row) => row.id);
   const sessionIds = new Set<string>();
 
-  getDb().transaction(() => {
+  ctx.transaction(() => {
     for (const runId of runIds) {
-      const nodeRows = getDb()
+      const nodeRows = ctx
         .prepare("SELECT session_id FROM workflow_node_runs WHERE run_id = ?")
         .all(runId) as { session_id: string | null }[];
-      const attemptRows = getDb()
+      const attemptRows = ctx
         .prepare("SELECT session_id FROM workflow_node_attempts WHERE run_id = ?")
         .all(runId) as { session_id: string | null }[];
       for (const row of [...nodeRows, ...attemptRows]) {
         if (row.session_id) sessionIds.add(row.session_id);
       }
-      prepare("DELETE FROM workflow_run_events WHERE run_id = ?").run(runId);
-      prepare("DELETE FROM workflow_node_attempts WHERE run_id = ?").run(runId);
-      prepare("DELETE FROM workflow_node_runs WHERE run_id = ?").run(runId);
-      prepare("DELETE FROM workflow_runs WHERE id = ?").run(runId);
+      ctx.prepare("DELETE FROM workflow_run_events WHERE run_id = ?").run(runId);
+      ctx.prepare("DELETE FROM workflow_node_attempts WHERE run_id = ?").run(runId);
+      ctx.prepare("DELETE FROM workflow_node_runs WHERE run_id = ?").run(runId);
+      ctx.prepare("DELETE FROM workflow_runs WHERE id = ?").run(runId);
     }
-  })();
+  });
 
   return { runIds, sessionIds: [...sessionIds] };
 }
@@ -51,30 +51,30 @@ export function deleteWorkflowRuns(workflowId: string): {
 /**
  * 删除单次运行及其节点记录 / 事件；返回会话与运行记录，供调用方清理磁盘。
  */
-export function deleteWorkflowRun(runId: string): {
+export function deleteWorkflowRun(ctx: DbContext, runId: string): {
   run: WorkflowRun | null;
   sessionIds: string[];
 } {
-  const run = getWorkflowRun(runId);
+  const run = getWorkflowRun(ctx, runId);
   if (!run) return { run: null, sessionIds: [] };
 
   const sessionIds = new Set<string>();
-  const nodeRows = getDb()
+  const nodeRows = ctx
     .prepare("SELECT session_id FROM workflow_node_runs WHERE run_id = ?")
     .all(runId) as { session_id: string | null }[];
-  const attemptRows = getDb()
+  const attemptRows = ctx
     .prepare("SELECT session_id FROM workflow_node_attempts WHERE run_id = ?")
     .all(runId) as { session_id: string | null }[];
   for (const row of [...nodeRows, ...attemptRows]) {
     if (row.session_id) sessionIds.add(row.session_id);
   }
 
-  getDb().transaction(() => {
-    prepare("DELETE FROM workflow_run_events WHERE run_id = ?").run(runId);
-    prepare("DELETE FROM workflow_node_attempts WHERE run_id = ?").run(runId);
-    prepare("DELETE FROM workflow_node_runs WHERE run_id = ?").run(runId);
-    prepare("DELETE FROM workflow_runs WHERE id = ?").run(runId);
-  })();
+  ctx.transaction(() => {
+    ctx.prepare("DELETE FROM workflow_run_events WHERE run_id = ?").run(runId);
+    ctx.prepare("DELETE FROM workflow_node_attempts WHERE run_id = ?").run(runId);
+    ctx.prepare("DELETE FROM workflow_node_runs WHERE run_id = ?").run(runId);
+    ctx.prepare("DELETE FROM workflow_runs WHERE id = ?").run(runId);
+  });
 
   return { run, sessionIds: [...sessionIds] };
 }
@@ -132,7 +132,7 @@ function rowToWorkflowNodeRun(row: any): WorkflowNodeRun {
   };
 }
 
-export function createWorkflowRun(input: {
+export function createWorkflowRun(ctx: DbContext, input: {
   id: string;
   workflowId: string;
   workspaceId: string;
@@ -147,7 +147,7 @@ export function createWorkflowRun(input: {
   input?: string | null;
   createdAt: number;
 }): WorkflowRun {
-  prepare(
+  ctx.prepare(
     `INSERT INTO workflow_runs (
       id, workflow_id, workspace_id, workflow_name, workspace_path,
       graph_json, artifact_dir, status, source, trigger_id, label, input, error,
@@ -168,11 +168,11 @@ export function createWorkflowRun(input: {
     input.input ?? null,
     input.createdAt,
   );
-  return getWorkflowRun(input.id)!;
+  return getWorkflowRun(ctx, input.id)!;
 }
 
-export function getWorkflowRun(id: string): WorkflowRun | null {
-  const row = getDb()
+export function getWorkflowRun(ctx: DbContext, id: string): WorkflowRun | null {
+  const row = ctx
     .prepare("SELECT * FROM workflow_runs WHERE id = ?")
     .get(id) as any;
   return row ? rowToWorkflowRun(row) : null;
@@ -208,14 +208,14 @@ function rowToWorkflowRunSummary(row: any): WorkflowRun {
   };
 }
 
-export function listWorkflowRuns(workflowId?: string): WorkflowRun[] {
+export function listWorkflowRuns(ctx: DbContext, workflowId?: string): WorkflowRun[] {
   const rows = workflowId
-    ? (getDb()
+    ? (ctx
         .prepare(
           `SELECT ${RUN_SUMMARY_COLUMNS} FROM workflow_runs WHERE workflow_id = ? ORDER BY created_at DESC`,
         )
         .all(workflowId) as any[])
-    : (getDb()
+    : (ctx
         .prepare(
           `SELECT ${RUN_SUMMARY_COLUMNS} FROM workflow_runs ORDER BY created_at DESC`,
         )
@@ -223,10 +223,10 @@ export function listWorkflowRuns(workflowId?: string): WorkflowRun[] {
   return rows.map(rowToWorkflowRunSummary);
 }
 
-export function listWorkflowRunsByWorkspace(
+export function listWorkflowRunsByWorkspace(ctx: DbContext,
   workspaceId: string,
 ): WorkflowRun[] {
-  const rows = getDb()
+  const rows = ctx
     .prepare(
       `SELECT ${RUN_SUMMARY_COLUMNS} FROM workflow_runs WHERE workspace_id = ? ORDER BY created_at DESC`,
     )
@@ -235,8 +235,8 @@ export function listWorkflowRunsByWorkspace(
 }
 
 /** 全局活跃运行：侧栏徽标、待审核提醒使用（不含已结束的运行） */
-export function listActiveWorkflowRuns(): WorkflowRun[] {
-  const rows = getDb()
+export function listActiveWorkflowRuns(ctx: DbContext): WorkflowRun[] {
+  const rows = ctx
     .prepare(
       `SELECT ${RUN_SUMMARY_COLUMNS} FROM workflow_runs WHERE status IN ('running','awaiting_approval') ORDER BY created_at ASC`,
     )
@@ -251,7 +251,7 @@ const WORKFLOW_RUN_COLUMNS: Record<string, string> = {
   finishedAt: "finished_at",
 };
 
-export function updateWorkflowRun(
+export function updateWorkflowRun(ctx: DbContext,
   id: string,
   patch: {
     status?: WorkflowRunStatus;
@@ -262,13 +262,13 @@ export function updateWorkflowRun(
 ): void {
   const update = buildUpdate(patch, WORKFLOW_RUN_COLUMNS);
   if (!update) return;
-  prepare(`UPDATE workflow_runs SET ${update.set} WHERE id = ?`).run(
+  ctx.prepare(`UPDATE workflow_runs SET ${update.set} WHERE id = ?`).run(
     ...update.values,
     id,
   );
 }
 
-export function createWorkflowNodeRun(input: {
+export function createWorkflowNodeRun(ctx: DbContext, input: {
   id: string;
   runId: string;
   nodeId: string;
@@ -281,7 +281,7 @@ export function createWorkflowNodeRun(input: {
   attempt: number;
   maxRetries: number;
 }): WorkflowNodeRun {
-  prepare(
+  ctx.prepare(
     `INSERT INTO workflow_node_runs (
       id, run_id, node_id, node_name, node_type, employee_id, employee_name,
       agent_id, status, attempt, max_retries
@@ -299,7 +299,7 @@ export function createWorkflowNodeRun(input: {
     input.attempt,
     input.maxRetries,
   );
-  return getWorkflowNodeRun(input.id)!;
+  return getWorkflowNodeRun(ctx, input.id)!;
 }
 
 /**
@@ -309,7 +309,7 @@ export function createWorkflowNodeRun(input: {
  * - 删除工作流时才能把全部会话清理掉；
  * - 同一 attempt 的 revise 轮次共用 sessionId，靠 round / kind 区分。
  */
-export function createWorkflowNodeAttempt(input: {
+export function createWorkflowNodeAttempt(ctx: DbContext, input: {
   id: string;
   runId: string;
   nodeRunId: string;
@@ -319,7 +319,7 @@ export function createWorkflowNodeAttempt(input: {
   sessionId: string | null;
   artifactDir: string | null;
 }): void {
-  prepare(
+  ctx.prepare(
     `INSERT INTO workflow_node_attempts (
       id, run_id, node_run_id, attempt, round, kind,
       session_id, artifact_dir, created_at
@@ -343,19 +343,19 @@ const NODE_ATTEMPT_MESSAGE_COLUMNS: Record<string, string> = {
   assistantMessageId: "assistant_message_id",
 };
 
-export function updateWorkflowNodeAttemptMessages(
+export function updateWorkflowNodeAttemptMessages(ctx: DbContext,
   id: string,
   patch: { userMessageId?: string | null; assistantMessageId?: string | null },
 ): void {
   const update = buildUpdate(patch, NODE_ATTEMPT_MESSAGE_COLUMNS);
   if (!update) return;
-  prepare(
+  ctx.prepare(
     `UPDATE workflow_node_attempts SET ${update.set} WHERE id = ?`,
   ).run(...update.values, id);
 }
 
 /** 某节点的全部调用（按尝试 / 轮次升序）；运行详情用它还原完整对话 */
-export function listWorkflowNodeAttempts(nodeRunId: string): Array<{
+export function listWorkflowNodeAttempts(ctx: DbContext, nodeRunId: string): Array<{
   attempt: number;
   round: number;
   kind: WorkflowNodeAttemptKind;
@@ -364,7 +364,7 @@ export function listWorkflowNodeAttempts(nodeRunId: string): Array<{
   userMessageId: string | null;
   assistantMessageId: string | null;
 }> {
-  const rows = getDb()
+  const rows = ctx
     .prepare(
       "SELECT attempt, round, kind, session_id, artifact_dir, user_message_id, assistant_message_id FROM workflow_node_attempts WHERE node_run_id = ? ORDER BY attempt ASC, round ASC, rowid ASC",
     )
@@ -380,15 +380,15 @@ export function listWorkflowNodeAttempts(nodeRunId: string): Array<{
   }));
 }
 
-export function getWorkflowNodeRun(id: string): WorkflowNodeRun | null {
-  const row = getDb()
+export function getWorkflowNodeRun(ctx: DbContext, id: string): WorkflowNodeRun | null {
+  const row = ctx
     .prepare("SELECT * FROM workflow_node_runs WHERE id = ?")
     .get(id) as any;
   return row ? rowToWorkflowNodeRun(row) : null;
 }
 
-export function listWorkflowNodeRuns(runId: string): WorkflowNodeRun[] {
-  const rows = getDb()
+export function listWorkflowNodeRuns(ctx: DbContext, runId: string): WorkflowNodeRun[] {
+  const rows = ctx
     .prepare(
       "SELECT * FROM workflow_node_runs WHERE run_id = ? ORDER BY rowid ASC",
     )
@@ -413,7 +413,7 @@ const NODE_RUN_COLUMNS: Record<string, string> = {
   finishedAt: "finished_at",
 };
 
-export function updateWorkflowNodeRun(
+export function updateWorkflowNodeRun(ctx: DbContext,
   id: string,
   patch: Partial<
     Pick<
@@ -437,7 +437,7 @@ export function updateWorkflowNodeRun(
 ): void {
   const update = buildUpdate(patch, NODE_RUN_COLUMNS);
   if (!update) return;
-  prepare(
+  ctx.prepare(
     `UPDATE workflow_node_runs SET ${update.set} WHERE id = ?`,
   ).run(...update.values, id);
 }
@@ -446,13 +446,13 @@ export function updateWorkflowNodeRun(
  * 节点运行提示：把事件表里对用户有意义的告警 / 重试 / 审批取出来。
  * 只取最近 200 条，避免长运行把详情页撑爆。
  */
-export function listWorkflowNodeNotices(nodeRunId: string): Array<{
+export function listWorkflowNodeNotices(ctx: DbContext, nodeRunId: string): Array<{
   type: string;
   level: string;
   message: string;
   createdAt: number;
 }> {
-  const rows = getDb()
+  const rows = ctx
     .prepare(
       `SELECT type, payload_json, created_at FROM (
          SELECT seq, type, payload_json, created_at
@@ -518,13 +518,13 @@ export function listWorkflowNodeNotices(nodeRunId: string): Array<{
   return notices;
 }
 
-export function appendWorkflowRunEvent(input: {
+export function appendWorkflowRunEvent(ctx: DbContext, input: {
   runId: string;
   nodeRunId: string | null;
   type: WorkflowRunEventType;
   payload: Record<string, unknown>;
 }): WorkflowRunEvent {
-  const info = getDb()
+  const info = ctx
     .prepare(
       "INSERT INTO workflow_run_events (run_id, node_run_id, type, payload_json, created_at) VALUES (?, ?, ?, ?, ?)",
     )
@@ -547,25 +547,25 @@ export function appendWorkflowRunEvent(input: {
 }
 
 /** 标记应用退出时仍处于活动状态的运行为中断（进程已不存在，不能假装还在跑） */
-export function interruptStaleWorkflowRuns(): void {
+export function interruptStaleWorkflowRuns(ctx: DbContext): void {
   const now = Date.now();
 
   // 触发器启动的运行被异常中断时，也把原因回写到触发器卡片
-  const staleTriggerIds = getDb()
+  const staleTriggerIds = ctx
     .prepare(
       "SELECT DISTINCT trigger_id FROM workflow_runs WHERE status IN ('running','awaiting_approval') AND source = 'trigger' AND trigger_id IS NOT NULL",
     )
     .all() as { trigger_id: string }[];
   for (const row of staleTriggerIds) {
-    prepare(
+    ctx.prepare(
       "UPDATE workflow_triggers SET last_error = ?, updated_at = ? WHERE id = ?",
     ).run(t("workflows.db.staleTriggerInterrupted"), now, row.trigger_id);
   }
 
-  prepare(
+  ctx.prepare(
     "UPDATE workflow_runs SET status = 'interrupted', error = ?, finished_at = ? WHERE status IN ('running','awaiting_approval')",
   ).run(t("workflows.db.staleRunInterrupted"), now);
-  prepare(
+  ctx.prepare(
     "UPDATE workflow_node_runs SET status = 'canceled', finished_at = ? WHERE status IN ('pending','running','awaiting_approval','retrying')",
   ).run(now);
 }

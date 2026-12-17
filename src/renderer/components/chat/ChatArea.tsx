@@ -778,7 +778,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                         onClick={() => removeImage(image.id)}
                         title={t("chat.composer.removeImage")}
                         aria-label={t("chat.composer.removeImage")}
-                        className="absolute right-0.5 top-0.5 rounded-sm bg-black/55 p-0.5 text-white opacity-0 transition-opacity hover:bg-black/75 group-hover:opacity-100 focus-visible:opacity-100"
+                        className="absolute right-0.5 top-0.5 rounded-sm bg-scrim p-0.5 text-on-scrim opacity-0 transition-opacity hover:bg-scrim/80 group-hover:opacity-100 focus-visible:opacity-100"
                       >
                         <X className="h-3 w-3" />
                       </button>

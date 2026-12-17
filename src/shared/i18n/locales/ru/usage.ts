@@ -148,6 +148,7 @@ export const usage: Record<keyof typeof zh, string> = {
   "usage.workbook.costUsd": "Стоимость (USD)",
   "usage.workbook.turns": "Раунды",
   "usage.workbook.sessions": "Сеансы",
+  "usage.workbook.weekday": "День недели",
   "usage.workbook.title": "Статистика использования Nova",
   "usage.workbook.meta":
     "Диапазон: {{range}}  Фильтры: {{filters}}  Экспортировано: {{time}}",

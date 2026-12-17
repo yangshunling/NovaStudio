@@ -15,11 +15,11 @@ import { DEFAULT_SETTINGS } from "@shared/types";
 import type { SkinVariant } from "@shared/contracts/skin";
 import { SKIN_ID_ALIASES } from "@shared/skin-default";
 import { defaultSkinId, getSkin, hasSkin, skins } from "../skins/registry";
-import { parseJsonSafe } from "@shared/json";
 import { fontFamilyCss } from "../skins/typography";
+import { KEY_SKIN, readJson, writeJson } from "../storage";
 
 /** 启动缓存键（只缓存皮肤与字号，真值仍在主进程设置里） */
-const CACHE_KEY = "nova-skin";
+const CACHE_KEY = KEY_SKIN;
 
 interface SkinState {
   /** 当前皮肤 id */
@@ -107,21 +107,15 @@ function writeCache(
   chatFontSize: number,
   fontFamily: string,
 ): void {
-  try {
-    localStorage.setItem(
-      CACHE_KEY,
-      JSON.stringify({
-        theme,
-        // 首帧引导用它判断明暗，避免依赖皮肤 id 是否包含 "night"
-        appearance: getSkin(theme).appearance,
-        fontSize,
-        chatFontSize,
-        fontFamily,
-      }),
-    );
-  } catch {
-    // localStorage 不可用时忽略：只是少了启动缓存
-  }
+  // localStorage 不可用时忽略：只是少了启动缓存（helper 内部已兜底）
+  writeJson(CACHE_KEY, {
+    theme,
+    // 首帧引导用它判断明暗，避免依赖皮肤 id 是否包含 "night"
+    appearance: getSkin(theme).appearance,
+    fontSize,
+    chatFontSize,
+    fontFamily,
+  });
 }
 
 /**
@@ -143,34 +137,30 @@ function readCache(): {
   fontFamily: string;
 } {
   const fallbackFontSize = DEFAULT_SETTINGS.fontSize;
-  try {
-    const raw = localStorage.getItem(CACHE_KEY);
-    if (raw) {
-      const parsed = parseJsonSafe<{
-        theme?: unknown;
-        fontSize?: unknown;
-        chatFontSize?: unknown;
-        fontFamily?: unknown;
-      }>(raw, {});
-      const fontSize =
-        typeof parsed.fontSize === "number" && parsed.fontSize > 0
-          ? parsed.fontSize
-          : fallbackFontSize;
-      return {
-        currentTheme: resolveSkinId(parsed.theme),
-        fontSize,
-        // 老缓存没有聊天字号：跟随全局，保证升级后观感不变
-        chatFontSize:
-          typeof parsed.chatFontSize === "number" && parsed.chatFontSize > 0
-            ? parsed.chatFontSize
-            : fontSize,
-        // 老缓存没有字体设置：系统默认
-        fontFamily:
-          typeof parsed.fontFamily === "string" ? parsed.fontFamily : "",
-      };
-    }
-  } catch {
-    // 缓存损坏则回退默认
+  // 缓存损坏或类型不对时 readJson 回退 null → 走默认值
+  const parsed = readJson<{
+    theme?: unknown;
+    fontSize?: unknown;
+    chatFontSize?: unknown;
+    fontFamily?: unknown;
+  } | null>(CACHE_KEY, null);
+  if (parsed && typeof parsed === "object") {
+    const fontSize =
+      typeof parsed.fontSize === "number" && parsed.fontSize > 0
+        ? parsed.fontSize
+        : fallbackFontSize;
+    return {
+      currentTheme: resolveSkinId(parsed.theme),
+      fontSize,
+      // 老缓存没有聊天字号：跟随全局，保证升级后观感不变
+      chatFontSize:
+        typeof parsed.chatFontSize === "number" && parsed.chatFontSize > 0
+          ? parsed.chatFontSize
+          : fontSize,
+      // 老缓存没有字体设置：系统默认
+      fontFamily:
+        typeof parsed.fontFamily === "string" ? parsed.fontFamily : "",
+    };
   }
   return {
     currentTheme: defaultSkinId,

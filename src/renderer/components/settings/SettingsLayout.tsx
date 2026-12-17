@@ -8,6 +8,7 @@
  */
 
 import type { ReactNode } from "react";
+import { CARD_BASE } from "../asset/AssetUi";
 
 /** 设置面板页头与内容容器 */
 export function SettingsPage({
@@ -32,7 +33,7 @@ export function SettingsPage({
   );
 }
 
-/** 设置卡片：标题区 + 分隔线分隔的行 */
+/** 设置卡片：与业务页同一套卡片外壳，标题区 + 分隔线分隔的行 */
 export function SettingsCard({
   title,
   description,
@@ -43,12 +44,10 @@ export function SettingsCard({
   children?: ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-border">
+    <section className={`overflow-hidden ${CARD_BASE}`}>
       {(title || description) && (
-        <div className="border-b border-border px-4 py-3">
-          {title && (
-            <h3 className="ui-type-body font-medium text-text">{title}</h3>
-          )}
+        <div className="border-b border-border p-inset">
+          {title && <h3 className="ui-type-title text-text">{title}</h3>}
           {description && (
             <p className="mt-0.5 ui-type-note text-text-muted">{description}</p>
           )}
@@ -74,13 +73,11 @@ export function SettingsRow({
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-6 px-4 py-3">
+    <div className="flex items-center justify-between gap-6 px-inset py-3">
       <div className="min-w-0 flex-1">
         <p className="ui-type-body text-text">{label}</p>
         {hint && (
-          <p className="mt-0.5 ui-type-note text-text-muted">
-            {hint}
-          </p>
+          <p className="mt-0.5 ui-type-note text-text-muted">{hint}</p>
         )}
       </div>
       <div className="flex min-w-0 shrink-0 items-center justify-end gap-2">
@@ -107,8 +104,8 @@ export function OptionButton({
       onClick={onClick}
       className={`rounded-md border px-2.5 py-1 ui-type-note transition-colors ${
         active
-          ? "border-accent bg-accent-soft text-accent"
-          : "border-border text-text-secondary hover:border-border-strong hover:text-text"
+          ? "border-accent/30 bg-accent-soft font-medium text-accent"
+          : "border-border bg-transparent text-text-secondary hover:bg-surface-hover hover:text-text"
       }`}
     >
       {children}

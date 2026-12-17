@@ -50,9 +50,14 @@
    * warning 借用 agent-amber；金色主色下改成橙色，避免与 accent 撞色；
    * error 同时从暖红转向玫瑰红，和 warning 拉开。 */
   --c-agent-amber: #e0782e;
+  --c-warning: #e0782e;
+  --c-warning-bg: rgba(224, 120, 46, 0.16);
   --c-error: #f06a7e;
   --c-error-bg: rgba(240, 106, 126, 0.16);
   --c-success: #46d39a;
+  --c-scrim: rgba(0, 0, 0, 0.6);
+  --c-on-scrim: #ffffff;
+  --c-btn-danger-text: #05070c;
   --c-diff-add: #7fe3a8;
   --c-diff-add-bg: rgba(46, 160, 67, 0.32);
   --c-diff-del: #ff9b94;

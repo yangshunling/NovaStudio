@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlarmClock,
   Bot,
+  Brain,
   ChartNoAxesCombined,
   FolderKanban,
   Library,
@@ -29,10 +30,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useChatStore } from "../../stores/chat";
-import { requestComposerFocus } from "../../lib/chat-events";
+import { startNewSession } from "../../hooks/useStartNewSession";
 import { useT } from "../../i18n";
 import type { TranslationKey } from "@shared/i18n";
 import { Modal } from "../ui/Modal";
+import { SearchInput } from "../ui/SearchInput";
 
 interface CommandItem {
   id: string;
@@ -143,6 +145,12 @@ export function CommandPalette({
         "agents",
       ],
       [
+        "shell.commandPalette.nav.memory.label",
+        "shell.commandPalette.nav.memory.hint",
+        Brain,
+        "memory",
+      ],
+      [
         "shell.commandPalette.nav.usage.label",
         "shell.commandPalette.nav.usage.hint",
         ChartNoAxesCombined,
@@ -156,11 +164,13 @@ export function CommandPalette({
         hint: t("shell.commandPalette.newSession.hint"),
         Icon: MessageSquarePlus,
         run: () => {
-          const state = useChatStore.getState();
-          state.newSession();
-          void setViewMode("chat");
-          requestComposerFocus();
           onClose();
+          void (async () => {
+            // 先过站内未保存确认再改动会话状态：取消时不应留下半截状态
+            await setViewMode("chat");
+            if (useChatStore.getState().viewMode !== "chat") return;
+            await startNewSession(t);
+          })();
         },
       },
       {
@@ -223,15 +233,16 @@ export function CommandPalette({
     <Modal
       open={open}
       onClose={onClose}
-      widthClass="w-[520px] max-w-[92vw]"
+      widthClass="w-[var(--c-layout-dialog-md,520px)] max-w-[92vw]"
       ariaLabel={t("shell.commandPalette.ariaLabel")}
     >
       <div className="flex flex-col overflow-hidden">
         <div className="flex items-center gap-2 border-b border-border px-4 py-3">
-          <input
+          <SearchInput
             ref={inputRef}
+            widthClass="min-w-0 flex-1"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={setQuery}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing || event.keyCode === 229) return;
               if (event.key === "ArrowDown") {
@@ -247,9 +258,8 @@ export function CommandPalette({
                 execute(activeIdx);
               }
             }}
-            aria-label={t("shell.commandPalette.searchLabel")}
+            ariaLabel={t("shell.commandPalette.searchLabel")}
             placeholder={t("shell.commandPalette.searchPlaceholder")}
-            className="min-w-0 flex-1 bg-transparent ui-type-body text-text outline-none placeholder-text-muted"
           />
           <kbd className="shrink-0 rounded border border-border bg-surface-2 px-1.5 py-0.5 ui-type-code-sm text-text-muted">
             Esc
@@ -260,7 +270,7 @@ export function CommandPalette({
           ref={listRef}
           role="listbox"
           aria-label={t("shell.commandPalette.listLabel")}
-          className="max-h-[320px] overflow-y-auto p-1.5"
+          className="max-h-[var(--c-layout-dropdown-max-h,320px)] overflow-y-auto p-1.5"
         >
           {filtered.length === 0 ? (
             <p className="px-3 py-6 text-center ui-type-note text-text-muted">
@@ -278,9 +288,9 @@ export function CommandPalette({
                   aria-selected={active}
                   onMouseEnter={() => setActiveIdx(index)}
                   onClick={() => execute(index)}
-                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                                   className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
                     active
-                      ? "bg-selected text-text"
+                      ? "ui-list-active text-text"
                       : "text-text-secondary hover:bg-surface-hover hover:text-text"
                   }`}
                 >

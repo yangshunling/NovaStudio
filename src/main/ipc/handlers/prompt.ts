@@ -5,7 +5,8 @@
  * 正文按用户原样保存（保留内部的换行与缩进），只校验非空。
  */
 
-import * as db from "../../db/sqlite";
+import { getDbContext } from "../../db/default-context";
+import { createPrompt, deletePrompt, listPrompts, reorderPrompts, updatePrompt } from "../../db/repositories/prompts";
 import { handle } from "../register";
 import type { PromptDraft } from "../../../shared/types";
 import { t } from "../../i18n";
@@ -36,20 +37,20 @@ function normalizeDraft(draft: PromptDraft): PromptDraft {
 }
 
 export function registerPromptHandlers(): void {
-  handle("prompts:list", () => db.listPrompts());
+  handle("prompts:list", () => listPrompts(getDbContext()));
 
-  handle("prompts:create", ({ draft }) => db.createPrompt(normalizeDraft(draft)));
+  handle("prompts:create", ({ draft }) => createPrompt(getDbContext(), normalizeDraft(draft)));
 
   handle("prompts:reorder", ({ ids }) => {
     if (!Array.isArray(ids) || ids.length === 0) {
       throw new Error(t("assets.prompts.err.reorderInvalid"));
     }
-    return db.reorderPrompts(ids);
+    return reorderPrompts(getDbContext(), ids);
   });
 
   handle("prompts:update", ({ id, draft }) =>
-    db.updatePrompt(id, normalizeDraft(draft)),
+    updatePrompt(getDbContext(), id, normalizeDraft(draft)),
   );
 
-  handle("prompts:delete", ({ id }) => db.deletePrompt(id));
+  handle("prompts:delete", ({ id }) => deletePrompt(getDbContext(), id));
 }

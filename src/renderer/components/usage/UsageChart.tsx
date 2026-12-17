@@ -30,8 +30,16 @@ export const USAGE_SERIES: ReadonlyArray<{
 ];
 
 const CHART_HEIGHT = 240;
+/** 表格视图滚动区与图表同高 */
+const CHART_HEIGHT_CLASS = "h-[var(--c-layout-chart)]";
 const MARGIN = { left: 52, right: 8, top: 14, bottom: 28 };
 const GAP = 2;
+/** 柱体入场错峰步长（毫秒），上限避免长序列等太久 */
+const BAR_STAGGER_MS = 40;
+const BAR_STAGGER_MAX_MS = 300;
+/** 浮层宽度（与 w-46 对应，用于左右夹取定位） */
+const TOOLTIP_WIDTH = 184;
+const TOOLTIP_EDGE = 8;
 
 function niceStep(raw: number): number {
   const p = Math.pow(10, Math.floor(Math.log10(Math.max(1, raw))));
@@ -153,7 +161,10 @@ export function UsageChart({ buckets, granularity, onSelect }: UsageChartProps) 
     tipIndex === null
       ? 0
       : MARGIN.left + slot * tipIndex + slot / 2;
-  const tipLeft = Math.min(Math.max(tipX - 96, 8), Math.max(8, width - 192));
+  const tipLeft = Math.min(
+    Math.max(tipX - TOOLTIP_WIDTH / 2, TOOLTIP_EDGE),
+    Math.max(TOOLTIP_EDGE, width - TOOLTIP_WIDTH - TOOLTIP_EDGE),
+  );
   const granularityLabel = t(
     granularity === "hour"
       ? "usage.granularity.hour"
@@ -207,9 +218,7 @@ export function UsageChart({ buckets, granularity, onSelect }: UsageChartProps) 
                 y={y + 3.5}
                 textAnchor="end"
                 fill="var(--c-text-muted)"
-                fontSize={11}
-                fontFamily="var(--c-font-sans)"
-                style={{ fontVariantNumeric: "tabular-nums" }}
+                className="ui-type-sub tabular-nums"
               >
                 {tick === 0 ? "0" : formatTokens(tick)}
               </text>
@@ -237,8 +246,7 @@ export function UsageChart({ buckets, granularity, onSelect }: UsageChartProps) 
               y={CHART_HEIGHT - 8}
               textAnchor="middle"
               fill="var(--c-text-muted)"
-              fontSize={11}
-              fontFamily="var(--c-font-sans)"
+              className="ui-type-sub"
             >
               {bucket.label}
             </text>
@@ -256,15 +264,18 @@ export function UsageChart({ buckets, granularity, onSelect }: UsageChartProps) 
           return (
             <g
               key={bucket.key}
-              style={{
-                opacity: dimmed ? 0.35 : 1,
-                transition:
-                  "opacity var(--c-motion-fast) var(--c-ease-standard)",
-              }}
+              className={`transition-opacity motion-reduce:transition-none ${
+                dimmed ? "opacity-35" : ""
+              }`}
             >
               <g
                 className="usage-bar-col"
-                style={{ animationDelay: `${Math.min(index * 16, 300)}ms` }}
+                style={{
+                  animationDelay: `${Math.min(
+                    index * BAR_STAGGER_MS,
+                    BAR_STAGGER_MAX_MS,
+                  )}ms`,
+                }}
               >
                 {USAGE_SERIES.map((series) => {
                   const value = bucket.tokens[series.key] || 0;
@@ -363,7 +374,7 @@ export function UsageChart({ buckets, granularity, onSelect }: UsageChartProps) 
 
       {tipBucket && (
         <div
-          className="pointer-events-none absolute z-20 w-[184px] rounded-lg border border-border bg-surface p-2.5 shadow-[var(--c-shadow)]"
+          className="ui-depth pointer-events-none absolute z-20 w-46 rounded-lg border border-border bg-surface p-2.5"
           style={{ left: tipLeft, top: 8 }}
           role="status"
         >
@@ -416,7 +427,9 @@ export function UsageChartTable({
 }) {
   const t = useT();
   return (
-    <div className="mt-3 h-[240px] overflow-auto rounded-lg border border-border">
+    <div
+      className={`mt-3 ${CHART_HEIGHT_CLASS} overflow-auto rounded-lg border border-border`}
+    >
       <table className="w-full border-separate border-spacing-0">
         <thead className="sticky top-0 z-10">
           <tr className="bg-surface-2">
@@ -470,10 +483,7 @@ export function UsageChartTable({
                   : ""
               }`}
             >
-              <td
-                className="border-b border-border/60 px-2.5 py-1.5 ui-type-note text-text-secondary"
-                title={bucket.title}
-              >
+              <td className="border-b border-border/60 px-2.5 py-1.5 ui-type-note text-text-secondary">
                 {bucket.label}
               </td>
               {USAGE_SERIES.map((series) => (

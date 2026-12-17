@@ -12,7 +12,7 @@
  */
 
 import { app } from "electron";
-import { closeDatabase } from "../db/connection";
+import { closeDatabase } from "../db/default-context";
 import { getMainWindow } from "../ipc/push";
 import { logLifecycle } from "../utils/lifecycle-log";
 import { appLifecycle } from "./index";

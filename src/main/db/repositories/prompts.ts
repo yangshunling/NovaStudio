@@ -1,11 +1,11 @@
 /**
  * 提示词（SQLite repository）
  *
- * 只包含该领域的 SQL 与行映射；连接与语句缓存见 ../connection。
+ * 只包含该领域的 SQL 与行映射；连接与语句缓存通过显式传入的 DbContext 提供。
  */
 
 import { randomUUID } from "crypto";
-import { getDb, prepare } from "../connection";
+import type { DbContext } from "../context";
 import type { PromptDraft, PromptItem } from "../../../shared/types";
 
 // ============================================================================
@@ -33,8 +33,8 @@ function rowToPrompt(row: any): PromptItem {
  * favorite 列仍保留在表里（历史数据不丢），但界面已移除收藏功能，
  * 因此不再参与排序 —— 否则旧收藏会毫无提示地钉在列表顶部。
  */
-export function listPrompts(): PromptItem[] {
-  const rows = getDb()
+export function listPrompts(ctx: DbContext): PromptItem[] {
+  const rows = ctx
     .prepare(
       "SELECT * FROM prompts ORDER BY sort_order ASC, updated_at DESC, rowid DESC",
     )
@@ -42,20 +42,20 @@ export function listPrompts(): PromptItem[] {
   return rows.map(rowToPrompt);
 }
 
-function getPrompt(id: string): PromptItem | null {
-  const row = prepare("SELECT * FROM prompts WHERE id = ?").get(id) as any;
+function getPrompt(ctx: DbContext, id: string): PromptItem | null {
+  const row = ctx.prepare("SELECT * FROM prompts WHERE id = ?").get(id) as any;
   return row ? rowToPrompt(row) : null;
 }
 
-export function createPrompt(draft: PromptDraft): PromptItem {
+export function createPrompt(ctx: DbContext, draft: PromptDraft): PromptItem {
   const id = randomUUID();
   const now = Date.now();
   // 新提示词排在最前：取当前最小 sort_order - 1，与渲染层插入头部一致。
-  const row = prepare("SELECT MIN(sort_order) AS value FROM prompts").get() as {
+  const row = ctx.prepare("SELECT MIN(sort_order) AS value FROM prompts").get() as {
     value: number | null;
   };
   const sortOrder = (row?.value ?? 0) - 1;
-  prepare(
+  ctx.prepare(
     "INSERT INTO prompts (id, title, content, favorite, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
   ).run(
     id,
@@ -66,28 +66,28 @@ export function createPrompt(draft: PromptDraft): PromptItem {
     now,
     now,
   );
-  return getPrompt(id)!;
+  return getPrompt(ctx, id)!;
 }
 
 /** 按传入顺序重写 sort_order 并持久化，重启后仍保持该顺序 */
-export function reorderPrompts(ids: string[]): boolean {
-  const stmt = prepare("UPDATE prompts SET sort_order = ? WHERE id = ?");
-  getDb().transaction(() => {
+export function reorderPrompts(ctx: DbContext, ids: string[]): boolean {
+  const stmt = ctx.prepare("UPDATE prompts SET sort_order = ? WHERE id = ?");
+  ctx.transaction(() => {
     ids.forEach((id, index) => stmt.run(index, id));
-  })();
+  });
   return true;
 }
 
-export function updatePrompt(id: string, draft: PromptDraft): PromptItem | null {
-  const info = getDb()
+export function updatePrompt(ctx: DbContext, id: string, draft: PromptDraft): PromptItem | null {
+  const info = ctx
     .prepare(
       "UPDATE prompts SET title = ?, content = ?, favorite = ?, updated_at = ? WHERE id = ?",
     )
     .run(draft.title, draft.content, draft.favorite ? 1 : 0, Date.now(), id);
-  return info.changes > 0 ? getPrompt(id) : null;
+  return info.changes > 0 ? getPrompt(ctx, id) : null;
 }
 
-export function deletePrompt(id: string): boolean {
-  return prepare("DELETE FROM prompts WHERE id = ?").run(id).changes > 0;
+export function deletePrompt(ctx: DbContext, id: string): boolean {
+  return ctx.prepare("DELETE FROM prompts WHERE id = ?").run(id).changes > 0;
 }
 

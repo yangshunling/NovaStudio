@@ -56,6 +56,8 @@ import {
   DrawerHeader,
 } from "../ui/Drawer";
 import { EmptyState, ErrorState, LoadingState } from "../ui/EmptyState";
+import { Tooltip } from "../ui/Tooltip";
+import { CARD_BASE as CARD } from "../asset/AssetUi";
 import {
   UsageChart,
   UsageChartTable,
@@ -72,17 +74,44 @@ import {
 } from "./usageFormat";
 import { buildUsageWorkbook } from "./usageWorkbook";
 
-const CARD =
-  "min-w-0 rounded-xl border border-border bg-surface-2 p-card";
 const FILTER_ALL = "all";
 const FILTER_NONE = "__none__";
 const FILTER_DEFAULT_MODEL = "__default__";
 
 const RANGE_IDS: readonly UsageRange[] = ["today", "7d", "30d", "90d", "all"];
 
+/** 两个查询条件是否指向同一份数据（空值统一视为 all） */
+function sameUsageQuery(a: UsageQuery, b: UsageQuery): boolean {
+  const norm = (value: string | null | undefined) =>
+    !value || value === FILTER_ALL ? FILTER_ALL : value;
+  return (
+    a.range === b.range &&
+    norm(a.source) === norm(b.source) &&
+    norm(a.employeeId) === norm(b.employeeId) &&
+    norm(a.model) === norm(b.model)
+  );
+}
+
 /** 工具条筛选框：和卡片同一套表面 + 发丝线，选中 / 展开时提亮 */
 const FILTER_TRIGGER =
-  "h-8 min-w-[112px] max-w-[180px] rounded-lg border border-border bg-surface-2 px-2.5 ui-type-note text-text-secondary transition-colors hover:border-border-strong hover:text-text aria-expanded:border-accent/60 aria-expanded:text-text";
+  "h-control-sm min-w-28 max-w-44 rounded-lg border border-border bg-surface-2 px-2.5 ui-type-note text-text-secondary transition-colors hover:border-border-strong hover:text-text aria-expanded:border-accent/60 aria-expanded:text-text";
+/** 页面主体最大宽度：数据看板用宽内容 token，而非聊天 / 预览的阅读宽度 */
+const CONTENT_WIDTH_CLASS =
+  "mx-auto flex w-full max-w-[var(--c-layout-wide)] flex-col gap-4";
+/** Top 榜 token 列的最小宽度，保证右对齐不发虚 */
+const TOKEN_COLUMN_MIN_WIDTH_CLASS = "min-w-14";
+/** 抽屉内构成明细的四列模板（色块 / 名称 / 数值 / 占比） */
+const BREAKDOWN_COLUMNS =
+  "grid grid-cols-[10px_minmax(0,1fr)_auto_44px] items-center gap-2";
+
+/** 热力图单格底色：无用量时中性浅底，有用量按比例取强调色浓度 */
+function heatmapCellBackground(value: number, ratio: number): string {
+  return value > 0
+    ? `color-mix(in srgb, var(--c-accent) ${Math.round(
+        8 + 92 * Math.pow(ratio, 1.4),
+      )}%, transparent)`
+    : "color-mix(in srgb, var(--c-text-muted) 8%, transparent)";
+}
 
 type ViewMode = "chart" | "table";
 const VIEW_OPTIONS: ReadonlyArray<{
@@ -106,7 +135,8 @@ function MetricCell({
   return (
     <div className="flex min-w-0 flex-col justify-center bg-surface-2 p-card">
       <div className="ui-type-note text-text-secondary">{label}</div>
-      <div className="mt-1 ui-type-display font-semibold tabular-nums text-text">
+                <div className="mt-1 ui-type-heading font-semibold tabular-nums text-text">
+
         {value}
         {unit && (
           <span className="ml-1 ui-type-note font-normal text-text-muted">
@@ -183,17 +213,20 @@ function RankCard({
           {rows.map((row, index) => (
             <div key={row.id} className="flex flex-col gap-1.5">
               <div className="flex items-baseline justify-between gap-3">
-                <span
-                  className="truncate ui-type-body text-text-secondary"
-                  title={row.label}
-                >
-                  {row.label}
-                </span>
+                <Tooltip content={row.label}>
+                  <span
+                    tabIndex={0}
+                    aria-label={row.label}
+                    className="truncate ui-type-body text-text-secondary"
+                  >
+                    {row.label}
+                  </span>
+                </Tooltip>
                 <span className="shrink-0 ui-type-note tabular-nums text-text">
                   {formatTokens(row.tokens)}
                 </span>
               </div>
-              <span className="h-1.5 overflow-hidden rounded-full bg-surface-3/70">
+              <span className="h-1.5 overflow-hidden rounded-full bg-surface-3">
                 <span
                   className="block h-full rounded-full"
                   style={{
@@ -206,10 +239,7 @@ function RankCard({
           ))}
         </div>
       )}
-      <div
-        className="mt-auto truncate whitespace-nowrap pt-4 ui-type-note text-text-muted"
-        title={note}
-      >
+      <div className="mt-auto truncate whitespace-nowrap pt-4 ui-type-note text-text-muted">
         {note}
       </div>
     </section>
@@ -253,7 +283,7 @@ function HeatmapCard({
       >
         {USAGE_WEEKDAY_ORDER.map((weekday) => (
           <div key={weekday} className="flex items-center gap-2">
-            <span className="w-5 shrink-0 text-right ui-type-micro tabular-nums text-text-muted">
+            <span className="w-5 shrink-0 text-right ui-type-sub tabular-nums text-text-muted">
               {weekdayNarrow(
                 new Date(2023, 0, 1 + weekday).getTime(),
                 locale,
@@ -263,19 +293,16 @@ function HeatmapCard({
               {matrix.cells[weekday].map((value, hour) => {
                 const ratio = matrix.max > 0 ? value / matrix.max : 0;
                 return (
-                  <span
-                    key={hour}
-                    className="h-3.5 rounded-sm"
-                    style={{
-                      background:
-                        value > 0
-                          ? `color-mix(in srgb, var(--c-accent) ${Math.round(
-                              8 + 92 * Math.pow(ratio, 1.4),
-                            )}%, transparent)`
-                          : `color-mix(in srgb, var(--c-text-muted) 8%, transparent)`,
-                    }}
-                    title={cellTitle(weekday, hour, value)}
-                  />
+                  <Tooltip key={hour} content={cellTitle(weekday, hour, value)}>
+                    <span
+                      tabIndex={0}
+                      aria-label={cellTitle(weekday, hour, value)}
+                      className="h-3.5 rounded-sm"
+                      style={{
+                        background: heatmapCellBackground(value, ratio),
+                      }}
+                    />
+                  </Tooltip>
                 );
               })}
             </div>
@@ -287,7 +314,7 @@ function HeatmapCard({
             {Array.from({ length: 24 }, (_, hour) => (
               <span
                 key={hour}
-                className="text-center ui-type-micro tabular-nums text-text-muted"
+                className="text-center ui-type-sub tabular-nums text-text-muted"
               >
                 {String(hour).padStart(2, "0")}
               </span>
@@ -341,16 +368,19 @@ function TopSessionsCard({
               >
                 {String(index + 1).padStart(2, "0")}
               </span>
-              <span
-                className="truncate ui-type-body text-text-secondary"
-                title={row.label}
-              >
-                {row.label}
-              </span>
+              <Tooltip content={row.label}>
+                <span
+                  tabIndex={0}
+                  aria-label={row.label}
+                  className="truncate ui-type-body text-text-secondary"
+                >
+                  {row.label}
+                </span>
+              </Tooltip>
               <span className="ui-type-note tabular-nums text-text-muted">
                 {formatMoney(row.costUsd)}
               </span>
-              <span className="min-w-[52px] text-right ui-type-body tabular-nums text-text">
+              <span className={`${TOKEN_COLUMN_MIN_WIDTH_CLASS} text-right ui-type-body tabular-nums text-text`}>
                 {formatTokens(row.tokens)}
               </span>
             </div>
@@ -410,10 +440,7 @@ function BreakdownSection({
       </div>
       <div className="mt-3 flex flex-col gap-2.5">
         {items.map((item) => (
-          <div
-            key={item.key}
-            className="grid grid-cols-[10px_minmax(0,1fr)_auto_44px] items-center gap-2"
-          >
+          <div key={item.key} className={BREAKDOWN_COLUMNS}>
             <span
               aria-hidden
               className="h-2 w-2 rounded-sm"
@@ -511,7 +538,7 @@ function BucketDrawer({
           }))}
         />
 
-        <div className="border-t border-border/70 pt-3 ui-type-note leading-relaxed text-text-muted">
+        <div className="border-t border-border/70 pt-3 ui-type-note text-text-muted">
           {t("usage.breakdown.note")}
         </div>
       </DrawerBody>
@@ -552,6 +579,7 @@ export function UsageView() {
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<UsageBucket | null>(null);
   const [tick, setTick] = useState(0);
@@ -625,7 +653,12 @@ export function UsageView() {
     () => window.clearTimeout(usageTimerRef.current),
   );
 
-  const shownRange = summary?.range ?? range;
+  /** 当前 summary 是否对应当前筛选；不等时说明界面正在展示上一帧旧数据 */
+  const summaryMatchesQuery =
+    summary !== null &&
+    summary.query !== undefined &&
+    sameUsageQuery(summary.query, query);
+  const shownRange = summary?.query?.range ?? summary?.range ?? range;
   const totals = summary?.totals;
   const totalTokens = totals?.tokens.total ?? 0;
   const avgPerTurn = totals && totals.turns > 0 ? totalTokens / totals.turns : 0;
@@ -714,17 +747,30 @@ export function UsageView() {
     [t],
   );
 
-  const exportExcel = useCallback(() => {
-    if (!summary) return;
+  const exportExcel = useCallback(async () => {
+    // 只导出与当前筛选匹配的数据：请求仍在途 / 上次刷新失败时旧数据不能冒充新筛选
+    if (!summary || !summaryMatchesQuery || refreshing || exporting) return;
+    const dataQuery = summary.query ?? query;
+    const querySource = dataQuery.source ?? FILTER_ALL;
+    const queryEmployee = dataQuery.employeeId ?? FILTER_ALL;
+    const queryModel = dataQuery.model ?? FILTER_ALL;
     /* 文件名带上筛选上下文：不同筛选导出的文件不会互相覆盖语义 */
     const filterTags = [
-      source !== FILTER_ALL ? usageSourceLabel(source, locale) : null,
-      employeeId !== FILTER_ALL
-        ? (employeeOptions.find((o) => o.value === employeeId)?.label ??
-          employeeId)
+      querySource !== FILTER_ALL
+        ? usageSourceLabel(querySource, locale)
         : null,
-      model !== FILTER_ALL
-        ? (modelOptions.find((o) => o.value === model)?.label ?? model)
+      queryEmployee !== FILTER_ALL
+        ? queryEmployee === FILTER_NONE
+          ? t("usage.filter.genericAssistant")
+          : (employeeOptions.find((o) => o.value === queryEmployee)?.label ??
+            t("usage.filter.deletedEmployee"))
+        : null,
+      queryModel !== FILTER_ALL
+        ? (modelOptions.find((o) => o.value === queryModel)?.label ??
+          usageModelLabel(
+            queryModel === FILTER_DEFAULT_MODEL ? null : queryModel,
+            locale,
+          ))
         : null,
     ]
       .filter(Boolean)
@@ -739,34 +785,38 @@ export function UsageView() {
         generatedAt: Date.now(),
       },
     });
-    const blob = new Blob([buffer], {
-      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `nova-usage-${shownRange}${
+    const fileName = `nova-usage-${shownRange}${
       filterTags ? `-${filterTags}` : ""
     }-${new Date().toISOString().slice(0, 10)}.xlsx`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1200);
-    toast.info(
-      filterTags
-        ? t("usage.exportToast", {
-            range: shownRangeLabel,
-            filters: filterTags,
-          })
-        : t("usage.exportToastNoFilters", { range: shownRangeLabel }),
-    );
+    setExporting(true);
+    try {
+      /* 走主进程保存框写盘：用户取消返回 null，不提示成功 */
+      const savedPath = await ipc.exportUsageWorkbook(
+        fileName,
+        new Uint8Array(buffer),
+      );
+      if (!savedPath) return;
+      toast.info(
+        filterTags
+          ? t("usage.exportToast", {
+              range: shownRangeLabel,
+              filters: filterTags,
+            })
+          : t("usage.exportToastNoFilters", { range: shownRangeLabel }),
+      );
+    } catch (err) {
+      toast.error(toMessage(err), 5000);
+    } finally {
+      setExporting(false);
+    }
   }, [
     summary,
+    summaryMatchesQuery,
+    refreshing,
+    exporting,
     shownRange,
     shownRangeLabel,
-    source,
-    employeeId,
-    model,
+    query,
     employeeOptions,
     modelOptions,
     locale,
@@ -861,7 +911,6 @@ export function UsageView() {
       <Page>
         <PageHeader
         title={t("usage.title")}
-        hue="blue"
         icon={<ChartNoAxesCombined className="h-4 w-4" />}
         subtitle={t("usage.subtitle")}
         actions={
@@ -876,7 +925,14 @@ export function UsageView() {
               size="sm"
               icon={<Download className="h-4 w-4" />}
               onClick={exportExcel}
-              disabled={!summary || summary.totals.turns === 0}
+              loading={exporting}
+              disabled={
+                !summary ||
+                !summaryMatchesQuery ||
+                refreshing ||
+                exporting ||
+                summary.totals.turns === 0
+              }
             >
               {t("usage.exportExcel")}
             </Button>
@@ -903,7 +959,6 @@ export function UsageView() {
           options={employeeOptions}
           className={FILTER_TRIGGER}
           aria-label={t("usage.filter.byEmployee")}
-          minMenuWidth={180}
         />
         <Select
           value={model}
@@ -911,7 +966,6 @@ export function UsageView() {
           options={modelOptions}
           className={FILTER_TRIGGER}
           aria-label={t("usage.filter.byModel")}
-          minMenuWidth={180}
         />
       </PageToolbar>
 
@@ -921,9 +975,8 @@ export function UsageView() {
         ) : !summary && error ? (
           <ErrorState message={error} onRetry={reload} />
         ) : !summary ? null : summary.totals.turns === 0 ? (
-          <EmptyState
+                   <EmptyState
             icon={<ChartNoAxesCombined />}
-            hue="blue"
             title={
               hasFilters
                 ? t("usage.empty.filteredTitle")
@@ -949,12 +1002,15 @@ export function UsageView() {
           />
         ) : (
           <div
-            className={`mx-auto flex w-full max-w-[1240px] flex-col gap-4 transition-opacity ${
-              refreshing ? "opacity-55" : ""
+            className={`${CONTENT_WIDTH_CLASS} transition-opacity ${
+              refreshing || !summaryMatchesQuery ? "opacity-55" : ""
             }`}
           >
             {error && (
-              <div className="rounded-lg border border-error/30 bg-error-bg px-3 py-2 ui-type-note text-error">
+              <div
+                role="alert"
+                className="rounded-lg border border-error/30 bg-error-bg px-3 py-2 ui-type-note text-error"
+              >
                 {t("usage.refreshFailed", { error })}
               </div>
             )}
@@ -966,7 +1022,7 @@ export function UsageView() {
                     {t("usage.hero.totalLabel", { range: shownRangeLabel })}
                   </div>
                   <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                    <span className="ui-type-hero font-semibold tabular-nums text-text">
+                    <span className="ui-type-heading font-semibold tabular-nums text-text">
                       {formatTokens(totalTokens)}
                     </span>
                     <span className="ui-type-note text-text-muted">tokens</span>
@@ -1097,20 +1153,22 @@ export function UsageView() {
                   {composition.map((item) => {
                     const share =
                       totalTokens > 0 ? item.value / totalTokens : 0;
+                    const label = `${item.name} ${formatTokens(item.value)} · ${formatPct(share)}`;
                     return (
-                      <div
-                        key={item.key}
-                        className="flex min-w-0 items-center rounded-sm pl-1.5 ui-type-note font-semibold"
-                        style={{
-                          flexGrow: item.value,
-                          flexBasis: 0,
-                          background: item.color,
-                          color: "var(--c-chart-ink)",
-                        }}
-                        title={`${item.name} ${formatTokens(item.value)} · ${formatPct(share)}`}
-                      >
-                        {share >= 0.09 ? Math.round(share * 100) + "%" : ""}
-                      </div>
+                      <Tooltip key={item.key} content={label}>
+                        <div
+                          tabIndex={0}
+                          aria-label={label}
+                          className="flex min-w-0 items-center rounded-sm pl-1.5 ui-type-note font-semibold text-[color:var(--c-chart-ink)]"
+                          style={{
+                            flexGrow: item.value,
+                            flexBasis: 0,
+                            background: item.color,
+                          }}
+                        >
+                          {share >= 0.09 ? Math.round(share * 100) + "%" : ""}
+                        </div>
+                      </Tooltip>
                     );
                   })}
                 </div>
@@ -1122,7 +1180,7 @@ export function UsageView() {
                     return (
                       <div
                         key={item.key}
-                        className="grid grid-cols-[10px_minmax(0,1fr)_auto_44px] items-center gap-2 py-0.5"
+                        className={`${BREAKDOWN_COLUMNS} py-0.5`}
                       >
                         <span
                           aria-hidden
@@ -1148,7 +1206,7 @@ export function UsageView() {
                     <span className="ui-type-note text-text-secondary">
                       {t("usage.cacheHitRate")}
                     </span>
-                    <span className="ui-type-display font-semibold tabular-nums text-text">
+                    <span className="ui-type-title font-semibold tabular-nums text-text">
                       {formatPct(summary.cache.hitRate)}
                     </span>
                   </div>

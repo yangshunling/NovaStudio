@@ -6,7 +6,8 @@
  * 因此这里以数据库里的工作区列表为准做一次校验。
  */
 
-import * as db from "../../db/sqlite";
+import { getDbContext } from "../../db/default-context";
+import { listProjects } from "../../db/repositories/projects";
 import type { TerminalManager } from "../../terminal/manager";
 import { handle } from "../register";
 import { t } from "../../i18n";
@@ -23,8 +24,7 @@ function resolveWorkspaceCwd(cwd: string | undefined): string {
     throw new Error(t("workspaces.terminal.errors.cwdMissing"));
   }
   const target = normalizePath(cwd);
-  const project = db
-    .listProjects()
+  const project = listProjects(getDbContext())
     .find((item) => normalizePath(item.cwd) === target);
   if (!project) {
     throw new Error(t("workspaces.terminal.errors.cwdNotWorkspace"));

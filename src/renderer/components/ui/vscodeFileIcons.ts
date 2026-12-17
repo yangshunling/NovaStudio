@@ -1,5 +1,5 @@
 /**
- * 由 scripts/generate-vscode-file-icons.mjs 生成，请勿手工修改。
+ * 由 @iconify-json/vscode-icons 按白名单提取的本地图标数据，请勿手工修改。
  */
 
 export interface VscodeIconData {

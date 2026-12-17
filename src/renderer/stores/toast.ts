@@ -9,7 +9,7 @@
  * - 同时最多保留 MAX_TOASTS 条，新提醒插在最上面
  * - duration <= 0 表示不自动消失（需要用户手动关闭）
  * - 悬停 / 聚焦时暂停倒计时（pause），离开后按剩余时间续跑（resume）：
- *   正在读的提醒不应该在鼠标底下消失。剩余时间同时驱动进度条。
+ *   正在读的提醒不应该在鼠标底下消失。
  */
 
 import { create } from "zustand";
@@ -34,7 +34,7 @@ interface ToastItem {
   id: string;
   message: string;
   tone: ToastTone;
-  /** 自动消失时长（毫秒）；0 表示常驻。进度条按它计算总宽 */
+  /** 自动消失时长（毫秒）；0 表示常驻 */
   duration: number;
   action?: ToastAction;
   /** 倒计时暂停中（鼠标悬停 / 键盘聚焦） */

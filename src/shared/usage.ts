@@ -43,14 +43,6 @@ export function usageRangeLabel(
   return translate(locale, USAGE_RANGE_KEYS[range]);
 }
 
-export const USAGE_RANGE_LABELS: Record<UsageRange, string> = {
-  today: usageRangeLabel("today"),
-  "7d": usageRangeLabel("7d"),
-  "30d": usageRangeLabel("30d"),
-  "90d": usageRangeLabel("90d"),
-  all: usageRangeLabel("all"),
-};
-
 /** 四类 token 计数；total 为四项之和，统一在这里派生 */
 export interface UsageTokens {
   input: number;
@@ -114,6 +106,11 @@ interface UsageHourMatrix {
 
 export interface UsageSummary {
   range: UsageRange;
+  /**
+   * 生成这份汇总时使用的查询条件。
+   * 渲染层据此让展示与导出始终对应当前数据，而不是拿到新筛选却导出旧数据。
+   */
+  query: UsageQuery;
   granularity: UsageGranularity;
   from: number;
   to: number;
@@ -493,6 +490,40 @@ function emptyUsageHourMatrix(): UsageHourMatrix {
     max: 0,
     total: 0,
   };
+}
+
+/** 单个「星期 × 小时」格子的汇总（直接来自 SQL 聚合） */
+export interface UsageHourCell {
+  weekday: number;
+  hour: number;
+  tokens: number;
+}
+
+/**
+ * 把 SQL 直接按 星期 × 小时 分组的聚合结果转为热力图矩阵。
+ * weekday 与 Date.getDay() 一致（0 = 周日），hour 为 0–23。
+ */
+export function aggregateUsageHourCells(
+  rows: readonly UsageHourCell[],
+): UsageHourMatrix {
+  const matrix = emptyUsageHourMatrix();
+  for (const row of rows) {
+    if (
+      !Number.isInteger(row.weekday) ||
+      row.weekday < 0 ||
+      row.weekday > 6 ||
+      !Number.isInteger(row.hour) ||
+      row.hour < 0 ||
+      row.hour > 23
+    ) {
+      continue;
+    }
+    const tokens = Number.isFinite(row.tokens) ? Math.max(0, row.tokens) : 0;
+    matrix.cells[row.weekday][row.hour] += tokens;
+    matrix.total += tokens;
+  }
+  matrix.max = Math.max(0, ...matrix.cells.flat());
+  return matrix;
 }
 
 /**

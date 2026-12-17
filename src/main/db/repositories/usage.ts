@@ -11,8 +11,9 @@
  *   并在行上标记 cost_estimated=1，页面据此提示「含估算」。
  */
 
-import { getDb, prepare } from "../connection";
+import type { DbContext } from "../context";
 import type {
+  UsageHourCell,
   UsageSource,
   UsageTokens,
 } from "../../../shared/usage";
@@ -23,7 +24,7 @@ const USAGE_FILTER_ALL = "all";
 export const USAGE_FILTER_NONE = "__none__";
 export const USAGE_FILTER_DEFAULT_MODEL = "__default__";
 
-interface UsageFilter {
+export interface UsageFilter {
   source?: UsageSource | string | null;
   employeeId?: string | null;
   model?: string | null;
@@ -84,7 +85,7 @@ function num(value: unknown): number {
 }
 
 /** 写一行用量；费用缺省时按模型价目估算并标记 */
-export function recordUsageEvent(input: UsageRecordInput): void {
+export function recordUsageEvent(ctx: DbContext, input: UsageRecordInput): void {
   const tokens = input.tokens;
   const reportedCost = input.costUsd;
   const reported =
@@ -95,7 +96,7 @@ export function recordUsageEvent(input: UsageRecordInput): void {
     ? (reportedCost as number)
     : estimateUsageCostUsd(tokens, input.model);
 
-  prepare(
+  ctx.prepare(
     `INSERT INTO usage_events (
        session_id, project_id, source, employee_id, agent_id, model,
        input_tokens, cache_read_tokens, cache_write_tokens, output_tokens,
@@ -161,13 +162,13 @@ function buildWhere(
 }
 
 /** 区间总量（会话数按 session_id 去重，费用含估算标记） */
-export function aggregateUsage(
+export function aggregateUsage(ctx: DbContext,
   from: number,
   to: number,
   filters: UsageFilter,
 ): UsageAggregateRow {
   const where = buildWhere(from, to, filters);
-  const row = getDb()
+  const row = ctx
     .prepare(
       `SELECT
          COALESCE(SUM(input_tokens), 0) AS input,
@@ -203,7 +204,7 @@ export function aggregateUsage(
  * grouping=hour 用于「今日」；day 用于 7 / 30 / 90 天（周桶由上层再把日行
  * 合并成 7 天一段）。key 与 shared/usage.ts 的 localDayKey/localHourKey 一致。
  */
-export function listUsageGroups(
+export function listUsageGroups(ctx: DbContext,
   from: number,
   to: number,
   filters: UsageFilter,
@@ -214,7 +215,7 @@ export function listUsageGroups(
     grouping === "hour"
       ? "strftime('%Y-%m-%dT%H', created_at / 1000.0, 'unixepoch', 'localtime')"
       : "strftime('%Y-%m-%d', created_at / 1000.0, 'unixepoch', 'localtime')";
-  const rows = getDb()
+  const rows = ctx
     .prepare(
       `SELECT
          ${bucketExpr} AS bucket,
@@ -248,14 +249,45 @@ export function listUsageGroups(
   }));
 }
 
+/**
+ * 按「星期 × 小时」直接聚合 token 总量（热力图专用）。
+ * 结果最多 168 行，避免把完整的小时桶序列（可达成千上万行）经 SQL 搬进 JS。
+ */
+export function listUsageHourCells(
+  ctx: DbContext,
+  from: number,
+  to: number,
+  filters: UsageFilter,
+): UsageHourCell[] {
+  const where = buildWhere(from, to, filters);
+  const rows = ctx
+    .prepare(
+      `SELECT
+         CAST(strftime('%w', created_at / 1000.0, 'unixepoch', 'localtime') AS INTEGER) AS weekday,
+         CAST(strftime('%H', created_at / 1000.0, 'unixepoch', 'localtime') AS INTEGER) AS hour,
+         COALESCE(SUM(input_tokens + cache_read_tokens + cache_write_tokens + output_tokens), 0) AS tokens
+       FROM usage_events
+       WHERE ${where.sql}
+       GROUP BY weekday, hour
+       ORDER BY weekday ASC, hour ASC`,
+    )
+    .all(...where.params) as Array<Record<string, unknown>>;
+
+  return rows.map((row) => ({
+    weekday: num(row.weekday),
+    hour: num(row.hour),
+    tokens: num(row.tokens),
+  }));
+}
+
 /** 按数字员工聚合；employee_id 为 NULL 的分组由页面显示为「通用助手」 */
-export function listUsageByEmployee(
+export function listUsageByEmployee(ctx: DbContext,
   from: number,
   to: number,
   filters: UsageFilter,
 ): UsageBreakdownRowRaw[] {
   const where = buildWhere(from, to, filters);
-  const rows = getDb()
+  const rows = ctx
     .prepare(
       `SELECT
          employee_id AS id,
@@ -278,13 +310,13 @@ export function listUsageByEmployee(
 }
 
 /** 按模型聚合；model 为 NULL 的分组由页面显示为「默认模型」 */
-export function listUsageByModel(
+export function listUsageByModel(ctx: DbContext,
   from: number,
   to: number,
   filters: UsageFilter,
 ): UsageBreakdownRowRaw[] {
   const where = buildWhere(from, to, filters);
-  const rows = getDb()
+  const rows = ctx
     .prepare(
       `SELECT
          model AS id,
@@ -307,13 +339,13 @@ export function listUsageByModel(
 }
 
 /** 按工作区聚合；project_id 为 NULL 的分组由页面显示为「未关联工作区」 */
-export function listUsageByProject(
+export function listUsageByProject(ctx: DbContext,
   from: number,
   to: number,
   filters: UsageFilter,
 ): Array<UsageBreakdownRowRaw & { label: string | null }> {
   const where = buildWhere(from, to, filters, "ue.");
-  const rows = getDb()
+  const rows = ctx
     .prepare(
       `SELECT
          ue.project_id AS id,
@@ -346,14 +378,14 @@ export function listUsageByProject(
  * 空出的名额由仍然存在的会话按用量顺延补上。
  * 账本本身不删，区间总量 / 来源 / 员工等汇总仍包含已删除会话的历史消耗。
  */
-export function listUsageBySession(
+export function listUsageBySession(ctx: DbContext,
   from: number,
   to: number,
   filters: UsageFilter,
   limit: number,
 ): Array<UsageBreakdownRowRaw & { label: string | null }> {
   const where = buildWhere(from, to, filters, "ue.");
-  const rows = getDb()
+  const rows = ctx
     .prepare(
       `SELECT
          ue.session_id AS id,
@@ -383,11 +415,11 @@ export function listUsageBySession(
  * 筛选选项：只按时间范围统计，不受当前筛选影响，
  * 否则选了一个模型之后其他模型就从下拉里消失了。
  */
-export function usageFacetModels(
+export function usageFacetModels(ctx: DbContext,
   from: number,
   to: number,
 ): UsageFacetRowRaw[] {
-  const rows = getDb()
+  const rows = ctx
     .prepare(
       `SELECT
          model AS value,
@@ -406,18 +438,18 @@ export function usageFacetModels(
 }
 
 /** 账本最早一条记录的时间；用于判断上一周期是否有完整历史可比 */
-export function usageLedgerStartedAt(): number | null {
-  const row = getDb()
+export function usageLedgerStartedAt(ctx: DbContext): number | null {
+  const row = ctx
     .prepare("SELECT MIN(created_at) AS startedAt FROM usage_events")
     .get() as { startedAt?: unknown } | undefined;
   return typeof row?.startedAt === "number" ? row.startedAt : null;
 }
 
-export function usageFacetEmployees(
+export function usageFacetEmployees(ctx: DbContext,
   from: number,
   to: number,
 ): UsageFacetRowRaw[] {
-  const rows = getDb()
+  const rows = ctx
     .prepare(
       `SELECT
          employee_id AS value,

@@ -31,8 +31,9 @@ import {
   DrawerHeader,
 } from "../ui/Drawer";
 import { Button } from "../ui/Button";
+import { Tooltip } from "../ui/Tooltip";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
-import { Field, FORM_INPUT_CLASS as INPUT_CLASS } from "../ui/Field";
+import { Field, TextArea, TextInput } from "../ui/Field";
 import { EmployeeAvatar } from "./EmployeeAvatar";
 import { KnowledgeTab } from "./knowledge/KnowledgeTab";
 import { McpTab } from "./mcp/McpTab";
@@ -61,6 +62,8 @@ const TABS: ReadonlyArray<{
 import type { TranslationKey } from "@shared/i18n";
 
 const MAX_AVATAR_BYTES = 8 * 1024 * 1024;
+/** 系统提示词文本域的最小高度 */
+const PROMPT_MIN_HEIGHT_CLASS = "min-h-60";
 
 /** 草稿默认值 */
 function emptyDraft(): DigitalEmployeeDraft {
@@ -310,9 +313,16 @@ export function EmployeeDrawer({
           </div>
           <div className="flex min-w-0 items-center gap-2">
             {error && (
-              <span className="max-w-56 truncate ui-type-sub text-error" title={error}>
-                {error}
-              </span>
+              <Tooltip content={error}>
+                <span
+                  role="alert"
+                  tabIndex={0}
+                  aria-label={error}
+                  className="max-w-56 truncate ui-type-sub text-error"
+                >
+                  {error}
+                </span>
+              </Tooltip>
             )}
             <Button onClick={() => void requestClose()}>
               {t("common.cancel")}
@@ -374,14 +384,14 @@ function ProfileTab({
               {t("assets.emp.uploadAvatar")}
             </Button>
             {draft.avatar && (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<Eraser className="h-3.5 w-3.5" />}
                 onClick={() => update({ avatar: null })}
-                className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 ui-type-note text-text-muted transition-colors hover:bg-surface-hover hover:text-error"
               >
-                <Eraser className="h-3.5 w-3.5" />
                 {t("assets.emp.remove")}
-              </button>
+              </Button>
             )}
           </div>
           <p className="mt-1.5 ui-type-sub text-text-muted">
@@ -392,38 +402,38 @@ function ProfileTab({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label={t("assets.emp.name")} required>
-          <input
+          <TextInput
             value={draft.name}
             onChange={(event) => update({ name: event.target.value })}
             placeholder={t("assets.emp.namePlaceholder")}
-            className={INPUT_CLASS}
             autoFocus
           />
         </Field>
         <Field label={t("assets.emp.role")}>
-          <input
+          <TextInput
             value={draft.role}
             onChange={(event) => update({ role: event.target.value })}
             placeholder={t("assets.emp.rolePlaceholder")}
-            className={INPUT_CLASS}
           />
         </Field>
       </div>
 
-      <Field
-        label={t("assets.emp.systemPrompt")}
-        hint={t("assets.emp.systemPromptHint")}
-      >
-        <textarea
-          value={draft.systemPrompt}
-          onChange={(event) => update({ systemPrompt: event.target.value })}
-          rows={12}
-          placeholder={t("assets.emp.systemPromptPlaceholder")}
-          className={`${INPUT_CLASS} min-h-[240px] resize-y ui-type-code`}
-        />
-      </Field>
-      <div className="-mt-2 text-right ui-type-sub text-text-muted">
-        {t("assets.emp.chars", { count: draft.systemPrompt.length })}
+      <div>
+        <Field
+          label={t("assets.emp.systemPrompt")}
+          hint={t("assets.emp.systemPromptHint")}
+        >
+          <TextArea
+            value={draft.systemPrompt}
+            onChange={(event) => update({ systemPrompt: event.target.value })}
+            rows={12}
+            placeholder={t("assets.emp.systemPromptPlaceholder")}
+            className={`${PROMPT_MIN_HEIGHT_CLASS} resize-y ui-type-code`}
+          />
+        </Field>
+        <div className="mt-1 text-right ui-type-sub text-text-muted">
+          {t("assets.emp.chars", { count: draft.systemPrompt.length })}
+        </div>
       </div>
     </div>
   );

@@ -6,8 +6,12 @@
  *
  * 外描边用 ring 而非 border：border-box 下 border 会吃掉 2px 内容区，
  * 与同尺寸的通用助手图片并排时会明显小一圈。ring 不占布局尺寸。
+ *
+ * 尺寸由 --avatar-size 驱动：外框宽高取该变量，首字与兜底图标按 0.4 比例
+ * 用 calc 派生，避免在组件里维护多套字号 / 图标尺寸。
  */
 
+import type { CSSProperties } from "react";
 import { Bot } from "lucide-react";
 import type { DigitalEmployeeDraft } from "@shared/types";
 import { useT } from "../../i18n";
@@ -23,11 +27,18 @@ export function EmployeeAvatar({
 }) {
   const t = useT();
   const initial = employee.name.trim().slice(0, 1).toUpperCase();
+  const sizeVar = `var(--avatar-size, ${size}px)`;
 
   return (
     <span
-      style={{ width: size, height: size }}
-      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-2 ring-1 ring-border ${className}`}
+      style={
+        {
+          "--avatar-size": `${size}px`,
+          width: sizeVar,
+          height: sizeVar,
+        } as CSSProperties
+      }
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-2 ring-1 ring-border ui-type-body leading-none text-text-secondary ${className}`}
     >
       {employee.avatar ? (
         <img
@@ -38,15 +49,19 @@ export function EmployeeAvatar({
         />
       ) : initial ? (
         <span
-          className="font-medium text-text-secondary"
-          style={{ fontSize: Math.round(size * 0.4) }}
+          aria-hidden
+          style={{ fontSize: `calc(${sizeVar} * 0.4)` }}
         >
           {initial}
         </span>
       ) : (
         <Bot
+          aria-hidden
           className="text-text-muted"
-          style={{ width: Math.round(size * 0.4), height: Math.round(size * 0.4) }}
+          style={{
+            width: `calc(${sizeVar} * 0.4)`,
+            height: `calc(${sizeVar} * 0.4)`,
+          }}
         />
       )}
     </span>

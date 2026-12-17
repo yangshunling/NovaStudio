@@ -5,6 +5,7 @@
 import { Plus, Trash2, type LucideIcon } from "lucide-react";
 import { Button } from "../ui/Button";
 import { EmptyBlock } from "../ui/EmptyState";
+import { Tooltip } from "../ui/Tooltip";
 import { useT } from "../../i18n";
 
 /**
@@ -35,15 +36,16 @@ export function BindAction({
   }
 
   return (
-    <button
-      type="button"
-      onClick={onRemove}
-      title={t("assets.bind.removeFromEmployee")}
-      className="flex shrink-0 items-center gap-1 rounded-lg border border-error/25 bg-error-bg px-2.5 py-1.5 ui-type-label text-error transition-colors hover:bg-error/10"
-    >
-      <Trash2 className="h-3 w-3" />
-      {t("assets.bind.remove")}
-    </button>
+    <Tooltip content={t("assets.bind.removeFromEmployee")}>
+      <Button
+        variant="dangerSoft"
+        size="xs"
+        icon={<Trash2 className="h-3 w-3" />}
+        onClick={onRemove}
+      >
+        {t("assets.bind.remove")}
+      </Button>
+    </Tooltip>
   );
 }
 
@@ -56,7 +58,5 @@ export function EmptyTab({
   text: string;
   hint?: string;
 }) {
-  return (
-    <EmptyBlock icon={<Icon />} title={text} description={hint} />
-  );
+  return <EmptyBlock icon={<Icon />} title={text} description={hint} />;
 }

@@ -6,6 +6,7 @@
  */
 
 import { AlertTriangle, KeyRound, Plug, Upload } from "lucide-react";
+import { IconButton } from "../../ui/IconButton";
 import { ipc } from "../../../lib/ipc";
 import {
   useAssetCatalog,
@@ -139,10 +140,7 @@ export function McpTab({
                 </BindChip>
               )}
             </AssetBindName>
-            <p
-              title={asset.path}
-              className="mt-0.5 truncate ui-type-code text-text-muted"
-            >
+            <p className="mt-0.5 truncate ui-type-code text-text-muted">
               {asset.path}
             </p>
           </>
@@ -169,10 +167,7 @@ export function McpTab({
                 <BindChip tone="error">{t("assets.mcpTab.invalid")}</BindChip>
               )}
             </AssetBindName>
-            <p
-              title={binding.command || undefined}
-              className="mt-0.5 truncate ui-type-code text-text-muted"
-            >
+            <p className="mt-0.5 truncate ui-type-code text-text-muted">
               {binding.command || "—"}
             </p>
           </>
@@ -180,14 +175,13 @@ export function McpTab({
       }}
       renderOrphanActions={(binding, index) =>
         binding.assetId ? null : (
-          <button
-            type="button"
+          <IconButton
+            icon={<Upload className="h-4 w-4" />}
+            label={t("assets.mcpTab.migrateTitle")}
+            size="sm"
+            tone="muted"
             onClick={() => void migrateLegacy(binding, index)}
-            title={t("assets.mcpTab.migrateTitle")}
-            className="shrink-0 rounded-md p-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
-          >
-            <Upload className="h-4 w-4" />
-          </button>
+          />
         )
       }
       renderOrphanNote={(binding, asset) => {

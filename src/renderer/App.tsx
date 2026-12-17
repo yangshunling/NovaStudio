@@ -19,6 +19,8 @@ import { useAutomationStore } from "./stores/automation";
 import { preloadAssets } from "./stores/assets";
 import { initUpdaterSync } from "./stores/updater";
 import { useAgentStream } from "./hooks/useAgentStream";
+import { useIpcSubscription } from "./hooks/useIpcSubscription";
+import { useMemoryStatusStore } from "./stores/memoryStatus";
 import { useEverOpened } from "./hooks/useEverOpened";
 import { loadSkinSettings } from "./hooks/useTheme";
 import { platform } from "./lib/ipc";
@@ -28,7 +30,7 @@ import type { TranslationKey } from "@shared/i18n";
 import { Sidebar } from "./components/app/Sidebar";
 import { WindowTitleBar } from "./components/app/WindowTitleBar";
 import { SessionsView } from "./components/chat/SessionsView";
-import { WorkspacePanel } from "./components/workspaces/WorkspacePanel";
+import { WorkspacePanelContainer } from "./components/workspaces/WorkspacePanelContainer";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { ToastViewport } from "./components/ui/ToastViewport";
 import { ConfirmDialog } from "./components/ui/ConfirmDialog";
@@ -63,6 +65,11 @@ const AgentsView = lazy(() =>
 const UsageView = lazy(() =>
   import("./components/usage/UsageView").then((m) => ({
     default: m.UsageView,
+  })),
+);
+const MemoryView = lazy(() =>
+  import("./components/memory/MemoryView").then((m) => ({
+    default: m.MemoryView,
   })),
 );
 const SkillsView = lazy(() =>
@@ -120,6 +127,9 @@ function ViewFallback() {
 
 export default function App() {
   useAgentStream();
+  useIpcSubscription("memory:archiveStatus", ({ building }) =>
+    useMemoryStatusStore.getState().setBuilding(building),
+  );
   const tr = useT();
   const language = useAppSettingsStore((s) => s.language);
 
@@ -234,8 +244,32 @@ export default function App() {
       console.error("[nova] 自动化任务加载失败：", err);
       toast.error(t("app.errors.loadAutomationTasks"), 5000);
     });
-    // 资产目录扫描一次即可：后续页面切换读缓存，外部变更由刷新按钮触发重扫
-    preloadAssets();
+    /*
+     * 资产目录扫描一次即可：后续页面切换读缓存，外部变更由刷新按钮触发重扫。
+     * 不在首屏同步发出：页面自身的 useAssetCatalog 会按需加载，这里延后到
+     * 首帧绘制后的空闲期（约 1.5s）再预热，避免和首屏数据争抢 IPC / 主线程。
+     */
+    let assetsTimer: ReturnType<typeof setTimeout> | null = null;
+    let assetsIdleId: number | null = null;
+    const scheduleAssetsPreload = (): void => {
+      assetsTimer = setTimeout(() => {
+        assetsTimer = null;
+        preloadAssets();
+      }, 1500);
+    };
+    const assetsFrame = requestAnimationFrame(() => {
+      if (typeof window.requestIdleCallback === "function") {
+        assetsIdleId = window.requestIdleCallback(
+          () => {
+            assetsIdleId = null;
+            scheduleAssetsPreload();
+          },
+          { timeout: 2000 },
+        );
+      } else {
+        scheduleAssetsPreload();
+      }
+    });
     /*
      * 首屏稳定后再预热 Shiki（2.7MB 语言包 + 622KB wasm）。
      * 动态 import 保证它不进入首屏依赖图；延后到 4 秒并交给空闲回调，
@@ -248,7 +282,12 @@ export default function App() {
           // 预热失败不影响按需加载
         });
     }, 4000);
-    return () => clearTimeout(prewarmTimer);
+    return () => {
+      clearTimeout(prewarmTimer);
+      cancelAnimationFrame(assetsFrame);
+      if (assetsIdleId !== null) window.cancelIdleCallback(assetsIdleId);
+      if (assetsTimer !== null) clearTimeout(assetsTimer);
+    };
   }, [detectAgents, loadProjects, loadSessions, loadTasks]);
 
   return (
@@ -278,6 +317,8 @@ export default function App() {
               <TriggersView />
             ) : viewMode === "agents" ? (
               <AgentsView />
+            ) : viewMode === "memory" ? (
+              <MemoryView />
             ) : viewMode === "usage" ? (
               <UsageView />
             ) : null}
@@ -301,8 +342,8 @@ export default function App() {
                * 窄窗口下工作区改为覆盖层：否则 1024 宽时侧栏 + 会话列表 +
                * 工作区会把对话正文压到 300px 左右，输入区几乎不可用。
                */
-              <div className="ui-workspace-dock flex shrink-0 max-[1400px]:absolute max-[1400px]:inset-y-0 max-[1400px]:right-0 max-[1400px]:z-40 max-[1400px]:shadow-[var(--c-shadow)]">
-                <WorkspacePanel project={workspacePanelProject} />
+              <div className="ui-workspace-dock ui-panel-shadow flex shrink-0 max-[1400px]:absolute max-[1400px]:inset-y-0 max-[1400px]:right-0 max-[1400px]:z-40">
+                <WorkspacePanelContainer project={workspacePanelProject} />
               </div>
             )}
           </div>
@@ -312,7 +353,7 @@ export default function App() {
           */}
           {workflowMounted && (
             <div className={viewMode === "workflow" ? "contents" : "hidden"}>
-              <Suspense fallback={null}>
+              <Suspense fallback={<ViewFallback />}>
                 <WorkflowsView />
               </Suspense>
             </div>
@@ -324,14 +365,14 @@ export default function App() {
           */}
           {workspacesMounted && (
             <div className={viewMode === "workspaces" ? "contents" : "hidden"}>
-              <Suspense fallback={null}>
+              <Suspense fallback={<ViewFallback />}>
                 <WorkspacesView />
               </Suspense>
             </div>
           )}
 
           {settingsMounted && (
-            <Suspense fallback={null}>
+            <Suspense fallback={<ViewFallback />}>
               <SettingsModal open={showSettings} />
             </Suspense>
           )}

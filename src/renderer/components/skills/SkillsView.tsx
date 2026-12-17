@@ -30,6 +30,7 @@ import {
 } from "../ui/Drawer";
 import { Button } from "../ui/Button";
 import { RefreshButton } from "../ui/RefreshButton";
+import { Spinner } from "../ui/Spinner";
 import {
   EmptyState,
   ErrorState,
@@ -39,6 +40,7 @@ import {
 import { SkeletonCardGrid } from "../ui/Skeleton";
 import { Page, PageBody, PageHeader } from "../ui/Page";
 import { SearchInput } from "../ui/SearchInput";
+import { Tooltip } from "../ui/Tooltip";
 import {
   CARD_DESCRIPTION,
   CARD_META,
@@ -55,7 +57,6 @@ import type {
   SkillFileDocument,
   SkillImportKind,
 } from "@shared/types";
-import { Spinner } from "../ui/Spinner";
 
 
 // ============================================================================
@@ -112,7 +113,6 @@ export function SkillsView() {
       {/* 顶栏 */}
       <PageHeader
         title={t("skills.title")}
-        hue="blue"
         count={skills.length}
         countSuffix={t("skills.countSuffix")}
         icon={<Sparkles className="h-4 w-4" />}
@@ -134,7 +134,6 @@ export function SkillsView() {
               variant="primary"
               onClick={() => handleImport("directory")}
               disabled={importing !== null}
-              title={t("skills.importTitle")}
               icon={
                 importing === "directory" ? (
                   <Spinner className="h-4 w-4" />
@@ -236,10 +235,7 @@ function SkillCard({
 
       {/* 校验问题只放在 tooltip 里等于没提示：把第一条直接写在卡片上 */}
       {!skill.valid && skill.problems.length > 0 && (
-        <p
-          className="mt-1.5 line-clamp-1 rounded-md bg-error-bg/60 px-2 py-1 ui-type-sub text-error"
-          title={skill.problems.join("\n")}
-        >
+        <p className="mt-1.5 line-clamp-1 rounded-md bg-error-bg px-2 py-1 ui-type-sub text-error">
           {skill.problems[0]}
         </p>
       )}
@@ -562,7 +558,7 @@ function SkillDrawer({
       onClose={onClose}
       requestClose={requestClose}
       ariaLabel={t("skills.drawerAria")}
-      widthClass="w-[960px]"
+      width="xl"
     >
       {/* 头部 */}
       <DrawerHeader>
@@ -585,14 +581,14 @@ function SkillDrawer({
             <div
               className={`rounded-lg border p-3 ${
                 skill.valid
-                  ? "border-border bg-surface-2/40"
+                  ? "border-border bg-surface-2"
                   : "border-error/40 bg-error-bg"
               }`}
             >
               <div className="flex items-start gap-2">
                 <AlertTriangle
                   className={`mt-0.5 h-4 w-4 shrink-0 ${
-                    skill.valid ? "text-agent-amber" : "text-error"
+                    skill.valid ? "text-warning" : "text-error"
                   }`}
                 />
                 <ul className="space-y-0.5 ui-type-body text-text-secondary">
@@ -630,7 +626,7 @@ function SkillDrawer({
         {/* 下半部分：左文件树，右文档内容 */}
         <div className="mt-4 flex min-h-0 flex-1 gap-3">
           {/* 左：技能目录下的全部文件 */}
-          <aside className="flex w-60 shrink-0 flex-col overflow-hidden rounded-lg border border-border">
+          <aside className="flex w-side-panel shrink-0 flex-col overflow-hidden rounded-lg border border-border">
             <div className="flex shrink-0 items-center justify-between border-b border-border px-3 py-2">
               <span className="ui-type-label text-text-secondary">
                 {t("skills.files")}
@@ -642,27 +638,18 @@ function SkillDrawer({
 
             <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
               {files === null ? (
-                <div className="flex items-center gap-2 px-2 py-3 ui-type-note text-text-muted">
-                  <Spinner className="h-3.5 w-3.5" />
-                  {t("skills.readingDir")}
-                </div>
+                <LoadingState size="compact" text={t("skills.readingDir")} />
               ) : filesError ? (
-                <div className="px-2 py-3 ui-type-note text-error">
-                  <p>
-                    {t("skills.readDirFailed", { error: filesError })}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setFilesReloadKey((value) => value + 1)}
-                    className="mt-2 rounded-md border border-border px-2 py-1 text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
-                  >
-                    {t("common.retry")}
-                  </button>
-                </div>
+                <ErrorState
+                  size="compact"
+                  title={t("skills.readDirFailedTitle")}
+                  message={filesError}
+                  onRetry={() => setFilesReloadKey((value) => value + 1)}
+                />
               ) : files.length === 0 ? (
-                <div className="px-2 py-3 ui-type-note text-text-muted">
+                <p className="px-2 py-3 ui-type-note text-text-muted">
                   {t("skills.dirEmpty")}
-                </div>
+                </p>
               ) : (
                 <SkillFileTree
                   nodes={tree}
@@ -691,10 +678,7 @@ function SkillDrawer({
                 label={
                   <>
                     <FileText className="h-3.5 w-3.5 shrink-0" />
-                    <span
-                      className="min-w-0 flex-1 truncate font-mono"
-                      title={activePath ?? ""}
-                    >
+                    <span className="min-w-0 flex-1 truncate ui-type-code">
                       {activePath ?? t("skills.noFileSelected")}
                     </span>
                   </>
@@ -708,40 +692,37 @@ function SkillDrawer({
 
             <div className="flex min-h-0 flex-1 flex-col p-2">
               {files === null ? (
-                <div className="flex flex-1 items-center justify-center rounded-lg border border-border bg-input-bg">
-                  <LoadingState
-                    size="compact"
-                    text={t("skills.readingSkillDir")}
-                  />
-                </div>
+                <LoadingState
+                  size="compact"
+                  className="flex-1"
+                  text={t("skills.readingSkillDir")}
+                />
               ) : filesError ? (
-                <div className="flex flex-1 items-center justify-center rounded-lg border border-error/40 bg-error-bg">
-                  <ErrorState
-                    size="compact"
-                    title={t("skills.readDirFailedTitle")}
-                    message={filesError}
-                    onRetry={() => setFilesReloadKey((value) => value + 1)}
-                  />
-                </div>
+                <ErrorState
+                  size="compact"
+                  className="flex-1"
+                  title={t("skills.readDirFailedTitle")}
+                  message={filesError}
+                  onRetry={() => setFilesReloadKey((value) => value + 1)}
+                />
               ) : !activePath ? (
-                <div className="flex flex-1 items-center justify-center rounded-lg border border-border bg-surface-2/40 p-4 ui-type-body text-text-muted">
+                <div className="flex flex-1 items-center justify-center rounded-lg border border-border bg-surface-2 p-4 ui-type-body text-text-muted">
                   {t("skills.noFilesInDir")}
                 </div>
               ) : loadingFile ? (
-                <div className="flex flex-1 items-center justify-center rounded-lg border border-border bg-input-bg">
-                  <LoadingState
-                    size="compact"
-                    text={t("skills.readingFile", { path: activePath })}
-                  />
-                </div>
+                <LoadingState
+                  size="compact"
+                  className="flex-1"
+                  text={t("skills.readingFile", { path: activePath })}
+                />
               ) : document?.binary ? (
-                <div className="flex flex-1 items-center justify-center rounded-lg border border-border bg-surface-2/40 p-4 ui-type-body text-text-muted">
+                <div className="flex flex-1 items-center justify-center rounded-lg border border-border bg-surface-2 p-4 ui-type-body text-text-muted">
                   {t("skills.binary")}
                 </div>
               ) : document ? (
                 <>
                   {document.truncated && (
-                    <p className="mb-1.5 shrink-0 ui-type-note text-agent-amber">
+                    <p className="mb-1.5 shrink-0 ui-type-note text-warning">
                       {t("skills.truncated")}
                     </p>
                   )}
@@ -753,7 +734,7 @@ function SkillDrawer({
                   />
                 </>
               ) : (
-                <div className="flex flex-1 flex-col items-center justify-center gap-1 rounded-lg border border-border bg-surface-2/40 p-4 text-center ui-type-body text-text-muted">
+                <div className="flex flex-1 flex-col items-center justify-center gap-1 rounded-lg border border-border bg-surface-2 p-4 text-center ui-type-body text-text-muted">
                   <span>{t("skills.cannotRead")}</span>
                   {fileError && (
                     <span className="max-w-full break-words ui-type-sub text-error">
@@ -865,7 +846,6 @@ function SkillFileTree({
               aria-label={
                 hasDraft ? t("skills.treeDirtyAria", { name: node.name }) : undefined
               }
-              title={node.relativePath}
               onClick={() =>
                 node.isDirectory
                   ? onToggle(node.relativePath)
@@ -876,7 +856,7 @@ function SkillFileTree({
                   ? "bg-surface-active text-text"
                   : "text-text-secondary hover:bg-surface-hover hover:text-text"
               }`}
-              style={{ paddingLeft: 6 + depth * 12 }}
+              style={{ paddingLeft: `calc(var(--c-space-inset) / 2 + ${depth} * 12px)` }}
             >
               {node.isDirectory ? (
                 <>
@@ -892,15 +872,17 @@ function SkillFileTree({
                   )}
                 </>
               ) : (
-                <FileText className="ml-[18px] h-3.5 w-3.5 shrink-0 text-text-muted" />
+                <FileText className="ml-4 h-3.5 w-3.5 shrink-0 text-text-muted" />
               )}
               <span className="min-w-0 flex-1 truncate">{node.name}</span>
               {hasDraft && (
-                <span
-                  aria-hidden
-                  title={t("skills.treeDirtyTitle")}
-                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
-                />
+                <Tooltip content={t("skills.treeDirtyTitle")}>
+                  <span
+                    role="img"
+                    aria-label={t("skills.treeDirtyTitle")}
+                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
+                  />
+                </Tooltip>
               )}
             </button>
 
@@ -936,7 +918,6 @@ function EmptySkills({
   const t = useT();
   return (
     <EmptyState
-      hue="blue"
       icon={<Sparkles />}
       title={t("skills.emptyTitle")}
       description={t("skills.emptyDesc")}
