@@ -525,6 +525,7 @@ export async function removeEmployeeRuntime(employeeId: string): Promise<void> {
 export function composeEmployeeChatPrompt(
   employee: DigitalEmployee,
   knowledgeSection: string,
+  memorySection = "",
 ): string {
   const identity = employee.role
     ? `你是「${employee.name}」，职位：${employee.role}。`
@@ -538,7 +539,13 @@ export function composeEmployeeChatPrompt(
     "上下文里每条用户消息都以「@回答者」开头，前缀只用于区分发言者，不是你回复的一部分；只有正文才是本轮任务。",
   ].join("");
 
-  return [identity, identityRule, employee.systemPrompt, knowledgeSection]
+  return [
+    identity,
+    identityRule,
+    employee.systemPrompt,
+    knowledgeSection,
+    memorySection,
+  ]
     .filter((part) => part && part.trim())
     .join("\n\n");
 }

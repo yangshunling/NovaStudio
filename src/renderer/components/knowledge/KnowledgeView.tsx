@@ -3,10 +3,10 @@
  *
  * 两栏结构（与工作流一致）：
  * - 左：知识库列表，新建 / 重命名 / 删除
- * - 右：当前知识库的文件与子文件夹，上传文件 / 文件夹、建文件夹、全文检索
- *   文本类文件可在 Nova 内预览编辑并进入索引，其余格式仅存储 / 系统程序打开
+ * - 右：当前知识库的文件与子文件夹，上传文件 / 文件夹、建文件夹
+ *   文本类文件可在 Nova 内预览编辑，其余格式仅存储 / 系统程序打开
  *
- * 知识库目录是唯一事实来源；页面只做索引与文件操作。
+ * 知识库目录是唯一事实来源；页面只做文件操作。
  * 数字员工在「知识库」标签页里勾选引用，工作流运行时注入给 Agent。
  */
 
@@ -15,7 +15,7 @@ import {
   MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator, } from "../ui/Menu";
 import { SortMenuItems } from "../ui/SortMenuItems";
 import {
-  ChevronRight, ExternalLink, FileText, Folder, FolderOpen, FolderPlus, FolderUp, GripVertical, Library, Pencil, Search, Trash2, Upload, Users } from "lucide-react";
+  ChevronRight, ExternalLink, FileText, Folder, FolderOpen, FolderPlus, FolderUp, GripVertical, Library, Pencil, Trash2, Upload, Users } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { formatBytes, isSameText, normalizeNewlines, toMessage } from "../../lib/utils";
 import { useContextMenu } from "../../hooks/useContextMenu";
@@ -33,7 +33,7 @@ import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { formatAssetTime } from "../asset/AssetUi";
 import { CodeTextarea, EditorBar } from "../asset/EditorUi";
 import { Field, TextArea, TextInput } from "../ui/Field";
-import { Page, PageBody, PageHeader, PageToolbar } from "../ui/Page";
+import { Page, PageBody, PageHeader } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
 import { RefreshButton } from "../ui/RefreshButton";
 import { SearchInput } from "../ui/SearchInput";
@@ -66,7 +66,6 @@ import { isTextFile } from "@shared/file-kinds";
 import type {
   KnowledgeBaseAsset,
   KnowledgeDocument,
-  KnowledgeSearchResult,
   KnowledgeUploadResult,
 } from "@shared/types";
 import { errorMessage } from "@shared/error";
@@ -114,17 +113,7 @@ export function KnowledgeView() {
   const [visibleDocCount, setVisibleDocCount] = useState(50);
   const visibleDocuments = documents.slice(0, visibleDocCount);
 
-  const [query, setQuery] = useState("");
-  /** 左侧知识库列表搜索（与右侧文档全文检索 query 相互独立） */
   const [baseQuery, setBaseQuery] = useState("");
-  const [scopeAll, setScopeAll] = useState(false);
-  const [searching, setSearching] = useState(false);
-  const [searchResult, setSearchResult] = useState<KnowledgeSearchResult | null>(
-    null,
-  );
-  /** 全文检索失败原因：失败时不展示旧结果，改为错误态 + 重试 */
-  const [searchError, setSearchError] = useState<string | null>(null);
-  const [searchTick, setSearchTick] = useState(0);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -171,12 +160,10 @@ export function KnowledgeView() {
       return;
     }
     if (selectedId && !bases.some((asset) => asset.id === selectedId)) {
-      // 选中项被外部删除后回退到第一个知识库：必须同时清空目录与检索状态，
+      // 选中项被外部删除后回退到第一个知识库：必须同时清空目录，
       // 否则新库会接着查询旧库的 subPath，看起来像是空目录 / 错误目录
       setSelectedId(bases[0]?.id ?? null);
       setSubPath("");
-      setQuery("");
-      setSearchResult(null);
     }
   }, [bases, selectedId]);
 
@@ -214,48 +201,7 @@ export function KnowledgeView() {
     setVisibleDocCount(50);
   }, [selectedId, subPath, version]);
 
-  // 全文检索：防抖 250ms；查询为空时回到文档列表
-  useEffect(() => {
-    const keyword = query.trim();
-    if (!keyword) {
-      setSearchResult(null);
-      setSearchError(null);
-      setSearching(false);
-      return;
-    }
-
-    let cancelled = false;
-    setSearching(true);
-    // 立即清掉上一次结果与错误：新关键词防抖 / 请求期间不展示旧命中，
-    // 避免用户把旧结果当成新查询的结果点开
-    setSearchResult(null);
-    setSearchError(null);
-    const timer = setTimeout(async () => {
-      try {
-        const result = await ipc.searchKnowledge(
-          keyword,
-          scopeAll ? undefined : (selectedId ?? undefined),
-        );
-        if (!cancelled) setSearchResult(result);
-      } catch (err) {
-        if (!cancelled) {
-          // 失败时清空旧结果并由结果区展示错误态；重试通过 searchTick 重新触发
-          setSearchResult(null);
-          setSearchError(toMessage(err));
-        }
-      } finally {
-        if (!cancelled) setSearching(false);
-      }
-    }, 250);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query, scopeAll, selectedId, searchTick]);
-
   const selected = bases.find((asset) => asset.id === selectedId) ?? null;
-  const searchingNow = query.trim().length > 0;
   const filteredBases = useFilteredList(bases, baseQuery, (asset) => [
     asset.name,
     asset.description,
@@ -308,7 +254,6 @@ export function KnowledgeView() {
     [employees],
   );
 
-  const crumbs = subPath ? subPath.split("/") : [];
   const allSelected =
     documents.length > 0 &&
     documents.every((document) => selectedPaths.has(document.relativePath));
@@ -321,8 +266,6 @@ export function KnowledgeView() {
   const selectBase = (id: string) => {
     setSelectedId(id);
     setSubPath("");
-    setQuery("");
-    setSearchResult(null);
   };
 
   /** 打开右键菜单，并顺带选中被右键的知识库 */
@@ -424,7 +367,6 @@ export function KnowledgeView() {
       }
       toast.success(t("assets.kb.deleted"));
       setSubPath("");
-      setQuery("");
       reload();
       setVersion((current) => current + 1);
     } catch (err) {
@@ -473,7 +415,6 @@ export function KnowledgeView() {
               }
               toolbar={
                 <SearchInput
-                  size="sm"
                   widthClass="w-full"
                   value={baseQuery}
                   onChange={setBaseQuery}
@@ -579,99 +520,19 @@ export function KnowledgeView() {
                     >
                       {t("assets.kb.uploadFiles")}
                     </Button>
+                    <RefreshButton
+                      loading={docsLoading}
+                      label={t("assets.kb.refresh")}
+                      tone="muted"
+                      onClick={() => void refresh()}
+                    />
                   </>
                 }
               />
 
-              {/* 面包屑 + 检索 */}
-              <PageToolbar>
-                <div className="flex min-w-0 flex-1 items-center gap-1 ui-type-note text-text-muted">
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    onClick={() => setSubPath("")}
-                    className={`truncate ${crumbs.length === 0 ? "text-text" : ""}`}
-                  >
-                    {selected?.name ?? t("assets.kb.allDocuments")}
-                  </Button>
-                  {crumbs.map((crumb, index) => {
-                    const path = crumbs.slice(0, index + 1).join("/");
-                    const active = index === crumbs.length - 1;
-                    return (
-                      <span key={path} className="flex min-w-0 items-center gap-1">
-                        <ChevronRight className="h-3 w-3 shrink-0 opacity-60" />
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          onClick={() => setSubPath(path)}
-                          className={`truncate ${active ? "text-text" : ""}`}
-                        >
-                          {crumb}
-                        </Button>
-                      </span>
-                    );
-                  })}
-                </div>
-
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <Tooltip
-                    content={
-                      scopeAll
-                        ? t("assets.kb.scopeAllTitle")
-                        : t("assets.kb.scopeCurrentTitle")
-                    }
-                  >
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      icon={<Library className="h-3 w-3" />}
-                      onClick={() => setScopeAll((value) => !value)}
-                      className={`border ${
-                        scopeAll
-                          ? "border-accent/30 bg-accent-soft font-medium text-accent"
-                          : "border-border text-text-secondary"
-                      }`}
-                    >
-                      {scopeAll
-                        ? t("assets.kb.scopeAll")
-                        : t("assets.kb.scopeCurrent")}
-                    </Button>
-                  </Tooltip>
-
-                  <SearchInput
-                    value={query}
-                    onChange={setQuery}
-                    placeholder={
-                      scopeAll
-                        ? t("assets.kb.searchAll")
-                        : t("assets.kb.searchCurrent")
-                    }
-                  />
-
-                  <RefreshButton
-                    loading={docsLoading}
-                    label={t("assets.kb.refresh")}
-                    tone="muted"
-                    onClick={() => void refresh()}
-                  />
-                </div>
-              </PageToolbar>
-
-              {/* 文档列表 / 检索结果 */}
+              {/* 文档列表 */}
               <PageBody>
-                {searchingNow ? (
-                  <SearchResults
-                    searching={searching}
-                    result={searchResult}
-                    error={searchError}
-                    onRetry={() => setSearchTick((tick) => tick + 1)}
-                    query={query}
-                    showKbName={scopeAll}
-                    onOpen={(kbId, relativePath) =>
-                      void openPreview({ kbId, relativePath })
-                    }
-                  />
-                ) : docsLoading ? (
+                {docsLoading ? (
                   <LoadingState
                     text={t("assets.kb.loadingDocs")}
                     className="h-60"
@@ -742,7 +603,6 @@ export function KnowledgeView() {
                             onClick={() => {
                               if (document.isDirectory) {
                                 setSubPath(document.relativePath);
-                                setQuery("");
                               } else if (selectedId) {
                                 void openPreview({
                                   kbId: selectedId,
@@ -762,23 +622,6 @@ export function KnowledgeView() {
                             </span>
                             {document.isDirectory && (
                               <ChevronRight className="h-3 w-3 shrink-0 text-text-muted" />
-                            )}
-                            {!document.isDirectory && !document.indexed && (
-                              <Tooltip
-                                content={
-                                  isTextFile(document.name)
-                                    ? t("assets.kb.unindexedTooLarge")
-                                    : t("assets.kb.unindexedNonText")
-                                }
-                              >
-                                <span
-                                  tabIndex={0}
-                                  aria-label={t("assets.kb.unindexed")}
-                                  className="shrink-0 ui-type-sub text-warning"
-                                >
-                                  {t("assets.kb.unindexed")}
-                                </span>
-                              </Tooltip>
                             )}
                           </button>
 
@@ -822,7 +665,7 @@ export function KnowledgeView() {
               </PageBody>
 
               {/* 批量操作条 */}
-              {selectedPaths.size > 0 && !searchingNow && (
+              {selectedPaths.size > 0 && (
                 <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-surface-2 px-card py-2">
                   <span className="ui-type-note text-text-secondary">
                     {t("assets.kb.selectedCount", {
@@ -958,136 +801,6 @@ export function KnowledgeView() {
         />
       )}
     </Page>
-  );
-}
-
-// ============================================================================
-// 检索结果
-// ============================================================================
-
-function SearchResults({
-  searching,
-  result,
-  error,
-  onRetry,
-  query,
-  showKbName,
-  onOpen,
-}: {
-  searching: boolean;
-  result: KnowledgeSearchResult | null;
-  error?: string | null;
-  onRetry?: () => void;
-  query: string;
-  showKbName: boolean;
-  onOpen: (kbId: string, relativePath: string) => void;
-}) {
-  const t = useT();
-  if (searching && !result) {
-    return <LoadingState text={t("assets.kb.searching")} className="h-60" />;
-  }
-
-  if (error) {
-    return (
-      <ErrorState
-        message={t("assets.kb.searchFailed", { error })}
-        onRetry={onRetry}
-      />
-    );
-  }
-
-  if (!result || result.hits.length === 0) {
-    return (
-      <EmptyState
-        size="compact"
-        icon={<Search />}
-        title={t("assets.kb.noMatches", { query: query.trim() })}
-        description={t("assets.kb.searchDesc")}
-      />
-    );
-  }
-
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center gap-2 px-1 pb-1 ui-type-note text-text-muted">
-        <span>
-          {t("assets.kb.resultsFound", { count: result.total })}
-          {result.total >= 50 ? t("assets.kb.maxShown") : ""}
-        </span>
-        {result.degraded && (
-          <Tooltip content={t("assets.kb.degradedTitle")}>
-            <span
-              tabIndex={0}
-              aria-label={t("assets.kb.degradedTitle")}
-              className="ui-type-sub text-warning"
-            >
-              {t("assets.kb.degraded")}
-            </span>
-          </Tooltip>
-        )}
-      </div>
-
-      {result.hits.map((hit) => (
-        <button
-          key={`${hit.kbId}:${hit.relativePath}`}
-          type="button"
-          onClick={() => onOpen(hit.kbId, hit.relativePath)}
-          className="flex w-full items-start gap-3 rounded-xl border border-border bg-surface-2 p-3 text-left transition-colors hover:border-border-strong hover:bg-surface-hover"
-        >
-          <FileTypeIcon name={hit.relativePath} size={20} className="mt-0.5 shrink-0" />
-          <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="truncate ui-type-item font-medium text-text">
-                {hit.relativePath.split("/").pop()}
-              </span>
-              {showKbName && (
-                <span className="shrink-0 ui-type-sub text-accent">
-                  {hit.kbName}
-                </span>
-              )}
-              <span className="truncate ui-type-sub text-text-muted">
-                {hit.relativePath}
-              </span>
-            </div>
-            <p className="mt-1 line-clamp-2 ui-type-body text-text-secondary">
-              <HighlightedSnippet text={hit.snippet} />
-            </p>
-          </div>
-          <ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0 text-text-muted" />
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** 把主进程返回的 \u0001 / \u0002 标记渲染为高亮 */
-function HighlightedSnippet({ text }: { text: string }) {
-  const parts = text.split(/(\u0001|\u0002)/);
-  let highlighted = false;
-
-  return (
-    <>
-      {parts.map((part, index) => {
-        if (part === "\u0001") {
-          highlighted = true;
-          return null;
-        }
-        if (part === "\u0002") {
-          highlighted = false;
-          return null;
-        }
-        return highlighted ? (
-          <mark
-            key={index}
-            className="rounded-sm bg-accent-soft px-0.5 font-medium text-accent"
-          >
-            {part}
-          </mark>
-        ) : (
-          <span key={index}>{part}</span>
-        );
-      })}
-    </>
   );
 }
 

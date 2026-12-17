@@ -32,17 +32,6 @@ import { getSetting } from "./db/repositories/settings";
 import { closeAllWorkspaceWatchers } from "./files/watcher";
 import { purgeLegacyWorkflowRuntimes } from "./workflow/artifacts";
 import { migrateLegacyAssets } from "./migration/legacy-assets";
-import {
-  listKnowledgeBases,
-  onKnowledgeBasesChanged,
-  syncKnowledgeIndex,
-} from "./knowledge/catalog";
-import {
-  configureKnowledgeWatcher,
-  requestKnowledgeSync,
-  startKnowledgeWatcher,
-  stopKnowledgeWatcher,
-} from "./knowledge/watcher";
 import { initUpdater } from "./updater";
 import { purgeStaleTempDirs } from "./utils/fs";
 import { logLifecycle } from "./utils/lifecycle-log";
@@ -423,43 +412,9 @@ async function bootstrap(): Promise<void> {
   initUpdater();
 
   /*
-   * 外部编辑（用户直接在资源管理器里改文件）不会经过 Nova 的写入接口：
-   * 监听各知识库目录事件驱动增量同步，内部带 24h 兜底全量扫描。
-   * 监听器本身不依赖 catalog，这里在装配层注入真实协作者。
-   */
-  configureKnowledgeWatcher({
-    listKnowledgeBases,
-    onKnowledgeBasesChanged,
-    syncKnowledgeIndex: (kbId) => syncKnowledgeIndex(kbId, getDbContext()),
-  });
-  startKnowledgeWatcher();
-
-  /*
-   * 后台补齐知识库全文索引：首次升级 / 外部新增的文件需要建一次索引。
-   * 延后到首屏稳定后执行，避免与窗口初始化、渲染层首屏 IPC 争抢主进程；
-   * syncKnowledgeIndex 内部按批让出事件循环，避免长时间阻塞。
-   */
-  const initialSyncTimer = setTimeout(() => {
-    void requestKnowledgeSync().catch((err) => {
-      console.warn(
-        "[knowledge] 启动索引失败：",
-        errorMessage(err),
-      );
-    });
-  }, 3000);
-
-  /*
    * 退出步骤：本文件拥有的资源就地登记；IPC 层创建的资源在 initIpcHandlers
    * 里登记。顺序由 order 决定，关库必须是最后一步。
    */
-  appLifecycle.register({
-    name: "knowledge-index",
-    order: 10,
-    run: () => {
-      clearTimeout(initialSyncTimer);
-      return stopKnowledgeWatcher();
-    },
-  });
   appLifecycle.register({
     name: "viewer-server",
     order: 50,

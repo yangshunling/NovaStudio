@@ -35,6 +35,7 @@ import { writeJsonFile } from "../../utils/fs";
 import { assertId } from "../../utils/ids";
 import { copySessionFileToProjects } from "./sessions";
 import { resolveEmployeeKnowledge } from "../../knowledge/runtime";
+import { resolveGlobalMemorySection } from "../../memory/inject";
 import {
   composeEmployeeChatPrompt,
   createDirLink,
@@ -220,6 +221,10 @@ export async function prepareClaudeChatRun(
 
   if (!employee) {
     const { home, warnings } = await ensureBaseHome(paths);
+    const memorySection =
+      purpose === "materialize"
+        ? ""
+        : await resolveGlobalMemorySection(session.id);
     return {
       configDir: home,
       env: { CLAUDE_CONFIG_DIR: home },
@@ -230,7 +235,9 @@ export async function prepareClaudeChatRun(
         "--system-prompt-snapshot",
         "off",
       ],
-      systemPrompt: BASE_CHAT_PROMPT,
+      systemPrompt: [BASE_CHAT_PROMPT, memorySection]
+        .filter((part) => part && part.trim())
+        .join("\n\n"),
       warnings,
     };
   }
@@ -247,6 +254,7 @@ export async function prepareClaudeChatRun(
   }
 
   const knowledge = await resolveEmployeeKnowledge(employee.knowledgeBases);
+  const memorySection = await resolveGlobalMemorySection(session.id);
   return {
     configDir: home,
     env: { CLAUDE_CONFIG_DIR: home },
@@ -257,7 +265,11 @@ export async function prepareClaudeChatRun(
       "--system-prompt-snapshot",
       "off",
     ],
-    systemPrompt: composeEmployeeChatPrompt(employee, knowledge.promptSection),
+    systemPrompt: composeEmployeeChatPrompt(
+      employee,
+      knowledge.promptSection,
+      memorySection,
+    ),
     warnings: [...warnings, ...knowledge.warnings],
   };
 }

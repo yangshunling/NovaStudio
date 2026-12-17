@@ -127,7 +127,6 @@ export const HANDLER_REGISTRY = {
   "knowledge:upload": "knowledge",
   "knowledge:uploadFolder": "knowledge",
   "knowledge:deleteDocuments": "knowledge",
-  "knowledge:search": "knowledge",
   "knowledge:readDocument": "knowledge",
   "knowledge:writeDocument": "knowledge",
   "knowledge:reveal": "knowledge",
@@ -173,5 +172,10 @@ export const HANDLER_REGISTRY = {
   "prompts:delete": "prompt",
   "usage:summary": "usage",
   "usage:facets": "usage",
+  "memory:list": "memory",
+  "memory:create": "memory",
+  "memory:update": "memory",
+  "memory:delete": "memory",
+  "memory:setPinned": "memory",
   "usage:export": "usage",
 } as const satisfies Record<IpcInvokeChannel, string>;

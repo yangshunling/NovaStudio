@@ -6,9 +6,15 @@
  */
 
 import { initialMigration } from "./001-initial";
+import { memoryMigration } from "./002-memory";
+import { dropKnowledgeSearchMigration } from "./003-drop-knowledge-search";
 import type { Migration } from "./types";
 
-export const MIGRATIONS: readonly Migration[] = [initialMigration];
+export const MIGRATIONS: readonly Migration[] = [
+  initialMigration,
+  memoryMigration,
+  dropKnowledgeSearchMigration,
+];
 
 export { backfillSortOrder, ensureColumn } from "./helpers";
 export {

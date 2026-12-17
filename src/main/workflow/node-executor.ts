@@ -46,6 +46,7 @@ import {
   type ExecutionReportKnowledgeBase,
 } from "./execution-report";
 import { resolveEmployeeKnowledge } from "../knowledge/runtime";
+import { resolveGlobalMemorySection } from "../memory/inject";
 import type { ApprovalDecision, ApprovalMap } from "./approval-gate";
 import {
   buildPrompt,
@@ -581,8 +582,6 @@ export function createNodeExecutor(deps: NodeExecutorDeps): NodeExecutor {
       : { bases: [], promptSection: "", warnings: [] };
     warnings.push(...knowledge.warnings);
 
-    const systemPrompt = buildSystemPrompt(employee, knowledge.promptSection);
-
     const session = createSession(ctx, 
       agentId,
       active.workspaceId,
@@ -597,6 +596,13 @@ export function createNodeExecutor(deps: NodeExecutorDeps): NodeExecutor {
       employee?.id ?? null,
     );
     active.sessions.add(session.id);
+
+    const memorySection = await resolveGlobalMemorySection(session.id);
+    const systemPrompt = buildSystemPrompt(
+      employee,
+      knowledge.promptSection,
+      memorySection,
+    );
 
     const opts: SessionOptions = {};
     if (systemPrompt) opts.systemPrompt = systemPrompt;

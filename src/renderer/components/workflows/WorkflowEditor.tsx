@@ -51,6 +51,7 @@ import claudeAvatarUrl from "../../assets/claude.png";
 import { Button } from "../ui/Button";
 import { Page } from "../ui/Page";
 import { Select } from "../ui/Select";
+import { SearchInput } from "../ui/SearchInput";
 import { WorkflowCanvas, WF_NODE_W } from "./WorkflowCanvas";
 import { defaultNodeConfig } from "./defaults";
 import {
@@ -1099,12 +1100,13 @@ function NodeInspector({
               {t("workflows.editor.inspector.executor")}
             </label>
             {employees.length > 3 && (
-              <input
+              <SearchInput
+                widthClass="w-full"
+                className="mb-2"
                 value={employeeQuery}
-                onChange={(event) => setEmployeeQuery(event.target.value)}
+                onChange={setEmployeeQuery}
                 placeholder={t("workflows.editor.inspector.searchExecutorPlaceholder")}
-                aria-label={t("workflows.editor.inspector.searchExecutor")}
-                className={`${INPUT_CLASS} mb-2`}
+                ariaLabel={t("workflows.editor.inspector.searchExecutor")}
               />
             )}
             <Select

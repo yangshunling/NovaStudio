@@ -790,7 +790,6 @@ export function WorkflowsView() {
             >
               <div className="px-1 pb-2">
                 <SearchInput
-                  size="sm"
                   widthClass="w-full"
                   value={workspaceQuery}
                   onChange={setWorkspaceQuery}

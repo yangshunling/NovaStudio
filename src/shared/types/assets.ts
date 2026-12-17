@@ -110,8 +110,6 @@ export interface KnowledgeDocument {
   isDirectory: boolean;
   size: number;
   updatedAt: number;
-  /** 是否已进入全文索引；非文本格式或超过索引上限的文件为 false */
-  indexed: boolean;
 }
 
 /** 数字员工绑定的知识库：只存引用，内容由知识库统一管理 */
@@ -130,26 +128,9 @@ export type KnowledgeWriteResult =
 export interface KnowledgeUploadResult {
   ok: boolean;
   uploaded: KnowledgeDocument[];
-  /** 部分文件被跳过或未索引时的提示（超大 / 同名改名 / 非文本格式等） */
+  /** 部分文件被跳过时的提示（超大 / 同名改名等） */
   warnings: string[];
   error?: string;
-}
-
-/** 全文检索命中的一条文档 */
-interface KnowledgeSearchHit {
-  kbId: string;
-  kbName: string;
-  relativePath: string;
-  /** 命中片段；\u0001 / \u0002 包裹高亮文字，由渲染层转换 */
-  snippet: string;
-}
-
-export interface KnowledgeSearchResult {
-  hits: KnowledgeSearchHit[];
-  total: number;
-  query: string;
-  /** 查询词过短（<3 字符），已降级为 LIKE 扫描 */
-  degraded: boolean;
 }
 
 /** 知识库文档正文（供预览抽屉使用） */

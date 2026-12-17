@@ -3,10 +3,9 @@
  *
  * 与 Skill / MCP 同构：磁盘目录是唯一事实来源。
  * - 每个知识库 = ~/.novastudio/knowledge/<slug>/，元信息存目录内 .kb.json
- * - 接受任意格式文件；只有文本类文件进入全文索引并被解析为正文
- * - 全文索引落在 SQLite FTS5（trigram），磁盘删除 / 外部修改由 watcher 事件驱动同步
+ * - 接受任意格式文件；文件直接落盘，不建全文索引 / 不复制正文到数据库
  *
- * 本模块只负责扫描、文件 CRUD 与索引同步；运行时如何注入给数字员工
+ * 本模块只负责扫描与文件 CRUD；运行时如何注入给数字员工
  * 在 knowledge/runtime.ts，IPC 选择框在 ipc/handlers/knowledge.ts。
  */
 
@@ -15,14 +14,6 @@ import { t } from "../i18n";
 import { copyFile, mkdir, readFile, readdir, rm, stat } from "fs/promises";
 import { basename, extname, join, relative, resolve, sep } from "path";
 import { isTextFile } from "../../shared/file-kinds";
-import type { DbContext } from "../db/context";
-import {
-  deleteKnowledgeDocument,
-  deleteKnowledgeDocumentsByKb,
-  getKnowledgeIndexMeta,
-  searchKnowledgeDocuments,
-  upsertKnowledgeDocument,
-} from "../db/repositories/knowledge";
 import { DATA_DIR, isInside, isInsideReal } from "../utils/paths";
 import { createCachedList } from "../utils/cached-list";
 import { walkDirectory, type WalkEntry } from "../utils/walk";
@@ -36,7 +27,6 @@ import type {
   KnowledgeDocument,
   KnowledgeDocumentContent,
   KnowledgeDocumentWriteResult,
-  KnowledgeSearchResult,
   KnowledgeUploadResult,
   KnowledgeWriteResult,
 } from "../../shared/types";
@@ -55,22 +45,15 @@ const ORDER_FILE = ".order.json";
 /** 单文件上限：100MB */
 const MAX_FILE_BYTES = 100 * 1024 * 1024;
 
-/** 进入全文索引的内容上限；更大的文件仍可浏览 / 注入，但检索只按文件名 */
-const INDEX_MAX_BYTES = 8 * 1024 * 1024;
-
 /** 预览抽屉读取上限 */
 const PREVIEW_MAX_BYTES = 2 * 1024 * 1024;
 
-/** 单个知识库的扫描 / 检索上限，避免异常目录拖垮主进程 */
+/** 单个知识库的扫描上限，避免异常目录拖垮主进程 */
 const MAX_SCAN_FILES = 5000;
 const MAX_SCAN_DEPTH = 12;
-const SEARCH_LIMIT = 50;
 
 /** 并发 stat / 目录读取的上限，避免同时打开过多文件句柄 */
 const SCAN_CONCURRENCY = 8;
-
-/** 全量索引时每处理多少个文档让出一次事件循环 */
-const INDEX_YIELD_EVERY = 10;
 
 interface KnowledgeMeta {
   name: string;
@@ -242,8 +225,6 @@ async function scanDocuments(root: string): Promise<ScanResult> {
           isDirectory: false,
           size: info.size,
           updatedAt: info.mtimeMs,
-          // 二进制文件不进入 FTS：内容不是 UTF-8 文本，索引出来只会是乱码
-          indexed: isTextFile(entry.name) && info.size <= INDEX_MAX_BYTES,
         };
       } catch {
         // 无权限 / 文件被占用：跳过，不影响其它文档
@@ -311,7 +292,7 @@ function toMetaAsset(
  * 没有缓存时会重复扫描同一批目录。1 秒窗口足以合并这些调用，
  * 又不会让外部新增的文件长时间不可见。
  *
- * 只需要 id / 名称 / 路径的入口（搜索、按 id 定位）走轻量缓存
+ * 只需要 id / 名称 / 路径的入口（按 id 定位）走轻量缓存
  * metaListCache：只读根目录与 .kb.json，不递归扫描文档。
  */
 const LIST_CACHE_MS = 1000;
@@ -448,33 +429,6 @@ export function listKnowledgeBases(): Promise<KnowledgeBaseAsset[]> {
   return listCache.get();
 }
 
-// ============================================================================
-// 目录变更通知（供 knowledge/watcher 重新对齐监听目标）
-// ============================================================================
-
-type KnowledgeBasesChangedListener = () => void;
-const knowledgeBasesChangedListeners = new Set<KnowledgeBasesChangedListener>();
-
-/** 订阅知识库新建 / 删除；返回取消订阅函数 */
-export function onKnowledgeBasesChanged(
-  listener: KnowledgeBasesChangedListener,
-): () => void {
-  knowledgeBasesChangedListeners.add(listener);
-  return () => {
-    knowledgeBasesChangedListeners.delete(listener);
-  };
-}
-
-function notifyKnowledgeBasesChanged(): void {
-  for (const listener of knowledgeBasesChangedListeners) {
-    try {
-      listener();
-    } catch {
-      // 监听方异常不能影响知识库本身的创建 / 删除
-    }
-  }
-}
-
 export async function getKnowledgeBase(
   id: string,
 ): Promise<KnowledgeBaseAsset | null> {
@@ -528,7 +482,6 @@ export async function listKnowledgeDocuments(
           isDirectory: true,
           size: 0,
           updatedAt: 0,
-          indexed: true,
         };
       }
 
@@ -542,7 +495,6 @@ export async function listKnowledgeDocuments(
           isDirectory: false,
           size: info.size,
           updatedAt: info.mtimeMs,
-          indexed: isTextFile(entry.name) && info.size <= INDEX_MAX_BYTES,
         };
       } catch {
         // 忽略读不到的文件
@@ -644,7 +596,6 @@ export async function createKnowledgeBase(
       // 顺序文件写入失败不影响创建：该知识库落到未排序组，按名称兜底
     });
     invalidateKnowledgeBaseCache();
-    notifyKnowledgeBasesChanged();
 
     return {
       ok: true,
@@ -711,13 +662,11 @@ export async function updateKnowledgeBase(
 
 export async function deleteKnowledgeBase(
   id: string,
-  ctx: DbContext,
 ): Promise<boolean> {
   const asset = await getKnowledgeBaseMeta(id);
   if (!asset) return false;
   try {
     await rm(asset.path, { recursive: true, force: true });
-    deleteKnowledgeDocumentsByKb(ctx, id);
     // 顺手清掉顺序文件里的条目，避免残留；失败不影响删除结果
     const order = await readOrderFile();
     if (order.includes(asset.slug)) {
@@ -726,7 +675,6 @@ export async function deleteKnowledgeBase(
       );
     }
     invalidateKnowledgeBaseCache();
-    notifyKnowledgeBasesChanged();
     return true;
   } catch {
     return false;
@@ -806,38 +754,10 @@ function uniqueDirectoryName(
   return candidate;
 }
 
-async function indexDocument(
-  asset: KnowledgeBaseLocation,
-  document: KnowledgeDocument,
-  ctx: DbContext,
-): Promise<void> {
-  const absolute = join(asset.path, document.relativePath);
-
-  if (!document.indexed) {
-    deleteKnowledgeDocument(ctx, asset.id, document.relativePath);
-    return;
-  }
-
-  try {
-    const content = await readFile(absolute, "utf8");
-    upsertKnowledgeDocument(ctx, {
-      kbId: asset.id,
-      relativePath: document.relativePath,
-      name: document.name,
-      size: document.size,
-      updatedAt: Math.floor(document.updatedAt),
-      content,
-    });
-  } catch {
-    // 索引失败不影响文件本身；下次检索同步时会重试
-  }
-}
-
 /** 一次上传的累积结果；文件与文件夹两种入口共用 */
 interface ImportStats {
   uploaded: KnowledgeDocument[];
   warnings: string[];
-  unindexed: number;
   /** 新建的目录数：上传空文件夹也算成功，只是没有文件 */
   createdDirs: number;
 }
@@ -846,7 +766,7 @@ interface ImportStats {
  * 复制单个文件到目标目录。
  *
  * 同名文件自动加序号，绝不覆盖用户已有资料；单个文件失败只写 warning，
- * 不中断整批上传。文本类文件复制后立即写全文索引。
+ * 不中断整批上传。
  */
 async function copyFileIntoKnowledge(options: {
   asset: KnowledgeBaseLocation;
@@ -854,9 +774,8 @@ async function copyFileIntoKnowledge(options: {
   targetDir: string;
   used: Set<string>;
   stats: ImportStats;
-  ctx: DbContext;
 }): Promise<void> {
-  const { asset, source, targetDir, used, stats, ctx } = options;
+  const { asset, source, targetDir, used, stats } = options;
   const sourceName = basename(source);
 
   try {
@@ -894,11 +813,8 @@ async function copyFileIntoKnowledge(options: {
       isDirectory: false,
       size: copied.size,
       updatedAt: copied.mtimeMs,
-      indexed: isTextFile(targetName) && copied.size <= INDEX_MAX_BYTES,
     };
     stats.uploaded.push(document);
-    if (!isTextFile(targetName)) stats.unindexed += 1;
-    await indexDocument(asset, document, ctx);
   } catch (err) {
     stats.warnings.push(
       t("assets.main.kb.warnEntry", {
@@ -924,9 +840,8 @@ async function copyDirectoryIntoKnowledge(options: {
   stats: ImportStats;
   depth: number;
   label: string;
-  ctx: DbContext;
 }): Promise<void> {
-  const { asset, sourceDir, targetDir, stats, depth, label, ctx } = options;
+  const { asset, sourceDir, targetDir, stats, depth, label } = options;
 
   if (depth > MAX_SCAN_DEPTH) {
     stats.warnings.push(
@@ -993,7 +908,6 @@ async function copyDirectoryIntoKnowledge(options: {
           stats,
           depth: depth + 1,
           label: entry.name,
-          ctx,
         });
       } catch (err) {
         stats.warnings.push(
@@ -1007,7 +921,7 @@ async function copyDirectoryIntoKnowledge(options: {
     }
 
     if (entry.isFile()) {
-      await copyFileIntoKnowledge({ asset, source, targetDir, used, stats, ctx });
+      await copyFileIntoKnowledge({ asset, source, targetDir, used, stats });
     }
   }
 }
@@ -1066,12 +980,6 @@ async function prepareImport(
 
 /** 汇总结果：至少一个成功才 ok；部分失败通过 warnings 返回 */
 function finishImport(stats: ImportStats, emptyError: string): KnowledgeUploadResult {
-  if (stats.unindexed > 0) {
-    stats.warnings.push(
-      t("assets.main.kb.warnUnindexed", { count: stats.unindexed }),
-    );
-  }
-
   if (stats.uploaded.length === 0 && stats.createdDirs === 0) {
     return {
       ok: false,
@@ -1088,13 +996,11 @@ function finishImport(stats: ImportStats, emptyError: string): KnowledgeUploadRe
 /**
  * 把若干外部文件复制进知识库的当前文件夹。
  * 接受任意格式；同名自动改名；部分失败时通过 warnings 返回。
- * 二进制文件照常保存，但不建立全文索引（结果里会给出一次汇总提示）。
  */
 export async function importKnowledgeFiles(
   id: string,
   parentPath: string,
   filePaths: string[],
-  ctx: DbContext,
 ): Promise<KnowledgeUploadResult> {
   const prepared = await prepareImport(id, parentPath);
   if (!prepared.ok) return prepared.result;
@@ -1102,7 +1008,6 @@ export async function importKnowledgeFiles(
   const stats: ImportStats = {
     uploaded: [],
     warnings: [],
-    unindexed: 0,
     createdDirs: 0,
   };
   for (const source of filePaths) {
@@ -1118,7 +1023,6 @@ export async function importKnowledgeFiles(
       targetDir: prepared.parent,
       used: prepared.used,
       stats,
-      ctx,
     });
   }
 
@@ -1135,7 +1039,6 @@ export async function importKnowledgeFolders(
   id: string,
   parentPath: string,
   folderPaths: string[],
-  ctx: DbContext,
 ): Promise<KnowledgeUploadResult> {
   const prepared = await prepareImport(id, parentPath);
   if (!prepared.ok) return prepared.result;
@@ -1143,7 +1046,6 @@ export async function importKnowledgeFolders(
   const stats: ImportStats = {
     uploaded: [],
     warnings: [],
-    unindexed: 0,
     createdDirs: 0,
   };
 
@@ -1203,7 +1105,6 @@ export async function importKnowledgeFolders(
         stats,
         depth: 1,
         label: sourceName,
-        ctx,
       });
       if (
         stats.uploaded.length === beforeFiles &&
@@ -1226,33 +1127,9 @@ export async function importKnowledgeFolders(
   return finishImport(stats, t("assets.main.kb.noDirs"));
 }
 
-async function collectDocumentPaths(
-  asset: KnowledgeBaseLocation,
-  target: string,
-): Promise<KnowledgeDocument[]> {
-  const info = await stat(target);
-  if (!info.isDirectory()) {
-    return [
-      {
-        name: basename(target),
-        relativePath: toPosix(relative(asset.path, target)),
-        isDirectory: false,
-        size: info.size,
-        updatedAt: info.mtimeMs,
-        indexed: info.size <= INDEX_MAX_BYTES,
-      },
-    ];
-  }
-  return (await scanDocuments(target)).documents.map((document) => ({
-    ...document,
-    relativePath: toPosix(relative(asset.path, join(target, document.relativePath))),
-  }));
-}
-
 export async function deleteKnowledgeDocuments(
   id: string,
   paths: string[],
-  ctx: DbContext,
 ): Promise<boolean> {
   const asset = await getKnowledgeBaseMeta(id);
   if (!asset || paths.length === 0) return false;
@@ -1271,11 +1148,7 @@ export async function deleteKnowledgeDocuments(
     }
 
     try {
-      const documents = await collectDocumentPaths(asset, target);
       await rm(target, { recursive: true, force: true });
-      for (const document of documents) {
-        deleteKnowledgeDocument(ctx, asset.id, document.relativePath);
-      }
     } catch {
       ok = false;
     }
@@ -1316,13 +1189,12 @@ export async function readKnowledgeDocument(
  * 保存知识库里的文本文件。
  *
  * 只允许覆盖已存在的文本类文件：路径必须在知识库内，
- * 写入后同步更新全文索引与知识库统计缓存。
+ * 写入后更新知识库统计缓存。
  */
 export async function writeKnowledgeDocument(
   id: string,
   relativePath: string,
   content: string,
-  ctx: DbContext,
 ): Promise<KnowledgeDocumentWriteResult> {
   const asset = await getKnowledgeBaseMeta(id);
   if (!asset) return { ok: false, error: t("assets.main.kb.notFound") };
@@ -1351,17 +1223,6 @@ export async function writeKnowledgeDocument(
   if (!written.ok) return written;
 
   const updated = await stat(target);
-  const document: KnowledgeDocument = {
-    name: basename(target),
-    relativePath: toPosix(relative(asset.path, target)),
-    isDirectory: false,
-    size: updated.size,
-    updatedAt: updated.mtimeMs,
-    indexed: updated.size <= INDEX_MAX_BYTES,
-  };
-
-  // 索引与统计都跟着文件走：保存后立即生效，搜索结果不会滞后
-  await indexDocument(asset, document, ctx);
   invalidateKnowledgeBaseCache();
 
   return {
@@ -1385,108 +1246,4 @@ export async function resolveDocumentPath(
   const target = resolveRelative(asset.path, relativePath);
   if (!target || !(await isInsideReal(asset.path, target))) return null;
   return target;
-}
-
-// ============================================================================
-// 全文检索
-// ============================================================================
-
-/**
- * 把磁盘状态同步到索引。
- *
- * 只读取 mtime / size 发生变化的文本文件；外部新增、修改、删除文件
- * 都会在下一次检索时被吸收。超过 INDEX_MAX_BYTES 的文件不建索引。
- */
-export async function syncKnowledgeIndex(
-  kbId: string | undefined,
-  ctx: DbContext,
-): Promise<void> {
-  const assets = await listKnowledgeBaseMeta();
-  const targets = kbId
-    ? assets.filter((asset) => asset.id === kbId)
-    : assets;
-
-  let indexedSinceYield = 0;
-  for (const asset of targets) {
-    const scan = await scanDocuments(asset.path);
-    const indexed = new Map(
-      getKnowledgeIndexMeta(ctx, asset.id).map((meta) => [
-        meta.relativePath,
-        meta,
-      ]),
-    );
-    const alive = new Set<string>();
-
-    for (const document of scan.documents) {
-      alive.add(document.relativePath);
-
-      if (!document.indexed) {
-        if (indexed.has(document.relativePath)) {
-          deleteKnowledgeDocument(ctx, asset.id, document.relativePath);
-        }
-        continue;
-      }
-
-      const previous = indexed.get(document.relativePath);
-      if (
-        previous &&
-        previous.size === document.size &&
-        Math.floor(previous.updatedAt) === Math.floor(document.updatedAt)
-      ) {
-        continue;
-      }
-      await indexDocument(asset, document, ctx);
-      // 启动期全量索引按批让出事件循环，避免连续读 / 写阻塞主进程
-      indexedSinceYield += 1;
-      if (indexedSinceYield >= INDEX_YIELD_EVERY) {
-        indexedSinceYield = 0;
-        await new Promise<void>((resolveYield) => setImmediate(resolveYield));
-      }
-    }
-
-    // 磁盘上已不存在的文档，同步删除索引
-    for (const path of indexed.keys()) {
-      if (!alive.has(path)) {
-        deleteKnowledgeDocument(ctx, asset.id, path);
-      }
-    }
-  }
-}
-
-export async function searchKnowledge(
-  query: string,
-  kbId: string | undefined,
-  ctx: DbContext,
-): Promise<KnowledgeSearchResult> {
-  const trimmed = query.trim();
-  if (!trimmed) {
-    return { hits: [], total: 0, query: trimmed, degraded: false };
-  }
-
-  // 索引同步已移出搜索路径（见 knowledge/watcher 的后台事件驱动同步），
-  // 搜索只读现有索引；上传 / 编辑 / 删除会在写入时立即更新索引。
-  // 这里只需要 id → 名称映射，使用不递归扫描文档的轻量列表。
-  const assets = await listKnowledgeBaseMeta();
-  const byId = new Map(assets.map((asset) => [asset.id, asset]));
-  const { rows, degraded } = searchKnowledgeDocuments(ctx, {
-    query: trimmed,
-    kbId,
-    limit: SEARCH_LIMIT,
-  });
-
-  const hits = rows
-    .filter((row) => byId.has(row.kbId))
-    .map((row) => ({
-      kbId: row.kbId,
-      kbName: byId.get(row.kbId)!.name,
-      relativePath: row.relativePath,
-      snippet: row.snippet,
-    }));
-
-  return {
-    hits,
-    total: hits.length,
-    query: trimmed,
-    degraded,
-  };
 }

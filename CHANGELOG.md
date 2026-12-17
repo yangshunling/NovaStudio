@@ -271,7 +271,7 @@
 **工程与文档**
 
 - 皮肤契约 `skins/contract.ts` 增加五个分区色可选 token；`verify-typography.mjs` 允许空会话入口使用 `ui-type-hero`。
-- `docs/18-页面与交互规格.md`、`docs/19-设计系统与皮肤.md`、`docs/20-设置与Agent配置.md` 同步设计规格与自动保存行为。
+- `docs/design/01-页面与交互规格.md`、`docs/design/02-设计系统与皮肤.md`、`docs/design/22-设置与Agent配置.md` 同步设计规格与自动保存行为。
 - README 改为单栏文档式排版，更新产品预览图与路线图。
 
 ### 修复
@@ -334,7 +334,7 @@
 
 - 皮肤契约新增可选 token 与派生 token `--c-font-size-entrance`，`verify:skins` 同步校验。
 - 终端保持纯黑，不随皮肤明暗切换；远端分支改为描边淡紫底，与本地分支形成实心 / 空心对比。
-- `docs/19-设计系统与皮肤.md` 更新为 Nova 双皮肤说明与旧皮肤迁移。
+- `docs/design/02-设计系统与皮肤.md` 更新为 Nova 双皮肤说明与旧皮肤迁移。
 
 ### 修复
 

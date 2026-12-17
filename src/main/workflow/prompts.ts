@@ -34,6 +34,7 @@ interface WorkflowPromptRun {
 export function buildSystemPrompt(
   employee: DigitalEmployee | null,
   knowledgeSection: string,
+  memorySection = "",
 ): string {
   return [
     employee
@@ -44,6 +45,7 @@ export function buildSystemPrompt(
     // 简介已从员工配置中移除，身份与职责统一由系统提示词表达
     employee?.systemPrompt ?? "",
     knowledgeSection,
+    memorySection,
     [
       "## 工作流协作约定",
       "你的最终回复会作为该节点的产物，交给下游节点使用。",

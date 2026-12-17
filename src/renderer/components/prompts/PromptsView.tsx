@@ -364,7 +364,6 @@ export function PromptsView() {
                 value={query}
                 onChange={setQuery}
                 placeholder={t("prompts.searchPlaceholder")}
-                size="sm"
                 widthClass="w-full"
               />
             }

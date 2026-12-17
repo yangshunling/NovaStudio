@@ -63,7 +63,7 @@ import { useAppSettingsStore } from "../../hooks/useAppSettings";
 
 const VIEW_TAB_IDS: TodoFilter[] = ["pending", "all", "done"];
 
-/** 页面内容与双栏布局的固定尺寸（与审计清单约定一致） */
+/** 页面内容与双栏布局的固定尺寸 */
 const CONTENT_WIDTH_CLASS = "mx-auto w-full max-w-[1120px]";
 const TWO_COLUMN_GRID_CLASS =
   "grid grid-cols-1 gap-6 min-[1080px]:grid-cols-[minmax(0,1fr)_300px]";

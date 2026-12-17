@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  buildMemoryArchivePrompt,
+  matchMemoryTrigger,
+  parseMemoryArchiveOps,
+} from "../src/shared/memory-archive.ts";
+
+test("关键词门禁：命中偏好 / 禁止 / 要求词", () => {
+  assert.equal(matchMemoryTrigger("以后回答先给结论"), "以后");
+  assert.equal(matchMemoryTrigger("不要写多余的注释"), "不要");
+  assert.equal(matchMemoryTrigger("请用中文回复我"), "请用");
+  assert.equal(matchMemoryTrigger("记得跑测试"), "记得");
+});
+
+test("关键词门禁：普通问答不命中", () => {
+  assert.equal(matchMemoryTrigger("今天天气怎么样"), null);
+  assert.equal(matchMemoryTrigger("帮我看看这个函数为什么报错"), null);
+  assert.equal(matchMemoryTrigger("特别感谢，先这样"), null);
+  assert.equal(matchMemoryTrigger(""), null);
+});
+
+test("归纳 prompt 带上本轮、上一轮与已有记忆", () => {
+  const prompt = buildMemoryArchivePrompt({
+    currentUser: "以后回答先给结论",
+    currentAssistant: "好的，之后我会先给结论。",
+    previousUser: "帮我解释一下这段代码",
+    previousAssistant: "这段代码做了三件事……",
+    existing: [
+      { id: "m1", kind: "communication", content: "用中文回答" },
+      { id: "m2", kind: "feedback", content: "不要编造结论" },
+    ],
+  });
+  assert.match(prompt, /以后回答先给结论/);
+  assert.match(prompt, /帮我解释一下这段代码/);
+  assert.match(prompt, /\[m1\] \(communication\) 用中文回答/);
+  assert.match(prompt, /语义对比/);
+  assert.match(prompt, /add/);
+  assert.match(prompt, /update/);
+  assert.match(prompt, /merge/);
+  assert.match(prompt, /skip/);
+});
+
+test("归纳 prompt：无上一轮与无已有记忆时给出占位", () => {
+  const prompt = buildMemoryArchivePrompt({
+    currentUser: "必须给结论",
+    currentAssistant: "",
+    existing: [],
+  });
+  assert.match(prompt, /无上一轮对话/);
+  assert.match(prompt, /暂无已有记忆/);
+});
+
+test("解析结构化 ops：纯 JSON 与代码围栏", () => {
+  const ops = parseMemoryArchiveOps(
+    JSON.stringify({
+      ops: [
+        {
+          op: "add",
+          targetId: "",
+          kind: "communication",
+          content: "回答先给结论，再给依据",
+          importance: 4,
+          confidence: 0.9,
+          reason: "用户明确要求",
+        },
+        {
+          op: "update",
+          targetId: "m1",
+          kind: "communication",
+          content: "回答先给结论，再给依据",
+          importance: 4,
+          confidence: 0.85,
+          reason: "更完整",
+        },
+        { op: "skip", targetId: "m2", reason: "已存在" },
+      ],
+    }),
+  );
+  assert.equal(ops.length, 3);
+  assert.equal(ops[0].op, "add");
+  assert.equal(ops[0].targetId, null);
+  assert.equal(ops[1].targetId, "m1");
+  assert.equal(ops[2].op, "skip");
+
+  const fenced = parseMemoryArchiveOps(
+    "```json\n{\"ops\":[{\"op\":\"skip\"}]}\n```",
+  );
+  assert.equal(fenced.length, 1);
+  assert.equal(fenced[0].op, "skip");
+});
+
+test("解析结构化 ops：兼容夹带说明文字并过滤非法 op", () => {
+  const ops = parseMemoryArchiveOps(
+    '结果如下：\n{"ops":[{"op":"add","kind":"feedback","content":"不要编造"},{"op":"unknown"}]}',
+  );
+  assert.equal(ops.length, 1);
+  assert.equal(ops[0].op, "add");
+  assert.equal(ops[0].content, "不要编造");
+});
+
+test("解析结构化 ops：非 JSON 或缺 ops 时抛错", () => {
+  assert.throws(() => parseMemoryArchiveOps("not json"));
+  assert.throws(() => parseMemoryArchiveOps("{\"foo\":[]}"));
+  assert.throws(() => parseMemoryArchiveOps(""));
+});

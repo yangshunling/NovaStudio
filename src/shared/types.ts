@@ -25,4 +25,5 @@ export * from "./types/workflow-run";
 export * from "./types/settings";
 export * from "./types/todos";
 export * from "./types/prompts";
+export * from "./types/memory";
 export * from "./types/misc";

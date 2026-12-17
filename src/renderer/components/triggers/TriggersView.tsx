@@ -379,7 +379,6 @@ export function TriggersView() {
               value={bindingQuery}
               onChange={setBindingQuery}
               placeholder={t("triggers.bindSearchPlaceholder")}
-              size="sm"
               widthClass="w-full"
               className="mb-2"
             />

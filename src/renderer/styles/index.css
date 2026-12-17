@@ -652,9 +652,11 @@ body {
  * 头像绝对定位在槽内（不参与 flex 布局），不再挤占正文宽度 —— 否则助手
  * 正文会比输入框窄一个「头像 + 间距」的宽度，左右两侧观感也不一致。
  * 槽宽 = 头像尺寸 + 10px 间距，头像正好落在内边距里，不产生横向溢出。
+ * 槽外再留出两倍页面级边距（2 × --c-space-card = 32px），窄窗口时消息历史
+ * 与输入区不会紧贴左右边缘。
  */
 .ui-chat-gutter {
-  padding-inline: calc(var(--c-size-avatar) + 10px);
+  padding-inline: calc(var(--c-size-avatar) + 10px + var(--c-space-card) * 2);
 }
 
 .ui-chat-avatar-left,
@@ -1445,30 +1447,211 @@ select.ui-ring {
 
 /* ============================================================================
  * Markdown 正文
- * ============================================================================ */
-/* 字号 / 行高由根节点的 .ui-type-prose 角色提供；这里只管结构边距，
- * 不再重写字体属性，避免两处各写一套互相打架。 */
-
-/* 首尾块外边距归零。
  *
- * 段落 / 列表 / 引用等自带 mb-2，容器（气泡、卡片）又有自己的内边距：
- * 末块的下边距会叠加到容器底部，使正文底部留白明显大于顶部。
- * 这里只处理直接子级即可覆盖常见结构。 */
-.nova-markdown > :first-child {
-  margin-top: 0;
+ * 排版规则集中在 .nova-markdown 内，MarkdownRenderer.tsx 只负责语义标签与
+ * 结构（对齐 / 列表符号 / 表格滚动容器 / 代码块交互）。
+ *
+ * 字号沿用排版角色量表（正文 body-lg / h1 display / h2 heading / h3 item），
+ * 保持改动前的阅读字号不变；间距统一用 em，跟随字号自适应。
+ * 标题前留大、后留小，让标题与段落之间形成稳定的阅读节奏。
+ *
+ * 根节点的基础字号 / 行高必须留在 @layer 外：要覆盖 .ui-type-prose 的
+ * 同名声明；其余元素规则放在 components 层，让 text-center 这类工具类
+ * 仍然可以覆盖对齐等单点样式。
+ * ============================================================================ */
+.nova-markdown {
+  font-size: var(--c-font-size-body-lg);
+  line-height: 1.75;
+  overflow-wrap: break-word;
 }
 
-.nova-markdown > :last-child {
-  margin-bottom: 0;
-}
+@layer components {
+  /* 首尾块外边距归零：块间距由下文规则负责，容器自身已有内边距 */
+  .nova-markdown > :first-child {
+    margin-top: 0;
+  }
 
-/* 内联代码 / 代码块 / 表格 / 引用的视觉由 MarkdownRenderer 的组件类负责，
- * 这里只保留链接色等无法用工具类表达的兜底，避免双份样式互相覆盖。 */
-.nova-markdown a {
-  color: var(--c-accent);
-}
-.nova-markdown a:hover {
-  text-decoration-color: var(--c-accent-hover);
+  .nova-markdown > :last-child {
+    margin-bottom: 0;
+  }
+
+  /* 段落 */
+  .nova-markdown p {
+    margin: 0.85em 0;
+  }
+
+  /* 标题：前留大、后留小 */
+  .nova-markdown h1,
+  .nova-markdown h2,
+  .nova-markdown h3,
+  .nova-markdown h4,
+  .nova-markdown h5,
+  .nova-markdown h6 {
+    color: var(--c-text);
+    font-weight: 600;
+  }
+  .nova-markdown h1 {
+    margin: 1.5em 0 0.6em;
+    font-size: var(--c-font-size-display);
+    line-height: 1.3;
+  }
+  .nova-markdown h2 {
+    margin: 1.45em 0 0.55em;
+    font-size: var(--c-font-size-heading);
+    line-height: 1.35;
+  }
+  .nova-markdown h3 {
+    margin: 1.3em 0 0.45em;
+    font-size: var(--c-font-size-body-lg);
+    line-height: 1.4;
+  }
+  .nova-markdown h4 {
+    margin: 1.15em 0 0.4em;
+    font-size: var(--c-font-size-body);
+    line-height: 1.45;
+  }
+  .nova-markdown h5,
+  .nova-markdown h6 {
+    margin: 1.05em 0 0.35em;
+    font-size: var(--c-font-size-body);
+    line-height: 1.5;
+  }
+  .nova-markdown h6 {
+    color: var(--c-text-secondary);
+  }
+
+  /* 列表：项间距与嵌套缩进 */
+  .nova-markdown ul,
+  .nova-markdown ol {
+    margin: 0.75em 0;
+    padding-left: 1.6em;
+  }
+  .nova-markdown li {
+    margin: 0.32em 0;
+  }
+  .nova-markdown li > p {
+    margin: 0.4em 0;
+  }
+  .nova-markdown li > ul,
+  .nova-markdown li > ol {
+    margin: 0.35em 0;
+  }
+  .nova-markdown ul.contains-task-list {
+    padding-left: 0.35em;
+  }
+  .nova-markdown li.task-list-item {
+    list-style: none;
+  }
+  .nova-markdown li.task-list-item > input[type="checkbox"] {
+    margin: 0 0.5em 0 0;
+    vertical-align: -0.05em;
+  }
+
+  /* 引用 */
+  .nova-markdown blockquote {
+    margin: 1.1em 0;
+    padding: 0.15em 0 0.15em 1.1em;
+    border-left: 3px solid var(--c-border-strong);
+    color: var(--c-text-secondary);
+  }
+  .nova-markdown blockquote > :first-child {
+    margin-top: 0;
+  }
+  .nova-markdown blockquote > :last-child {
+    margin-bottom: 0;
+  }
+
+  /* 行内代码 */
+  .nova-markdown :not(pre) > code {
+    padding: 0.15em 0.4em;
+    border: 1px solid var(--c-border);
+    border-radius: var(--c-radius-sm);
+    background: var(--c-surface-2);
+    color: var(--c-text);
+    font-family: var(--c-font-mono);
+    font-size: 0.88em;
+  }
+
+  /* 代码块（高亮前后同一套外框） */
+  .nova-markdown pre {
+    margin: 1.1em 0;
+    padding: 1em 1.15em;
+    border: 1px solid var(--c-border);
+    border-radius: var(--c-radius-lg);
+    background: var(--c-surface);
+    font-family: var(--c-font-mono);
+    font-size: var(--c-font-size-meta);
+    line-height: 1.65;
+    overflow-x: auto;
+  }
+  .nova-markdown pre code {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: inherit;
+  }
+
+  /* 表格：包裹层负责边框与横向滚动，单元格留足内边距 */
+  .nova-markdown .nova-md-table {
+    margin: 1.1em 0;
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--c-border);
+    border-radius: var(--c-radius-md);
+  }
+  .nova-markdown table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--c-font-size-body);
+    line-height: 1.55;
+  }
+  .nova-markdown th,
+  .nova-markdown td {
+    padding: 0.6em 0.9em;
+    border-bottom: 1px solid var(--c-border);
+    text-align: left;
+    vertical-align: top;
+  }
+  .nova-markdown th {
+    background: var(--c-surface-2);
+    color: var(--c-text);
+    font-weight: 500;
+  }
+  .nova-markdown td {
+    color: var(--c-text-secondary);
+  }
+  .nova-markdown tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  /* 分隔线 */
+  .nova-markdown hr {
+    margin: 1.75em 0;
+    border: 0;
+    border-top: 1px solid var(--c-border);
+  }
+
+  /* 图片 */
+  .nova-markdown img {
+    margin: 0.9em 0;
+    max-width: 100%;
+    border-radius: var(--c-radius-md);
+  }
+
+  .nova-markdown strong {
+    font-weight: 600;
+  }
+
+  /* 链接：默认不显示下划线，悬停时浮现，避免长文被下划线切碎 */
+  .nova-markdown a {
+    color: var(--c-accent);
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-underline-offset: 2px;
+  }
+  .nova-markdown a:hover {
+    text-decoration-color: var(--c-accent-hover);
+  }
 }
 
 /* ============================================================================

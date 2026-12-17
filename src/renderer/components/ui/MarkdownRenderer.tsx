@@ -144,7 +144,6 @@ function MarkdownImage({
       decoding="async"
       // 外部图片不带 Referer，降低本地优先场景下的追踪面
       referrerPolicy="no-referrer"
-      className="my-2 max-w-full rounded-md"
     />
   );
 }
@@ -230,13 +229,10 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
   return (
     <div className="group/code relative">
       {highlighted ? (
-        <pre
-          className="ui-type-code my-2 overflow-x-auto rounded-lg border border-border p-3"
-          dangerouslySetInnerHTML={{ __html: highlighted }}
-        />
+        <pre dangerouslySetInnerHTML={{ __html: highlighted }} />
       ) : (
-        // Fallback：高亮器未就绪时的纯文本显示
-        <pre className="ui-type-code my-2 overflow-x-auto rounded-lg border border-border bg-surface p-3 text-text-secondary">
+        // Fallback：高亮器未就绪时的纯文本显示（视觉由 .nova-markdown pre 负责）
+        <pre>
           <code>{code}</code>
         </pre>
       )}
@@ -264,26 +260,22 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
  * README 常用 `<p align="center">` / `<td align="center">` 做居中与并排排版。
  * 自定义组件默认只接收 children，会把 align 丢掉，导致居中内容在预览里全部左对齐。
  */
-function alignClass(node?: { properties?: Record<string, unknown> }): string {
+function alignClass(node?: { properties?: Record<string, unknown> }): string | undefined {
   const value = node?.properties?.align;
-  if (value === "center") return " text-center";
-  if (value === "right") return " text-right";
-  return "";
+  if (value === "center") return "text-center";
+  if (value === "right") return "text-right";
+  return undefined;
 }
 
 /** `<table width="100%">` 在预览里同样会丢宽度，这里补成 w-full */
-function tableWidthClass(node?: { properties?: Record<string, unknown> }): string {
+function tableWidthClass(node?: { properties?: Record<string, unknown> }): string | undefined {
   const width = node?.properties?.width;
-  return width === "100%" || width === 100 ? " w-full" : "";
+  return width === "100%" || width === 100 ? "w-full" : undefined;
 }
 
-/** 内联代码 */
+/** 内联代码（视觉由 .nova-markdown 规则负责） */
 function InlineCode({ children }: { children: React.ReactNode }) {
-  return (
-    <code className="ui-type-code rounded-sm border border-border bg-surface-2 px-1.5 py-0.5 text-text">
-      {children}
-    </code>
-  );
+  return <code>{children}</code>;
 }
 
 /**
@@ -311,58 +303,39 @@ const MARKDOWN_COMPONENTS: Components = {
     return <InlineCode>{children}</InlineCode>;
   },
 
-  // 自定义元素样式
-  h1: ({ children, node }) => (
-    <h1 className={`ui-type-display mb-3 mt-4 text-text${alignClass(node)}`}>{children}</h1>
-  ),
-  h2: ({ children, node }) => (
-    <h2 className={`ui-type-heading mb-2 mt-3 text-text${alignClass(node)}`}>{children}</h2>
-  ),
-  h3: ({ children, node }) => (
-    <h3 className={`mb-2 mt-3 ui-type-item font-semibold text-text${alignClass(node)}`}>{children}</h3>
-  ),
+  /*
+   * 元素视觉（字号 / 行高 / 边距 / 颜色）统一由 styles/index.css 的
+   * `.nova-markdown` 规则提供，这里只保留结构（对齐、列表符号、表格容器）。
+   */
+  h1: ({ children, node }) => <h1 className={alignClass(node)}>{children}</h1>,
+  h2: ({ children, node }) => <h2 className={alignClass(node)}>{children}</h2>,
+  h3: ({ children, node }) => <h3 className={alignClass(node)}>{children}</h3>,
 
-  p: ({ children, node }) => (
-    <p className={`mb-2${alignClass(node)}`}>{children}</p>
-  ),
+  p: ({ children, node }) => <p className={alignClass(node)}>{children}</p>,
 
-  ul: ({ children }) => <ul className="mb-2 ml-4 list-disc space-y-1">{children}</ul>,
-  ol: ({ children }) => <ol className="mb-2 ml-4 list-decimal space-y-1">{children}</ol>,
-  li: ({ children }) => <li className="text-text">{children}</li>,
+  ul: ({ children }) => <ul className="list-disc">{children}</ul>,
+  ol: ({ children }) => <ol className="list-decimal">{children}</ol>,
+  li: ({ children }) => <li>{children}</li>,
 
   a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
+    <a href={href} target="_blank" rel="noopener noreferrer">
       {children}
     </a>
   ),
 
   img: MarkdownImage,
 
-  blockquote: ({ children }) => (
-    <blockquote className="mb-2 border-l-2 border-border-strong pl-3 text-text-secondary italic">
-      {children}
-    </blockquote>
-  ),
+  blockquote: ({ children }) => <blockquote>{children}</blockquote>,
 
   table: ({ children, node }) => (
-    <div className="mb-2 max-w-full overflow-x-auto rounded-md border border-border">
-      <table className={`w-full border-collapse ui-type-body${tableWidthClass(node)}`}>
-        {children}
-      </table>
+    <div className="nova-md-table">
+      <table className={tableWidthClass(node)}>{children}</table>
     </div>
   ),
-  th: ({ children, node }) => (
-    <th className={`border-b border-border bg-surface-2 px-2.5 py-1.5 text-left ui-type-label text-text${alignClass(node)}`}>
-      {children}
-    </th>
-  ),
-  td: ({ children, node }) => (
-    <td className={`border-b border-border px-2.5 py-1.5 text-text-secondary${alignClass(node)}`}>
-      {children}
-    </td>
-  ),
+  th: ({ children, node }) => <th className={alignClass(node)}>{children}</th>,
+  td: ({ children, node }) => <td className={alignClass(node)}>{children}</td>,
 
-  hr: () => <hr className="my-3 border-border" />,
+  hr: () => <hr />,
 
   pre: ({ children }) => <>{children}</>, // pre 由 CodeBlock 自己处理
 };

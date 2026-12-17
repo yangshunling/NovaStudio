@@ -14,7 +14,6 @@ import { existsSync, renameSync } from "fs";
 import { DB_PATH, ensureDataDirs } from "../utils/paths";
 import { createDbContext, type DbContext } from "./context";
 import { setDefaultDbContext } from "./default-context";
-import { setKnowledgeFtsReady } from "./fts-state";
 import { interruptStaleWorkflowRuns } from "./repositories/workflow-runs";
 import { repairSessionMessageCounts } from "./repair";
 import { MIGRATIONS, runMigrations } from "./migrations";
@@ -55,9 +54,6 @@ export function initDatabase(): void {
   });
   if (ctx !== initial) setDefaultDbContext(ctx);
 
-  // FTS 依赖运行环境（FTS5 可用性），保持每次启动幂等检查并更新就绪标记
-  ensureKnowledgeFts(ctx);
-
   // 上次进程遗留的运行不可能还活着：统一标记为中断
   interruptStaleWorkflowRuns(ctx);
 
@@ -69,34 +65,5 @@ export function initDatabase(): void {
     }
   } catch (err) {
     console.warn("[db] 校正 message_count 失败：", err);
-  }
-}
-
-/**
- * 全文索引（FTS5 trigram）。
- *
- * trigram 分词器支持中文 / 英文的子串匹配，正合适 Wiki 式检索。
- * 表用 external content 模式，正文只存一份在 knowledge_documents 里。
- */
-function ensureKnowledgeFts(ctx: DbContext): void {
-  const exists = ctx
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'knowledge_fts'")
-    .get();
-  try {
-    if (!exists) {
-      ctx.exec(`
-        CREATE VIRTUAL TABLE knowledge_fts USING fts5(
-          content,
-          content='knowledge_documents',
-          content_rowid='id',
-          tokenize='trigram'
-        );
-      `);
-      // 升级场景：文档表可能已有数据，创建索引后重建一次
-      ctx.exec("INSERT INTO knowledge_fts(knowledge_fts) VALUES('rebuild')");
-    }
-    setKnowledgeFtsReady(true);
-  } catch {
-    setKnowledgeFtsReady(false);
   }
 }

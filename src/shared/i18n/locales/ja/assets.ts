@@ -33,15 +33,6 @@ export const assets: Record<keyof typeof zh, string> = {
   "assets.kb.newFolder": "新しいフォルダー",
   "assets.kb.uploadFolder": "フォルダーをアップロード",
   "assets.kb.uploadFiles": "ファイルをアップロード",
-  "assets.kb.allDocuments": "すべてのドキュメント",
-  "assets.kb.scopeAllTitle":
-    "現在はすべてのナレッジベースを検索しています。クリックすると現在のナレッジベースのみに切り替えます",
-  "assets.kb.scopeCurrentTitle":
-    "現在は現在のナレッジベースのみを検索しています。クリックするとすべてに切り替えます",
-  "assets.kb.scopeAll": "すべてのナレッジベース",
-  "assets.kb.scopeCurrent": "現在のナレッジベース",
-  "assets.kb.searchAll": "すべてのナレッジベースを全文検索",
-  "assets.kb.searchCurrent": "現在のナレッジベースを全文検索",
   "assets.kb.refresh": "ドキュメント一覧を更新",
   "assets.kb.loadingDocs": "ドキュメントを読み込み中",
   "assets.kb.selectAll": "すべて選択",
@@ -49,9 +40,6 @@ export const assets: Record<keyof typeof zh, string> = {
   "assets.kb.colSize": "サイズ",
   "assets.kb.colUpdated": "更新日時",
   "assets.kb.select": "選択",
-  "assets.kb.unindexedTooLarge": "8MB を超えているため、全文インデックスを作成していません",
-  "assets.kb.unindexedNonText": "テキスト形式ではないため、全文インデックスを作成しません",
-  "assets.kb.unindexed": "未インデックス",
   "assets.kb.folder": "フォルダー",
   "assets.kb.loadMore": "さらに読み込む（残り {{count}} 件）",
   "assets.kb.selectedCount": "{{count}} 項目を選択",
@@ -62,15 +50,6 @@ export const assets: Record<keyof typeof zh, string> = {
   "assets.kb.notExist": "ナレッジベースが存在しません",
   "assets.kb.createFolderFailed": "作成に失敗しました：名前が不正か、フォルダーが既に存在します",
   "assets.kb.folderCreated": "フォルダー「{{name}}」を作成しました",
-  "assets.kb.searching": "検索中",
-  "assets.kb.searchFailed": "検索に失敗しました：{{error}}",
-  "assets.kb.noMatches": "「{{query}}」に一致する内容が見つかりません",
-  "assets.kb.searchDesc":
-    "テキスト形式のファイルの本文のみを検索します。バイナリ形式（PDF、Office、画像など）は全文インデックスの対象外です。",
-  "assets.kb.resultsFound": "{{count}} 件の結果が見つかりました",
-  "assets.kb.maxShown": "（最大 50 件まで表示）",
-  "assets.kb.degradedTitle": "検索語が短すぎるため、文字単位のマッチングを使用しています",
-  "assets.kb.degraded": "短い語句のマッチング",
   "assets.kb.docNotExist": "ドキュメントが存在しないか、テキストファイルではありません",
   "assets.kb.unsavedDoc": "ドキュメント「{{name}}」",
   "assets.kb.docSaved": "{{name}} を保存しました",
@@ -90,8 +69,7 @@ export const assets: Record<keyof typeof zh, string> = {
   "assets.kb.created": "ナレッジベースを作成しました",
   "assets.kb.saved": "ナレッジベースを保存しました",
   "assets.kb.edit": "ナレッジベースを編集",
-  "assets.kb.formDesc":
-    "ナレッジベースは ~/.novastudio/knowledge の下に作成されます。任意の形式のファイルをアップロードでき、テキスト形式のファイルは全文検索に対応します。",
+  "assets.kb.formDesc": "ナレッジベースは ~/.novastudio/knowledge の下に作成されます。任意の形式のファイルをアップロードできます。",
   "assets.kb.fieldName": "名前",
   "assets.kb.hintCreate":
     "表示用です。ディレクトリ名は中国語を保持し、不正な文字は自動的に処理されます。",
@@ -109,8 +87,7 @@ export const assets: Record<keyof typeof zh, string> = {
   "assets.kb.emptyDesc":
     "ナレッジベースを作成して資料ファイルをアップロードし、デジタル社員で参照をチェックしてください。ワークフローのノードが実行されると、Agent はこれらの資料を自身の能力として使用します。",
   "assets.kb.emptyFolderTitle": "このフォルダーにはまだファイルがありません",
-  "assets.kb.emptyFolderDesc":
-    "任意の形式に対応し、単一ファイルは最大 100MB までです。フォルダーごとアップロードすることもでき、ディレクトリ構造はそのまま保持されます。テキスト形式のファイルには全文インデックスが作成され、同名ファイルには自動で連番が付きます。",
+  "assets.kb.emptyFolderDesc": "任意の形式に対応し、単一ファイルは最大 100MB までです。フォルダーごとアップロードすることもでき、ディレクトリ構造はそのまま保持されます。同名ファイルには自動で連番が付きます。",
   "assets.emp.tabs.profile": "基本情報",
   "assets.emp.tabs.mcp": "MCP サービス",
   "assets.emp.tabs.skills": "スキル",
@@ -298,8 +275,6 @@ export const assets: Record<keyof typeof zh, string> = {
     "{{name}}：同名の項目はフォルダーではないため、ディレクトリを {{target}} として保存しました",
   "assets.main.kb.targetOutside": "対象フォルダーがナレッジベース内にありません",
   "assets.main.kb.targetMissing": "対象フォルダーが存在しません",
-  "assets.main.kb.warnUnindexed":
-    "{{count}} 個のファイルを保存しましたが、テキスト形式ではないため全文検索インデックスを作成していません（開くことと Agent の読み取りは引き続き可能です）",
   "assets.main.kb.noFiles": "アップロードできるファイルがありません",
   "assets.main.kb.warnNotDir": "{{name}}：フォルダーではありません",
   "assets.main.kb.warnBadSource":

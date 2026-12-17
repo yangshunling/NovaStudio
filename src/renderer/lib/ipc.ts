@@ -27,6 +27,9 @@ import type {
   SkillImportKind,
   TodoDraft,
   WorkflowDraft,
+  MemoryDraft,
+  MemoryKind,
+  MemoryScopeKind,
   WorkflowTriggerDraft,
 } from "@shared/types";
 import type { UsageQuery, UsageRange } from "@shared/usage";
@@ -346,8 +349,6 @@ export const ipc = {
     call("knowledge:uploadFolder", { id, parentPath }),
   deleteKnowledgeDocuments: (id: string, paths: string[]) =>
     call("knowledge:deleteDocuments", { id, paths }),
-  searchKnowledge: (query: string, kbId?: string) =>
-    call("knowledge:search", { query, kbId }),
   readKnowledgeDocument: (id: string, relativePath: string) =>
     call("knowledge:readDocument", { id, relativePath }),
   writeKnowledgeDocument: (id: string, relativePath: string, content: string) =>
@@ -461,6 +462,24 @@ export const ipc = {
     call("prompts:update", { id, draft }),
   deletePrompt: (id: string) => call("prompts:delete", { id }),
 
+  // === 记忆管理（v1 全局作用域） ===
+  listMemories: (args: {
+    scopeKind: MemoryScopeKind;
+    scopeId: string;
+    kind?: MemoryKind | "all";
+    query?: string;
+  }) => call("memory:list", args),
+  createMemory: (args: {
+    scopeKind: MemoryScopeKind;
+    scopeId: string;
+    draft: MemoryDraft;
+  }) => call("memory:create", args),
+  updateMemory: (id: string, draft: MemoryDraft) =>
+    call("memory:update", { id, draft }),
+  deleteMemory: (id: string) => call("memory:delete", { id }),
+  setMemoryPinned: (id: string, pinned: boolean) =>
+    call("memory:setPinned", { id, pinned }),
+
   // === 用量统计 ===
   getUsageSummary: (query: UsageQuery) => call("usage:summary", query),
   getUsageFacets: (range: UsageRange) => call("usage:facets", { range }),
@@ -512,6 +531,8 @@ export const ipc = {
       on("triggers:updated", cb),
     todosChanged: (cb: (payload: IpcPushMap["todos:changed"]) => void) =>
       on("todos:changed", cb),
+    memoryChanged: (cb: (payload: IpcPushMap["memory:changed"]) => void) =>
+      on("memory:changed", cb),
     usageChanged: (cb: (payload: IpcPushMap["usage:changed"]) => void) =>
       on("usage:changed", cb),
     reportChunk: (cb: (payload: IpcPushMap["report:chunk"]) => void) =>

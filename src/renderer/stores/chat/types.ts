@@ -25,6 +25,7 @@ export type ViewMode =
   | "knowledge"
   | "workspaces"
   | "agents"
+  | "memory"
   | "usage";
 
 /** 空消息列表的稳定引用：避免 selector 返回新数组触发无谓重渲染 */

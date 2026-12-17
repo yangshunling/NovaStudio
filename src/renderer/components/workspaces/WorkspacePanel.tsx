@@ -511,7 +511,6 @@ export const WorkspacePanel = memo(function WorkspacePanel({
         {hasWorkspace && !isLoadingRoot && !error && (
           <div className="shrink-0 px-1.5 pb-1.5 pt-2">
             <SearchInput
-              size="sm"
               widthClass="w-full"
               value={query}
               onChange={setQuery}

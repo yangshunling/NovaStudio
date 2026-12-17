@@ -28,6 +28,7 @@ import { usePersistentState } from "../../hooks/usePersistentState";
 import {
   AlarmClock,
   Bot,
+  Brain,
   ChartNoAxesCombined,
   ChevronRight,
   Library,
@@ -554,6 +555,13 @@ export function Sidebar({
             collapsed={collapsed}
             active={viewMode === "agents"}
             onClick={() => setViewMode("agents")}
+          />
+          <SidebarItem
+            icon={<Brain className="h-4 w-4 shrink-0" />}
+            label={tr("sidebar.items.memory")}
+            collapsed={collapsed}
+            active={viewMode === "memory"}
+            onClick={() => setViewMode("memory")}
           />
           <SidebarItem
             icon={<ChartNoAxesCombined className="h-4 w-4 shrink-0" />}

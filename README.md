@@ -163,17 +163,17 @@ npm run package:linux # Package the Linux AppImage / deb into release/
 
 ## Docs
 
-28 engineering documents covering product positioning, architecture decisions, and implementation details.
+26 engineering documents covering product positioning, architecture decisions, and implementation details.
 
 | Group | Documents |
 |---|---|
-| Product & architecture | [Product Positioning and Feature Overview](docs/design/00-产品定位与功能全景.md) · [Tech Stack and Project Structure](docs/design/01-技术栈与工程结构.md) · [System Architecture and Key Decisions](docs/design/02-系统架构与关键决策.md) · [Data Model and Database](docs/design/03-数据模型与数据库.md) · [IPC Contract Reference](docs/design/04-IPC契约参考.md) |
-| Runtime | [Agent Runtime Abstraction](docs/design/05-Agent运行时抽象.md) · [Claude Code Adapter Layer](docs/design/06-Claude-Code适配层.md) · [Sessions and Chat Subsystem](docs/design/07-会话与聊天子系统.md) · [Claude Code CLI Reference](docs/design/27-Claude-Code-CLI参数参考.md) |
-| Workflows | [Graph Model and Validation](docs/design/08-工作流-图模型与校验.md) · [Scheduling and Execution](docs/design/09-工作流-调度与执行.md) · [Review, Resumption, and Artifacts](docs/design/10-工作流-审核续跑与产物.md) |
-| Capability assets | [Digital Employees and Capability Binding](docs/design/11-数字员工与能力绑定.md) · [MCP Service Management](docs/design/12-MCP服务管理.md) · [Skill Management](docs/design/13-Skill技能管理.md) · [Knowledge Base and Full-Text Search](docs/design/14-知识库与全文检索.md) · [Task Center and Triggers](docs/design/16-任务中心与触发器.md) |
-| Personal work | [To-dos, Prompts, and Weekly Reports](docs/design/26-待办提示词与周报.md) |
-| Workspace & UI | [Workspace: Files, Git, and Terminal](docs/design/15-工作区-文件-Git-终端.md) · [Frontend Architecture and State Management](docs/design/17-前端架构与状态管理.md) · [Pages and Interaction Specs](docs/design/18-页面与交互规格.md) · [Design System and Skins](docs/design/19-设计系统与皮肤.md) · [Settings and Agent Configuration](docs/design/20-设置与Agent配置.md) · [Workspace Design Language](docs/design/25-工作区设计语言.md) |
-| Engineering safeguards | [Security and Data Isolation](docs/design/21-安全与数据隔离.md) · [Build, Packaging, Release, and Updates](docs/design/22-构建打包发布与更新.md) · [Testing and Quality Assurance](docs/design/23-测试与质量保障.md) · [Replication Implementation Guide](docs/design/24-复刻实施指南.md) |
+| Product & design | [Product Positioning and Feature Overview](docs/design/00-产品定位与功能全景.md) · [Pages and Interaction Specs](docs/design/01-页面与交互规格.md) · [Design System and Skins](docs/design/02-设计系统与皮肤.md) |
+| Architecture & foundations | [Tech Stack and Project Structure](docs/design/03-技术栈与工程结构.md) · [System Architecture and Key Decisions](docs/design/04-系统架构与关键决策.md) · [Data Model and Database](docs/design/05-数据模型与数据库.md) · [IPC Contract Reference](docs/design/06-IPC契约参考.md) · [Frontend Architecture and State Management](docs/design/07-前端架构与状态管理.md) · [Agent Runtime Abstraction](docs/design/08-Agent运行时抽象.md) · [Claude Code Adapter Layer](docs/design/09-Claude-Code适配层.md) |
+| Personal work | [Sessions and Chat Subsystem](docs/design/10-会话与聊天子系统.md) · [To-dos, Prompts, and Weekly Reports](docs/design/11-待办提示词与周报.md) |
+| Workspace & engineering | [Workspace: Files, Git, and Terminal](docs/design/12-工作区-文件-Git-终端.md) · [Graph Model and Validation](docs/design/13-工作流-图模型与校验.md) · [Scheduling and Execution](docs/design/14-工作流-调度与执行.md) · [Review, Resumption, and Artifacts](docs/design/15-工作流-审核续跑与产物.md) · [Task Center and Triggers](docs/design/16-任务中心与触发器.md) · [Digital Employees and Capability Binding](docs/design/17-数字员工与能力绑定.md) |
+| Capability assets | [MCP Service Management](docs/design/18-MCP服务管理.md) · [Skill Management](docs/design/19-Skill技能管理.md) · [Knowledge Base and Full-Text Search](docs/design/20-知识库与全文检索.md) |
+| Runtime & settings | [Agent Memory System](docs/design/21-Agent记忆系统.md) · [Settings and Agent Configuration](docs/design/22-设置与Agent配置.md) |
+| Engineering safeguards | [Security and Data Isolation](docs/design/23-安全与数据隔离.md) · [Build, Packaging, Release, and Updates](docs/design/24-构建打包发布与更新.md) · [Testing and Quality Assurance](docs/design/25-测试与质量保障.md) |
 
 ## Roadmap
 

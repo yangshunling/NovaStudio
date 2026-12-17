@@ -21,7 +21,7 @@
     "verify:skins": "node scripts/verify-skin-tokens.mjs",
     "verify:type": "node scripts/verify-typography.mjs",
     "verify:type:strict": "node scripts/verify-typography.mjs --strict",
-    "test": "node --test tests/agent-events.test.ts tests/parse.test.ts tests/history.test.ts tests/image-input.test.ts tests/permission-prompt.test.ts tests/protocol.test.ts tests/trigger-schedule.test.ts tests/graph.test.ts tests/mcp.test.ts tests/execution-report.test.ts tests/batch.test.ts tests/lifecycle.test.ts tests/upgrade.test.ts tests/models.test.ts tests/markdown-blocks.test.ts tests/report.test.ts tests/session-title.test.ts tests/transcript.test.ts tests/subtitles.test.ts tests/usage.test.ts tests/usage-workbook.test.ts tests/serial-queue.test.ts tests/walk.test.ts tests/cached-list.test.ts tests/build-update.test.ts tests/i18n-locales.test.ts tests/db-migrations.test.ts tests/db-context.test.ts tests/ipc-contract.test.ts tests/time.test.ts tests/git-exec.test.ts tests/overlay-stack.test.ts tests/i18n-keys.test.ts tests/session-pagination.test.ts tests/usage-summary.test.ts tests/usage-export.test.ts tests/git-status-mapping.test.ts tests/watchers.test.ts tests/chat-send.test.ts",
+    "test": "node --test tests/agent-events.test.ts tests/parse.test.ts tests/history.test.ts tests/image-input.test.ts tests/permission-prompt.test.ts tests/protocol.test.ts tests/trigger-schedule.test.ts tests/graph.test.ts tests/mcp.test.ts tests/execution-report.test.ts tests/batch.test.ts tests/lifecycle.test.ts tests/upgrade.test.ts tests/models.test.ts tests/markdown-blocks.test.ts tests/report.test.ts tests/session-title.test.ts tests/transcript.test.ts tests/subtitles.test.ts tests/usage.test.ts tests/usage-workbook.test.ts tests/serial-queue.test.ts tests/walk.test.ts tests/cached-list.test.ts tests/build-update.test.ts tests/i18n-locales.test.ts tests/memory-archive.test.ts tests/db-migrations.test.ts tests/db-context.test.ts tests/ipc-contract.test.ts tests/time.test.ts tests/git-exec.test.ts tests/overlay-stack.test.ts tests/i18n-keys.test.ts tests/session-pagination.test.ts tests/usage-summary.test.ts tests/usage-export.test.ts tests/git-status-mapping.test.ts tests/watchers.test.ts tests/chat-send.test.ts",
     "package": "electron-vite build && electron-builder",
     "package:win": "electron-vite build && electron-builder --win",
     "package:linux": "electron-vite build && electron-builder --linux",
@@ -30,21 +30,32 @@
     "release:notes": "node scripts/publish-release-notes.mjs"
   },
   "dependencies": {
-    "@assistant-ui/react": "^0.15.26",
     "@file-viewer/assets-ppt": "3.3.6",
     "@file-viewer/assets-standard": "3.3.6",
+    "better-sqlite3": "^11.2.1",
+    "electron-updater": "^6.8.11",
+    "node-pty": "^1.1.0"
+  },
+  "devDependencies": {
+    "@assistant-ui/react": "^0.15.26",
     "@file-viewer/core": "3.3.6",
     "@file-viewer/renderer-pdf": "3.3.6",
     "@file-viewer/renderer-presentation": "3.3.6",
     "@file-viewer/renderer-spreadsheet": "3.3.6",
     "@file-viewer/renderer-word": "3.3.6",
     "@file-viewer/web": "3.3.6",
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/better-sqlite3": "^7.6.0",
+    "@types/node": "^20.14.0",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
-    "better-sqlite3": "^11.2.1",
-    "electron-updater": "^6.8.11",
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3",
+    "electron-vite": "^2.3.0",
     "lucide-react": "^0.428.0",
-    "node-pty": "^1.1.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-markdown": "^9.0.1",
@@ -52,21 +63,10 @@
     "rehype-sanitize": "^6.0.0",
     "remark-gfm": "^4.0.0",
     "shiki": "^1.22.0",
-    "zustand": "^4.5.5"
-  },
-  "devDependencies": {
-    "@tailwindcss/vite": "^4.0.0",
-    "@types/better-sqlite3": "^7.6.0",
-    "@types/node": "^20.14.0",
-    "@types/react": "^18.3.3",
-    "@types/react-dom": "^18.3.0",
-    "@vitejs/plugin-react": "^4.3.1",
-    "electron": "^31.0.0",
-    "electron-builder": "^24.13.3",
-    "electron-vite": "^2.3.0",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.5.4",
-    "vite": "^5.4.0"
+    "vite": "^5.4.0",
+    "zustand": "^4.5.5"
   },
   "build": {
     "appId": "com.nova.app",
@@ -74,9 +74,30 @@
     "directories": {
       "output": "release"
     },
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ],
     "files": [
       "out/**/*",
-      "package.json"
+      "package.json",
+      "!node_modules/better-sqlite3/deps/**",
+      "!node_modules/better-sqlite3/src/**",
+      "!node_modules/node-pty/deps/**",
+      "!node_modules/node-pty/third_party/**",
+      "!node_modules/node-pty/src/**",
+      "!node_modules/node-pty/scripts/**",
+      "!node_modules/node-pty/prebuilds/darwin-arm64/**",
+      "!node_modules/node-pty/prebuilds/darwin-x64/**",
+      "!node_modules/node-pty/prebuilds/win32-arm64/**",
+      "!node_modules/node-pty/lib/**/*.map",
+      "!node_modules/node-pty/lib/**/*.test.js",
+      "!node_modules/@file-viewer/assets-standard/dist/**",
+      "!node_modules/@file-viewer/assets-standard/README*",
+      "!node_modules/@file-viewer/assets-standard/LICENSE",
+      "!node_modules/@file-viewer/assets-ppt/dist/**",
+      "!node_modules/@file-viewer/assets-ppt/README*",
+      "!node_modules/@file-viewer/assets-ppt/LICENSE"
     ],
     "extraResources": [
       {

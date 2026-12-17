@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlarmClock,
   Bot,
+  Brain,
   ChartNoAxesCombined,
   FolderKanban,
   Library,
@@ -33,6 +34,7 @@ import { startNewSession } from "../../hooks/useStartNewSession";
 import { useT } from "../../i18n";
 import type { TranslationKey } from "@shared/i18n";
 import { Modal } from "../ui/Modal";
+import { SearchInput } from "../ui/SearchInput";
 
 interface CommandItem {
   id: string;
@@ -143,6 +145,12 @@ export function CommandPalette({
         "agents",
       ],
       [
+        "shell.commandPalette.nav.memory.label",
+        "shell.commandPalette.nav.memory.hint",
+        Brain,
+        "memory",
+      ],
+      [
         "shell.commandPalette.nav.usage.label",
         "shell.commandPalette.nav.usage.hint",
         ChartNoAxesCombined,
@@ -230,10 +238,11 @@ export function CommandPalette({
     >
       <div className="flex flex-col overflow-hidden">
         <div className="flex items-center gap-2 border-b border-border px-4 py-3">
-          <input
+          <SearchInput
             ref={inputRef}
+            widthClass="min-w-0 flex-1"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={setQuery}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing || event.keyCode === 229) return;
               if (event.key === "ArrowDown") {
@@ -249,9 +258,8 @@ export function CommandPalette({
                 execute(activeIdx);
               }
             }}
-            aria-label={t("shell.commandPalette.searchLabel")}
+            ariaLabel={t("shell.commandPalette.searchLabel")}
             placeholder={t("shell.commandPalette.searchPlaceholder")}
-            className="min-w-0 flex-1 bg-transparent ui-type-body text-text outline-none placeholder-text-muted"
           />
           <kbd className="shrink-0 rounded border border-border bg-surface-2 px-1.5 py-0.5 ui-type-code-sm text-text-muted">
             Esc

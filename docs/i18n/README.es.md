@@ -163,17 +163,17 @@ npm run package:linux # Empaquetar AppImage / deb de Linux en release/
 
 ## Documentación
 
-28 documentos de ingeniería que cubren posicionamiento de producto, decisiones de arquitectura y detalles de implementación.
+26 documentos de ingeniería que cubren posicionamiento de producto, decisiones de arquitectura y detalles de implementación.
 
 | Grupo | Documentos |
 |---|---|
-| Producto y arquitectura | [Posicionamiento y panorama funcional](../design/00-产品定位与功能全景.md) · [Stack tecnológico y estructura del proyecto](../design/01-技术栈与工程结构.md) · [Arquitectura del sistema y decisiones clave](../design/02-系统架构与关键决策.md) · [Modelo de datos y base de datos](../design/03-数据模型与数据库.md) · [Referencia del contrato IPC](../design/04-IPC契约参考.md) |
-| Runtime | [Abstracción del runtime de Agent](../design/05-Agent运行时抽象.md) · [Capa de adaptación de Claude Code](../design/06-Claude-Code适配层.md) · [Subsistema de sesiones y chat](../design/07-会话与聊天子系统.md) · [Referencia de parámetros del CLI de Claude Code](../design/27-Claude-Code-CLI参数参考.md) |
-| Flujos de trabajo | [Modelo de grafo y validación](../design/08-工作流-图模型与校验.md) · [Programación y ejecución](../design/09-工作流-调度与执行.md) · [Revisión, reanudación y artefactos](../design/10-工作流-审核续跑与产物.md) |
-| Recursos de capacidad | [Empleados digitales y vinculación de capacidades](../design/11-数字员工与能力绑定.md) · [Gestión de servicios MCP](../design/12-MCP服务管理.md) · [Gestión de skills](../design/13-Skill技能管理.md) · [Base de conocimiento y búsqueda de texto completo](../design/14-知识库与全文检索.md) · [Centro de tareas y disparadores](../design/16-任务中心与触发器.md) |
-| Trabajo personal | [Pendientes, prompts e informes semanales](../design/26-待办提示词与周报.md) |
-| Espacio de trabajo e interfaz | [Espacio de trabajo: archivos, Git y terminal](../design/15-工作区-文件-Git-终端.md) · [Arquitectura frontend y gestión de estado](../design/17-前端架构与状态管理.md) · [Páginas y especificaciones de interacción](../design/18-页面与交互规格.md) · [Sistema de diseño y temas](../design/19-设计系统与皮肤.md) · [Configuración y ajustes de Agent](../design/20-设置与Agent配置.md) · [Lenguaje de diseño del espacio de trabajo](../design/25-工作区设计语言.md) |
-| Garantía de ingeniería | [Seguridad y aislamiento de datos](../design/21-安全与数据隔离.md) · [Compilación, empaquetado, publicación y actualizaciones](../design/22-构建打包发布与更新.md) · [Pruebas y garantía de calidad](../design/23-测试与质量保障.md) · [Guía de implementación de réplica](../design/24-复刻实施指南.md) |
+| Producto y diseño | [Posicionamiento y panorama funcional](../design/00-产品定位与功能全景.md) · [Páginas y especificaciones de interacción](../design/01-页面与交互规格.md) · [Sistema de diseño y temas](../design/02-设计系统与皮肤.md) |
+| Arquitectura y fundamentos | [Stack tecnológico y estructura del proyecto](../design/03-技术栈与工程结构.md) · [Arquitectura del sistema y decisiones clave](../design/04-系统架构与关键决策.md) · [Modelo de datos y base de datos](../design/05-数据模型与数据库.md) · [Referencia del contrato IPC](../design/06-IPC契约参考.md) · [Arquitectura frontend y gestión de estado](../design/07-前端架构与状态管理.md) · [Abstracción del runtime de Agent](../design/08-Agent运行时抽象.md) · [Capa de adaptación de Claude Code](../design/09-Claude-Code适配层.md) |
+| Trabajo personal | [Subsistema de sesiones y chat](../design/10-会话与聊天子系统.md) · [Pendientes, prompts e informes semanales](../design/11-待办提示词与周报.md) |
+| Espacio de trabajo e ingeniería | [Espacio de trabajo: archivos, Git y terminal](../design/12-工作区-文件-Git-终端.md) · [Modelo de grafo y validación](../design/13-工作流-图模型与校验.md) · [Programación y ejecución](../design/14-工作流-调度与执行.md) · [Revisión, reanudación y artefactos](../design/15-工作流-审核续跑与产物.md) · [Centro de tareas y disparadores](../design/16-任务中心与触发器.md) · [Empleados digitales y vinculación de capacidades](../design/17-数字员工与能力绑定.md) |
+| Recursos de capacidad | [Gestión de servicios MCP](../design/18-MCP服务管理.md) · [Gestión de skills](../design/19-Skill技能管理.md) · [Base de conocimiento y búsqueda de texto completo](../design/20-知识库与全文检索.md) |
+| Runtime y configuración | [Sistema de memoria del Agent](../design/21-Agent记忆系统.md) · [Configuración y ajustes de Agent](../design/22-设置与Agent配置.md) |
+| Garantía de ingeniería | [Seguridad y aislamiento de datos](../design/23-安全与数据隔离.md) · [Compilación, empaquetado, publicación y actualizaciones](../design/24-构建打包发布与更新.md) · [Pruebas y garantía de calidad](../design/25-测试与质量保障.md) |
 
 ## Hoja de ruta
 

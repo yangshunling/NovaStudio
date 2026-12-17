@@ -47,6 +47,8 @@ import { registerTriggerHandlers } from "./handlers/trigger";
 import { registerTodoHandlers } from "./handlers/todo";
 import { registerReportHandlers } from "./handlers/report";
 import { registerPromptHandlers } from "./handlers/prompt";
+import { registerMemoryHandlers } from "./handlers/memory";
+import { scheduleMemoryArchive } from "../memory/archive";
 import { registerUsageHandlers } from "./handlers/usage";
 import { registerGitHandlers } from "./handlers/git";
 import { registerUpdaterHandlers } from "./handlers/updater";
@@ -133,8 +135,14 @@ export function initIpcHandlers(window: BrowserWindow): void {
       dismissPermissionNotification(sessionId, requestId);
     },
     // 聊天 / 自动化运行成功：工作流由下方运行事件统一汇报
-    onRunSucceeded: ({ source, title, durationMs }) => {
+    onRunSucceeded: ({ sessionId, source, title, durationMs }) => {
       notifyRunSucceeded({ source, title, durationMs });
+      // 自动归档：仅聊天会话；异步旁路，任何失败都不影响对话主流程
+      if (source === "chat") {
+        scheduleMemoryArchive(ctx, sessionId, {
+          onChanged: () => push("memory:changed", { at: Date.now() }),
+        });
+      }
     },
   });
   agentService = service;
@@ -216,6 +224,7 @@ export function initIpcHandlers(window: BrowserWindow): void {
   registerTodoHandlers();
   registerReportHandlers();
   registerPromptHandlers();
+  registerMemoryHandlers();
   registerUsageHandlers();
   registerGitHandlers();
   registerUpdaterHandlers();

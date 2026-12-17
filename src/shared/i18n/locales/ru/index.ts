@@ -8,6 +8,7 @@ import { agents } from "./agents.ts";
 import { usage } from "./usage.ts";
 import { shell } from "./shell.ts";
 import { base } from "./base.ts";
+import { memory } from "./memory.ts";
 
 /** Russian dictionary. Keys are type-checked against zh-CN per module. */
 export const ru: Record<TranslationKey, string> = {
@@ -20,4 +21,5 @@ export const ru: Record<TranslationKey, string> = {
   ...agents,
   ...usage,
   ...shell,
+  ...memory,
 };

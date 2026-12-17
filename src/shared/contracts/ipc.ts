@@ -26,7 +26,6 @@ import type {
   KnowledgeDocument,
   KnowledgeDocumentContent,
   KnowledgeDocumentWriteResult,
-  KnowledgeSearchResult,
   KnowledgeUploadResult,
   KnowledgeWriteResult,
   McpImportResult,
@@ -34,6 +33,10 @@ import type {
   McpServerDraft,
   McpWriteResult,
   Message,
+  MemoryDraft,
+  MemoryItem,
+  MemoryKind,
+  MemoryScopeKind,
   OpenFileExternalResult,
   Project,
   PromptDraft,
@@ -667,16 +670,11 @@ interface IpcInvokeMap {
     args: [{ id: string; paths: string[] }];
     result: boolean;
   };
-  /** 全文检索；kbId 为空时检索全部知识库 */
-  "knowledge:search": {
-    args: [{ query: string; kbId?: string }];
-    result: KnowledgeSearchResult;
-  };
   "knowledge:readDocument": {
     args: [{ id: string; relativePath: string }];
     result: KnowledgeDocumentContent | null;
   };
-  /** 保存文本类文件内容，并同步全文索引 */
+  /** 保存文本类文件内容 */
   "knowledge:writeDocument": {
     args: [{ id: string; relativePath: string; content: string }];
     result: KnowledgeDocumentWriteResult;
@@ -840,6 +838,35 @@ interface IpcInvokeMap {
   "prompts:delete": { args: [{ id: string }]; result: boolean };
 
   /**
+   * 记忆管理：v1 仅启用全局作用域（scopeKind = 'global', scopeId = ''）。
+   * 契约从一开始按作用域传参，后续加员工 / 工作区记忆无需改通道形状。
+   */
+  "memory:list": {
+    args: [
+      {
+        scopeKind: MemoryScopeKind;
+        scopeId: string;
+        kind?: MemoryKind | "all";
+        query?: string;
+      },
+    ];
+    result: MemoryItem[];
+  };
+  "memory:create": {
+    args: [{ scopeKind: MemoryScopeKind; scopeId: string; draft: MemoryDraft }];
+    result: MemoryItem;
+  };
+  "memory:update": {
+    args: [{ id: string; draft: MemoryDraft }];
+    result: MemoryItem | null;
+  };
+  "memory:delete": { args: [{ id: string }]; result: boolean };
+  "memory:setPinned": {
+    args: [{ id: string; pinned: boolean }];
+    result: MemoryItem | null;
+  };
+
+  /**
    * 用量统计：区间总量 / 时间桶 / 来源 / 员工 / 模型分布。
    * 账本由 Agent 运行结束自动写入，页面只读聚合结果。
    */
@@ -904,6 +931,8 @@ export interface IpcPushMap {
   "triggers:updated": WorkflowTrigger;
   /** 待办增删改后推送未完成数量，供侧栏角标实时更新 */
   "todos:changed": { pending: number };
+  /** 记忆条目新增 / 修改 / 删除 / 置顶后推送，列表页据此刷新 */
+  "memory:changed": { at: number };
   /** 新一轮用量入账；统计页据此就地刷新 */
   "usage:changed": { at: number };
   /** 已监听目录内有文件变化：dirs 为相对路径，空串表示根目录 */

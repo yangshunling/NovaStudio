@@ -348,7 +348,6 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
         >
           <div className="flex shrink-0 items-center gap-1.5 border-b border-border px-2 py-1.5">
             <SearchInput
-              size="sm"
               widthClass="min-w-0 flex-1"
               value={query}
               onChange={setQuery}

@@ -11,6 +11,7 @@ import { agents } from "./agents.ts";
 import { usage } from "./usage.ts";
 import { shell } from "./shell.ts";
 import { base } from "./base.ts";
+import { memory } from "./memory.ts";
 
 export const zhCN = {
   ...base,
@@ -22,6 +23,7 @@ export const zhCN = {
   ...agents,
   ...usage,
   ...shell,
+  ...memory,
 } as const;
 
 export type TranslationKey = keyof typeof zhCN;

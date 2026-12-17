@@ -127,7 +127,8 @@ function migrationVersions(raw: RawDb): number[] {
 
 /** 造一个没有 schema_migrations 记录的历史 v1 库（模拟本版本之前的已发布库） */
 function seedLegacyV1(raw: RawDb): void {
-  runMigrations(adapt(raw), MIGRATIONS);
+  // 只执行 001 基线，模拟引入迁移机制前的历史 v1 库（此时还没有 002 记忆表）
+  runMigrations(adapt(raw), [MIGRATIONS[0]]);
   raw.exec("DROP TABLE schema_migrations");
   raw.exec("PRAGMA user_version = 1");
 }
@@ -140,16 +141,19 @@ dbTest("全新安装：执行全部迁移并记录 schema_migrations", () => {
     { ...report, applied: [...report.applied] },
     {
       fromVersion: 0,
-      toVersion: 1,
-      applied: [1],
+      toVersion: MIGRATIONS.length,
+      applied: MIGRATIONS.map((migration) => migration.version),
       baselineAdopted: false,
       legacyReset: false,
     },
   );
-  assert.equal(userVersion(raw), 1);
+  assert.equal(userVersion(raw), MIGRATIONS.length);
   assert.deepEqual(
     rows(raw, "SELECT version, name FROM schema_migrations ORDER BY version"),
-    [{ version: 1, name: "001-initial" }],
+    MIGRATIONS.map((migration) => ({
+      version: migration.version,
+      name: migration.name,
+    })),
   );
   const tables = rows(
     raw,
@@ -165,16 +169,25 @@ dbTest("全新安装：执行全部迁移并记录 schema_migrations", () => {
     "workflows",
     "workflow_runs",
     "digital_employees",
-    "knowledge_documents",
+    "memories",
+    "memory_ingestions",
+    "memory_jobs",
   ]) {
     assert.ok(tables.includes(expected), `缺少表 ${expected}`);
+  }
+  // 003 迁移已移除知识库全文搜索索引表
+  for (const removed of ["knowledge_documents", "knowledge_fts"]) {
+    assert.ok(!tables.includes(removed), `表 ${removed} 应已被移除`);
   }
 
   // 再次启动：幂等，不再执行任何迁移
   const second = runMigrations(adapt(raw), MIGRATIONS);
   assert.deepEqual([...second.report.applied], []);
   assert.equal(second.report.baselineAdopted, false);
-  assert.deepEqual(migrationVersions(raw), [1]);
+  assert.deepEqual(
+    migrationVersions(raw),
+    MIGRATIONS.map((migration) => migration.version),
+  );
 });
 
 dbTest("历史 v1 库（有数据、无 schema_migrations）原地采纳基线，不备份重建", () => {
@@ -202,9 +215,23 @@ dbTest("历史 v1 库（有数据、无 schema_migrations）原地采纳基线�
   assert.equal(resetCalled, false);
   assert.equal(report.baselineAdopted, true);
   assert.equal(report.legacyReset, false);
-  assert.deepEqual([...report.applied], []);
-  assert.equal(userVersion(raw), 1);
-  assert.deepEqual(migrationVersions(raw), [1]);
+  assert.deepEqual(
+    [...report.applied],
+    MIGRATIONS.slice(1).map((migration) => migration.version),
+  );
+  assert.equal(userVersion(raw), MIGRATIONS.length);
+  assert.deepEqual(
+    migrationVersions(raw),
+    MIGRATIONS.map((migration) => migration.version),
+  );
+  // 002 记忆表在沿用基线后自动补齐
+  const adoptedTables = rows(
+    raw,
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'memor%'",
+  ).map((row) => row.name);
+  for (const expected of ["memories", "memory_ingestions", "memory_jobs"]) {
+    assert.ok(adoptedTables.includes(expected), `缺少表 ${expected}`);
+  }
   assert.deepEqual(
     rows(raw, "SELECT id, name, cwd FROM projects"),
     [{ id: "p1", name: "老项目", cwd: "/tmp/p1" }],
@@ -238,6 +265,10 @@ dbTest("早期 v1 库缺失的列与排序序号在采纳基线时补齐", () =>
   });
 
   assert.equal(report.baselineAdopted, true);
+  assert.deepEqual(
+    [...report.applied],
+    MIGRATIONS.slice(1).map((migration) => migration.version),
+  );
   const columns = rows(raw, "PRAGMA table_info(projects)").map((row) => row.name);
   assert.ok(columns.includes("sort_order"));
   // 按升级前顺序（updated_at DESC）回填：新的排 0，旧的排 1
@@ -268,9 +299,15 @@ dbTest("无版本号旧库（user_version=0 且有表）仍走备份重建回调
   assert.equal(resetCalls, 1);
   assert.equal(report.legacyReset, true);
   assert.equal(report.baselineAdopted, false);
-  assert.deepEqual([...report.applied], [1]);
-  assert.equal(userVersion(freshRaw), 1);
-  assert.deepEqual(migrationVersions(freshRaw), [1]);
+  assert.deepEqual(
+    [...report.applied],
+    MIGRATIONS.map((migration) => migration.version),
+  );
+  assert.equal(userVersion(freshRaw), MIGRATIONS.length);
+  assert.deepEqual(
+    migrationVersions(freshRaw),
+    MIGRATIONS.map((migration) => migration.version),
+  );
   assert.equal(
     rows(freshRaw, "SELECT name FROM sqlite_master WHERE name = 'legacy_notes'").length,
     0,
@@ -290,7 +327,9 @@ dbTest("更高的 user_version 抛 schemaTooNew 且不触发重建", () => {
           return adapt(raw);
         },
       }),
-    (error: Error) => error.message.includes("99") && error.message.includes("1"),
+    (error: Error) =>
+      error.message.includes("99") &&
+      error.message.includes(String(MIGRATIONS.length)),
   );
   assert.equal(resetCalled, false);
 });
@@ -322,15 +361,16 @@ dbTest("未知迁移状态（名称不匹配 / user_version 高于记录）抛�
 
   const aheadPragma = openRaw();
   runMigrations(adapt(aheadPragma), MIGRATIONS);
+  const nextVersion = MIGRATIONS.length + 1;
   const future = [
     ...MIGRATIONS,
     {
-      version: 2,
-      name: "002-future",
+      version: nextVersion,
+      name: `${String(nextVersion).padStart(3, "0")}-future`,
       up: () => undefined,
     },
   ];
-  aheadPragma.exec("PRAGMA user_version = 2;");
+  aheadPragma.exec(`PRAGMA user_version = ${nextVersion};`);
   assert.throws(
     () => runMigrations(adapt(aheadPragma), future),
     /未知的数据库迁移状态/,
@@ -358,9 +398,10 @@ dbTest("后续增量迁移只执行新增版本并保留用户数据", () => {
     )
     .run();
 
+  const nextVersion = MIGRATIONS.length + 1;
   const addFlag: Migration = {
-    version: 2,
-    name: "002-add-flag",
+    version: nextVersion,
+    name: `${String(nextVersion).padStart(3, "0")}-add-flag`,
     up(conn) {
       conn.exec("ALTER TABLE projects ADD COLUMN flag TEXT NOT NULL DEFAULT ''");
       conn.prepare("UPDATE projects SET flag = ? WHERE id = ?").run("migrated", "p1");
@@ -370,9 +411,15 @@ dbTest("后续增量迁移只执行新增版本并保留用户数据", () => {
   const { report } = runMigrations(adapt(raw), migrations);
 
   assert.equal(report.baselineAdopted, true);
-  assert.deepEqual([...report.applied], [2]);
-  assert.equal(userVersion(raw), 2);
-  assert.deepEqual(migrationVersions(raw), [1, 2]);
+  assert.deepEqual(
+    [...report.applied],
+    migrations.slice(1).map((migration) => migration.version),
+  );
+  assert.equal(userVersion(raw), nextVersion);
+  assert.deepEqual(
+    migrationVersions(raw),
+    migrations.map((migration) => migration.version),
+  );
   assert.deepEqual(rows(raw, "SELECT id, name, flag FROM projects"), [
     { id: "p1", name: "项目", flag: "migrated" },
   ]);
@@ -391,9 +438,10 @@ dbTest("迁移失败时整体回滚，不留下半截结构或版本记录", () 
     )
     .run();
 
+  const nextVersion = MIGRATIONS.length + 1;
   const failing: Migration = {
-    version: 2,
-    name: "002-failing",
+    version: nextVersion,
+    name: `${String(nextVersion).padStart(3, "0")}-failing`,
     up(conn) {
       conn.exec("ALTER TABLE projects ADD COLUMN half_done TEXT");
       conn.prepare("UPDATE projects SET half_done = 'x' WHERE id = 'p1'").run();
@@ -405,8 +453,12 @@ dbTest("迁移失败时整体回滚，不留下半截结构或版本记录", () 
     /boom/,
   );
 
-  assert.equal(userVersion(raw), 1);
-  assert.deepEqual(migrationVersions(raw), [1]);
+  // 已成功应用的 002 保留，失败的 003 整体回滚
+  assert.equal(userVersion(raw), MIGRATIONS.length);
+  assert.deepEqual(
+    migrationVersions(raw),
+    MIGRATIONS.map((migration) => migration.version),
+  );
   const columns = rows(raw, "PRAGMA table_info(projects)").map((row) => row.name);
   assert.ok(!columns.includes("half_done"), "失败的 DDL 应随事务回滚");
   assert.deepEqual(rows(raw, "SELECT id, name FROM projects"), [
