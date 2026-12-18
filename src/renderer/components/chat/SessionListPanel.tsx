@@ -205,7 +205,12 @@ export function SessionListPanel({
 } = {}) {
   const t = useT();
   const locale = useAppSettingsStore((s) => s.language);
-  const sessions = useChatStore((s) => s.sessions);
+  const allSessions = useChatStore((s) => s.sessions);
+  // 群会话虽然也会进入 store（供群聊界面复用），但不出现在普通会话列表
+  const sessions = useMemo(
+    () => allSessions.filter((session) => session.source !== "group"),
+    [allSessions],
+  );
   const sessionsLoaded = useChatStore((s) => s.sessionsLoaded);
   const sessionsError = useChatStore((s) => s.sessionsError);
   const loadSessions = useChatStore((s) => s.loadSessions);

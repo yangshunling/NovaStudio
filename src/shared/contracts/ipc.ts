@@ -21,6 +21,8 @@ import type {
   DisplayReference,
   FileEntry,
   GitStatusSummary,
+  GroupAssignmentMeta,
+  GroupSummary,
   InputImage,
   KnowledgeBaseAsset,
   KnowledgeDocument,
@@ -95,22 +97,6 @@ import type {
   UsageRange,
   UsageSummary,
 } from "../usage";
-
-/**
- * 「仍有聊天会话绑定该员工」的错误提示前缀。
- * 主进程用它在删除时给出明确影响；渲染层据此决定是否二次确认后强制删除。
- */
-export const EMPLOYEE_SESSION_IN_USE = "会话仍在使用该员工";
-
-/** 英文界面下的同义前缀：渲染层判断错误类型时两种语言都要认 */
-export const EMPLOYEE_SESSION_IN_USE_EN = "Sessions are still using this employee";
-
-export function isEmployeeSessionInUseError(message: string): boolean {
-  return (
-    message.includes(EMPLOYEE_SESSION_IN_USE) ||
-    message.includes(EMPLOYEE_SESSION_IN_USE_EN)
-  );
-}
 
 /**
  * 渲染层登记的一条「未保存改动」。
@@ -200,8 +186,9 @@ interface IpcInvokeMap {
          */
         references?: DisplayReference[];
         /**
-         * 本轮回答者；不传则沿用会话当前的 employee_id。
-         * 传入时会在运行前写回会话，保证“所选即本轮所用”。
+         * 本轮回答者：仅团队群聊使用。
+         * 不传 = 自动路由；null = 通用助手；员工 id = @ 指定成员。
+         * 普通会话忽略该字段，固定由默认回答者回复。
          */
         employeeId?: string | null;
         /**
@@ -405,8 +392,6 @@ interface IpcInvokeMap {
       {
         projectId: string | null;
         agentId: string;
-        /** 绑定的数字员工；null / 缺省表示普通会话 */
-        employeeId?: string | null;
         /**
          * 会话级权限模式（settings 命名）。
          * 缺省时取 Agent 配置的默认值。
@@ -450,7 +435,7 @@ interface IpcInvokeMap {
    */
   "session:export": { args: [{ id: string }]; result: string | null };
   /**
-   * 取会话原始存储文件的绝对路径，供输入框 `#` 引用使用。
+   * 取会话原始存储文件的绝对路径，供输入框 `@` 引用使用。
    * 引用只把路径交给 Agent，由它自己读取；找不到文件返回 null。
    */
   "session:filePath": { args: [{ id: string }]; result: string | null };
@@ -465,14 +450,6 @@ interface IpcInvokeMap {
     result: { deleted: string[]; failed: string[] };
   };
   /** 置顶 / 取消置顶会话；不改变 updated_at，不影响时间分组 */
-  /**
-   * 切换会话当前使用的数字员工；null 表示不使用员工。
-   * 语义是「下一条消息由谁回答」，运行中也可以切换（下一轮生效）。
-   */
-  "session:setEmployee": {
-    args: [{ sessionId: string; employeeId: string | null }];
-    result: Session | null;
-  };
   /**
    * 改写会话级权限模式；下一轮运行生效。
    * 只改会话记录，不写回 ~/.claude/settings.json。
@@ -504,6 +481,48 @@ interface IpcInvokeMap {
   };
   /** 未绑定工作区时实际使用的默认目录（供选择器展示具体路径） */
   "session:defaultCwd": { args: []; result: string };
+
+  // === AI 团队（群组协作） ===
+  /** 群列表（含成员、共享会话与最后一条消息摘要），按最近活动倒序 */
+  "group:list": { args: []; result: GroupSummary[] };
+  /**
+   * 新建群：同时创建群、成员与共享会话（source = 'group'）。
+   * 通用助手固定在场，不写入 employeeIds。
+   */
+  "group:create": {
+    args: [
+      {
+        name: string;
+        /** 绑定的工作区（必选，产物写入目录） */
+        projectId: string;
+        agentId: string;
+        employeeIds: string[];
+      },
+    ];
+    result: GroupSummary;
+  };
+  /** 重命名群（同步会话标题） */
+  "group:rename": {
+    args: [{ groupId: string; name: string }];
+    result: GroupSummary;
+  };
+  /** 添加成员（幂等）；新成员立即共享已有上下文 */
+  "group:addMembers": {
+    args: [{ groupId: string; employeeIds: string[] }];
+    result: GroupSummary;
+  };
+  /** 移出成员（幂等） */
+  "group:removeMember": {
+    args: [{ groupId: string; employeeId: string }];
+    result: GroupSummary;
+  };
+  /** 清空团队的全部聊天历史（运行中拒绝） */
+  "group:clearHistory": {
+    args: [{ groupId: string }];
+    result: GroupSummary;
+  };
+  /** 删除群：中断运行并清理会话、成员与运行时 */
+  "group:delete": { args: [{ groupId: string }]; result: boolean };
 
   /** 原生目录选择器 */
   "dialog:pickDirectory": { args: []; result: string | null };
@@ -588,16 +607,7 @@ interface IpcInvokeMap {
     result: DigitalEmployee | null;
   };
   "employees:delete": {
-    args: [
-      {
-        id: string;
-        /**
-         * 有会话仍绑定该员工时，必须显式确认后才继续。
-         * 工作流节点引用无论如何都不允许强制删除。
-         */
-        force?: boolean;
-      },
-    ];
+    args: [{ id: string }];
     result: boolean;
   };
 
@@ -922,6 +932,16 @@ export interface IpcPushMap {
   "agent:aborted": { sessionId: string };
   /** 后台总结出的会话标题：首条消息后异步更新，列表就地改标题即可 */
   "session:title": { sessionId: string; title: string };
+  /**
+   * 群聊路由阶段：start 时界面显示「正在分派」，end 时附带指派结论。
+   * 结论同时会随用户消息落库，渲染层先据此就地更新指派卡片与回答者。
+   */
+  "group:routing": {
+    sessionId: string;
+    userMessageId: string;
+    phase: "start" | "end";
+    assignment?: GroupAssignmentMeta;
+  };
   /** 工具执行前的授权询问；必须即时送达，不能参与批量聚合 */
   "agent:permission:request": PermissionPromptView;
   /** 请求已失效（已回答 / 超时 / 中断 / 窗口关闭等） */

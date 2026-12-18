@@ -16,7 +16,7 @@
 
 import { appendEvent } from "@shared/agent-events";
 import { newId } from "../../lib/utils";
-import type { AgentEvent, Message } from "@shared/types";
+import type { AgentEvent, GroupMemberSnapshot, Message } from "@shared/types";
 import { applyUsage, type SessionUsage } from "./usage";
 
 export const TEXT_FLUSH_MS = 48;
@@ -35,6 +35,8 @@ export interface EventBatcherDeps {
   ) => void;
   /** 某会话当前这一轮的回答者；新建 assistant 消息时打归属 */
   getActiveEmployeeId: (sessionId: string) => string | null;
+  /** 回答者的展示快照：随消息带上，目录不可用时仍能显示发言人 */
+  getActiveEmployeeSnapshot?: (sessionId: string) => GroupMemberSnapshot | null;
 }
 
 export interface EventBatcher {
@@ -124,6 +126,7 @@ export function createEventBatcher(deps: EventBatcherDeps): EventBatcher {
 
         let content: AgentEvent[] = [];
         for (const event of events) content = appendEvent(content, event);
+        const snapshot = deps.getActiveEmployeeSnapshot?.(sessionId) ?? null;
         messagesBySession[sessionId] = [
           ...msgs,
           {
@@ -132,6 +135,7 @@ export function createEventBatcher(deps: EventBatcherDeps): EventBatcher {
             content,
             timestamp: Date.now(),
             employeeId: deps.getActiveEmployeeId(sessionId),
+            ...(snapshot ? { meta: { groupActor: snapshot } } : {}),
           },
         ];
         // 未知会话收到事件（例如运行中刷新）：恢复“正在执行”状态

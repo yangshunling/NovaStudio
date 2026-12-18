@@ -258,6 +258,8 @@ export const agents: Record<keyof typeof zh, string> = {
     "このセッションで選択したデジタル社員が既に存在しません。社員を再選択してください",
   "agents.error.employeeDisabled":
     "デジタル社員「{{name}}」は無効です。有効にしてからこのセッションを続行してください",
+  "agents.error.groupNotFound": "チームが存在しないか削除されています",
+  "agents.error.employeeNotInGroup": "そのデジタル社員はこのチームのメンバーではありません。選び直してください",
   "agents.error.prepareRunFailed": "セッションの実行環境の準備に失敗しました：{{error}}",
   "agents.error.runFailed": "実行に失敗しました",
   "agents.error.sessionBusy": "セッションが実行中です。今回の実行の終了を待ってください",

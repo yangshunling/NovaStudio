@@ -77,6 +77,8 @@ eventBatcher = createEventBatcher({
   getState: () => useChatStore.getState(),
   setState: (updater) => useChatStore.setState(updater),
   getActiveEmployeeId: (sessionId) => coordinator.getActiveEmployeeId(sessionId),
+  getActiveEmployeeSnapshot: (sessionId) =>
+    coordinator.getActiveEmployeeSnapshot(sessionId),
 });
 
 /** 选择器：当前会话的消息（无会话时返回冻结空数组，避免无谓重渲染） */
@@ -102,19 +104,4 @@ export function selectEffectiveAgentId(s: ChatState): string {
     if (session) return session.agentId;
   }
   return s.selectedAgentId;
-}
-
-/**
- * 选择器：当前会话绑定的数字员工 id。
- *
- * 与 EmployeeSelector 的口径一致：先读本次进程内的快照（乐观更新），
- * 再回退到会话记录。只作为消息没带员工信息时的兜底（旧数据 / CLI 回放）。
- */
-export function selectEffectiveEmployeeId(s: ChatState): string | null {
-  const sessionId = s.currentSessionId;
-  if (!sessionId) return s.selectedEmployeeId;
-  if (sessionId in s.employeeIdBySession) {
-    return s.employeeIdBySession[sessionId] ?? null;
-  }
-  return s.sessions.find((x) => x.id === sessionId)?.employeeId ?? null;
 }

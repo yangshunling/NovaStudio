@@ -9,6 +9,7 @@ import { usage } from "./usage.ts";
 import { shell } from "./shell.ts";
 import { base } from "./base.ts";
 import { memory } from "./memory.ts";
+import { groups } from "./groups.ts";
 
 /** ja dictionary. Keys are type-checked against zh-CN per module. */
 export const ja: Record<TranslationKey, string> = {
@@ -22,4 +23,5 @@ export const ja: Record<TranslationKey, string> = {
   ...usage,
   ...shell,
   ...memory,
+  ...groups,
 };

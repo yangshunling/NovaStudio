@@ -35,6 +35,11 @@ interface ModalProps {
    * 缺省等于 onClose；有未保存内容的弹窗应传入带确认的实现。
    */
   requestClose?: () => void;
+  /**
+   * 外层固定容器的层级类名，默认 z-50。
+   * 需要稳定压在其他弹窗之上时传入更高层级（例如全局确认框）。
+   */
+  overlayClassName?: string;
   children: ReactNode;
 }
 
@@ -46,6 +51,7 @@ export function Modal({
   className = "",
   ariaLabel,
   requestClose,
+  overlayClassName = "z-50",
   children,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -63,7 +69,7 @@ export function Modal({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center ${
+      className={`fixed inset-0 ${overlayClassName} flex items-center justify-center ${
         closing ? "pointer-events-none" : ""
       }`}
       onClick={handleRequestClose}

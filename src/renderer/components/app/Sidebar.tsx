@@ -1,5 +1,5 @@
 /**
- * 左侧导航栏 — 品牌 / 分组入口（个人、工程、资产、运行时）/ 设置
+ * 左侧导航栏 — 品牌 / 分组入口（工作台、自动化、资产、Agent）/ 设置
  *
  * 项目与会话列表已迁到「会话管理」页面（SessionListPanel），
  * 这里只保留全局功能入口；新建会话在会话列表右上角。
@@ -37,6 +37,7 @@ import {
   FolderKanban,
   ListTodo,
   MessageSquare,
+  MessagesSquare,
   MessageSquareText,
   PanelLeftClose,
   PanelLeftOpen,
@@ -382,9 +383,9 @@ export function Sidebar({
           collapsed ? "ui-scroll-hidden" : ""
         }`}
       >
-        {/* 个人分组 */}
+        {/* 工作台分组：日常直接使用的对话与工作入口 */}
         <SidebarGroup
-          label={tr("sidebar.groups.personal")}
+          label={tr("sidebar.groups.workbench")}
           color="bg-hue-amber"
           collapsed={collapsed}
           first
@@ -415,6 +416,20 @@ export function Sidebar({
             }
           />
           <SidebarItem
+            icon={<MessagesSquare className="h-4 w-4 shrink-0" />}
+            label={tr("sidebar.items.groups")}
+            collapsed={collapsed}
+            active={viewMode === "groups"}
+            onClick={() => setViewMode("groups")}
+          />
+          <SidebarItem
+            icon={<FolderKanban className="h-4 w-4 shrink-0" />}
+            label={tr("sidebar.items.workspaces")}
+            collapsed={collapsed}
+            active={viewMode === "workspaces"}
+            onClick={() => setViewMode("workspaces")}
+          />
+          <SidebarItem
             icon={<ListTodo className="h-4 w-4 shrink-0" />}
             label={tr("sidebar.items.todos")}
             collapsed={collapsed}
@@ -436,22 +451,15 @@ export function Sidebar({
           />
         </div>
 
-        {/* 工程分组 */}
+        {/* 自动化分组：编排与无人值守执行 */}
         <SidebarGroup
-          label={tr("sidebar.groups.engineering")}
+          label={tr("sidebar.groups.automation")}
           color="bg-accent"
           collapsed={collapsed}
         />
         <div
           className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
         >
-          <SidebarItem
-            icon={<FolderKanban className="h-4 w-4 shrink-0" />}
-            label={tr("sidebar.items.workspaces")}
-            collapsed={collapsed}
-            active={viewMode === "workspaces"}
-            onClick={() => setViewMode("workspaces")}
-          />
           <SidebarItem
             icon={<Waypoints className="h-4 w-4 shrink-0" />}
             label={tr("sidebar.items.workflows")}
@@ -495,16 +503,9 @@ export function Sidebar({
             active={viewMode === "automation"}
             onClick={() => setViewMode("automation")}
           />
-          <SidebarItem
-            icon={<Users className="h-4 w-4 shrink-0" />}
-            label={tr("sidebar.items.employees")}
-            collapsed={collapsed}
-            active={viewMode === "employees"}
-            onClick={() => setViewMode("employees")}
-          />
         </div>
 
-        {/* 资产分组 */}
+        {/* 资产分组：可复用的能力与角色，数字员工由前面几类能力拼装而成 */}
         <SidebarGroup
           label={tr("sidebar.groups.assets")}
           color="bg-hue-moss"
@@ -541,11 +542,18 @@ export function Sidebar({
             active={viewMode === "knowledge"}
             onClick={() => setViewMode("knowledge")}
           />
+          <SidebarItem
+            icon={<Users className="h-4 w-4 shrink-0" />}
+            label={tr("sidebar.items.employees")}
+            collapsed={collapsed}
+            active={viewMode === "employees"}
+            onClick={() => setViewMode("employees")}
+          />
         </div>
 
-        {/* 运行时分组 */}
+        {/* Agent 分组：Agent 自身的配置、记忆与用量 */}
         <SidebarGroup
-          label={tr("sidebar.groups.runtime")}
+          label={tr("sidebar.groups.agent")}
           color="bg-hue-sky"
           collapsed={collapsed}
         />

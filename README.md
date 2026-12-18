@@ -90,7 +90,7 @@ Skills, MCP, knowledge bases, and prompts are captured as reusable assets and bo
 - MCP: manages stdio / HTTP / SSE services in one place.
 - Skill: create, edit, and delete global skills.
 - Knowledge base: organize Markdown materials in folders, retrieve on demand, and inject into context.
-- Prompt: save frequently used instructions and reference them with `#` in the input box.
+- Prompt: save frequently used instructions and reference them with `@` in the input box.
 
 <a name="workspace"></a>
 
@@ -176,38 +176,45 @@ npm run package:linux # Package the Linux AppImage / deb into release/
 
 ## Docs
 
-26 engineering documents covering product positioning, architecture decisions, and implementation details.
+27 engineering documents covering product positioning, architecture decisions, and implementation details.
 
-| Group | Documents |
+| Category | Documents |
 |---|---|
 | Product & design | [Product Positioning and Feature Overview](docs/design/00-产品定位与功能全景.md) · [Pages and Interaction Specs](docs/design/01-页面与交互规格.md) · [Design System and Skins](docs/design/02-设计系统与皮肤.md) |
-| Architecture & foundations | [Tech Stack and Project Structure](docs/design/03-技术栈与工程结构.md) · [System Architecture and Key Decisions](docs/design/04-系统架构与关键决策.md) · [Data Model and Database](docs/design/05-数据模型与数据库.md) · [IPC Contract Reference](docs/design/06-IPC契约参考.md) · [Frontend Architecture and State Management](docs/design/07-前端架构与状态管理.md) · [Agent Runtime Abstraction](docs/design/08-Agent运行时抽象.md) · [Claude Code Adapter Layer](docs/design/09-Claude-Code适配层.md) |
-| Personal work | [Sessions and Chat Subsystem](docs/design/10-会话与聊天子系统.md) · [To-dos, Prompts, and Weekly Reports](docs/design/11-待办提示词与周报.md) |
-| Workspace & engineering | [Workspace: Files, Git, and Terminal](docs/design/12-工作区-文件-Git-终端.md) · [Graph Model and Validation](docs/design/13-工作流-图模型与校验.md) · [Scheduling and Execution](docs/design/14-工作流-调度与执行.md) · [Review, Resumption, and Artifacts](docs/design/15-工作流-审核续跑与产物.md) · [Task Center and Triggers](docs/design/16-任务中心与触发器.md) · [Digital Employees and Capability Binding](docs/design/17-数字员工与能力绑定.md) |
+| Architecture | [Tech Stack and Project Structure](docs/design/03-技术栈与工程结构.md) · [System Architecture and Key Decisions](docs/design/04-系统架构与关键决策.md) |
+| Data & IPC | [Data Model and Database](docs/design/05-数据模型与数据库.md) · [IPC Contract Reference](docs/design/06-IPC契约参考.md) |
+| Frontend & runtime | [Frontend Architecture and State Management](docs/design/07-前端架构与状态管理.md) · [Agent Runtime Abstraction](docs/design/08-Agent运行时抽象.md) · [Claude Code Adapter Layer](docs/design/09-Claude-Code适配层.md) |
+| Sessions & teams | [Sessions and Chat Subsystem](docs/design/10-会话与聊天子系统.md) · [To-dos, Prompts, and Weekly Reports](docs/design/11-待办提示词与周报.md) · [AI Team: Group Collaboration](docs/design/26-AI团队-群组协作.md) |
+| Workspace & tasks | [Workspace: Files, Git, and Terminal](docs/design/12-工作区-文件-Git-终端.md) · [Task Center and Triggers](docs/design/16-任务中心与触发器.md) |
+| Workflows | [Graph Model and Validation](docs/design/13-工作流-图模型与校验.md) · [Scheduling and Execution](docs/design/14-工作流-调度与执行.md) · [Review, Resumption, and Artifacts](docs/design/15-工作流-审核续跑与产物.md) |
+| Digital employees | [Digital Employees and Capability Binding](docs/design/17-数字员工与能力绑定.md) |
 | Capability assets | [MCP Service Management](docs/design/18-MCP服务管理.md) · [Skill Management](docs/design/19-Skill技能管理.md) · [Knowledge Base and Full-Text Search](docs/design/20-知识库与全文检索.md) |
-| Runtime & settings | [Agent Memory System](docs/design/21-Agent记忆系统.md) · [Settings and Agent Configuration](docs/design/22-设置与Agent配置.md) |
+| Memory & settings | [Agent Memory System](docs/design/21-Agent记忆系统.md) · [Settings and Agent Configuration](docs/design/22-设置与Agent配置.md) |
 | Engineering safeguards | [Security and Data Isolation](docs/design/23-安全与数据隔离.md) · [Build, Packaging, Release, and Updates](docs/design/24-构建打包发布与更新.md) · [Testing and Quality Assurance](docs/design/25-测试与质量保障.md) |
 
 ## Roadmap
 
-> Nova Studio is at v1.0.0. Items under "Next" are exploratory and do not imply a release commitment.
+> Menu names match the app sidebar. Items marked "Planned" are exploratory and do not imply a release commitment.
 
-### Done
-
-- **Sessions**: multi-session workbench with streaming output, tool permissions, images, and history replay.
-- **Workflows**: visual editor, parallel branches, human review, multi-instance runs, and resume.
-- **Digital employees**: reusable personas bound to MCP, Skill, and knowledge bases.
-- **Assets**: unified management of MCP, Skill, knowledge bases, and prompts.
-- **Automation**: triggers, task board, to-dos, and weekly reports.
-- **Workspace**: file editing, Git, and terminal.
-- **Observability**: local usage ledger, statistics, and Excel export.
-- **Delivery**: Windows / macOS / Linux packages, CI releases, and update checks.
-- **Memory**: global, project, and employee memory, managed in the memory page and auto-captured from conversations.
-
-### Next
-
-- **AI teams**: multiple employees working together with roles, handoffs, and mutual review.
-- **Intelligent organization**: team structure and routing rules that automate recurring work.
+| Menu | Description | Status |
+|---|---|---|
+| Sessions | Parallel multi-session workspace with streaming output, tool permissions, images, and history replay | ✅ |
+| Workspace | File tree, Git changes, and terminal | ✅ |
+| To-dos | To-dos and weekly reports | ✅ |
+| Workflows | Visual editor, parallel branches, human review, multi-instance runs, and resume | ✅ |
+| Triggers | Scheduled and event-based triggers | ✅ |
+| Automation | Unattended execution with a task board | ✅ |
+| MCP | Unified management of stdio / HTTP / SSE services | ✅ |
+| SKILL | Create, edit, and manage global skills | ✅ |
+| Prompts | Save frequently used instructions and reference them with `@` | ✅ |
+| Knowledge Base | Organize Markdown files in folders, retrieve on demand, and inject into context | ✅ |
+| Digital Employees | Reusable personas bound to MCP, Skill, and knowledge bases | ✅ |
+| Agent Config | Detect local CLI and configure connection and models | ✅ |
+| Memory | Global, project, and employee memory: maintained in the Memory page, auto-captured from conversations | ✅ |
+| Usage | Local usage ledger, multi-dimensional statistics, and Excel export | ✅ |
+| Delivery | Windows / macOS / Linux packages, CI releases, and update checks | ✅ |
+| Digital Teams | Multiple employees working together with roles, handoffs, and mutual review | Planned |
+| Intelligent organization | Team structure and routing rules that automate recurring work | Planned |
 
 ## Community & Support
 

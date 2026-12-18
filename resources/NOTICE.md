@@ -523,8 +523,12 @@
 | `resources/logo.png` | 窗口 / 任务栏图标、安装包图标 |
 | `src/renderer/assets/logo.png` | 侧栏品牌图标 |
 | `resources/preview/*.png` | 文档与产品页截图 |
+| `src/renderer/assets/emoji/*.svg` | 对话表情图标（Microsoft Fluent UI Emoji Color 子集） |
 
-以上为本项目自制资源，随 Nova Studio 以 MIT 许可发布。
+以上项目中，logo 与预览图为自制资源，随 Nova Studio 以 MIT 许可发布；
+`src/renderer/assets/emoji/*.svg` 来自
+[microsoft/fluentui-emoji](https://github.com/microsoft/fluentui-emoji)，采用 MIT 许可，
+Copyright (c) Microsoft Corporation，许可全文见 `resources/licenses/fluentui-emoji-LICENSE.txt`。
 
 ---
 

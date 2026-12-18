@@ -90,7 +90,7 @@ Skills, MCP, bases de conocimiento y prompts se registran como recursos reutiliz
 - MCP: gestiona servicios stdio / HTTP / SSE en un solo lugar.
 - Skill: crea, edita y elimina skills globales.
 - Base de conocimiento: organiza materiales Markdown en carpetas, recupera bajo demanda e inyéctala en el contexto.
-- Prompt: guarda instrucciones frecuentes y refiérete a ellas con `#` en el cuadro de entrada.
+- Prompt: guarda instrucciones frecuentes y refiérete a ellas con `@` en el cuadro de entrada.
 
 <a name="workspace"></a>
 
@@ -176,38 +176,45 @@ npm run package:linux # Empaquetar AppImage / deb de Linux en release/
 
 ## Documentación
 
-26 documentos de ingeniería que cubren posicionamiento de producto, decisiones de arquitectura y detalles de implementación.
+27 documentos de ingeniería que cubren posicionamiento de producto, decisiones de arquitectura y detalles de implementación.
 
-| Grupo | Documentos |
+| Categoría | Documentos |
 |---|---|
 | Producto y diseño | [Posicionamiento y panorama funcional](../design/00-产品定位与功能全景.md) · [Páginas y especificaciones de interacción](../design/01-页面与交互规格.md) · [Sistema de diseño y temas](../design/02-设计系统与皮肤.md) |
-| Arquitectura y fundamentos | [Stack tecnológico y estructura del proyecto](../design/03-技术栈与工程结构.md) · [Arquitectura del sistema y decisiones clave](../design/04-系统架构与关键决策.md) · [Modelo de datos y base de datos](../design/05-数据模型与数据库.md) · [Referencia del contrato IPC](../design/06-IPC契约参考.md) · [Arquitectura frontend y gestión de estado](../design/07-前端架构与状态管理.md) · [Abstracción del runtime de Agent](../design/08-Agent运行时抽象.md) · [Capa de adaptación de Claude Code](../design/09-Claude-Code适配层.md) |
-| Trabajo personal | [Subsistema de sesiones y chat](../design/10-会话与聊天子系统.md) · [Pendientes, prompts e informes semanales](../design/11-待办提示词与周报.md) |
-| Espacio de trabajo e ingeniería | [Espacio de trabajo: archivos, Git y terminal](../design/12-工作区-文件-Git-终端.md) · [Modelo de grafo y validación](../design/13-工作流-图模型与校验.md) · [Programación y ejecución](../design/14-工作流-调度与执行.md) · [Revisión, reanudación y artefactos](../design/15-工作流-审核续跑与产物.md) · [Centro de tareas y disparadores](../design/16-任务中心与触发器.md) · [Empleados digitales y vinculación de capacidades](../design/17-数字员工与能力绑定.md) |
+| Arquitectura base | [Stack tecnológico y estructura del proyecto](../design/03-技术栈与工程结构.md) · [Arquitectura del sistema y decisiones clave](../design/04-系统架构与关键决策.md) |
+| Datos e IPC | [Modelo de datos y base de datos](../design/05-数据模型与数据库.md) · [Referencia del contrato IPC](../design/06-IPC契约参考.md) |
+| Frontend y runtime | [Arquitectura frontend y gestión de estado](../design/07-前端架构与状态管理.md) · [Abstracción del runtime de Agent](../design/08-Agent运行时抽象.md) · [Capa de adaptación de Claude Code](../design/09-Claude-Code适配层.md) |
+| Sesiones y equipos | [Subsistema de sesiones y chat](../design/10-会话与聊天子系统.md) · [Pendientes, prompts e informes semanales](../design/11-待办提示词与周报.md) · [Equipo de IA: colaboración en grupo](../design/26-AI团队-群组协作.md) |
+| Espacio de trabajo y tareas | [Espacio de trabajo: archivos, Git y terminal](../design/12-工作区-文件-Git-终端.md) · [Centro de tareas y disparadores](../design/16-任务中心与触发器.md) |
+| Flujos de trabajo | [Modelo de grafo y validación](../design/13-工作流-图模型与校验.md) · [Programación y ejecución](../design/14-工作流-调度与执行.md) · [Revisión, reanudación y artefactos](../design/15-工作流-审核续跑与产物.md) |
+| Empleados digitales | [Empleados digitales y vinculación de capacidades](../design/17-数字员工与能力绑定.md) |
 | Recursos de capacidad | [Gestión de servicios MCP](../design/18-MCP服务管理.md) · [Gestión de skills](../design/19-Skill技能管理.md) · [Base de conocimiento y búsqueda de texto completo](../design/20-知识库与全文检索.md) |
-| Runtime y configuración | [Sistema de memoria del Agent](../design/21-Agent记忆系统.md) · [Configuración y ajustes de Agent](../design/22-设置与Agent配置.md) |
+| Memoria y configuración | [Sistema de memoria del Agent](../design/21-Agent记忆系统.md) · [Configuración y ajustes de Agent](../design/22-设置与Agent配置.md) |
 | Garantía de ingeniería | [Seguridad y aislamiento de datos](../design/23-安全与数据隔离.md) · [Compilación, empaquetado, publicación y actualizaciones](../design/24-构建打包发布与更新.md) · [Pruebas y garantía de calidad](../design/25-测试与质量保障.md) |
 
 ## Hoja de ruta
 
-> Nova Studio ha publicado la versión v1.0.0. Los elementos de «Próximamente» son orientativos y no suponen un compromiso de versión.
+> Los nombres de menú coinciden con la barra lateral. Los elementos marcados como «Planificado» son orientativos y no suponen un compromiso de versión.
 
-### Hecho
-
-- **Sesiones**: entorno multisesión con salida en streaming, permisos de herramientas, imágenes y reproducción del historial.
-- **Flujos de trabajo**: editor visual, ramas paralelas, revisión humana, ejecuciones de varias instancias y reanudación.
-- **Empleados digitales**: personas reutilizables con MCP, Skill y bases de conocimiento vinculados.
-- **Recursos**: gestión unificada de MCP, Skill, bases de conocimiento y prompts.
-- **Automatización**: disparadores, tablero de tareas, pendientes e informes semanales.
-- **Espacio de trabajo**: edición de archivos, Git y terminal.
-- **Observabilidad**: libro de uso local, estadísticas y exportación a Excel.
-- **Entrega**: paquetes para Windows / macOS / Linux, lanzamientos con CI y comprobación de actualizaciones.
-- **Memoria**: memoria global, de proyecto y de empleado, gestionable en la página de memoria y extraída automáticamente de las conversaciones.
-
-### Próximamente
-
-- **Equipos de IA**: varios empleados colaboran con roles, traspasos y revisión mutua.
-- **Organización inteligente**: estructura de equipo y reglas de asignación para automatizar el trabajo recurrente.
+| Menú | Descripción | Estado |
+|---|---|---|
+| Sesiones | Sesiones paralelas con salida en streaming, permisos de herramientas, imágenes y reproducción del historial | ✅ |
+| Espacio de trabajo | Árbol de archivos, cambios de Git y terminal | ✅ |
+| Tareas pendientes | Pendientes e informes semanales | ✅ |
+| Flujos de trabajo | Editor visual, ramas paralelas, revisión humana, ejecuciones de varias instancias y reanudación | ✅ |
+| Disparadores | Disparadores programados y basados en eventos | ✅ |
+| Automatización | Ejecución desatendida con tablero de tareas | ✅ |
+| MCP | Gestión unificada de servicios stdio / HTTP / SSE | ✅ |
+| SKILL | Crear, editar y gestionar skills globales | ✅ |
+| Prompts | Guarda instrucciones frecuentes y referéncialas con @ en el cuadro de entrada | ✅ |
+| Base de conocimiento | Organiza materiales Markdown en carpetas, recupera bajo demanda e inyecta en el contexto | ✅ |
+| Empleados digitales | Personas reutilizables con MCP, Skill y bases de conocimiento vinculados | ✅ |
+| Configuración del agente | Detecta el CLI local y configura conexión y modelos | ✅ |
+| Memoria | Memoria global, de proyecto y de empleado: gestión en la página de memoria y captura automática de conversaciones | ✅ |
+| Uso | Libro de uso local, estadísticas multidimensionales y exportación a Excel | ✅ |
+| Entrega | Paquetes para Windows / macOS / Linux, lanzamientos con CI y comprobación de actualizaciones | ✅ |
+| Equipos digitales | Varios empleados trabajan juntos con roles, traspasos y revisión mutua | Planificado |
+| Organización inteligente | Estructura de equipo y reglas de asignación para automatizar el trabajo recurrente | Planificado |
 
 ## Comunidad y soporte
 

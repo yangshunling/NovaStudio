@@ -19,6 +19,7 @@ import {
   Library,
   ListTodo,
   MessageSquare,
+  MessagesSquare,
   MessageSquarePlus,
   MessageSquareText,
   Plug,
@@ -79,16 +80,22 @@ export function CommandPalette({
         "chat",
       ],
       [
-        "shell.commandPalette.nav.todos.label",
-        "shell.commandPalette.nav.todos.hint",
-        ListTodo,
-        "todos",
+        "shell.commandPalette.nav.groups.label",
+        "shell.commandPalette.nav.groups.hint",
+        MessagesSquare,
+        "groups",
       ],
       [
         "shell.commandPalette.nav.workspaces.label",
         "shell.commandPalette.nav.workspaces.hint",
         FolderKanban,
         "workspaces",
+      ],
+      [
+        "shell.commandPalette.nav.todos.label",
+        "shell.commandPalette.nav.todos.hint",
+        ListTodo,
+        "todos",
       ],
       [
         "shell.commandPalette.nav.workflow.label",
@@ -107,12 +114,6 @@ export function CommandPalette({
         "shell.commandPalette.nav.automation.hint",
         Workflow,
         "automation",
-      ],
-      [
-        "shell.commandPalette.nav.employees.label",
-        "shell.commandPalette.nav.employees.hint",
-        Users,
-        "employees",
       ],
       [
         "shell.commandPalette.nav.mcp.label",
@@ -137,6 +138,12 @@ export function CommandPalette({
         "shell.commandPalette.nav.knowledge.hint",
         Library,
         "knowledge",
+      ],
+      [
+        "shell.commandPalette.nav.employees.label",
+        "shell.commandPalette.nav.employees.hint",
+        Users,
+        "employees",
       ],
       [
         "shell.commandPalette.nav.agents.label",

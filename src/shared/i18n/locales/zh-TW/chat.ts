@@ -91,7 +91,9 @@ export const chat: Record<keyof typeof zh, string> = {
     "描述任務；在輸入框旁綁定工作區後，Agent 才能讀寫本機檔案。",
   "chat.empty.noWorkspace": "未綁定工作區",
   "chat.empty.shortcutHint":
-    "Enter 傳送 · Shift + Enter 換行 · @ 選取數位員工 · # 引用內容",
+    "Enter 傳送 · Shift + Enter 換行 · @ 引用內容",
+  "chat.empty.shortcutHintGroup":
+    "Enter 傳送 · Shift + Enter 換行 · @ 指定成員 · # 引用內容",
 
   // ---------------------------------------------------------------------------
   // 中央標籤列
@@ -197,17 +199,9 @@ export const chat: Record<keyof typeof zh, string> = {
   // 數位員工選擇器
   // ---------------------------------------------------------------------------
   "chat.employee.fallbackRole": "數位員工",
-  "chat.employee.manage": "管理數位員工…",
-  "chat.employee.manageDetail": "建立 / 編輯員工與能力綁定",
   "chat.employee.invalid": "員工已失效",
-  "chat.employee.currentTitle": "下一則訊息由「{{name}}」回答",
-  "chat.employee.invalidTitle": "綁定的數位員工已失效，請重新選擇",
-  "chat.employee.defaultTitle": "下一則訊息由 {{name}} 回答（預設）",
-  "chat.employee.header": "下一則訊息由誰回答",
-  "chat.employee.searchPlaceholder": "搜尋數位員工",
-  "chat.employee.emptyFiltered": "沒有符合的數位員工",
-  "chat.employee.emptyNone": "還沒有數位員工，請先到「數位員工」頁面建立。",
-  "chat.employee.emptyDisabled": "沒有已啟用的數位員工，請先在「數位員工」頁面啟用。",
+  "chat.employee.loading": "成員",
+  "chat.employee.removed": "已移除成員",
   "chat.selector.runningSwitchHint": "本輪執行中，切換從下一輪生效",
   "chat.selector.navHint": "↑↓ 選擇",
 
@@ -218,8 +212,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.mention.category.file.description": "工作區中的檔案，或從本機選擇",
   "chat.mention.category.session.label": "工作階段",
   "chat.mention.category.session.description": "引用另一個工作階段的完整過程",
-  "chat.mention.category.employee.label": "數位員工",
-  "chat.mention.category.employee.description": "指定本次工作階段由誰執行",
   "chat.mention.category.tool.label": "工具",
   "chat.mention.category.tool.description": "已接入的 MCP 服務",
   "chat.mention.category.skill.label": "技能",
@@ -254,7 +246,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.mention.empty.noSkills": "還沒有安裝可用的技能",
   "chat.mention.empty.noPrompts": "提示詞庫還是空的",
   "chat.mention.empty.noKnowledge": "還沒有建立知識庫",
-  "chat.mention.header.chooseAnswerer": "選擇回答者",
   "chat.mention.header.chooseCategory": "選擇引用類型",
   "chat.mention.header.chooseEntry": "選擇引用項目",
   "chat.mention.error.sessionFileNotFound":
@@ -410,6 +401,8 @@ export const chat: Record<keyof typeof zh, string> = {
   // 思考 / 工具卡片
   // ---------------------------------------------------------------------------
   "chat.thinking.title": "思考過程",
+  "chat.process.title": "過程分析",
+  "chat.process.running": "分析中",
   "chat.thinking.running": "思考中",
   "chat.tool.collapse": "收合",
   "chat.tool.expandAll": "展開全部",
@@ -467,15 +460,10 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.error.invalidModelId": "模型 ID 不合法",
   "chat.session.error.unknownAgent": "未知 Agent：{{agentId}}",
   "chat.session.error.projectNotFound": "專案不存在",
-  "chat.session.error.employeeNotFound": "數位員工不存在",
-  "chat.session.error.employeeDisabledStart":
-    "數位員工「{{name}}」已停用，無法開始工作階段",
-  "chat.session.error.employeeDisabled": "數位員工「{{name}}」已停用",
   "chat.session.error.titleEmpty": "工作階段標題不能為空",
   "chat.session.error.titleTooLong": "工作階段標題不能超過 120 個字元",
   "chat.session.error.sessionNotFound": "工作階段不存在",
   "chat.session.error.nothingToExport": "該工作階段尚無可匯出的內容",
-  "chat.session.error.cannotSwitchEmployee": "工作流程 / 自動化工作階段不能切換數位員工",
   "chat.session.error.cannotSetPermissionMode":
     "工作流程 / 自動化工作階段不能修改權限模式",
   "chat.session.error.automationCannotSetPermissionMode":
@@ -507,4 +495,20 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.store.error.retryUserMessageNotFound": "沒有找到可重試的使用者訊息",
   "chat.store.error.retryImagesUnreadable":
     "原訊息中的圖片無法重新讀取，請重新附加圖片後再傳送",
+  // ---------------------------------------------------------------------------
+  // 表情选择器
+  // ---------------------------------------------------------------------------
+  "chat.emoji.button": "表情",
+  "chat.emoji.title": "表情",
+  "chat.emoji.searchPlaceholder": "搜尋表情",
+  "chat.emoji.empty": "找不到符合的表情",
+  "chat.emoji.category.smileys": "笑臉",
+  "chat.emoji.category.gestures": "手勢",
+  "chat.emoji.category.symbols": "愛心與符號",
+  "chat.emoji.category.nature": "動物與自然",
+  "chat.emoji.category.foods": "食物與飲品",
+  "chat.emoji.category.activity": "活動與慶祝",
+  "chat.emoji.category.objects": "物品與工具",
+  "chat.mention.button": "@ 成員",
+  "chat.mention.referenceButton": "引用內容",
 };

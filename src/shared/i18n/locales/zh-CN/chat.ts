@@ -89,7 +89,9 @@ export const chat = {
     "描述任务；在输入框旁绑定工作区后，Agent 才能读写本地文件。",
   "chat.empty.noWorkspace": "未绑定工作区",
   "chat.empty.shortcutHint":
-    "Enter 发送 · Shift + Enter 换行 · @ 选数字员工 · # 引用内容",
+    "Enter 发送 · Shift + Enter 换行 · @ 引用内容",
+  "chat.empty.shortcutHintGroup":
+    "Enter 发送 · Shift + Enter 换行 · @ 指定成员 · # 引用内容",
 
   // ---------------------------------------------------------------------------
   // 中心标签栏
@@ -195,17 +197,9 @@ export const chat = {
   // 数字员工选择器
   // ---------------------------------------------------------------------------
   "chat.employee.fallbackRole": "数字员工",
-  "chat.employee.manage": "管理数字员工…",
-  "chat.employee.manageDetail": "新建 / 编辑员工与能力绑定",
   "chat.employee.invalid": "员工已失效",
-  "chat.employee.currentTitle": "下一条消息由「{{name}}」回答",
-  "chat.employee.invalidTitle": "绑定的数字员工已失效，请重新选择",
-  "chat.employee.defaultTitle": "下一条消息由 {{name}} 回答（默认）",
-  "chat.employee.header": "下一条消息由谁回答",
-  "chat.employee.searchPlaceholder": "搜索数字员工",
-  "chat.employee.emptyFiltered": "没有匹配的数字员工",
-  "chat.employee.emptyNone": "还没有数字员工，先到「数字员工」页面创建。",
-  "chat.employee.emptyDisabled": "没有已启用的数字员工，请先在「数字员工」页面启用。",
+  "chat.employee.loading": "成员",
+  "chat.employee.removed": "已移除成员",
   "chat.selector.runningSwitchHint": "本轮运行中，切换从下一轮生效",
   "chat.selector.navHint": "↑↓ 选择",
 
@@ -216,8 +210,6 @@ export const chat = {
   "chat.mention.category.file.description": "工作区中的文件，或从本机选择",
   "chat.mention.category.session.label": "会话",
   "chat.mention.category.session.description": "引用另一个会话的完整过程",
-  "chat.mention.category.employee.label": "数字员工",
-  "chat.mention.category.employee.description": "指定本次会话由谁执行",
   "chat.mention.category.tool.label": "工具",
   "chat.mention.category.tool.description": "已接入的 MCP 服务",
   "chat.mention.category.skill.label": "技能",
@@ -252,7 +244,6 @@ export const chat = {
   "chat.mention.empty.noSkills": "还没有安装可用的技能",
   "chat.mention.empty.noPrompts": "提示词库还是空的",
   "chat.mention.empty.noKnowledge": "还没有创建知识库",
-  "chat.mention.header.chooseAnswerer": "选择回答者",
   "chat.mention.header.chooseCategory": "选择引用类型",
   "chat.mention.header.chooseEntry": "选择引用条目",
   "chat.mention.error.sessionFileNotFound":
@@ -408,6 +399,8 @@ export const chat = {
   // 思考 / 工具卡片
   // ---------------------------------------------------------------------------
   "chat.thinking.title": "思考过程",
+  "chat.process.title": "过程分析",
+  "chat.process.running": "分析中",
   "chat.thinking.running": "思考中",
   "chat.tool.collapse": "收起",
   "chat.tool.expandAll": "展开全部",
@@ -465,15 +458,10 @@ export const chat = {
   "chat.session.error.invalidModelId": "模型 ID 不合法",
   "chat.session.error.unknownAgent": "未知 Agent：{{agentId}}",
   "chat.session.error.projectNotFound": "项目不存在",
-  "chat.session.error.employeeNotFound": "数字员工不存在",
-  "chat.session.error.employeeDisabledStart":
-    "数字员工「{{name}}」已停用，无法开始会话",
-  "chat.session.error.employeeDisabled": "数字员工「{{name}}」已停用",
   "chat.session.error.titleEmpty": "会话标题不能为空",
   "chat.session.error.titleTooLong": "会话标题不能超过 120 个字符",
   "chat.session.error.sessionNotFound": "会话不存在",
   "chat.session.error.nothingToExport": "该会话还没有可导出的内容",
-  "chat.session.error.cannotSwitchEmployee": "工作流 / 自动化会话不能切换数字员工",
   "chat.session.error.cannotSetPermissionMode":
     "工作流 / 自动化会话不能修改权限模式",
   "chat.session.error.automationCannotSetPermissionMode":
@@ -505,4 +493,20 @@ export const chat = {
   "chat.store.error.retryUserMessageNotFound": "没有找到可重试的用户消息",
   "chat.store.error.retryImagesUnreadable":
     "原消息中的图片无法重新读取，请重新附加图片后再发送",
+  // ---------------------------------------------------------------------------
+  // 表情选择器
+  // ---------------------------------------------------------------------------
+  "chat.emoji.button": "表情",
+  "chat.emoji.title": "表情",
+  "chat.emoji.searchPlaceholder": "搜索表情",
+  "chat.emoji.empty": "没有找到匹配的表情",
+  "chat.emoji.category.smileys": "笑脸",
+  "chat.emoji.category.gestures": "手势",
+  "chat.emoji.category.symbols": "爱心与符号",
+  "chat.emoji.category.nature": "动物与自然",
+  "chat.emoji.category.foods": "食物与饮品",
+  "chat.emoji.category.activity": "活动与庆祝",
+  "chat.emoji.category.objects": "物品与工具",
+  "chat.mention.button": "@ 成员",
+  "chat.mention.referenceButton": "引用内容",
 } as const;

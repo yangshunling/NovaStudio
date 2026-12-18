@@ -1276,22 +1276,67 @@ select.ui-ring {
 @media (max-width: 1400px) {
   .ui-workspace-dock {
     margin: 0;
+    top: var(--nova-workspace-dock-top, 0);
+    bottom: 0;
   }
 }
 
-/* 输入区：与工作区 Git 提交框共用同一套外观（纸面 / 1px 描边 / 聚焦时描边转强调色） */
+/* 输入区：与工作区 Git 提交框共用同一套外观（纸面 / 1px 描边 / 聚焦时描边转强调色）。
+ * 平时是一张略微浮起的纸，聚焦时描边转强调色并晕开一圈柔和光圈，
+ * 让「正在输入」的状态一眼可辨，又不打断周围的留白。 */
 .ui-composer {
   background: var(--c-input-bg);
-  border: 1px solid var(--c-border);
-  transition: border-color var(--c-motion-fast) var(--c-ease-standard);
+  border: 1px solid var(--c-input-border);
+  box-shadow:
+    var(--c-shadow-sm),
+    inset 0 1px 0 var(--c-bevel-highlight, transparent);
+  transition:
+    border-color var(--c-motion-fast) var(--c-ease-standard),
+    box-shadow var(--c-motion-fast) var(--c-ease-standard),
+    background-color var(--c-motion-fast) var(--c-ease-standard);
+}
+.ui-composer:hover:not(:focus-within) {
+  border-color: var(--c-border-strong);
 }
 .ui-composer:focus-within {
   border-color: var(--c-input-border-focus);
+  box-shadow:
+    0 0 0 3px var(--c-accent-soft),
+    var(--c-shadow-sm),
+    inset 0 1px 0 var(--c-bevel-highlight, transparent);
 }
 
-/* 文件拖到输入区上方：极淡强调色底提示可释放，不改变布局 */
+/* 输入正文：光标跟随强调色，与聚焦描边呼应 */
+.ui-composer-input {
+  caret-color: var(--c-accent);
+}
+
+/* 文件拖到输入区上方：极淡强调色底 + 虚线描边提示可释放，不改变布局 */
 .ui-composer-drop {
   background: color-mix(in srgb, var(--c-accent) 7%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--c-accent) 45%, transparent);
+}
+
+/* 表情图标：正文 / 气泡里的 Fluent Emoji Color SVG，跟随所在字号缩放 */
+.nova-emoji {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  margin: 0 0.04em;
+  vertical-align: -0.22em;
+  object-fit: contain;
+  user-select: none;
+}
+
+/* Markdown 正文里的表情图标：抵消 .nova-markdown img 的块级外边距与圆角 */
+.nova-markdown img.nova-emoji {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  margin: 0 0.04em;
+  border-radius: 0;
+  vertical-align: -0.22em;
+  object-fit: contain;
 }
 
 /* ============================================================================

@@ -73,8 +73,8 @@ interface SessionChatPreparation {
 /**
  * 同一会话的运行时准备串行执行。
  *
- * 用户可能在 @ 员工后立刻发送：session:setEmployee 的提前物化与
- * agent:send 的发送前物化会并发进入。排队可以避免两边同时删/建链接。
+ * 群聊路由 / 指派与 agent:send 的发送前物化可能并发进入，
+ * 排队可以避免两边同时删/建链接。
  */
 const enqueueSession = createSerialQueue<string>();
 
@@ -117,7 +117,7 @@ export function prepareSessionChatRun(
 }
 
 /**
- * 会话创建时提前准备通用助手环境。
+ * 会话创建时提前准备 base 环境（普通会话与群聊通用）。
  * 返回 CLI 配置目录，供 sessions.config_dir 记录；null 表示无需记录。
  */
 export function ensureSessionBaseRuntime(
@@ -131,36 +131,9 @@ export function ensureSessionBaseRuntime(
       session,
       employee: null,
       paths: chatRuntimePaths(session.id),
-      purpose: "materialize",
+      purpose: "warmup",
     });
     return prepared.configDir;
-  });
-}
-
-/**
- * 用户 @ / 选中某个员工时提前准备该员工的 home。
- * 发送时还会再检查一次，确保技能 / MCP 是最新的。
- */
-export function ensureSessionEmployeeRuntime(
-  session: Session,
-  employee: DigitalEmployee,
-): Promise<{ home: string | null; warnings: string[] }> {
-  return enqueueSession(session.id, async () => {
-    const provider = providerFor(session.agentId);
-    if (!provider.prepareChatRun) {
-      return { home: session.configDir ?? null, warnings: [] };
-    }
-
-    const prepared = await provider.prepareChatRun({
-      session,
-      employee,
-      paths: chatRuntimePaths(session.id),
-      purpose: "materialize",
-    });
-    return {
-      home: prepared.configDir,
-      warnings: prepared.warnings ?? [],
-    };
   });
 }
 

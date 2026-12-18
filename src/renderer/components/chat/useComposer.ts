@@ -114,6 +114,7 @@ export function useComposerSubmit({
   setInput,
   pushHistory,
   sendMessage,
+  groupTarget,
 }: {
   input: string;
   images: InputImage[];
@@ -124,11 +125,14 @@ export function useComposerSubmit({
   restoreImages: (snapshot: InputImage[]) => void;
   setInput: (value: string) => void;
   pushHistory: (value: string) => void;
+  /** 群聊本轮指派目标：undefined = 自动路由；null = 通用助手；string = 成员 id */
+  groupTarget?: string | null;
   sendMessage: (
     prompt: string,
     display?: string,
     images?: InputImage[],
     references?: DisplayReference[],
+    groupTarget?: string | null,
   ) => Promise<void>;
 }) {
   return useCallback(() => {
@@ -158,7 +162,7 @@ export function useComposerSubmit({
         promptText: reference.promptText,
       }),
     );
-    void sendMessage(prompt, display, images, displayReferences)
+    void sendMessage(prompt, display, images, displayReferences, groupTarget)
       .then(() => {
         // 只记用户亲手输入的正文；发送成功后才入历史，失败回滚的内容不混进去
         pushHistory(trimmed);
@@ -180,5 +184,6 @@ export function useComposerSubmit({
     setInput,
     pushHistory,
     sendMessage,
+    groupTarget,
   ]);
 }

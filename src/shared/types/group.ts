@@ -1,0 +1,94 @@
+// ============================================================================
+// 团队（群组协作）
+// ============================================================================
+
+import type { Session } from "./session";
+
+/** 群成员的展示摘要（来自数字员工表） */
+export interface GroupMemberSummary {
+  id: string;
+  name: string;
+  role: string;
+  description: string;
+  avatar: string | null;
+  /** 停用员工保留在成员里展示，但不参与路由与 @ 选择 */
+  enabled: boolean;
+}
+
+/**
+ * 群聊成员展示快照：写入分派结论 / 员工回复时固化。
+ *
+ * 姓名与职位是展示所需的最小信息（不拷头像，避免把 data URL 重复写进
+ * 每条消息）。员工被移出群、被删除，或渲染层员工目录暂不可用时，历史
+ * 仍能按快照还原「当时是谁」。
+ */
+export interface GroupMemberSnapshot {
+  employeeId: string;
+  name: string;
+  role: string;
+}
+
+/** 路由 / 提及落在用户消息上的指派结论 */
+export interface GroupAssignmentMeta {
+  /** 实际接手的人；null 表示通用助手 */
+  targetEmployeeId: string | null;
+  /** 指派对象的展示快照；null 表示通用助手 */
+  targetSnapshot?: GroupMemberSnapshot | null;
+  /** mention：@ 指定；router：路由判断命中；fallback：未命中或失败，通用助手兜底 */
+  routedBy: "mention" | "router" | "fallback";
+  /** 路由给出的一句话理由 */
+  reason?: string;
+}
+
+/** 群事件（成员加入 / 移出）：只用于界面展示，不送入 CLI */
+export interface GroupEventMeta {
+  type: "member_added" | "member_removed";
+  employeeId: string;
+}
+
+/**
+ * 通用助手在群聊里的分派消息（渲染层派生的合成消息，不落库）。
+ * - routing：正在判断交给谁；
+ * - assigned：已指派，显示为「@成员 + 理由」的助手消息；
+ * - processing：路由未命中，通用助手正在自己处理。
+ */
+export interface GroupDelegationMeta {
+  state: "routing" | "assigned" | "processing";
+  targetEmployeeId: string | null;
+  /** 指派对象快照（来自用户消息 meta，目录不可用时仍可显示姓名） */
+  targetSnapshot?: GroupMemberSnapshot | null;
+  reason?: string;
+}
+
+export interface MessageMeta {
+  groupAssignment?: GroupAssignmentMeta;
+  groupEvent?: GroupEventMeta;
+  /** 群聊员工回复的发言者快照（写入 assistant 消息时固化） */
+  groupActor?: GroupMemberSnapshot;
+  /** 仅渲染层合成的分派消息使用，不写入数据库 */
+  groupDelegation?: GroupDelegationMeta;
+}
+
+/** 持久化的群记录（不含成员与会话） */
+export interface Group {
+  id: string;
+  name: string;
+  agentId: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** 群列表与详情共用的完整视图 */
+export interface GroupSummary {
+  id: string;
+  name: string;
+  agentId: string;
+  /** 群对应的共享会话 */
+  session: Session;
+  /** 成员（不含固定在场的通用助手） */
+  members: GroupMemberSummary[];
+  /** 最后一条消息的正文摘要，供群列表展示 */
+  lastMessage: string | null;
+  createdAt: number;
+  updatedAt: number;
+}

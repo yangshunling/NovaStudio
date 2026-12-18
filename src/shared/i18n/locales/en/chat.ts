@@ -98,7 +98,9 @@ export const chat: Record<keyof typeof zh, string> = {
     "Describe the task; bind a workspace next to the input box so the Agent can read and write local files.",
   "chat.empty.noWorkspace": "No workspace bound",
   "chat.empty.shortcutHint":
-    "Enter to send · Shift + Enter for newline · @ to pick an employee · # to reference",
+    "Enter to send · Shift + Enter for newline · @ to reference content",
+  "chat.empty.shortcutHintGroup":
+    "Enter to send · Shift + Enter for newline · @ to assign a member · # to reference content",
 
   // ---------------------------------------------------------------------------
   // Center tabs
@@ -209,21 +211,9 @@ export const chat: Record<keyof typeof zh, string> = {
   // Digital employee selector
   // ---------------------------------------------------------------------------
   "chat.employee.fallbackRole": "Digital employee",
-  "chat.employee.manage": "Manage digital employees…",
-  "chat.employee.manageDetail": "Create / edit employees and capability bindings",
   "chat.employee.invalid": "Employee unavailable",
-  "chat.employee.currentTitle": "The next message will be answered by “{{name}}”",
-  "chat.employee.invalidTitle":
-    "The bound digital employee is no longer available. Please select another",
-  "chat.employee.defaultTitle":
-    "The next message will be answered by {{name}} (default)",
-  "chat.employee.header": "Who answers the next message",
-  "chat.employee.searchPlaceholder": "Search digital employees",
-  "chat.employee.emptyFiltered": "No matching digital employees",
-  "chat.employee.emptyNone":
-    "No digital employees yet. Create one on the Digital Employees page first.",
-  "chat.employee.emptyDisabled":
-    "No enabled digital employees. Enable one on the Digital Employees page first.",
+  "chat.employee.loading": "Member",
+  "chat.employee.removed": "Removed member",
   "chat.selector.runningSwitchHint":
     "This turn is running; changes take effect from the next turn",
   "chat.selector.navHint": "↑↓ to select",
@@ -237,9 +227,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.mention.category.session.label": "Sessions",
   "chat.mention.category.session.description":
     "Reference another session's full conversation",
-  "chat.mention.category.employee.label": "Digital employees",
-  "chat.mention.category.employee.description":
-    "Choose who executes this session",
   "chat.mention.category.tool.label": "Tools",
   "chat.mention.category.tool.description": "Connected MCP services",
   "chat.mention.category.skill.label": "Skills",
@@ -276,7 +263,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.mention.empty.noSkills": "No available skills installed yet",
   "chat.mention.empty.noPrompts": "The prompt library is empty",
   "chat.mention.empty.noKnowledge": "No knowledge bases created yet",
-  "chat.mention.header.chooseAnswerer": "Choose answerer",
   "chat.mention.header.chooseCategory": "Choose reference type",
   "chat.mention.header.chooseEntry": "Choose reference item",
   "chat.mention.error.sessionFileNotFound":
@@ -455,6 +441,8 @@ export const chat: Record<keyof typeof zh, string> = {
   // Thinking / tool cards
   // ---------------------------------------------------------------------------
   "chat.thinking.title": "Thinking process",
+  "chat.process.title": "Process analysis",
+  "chat.process.running": "Analyzing",
   "chat.thinking.running": "Thinking",
   "chat.tool.collapse": "Collapse",
   "chat.tool.expandAll": "Expand all",
@@ -516,18 +504,12 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.error.invalidModelId": "Invalid model ID",
   "chat.session.error.unknownAgent": "Unknown Agent: {{agentId}}",
   "chat.session.error.projectNotFound": "Project not found",
-  "chat.session.error.employeeNotFound": "Digital employee not found",
-  "chat.session.error.employeeDisabledStart":
-    "Digital employee “{{name}}” is disabled and cannot start a session",
-  "chat.session.error.employeeDisabled": "Digital employee “{{name}}” is disabled",
   "chat.session.error.titleEmpty": "Session title cannot be empty",
   "chat.session.error.titleTooLong":
     "Session title cannot exceed 120 characters",
   "chat.session.error.sessionNotFound": "Session not found",
   "chat.session.error.nothingToExport":
     "This session has no content to export yet",
-  "chat.session.error.cannotSwitchEmployee":
-    "Workflow / automation sessions cannot switch digital employees",
   "chat.session.error.cannotSetPermissionMode":
     "Workflow / automation sessions cannot change permission mode",
   "chat.session.error.automationCannotSetPermissionMode":
@@ -567,4 +549,20 @@ export const chat: Record<keyof typeof zh, string> = {
     "Could not find the user message to retry",
   "chat.store.error.retryImagesUnreadable":
     "Images in the original message cannot be read again. Re-attach them and send again",
+  // ---------------------------------------------------------------------------
+  // 表情选择器
+  // ---------------------------------------------------------------------------
+  "chat.emoji.button": "Emoji",
+  "chat.emoji.title": "Emoji",
+  "chat.emoji.searchPlaceholder": "Search emoji",
+  "chat.emoji.empty": "No matching emoji",
+  "chat.emoji.category.smileys": "Smileys",
+  "chat.emoji.category.gestures": "Gestures",
+  "chat.emoji.category.symbols": "Hearts & symbols",
+  "chat.emoji.category.nature": "Animals & nature",
+  "chat.emoji.category.foods": "Food & drink",
+  "chat.emoji.category.activity": "Activities",
+  "chat.emoji.category.objects": "Objects",
+  "chat.mention.button": "Mention a member",
+  "chat.mention.referenceButton": "Reference content",
 };

@@ -13,7 +13,9 @@ import type { Emit, SendAgentResult } from "../../shared/contracts/ipc";
 import type {
   DigitalEmployee,
   DisplayReference,
+  GroupMemberSnapshot,
   InputImage,
+  MessageMeta,
 } from "../../shared/types";
 import { errorMessage } from "../../shared/error";
 import {
@@ -27,10 +29,16 @@ import { getDigitalEmployee } from "../db/repositories/employees";
 import {
   getSession,
   setSessionConfigDir,
-  setSessionEmployee,
   touchSession,
 } from "../db/repositories/sessions";
 import { getSetting } from "../db/repositories/settings";
+import {
+  getGroup,
+  isGroupMember,
+  listGroupMembers,
+} from "../db/repositories/groups";
+import { routeInstruction as defaultRouteInstruction } from "../groups/routing";
+import { HEADLESS_PERMISSION_MODE } from "../../shared/permission";
 import { t } from "../i18n";
 import {
   flushEvents as defaultFlushEvents,
@@ -44,12 +52,23 @@ const MAX_IMAGES = 8;
 /** base64 总量上限，约 20MB 原始字节 */
 const MAX_IMAGE_TOTAL_BASE64 = 28 * 1024 * 1024;
 
+/** 群聊成员展示快照：写入分派结论 / 员工回复时固化展示所需的最小信息 */
+function memberSnapshotOf(employee: DigitalEmployee): GroupMemberSnapshot {
+  return {
+    employeeId: employee.id,
+    name: employee.name,
+    role: employee.role,
+  };
+}
+
 /** 可注入的宿主依赖（测试用假实现替换，生产默认走真实模块） */
 export interface ChatSenderDeps {
   prepareRun?: typeof defaultPrepareSessionChatRun;
   push?: Emit;
   flushEvents?: () => void;
   generateTitle?: typeof defaultGenerateSessionTitle;
+  /** 群聊路由判断；测试可注入假实现 */
+  routeInstruction?: typeof defaultRouteInstruction;
 }
 
 /** agent:send 入参 */
@@ -61,6 +80,10 @@ export interface ChatSendInput {
   images?: InputImage[];
   /** 引用标签的展示信息：只落库，不送给 Agent */
   references?: DisplayReference[];
+  /**
+   * 群聊本轮回答者：不传 = 自动路由；null = 通用助手；员工 id = @ 指定成员。
+   * 普通会话忽略该字段，固定由默认回答者处理。
+   */
   employeeId?: string | null;
   /** 重试已有轮次：原用户消息已落库，本轮不再重复记录与计数 */
   skipUserRecord?: boolean;
@@ -124,6 +147,7 @@ export function createChatSender({
   const push = deps.push ?? defaultPush;
   const flushEvents = deps.flushEvents ?? defaultFlushEvents;
   const generateTitle = deps.generateTitle ?? defaultGenerateSessionTitle;
+  const routeInstruction = deps.routeInstruction ?? defaultRouteInstruction;
   /**
    * 同一会话的发送占位。
    *
@@ -134,6 +158,8 @@ export function createChatSender({
   const pendingSends = new Set<string>();
   /** 发送尚在准备阶段时用户点了停止：准备完成后不再启动本轮 */
   const canceling = new Set<string>();
+  /** 群聊路由判断进行中的取消句柄（按会话） */
+  const routingControllers = new Map<string, AbortController>();
 
   const sendAgent = async (input: ChatSendInput): Promise<SendAgentResult> => {
     const {
@@ -156,37 +182,125 @@ export function createChatSender({
 
     const cwd = service.resolveCwd(session.cwd, getSetting(ctx, "defaultCwd"));
 
-    /*
-     * 本轮回答者：显式传入优先，否则沿用会话当前的员工。
-     * null 表示不指定员工，使用会话的 base-home。
-     */
-    const requestedEmployeeId =
-      employeeId !== undefined ? employeeId : (session.employeeId ?? null);
-
+    const isGroup = session.source === "group" && Boolean(session.groupId);
+    /** 本轮回答者：普通会话恒为 null（默认回答者），只有群聊会指派给成员 */
+    let requestedEmployeeId: string | null = null;
     let employee: DigitalEmployee | null = null;
-    if (requestedEmployeeId) {
-      const found = getDigitalEmployee(ctx, requestedEmployeeId);
-      if (!found) {
-        return {
-          ok: false,
-          error: t("agents.error.employeeNotFound"),
-        };
-      }
-      if (!found.enabled) {
-        return {
-          ok: false,
-          error: t("agents.error.employeeDisabled", { name: found.name }),
-        };
-      }
-      employee = found;
-    }
+    /** 群聊：本轮指派结论，随用户消息一起落库 */
+    let groupAssignment: MessageMeta["groupAssignment"] | undefined;
+    /** 自动路由：待推送 routing end 的用户消息 id（确定回答者并附上快照后再推） */
+    let routingEndUserMessageId: string | null = null;
+    /** 推一次 routing end（已推过或不是自动路由时为 no-op） */
+    const pushRoutingEnd = (): void => {
+      if (!routingEndUserMessageId) return;
+      push("group:routing", {
+        sessionId,
+        userMessageId: routingEndUserMessageId,
+        phase: "end",
+        ...(groupAssignment ? { assignment: groupAssignment } : {}),
+      });
+      routingEndUserMessageId = null;
+    };
 
-    // 显式选择在运行前落库，保证本轮与界面选择一致
-    if (
-      employeeId !== undefined &&
-      requestedEmployeeId !== session.employeeId
-    ) {
-      setSessionEmployee(ctx, sessionId, requestedEmployeeId);
+    if (isGroup) {
+      // 团队必须绑定工作区；历史遗留的未绑定群先到群设置里选择工作区
+      if (!session.projectId) {
+        return { ok: false, error: t("groups.error.projectRequired") };
+      }
+      const groupId = session.groupId as string;
+      const group = getGroup(ctx, groupId);
+      if (!group) {
+        return { ok: false, error: t("agents.error.groupNotFound") };
+      }
+
+      if (employeeId === undefined) {
+        // 未 @ 人：通用助手先判断谁最合适；判断不出来交回通用助手自己处理
+        const userMsgId = input.userMessageId ?? "";
+        routingEndUserMessageId = userMsgId || null;
+        const controller = new AbortController();
+        routingControllers.set(sessionId, controller);
+        if (userMsgId) {
+          push("group:routing", { sessionId, userMessageId: userMsgId, phase: "start" });
+        }
+
+        let decision: Awaited<ReturnType<typeof routeInstruction>>;
+        try {
+          decision = await routeInstruction({
+            ctx,
+            session,
+            groupName: group.name,
+            members: listGroupMembers(ctx, groupId),
+            instruction: prompt,
+            imageCount: images?.length ?? 0,
+            signal: controller.signal,
+          });
+        } catch (err) {
+          routingControllers.delete(sessionId);
+          if (userMsgId) {
+            push("group:routing", { sessionId, userMessageId: userMsgId, phase: "end" });
+          }
+          if (controller.signal.aborted || canceling.has(sessionId)) {
+            canceling.delete(sessionId);
+            flushEvents();
+            push("agent:aborted", { sessionId });
+            return { ok: true, exitCode: -1, duration: 0, canceled: true };
+          }
+          console.warn("[groups] 路由判断异常，回退通用助手：", err);
+          decision = { targetEmployeeId: null, routedBy: "fallback" };
+        }
+        routingControllers.delete(sessionId);
+
+        if (controller.signal.aborted || canceling.has(sessionId)) {
+          if (userMsgId) {
+            push("group:routing", { sessionId, userMessageId: userMsgId, phase: "end" });
+          }
+          canceling.delete(sessionId);
+          flushEvents();
+          push("agent:aborted", { sessionId });
+          return { ok: true, exitCode: -1, duration: 0, canceled: true };
+        }
+
+        requestedEmployeeId = decision.targetEmployeeId;
+        groupAssignment = {
+          targetEmployeeId: decision.targetEmployeeId,
+          routedBy: decision.routedBy,
+          ...(decision.reason ? { reason: decision.reason } : {}),
+        };
+      } else {
+        // @ 指派：直接交给被 @ 的成员（null = @通用助手）
+        requestedEmployeeId = employeeId;
+        if (requestedEmployeeId !== null && !isGroupMember(ctx, groupId, requestedEmployeeId)) {
+          return { ok: false, error: t("agents.error.employeeNotInGroup") };
+        }
+        groupAssignment = {
+          targetEmployeeId: requestedEmployeeId,
+          routedBy: "mention",
+        };
+      }
+
+      if (requestedEmployeeId) {
+        const found = getDigitalEmployee(ctx, requestedEmployeeId);
+        if (!found) {
+          pushRoutingEnd();
+          return { ok: false, error: t("agents.error.employeeNotFound") };
+        }
+        if (!found.enabled) {
+          pushRoutingEnd();
+          return { ok: false, error: t("agents.error.employeeDisabled", { name: found.name }) };
+        }
+        employee = found;
+      }
+      // 身份快照随指派结论一起固化：渲染层不再强依赖员工目录即可显示 @成员
+      if (employee && groupAssignment) {
+        groupAssignment = { ...groupAssignment, targetSnapshot: memberSnapshotOf(employee) };
+      }
+      pushRoutingEnd();
+    } else {
+      /*
+       * 普通会话固定由默认回答者（通用助手）处理，
+       * 不再接受渲染层传入的员工，旧会话记录的 employee_id 也忽略。
+       */
+      requestedEmployeeId = null;
     }
 
     /*
@@ -237,14 +351,16 @@ export function createChatSender({
      * 首条消息先写一个本地压缩的临时标题，避免侧栏直接显示整段原始问题；
      * 真正的短标题由模型在后台总结（见下方 generateSessionTitle），
      * 期间用户已经能看到一个可读的标题，模型失败也还有兜底。
+     * 群聊标题就是群名，不参与自动总结。
      */
-    const fallbackTitle = isFirstMessage
-      ? condenseSessionTitle(titleSource) ||
-        titleSource.slice(0, SESSION_TITLE_MAX_CHARS)
-      : undefined;
+    const fallbackTitle =
+      isFirstMessage && !isGroup
+        ? condenseSessionTitle(titleSource) ||
+          titleSource.slice(0, SESSION_TITLE_MAX_CHARS)
+        : undefined;
     if (recordUser) {
       touchSession(ctx, sessionId, {
-        title: fallbackTitle,
+        ...(fallbackTitle ? { title: fallbackTitle } : {}),
         countDelta: 1,
       });
     }
@@ -254,7 +370,7 @@ export function createChatSender({
      * 结果通过 session:title 推送让会话列表就地更新；
      * 用户手动改名后由 generateSessionTitle 内部的现状校验放弃覆盖。
      */
-    if (recordUser && isFirstMessage && fallbackTitle && firstUserText) {
+    if (!isGroup && recordUser && isFirstMessage && fallbackTitle && firstUserText) {
       void generateTitle({
         sessionId,
         question: firstUserText,
@@ -266,20 +382,21 @@ export function createChatSender({
     }
 
     /*
-     * 发言者前缀只加在送入 CLI 的上下文里。
-     *
-     * 同一会话的 projects 由员工与通用助手共用，历史消息本身不带身份；
-     * 切换员工后，上一位的「你是谁」自述仍留在上下文中。每轮用户消息前
-     * 标注 @回答者，模型才能从上下文区分哪句话由谁说出，避免串台。
-     * 落库与界面展示仍使用原始 prompt。
+     * 发言者前缀只用于团队群聊：同一会话的 projects 由群成员与通用助手共用，
+     * 历史里留着其他成员的回复，每轮用户消息前标注 @回答者，模型才能区分
+     * 哪句话由谁说出。普通会话只有默认回答者，原样送入 prompt 即可。
+     * 落库与界面展示始终使用原始 prompt。
      */
-    const speaker = employee?.name ?? BASE_CHAT_NAME;
-    // 纯图片提问没有正文：只留发言者标记，避免尾部多余空格进入上下文
-    const contextPrompt = prompt.startsWith(`@${speaker}`)
-      ? prompt
-      : prompt.trim()
-        ? `@${speaker} ${prompt}`
-        : `@${speaker}`;
+    let contextPrompt = prompt;
+    if (isGroup) {
+      const speaker = employee?.name ?? BASE_CHAT_NAME;
+      // 纯图片提问没有正文：只留发言者标记，避免尾部多余空格进入上下文
+      contextPrompt = prompt.startsWith(`@${speaker}`)
+        ? prompt
+        : prompt.trim()
+          ? `@${speaker} ${prompt}`
+          : `@${speaker}`;
+    }
 
     const outcome = await service.run({
       sessionId,
@@ -293,6 +410,14 @@ export function createChatSender({
       interactivePermissions: true,
       // 落库时记到本轮消息上：历史回复按当时的回答者显示头像
       employeeId: requestedEmployeeId,
+      // 团队群聊：回答者都是数字员工，固定最高权限，不跟随会话/全局的降级配置
+      ...(isGroup ? { permissionMode: HEADLESS_PERMISSION_MODE } : {}),
+      // 群聊指派结论：随用户消息写入 meta_json（不参与普通会话）
+      ...(groupAssignment ? { userMessageMeta: { groupAssignment } } : {}),
+      // 群聊员工回复：把发言者快照随 assistant 消息落库，历史展示不依赖目录
+      ...(isGroup && employee
+        ? { assistantMessageMeta: { groupActor: memberSnapshotOf(employee) } }
+        : {}),
       // 重试已有轮次：原用户消息已落库，不要重复写一条
       recordUserMessage: recordUser,
       // 沿用渲染层的乐观消息 id（重试轮次不落用户消息，无需传入）
@@ -359,14 +484,22 @@ export function createChatSender({
       } finally {
         pendingSends.delete(input.sessionId);
         canceling.delete(input.sessionId);
+        routingControllers.delete(input.sessionId);
       }
     },
     abort(sessionId) {
       const aborted = service.abort(sessionId);
       // 还在准备阶段（尚未 provider.start）：登记取消，准备完成后直接刹车
       if (!aborted && pendingSends.has(sessionId)) canceling.add(sessionId);
+      // 正在路由判断：直接中止一次性生成调用
+      const controller = routingControllers.get(sessionId);
+      if (controller) controller.abort();
       flushEvents();
-      return aborted || (canceling.has(sessionId) && pendingSends.has(sessionId));
+      return (
+        aborted ||
+        Boolean(controller) ||
+        (canceling.has(sessionId) && pendingSends.has(sessionId))
+      );
     },
     isPreparing(sessionId) {
       return pendingSends.has(sessionId);

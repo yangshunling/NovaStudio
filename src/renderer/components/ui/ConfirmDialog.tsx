@@ -6,6 +6,7 @@
  */
 
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Dialog, DialogActions } from "./Dialog";
 import { Button } from "./Button";
 import { useConfirmStore } from "../../stores/confirm";
@@ -40,12 +41,17 @@ export function ConfirmDialog() {
     tone = "default",
   } = request;
 
-  return (
+  /*
+   * 挂到 body 并抬高一级：确认框可能由挂在 body 的弹窗（如群设置）触发，
+   * 若留在 #root 里且同为 z-50，会因 DOM 顺序被压在触发它的弹窗下面。
+   */
+  return createPortal(
     <Dialog
       open
       onClose={() => settle(false)}
       title={title}
       width="sm"
+      overlayClassName="z-[70]"
     >
       {message && (
         <p className="whitespace-pre-line ui-type-body text-text-secondary">
@@ -65,6 +71,7 @@ export function ConfirmDialog() {
           {confirmLabel}
         </Button>
       </DialogActions>
-    </Dialog>
+    </Dialog>,
+    document.body,
   );
 }

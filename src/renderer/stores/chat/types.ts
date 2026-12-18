@@ -2,6 +2,7 @@ import type { AgentInfo } from "@shared/contracts/agent";
 import type {
   AgentEvent,
   DisplayReference,
+  GroupAssignmentMeta,
   InputImage,
   Message,
   Project,
@@ -14,6 +15,7 @@ import type { SessionUsage } from "./usage";
 /** 主视图标识：state 与 setter 共用，避免联合类型各写一份 */
 export type ViewMode =
   | "chat"
+  | "groups"
   | "todos"
   | "automation"
   | "employees"
@@ -53,6 +55,8 @@ export interface ChatStateData {
   draftsBySession: Record<string, string>;
   /** 每个会话是否正在流式运行（供会话列表并发指示、输入区按钮态） */
   streamingBySession: Record<string, boolean>;
+  /** 每个会话正在路由分派的用户消息 id（群聊「通用助手正在分派…」） */
+  routingMessageBySession: Record<string, string | null>;
   /**
    * 每个会话是否正在「停止中」。
    *
@@ -72,8 +76,6 @@ export interface ChatStateData {
   earlierErrorBySession: Record<string, string>;
   /** 当前选中的 Agent；空字符串表示尚未确定 */
   selectedAgentId: string;
-  /** 新会话要使用的数字员工；null 表示不使用（走全局配置） */
-  selectedEmployeeId: string | null;
   /**
    * 新会话草稿的权限模式（settings 命名）。
    *
@@ -88,14 +90,6 @@ export interface ChatStateData {
    * 首条消息创建会话时随 session:create 一起落库。
    */
   selectedModel: string | null;
-  /**
-   * 本次进程内「会话 → 当前回答者」的快照。
-   *
-   * 值为 null 表示明确选择了默认回答者（通用助手，不绑定数字员工）；
-   * 键不存在时才回退到会话记录。用于选择器的乐观更新，
-   * 避免主进程写回前界面先闪回旧员工。
-   */
-  employeeIdBySession: Record<string, string | null>;
   /** 视图模式：会话 / 待办 / 任务中心 / 数字员工 / 工作流 …（终端在会话页内） */
   viewMode: ViewMode;
   /** 设置弹框是否展开 */
@@ -144,13 +138,6 @@ export interface ChatActions {
   detectAgents: () => Promise<void>;
   selectAgent: (id: string) => void;
 
-  // 数字员工
-  /**
-   * 选择下一条消息的回答者；null 表示默认回答者（Agent 全局配置）。
-   * 已有会话会同步写回主进程，新会话只更新默认选择。
-   */
-  selectEmployee: (id: string | null) => Promise<void>;
-
   /**
    * 切换权限模式。
    * 已开会话写会话记录（下一轮生效）；新会话只更新草稿，首条消息时落库。
@@ -177,6 +164,8 @@ export interface ChatActions {
     display?: string,
     images?: InputImage[],
     references?: DisplayReference[],
+    /** 群聊本轮指派目标：undefined = 自动路由；null = 通用助手；string = 指定员工 */
+    groupTarget?: string | null,
   ) => Promise<void>;
   /**
    * 重试某条失败助手回复所属的轮次：
@@ -212,6 +201,13 @@ export interface ChatActions {
   _onAborted: (data: { sessionId: string }) => void;
   /** 后台总结出的会话标题：就地更新列表，无需整表重载 */
   _onSessionTitle: (data: { sessionId: string; title: string }) => void;
+  /** 群聊路由阶段推送：开始 / 结束并附带指派结论 */
+  _onGroupRouting: (data: {
+    sessionId: string;
+    userMessageId: string;
+    phase: "start" | "end";
+    assignment?: GroupAssignmentMeta;
+  }) => void;
 }
 
 export interface ChatState extends ChatStateData, ChatActions {}

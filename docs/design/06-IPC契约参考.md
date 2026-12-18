@@ -203,15 +203,14 @@ type SendAgentResult =
 
 | 通道 | 参数 | 返回 |
 |---|---|---|
-| `session:create` | `{ projectId: string \| null, agentId, employeeId?, permissionMode?, model? }` | `Session` |
+| `session:create` | `{ projectId: string \| null, agentId, permissionMode?, model? }` | `Session` |
 | `session:list` | — | `Session[]` |
 | `session:get` | `{ id, limit?, before?, beforeId? }` | `Session \| null` |
 | `session:subagentTranscript` | `{ sessionId, agentId }` | `Message[] \| null` |
 | `session:rename` | `{ id, title }` | `boolean` |
 | `session:export` | `{ id }` | `string \| null`（导出 Markdown，取消返回 null） |
-| `session:filePath` | `{ id }` | `string \| null`（供 `#` 引用会话） |
+| `session:filePath` | `{ id }` | `string \| null`（供 `@` 引用会话） |
 | `session:deleteMany` | `{ ids: string[] }` | `{ deleted: string[]; failed: string[] }`（单条删除也走批量通道） |
-| `session:setEmployee` | `{ sessionId, employeeId: string \| null }` | `Session \| null` |
 | `session:setPermissionMode` | `{ sessionId, permissionMode }` | `Session \| null` |
 | `session:setModel` | `{ sessionId, model: string \| null }` | `Session \| null` |
 | `session:setPinned` | `{ id, pinned }` | `boolean` |

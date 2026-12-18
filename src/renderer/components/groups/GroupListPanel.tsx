@@ -1,0 +1,313 @@
+/**
+ * 数字团队页左栏 — 群列表
+ *
+ * 与会话列表同款 ListPane / ListItem / EmptyState 组件：
+ * 顶部「+」新建团队，行内展示头像堆叠、群名、最后一条消息与运行状态，
+ * 右键菜单提供重命名与删除。
+ */
+
+import { useEffect, useMemo, useState } from "react";
+import { PenLine, Plus, Trash2, Users, X } from "lucide-react";
+import type { GroupSummary } from "@shared/types";
+import { formatHm } from "@shared/time";
+import { useT } from "../../i18n";
+import { toMessage } from "../../lib/utils";
+import { useChatStore } from "../../stores/chat";
+import { useGroupsStore } from "../../stores/groups";
+import { confirmDialog } from "../../stores/confirm";
+import { toast } from "../../stores/toast";
+import { useContextMenu } from "../../hooks/useContextMenu";
+import { ListPane, ListItem } from "../ui/ListPane";
+import { SearchInput } from "../ui/SearchInput";
+import { EmptyState } from "../ui/EmptyState";
+import { IconButton } from "../ui/IconButton";
+import { Spinner } from "../ui/Spinner";
+import { MENU_WIDTH, MenuItem, MenuPanel } from "../ui/Menu";
+import { Button } from "../ui/Button";
+import { Dialog, DialogActions } from "../ui/Dialog";
+import { Field, TextInput } from "../ui/Field";
+import { GroupAvatarStack } from "./GroupAvatarStack";
+import { GroupCreateDialog } from "./GroupCreateDialog";
+
+const MENU_HEIGHT = 96;
+
+export function GroupListPanel({
+  onRequestClose,
+}: {
+  onRequestClose?: () => void;
+} = {}) {
+  const t = useT();
+  const groups = useGroupsStore((s) => s.groups);
+  const loaded = useGroupsStore((s) => s.loaded);
+  const loading = useGroupsStore((s) => s.loading);
+  const error = useGroupsStore((s) => s.error);
+  const currentSessionId = useChatStore((s) => s.currentSessionId);
+  const load = useGroupsStore((s) => s.load);
+  const selectGroup = useGroupsStore((s) => s.selectGroup);
+  const renameGroup = useGroupsStore((s) => s.renameGroup);
+  const deleteGroup = useGroupsStore((s) => s.deleteGroup);
+  const streamingBySession = useChatStore((s) => s.streamingBySession);
+
+  const [query, setQuery] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<GroupSummary | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [renaming, setRenaming] = useState(false);
+
+  const { menu, closing, openAt, close, ref: menuRef } =
+    useContextMenu<GroupSummary>(MENU_WIDTH, MENU_HEIGHT);
+
+  /*
+   * 列表兜底自加载：不依赖外层同步 hook 一定触发（例如开发期 HMR 重建了
+   * store、切页时序竞态等）。已加载过则 load() 直接返回，不会重复请求。
+   */
+  useEffect(() => {
+    if (!loaded) void load().catch(() => {});
+  }, [loaded, load]);
+
+  const filtered = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+    if (!keyword) return groups;
+    return groups.filter((group) => {
+      return (
+        group.name.toLowerCase().includes(keyword) ||
+        group.members.some((member) => member.name.toLowerCase().includes(keyword)) ||
+        (group.lastMessage ?? "").toLowerCase().includes(keyword)
+      );
+    });
+  }, [groups, query]);
+
+  const requestRename = (group: GroupSummary) => {
+    setRenameTarget(group);
+    setRenameValue(group.name);
+  };
+
+  const submitRename = async () => {
+    if (!renameTarget) return;
+    const next = renameValue.trim();
+    if (!next) return;
+    setRenaming(true);
+    try {
+      await renameGroup(renameTarget.id, next);
+      setRenameTarget(null);
+    } catch (err) {
+      toast.error(toMessage(err), 5000);
+    } finally {
+      setRenaming(false);
+    }
+  };
+
+  const requestDelete = async (group: GroupSummary) => {
+    const confirmed = await confirmDialog({
+      title: t("groups.delete.title"),
+      message: t("groups.delete.message", { name: group.name }),
+      confirmLabel: t("groups.delete.confirm"),
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    try {
+      await deleteGroup(group.id);
+    } catch (err) {
+      toast.error(toMessage(err), 5000);
+    }
+  };
+
+  return (
+    <ListPane
+      title={t("groups.list.title")}
+      count={groups.length}
+      action={
+        <div className="flex items-center gap-0.5">
+          <IconButton
+            icon={<Plus className="h-4 w-4" />}
+            label={t("groups.create.title")}
+            tone="accent"
+            onClick={() => setCreateOpen(true)}
+          />
+          {onRequestClose && (
+            <IconButton
+              icon={<X className="h-4 w-4" />}
+              label={t("chat.tabs.close")}
+              tone="muted"
+              size="sm"
+              onClick={onRequestClose}
+            />
+          )}
+        </div>
+      }
+    >
+      {groups.length === 0 && !loaded ? (
+        <div className="flex justify-center py-6 text-text-muted">
+          <Spinner className="h-4 w-4" />
+        </div>
+      ) : groups.length === 0 && error ? (
+        <EmptyState
+          size="compact"
+          icon={<Users />}
+          title={t("groups.list.loadFailed")}
+          description={error}
+          action={
+            <Button size="sm" onClick={() => void load(true).catch(() => {})}>
+              {t("common.retry")}
+            </Button>
+          }
+        />
+      ) : groups.length === 0 ? (
+        <EmptyState
+          size="compact"
+          icon={<Users />}
+          title={t("groups.list.emptyTitle")}
+          description={t("groups.list.emptyDescription")}
+          action={
+            <Button
+              size="sm"
+              variant="primary"
+              icon={<Plus className="h-3.5 w-3.5" />}
+              onClick={() => setCreateOpen(true)}
+            >
+              {t("groups.create.title")}
+            </Button>
+          }
+        />
+      ) : (
+        <>
+          <div className="px-1 pb-2">
+            <SearchInput
+              widthClass="w-full"
+              value={query}
+              onChange={setQuery}
+              placeholder={t("groups.list.searchPlaceholder")}
+            />
+          </div>
+          {filtered.length === 0 ? (
+            <EmptyState
+              size="compact"
+              icon={<Users />}
+              title={t("groups.list.noMatchesTitle")}
+              description={t("groups.list.noMatchesDescription", {
+                query: query.trim(),
+              })}
+              action={
+                <Button size="sm" onClick={() => setQuery("")}>
+                  {t("groups.list.clearSearch")}
+                </Button>
+              }
+            />
+          ) : (
+            <div className="space-y-0.5">
+              {filtered.map((group) => {
+                const running = Boolean(streamingBySession[group.session.id]);
+                const subtitle =
+                  group.lastMessage ||
+                  t("groups.list.memberSummary", {
+                    count: group.members.length + 1,
+                  });
+                return (
+                  <ListItem
+                    key={group.id}
+                    active={currentSessionId === group.session.id}
+                    leading={
+                      <span className="grid h-9 w-9 shrink-0 place-items-center">
+                        <GroupAvatarStack
+                          members={group.members}
+                          size={18}
+                          max={2}
+                        />
+                      </span>
+                    }
+                    title={group.name}
+                    subtitle={subtitle}
+                    titleAttr={group.name}
+                    onClick={() => {
+                      void selectGroup(group.id);
+                      onRequestClose?.();
+                    }}
+                    onContextMenu={(event) => openAt(group, event)}
+                    trailing={
+                      running ? (
+                        <span className="ui-running-pulse ml-auto flex h-2.5 shrink-0 items-end gap-[2px]">
+                          <i aria-hidden />
+                          <i aria-hidden />
+                          <i aria-hidden />
+                        </span>
+                      ) : (
+                        <span className="ml-auto shrink-0 ui-type-sub tabular-nums text-text-muted">
+                          {formatHm(group.session.updatedAt)}
+                        </span>
+                      )
+                    }
+                  />
+                );
+              })}
+            </div>
+          )}
+          {loading && groups.length > 0 && (
+            <div className="flex justify-center py-2 text-text-muted">
+              <Spinner className="h-3.5 w-3.5" />
+            </div>
+          )}
+        </>
+      )}
+
+      {menu && (
+        <MenuPanel x={menu.x} y={menu.y} menuRef={menuRef} closing={closing}>
+          <MenuItem
+            icon={PenLine}
+            label={t("groups.action.rename")}
+            onClick={() => {
+              const target = menu.value;
+              close();
+              requestRename(target);
+            }}
+          />
+          <MenuItem
+            icon={Trash2}
+            label={t("groups.action.delete")}
+            danger
+            onClick={() => {
+              const target = menu.value;
+              close();
+              void requestDelete(target);
+            }}
+          />
+        </MenuPanel>
+      )}
+
+      <GroupCreateDialog open={createOpen} onClose={() => setCreateOpen(false)} />
+
+      <Dialog
+        open={renameTarget !== null}
+        onClose={() => setRenameTarget(null)}
+        title={t("groups.action.rename")}
+        width="sm"
+      >
+        <Field label={t("groups.create.nameLabel")} required>
+          <TextInput
+            value={renameValue}
+            maxLength={60}
+            autoFocus
+            onChange={(event) => setRenameValue(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                void submitRename();
+              }
+            }}
+          />
+        </Field>
+        <DialogActions>
+          <Button onClick={() => setRenameTarget(null)}>
+            {t("groups.action.cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            loading={renaming}
+            disabled={!renameValue.trim()}
+            onClick={() => void submitRename()}
+          >
+            {t("groups.action.save")}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </ListPane>
+  );
+}

@@ -526,7 +526,7 @@ export const provider: AgentProvider = {
     await deleteSessionFile(ref, ctx.cwd, ctx.configDir);
   },
 
-  /** 原始 JSONL 路径：`#` 会话引用只传路径，由 Agent 自己读取 */
+  /** 原始 JSONL 路径：`@` 会话引用只传路径，由 Agent 自己读取 */
   async sessionFilePath(ref, ctx) {
     return locateSessionFile(ctx.cwd, ref, ctx.configDir);
   },

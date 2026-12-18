@@ -96,7 +96,6 @@ export function createProjectActions(
         const loadingEarlierBySession = { ...state.loadingEarlierBySession };
         const draftsBySession = { ...state.draftsBySession };
         const queuedBySession = { ...state.queuedBySession };
-        const employeeIdBySession = { ...state.employeeIdBySession };
         for (const sessionId of removed) {
           delete messagesBySession[sessionId];
           delete streamingBySession[sessionId];
@@ -106,7 +105,6 @@ export function createProjectActions(
           delete loadingEarlierBySession[sessionId];
           delete draftsBySession[sessionId];
           delete queuedBySession[sessionId];
-          delete employeeIdBySession[sessionId];
           usePermissionPromptStore.getState().clearSession(sessionId);
         }
         return {
@@ -120,7 +118,6 @@ export function createProjectActions(
           loadingEarlierBySession,
           draftsBySession,
           queuedBySession,
-          employeeIdBySession,
           currentProjectId:
             state.currentProjectId === id ? null : state.currentProjectId,
           currentSessionId:

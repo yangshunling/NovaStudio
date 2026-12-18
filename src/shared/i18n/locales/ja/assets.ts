@@ -99,8 +99,6 @@ export const assets: Record<keyof typeof zh, string> = {
   "assets.emp.avatarReadFailed": "アバター画像の読み込みに失敗しました。別の画像で再試行してください",
   "assets.emp.deleteTitle": "デジタル社員「{{name}}」を削除しますか？",
   "assets.emp.deleteIrreversible": "この操作は元に戻せません。",
-  "assets.emp.sessionInUse": "この社員を使用中のセッションがまだあります",
-  "assets.emp.deleteAnyway": "削除する",
   "assets.emp.ariaEdit": "デジタル社員を編集",
   "assets.emp.ariaCreate": "新しいデジタル社員",
   "assets.emp.unnamed": "無名の社員",
@@ -246,13 +244,6 @@ export const assets: Record<keyof typeof zh, string> = {
   "assets.main.andMore": " 他 {{count}} 個",
   "assets.main.emp.workflowUsing":
     "削除できません：ワークフロー「{{shown}}」{{rest}}がこの社員を使用しています。先にノードで紐づけを解除してください",
-  "assets.main.emp.sessionTitle": "「{{title}}」",
-  "assets.main.emp.andMoreShort": " 他",
-  "assets.main.emp.sessionUsingMarker": "セッションがまだこの社員を使用しています",
-  "assets.main.emp.sessionUsing":
-    "{{marker}}：{{shown}}{{rest}} {{count}} 個のセッションがこの社員を使用しています。",
-  "assets.main.emp.sessionUsingHint":
-    "削除するとこれらのセッションは紐づけが解除され通常モードに戻ります（ローカル履歴は保持されます）。削除を確認する場合は再試行してください。",
   "assets.main.kb.reorderInvalid": "ナレッジベースの並び順パラメータが不正です",
   "assets.main.kb.employeeUsing":
     "削除できません：デジタル社員「{{names}}」{{rest}}がこのナレッジベースを使用しています。先に紐づけを解除してください",

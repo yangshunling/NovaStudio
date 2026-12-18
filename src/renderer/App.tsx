@@ -21,6 +21,7 @@ import { initUpdaterSync } from "./stores/updater";
 import { useAgentStream } from "./hooks/useAgentStream";
 import { useIpcSubscription } from "./hooks/useIpcSubscription";
 import { useMemoryStatusStore } from "./stores/memoryStatus";
+import { useGroupViewSync } from "./hooks/useGroupViewSync";
 import { useEverOpened } from "./hooks/useEverOpened";
 import { loadSkinSettings } from "./hooks/useTheme";
 import { platform } from "./lib/ipc";
@@ -127,6 +128,7 @@ function ViewFallback() {
 
 export default function App() {
   useAgentStream();
+  useGroupViewSync();
   useIpcSubscription("memory:archiveStatus", ({ building, activeSessions }) =>
     useMemoryStatusStore.getState().setBuilding(building, activeSessions ?? 0),
   );
@@ -160,6 +162,7 @@ export default function App() {
    */
   useEffect(() => {
     const VIEW_TITLES: Partial<Record<string, TranslationKey>> = {
+      groups: "app.views.groups",
       todos: "app.views.todos",
       automation: "app.views.automation",
       employees: "app.views.employees",
@@ -192,6 +195,7 @@ export default function App() {
   const showWorkspace = useChatStore((s) => s.showWorkspace);
   const projects = useChatStore((s) => s.projects);
   const activeTabId = useFileViewerStore((s) => s.activeTabId);
+  const fileTabs = useFileViewerStore((s) => s.tabs);
   const terminals = useTerminalStore((s) => s.terminals);
   const loadTasks = useAutomationStore((s) => s.loadTasks);
 
@@ -202,6 +206,23 @@ export default function App() {
     ? (projects.find((project) => project.id === activeTerminal.workspaceId) ??
       null)
     : undefined;
+
+  /*
+   * 窄窗口下工作区面板是覆盖层。对话页头的右侧放着工作区开关与群设置，
+   * 不能被面板盖住，所以对话可见时让面板从页头下方开始；打开文件 / 终端
+   * 标签后页头隐藏，面板恢复铺满整列。
+   */
+  const activeTabExists =
+    activeTabId !== null &&
+    (fileTabs.some((tab) => tab.id === activeTabId) ||
+      terminals.some((tab) => tab.id === activeTabId));
+  const chatVisible = activeTabId === null || !activeTabExists;
+  const hasCenterTabsRow = fileTabs.length > 0 || terminals.length > 0;
+  const workspaceDockTop = chatVisible
+    ? `calc(var(--c-page-inset, 0px) + var(--c-layout-header)${
+        hasCenterTabsRow ? " + 2.5rem" : ""
+      })`
+    : "0px";
 
   /*
    * 三个「首次进入才挂载、之后常驻」的页面 / 弹窗：
@@ -321,10 +342,12 @@ export default function App() {
             会话页常驻挂载：切换侧栏菜单时只隐藏、不卸载。
             否则 ChatArea 的输入草稿、@ 引用与滚动位置等局部状态会随卸载丢失。
             终端标签也挂在这里，因此切换侧栏页面不会重启 PTY。
+            「数字团队」与「会话管理」共用同一套中间对话区与右侧工作区面板，
+            只是左栏列表不同；群聊绑定工作区时右侧展示该工作区的文件树。
           */}
           <div
             className={
-              viewMode === "chat"
+              viewMode === "chat" || viewMode === "groups"
                 ? "relative flex min-w-0 flex-1 overflow-hidden"
                 : "hidden"
             }
@@ -335,7 +358,12 @@ export default function App() {
                * 窄窗口下工作区改为覆盖层：否则 1024 宽时侧栏 + 会话列表 +
                * 工作区会把对话正文压到 300px 左右，输入区几乎不可用。
                */
-              <div className="ui-workspace-dock ui-panel-shadow flex shrink-0 max-[1400px]:absolute max-[1400px]:inset-y-0 max-[1400px]:right-0 max-[1400px]:z-40">
+              <div
+                className="ui-workspace-dock ui-panel-shadow flex shrink-0 max-[1400px]:absolute max-[1400px]:right-0 max-[1400px]:z-40"
+                style={{
+                  ["--nova-workspace-dock-top" as string]: workspaceDockTop,
+                }}
+              >
                 <WorkspacePanelContainer project={workspacePanelProject} />
               </div>
             )}

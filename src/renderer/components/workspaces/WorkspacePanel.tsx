@@ -29,12 +29,14 @@ import { useT } from "../../i18n";
 import { KEY_WORKSPACE_WIDTH, readNumber, writeNumber, remove as removeStorage } from "../../storage";
 import { FileTree } from "./file-tree/FileTree";
 import {
+  buildDeletedEntriesByDir,
   buildGitStatusIndex,
-  overlayDeletedEntries,
+  mergeDeletedEntries,
   SEARCH_RESULT_LIMIT,
   searchLoadedTree,
   useFileTree,
 } from "./file-tree/useFileTree";
+import { sameGitStatusSummary } from "./git/statusCompare";
 import { useFileDeletion } from "./file-tree/useFileDeletion";
 
 const WORKSPACE_WIDTH_KEY = KEY_WORKSPACE_WIDTH;
@@ -208,7 +210,10 @@ export const WorkspacePanel = memo(function WorkspacePanel({
     void ipc
       .getGitStatus(id)
       .then((status) => {
-        if (projectIdRef.current === id) setGitStatus(status);
+        if (projectIdRef.current !== id) return;
+        setGitStatus((prev) =>
+          sameGitStatusSummary(prev, status) ? prev : status,
+        );
       })
       .catch(() => {
         // 保留旧值：一次失败不应把标记清空
@@ -264,7 +269,7 @@ export const WorkspacePanel = memo(function WorkspacePanel({
   /**
    * 右键「引用到输入框」。
    *
-   * 面板与对话绑定同一工作区时用相对路径（与 `#` 文件引用一致）；
+   * 面板与对话绑定同一工作区时用相对路径（与 `@` 文件引用一致）；
    * 跟随终端展示别的工作区时改用绝对路径，避免 Agent 按错误根目录解析。
    * 引用标签挂在对话输入框上方，因此顺手把中心区切回对话并聚焦。
    */
@@ -341,9 +346,21 @@ export const WorkspacePanel = memo(function WorkspacePanel({
         : [],
     [gitStatus],
   );
+  /**
+   * 预先把被删除路径按所属目录分组：目录树每个展开行只取自己目录的增量，
+   * 不再对全部删除路径做一次前缀扫描（大仓库下是行数 × 删除数的开销）。
+   */
+  const deletedEntriesByDir = useMemo(
+    () => buildDeletedEntriesByDir(deletedPaths),
+    [deletedPaths],
+  );
   const displayRootItems = useMemo(
-    () => overlayDeletedEntries(rootItems, "", deletedPaths),
-    [rootItems, deletedPaths],
+    () =>
+      mergeDeletedEntries(
+        rootItems,
+        deletedEntriesByDir.get("") ?? [],
+      ),
+    [rootItems, deletedEntriesByDir],
   );
 
   /** 在已加载节点中按路径 / 名称过滤（含 Git 删除占位） */
@@ -604,7 +621,7 @@ export const WorkspacePanel = memo(function WorkspacePanel({
               dirErrors={dirErrors}
               statusByPath={statusByPath}
               directoryStatusByPath={directoryStatusByPath}
-              deletedPaths={deletedPaths}
+              deletedEntriesByDir={deletedEntriesByDir}
               activePath={resolvedActivePath}
               allowReference={allowReference}
               onToggle={(entry) => void toggleDirectory(entry)}

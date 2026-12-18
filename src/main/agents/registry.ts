@@ -21,12 +21,20 @@
 import type { AgentProvider } from "./types";
 import { t } from "../i18n";
 
-/** Vite 静态收集：每个 provider 目录导出自己的 provider */
-const modules = import.meta.glob<{ provider: AgentProvider }>("./*/index.ts", {
-  eager: true,
-});
+/**
+ * Vite 静态收集：每个 provider 目录导出自己的 provider。
+ *
+ * 必须排除 agent-service：它是服务层目录（也带 index.ts），不是 provider；
+ * 被 glob 进来会得到一个 undefined provider，还会与 service → registry 形成循环依赖。
+ */
+const modules = import.meta.glob<{ provider?: AgentProvider }>(
+  ["./*/index.ts", "!./agent-service/index.ts"],
+  { eager: true },
+);
 
-const PROVIDERS: readonly AgentProvider[] = Object.values(modules).map((m) => m.provider);
+const PROVIDERS: readonly AgentProvider[] = Object.values(modules)
+  .map((m) => m.provider)
+  .filter((p): p is AgentProvider => Boolean(p?.manifest));
 
 if (PROVIDERS.length === 0) {
   throw new Error(t("agents.error.noProviderLoaded"));

@@ -12,8 +12,8 @@ export function createConversationActions(
   const { get, set, getCoordinator } = deps;
 
   return {
-    sendMessage: (prompt, display, images, references) =>
-      getCoordinator().sendMessage(prompt, display, images, references),
+    sendMessage: (prompt, display, images, references, groupTarget) =>
+      getCoordinator().sendMessage(prompt, display, images, references, groupTarget),
 
     retryTurn: async (assistantMessageId) => {
       const state = get();
@@ -111,11 +111,16 @@ export function createConversationActions(
         stoppingBySession: { ...s.stoppingBySession, [sessionId]: false },
       }));
 
-      const employeeId =
-        sessionId in state.employeeIdBySession
-          ? state.employeeIdBySession[sessionId]
-          : (state.sessions.find((session) => session.id === sessionId)
-              ?.employeeId ?? null);
+      const session = state.sessions.find((item) => item.id === sessionId);
+      const isGroup = session?.source === "group";
+      /*
+       * 群聊重试沿用原用户消息上的指派结论（不重新路由）：
+       * targetEmployeeId 为 null 表示通用助手；没有结论时按自动路由处理。
+       * 普通会话固定由默认回答者回复。
+       */
+      const employeeId = isGroup
+        ? userMsg.meta?.groupAssignment?.targetEmployeeId
+        : null;
 
       await getCoordinator().dispatchPrompt(
         sessionId,

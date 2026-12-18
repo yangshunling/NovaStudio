@@ -462,7 +462,8 @@ export async function archiveChatTurn(
   let employeeScope: MemoryScope | null = null;
   try {
     const session = getSession(ctx, sessionId);
-    if (!session || (session.source ?? "chat") !== "chat") {
+    const source = session?.source ?? "chat";
+    if (!session || (source !== "chat" && source !== "group")) {
       return { status: "skipped", reason: "not-chat" };
     }
 

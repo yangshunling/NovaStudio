@@ -98,7 +98,9 @@ export const chat: Record<keyof typeof zh, string> = {
     "Describe la tarea; vincula un espacio de trabajo junto al cuadro de entrada para que el Agente pueda leer y escribir archivos locales.",
   "chat.empty.noWorkspace": "Sin espacio de trabajo vinculado",
   "chat.empty.shortcutHint":
-    "Enter para enviar · Shift + Enter para nueva línea · @ para elegir un empleado · # para referenciar",
+    "Enter para enviar · Shift + Enter para nueva línea · @ para referenciar contenido",
+  "chat.empty.shortcutHintGroup":
+    "Enter para enviar · Shift + Enter para nueva línea · @ para asignar a un miembro · # para referenciar contenido",
 
   // ---------------------------------------------------------------------------
   // Center tabs
@@ -209,21 +211,9 @@ export const chat: Record<keyof typeof zh, string> = {
   // Digital employee selector
   // ---------------------------------------------------------------------------
   "chat.employee.fallbackRole": "Empleado digital",
-  "chat.employee.manage": "Gestionar empleados digitales…",
-  "chat.employee.manageDetail": "Crear / editar empleados y vinculaciones de capacidades",
   "chat.employee.invalid": "Empleado no disponible",
-  "chat.employee.currentTitle": "El siguiente mensaje lo responderá «{{name}}»",
-  "chat.employee.invalidTitle":
-    "El empleado digital vinculado ya no está disponible. Selecciona otro",
-  "chat.employee.defaultTitle":
-    "El siguiente mensaje lo responderá {{name}} (predeterminado)",
-  "chat.employee.header": "Quién responde el siguiente mensaje",
-  "chat.employee.searchPlaceholder": "Buscar empleados digitales",
-  "chat.employee.emptyFiltered": "No hay empleados digitales coincidentes",
-  "chat.employee.emptyNone":
-    "Aún no hay empleados digitales. Crea uno primero en la página Empleados digitales.",
-  "chat.employee.emptyDisabled":
-    "No hay empleados digitales habilitados. Habilita uno primero en la página Empleados digitales.",
+  "chat.employee.loading": "Miembro",
+  "chat.employee.removed": "Miembro eliminado",
   "chat.selector.runningSwitchHint":
     "Este turno está en ejecución; los cambios se aplicarán en el siguiente turno",
   "chat.selector.navHint": "↑↓ para seleccionar",
@@ -237,9 +227,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.mention.category.session.label": "Sesiones",
   "chat.mention.category.session.description":
     "Referenciar la conversación completa de otra sesión",
-  "chat.mention.category.employee.label": "Empleados digitales",
-  "chat.mention.category.employee.description":
-    "Elige quién ejecuta esta sesión",
   "chat.mention.category.tool.label": "Herramientas",
   "chat.mention.category.tool.description": "Servicios MCP conectados",
   "chat.mention.category.skill.label": "Skills",
@@ -276,7 +263,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.mention.empty.noSkills": "Aún no hay skills instalados",
   "chat.mention.empty.noPrompts": "La biblioteca de prompts está vacía",
   "chat.mention.empty.noKnowledge": "Aún no se ha creado ninguna base de conocimiento",
-  "chat.mention.header.chooseAnswerer": "Elige quién responde",
   "chat.mention.header.chooseCategory": "Elige el tipo de referencia",
   "chat.mention.header.chooseEntry": "Elige el elemento de referencia",
   "chat.mention.error.sessionFileNotFound":
@@ -455,6 +441,8 @@ export const chat: Record<keyof typeof zh, string> = {
   // Thinking / tool cards
   // ---------------------------------------------------------------------------
   "chat.thinking.title": "Proceso de pensamiento",
+  "chat.process.title": "Análisis del proceso",
+  "chat.process.running": "Analizando",
   "chat.thinking.running": "Pensando",
   "chat.tool.collapse": "Contraer",
   "chat.tool.expandAll": "Expandir todo",
@@ -516,18 +504,12 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.error.invalidModelId": "ID de modelo no válido",
   "chat.session.error.unknownAgent": "Agente desconocido: {{agentId}}",
   "chat.session.error.projectNotFound": "Proyecto no encontrado",
-  "chat.session.error.employeeNotFound": "Empleado digital no encontrado",
-  "chat.session.error.employeeDisabledStart":
-    "El empleado digital «{{name}}» está deshabilitado y no puede iniciar una sesión",
-  "chat.session.error.employeeDisabled": "El empleado digital «{{name}}» está deshabilitado",
   "chat.session.error.titleEmpty": "El título de la sesión no puede estar vacío",
   "chat.session.error.titleTooLong":
     "El título de la sesión no puede superar los 120 caracteres",
   "chat.session.error.sessionNotFound": "Sesión no encontrada",
   "chat.session.error.nothingToExport":
     "Esta sesión aún no tiene contenido para exportar",
-  "chat.session.error.cannotSwitchEmployee":
-    "Las sesiones de flujo de trabajo / automatización no pueden cambiar de empleado digital",
   "chat.session.error.cannotSetPermissionMode":
     "Las sesiones de flujo de trabajo / automatización no pueden cambiar el modo de permiso",
   "chat.session.error.automationCannotSetPermissionMode":
@@ -567,4 +549,20 @@ export const chat: Record<keyof typeof zh, string> = {
     "No se encontró el mensaje del usuario que se iba a reintentar",
   "chat.store.error.retryImagesUnreadable":
     "Las imágenes del mensaje original no se pueden volver a leer. Vuelve a adjuntarlas y envíalo de nuevo",
+  // ---------------------------------------------------------------------------
+  // 表情选择器
+  // ---------------------------------------------------------------------------
+  "chat.emoji.button": "Emoji",
+  "chat.emoji.title": "Emoji",
+  "chat.emoji.searchPlaceholder": "Buscar emoji",
+  "chat.emoji.empty": "No se encontraron emojis",
+  "chat.emoji.category.smileys": "Caras",
+  "chat.emoji.category.gestures": "Gestos",
+  "chat.emoji.category.symbols": "Corazones y símbolos",
+  "chat.emoji.category.nature": "Animales y naturaleza",
+  "chat.emoji.category.foods": "Comida y bebida",
+  "chat.emoji.category.activity": "Actividades",
+  "chat.emoji.category.objects": "Objetos",
+  "chat.mention.button": "Mencionar a un miembro",
+  "chat.mention.referenceButton": "Referenciar contenido",
 };

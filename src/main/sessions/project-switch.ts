@@ -45,8 +45,12 @@ export async function setSessionProject({
 }: SetSessionProjectInput): Promise<{ session: Session; marker: Message | null } | null> {
   const session = getSession(ctx, sessionId);
   if (!session) return null;
-  if (session.source !== "chat") {
+  if (session.source !== "chat" && session.source !== "group") {
     throw new Error(t("chat.session.error.cannotSwitchWorkspace"));
+  }
+  // 数字团队必须绑定工作区：群会话可以切换工作区，但不能解绑
+  if (session.source === "group" && !projectId) {
+    throw new Error(t("groups.error.projectRequired"));
   }
 
   /*

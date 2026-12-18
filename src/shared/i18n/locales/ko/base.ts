@@ -32,10 +32,10 @@ export const base: Record<BaseTranslationKey, string> = {
   "app.errors.loadAutomationTasks":
     "자동화 작업을 불러오지 못했습니다. 잠시 후 다시 시도하세요.",
 
-  "sidebar.groups.personal": "개인",
-  "sidebar.groups.engineering": "개발",
+  "sidebar.groups.workbench": "워크벤치",
+  "sidebar.groups.automation": "자동화",
   "sidebar.groups.assets": "자산",
-  "sidebar.groups.runtime": "런타임",
+  "sidebar.groups.agent": "에이전트",
   "sidebar.items.sessions": "세션 관리",
   "sidebar.items.todos": "할 일",
   "sidebar.items.workspaces": "워크스페이스",

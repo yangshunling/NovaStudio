@@ -2,7 +2,13 @@
  * Git 面板左侧的变更文件分组：冲突 / 已暂存 / 未暂存（含未跟踪）。
  */
 
-import type { Dispatch, SetStateAction } from "react";
+import {
+  memo,
+  useCallback,
+  useRef,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import type { GitFileStatus } from "@shared/git";
 import {
   AlertTriangle,
@@ -17,6 +23,8 @@ import { useT } from "../../../i18n";
 import { displayStatus, GIT_STATUS_META } from "../gitUi";
 import { NO_PICKS, parentPath, togglePath, togglePaths } from "./pathSets";
 import type { GroupKey, SelectedFile, WorktreeSelection } from "./types";
+
+type GroupKind = "staged" | "unstaged" | "conflict";
 
 interface FileGroupsProps {
   changes: number;
@@ -58,6 +66,61 @@ export function FileGroups({
   const t = useT();
   const isCollapsed = (key: GroupKey) => collapsedGroups.has(key);
 
+  /*
+   * 行组件由 memo 包裹：每次状态刷新后 files 都是新对象数组，但内容多数
+   * 没变。回调经 ref 转发保持稳定引用，这样只有真正变化的行才重渲染。
+   */
+  const handlersRef = useRef({
+    onStage,
+    onUnstage,
+    onDiscard,
+    setStagePicks,
+    setUnstagePicks,
+  });
+  handlersRef.current = {
+    onStage,
+    onUnstage,
+    onDiscard,
+    setStagePicks,
+    setUnstagePicks,
+  };
+
+  const onTogglePick = useCallback((kind: GroupKind, file: GitFileStatus) => {
+    const setter =
+      kind === "staged"
+        ? handlersRef.current.setUnstagePicks
+        : handlersRef.current.setStagePicks;
+    setter((prev) => togglePath(prev, file.relativePath));
+  }, []);
+
+  const onTogglePickAll = useCallback(
+    (kind: GroupKind, files: GitFileStatus[]) => {
+      const setter =
+        kind === "staged"
+          ? handlersRef.current.setUnstagePicks
+          : handlersRef.current.setStagePicks;
+      const paths = files.map((file) => file.relativePath);
+      setter((prev) => togglePaths(prev, paths));
+    },
+    [],
+  );
+
+  const onQuickStage = useCallback((file: GitFileStatus) => {
+    void handlersRef.current.onStage([file.relativePath]);
+  }, []);
+
+  const onQuickUnstage = useCallback((file: GitFileStatus) => {
+    void handlersRef.current.onUnstage([file.relativePath]);
+  }, []);
+
+  const onQuickDiscard = useCallback((file: GitFileStatus) => {
+    void handlersRef.current.onDiscard([file]);
+  }, []);
+
+  const onResolve = useCallback((file: GitFileStatus) => {
+    void handlersRef.current.onStage([file.relativePath]);
+  }, []);
+
   return (
     <div className="ws-changes">
       {changes === 0 ? (
@@ -81,9 +144,9 @@ export function FileGroups({
               onToggleCollapsed={() => onToggleGroup("conflict")}
               onSelect={onSelect}
               picked={NO_PICKS}
-              onTogglePick={() => undefined}
-              onTogglePickAll={() => undefined}
-              onResolve={(file) => void onStage([file.relativePath])}
+              onTogglePick={onTogglePick}
+              onTogglePickAll={onTogglePickAll}
+              onResolve={onResolve}
             />
           )}
           {staged.length > 0 && (
@@ -97,20 +160,9 @@ export function FileGroups({
               onToggleCollapsed={() => onToggleGroup("staged")}
               onSelect={onSelect}
               picked={unstagePicks}
-              onTogglePick={(file) =>
-                setUnstagePicks((prev) =>
-                  togglePath(prev, file.relativePath),
-                )
-              }
-              onTogglePickAll={() =>
-                setUnstagePicks((prev) =>
-                  togglePaths(
-                    prev,
-                    staged.map((file) => file.relativePath),
-                  ),
-                )
-              }
-              onQuickUnstage={(file) => void onUnstage([file.relativePath])}
+              onTogglePick={onTogglePick}
+              onTogglePickAll={onTogglePickAll}
+              onQuickUnstage={onQuickUnstage}
             />
           )}
           {workingFiles.length > 0 && (
@@ -124,19 +176,10 @@ export function FileGroups({
               onToggleCollapsed={() => onToggleGroup("unstaged")}
               onSelect={onSelect}
               picked={stagePicks}
-              onTogglePick={(file) =>
-                setStagePicks((prev) => togglePath(prev, file.relativePath))
-              }
-              onTogglePickAll={() =>
-                setStagePicks((prev) =>
-                  togglePaths(
-                    prev,
-                    workingFiles.map((file) => file.relativePath),
-                  ),
-                )
-              }
-              onQuickStage={(file) => void onStage([file.relativePath])}
-              onQuickDiscard={(file) => void onDiscard([file])}
+              onTogglePick={onTogglePick}
+              onTogglePickAll={onTogglePickAll}
+              onQuickStage={onQuickStage}
+              onQuickDiscard={onQuickDiscard}
             />
           )}
         </div>
@@ -168,17 +211,17 @@ function ChangeGroup({
 }: {
   title: string;
   files: GitFileStatus[];
-  kind: "staged" | "unstaged" | "conflict";
+  kind: GroupKind;
   selected: WorktreeSelection | null;
   busy: boolean;
   collapsed: boolean;
   onToggleCollapsed: () => void;
-  onSelect: (file: WorktreeSelection) => void;
+  onSelect: Dispatch<SetStateAction<SelectedFile | null>>;
   /** 本分组的勾选集合；勾选只表示选中，不会立即执行 Git 操作 */
   picked: ReadonlySet<string>;
-  onTogglePick: (file: GitFileStatus) => void;
+  onTogglePick: (kind: GroupKind, file: GitFileStatus) => void;
   /** 分组级全选 / 取消全选；冲突组不传 */
-  onTogglePickAll?: () => void;
+  onTogglePickAll?: (kind: GroupKind, files: GitFileStatus[]) => void;
   /** 冲突组行尾的「标记已解决」入口（git add） */
   onResolve?: (file: GitFileStatus) => void;
   /** 行内快捷操作：无需先勾选，悬停 / 聚焦行时出现 */
@@ -216,7 +259,7 @@ function ChangeGroup({
             className="ws-group-check"
             data-state={pickState}
             disabled={busy}
-            onClick={onTogglePickAll}
+            onClick={() => onTogglePickAll?.(kind, files)}
             title={
               pickState === "all"
                 ? t("workspaces.git.selectGroupOff")
@@ -254,140 +297,206 @@ function ChangeGroup({
       {/* 分组本身不滚动：所有变更共用一个滚动容器（.ws-changes） */}
       <div className={`space-y-0.5 ${collapsed ? "hidden" : ""}`}>
         {files.map((file) => {
-          const stagedFlag = kind === "staged";
-          const untrackedFlag = file.untracked;
           const active =
             selected?.relativePath === file.relativePath &&
-            selected?.staged === stagedFlag &&
-            selected?.untracked === untrackedFlag;
-          const status = displayStatus(file);
-          const meta = GIT_STATUS_META[status];
-          const name =
-            file.relativePath.split("/").pop() ?? file.relativePath;
-          const parent = parentPath(file.relativePath);
-          const isPicked = picked.has(file.relativePath);
-
+            selected?.staged === (kind === "staged") &&
+            selected?.untracked === file.untracked;
           return (
-            <div
+            <FileRow
               key={`${kind}:${file.relativePath}`}
-              className="ws-file ui-cv-row group"
-              data-active={active}
-            >
-              {kind !== "conflict" ? (
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={isPicked}
-                  disabled={busy}
-                  onClick={() => onTogglePick(file)}
-                  title={
-                    isPicked
-                      ? t("workspaces.git.selectFileOff")
-                      : t("workspaces.git.selectFileOn")
-                  }
-                  aria-label={
-                    isPicked
-                      ? t("workspaces.git.selectFileOff")
-                      : t("workspaces.git.selectFileOn")
-                  }
-                  data-checked={isPicked}
-                  className="ws-check disabled:opacity-40"
-                >
-                  <Check className="h-2.5 w-2.5" strokeWidth={3.2} />
-                </button>
-              ) : (
-                <span className="grid h-[14px] w-[14px] shrink-0 place-items-center text-error">
-                  <AlertTriangle className="h-3 w-3" />
-                </span>
-              )}
-
-              <button
-                type="button"
-                onClick={() =>
-                  onSelect({
-                    kind: "worktree",
-                    relativePath: file.relativePath,
-                    staged: stagedFlag,
-                    untracked: untrackedFlag,
-                  })
-                }
-                title={file.relativePath}
-                className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-              >
-                <span className="ws-file-name">{name}</span>
-                {parent && <span className="ws-file-path">{parent}</span>}
-                <span
-                  className="ws-status ml-auto"
-                  data-status={status}
-                  title={t(meta.textKey)}
-                >
-                  {meta.label}
-                </span>
-              </button>
-              {/* 行内快捷操作：悬停 / 键盘聚焦时出现，紧急操作仍需二次确认 */}
-              {kind === "unstaged" && onQuickStage && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onQuickStage(file);
-                  }}
-                  title={t("workspaces.git.addToStage")}
-                  aria-label={t("workspaces.git.addToStage")}
-                  className="shrink-0 rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-surface-hover hover:text-text focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40"
-                >
-                  <Plus className="h-3 w-3" />
-                </button>
-              )}
-              {kind === "unstaged" &&
-                file.indexStatus === null &&
-                onQuickDiscard && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onQuickDiscard(file);
-                    }}
-                    title={t("workspaces.git.discardChanges")}
-                    aria-label={t("workspaces.git.discardChanges")}
-                    className="shrink-0 rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-error-bg hover:text-error focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40"
-                  >
-                    <Undo2 className="h-3 w-3" />
-                  </button>
-                )}
-              {kind === "staged" && onQuickUnstage && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onQuickUnstage(file);
-                  }}
-                  title={t("workspaces.git.unstage")}
-                  aria-label={t("workspaces.git.unstage")}
-                  className="shrink-0 rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-surface-hover hover:text-text focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40"
-                >
-                  <Minus className="h-3 w-3" />
-                </button>
-              )}
-              {kind === "conflict" && (
-                <button
-                  type="button"
-                  className="ws-file-resolve"
-                  disabled={busy}
-                  onClick={() => onResolve?.(file)}
-                  title={t("workspaces.git.markResolvedTitle")}
-                  aria-label={t("workspaces.git.markResolvedAria")}
-                >
-                  <Check className="h-3 w-3" />
-                </button>
-              )}
-            </div>
+              file={file}
+              kind={kind}
+              active={active}
+              busy={busy}
+              picked={picked.has(file.relativePath)}
+              onSelect={onSelect}
+              onTogglePick={onTogglePick}
+              onResolve={onResolve}
+              onQuickStage={onQuickStage}
+              onQuickUnstage={onQuickUnstage}
+              onQuickDiscard={onQuickDiscard}
+            />
           );
         })}
       </div>
     </div>
   );
 }
+
+function sameFile(a: GitFileStatus, b: GitFileStatus): boolean {
+  return (
+    a.relativePath === b.relativePath &&
+    a.originalPath === b.originalPath &&
+    a.indexStatus === b.indexStatus &&
+    a.worktreeStatus === b.worktreeStatus &&
+    a.untracked === b.untracked &&
+    a.conflicted === b.conflicted
+  );
+}
+
+const FileRow = memo(
+  function FileRow({
+    file,
+    kind,
+    active,
+    busy,
+    picked,
+    onSelect,
+    onTogglePick,
+    onResolve,
+    onQuickStage,
+    onQuickUnstage,
+    onQuickDiscard,
+  }: {
+    file: GitFileStatus;
+    kind: GroupKind;
+    active: boolean;
+    busy: boolean;
+    picked: boolean;
+    onSelect: Dispatch<SetStateAction<SelectedFile | null>>;
+    onTogglePick: (kind: GroupKind, file: GitFileStatus) => void;
+    onResolve?: (file: GitFileStatus) => void;
+    onQuickStage?: (file: GitFileStatus) => void;
+    onQuickUnstage?: (file: GitFileStatus) => void;
+    onQuickDiscard?: (file: GitFileStatus) => void;
+  }) {
+    const t = useT();
+    const stagedFlag = kind === "staged";
+    const untrackedFlag = file.untracked;
+    const status = displayStatus(file);
+    const meta = GIT_STATUS_META[status];
+    const name = file.relativePath.split("/").pop() ?? file.relativePath;
+    const parent = parentPath(file.relativePath);
+
+    return (
+      <div
+        className="ws-file ui-cv-row group"
+        data-active={active}
+      >
+        {kind !== "conflict" ? (
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={picked}
+            disabled={busy}
+            onClick={() => onTogglePick(kind, file)}
+            title={
+              picked
+                ? t("workspaces.git.selectFileOff")
+                : t("workspaces.git.selectFileOn")
+            }
+            aria-label={
+              picked
+                ? t("workspaces.git.selectFileOff")
+                : t("workspaces.git.selectFileOn")
+            }
+            data-checked={picked}
+            className="ws-check disabled:opacity-40"
+          >
+            <Check className="h-2.5 w-2.5" strokeWidth={3.2} />
+          </button>
+        ) : (
+          <span className="grid h-[14px] w-[14px] shrink-0 place-items-center text-error">
+            <AlertTriangle className="h-3 w-3" />
+          </span>
+        )}
+
+        <button
+          type="button"
+          onClick={() =>
+            onSelect({
+              kind: "worktree",
+              relativePath: file.relativePath,
+              staged: stagedFlag,
+              untracked: untrackedFlag,
+            })
+          }
+          title={file.relativePath}
+          className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+        >
+          <span className="ws-file-name">{name}</span>
+          {parent && <span className="ws-file-path">{parent}</span>}
+          <span
+            className="ws-status ml-auto"
+            data-status={status}
+            title={t(meta.textKey)}
+          >
+            {meta.label}
+          </span>
+        </button>
+        {/* 行内快捷操作：悬停 / 键盘聚焦时出现，紧急操作仍需二次确认 */}
+        {kind === "unstaged" && onQuickStage && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={(event) => {
+              event.stopPropagation();
+              onQuickStage(file);
+            }}
+            title={t("workspaces.git.addToStage")}
+            aria-label={t("workspaces.git.addToStage")}
+            className="shrink-0 rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-surface-hover hover:text-text focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40"
+          >
+            <Plus className="h-3 w-3" />
+          </button>
+        )}
+        {kind === "unstaged" &&
+          file.indexStatus === null &&
+          onQuickDiscard && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={(event) => {
+                event.stopPropagation();
+                onQuickDiscard(file);
+              }}
+              title={t("workspaces.git.discardChanges")}
+              aria-label={t("workspaces.git.discardChanges")}
+              className="shrink-0 rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-error-bg hover:text-error focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40"
+            >
+              <Undo2 className="h-3 w-3" />
+            </button>
+          )}
+        {kind === "staged" && onQuickUnstage && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={(event) => {
+              event.stopPropagation();
+              onQuickUnstage(file);
+            }}
+            title={t("workspaces.git.unstage")}
+            aria-label={t("workspaces.git.unstage")}
+            className="shrink-0 rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-surface-hover hover:text-text focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40"
+          >
+            <Minus className="h-3 w-3" />
+          </button>
+        )}
+        {kind === "conflict" && (
+          <button
+            type="button"
+            className="ws-file-resolve"
+            disabled={busy}
+            onClick={() => onResolve?.(file)}
+            title={t("workspaces.git.markResolvedTitle")}
+            aria-label={t("workspaces.git.markResolvedAria")}
+          >
+            <Check className="h-3 w-3" />
+          </button>
+        )}
+      </div>
+    );
+  },
+  (prev, next) =>
+    prev.kind === next.kind &&
+    prev.active === next.active &&
+    prev.busy === next.busy &&
+    prev.picked === next.picked &&
+    sameFile(prev.file, next.file) &&
+    prev.onSelect === next.onSelect &&
+    prev.onTogglePick === next.onTogglePick &&
+    prev.onResolve === next.onResolve &&
+    prev.onQuickStage === next.onQuickStage &&
+    prev.onQuickUnstage === next.onQuickUnstage &&
+    prev.onQuickDiscard === next.onQuickDiscard,
+);

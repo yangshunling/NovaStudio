@@ -1,0 +1,170 @@
+import { useState } from "react";
+import {
+  MessagePrimitive,
+  useAuiState,
+  useMessagePartImage,
+  useMessagePartText,
+  type DataMessagePartProps,
+} from "@assistant-ui/react";
+import { Pencil } from "lucide-react";
+import type { ReferenceKind } from "@shared/types";
+import { useChatStore } from "../../../stores/chat";
+import { requestComposerFocus } from "../../../lib/chat-events";
+import { EmojiText } from "../../ui/Emoji";
+import { NovaAvatar } from "../../ui/MessageAvatar";
+import { UserBubble } from "../../ui/UserBubble";
+import { ReferenceBlock } from "../ReferenceBlock";
+import { useT } from "../../../i18n";
+import {
+  CopyMessageButton,
+  MESSAGE_ACTION_CLASS,
+  MESSAGE_ACTION_REVEAL,
+} from "./message-actions";
+
+/** 新消息入场的判定窗口 */
+const FRESH_MESSAGE_MS = 1500;
+
+/**
+ * 只有「刚创建」的消息播一次入场。
+ * 在挂载时把结论固定下来（而不是每次渲染重新算时间）：
+ * 历史消息时间戳早已过去，不会在打开旧会话时集体上浮；
+ * 流式期间也不会因为跨过 1.5s 再触发一次重渲染。
+ */
+export function useFreshMessage(): boolean {
+  const createdAt = useAuiState((s) => s.message.createdAt);
+  const [fresh] = useState(
+    () => Date.now() - createdAt.getTime() < FRESH_MESSAGE_MS,
+  );
+  return fresh;
+}
+
+export function UserMessage() {
+  const t = useT();
+  const fresh = useFreshMessage();
+  /** 团队群聊里用户消息不提供编辑 / 复制操作，保持消息流简洁 */
+  const isGroupChat = useChatStore(
+    (s) =>
+      s.sessions.find((item) => item.id === s.currentSessionId)?.source ===
+      "group",
+  );
+  const text = useAuiState((s) =>
+    s.message.content
+      .map((part) => (part.type === "text" ? part.text : ""))
+      .filter(Boolean)
+      .join("\n\n"),
+  );
+  const editInComposer = () => {
+    if (!text.trim()) return;
+    const state = useChatStore.getState();
+    state.setDraft(
+      state.currentSessionId ?? "__new__",
+      text,
+    );
+    requestComposerFocus();
+  };
+
+  return (
+    <MessagePrimitive.Root
+      className={`group/message relative mx-auto mb-4 flex max-w-[var(--c-layout-content)] flex-wrap justify-end last:mb-0 ${
+        fresh ? "ui-msg-in" : ""
+      }`}
+    >
+      <UserBubble>
+        <MessagePrimitive.Parts components={USER_PART_COMPONENTS} />
+      </UserBubble>
+      {/*
+       * 操作行独占第二行并右对齐，与气泡右缘对齐；按钮常驻占位、
+       * 只做透明度过渡，避免悬停时把下方消息整体推下去。
+       * 团队群聊不显示编辑 / 复制按钮。
+       */}
+      {!isGroupChat && (
+        <div className="mt-2 flex w-full items-center justify-end gap-1">
+          {text.trim() && (
+            <div className={MESSAGE_ACTION_REVEAL}>
+              <button
+                type="button"
+                onClick={editInComposer}
+                title={t("chat.messages.editTitle")}
+                aria-label={t("chat.messages.editAria")}
+                className={MESSAGE_ACTION_CLASS}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                <span>{t("chat.messages.edit")}</span>
+              </button>
+            </div>
+          )}
+          <CopyMessageButton title={t("chat.messages.copyMessageTitle")} />
+        </div>
+      )}
+      <NovaAvatar className="ui-chat-avatar-right" />
+    </MessagePrimitive.Root>
+  );
+}
+
+function UserTextPart() {
+  const part = useMessagePartText();
+  // 纯图片消息没有正文：空字符串不要占出行高
+  if (!part.text) return null;
+  // 正文里的表情按 Fluent Emoji Color 渲染，未收录的保持原字符
+  return <EmojiText text={part.text} />;
+}
+
+function UserImagePart() {
+  const t = useT();
+  const part = useMessagePartImage();
+  return (
+    <img
+      src={part.image}
+      alt={part.filename ?? t("chat.common.imageAlt")}
+      className="mb-1.5 max-h-64 w-auto max-w-full rounded-lg border border-border/50 object-contain last:mb-0"
+    />
+  );
+}
+
+/** 用户消息里的引用块：文件 / 会话 / 工具 / 技能 / 知识库 */
+function UserReferencePart(
+  props: DataMessagePartProps<{
+    kind: ReferenceKind;
+    name: string;
+    detail?: string;
+  }>,
+) {
+  return <ReferenceBlock {...props.data} />;
+}
+
+/**
+ * system 消息：时间线上的上下文分界。
+ *
+ * 切换工作区后由主进程写入，显示为一条安静的分界提示。
+ * 不带头像，也不套助手回复的气泡。
+ */
+export function SystemMessage() {
+  return (
+    <MessagePrimitive.Root className="mx-auto mb-4 flex max-w-[var(--c-layout-content)] items-center gap-3 last:mb-0">
+      <span aria-hidden className="h-px min-w-4 flex-1 bg-border/80" />
+      <div className="min-w-0 shrink-0 px-1 text-center ui-type-sub text-text-muted">
+        <MessagePrimitive.Parts components={SYSTEM_PART_COMPONENTS} />
+      </div>
+      <span aria-hidden className="h-px min-w-4 flex-1 bg-border/80" />
+    </MessagePrimitive.Root>
+  );
+}
+
+function SystemTextPart() {
+  const part = useMessagePartText();
+  return <EmojiText text={part.text} />;
+}
+
+/** system 消息只有纯文本，保持引用稳定以命中 assistant-ui 的 components 缓存 */
+export const SYSTEM_PART_COMPONENTS = { Text: SystemTextPart };
+
+/** 用户消息的 part 表：正文 + 随消息发送的图片 */
+export const USER_PART_COMPONENTS = {
+  Text: UserTextPart,
+  Image: UserImagePart,
+  data: {
+    by_name: {
+      novaReference: UserReferencePart,
+    },
+  },
+};

@@ -1,0 +1,124 @@
+import { Bot, RefreshCw, RotateCw, Save } from "lucide-react";
+import type { AgentInfo } from "@shared/contracts/agent";
+import { Button } from "../../ui/Button";
+import { Pill } from "../../ui/Pill";
+import { PageHeader } from "../../ui/Page";
+import { Spinner } from "../../ui/Spinner";
+import { useT } from "../../../i18n";
+import { CLAUDE_ID } from "./form";
+
+export function AgentsPageHeader({
+  selected,
+  loading,
+  dirty,
+  saveState,
+  detecting,
+  installing,
+  onDetect,
+  onDiscard,
+  onSave,
+  onReload,
+}: {
+  selected: AgentInfo | undefined;
+  loading: boolean;
+  dirty: boolean;
+  saveState: "idle" | "saving" | "saved" | "error";
+  detecting: boolean;
+  installing: boolean;
+  onDetect: () => Promise<void>;
+  onDiscard: () => Promise<void>;
+  onSave: () => Promise<void>;
+  onReload: () => Promise<void>;
+}) {
+  const t = useT();
+  return (
+    <PageHeader
+      title={t("agents.page.title")}
+      badge={
+        selected && !selected.status.installed ? (
+          <Pill variant="error">{t("agents.status.notInstalled")}</Pill>
+        ) : loading ? (
+          <Pill variant="neutral">{t("agents.status.loading")}</Pill>
+        ) : dirty && saveState === "error" ? (
+          <Button
+            variant="dangerLink"
+            size="xs"
+            onClick={() => void onSave()}
+          >
+            {t("agents.status.saveFailedRetry")}
+          </Button>
+        ) : saveState === "saving" ? (
+          <Pill variant="neutral">{t("agents.status.saving")}</Pill>
+        ) : dirty ? (
+          <Pill variant="accent">{t("agents.status.unsaved")}</Pill>
+        ) : (
+          <Pill variant="neutral">{t("agents.status.synced")}</Pill>
+        )
+      }
+      icon={<Bot className="h-4 w-4" />}
+      actions={
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={
+              detecting ? (
+                <Spinner className="h-3.5 w-3.5" />
+              ) : (
+                <RefreshCw className="h-3.5 w-3.5" />
+              )
+            }
+            onClick={onDetect}
+            disabled={detecting || installing}
+          >
+            {t("agents.action.detect")}
+          </Button>
+          {/* 先安装、后配置：未安装时不出现任何配置操作 */}
+          {selected?.status.installed && (
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => void onDiscard()}
+                disabled={
+                  !dirty || loading || saveState === "saving"
+                }
+              >
+                {t("agents.action.discard")}
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                icon={<Save className="h-3.5 w-3.5" />}
+                loading={saveState === "saving"}
+                onClick={() => void onSave()}
+                disabled={!dirty || loading}
+              >
+                {t("agents.action.save")}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={
+                  loading ? (
+                    <Spinner className="h-3.5 w-3.5" />
+                  ) : (
+                    <RotateCw className="h-3.5 w-3.5" />
+                  )
+                }
+                onClick={onReload}
+                disabled={
+                  loading ||
+                  saveState === "saving" ||
+                  selected?.id !== CLAUDE_ID
+                }
+              >
+                {t("agents.action.refresh")}
+              </Button>
+            </>
+          )}
+        </div>
+      }
+    />
+  );
+}

@@ -1,27 +1,25 @@
 /**
- * 输入框快捷引用 —— 三个触发字符各管一件事
+ * 输入框快捷选择 —— `@` 引用内容 / 调用数字员工
  *
- *   @  引用数字员工（谁来回这一轮）
- *   #  引用内容（文件 / 工具 / 技能 / 提示词 / 知识库，仍是分类 → 条目两层）
- *
- * 为什么把员工单独拆出来：@ 员工是高频动作，而内容和员工的选中语义完全不同
- * —— 内容是一段要发给 Agent 的引用，员工是「下一条消息由谁回答」的选择。
- * 混在一个弹窗里，选员工要先在类型层里翻一层；拆开后 `@需` + Enter 就能切换。
+ *   普通会话：`@` 引用内容（文件 / 会话 / 工具 / 技能 / 提示词 / 知识库，
+ *      分类 → 条目两层）；`#` 按普通文本处理。
+ *   团队群聊：`@` 列出本群已启用成员与通用助手，选中后把 `@姓名` 写进
+ *      正文，直接指派本轮回答者；`#` 引用内容。
  *
  * 交互：
- *   1. 行首 / 空格 / 非单词字符后输入 @ 或 # → 弹出对应列表
- *   2. @：只列已启用的员工，选中即绑定（与输入框旁「指定员工」同一处状态）
- *   3. #：先选引用类型，再选条目；文件类型保留目录下钻
+ *   1. 行首 / 空格 / 非单词字符后输入触发字符 → 弹出对应列表
+ *   2. 群聊 `@`：只列本群成员与通用助手，支持按姓名 / 职位过滤
+ *   3. 引用内容：先选分类，再选条目；文件类型保留目录下钻
  *   4. ↑↓ 导航，Enter 确认；Backspace 在空查询时返回上一级
  *   5. Tab 强制选择、Esc / 外部点击关闭
  *
  * 内容的选择结果：
- *   - 文件 / 工具 / 技能 / 知识库 → 作为引用标签挂在输入框上方，发送时转成提示词
+ *   - 文件 / 会话 / 工具 / 技能 / 知识库 → 作为引用标签挂在输入框上方，发送时转成提示词
  *   - 提示词 → 正文直接插入输入框，由用户确认后发送
+ *   - 群成员 → `@姓名` 留在正文里，发送时解析成本轮指派目标
  *
  * 文件列表通过 IPC 从主进程读取（带缓存）；工具 / 技能 / 知识库复用
- * assets store 的扫描结果；数字员工复用 employees store，与输入框旁的
- * 「指定员工」读写同一份会话绑定；提示词每次进入分类时重新读取，
+ * assets store 的扫描结果；提示词每次进入分类时重新读取，
  * 保证刚改过就能看到。
  */
 
@@ -36,7 +34,7 @@ import {
   MessagesSquare,
   MessageSquareText,
   Sparkles,
-  UserRound,
+  Users,
   Wrench,
 } from "lucide-react";
 import {
@@ -44,13 +42,10 @@ import {
   useMcpServersStore,
   useSkillsStore,
 } from "../../stores/assets";
-import { useEmployeesStore } from "../../stores/employees";
 import { useChatStore } from "../../stores/chat";
+import { useGroupsStore } from "../../stores/groups";
 import { useComposerDraftsStore } from "../../stores/composerDrafts";
-import {
-  chooseEmployee,
-  DEFAULT_ASSISTANT,
-} from "../../lib/employee-switch";
+import { DEFAULT_ASSISTANT } from "../../lib/default-assistant";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
@@ -61,6 +56,7 @@ import claudeAvatarUrl from "../../assets/claude.png";
 import { FileTypeIcon } from "../ui/FileTypeIcon";
 import { FolderTypeIcon } from "../ui/FolderTypeIcon";
 import { Spinner } from "../ui/Spinner";
+import { RolePill } from "../ui/RolePill";
 import { useT } from "../../i18n";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import { translate, type Locale } from "@shared/i18n";
@@ -72,20 +68,16 @@ import { translate, type Locale } from "@shared/i18n";
 type MentionCategory =
   | "file"
   | "session"
-  | "employee"
+  | "groupMember"
   | "tool"
   | "skill"
   | "prompt"
   | "knowledge";
 
-/** 触发字符：@ 选员工，# 引用内容 */
-type MentionTrigger = "@" | "#";
-
 /**
  * 发送时会转成提示词的引用（提示词正文直接插入，不走标签）。
  *
- * 数字员工不在其中：它不是一段提示词，而是本次会话的执行者，
- * 选中后直接写进会话绑定，与输入框旁的「指定员工」行为一致。
+ * 群成员不在其中：`@成员` 留在正文里，发送时解析成本轮指派目标。
  */
 export interface MentionReference {
   key: string;
@@ -117,9 +109,9 @@ interface MentionEntry {
   promptText?: string;
   /** 会话：要引用其完整过程的会话 id */
   sessionId?: string;
-  /** 数字员工：绑定到当前会话的员工 id；null 表示解除绑定 */
+  /** 群成员：员工 id；null 表示通用助手默认项 */
   employeeId?: string | null;
-  /** 数字员工：头像 data URL，列表里优先展示头像 */
+  /** 群成员：头像 data URL，列表里优先展示头像 */
   avatar?: string | null;
   /**
    * 文件分类顶部的动作行（不是可引用条目）。
@@ -146,10 +138,10 @@ const CATEGORY_META: Record<
     labelKey: "chat.mention.category.session.label",
     descriptionKey: "chat.mention.category.session.description",
   },
-  employee: {
-    icon: UserRound,
-    labelKey: "chat.mention.category.employee.label",
-    descriptionKey: "chat.mention.category.employee.description",
+  groupMember: {
+    icon: Users,
+    labelKey: "groups.mention.member.label",
+    descriptionKey: "groups.mention.member.description",
   },
   tool: {
     icon: Wrench,
@@ -173,10 +165,7 @@ const CATEGORY_META: Record<
   },
 };
 
-/**
- * `#` 内容引用的类型顺序。
- * 数字员工不在这里：它由 `@` 单独承载。
- */
+/** 引用类型的类型顺序；群成员由群聊 `@` 独立弹窗展示，不进入引用列表 */
 const CONTENT_CATEGORIES: readonly MentionCategory[] = [
   "file",
   "session",
@@ -215,8 +204,16 @@ function sessionDetail(session: Session, locale: Locale): string {
 // Trigger 解析
 // ============================================================================
 
+type MentionTrigger = "@" | "#";
+
+/** 触发后的语义：群聊 `@` 调用成员，其余都是引用内容 */
+type MentionKind = "member" | "content";
+
 interface TriggerMatch {
+  /** 触发字符：普通会话 `@` 引用内容；群聊 `@` 调用成员、`#` 引用内容 */
   trigger: MentionTrigger;
+  /** 触发语义：调用成员 / 引用内容 */
+  kind: MentionKind;
   /** 触发字符之后的查询串 */
   query: string;
   /** 触发字符所在下标 */
@@ -224,41 +221,30 @@ interface TriggerMatch {
 }
 
 /**
- * 从光标前的文本里找最近的触发字符。
+ * 从光标前的文本里找最近的触发字符（`@` / `#`）。
  *
- * `@` 前面不能是邮箱本地部分（`a@b.com` 不触发）；`#` 前面不能是单词
- * 字符（`C#` 不触发）。两者都以「非单词字符」作为边界，因此中文正文里
- * 直接写 `请@需求开发` 也能触发。
- *
- * 同一时刻可能两个都能命中（如 `@#`），取最左边那个：右边的 `#`
- * 属于 `@` 的查询串，不该另起一个弹窗。
+ * 触发字符前面不能是单词字符（`a@b.com`、`C#` 不触发），以「非单词字符」
+ * 作为边界，因此中文正文里直接写 `请@需求开发` / `参考@文件` 也能触发。
+ * 普通会话里 `@` 引用内容、`#` 不触发；团队群聊里 `@` 调用成员、`#` 引用内容。
  */
-function findTrigger(before: string): TriggerMatch | null {
-  const candidates: TriggerMatch[] = [];
-
-  const at = before.match(/(?:^|[^A-Za-z0-9._%+\-@])@([^\s]*)$/);
-  if (at) {
-    const query = at[1];
-    candidates.push({
-      trigger: "@",
-      query,
-      start: before.length - query.length - 1,
-    });
+function findTrigger(before: string, groupMode: boolean): TriggerMatch | null {
+  const match = before.match(/(?:^|[^A-Za-z0-9._%+\-@#])([@#])([^\s@#]*)$/);
+  if (!match) return null;
+  const trigger = match[1] as MentionTrigger;
+  let kind: MentionKind | null = null;
+  if (groupMode) {
+    kind = trigger === "@" ? "member" : "content";
+  } else if (trigger === "@") {
+    kind = "content";
   }
-
-  // 排除 `/`：链接里的 `#锚点`（`https://x.dev/#a`）不是引用意图
-  const hash = before.match(/(?:^|[^A-Za-z0-9._%+\-/])#([^\s]*)$/);
-  if (hash) {
-    const query = hash[1];
-    candidates.push({
-      trigger: "#",
-      query,
-      start: before.length - query.length - 1,
-    });
-  }
-
-  if (candidates.length === 0) return null;
-  return candidates.reduce((left, item) => (item.start < left.start ? item : left));
+  if (!kind) return null;
+  const query = match[2];
+  return {
+    trigger,
+    kind,
+    query,
+    start: before.length - query.length - 1,
+  };
 }
 
 // ============================================================================
@@ -285,8 +271,8 @@ export function useMention({
   const t = useT();
   const locale = useAppSettingsStore((s) => s.language);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const [mentionTrigger, setMentionTrigger] = useState<MentionTrigger>("@");
   const [mentionStart, setMentionStart] = useState(-1);
-  const [trigger, setTrigger] = useState<MentionTrigger | null>(null);
   const [fileItems, setFileItems] = useState<FileEntry[]>([]);
   const [fileLoading, setFileLoading] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -332,26 +318,33 @@ export function useMention({
   const knowledgeBases = useKnowledgeBasesStore((s) => s.items);
   const knowledgeLoading = useKnowledgeBasesStore((s) => s.loading);
   const loadKnowledge = useKnowledgeBasesStore((s) => s.load);
-  // 数字员工与输入框旁的「指定员工」共用同一份列表与会话绑定
-  const employees = useEmployeesStore((s) => s.employees);
-  const employeesLoading = useEmployeesStore((s) => s.loading);
-  const loadEmployees = useEmployeesStore((s) => s.load);
   // 会话引用：列表启动时已加载，直接复用，不再额外走 IPC
   const sessions = useChatStore((s) => s.sessions);
   const currentSessionId = useChatStore((s) => s.currentSessionId);
+  const currentSession = useChatStore(
+    (s) => s.sessions.find((item) => item.id === s.currentSessionId) ?? null,
+  );
+  const currentGroup = useGroupsStore(
+    (s) => s.groups.find((item) => item.id === currentSession?.groupId) ?? null,
+  );
+  /** 群聊会话：`@` 列出本群成员，在正文里插入 @成员 做本轮直接指派 */
+  const groupMode = currentSession?.source === "group" && Boolean(currentGroup);
+  /** 群聊里 `@` 才调用成员；普通会话的 `@` 与群聊的 `#` 都走引用内容 */
+  const isMemberTrigger = groupMode && mentionTrigger === "@";
 
   const active = mentionQuery !== null;
-  /** `@` 打开的是员工列表；结构上等价于「已经选完分类」，但没有返回上一级 */
-  const employeeMode = trigger === "@";
 
-  // ---- 解析 query：`file/src/` → 分类 file、子目录 src ----
+  // ---- 解析 query：`@file/src/` / `#file/src/` → 分类 file、子目录 src；成员触发只做过滤 ----
   const parsed = useMemo(() => {
-    if (mentionQuery === null || employeeMode) {
+    if (mentionQuery === null) {
       return {
         category: null as MentionCategory | null,
-        filter: mentionQuery ?? "",
+        filter: "",
         subPath: "",
       };
+    }
+    if (groupMode && mentionTrigger === "@") {
+      return { category: null as MentionCategory | null, filter: mentionQuery, subPath: "" };
     }
     const slash = mentionQuery.indexOf("/");
     if (slash < 0) {
@@ -372,7 +365,7 @@ export function useMention({
       };
     }
     return { category: key, filter: rest, subPath: "" };
-  }, [mentionQuery, employeeMode]);
+  }, [mentionQuery, mentionTrigger, groupMode]);
 
   // ---- 文件：子目录变化时从主进程加载（带缓存）----
   useEffect(() => {
@@ -424,17 +417,13 @@ export function useMention({
     };
   }, [parsed.category, parsed.subPath, projectId]);
 
-  // ---- 数字员工 / 工具 / 技能 / 知识库：进入分类时确保已加载 ----
+  // ---- 工具 / 技能 / 知识库：进入分类时确保已加载 ----
   useEffect(() => {
     if (!active) return;
-    if (employeeMode) {
-      void loadEmployees();
-      return;
-    }
     if (parsed.category === "tool") void loadMcp();
     else if (parsed.category === "skill") void loadSkills();
     else if (parsed.category === "knowledge") void loadKnowledge();
-  }, [active, employeeMode, parsed.category, loadEmployees, loadMcp, loadSkills, loadKnowledge]);
+  }, [active, parsed.category, loadMcp, loadSkills, loadKnowledge]);
 
   // ---- 提示词：每次进入分类都重新读取，保证内容是最新的 ----
   useEffect(() => {
@@ -466,7 +455,6 @@ export function useMention({
     loadedKeyRef.current = null;
     setMentionQuery(null);
     setMentionStart(-1);
-    setTrigger(null);
     setFileItems([]);
   }, [projectId]);
 
@@ -497,7 +485,6 @@ export function useMention({
   useEffect(() => {
     setMentionQuery(null);
     setMentionStart(-1);
-    setTrigger(null);
     setFileItems([]);
     loadedKeyRef.current = null;
     setHoverIdx(0);
@@ -510,45 +497,44 @@ export function useMention({
       !keyword || texts.some((text) => (text ?? "").toLowerCase().includes(keyword));
 
     /*
-     * @ 员工：只列已启用的员工。
-     * 「通用助手」默认项始终保留、且排在最后：没有数字员工时它仍然可用，
-     * 放在末尾又能避免 `@` + Enter 误解除当前绑定。
+     * 群聊 `@`：只列本群已启用成员与通用助手（默认项排在末尾），
+     * 选中后插入正文 `@姓名`，与本轮指派直接对应。
      */
-    if (employeeMode) {
-      const list: MentionEntry[] = employees
-        .filter((employee) => employee.enabled)
-        .filter((employee) => hit(employee.name, employee.role))
-        .map((employee) => ({
-          key: `employee:${employee.id}`,
-          category: "employee",
-          name: employee.name,
-          detail: employee.role || t("chat.employee.fallbackRole"),
-          employeeId: employee.id,
-          avatar: employee.avatar,
-        }));
-      // 默认项：不绑定员工，由 Agent 全局配置（通用助手）作答
-      if (
-        hit(
-          DEFAULT_ASSISTANT.name,
-          t("chat.mention.defaultAliasAssistant"),
-          t("chat.mention.defaultAliasDefault"),
-          "default",
-        )
-      ) {
-        list.push({
-          key: "employee:default",
-          category: "employee",
-          name: DEFAULT_ASSISTANT.name,
-          detail: DEFAULT_ASSISTANT.detail,
-          employeeId: null,
-        });
-      }
-      return list;
-    }
-
-    // 类型层
     if (!parsed.category) {
-      const categories: MentionEntry[] = CONTENT_CATEGORIES.filter((key) => {
+      if (isMemberTrigger) {
+        if (!currentGroup) return [];
+        const members: MentionEntry[] = currentGroup.members
+          .filter((member) => member.enabled)
+          .filter((member) => hit(member.name, member.role))
+          .map((member) => ({
+            key: `member:${member.id}`,
+            category: "groupMember",
+            name: member.name,
+            detail: member.role || t("chat.employee.fallbackRole"),
+            employeeId: member.id,
+            avatar: member.avatar,
+          }));
+        if (
+          hit(
+            DEFAULT_ASSISTANT.name,
+            t("chat.mention.defaultAliasAssistant"),
+            t("chat.mention.defaultAliasDefault"),
+            "default",
+          )
+        ) {
+          members.push({
+            key: "member:default",
+            category: "groupMember",
+            name: DEFAULT_ASSISTANT.name,
+            detail: DEFAULT_ASSISTANT.detail,
+            employeeId: null,
+          });
+        }
+        return members;
+      }
+
+      // 类型层（根）：引用类型列表（文件 / 会话 / 工具 / 技能 / 提示词 / 知识库）
+      return CONTENT_CATEGORIES.filter((key) => {
         if (!keyword) return true;
         const meta = CATEGORY_META[key];
         return (
@@ -562,9 +548,6 @@ export function useMention({
         name: t(CATEGORY_META[key].labelKey),
         detail: t(CATEGORY_META[key].descriptionKey),
       }));
-
-      // 外部文件入口不在类型层：进入「文件」分类后，它排在列表最上方
-      return categories;
     }
 
     let list: MentionEntry[];
@@ -597,6 +580,7 @@ export function useMention({
       case "session":
         list = sessions
           .filter((session) => session.id !== currentSessionId)
+          .filter((session) => session.source !== "group")
           .slice()
           .sort((a, b) => b.updatedAt - a.updatedAt)
           .map((session) => ({
@@ -672,9 +656,9 @@ export function useMention({
     );
   }, [
     parsed,
-    employeeMode,
+    isMemberTrigger,
+    currentGroup,
     fileItems,
-    employees,
     sessions,
     currentSessionId,
     mcpServers,
@@ -685,9 +669,8 @@ export function useMention({
     locale,
   ]);
 
-  const loading = employeeMode
-    ? employeesLoading
-    : parsed.category === "file"
+  const loading =
+    parsed.category === "file"
       ? fileLoading
       : parsed.category === "prompt"
         ? promptLoading
@@ -700,12 +683,14 @@ export function useMention({
               : false;
 
   const emptyHint = useMemo(() => {
-       if (employeeMode) {
-      return keywordHint(parsed.filter)
-        ? t("chat.mention.empty.employeeFiltered")
-        : t("chat.employee.emptyDisabled");
+    if (!parsed.category) {
+      if (isMemberTrigger) {
+        return parsed.filter
+          ? t("chat.mention.empty.employeeFiltered")
+          : t("groups.mention.empty");
+      }
+      return t("chat.mention.empty.categoryFiltered");
     }
-    if (!parsed.category) return t("chat.mention.empty.categoryFiltered");
     if (parsed.filter) {
       return t("chat.mention.empty.categoryItemFiltered", {
         label: t(CATEGORY_META[parsed.category].labelKey),
@@ -729,24 +714,24 @@ export function useMention({
         return t("chat.mention.empty.noPrompts");
       case "knowledge":
         return t("chat.mention.empty.noKnowledge");
-      case "employee":
-        return t("chat.employee.emptyDisabled");
+      default:
+        return t("groups.mention.empty");
     }
-  }, [employeeMode, parsed, projectId, fileError, t]);
+  }, [isMemberTrigger, parsed, projectId, fileError, t]);
 
-  const headerLabel = employeeMode
-    ? t("chat.mention.header.chooseAnswerer")
-    : parsed.category
-      ? [t(CATEGORY_META[parsed.category].labelKey), parsed.subPath]
-          .filter(Boolean)
-          .join(" / ")
+  const headerLabel = parsed.category
+    ? [t(CATEGORY_META[parsed.category].labelKey), parsed.subPath]
+        .filter(Boolean)
+        .join(" / ")
+    : isMemberTrigger
+      ? t("groups.mention.header")
       : t("chat.mention.header.chooseCategory");
 
   // ---- items 变化时重置 hover ----
   useEffect(() => {
     /*
      * 动作行（引用外部文件）只是入口，不是可引用条目。
-     * 默认高亮跳过它：`#` → 文件 → Enter 选中第一条真实文件，
+     * 默认高亮跳过它：`@` → 文件 → Enter 选中第一条真实文件，
      * 不会误开系统文件框；需要时 ↑ 仍可移回动作行。
      */
     const firstSelectable = entries.findIndex((entry) => !entry.action);
@@ -776,7 +761,6 @@ export function useMention({
   const closeMention = useCallback(() => {
     setMentionQuery(null);
     setMentionStart(-1);
-    setTrigger(null);
   }, []);
 
   // ---- 外部点击关闭 ----
@@ -797,7 +781,7 @@ export function useMention({
     return () => document.removeEventListener("mousedown", onDown);
   }, [active, textareaRef, closeMention]);
 
-  /** 用 replacement 替换当前 `[trigger]query`；eatSpace 会顺带吞掉一个连续空格 */
+  /** 用 replacement 替换当前触发串（`@query` / 群聊 `#query`）；eatSpace 会顺带吞掉一个连续空格 */
   const replaceMention = useCallback(
     (replacement: string, eatSpace = false) => {
       const ta = textareaRef.current;
@@ -818,26 +802,26 @@ export function useMention({
 
   /**
    * 把弹窗里的查询写回正文。
-   * 触发字符要保留：`#` 不能丢，否则下一次 change 就解析不回分类了。
+   * 触发字符要保留，否则下一次 change 就解析不回分类了。
    */
   const writeQuery = useCallback(
     (query: string) => {
-      replaceMention(`${trigger ?? ""}${query}`);
+      replaceMention(`${mentionTrigger}${query}`);
       setMentionQuery(query);
     },
-    [replaceMention, trigger],
+    [replaceMention, mentionTrigger],
   );
 
   /** 返回上一级：子目录 → 父目录 → 类型层 */
   const goBack = useCallback(() => {
-    if (employeeMode || !parsed.category) return;
+    if (!parsed.category) return;
     let query = "";
     if (parsed.category === "file" && parsed.subPath) {
       const parent = parsed.subPath.split("/").slice(0, -1).join("/");
       query = `file/${parent ? `${parent}/` : ""}`;
     }
     writeQuery(query);
-  }, [employeeMode, parsed.category, parsed.subPath, writeQuery]);
+  }, [parsed.category, parsed.subPath, writeQuery]);
 
   /**
    * 引用工作区外的文件。
@@ -866,7 +850,7 @@ export function useMention({
       };
     });
 
-    // 与普通文件引用一致：清掉输入框里的 `#查询`，用标签承载引用
+    // 与普通文件引用一致：清掉输入框里的 `@查询`，用标签承载引用
     replaceMention("", true);
     setReferences((current) => {
       const existing = new Set(current.map((item) => item.key));
@@ -878,15 +862,9 @@ export function useMention({
   // ---- 选择一行 ----
   const selectEntry = useCallback(
     (entry: MentionEntry) => {
-      /*
-       * 数字员工：不生成引用标签，直接写进当前会话的员工绑定，
-       * 与输入框旁「指定员工」的选择结果是同一处状态。
-       * `@` 只是入口，不进入正文，所以整段 `@查询` 一并清掉。
-       */
-      if (entry.category === "employee") {
-        replaceMention("", true);
-        // 运行中也可以切换（下一轮生效），提示文案由 chooseEmployee 统一给出
-        chooseEmployee(entry.employeeId ?? null);
+      if (entry.category === "groupMember") {
+        // 群聊：把 @姓名 写进正文，发送时据此直接指派给该成员
+        replaceMention(`@${entry.name} `);
         closeMention();
         return;
       }
@@ -988,24 +966,24 @@ export function useMention({
     ],
   );
 
-  // ---- textarea onChange：检测 @ / 触发 ----
+  // ---- textarea onChange：检测引用 / 成员触发 ----
   const handleChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
       const value = e.target.value;
       const cursor = e.target.selectionStart ?? value.length;
       setInput(value);
 
-      const found = findTrigger(value.slice(0, cursor));
+      const found = findTrigger(value.slice(0, cursor), groupMode);
       if (!found) {
         closeMention();
         return;
       }
 
       /*
-       * 查询里带 `/` 时只认已知分类前缀（`#file/src`），
+       * 引用查询里带 `/` 时只认已知分类前缀（`@file/src`），
        * 其余情况按普通正文处理，避免把用户随手写的路径吞进弹窗。
        */
-      if (found.trigger === "#" && found.query) {
+      if (found.kind === "content" && found.query) {
         const slash = found.query.indexOf("/");
         if (slash >= 0 && !isContentCategory(found.query.slice(0, slash))) {
           closeMention();
@@ -1022,11 +1000,11 @@ export function useMention({
         loadedKeyRef.current = null;
       }
 
-      setTrigger(found.trigger);
+      setMentionTrigger(found.trigger);
       setMentionStart(found.start);
       setMentionQuery(found.query);
     },
-    [setInput, closeMention, active],
+    [setInput, closeMention, active, groupMode],
   );
 
   // ---- textarea onKeyDown：导航 / 选择 / 返回 / 关闭 ----
@@ -1118,14 +1096,16 @@ export function useMention({
 
   return {
     active,
-    /** 弹窗层级：类型层 / 条目层（员工列表按条目层渲染，但没有返回） */
-    kind: employeeMode || parsed.category ? ("entries" as const) : ("category" as const),
+    /** 当前打开的触发字符：普通会话 `@` 引用；群聊 `@` 成员 / `#` 引用 */
+    trigger: mentionTrigger,
+    /** 弹窗层级：类型层 / 条目层（成员列表与引用类型同处根层） */
+    kind: parsed.category ? ("entries" as const) : ("category" as const),
     entries,
     hoverIdx,
     loading,
     emptyHint,
     headerLabel,
-    canBack: !employeeMode && parsed.category !== null,
+    canBack: parsed.category !== null,
     goBack,
     popupRef,
     itemRefs,
@@ -1133,6 +1113,7 @@ export function useMention({
     addReference,
     handleChange,
     handleKeyDown,
+    closeMention,
     setHoverIdx,
     selectEntry,
     removeReference,
@@ -1141,19 +1122,14 @@ export function useMention({
   };
 }
 
-/** filter 是否非空（用于区分「没搜到」和「本来就没有」） */
-function keywordHint(filter: string): boolean {
-  return filter.trim().length > 0;
-}
-
 // ============================================================================
 // Popup
 // ============================================================================
 
 /** 条目图标：文件按扩展名，其余按引用类型 */
 function EntryIcon({ entry }: { entry: MentionEntry }) {
-  if (entry.category === "employee") {
-    // 默认项（不绑定员工）用 Claude 头像，与消息区左侧保持一致
+  if (entry.category === "groupMember") {
+    // 默认项（通用助手）用 Claude 头像，与消息区左侧保持一致
     if (!entry.employeeId) {
       return (
         <img
@@ -1293,13 +1269,22 @@ export function MentionPopup({
               >
                 {entry.name}
               </span>
-              {entry.detail && (
-                <span className="min-w-0 flex-1 truncate ui-type-sub text-text-muted">
-                  {entry.detail}
-                </span>
-              )}
+              {entry.detail &&
+                (entry.category === "groupMember" && entry.employeeId ? (
+                  <RolePill
+                    role={entry.detail}
+                    className="min-w-0 shrink"
+                  />
+                ) : (
+                  <span className="min-w-0 flex-1 truncate ui-type-sub text-text-muted">
+                    {entry.detail}
+                  </span>
+                ))}
             </span>
-            {((isCategoryLevel && !entry.action) || entry.isDirectory) && (
+            {((isCategoryLevel &&
+              !entry.action &&
+              entry.category !== "groupMember") ||
+              entry.isDirectory) && (
               <ChevronRight className="h-3.5 w-3.5 shrink-0 text-text-muted" />
             )}
           </button>

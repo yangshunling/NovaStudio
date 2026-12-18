@@ -18,7 +18,7 @@ import { Spinner } from "../../ui/Spinner";
 import { useT } from "../../../i18n";
 import { GIT_STATUS_META as CONSOLE_GIT_STATUS_META } from "../gitUi";
 import {
-  overlayDeletedEntries,
+  mergeDeletedEntries,
   type DirectoryStatus,
 } from "./useFileTree";
 
@@ -62,8 +62,8 @@ interface FileTreeProps {
   dirErrors: Record<string, string>;
   statusByPath: Map<string, GitStatusKind>;
   directoryStatusByPath: Map<string, DirectoryStatus>;
-  /** 面板模式：叠加被 Git 标记删除、但已不在目录列表中的文件占位 */
-  deletedPaths?: readonly string[];
+  /** 面板模式：叠加被 Git 标记删除、但已不在目录列表中的文件占位（按目录预分组） */
+  deletedEntriesByDir?: ReadonlyMap<string, FileEntry[]>;
   activePath: string | null;
   /** 工作区页文件树：未保存标记 */
   isDirty?: (relativePath: string) => boolean;
@@ -106,7 +106,7 @@ function FileTreeRow({
   dirErrors,
   statusByPath,
   directoryStatusByPath,
-  deletedPaths,
+  deletedEntriesByDir,
   activePath,
   isDirty,
   allowReference = true,
@@ -195,12 +195,11 @@ function FileTreeRow({
   const loading = loadingPaths.has(entry.relativePath);
   const children = useMemo(
     () =>
-      overlayDeletedEntries(
+      mergeDeletedEntries(
         childrenByPath[entry.relativePath] ?? [],
-        entry.relativePath,
-        deletedPaths ?? [],
+        deletedEntriesByDir?.get(entry.relativePath) ?? [],
       ),
-    [childrenByPath, deletedPaths, entry.relativePath],
+    [childrenByPath, deletedEntriesByDir, entry.relativePath],
   );
   const status = statusByPath.get(entry.relativePath);
   const directoryStatus = entry.isDirectory
@@ -278,7 +277,7 @@ function FileTreeRow({
       dirErrors={dirErrors}
       statusByPath={statusByPath}
       directoryStatusByPath={directoryStatusByPath}
-      deletedPaths={deletedPaths}
+      deletedEntriesByDir={deletedEntriesByDir}
       activePath={activePath}
       isDirty={isDirty}
       allowReference={allowReference}

@@ -179,10 +179,10 @@ export interface ChatRuntimeInput {
   employee: DigitalEmployee | null;
   paths: ChatRuntimePaths;
   /**
-   * send：发送前完整准备（含系统提示词 / 知识库）；
-   * materialize：仅提前物化目录（切换员工时使用），可跳过知识库扫描。
+   * send：发送前完整准备（含系统提示词 / 知识库 / 记忆）；
+   * warmup：建会话时仅提前准备 base home 目录，跳过群上下文与记忆扫描。
    */
-  purpose?: "send" | "materialize";
+  purpose?: "send" | "warmup";
 }
 
 /** provider 为一次聊天运行准备好的环境 */
@@ -326,8 +326,8 @@ export interface AgentProvider {
   /**
    * 为一次聊天运行准备 provider 专属环境。
    *
-   * 聊天与工作流的环境形态不同：聊天需要一份可持续复用的会话 home
-   * （多员工切换时共享同一份 CLI 会话数据），工作流节点则是一次性投影。
+   * 普通会话使用 base home；团队群聊按成员切换 home 并共享同一份 CLI 会话数据。
+   * 聊天需要一份可持续复用的会话 home，工作流节点则是一次性投影。
    * 因此单独提供该能力，避免宿主直接感知 CLAUDE_CONFIG_DIR / mcp.json
    * 等具体 CLI 细节。
    *
@@ -370,7 +370,7 @@ export interface AgentProvider {
   /**
    * 会话原始存储文件的绝对路径。
    *
-   * 供输入框 `#` 引用使用：把路径交给 Agent，让它自己决定读多少，
+   * 供输入框 `@` 引用使用：把路径交给 Agent，让它自己决定读多少，
    * 而不是由宿主把整段会话转成文本塞进消息。
    * 返回 null 表示该 provider 没有原始文件，或文件尚不存在。
    */

@@ -7,7 +7,10 @@ import { summarizeUsage } from "./usage";
 
 export function createRuntimeActions(
   deps: ChatStoreDeps,
-): Pick<ChatActions, "_onEvent" | "_onDone" | "_onAborted" | "_onSessionTitle"> {
+): Pick<
+  ChatActions,
+  "_onEvent" | "_onDone" | "_onAborted" | "_onSessionTitle" | "_onGroupRouting"
+> {
   const { get, set, getCoordinator, getEventBatcher } = deps;
 
   /**
@@ -54,10 +57,15 @@ export function createRuntimeActions(
       // 主进程应先推 resolved；这里兜底，避免丢推送时弹窗残留
       usePermissionPromptStore.getState().clearSession(data.sessionId);
       coordinator.clearActiveEmployee(data.sessionId);
-      set((s) => ({
-        streamingBySession: { ...s.streamingBySession, [data.sessionId]: false },
-        stoppingBySession: { ...s.stoppingBySession, [data.sessionId]: false },
-      }));
+      set((s) => {
+        const routingMessageBySession = { ...s.routingMessageBySession };
+        delete routingMessageBySession[data.sessionId];
+        return {
+          streamingBySession: { ...s.streamingBySession, [data.sessionId]: false },
+          stoppingBySession: { ...s.stoppingBySession, [data.sessionId]: false },
+          routingMessageBySession,
+        };
+      });
 
       /*
        * 正常情况下不再回读整个会话。
@@ -145,10 +153,15 @@ export function createRuntimeActions(
       getEventBatcher().flush();
       usePermissionPromptStore.getState().clearSession(data.sessionId);
       getCoordinator().clearActiveEmployee(data.sessionId);
-      set((s) => ({
-        streamingBySession: { ...s.streamingBySession, [data.sessionId]: false },
-        stoppingBySession: { ...s.stoppingBySession, [data.sessionId]: false },
-      }));
+      set((s) => {
+        const routingMessageBySession = { ...s.routingMessageBySession };
+        delete routingMessageBySession[data.sessionId];
+        return {
+          streamingBySession: { ...s.streamingBySession, [data.sessionId]: false },
+          stoppingBySession: { ...s.stoppingBySession, [data.sessionId]: false },
+          routingMessageBySession,
+        };
+      });
       patchSessionSummary(data.sessionId);
     },
 
@@ -163,6 +176,41 @@ export function createRuntimeActions(
             ? { ...session, title: data.title }
             : session,
         ),
+      }));
+    },
+
+    _onGroupRouting: (data) => {
+      const routingMessageBySession = { ...get().routingMessageBySession };
+      if (data.phase === "start") {
+        routingMessageBySession[data.sessionId] = data.userMessageId;
+        set({ routingMessageBySession });
+        return;
+      }
+      if (routingMessageBySession[data.sessionId] === data.userMessageId) {
+        delete routingMessageBySession[data.sessionId];
+      }
+      if (!data.assignment) {
+        set({ routingMessageBySession });
+        return;
+      }
+      const assignment = data.assignment;
+      // 路由结论先于执行到达：立即给本轮打上回答者，流式事件才能归属到正确头像
+      getCoordinator().setActiveEmployee(
+        data.sessionId,
+        assignment.targetEmployeeId,
+        assignment.targetSnapshot ?? null,
+      );
+      set((s) => ({
+        routingMessageBySession,
+        messagesBySession: {
+          ...s.messagesBySession,
+          [data.sessionId]: (s.messagesBySession[data.sessionId] ?? []).map(
+            (message) =>
+              message.id === data.userMessageId && message.role === "user"
+                ? { ...message, meta: { ...message.meta, groupAssignment: assignment } }
+                : message,
+          ),
+        },
       }));
     },
   };

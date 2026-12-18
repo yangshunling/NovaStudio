@@ -91,7 +91,9 @@ export const chat: Record<keyof typeof zh, string> = {
     "작업을 설명하세요. 입력 워크스페이스를 연결해야 Agent가 로컬 파일을 읽고 쓸 수 있습니다.",
   "chat.empty.noWorkspace": "워크스페이스 미연결",
   "chat.empty.shortcutHint":
-    "Enter 전송 · Shift + Enter 줄바꿈 · @ 디지털 직원 선택 · # 참조",
+    "Enter 전송 · Shift + Enter 줄바꿈 · @ 콘텐츠 참조",
+  "chat.empty.shortcutHintGroup":
+    "Enter 전송 · Shift + Enter 줄바꿈 · @ 멤버 지정 · # 콘텐츠 참조",
 
   // ---------------------------------------------------------------------------
   // 중앙 탭 바
@@ -198,17 +200,9 @@ export const chat: Record<keyof typeof zh, string> = {
   // 디지털 직원 선택기
   // ---------------------------------------------------------------------------
   "chat.employee.fallbackRole": "디지털 직원",
-  "chat.employee.manage": "디지털 직원 관리…",
-  "chat.employee.manageDetail": "직원 생성 / 편집 및 역량 연결",
   "chat.employee.invalid": "직원 사용 불가",
-  "chat.employee.currentTitle": "다음 메시지는 「{{name}}」이(가) 응답합니다",
-  "chat.employee.invalidTitle": "연결된 디지털 직원을 사용할 수 없습니다. 다시 선택하세요",
-  "chat.employee.defaultTitle": "다음 메시지는 {{name}}이(가) 응답합니다 (기본)",
-  "chat.employee.header": "다음 메시지 응답자",
-  "chat.employee.searchPlaceholder": "디지털 직원 검색",
-  "chat.employee.emptyFiltered": "일치하는 디지털 직원이 없습니다",
-  "chat.employee.emptyNone": "아직 디지털 직원이 없습니다. 먼저 「디지털 직원」 페이지에서 생성하세요.",
-  "chat.employee.emptyDisabled": "활성화된 디지털 직원이 없습니다. 먼저 「디지털 직원」 페이지에서 활성화하세요.",
+  "chat.employee.loading": "멤버",
+  "chat.employee.removed": "제거된 멤버",
   "chat.selector.runningSwitchHint": "이번 턴이 실행 중입니다. 변경 사항은 다음 턴부터 적용됩니다",
   "chat.selector.navHint": "↑↓ 선택",
 
@@ -219,8 +213,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.mention.category.file.description": "워크스페이스의 파일 또는 이 컴퓨터에서 선택",
   "chat.mention.category.session.label": "세션",
   "chat.mention.category.session.description": "다른 세션의 전체 과정 참조",
-  "chat.mention.category.employee.label": "디지털 직원",
-  "chat.mention.category.employee.description": "이번 세션의 실행자 지정",
   "chat.mention.category.tool.label": "도구",
   "chat.mention.category.tool.description": "연결된 MCP 서비스",
   "chat.mention.category.skill.label": "스킬",
@@ -255,7 +247,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.mention.empty.noSkills": "아직 설치된 사용 가능한 스킬이 없습니다",
   "chat.mention.empty.noPrompts": "프롬프트 라이브러리가 비어 있습니다",
   "chat.mention.empty.noKnowledge": "아직 생성된 지식 베이스가 없습니다",
-  "chat.mention.header.chooseAnswerer": "응답자 선택",
   "chat.mention.header.chooseCategory": "참조 유형 선택",
   "chat.mention.header.chooseEntry": "참조 항목 선택",
   "chat.mention.error.sessionFileNotFound":
@@ -408,6 +399,8 @@ export const chat: Record<keyof typeof zh, string> = {
   // 사고 / 도구 카드
   // ---------------------------------------------------------------------------
   "chat.thinking.title": "사고 과정",
+  "chat.process.title": "과정 분석",
+  "chat.process.running": "분석 중",
   "chat.thinking.running": "생각 중",
   "chat.tool.collapse": "접기",
   "chat.tool.expandAll": "모두 펼치기",
@@ -465,15 +458,10 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.error.invalidModelId": "잘못된 모델 ID",
   "chat.session.error.unknownAgent": "알 수 없는 Agent: {{agentId}}",
   "chat.session.error.projectNotFound": "프로젝트가 존재하지 않습니다",
-  "chat.session.error.employeeNotFound": "디지털 직원이 존재하지 않습니다",
-  "chat.session.error.employeeDisabledStart":
-    "디지털 직원 「{{name}}」이(가) 비활성화되어 세션을 시작할 수 없습니다",
-  "chat.session.error.employeeDisabled": "디지털 직원 「{{name}}」이(가) 비활성화되어 있습니다",
   "chat.session.error.titleEmpty": "세션 제목은 비울 수 없습니다",
   "chat.session.error.titleTooLong": "세션 제목은 120자를 초과할 수 없습니다",
   "chat.session.error.sessionNotFound": "세션이 존재하지 않습니다",
   "chat.session.error.nothingToExport": "이 세션에는 아직 내보낼 내용이 없습니다",
-  "chat.session.error.cannotSwitchEmployee": "워크플로 / 자동화 세션에서는 디지털 직원을 변경할 수 없습니다",
   "chat.session.error.cannotSetPermissionMode":
     "워크플로 / 자동화 세션에서는 권한 모드를 수정할 수 없습니다",
   "chat.session.error.automationCannotSetPermissionMode":
@@ -505,4 +493,20 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.store.error.retryUserMessageNotFound": "다시 시도할 사용자 메시지를 찾을 수 없습니다",
   "chat.store.error.retryImagesUnreadable":
     "원본 메시지의 이미지를 다시 읽을 수 없습니다. 이미지를 다시 첨부한 후 전송하세요",
+  // ---------------------------------------------------------------------------
+  // 表情选择器
+  // ---------------------------------------------------------------------------
+  "chat.emoji.button": "이모지",
+  "chat.emoji.title": "이모지",
+  "chat.emoji.searchPlaceholder": "이모지 검색",
+  "chat.emoji.empty": "일치하는 이모지가 없습니다",
+  "chat.emoji.category.smileys": "표정",
+  "chat.emoji.category.gestures": "손짓",
+  "chat.emoji.category.symbols": "하트와 기호",
+  "chat.emoji.category.nature": "동물과 자연",
+  "chat.emoji.category.foods": "음식과 음료",
+  "chat.emoji.category.activity": "활동",
+  "chat.emoji.category.objects": "사물",
+  "chat.mention.button": "멤버 멘션",
+  "chat.mention.referenceButton": "콘텐츠 참조",
 } as const;

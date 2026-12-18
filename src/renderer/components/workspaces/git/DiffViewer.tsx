@@ -2,7 +2,14 @@
  * Git 面板右侧的 diff 展示区：选中文件标题栏、空态 / 二进制态 / 加载态与 diff 渲染。
  */
 
-import { memo } from "react";
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type UIEvent,
+} from "react";
 import { AlertTriangle, CheckCircle2, GitBranch } from "lucide-react";
 import { useT } from "../../../i18n";
 import { Spinner } from "../../ui/Spinner";
@@ -142,6 +149,22 @@ function isDiffMetaLine(line: string): boolean {
   return DIFF_META_PREFIXES.some((prefix) => line.startsWith(prefix));
 }
 
+/** 单行高度固定（与 `.ws-diff-body` 的 line-height: 22px 一致），便于按行窗口化 */
+const DIFF_LINE_HEIGHT = 22;
+/** 视口上下各多渲染的行数，减少快速滚动时露白 */
+const DIFF_OVERSCAN = 24;
+/** `.ws-diff-body` 的 py-2 上下内边距 */
+const DIFF_PADDING_Y = 8;
+
+interface DiffRow {
+  kind: "add" | "del" | "context";
+  oldLine: number | null;
+  newLine: number | null;
+  text: string;
+}
+
+const EMPTY_ROWS: DiffRow[] = [];
+
 const DiffView = memo(function DiffView({
   diff,
   newFile = false,
@@ -154,50 +177,159 @@ const DiffView = memo(function DiffView({
   truncated?: boolean;
 }) {
   const t = useT();
-  const lines = diff.split(/\r?\n/);
-  // 新文件以换行结尾时会多出一个空元素，它不是实际的一行
-  if (newFile && lines.length > 0 && lines[lines.length - 1] === "") {
-    lines.pop();
-  }
 
   /*
-   * 逐行分类：只有第一个 @@ 之前（文件头区）才识别 diff 元信息。
-   * 进入 hunk 后 `---` / `+++` 也可能是正文（例如删除一行以 `--` 开头的代码
-   * 在 diff 里显示为 `---...`），不能继续按前缀当文件头隐藏。
+   * 先解析成渲染行，再按固定行高做窗口化：大 diff（上限 40 万字符，
+   * 可能上万行）只挂载视口附近的行，避免一次创建数万个 DOM 节点。
    */
-  type DiffLineKind = "meta" | "hunk" | "add" | "del" | "context";
-  let inHunk = false;
-  const lineKinds: DiffLineKind[] = lines.map((line) => {
-    if (line.startsWith("@@")) {
-      inHunk = true;
-      return "hunk";
+  const rows = useMemo<DiffRow[]>(() => {
+    if (!diff) return EMPTY_ROWS;
+    const lines = diff.split(/\r?\n/);
+    // 新文件以换行结尾时会多出一个空元素，它不是实际的一行
+    if (newFile && lines.length > 0 && lines[lines.length - 1] === "") {
+      lines.pop();
     }
-    if (!inHunk) {
-      return isDiffMetaLine(line) ? "meta" : "context";
+    if (newFile) {
+      return lines.map((line, index) => ({
+        kind: "add" as const,
+        oldLine: null,
+        newLine: index + 1,
+        text: line || " ",
+      }));
     }
-    // hunk 内只有 "\ No newline at end of file" 是标记，不是代码内容
-    if (line.startsWith("\\")) return "meta";
-    if (line.startsWith("+")) return "add";
-    if (line.startsWith("-")) return "del";
-    return "context";
-  });
 
-  const added = newFile
-    ? lines.length
-    : lineKinds.filter((kind) => kind === "add").length;
-  const removed = newFile
-    ? 0
-    : lineKinds.filter((kind) => kind === "del").length;
-  /** 实际会渲染的行数：文件头与 hunk 头都被隐藏，不计入 */
-  const visibleCount = newFile
-    ? lines.length
-    : lineKinds.filter(
-        (kind) => kind === "add" || kind === "del" || kind === "context",
-      ).length;
+    /*
+     * 只有第一个 @@ 之前（文件头区）才识别 diff 元信息。
+     * 进入 hunk 后 `---` / `+++` 也可能是正文（例如删除一行以 `--` 开头的代码
+     * 在 diff 里显示为 `---...`），不能继续按前缀当文件头隐藏。
+     */
+    const result: DiffRow[] = [];
+    let inHunk = false;
+    let oldNo: number | null = null;
+    let newNo: number | null = null;
 
-  /** 当前 hunk 的旧 / 新行号；遇到 hunk 头时重置 */
-  let oldNo: number | null = null;
-  let newNo: number | null = null;
+    for (const line of lines) {
+      if (line.startsWith("@@")) {
+        inHunk = true;
+        // hunk 头只用来重置后续行号，本身不展示
+        const match = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+        if (match) {
+          oldNo = Number(match[1]);
+          newNo = Number(match[2]);
+        }
+        continue;
+      }
+      if (!inHunk) {
+        if (isDiffMetaLine(line)) continue;
+        // 文件头以外的首行（理论上不会出现）按上下文行处理
+        result.push({ kind: "context", oldLine: oldNo, newLine: newNo, text: line || " " });
+        continue;
+      }
+      // hunk 内只有 "\ No newline at end of file" 是标记，不是代码内容
+      if (line.startsWith("\\")) continue;
+
+      if (line.startsWith("+")) {
+        result.push({
+          kind: "add",
+          oldLine: null,
+          newLine: newNo,
+          text: line || " ",
+        });
+        if (newNo !== null) newNo += 1;
+      } else if (line.startsWith("-")) {
+        result.push({
+          kind: "del",
+          oldLine: oldNo,
+          newLine: null,
+          text: line || " ",
+        });
+        if (oldNo !== null) oldNo += 1;
+      } else {
+        result.push({
+          kind: "context",
+          oldLine: oldNo,
+          newLine: newNo,
+          text: line || " ",
+        });
+        if (oldNo !== null) oldNo += 1;
+        if (newNo !== null) newNo += 1;
+      }
+    }
+    return result;
+  }, [diff, newFile]);
+
+  const added = useMemo(() => {
+    if (newFile) return rows.length;
+    let count = 0;
+    for (const row of rows) if (row.kind === "add") count += 1;
+    return count;
+  }, [rows, newFile]);
+
+  const removed = useMemo(() => {
+    if (newFile) return 0;
+    let count = 0;
+    for (const row of rows) if (row.kind === "del") count += 1;
+    return count;
+  }, [rows, newFile]);
+
+  const visibleCount = rows.length;
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<number | null>(null);
+  const [viewport, setViewport] = useState({ scrollTop: 0, height: 800 });
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const height = el.clientHeight;
+      const scrollTop = el.scrollTop;
+      setViewport((prev) =>
+        prev.height === height && prev.scrollTop === scrollTop
+          ? prev
+          : { height, scrollTop },
+      );
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [visibleCount]);
+
+  useEffect(
+    () => () => {
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    },
+    [],
+  );
+
+  const handleScroll = (event: UIEvent<HTMLDivElement>) => {
+    if (frameRef.current !== null) return;
+    const target = event.currentTarget;
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = null;
+      const scrollTop = target.scrollTop;
+      setViewport((prev) =>
+        prev.scrollTop === scrollTop ? prev : { ...prev, scrollTop },
+      );
+    });
+  };
+
+  const totalHeight = visibleCount * DIFF_LINE_HEIGHT + DIFF_PADDING_Y * 2;
+  const safeHeight = Math.max(viewport.height, 1);
+  const maxScrollTop = Math.max(0, totalHeight - safeHeight);
+  const clampedScrollTop = Math.min(Math.max(0, viewport.scrollTop), maxScrollTop);
+  const startRow = Math.max(
+    0,
+    Math.floor(clampedScrollTop / DIFF_LINE_HEIGHT) - DIFF_OVERSCAN,
+  );
+  const endRow = Math.min(
+    visibleCount,
+    Math.ceil((clampedScrollTop + safeHeight) / DIFF_LINE_HEIGHT) + DIFF_OVERSCAN,
+  );
+  const visibleRows = rows.slice(startRow, endRow);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -208,71 +340,50 @@ const DiffView = memo(function DiffView({
           {t("workspaces.git.diffLines", { count: visibleCount })}
         </span>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div
+        ref={scrollRef}
+        onScroll={handleScroll}
+        className="min-h-0 flex-1 overflow-auto"
+      >
         {visibleCount === 0 ? (
           <p className="m-0 px-3 py-2 ui-type-sub text-text-muted">
             {t("workspaces.git.diffMetaOnly")}
           </p>
         ) : (
-          <pre className="ws-diff-body min-w-max py-2">
-            {lines.map((line, index) => {
-              if (newFile) {
+          <pre
+            className="ws-diff-body min-w-max py-2"
+            style={{ height: totalHeight, position: "relative" }}
+          >
+            <div
+              style={{
+                position: "absolute",
+                top: DIFF_PADDING_Y + startRow * DIFF_LINE_HEIGHT,
+                left: 0,
+                width: "max-content",
+                minWidth: "100%",
+              }}
+            >
+              {visibleRows.map((row, offset) => {
+                const index = startRow + offset;
                 return (
-                  <div key={index} className="ws-diff-line" data-kind="add">
+                  <div
+                    key={index}
+                    className="ws-diff-line"
+                    data-kind={row.kind}
+                    style={{
+                      height: DIFF_LINE_HEIGHT,
+                      lineHeight: `${DIFF_LINE_HEIGHT}px`,
+                    }}
+                  >
                     <span className="ws-diff-gutter" aria-hidden>
-                      {index + 1}
+                      {/* 单列行号：优先新文件行号；删除行没有新行号，退回旧行号 */}
+                      {row.newLine ?? row.oldLine ?? ""}
                     </span>
-                    <span className="ws-diff-code">{line || " "}</span>
+                    <span className="ws-diff-code">{row.text}</span>
                   </div>
                 );
-              }
-
-              const classified = lineKinds[index];
-              if (classified === "meta") {
-                // 文件头信息单文件预览里没有意义，不渲染
-                return null;
-              }
-              if (classified === "hunk") {
-                // hunk 头只用来重置后续行号，本身不展示
-                const match = line.match(
-                  /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/,
-                );
-                if (match) {
-                  oldNo = Number(match[1]);
-                  newNo = Number(match[2]);
-                }
-                return null;
-              }
-
-              let kind = "context";
-              let oldLine: number | null = null;
-              let newLine: number | null = null;
-
-              if (classified === "add") {
-                kind = "add";
-                newLine = newNo;
-                if (newNo !== null) newNo += 1;
-              } else if (classified === "del") {
-                kind = "del";
-                oldLine = oldNo;
-                if (oldNo !== null) oldNo += 1;
-              } else {
-                oldLine = oldNo;
-                newLine = newNo;
-                if (oldNo !== null) oldNo += 1;
-                if (newNo !== null) newNo += 1;
-              }
-
-              return (
-                <div key={index} className="ws-diff-line" data-kind={kind}>
-                  <span className="ws-diff-gutter" aria-hidden>
-                    {/* 单列行号：优先新文件行号；删除行没有新行号，退回旧行号 */}
-                    {newLine ?? oldLine ?? ""}
-                  </span>
-                  <span className="ws-diff-code">{line || " "}</span>
-                </div>
-              );
-            })}
+              })}
+            </div>
           </pre>
         )}
         {truncated && (

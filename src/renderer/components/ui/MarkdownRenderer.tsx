@@ -17,7 +17,10 @@ import {
   useState,
   memo,
 } from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
+import ReactMarkdown, {
+  defaultUrlTransform,
+  type Components,
+} from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
@@ -33,6 +36,7 @@ import {
   MARKDOWN_BLOCK_THRESHOLD,
   splitMarkdownBlocks,
 } from "../../lib/markdown-blocks";
+import { remarkEmoji } from "../../lib/remark-emoji";
 
 /**
  * 内嵌图片的解析上下文。
@@ -77,7 +81,14 @@ function MarkdownImage({
 }: React.ImgHTMLAttributes<HTMLImageElement> & { node?: unknown }) {
   const t = useT();
   const context = useContext(MarkdownImageContext);
-  const external = !src || EXTERNAL_SRC.test(src);
+  /**
+   * remarkEmoji 生成的表情图片：地址来自本地打包资源，不需要走
+   * 相对路径解析，也不应显示加载骨架 / 撑开段落间距。直接按行内图标渲染。
+   */
+  const isEmoji =
+    typeof props.className === "string" &&
+    props.className.split(/\s+/).includes("nova-md-emoji");
+  const external = isEmoji || !src || EXTERNAL_SRC.test(src);
   const [resolved, setResolved] = useState<string | null>(external ? src ?? null : null);
   const [failed, setFailed] = useState(false);
 
@@ -113,6 +124,18 @@ function MarkdownImage({
       cancelled = true;
     };
   }, [src, external, context?.projectId, context?.markdownPath, context]);
+
+  if (isEmoji && src) {
+    return (
+      <img
+        src={src}
+        alt={alt}
+        {...props}
+        draggable={false}
+        decoding="async"
+      />
+    );
+  }
 
   if (failed) {
     return (
@@ -342,6 +365,29 @@ const MARKDOWN_COMPONENTS: Components = {
 
 /** remark 插件表：同样保持引用稳定 */
 const REMARK_PLUGINS = [remarkGfm];
+/** 对话消息启用：把表情替换为 Fluent 图标 */
+const REMARK_PLUGINS_WITH_EMOJI = [remarkGfm, remarkEmoji];
+
+/**
+ * URL 清洗：markdown 里的外链 / 相对路径沿用默认策略；
+ * 仅对 remarkEmoji 生成的表情图片放行内联的 SVG data URL（小图标会被
+ * Vite 内联成 data:image/svg+xml，默认策略会把它当成不安全协议清空）。
+ */
+function markdownUrlTransform(
+  url: string,
+  key: string,
+  node: { tagName?: string; properties?: Record<string, unknown> },
+): string {
+  if (
+    key === "src" &&
+    url.startsWith("data:image/svg+xml") &&
+    typeof node.properties?.className === "string" &&
+    node.properties.className.split(/\s+/).includes("nova-md-emoji")
+  ) {
+    return url;
+  }
+  return defaultUrlTransform(url);
+}
 
 interface MarkdownRendererProps {
   content: string;
@@ -353,6 +399,8 @@ interface MarkdownRendererProps {
   allowHtml?: boolean;
   /** 内容仍在流式增长：跳过昂贵的代码高亮，等定型后再执行 */
   streaming?: boolean;
+  /** 把正文里的表情渲染为 Fluent 图标（对话消息启用，文档预览保持原字符） */
+  renderEmoji?: boolean;
   /**
    * 不输出外层 .nova-markdown 容器。
    * 块级渲染时由父组件提供唯一容器，否则每个块都会命中
@@ -367,6 +415,7 @@ function MarkdownRendererImpl({
   markdownPath,
   allowHtml = false,
   streaming = false,
+  renderEmoji = false,
   bare = false,
 }: MarkdownRendererProps) {
   const imageContext = useMemo(
@@ -387,8 +436,11 @@ function MarkdownRendererImpl({
 
   const markdown = (
     <ReactMarkdown
-      remarkPlugins={REMARK_PLUGINS}
+      remarkPlugins={
+        renderEmoji ? REMARK_PLUGINS_WITH_EMOJI : REMARK_PLUGINS
+      }
       rehypePlugins={rehypePlugins}
+      urlTransform={markdownUrlTransform}
       components={MARKDOWN_COMPONENTS}
     >
       {content}
@@ -424,6 +476,7 @@ function StreamingMarkdownImpl({
   projectId,
   markdownPath,
   allowHtml = false,
+  renderEmoji = false,
 }: MarkdownRendererProps) {
   /*
    * 长正文始终按块渲染（不只流式期间）：回复结束时若切回整段渲染，
@@ -446,6 +499,7 @@ function StreamingMarkdownImpl({
         projectId={projectId}
         markdownPath={markdownPath}
         allowHtml={allowHtml}
+        renderEmoji={renderEmoji}
       />
     );
   }
@@ -464,6 +518,7 @@ function StreamingMarkdownImpl({
           projectId={projectId}
           markdownPath={markdownPath}
           allowHtml={allowHtml}
+          renderEmoji={renderEmoji}
           bare
         />
       ))}
@@ -474,6 +529,7 @@ function StreamingMarkdownImpl({
           projectId={projectId}
           markdownPath={markdownPath}
           allowHtml={allowHtml}
+          renderEmoji={renderEmoji}
           bare
         />
       )}

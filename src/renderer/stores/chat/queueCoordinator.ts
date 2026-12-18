@@ -13,6 +13,8 @@ import type { AgentInfo } from "@shared/contracts/agent";
 import type {
   AgentEvent,
   DisplayReference,
+  GroupAssignmentMeta,
+  GroupMemberSnapshot,
   InputImage,
   Message,
   Session,
@@ -36,10 +38,13 @@ export interface QueuedMessage {
   references?: DisplayReference[];
   createdAt: number;
   /**
-   * 入队时选定的回答者。出队时按这个值发送，
-   * 避免用户在排队期间切换员工影响已经排好的消息。
+   * 入队时选定的回答者，出队时按这个值发送（仅团队群聊使用）。
+   * undefined = 自动路由；null = 通用助手；string = 指定成员。
+   * 普通会话恒为 null。
    */
-  employeeId: string | null;
+  employeeId: string | null | undefined;
+  /** 群聊直接指派时随用户消息展示的乐观指派结论 */
+  groupAssignment?: GroupAssignmentMeta;
 }
 
 /** 空队列的稳定引用：selector 返回新数组会让 zustand 每帧都认为变了 */
@@ -51,11 +56,9 @@ export interface ChatQueueState {
   streamingBySession: Record<string, boolean>;
   stoppingBySession: Record<string, boolean>;
   queuedBySession: Record<string, QueuedMessage[]>;
-  employeeIdBySession: Record<string, string | null>;
   sessions: Session[];
   agents: AgentInfo[];
   selectedAgentId: string;
-  selectedEmployeeId: string | null;
   selectedPermissionMode: string;
   selectedModel: string | null;
   currentProjectId: string | null;
@@ -80,6 +83,8 @@ export interface QueueCoordinatorDeps {
 export interface DispatchPromptOptions {
   reuseUserMessageId?: string;
   skipUserRecord?: boolean;
+  /** 群聊：显式指派（@ 成员）时写在乐观用户消息上的结论 */
+  optimisticAssignment?: GroupAssignmentMeta;
 }
 
 export class QueueCoordinator {
@@ -95,6 +100,11 @@ export class QueueCoordinator {
    * done / 发送失败时清掉，避免会话切换后残留上一轮的值。
    */
   private readonly activeEmployeeBySession = new Map<string, string | null>();
+  /** 与 activeEmployeeBySession 对应：本轮回答者的展示快照（写入流式消息 meta） */
+  private readonly activeEmployeeSnapshotBySession = new Map<
+    string,
+    GroupMemberSnapshot | null
+  >();
 
   /**
    * 首条消息创建会话的并发闸门。
@@ -130,8 +140,25 @@ export class QueueCoordinator {
     return this.activeEmployeeBySession.get(sessionId) ?? null;
   }
 
+  /** 该会话当前这一轮的回答者快照（随流式消息一起带上，历史展示不依赖目录） */
+  getActiveEmployeeSnapshot(sessionId: string): GroupMemberSnapshot | null {
+    return this.activeEmployeeSnapshotBySession.get(sessionId) ?? null;
+  }
+
   clearActiveEmployee(sessionId: string): void {
     this.activeEmployeeBySession.delete(sessionId);
+    this.activeEmployeeSnapshotBySession.delete(sessionId);
+  }
+
+  /** 路由结论 / 发送开始时更新本轮回答者与其展示快照 */
+  setActiveEmployee(
+    sessionId: string,
+    employeeId: string | null,
+    snapshot?: GroupMemberSnapshot | null,
+  ): void {
+    this.activeEmployeeBySession.set(sessionId, employeeId);
+    if (snapshot) this.activeEmployeeSnapshotBySession.set(sessionId, snapshot);
+    else this.activeEmployeeSnapshotBySession.delete(sessionId);
   }
 
   hasReplayRequest(sessionId: string): boolean {
@@ -170,7 +197,7 @@ export class QueueCoordinator {
   async dispatchPrompt(
     sessionId: string,
     prompt: string,
-    employeeId: string | null,
+    employeeId: string | null | undefined,
     images?: InputImage[],
     display?: string,
     references?: DisplayReference[],
@@ -202,6 +229,9 @@ export class QueueCoordinator {
         ...(visibleText ? [{ type: "text" as const, content: visibleText }] : []),
       ],
       timestamp: Date.now(),
+      ...(options?.optimisticAssignment
+        ? { meta: { groupAssignment: options.optimisticAssignment } }
+        : {}),
     };
     this.setState((s) => ({
       messagesBySession: {
@@ -216,7 +246,11 @@ export class QueueCoordinator {
     }));
 
     // 本轮回答者：事件流回来时据此给新建的 assistant 消息打归属
-    this.activeEmployeeBySession.set(sessionId, employeeId);
+    this.setActiveEmployee(
+      sessionId,
+      employeeId ?? null,
+      options?.optimisticAssignment?.targetSnapshot ?? null,
+    );
 
     try {
       // 回答者随消息一起传入：队列里的消息始终用入队时选定的员工
@@ -239,7 +273,7 @@ export class QueueCoordinator {
          * 移除这里的乐观消息并复位流式状态；不写错误气泡，队列保持暂停。
          * 重试轮次的用户消息本就属于历史，不能随取消一起移除。
          */
-        this.activeEmployeeBySession.delete(sessionId);
+        this.clearActiveEmployee(sessionId);
         this.setState((s) => ({
           messagesBySession: {
             ...s.messagesBySession,
@@ -258,7 +292,7 @@ export class QueueCoordinator {
     } catch (err) {
       // 发送失败：写进消息流，并让暂存区保持暂停，
       // 剩余消息等用户确认后再继续，避免连续失败刷屏。
-      this.activeEmployeeBySession.delete(sessionId);
+      this.clearActiveEmployee(sessionId);
       this.setState((s) => ({
         streamingBySession: { ...s.streamingBySession, [sessionId]: false },
         messagesBySession: {
@@ -270,7 +304,7 @@ export class QueueCoordinator {
               role: "assistant",
               content: [{ type: "error", message: String(err) }],
               timestamp: Date.now(),
-              employeeId,
+              employeeId: employeeId ?? null,
             },
           ],
         },
@@ -307,6 +341,9 @@ export class QueueCoordinator {
       head.images,
       head.display,
       head.references,
+      head.groupAssignment
+        ? { optimisticAssignment: head.groupAssignment }
+        : undefined,
     );
   }
 
@@ -319,11 +356,12 @@ export class QueueCoordinator {
    */
   deliverToSession(
     sessionId: string,
-    employeeId: string | null,
+    employeeId: string | null | undefined,
     prompt: string,
     images?: InputImage[],
     display?: string,
     references?: DisplayReference[],
+    groupAssignment?: GroupAssignmentMeta,
   ): Promise<void> | void {
     const state = this.getState();
 
@@ -355,6 +393,7 @@ export class QueueCoordinator {
               display: display ?? prompt,
               createdAt: Date.now(),
               employeeId,
+              ...(groupAssignment ? { groupAssignment } : {}),
             },
           ],
         },
@@ -371,6 +410,7 @@ export class QueueCoordinator {
       images,
       display,
       references,
+      groupAssignment ? { optimisticAssignment: groupAssignment } : undefined,
     );
   }
 
@@ -392,20 +432,24 @@ export class QueueCoordinator {
     display?: string,
     images?: InputImage[],
     references?: DisplayReference[],
+    groupTarget?: string | null,
   ): Promise<void> {
     const state = this.getState();
     const currentId = state.currentSessionId;
 
     if (currentId) {
+      const session = state.sessions.find((item) => item.id === currentId);
+      const isGroup = session?.source === "group";
       /*
-       * 当前回答者：优先用选择器的乐观快照，其次用会话记录。
-       * 这条消息从入队到真正发送都锁定这个值，避免中途换人串台。
+       * 普通会话固定由默认回答者回复（不绑定数字员工）。
+       * 群聊：groupTarget 为 undefined 表示自动路由（通用助手先判断），
+       * null 表示 @通用助手，string 表示 @ 指定成员。
        */
-      const employeeId =
-        currentId in state.employeeIdBySession
-          ? state.employeeIdBySession[currentId]
-          : (state.sessions.find((session) => session.id === currentId)
-              ?.employeeId ?? null);
+      const employeeId = isGroup ? groupTarget : null;
+      const groupAssignment: GroupAssignmentMeta | undefined =
+        isGroup && groupTarget !== undefined
+          ? { targetEmployeeId: groupTarget, routedBy: "mention" }
+          : undefined;
 
       await this.deliverToSession(
         currentId,
@@ -414,6 +458,7 @@ export class QueueCoordinator {
         images,
         display,
         references,
+        groupAssignment,
       );
       return;
     }
@@ -426,8 +471,7 @@ export class QueueCoordinator {
     // 抛给调用方：此时还没有会话，无法把错误写进消息流
     if (!picked) throw new Error(t("chat.store.error.noAgent"));
 
-    // 项目可空：未绑定时主进程会回退到默认目录；员工随会话一起落库
-    const employeeId = state.selectedEmployeeId;
+    // 项目可空：未绑定时主进程会回退到默认目录
 
     /*
      * 并发首条消息复用同一个创建 Promise，避免一次创建出多个会话。
@@ -447,13 +491,11 @@ export class QueueCoordinator {
         .createSession(
           state.currentProjectId,
           picked,
-          employeeId,
           state.selectedPermissionMode,
           state.selectedModel,
         )
         .then((session) => {
           const sessionId = session.id;
-          // 主进程已持久化 employeeId；这里同步一份，保证列表刷新前也能正确显示
           this.setState((s) => ({
             /*
              * 仅在用户还没选中别的会话时才把视图切到新会话：
@@ -468,10 +510,6 @@ export class QueueCoordinator {
               : {}),
             messagesBySession: { ...s.messagesBySession, [sessionId]: [] },
             streamingBySession: { ...s.streamingBySession, [sessionId]: false },
-            employeeIdBySession: {
-              ...s.employeeIdBySession,
-              [sessionId]: employeeId ?? null,
-            },
           }));
           // 立即刷新会话列表，让新会话出现（不等跑完）
           void this.getState()
@@ -496,10 +534,9 @@ export class QueueCoordinator {
 
     const sessionId = await pending;
     // 并发首条消息可能撞上第一条已经开始的运行：统一投递逻辑会把它排进暂存区。
-    const boundEmployeeId = this.getState().employeeIdBySession[sessionId] ?? null;
     await this.deliverToSession(
       sessionId,
-      boundEmployeeId,
+      null,
       prompt,
       images,
       display,

@@ -2,7 +2,7 @@
  * Git 面板左侧的最近提交历史：提交图、悬浮信息卡与提交文件清单。
  */
 
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   ChevronDown,
@@ -41,7 +41,7 @@ interface CommitHistoryProps {
   onToggleCollapsed: () => void;
 }
 
-export function CommitHistory({
+export const CommitHistory = memo(function CommitHistory({
   projectId,
   commits,
   status,
@@ -96,7 +96,7 @@ export function CommitHistory({
       </div>
     </section>
   );
-}
+});
 
 // ============================================================================
 // 最近提交：Git Graph 风格
@@ -189,7 +189,7 @@ function CommitGraph({
     setCommitFiles({});
   }, [projectId]);
 
-  const loadCommitFiles = (hash: string) => {
+  const loadCommitFiles = useCallback((hash: string) => {
     const requestedProject = projectIdRef.current;
     setCommitFiles((current) => ({
       ...current,
@@ -212,7 +212,7 @@ function CommitGraph({
           [hash]: { state: "error", error: toMessage(err) },
         }));
       });
-  };
+  }, []);
 
   /** 点提交行展开 / 收起文件清单；首次展开时再请求 */
   const toggleCommit = (hash: string) => {
@@ -353,6 +353,7 @@ function CommitGraph({
 
             {expanded && (
               <CommitFileList
+                commit={commit}
                 entry={commitFiles[commit.hash]}
                 tone={tone}
                 isLast={index === commits.length - 1}
@@ -361,8 +362,8 @@ function CommitGraph({
                     ? selected.relativePath
                     : null
                 }
-                onSelect={(file) => onSelectFile(commit, file)}
-                onRetry={() => loadCommitFiles(commit.hash)}
+                onSelectFile={onSelectFile}
+                onRetry={loadCommitFiles}
               />
             )}
           </div>
@@ -419,22 +420,24 @@ function CommitGraph({
 }
 
 /** 提交文件清单：加载中 / 失败 / 空 / 文件列表 */
-function CommitFileList({
+const CommitFileList = memo(function CommitFileList({
+  commit,
   entry,
   tone,
   isLast,
   selectedPath,
-  onSelect,
+  onSelectFile,
   onRetry,
 }: {
+  commit: GitCommitSummary;
   entry: CommitFilesEntry | undefined;
   tone: GraphTone;
   /** 最老的提交下方没有连线 */
   isLast: boolean;
   /** 当前提交里正在预览的文件路径 */
   selectedPath: string | null;
-  onSelect: (file: GitCommitFile) => void;
-  onRetry: () => void;
+  onSelectFile: (commit: GitCommitSummary, file: GitCommitFile) => void;
+  onRetry: (hash: string) => void;
 }) {
   const t = useT();
   return (
@@ -452,7 +455,7 @@ function CommitFileList({
             className="shrink-0 font-medium underline underline-offset-2"
             onClick={(event) => {
               event.stopPropagation();
-              onRetry();
+              onRetry(commit.hash);
             }}
           >
             {t("common.retry")}
@@ -477,11 +480,11 @@ function CommitFileList({
             <button
               key={file.path}
               type="button"
-              className="ws-commit-file"
+              className="ws-commit-file ui-cv-row"
               data-active={active}
               aria-pressed={active}
               title={t("workspaces.git.commitFileTitle", { title })}
-              onClick={() => onSelect(file)}
+              onClick={() => onSelectFile(commit, file)}
             >
               <span
                 className="ws-status"
@@ -498,7 +501,7 @@ function CommitFileList({
       )}
     </div>
   );
-}
+});
 
 /** 左侧竖线 + 圆点；首尾行把线裁到圆点，避免超出提交范围 */
 function GraphRail({
