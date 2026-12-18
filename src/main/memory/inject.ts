@@ -10,7 +10,7 @@
  *   ~/.novastudio/runtime/<sessionId>/memory/project/<projectId>.md（项目），
  *   之后始终复用，保证 --resume 的 prompt cache 稳定；
  * - 新会话 / 工作流节点 / 自动化任务启动时读取最新已提交记忆；
- * - 优先级：当前用户指令 > 代码/文档现状 > 项目记忆 > 全局记忆。
+ * - 优先级：当前用户指令 > 代码/文档现状 > 项目记忆 > 员工记忆 > 全局记忆。
  */
 
 import { existsSync } from "fs";
@@ -20,6 +20,7 @@ import { RUNTIME_ROOT } from "../utils/runtime-paths";
 import { getDbContext } from "../db/default-context";
 import { getSession } from "../db/repositories/sessions";
 import { getProject } from "../db/repositories/projects";
+import { getDigitalEmployee } from "../db/repositories/employees";
 import {
   listActiveMemories,
   touchMemoriesUsed,
@@ -27,12 +28,19 @@ import {
 import {
   GLOBAL_SCOPE,
   MEMORY_PROMPT_CHAR_BUDGET,
+  MEMORY_PROMPT_CHAR_BUDGET_EMPLOYEE,
   MEMORY_PROMPT_CHAR_BUDGET_PROJECT,
   MEMORY_PROMPT_MAX_ITEMS,
+  MEMORY_PROMPT_MAX_ITEMS_EMPLOYEE,
   MEMORY_PROMPT_MAX_ITEMS_PROJECT,
   type MemoryScope,
 } from "../../shared/memory";
-import type { MemoryItem, MemoryKind, Project } from "../../shared/types";
+import type {
+  DigitalEmployee,
+  MemoryItem,
+  MemoryKind,
+  Project,
+} from "../../shared/types";
 import {
   globalMemoryFilePath,
   memoryFilePath,
@@ -49,6 +57,13 @@ function projectSnapshotPathFor(
   projectId: string,
 ): string {
   return join(RUNTIME_ROOT, sessionId, "memory", "project", `${projectId}.md`);
+}
+
+function employeeSnapshotPathFor(
+  sessionId: string,
+  employeeId: string,
+): string {
+  return join(RUNTIME_ROOT, sessionId, "memory", "employee", `${employeeId}.md`);
 }
 
 interface SectionSpec {
@@ -95,6 +110,26 @@ function buildProjectSpec(
     materializedFilePath: memoryFilePath(scope),
     fileHintLabel: "完整项目记忆文件（需要更多细节时读取）：",
     snapshotPath: projectSnapshotPathFor(sessionId, project.id),
+  };
+}
+
+function buildEmployeeSpec(
+  sessionId: string,
+  employee: DigitalEmployee,
+): SectionSpec {
+  const scope: MemoryScope = { kind: "employee", id: employee.id };
+  return {
+    scope,
+    headerLines: [
+      `## 员工记忆（${employee.name}）`,
+      "",
+      "以下是只对当前数字员工沉淀的工作约定与偏好，仅作参考；与当前用户指令或代码/文档现状冲突时，以当前信息为准；如与下方全局偏好冲突，以员工记忆为准。",
+    ],
+    maxItems: MEMORY_PROMPT_MAX_ITEMS_EMPLOYEE,
+    charBudget: MEMORY_PROMPT_CHAR_BUDGET_EMPLOYEE,
+    materializedFilePath: memoryFilePath(scope),
+    fileHintLabel: "完整员工记忆文件（需要更多细节时读取）：",
+    snapshotPath: employeeSnapshotPathFor(sessionId, employee.id),
   };
 }
 
@@ -222,15 +257,31 @@ export async function resolveProjectMemorySection(
 }
 
 /**
+ * 为某个会话解析「员工记忆」注入段落。
+ * 任何失败都返回空串，绝不阻断聊天 / 工作流运行。
+ */
+export async function resolveEmployeeMemorySection(
+  sessionId: string,
+  employee: DigitalEmployee,
+): Promise<string> {
+  if (!sessionId || !employee?.id) return "";
+  if (!/^[A-Za-z0-9_-]+$/.test(employee.id)) return "";
+  return ensureScopeSection(buildEmployeeSpec(sessionId, employee));
+}
+
+/**
  * 为某个会话解析完整记忆注入段落：
- * 项目记忆在前（优先级更高），全局记忆在后方；
- * 未绑定工作区时仅返回全局段落（与历史输出一致）。
+ * 优先级为 项目记忆 > 员工记忆 > 全局记忆，各自有独立预算。
+ * employeeId 缺省时回退到会话当前绑定的员工；显式传 null 表示本轮不使用员工记忆
+ * （例如通用助手会话）。
  */
 export async function resolveMemorySection(
   sessionId: string,
+  employeeId?: string | null,
 ): Promise<string> {
   if (!sessionId) return "";
   let projectSection = "";
+  let employeeSection = "";
   try {
     const ctx = getDbContext();
     const session = getSession(ctx, sessionId);
@@ -240,11 +291,22 @@ export async function resolveMemorySection(
         projectSection = await resolveProjectMemorySection(sessionId, project);
       }
     }
+    const effectiveEmployeeId =
+      employeeId === undefined ? (session?.employeeId ?? null) : employeeId;
+    if (effectiveEmployeeId) {
+      const employee = getDigitalEmployee(ctx, effectiveEmployeeId);
+      if (employee) {
+        employeeSection = await resolveEmployeeMemorySection(
+          sessionId,
+          employee,
+        );
+      }
+    }
   } catch (err) {
-    console.warn("[memory] 解析项目记忆失败：", err);
+    console.warn("[memory] 解析项目 / 员工记忆失败：", err);
   }
   const globalSection = await resolveGlobalMemorySection(sessionId);
-  return [projectSection, globalSection]
+  return [projectSection, employeeSection, globalSection]
     .filter((part) => part && part.trim())
     .join("\n\n");
 }

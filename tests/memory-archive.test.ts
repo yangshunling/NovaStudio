@@ -154,23 +154,104 @@ test("解析结构化 ops：保留 scope 并按 kind 兜底推断作用域", () 
         { op: "add", kind: "convention", content: "b" },
         { op: "add", scope: "project", kind: "communication", content: "c" },
         { op: "add", scope: "global", kind: "feedback", content: "d" },
+        { op: "add", scope: "employee", kind: "preference", content: "e" },
+        { op: "add", kind: "preference", content: "f" },
+        { op: "add", kind: "identity", content: "g" },
+        { op: "add", kind: "decision", content: "h" },
       ],
     }),
   );
-  assert.equal(ops[0].scope, "project");
-  assert.equal(resolveMemoryArchiveScope(ops[0], true), "project");
-  assert.equal(resolveMemoryArchiveScope(ops[0], false), null);
-  assert.equal(resolveMemoryArchiveScope(ops[1], true), "project");
-  assert.equal(resolveMemoryArchiveScope(ops[1], false), "global");
-  assert.equal(resolveMemoryArchiveScope(ops[2], true), "project");
-  assert.equal(resolveMemoryArchiveScope(ops[2], false), null);
-  assert.equal(resolveMemoryArchiveScope(ops[3], true), "global");
+  const none = { hasProject: false, hasEmployee: false };
+  const projectOnly = { hasProject: true, hasEmployee: false };
+  const employeeOnly = { hasProject: false, hasEmployee: true };
+  const both = { hasProject: true, hasEmployee: true };
+
+  // 显式 scope 优先，但不可用作用域会被丢弃
+  assert.equal(resolveMemoryArchiveScope(ops[0], projectOnly), "project");
+  assert.equal(resolveMemoryArchiveScope(ops[0], none), null);
+  assert.equal(resolveMemoryArchiveScope(ops[0], both), "project");
+
+  // 共享分类 convention：只剩一种归属时按上下文推断，两者都在时要求显式 scope
+  assert.equal(resolveMemoryArchiveScope(ops[1], projectOnly), "project");
+  assert.equal(resolveMemoryArchiveScope(ops[1], employeeOnly), "employee");
+  assert.equal(resolveMemoryArchiveScope(ops[1], none), "global");
+  assert.equal(resolveMemoryArchiveScope(ops[1], both), null);
+
+  // 显式 scope 不受 kind 限制；对应作用域不可用时丢弃
+  assert.equal(resolveMemoryArchiveScope(ops[2], projectOnly), "project");
+  assert.equal(resolveMemoryArchiveScope(ops[2], none), null);
+  assert.equal(resolveMemoryArchiveScope(ops[3], both), "global");
+
+  // 员工专属 scope / 分类
+  assert.equal(resolveMemoryArchiveScope(ops[4], employeeOnly), "employee");
+  assert.equal(resolveMemoryArchiveScope(ops[4], projectOnly), null);
+  assert.equal(resolveMemoryArchiveScope(ops[5], employeeOnly), "employee");
+  assert.equal(resolveMemoryArchiveScope(ops[5], none), null);
+  assert.equal(resolveMemoryArchiveScope(ops[5], both), "employee");
+
+  // 全局独有分类始终归 global
+  assert.equal(resolveMemoryArchiveScope(ops[6], both), "global");
+
+  // 项目独有分类：无项目且存在员工时不能落到错误作用域
+  assert.equal(resolveMemoryArchiveScope(ops[7], projectOnly), "project");
+  assert.equal(resolveMemoryArchiveScope(ops[7], both), "project");
+  assert.equal(resolveMemoryArchiveScope(ops[7], employeeOnly), null);
+  assert.equal(resolveMemoryArchiveScope(ops[7], none), "global");
 });
 
-test("归档 Schema：包含作用域字段与项目分类枚举", () => {
+test("归纳 prompt：当前回答者是数字员工时包含员工作用域", () => {
+  const prompt = buildMemoryArchivePrompt({
+    currentUser: "以后缺陷报告必须附复现步骤",
+    currentAssistant: "好的。",
+    currentSpeaker: "测试工程师",
+    existing: [{ id: "g1", kind: "communication", content: "用中文回答" }],
+    employee: {
+      name: "测试工程师",
+      role: "编写与复核测试用例、输出缺陷报告",
+      existing: [
+        { id: "e1", kind: "convention", content: "测试结论先行" },
+      ],
+    },
+  });
+  assert.match(prompt, /测试工程师/);
+  assert.match(prompt, /scope=global/);
+  assert.match(prompt, /scope=employee/);
+  assert.doesNotMatch(prompt, /scope=project/);
+  assert.match(prompt, /编写与复核测试用例、输出缺陷报告/);
+  assert.match(prompt, /\[e1\] \(convention\) 测试结论先行/);
+  assert.match(prompt, /助手（测试工程师）/);
+  assert.match(prompt, /二选一/);
+});
+
+test("归纳 prompt：同时绑定项目与员工时包含三类作用域", () => {
+  const prompt = buildMemoryArchivePrompt({
+    currentUser: "以后这个项目的迁移文件不要改已发布的",
+    currentAssistant: "好的。",
+    currentSpeaker: "测试工程师",
+    previousAssistant: "上一轮的话",
+    previousSpeaker: "翻译助手",
+    existing: [],
+    project: { name: "NovaStudio", cwd: "E:\\NovaStudio", existing: [] },
+    employee: {
+      name: "测试工程师",
+      role: "测试",
+      existing: [],
+    },
+  });
+  assert.match(prompt, /三类长期记忆/);
+  assert.match(prompt, /当前项目/);
+  assert.match(prompt, /当前数字员工/);
+  assert.match(prompt, /scope=project/);
+  assert.match(prompt, /scope=employee/);
+  assert.match(prompt, /三选一/);
+  assert.match(prompt, /上一轮由「翻译助手」回答/);
+});
+
+test("归档 Schema：包含三类作用域与全部分类枚举", () => {
   const item = MEMORY_ARCHIVE_SCHEMA.properties.ops.items.properties;
-  assert.deepEqual([...item.scope.enum], ["global", "project"]);
+  assert.deepEqual([...item.scope.enum], ["global", "project", "employee"]);
   assert.ok(item.kind.enum.includes("feedback"));
   assert.ok(item.kind.enum.includes("convention"));
   assert.ok(item.kind.enum.includes("pitfall"));
+  assert.ok(item.kind.enum.includes("preference"));
 });

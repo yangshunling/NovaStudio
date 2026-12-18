@@ -9,6 +9,8 @@
 import { getDbContext } from "../../db/default-context";
 import { createDigitalEmployee, deleteDigitalEmployee, getDigitalEmployee, listDigitalEmployees, updateDigitalEmployee } from "../../db/repositories/employees";
 import { clearEmployeeBindings, listSessionsByEmployee } from "../../db/repositories/sessions";
+import { deleteMemoryScopeData } from "../../db/repositories/memories";
+import { removeScopeMemoryFile } from "../../memory/store";
 import { listWorkflows } from "../../db/repositories/workflows";
 import { t } from "../../i18n";
 import { handle } from "../register";
@@ -134,6 +136,10 @@ export function registerEmployeeHandlers(
     // 强制删除后，会话退回普通模式：只清员工绑定，保留会话自己的 CLI 上下文
     if (sessions.length > 0) clearEmployeeBindings(getDbContext(), id);
     deleteDigitalEmployee(getDbContext(), id);
+    // 员工记忆随员工一起清理（全局 / 项目记忆不受影响）
+    const scope = { kind: "employee" as const, id };
+    deleteMemoryScopeData(getDbContext(), scope);
+    await removeScopeMemoryFile(scope);
     await removeEmployeeRuntime(id);
     return true;
   });

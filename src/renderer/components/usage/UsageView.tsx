@@ -19,7 +19,19 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ChartNoAxesCombined, Download } from "lucide-react";
+import {
+  ChartColumn,
+  ChartNoAxesCombined,
+  Clock,
+  Cpu,
+  Download,
+  FolderKanban,
+  Layers,
+  PieChart,
+  Trophy,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import type {
   UsageBucket,
   UsageFacets,
@@ -57,7 +69,13 @@ import {
 } from "../ui/Drawer";
 import { EmptyState, ErrorState, LoadingState } from "../ui/EmptyState";
 import { Tooltip } from "../ui/Tooltip";
-import { CARD_BASE as CARD } from "../asset/AssetUi";
+import {
+  ACCENT_CARD_BASE,
+  ACCENT_TONES,
+  AccentCardDecor,
+  AccentIconTile,
+  type AccentTone,
+} from "../ui/AccentSurface";
 import {
   UsageChart,
   UsageChartTable,
@@ -77,6 +95,9 @@ import { buildUsageWorkbook } from "./usageWorkbook";
 const FILTER_ALL = "all";
 const FILTER_NONE = "__none__";
 const FILTER_DEFAULT_MODEL = "__default__";
+
+/** 带色系的统计卡片外壳（与记忆总览卡片同一套表面） */
+const ACCENT_CARD = `${ACCENT_CARD_BASE} min-w-0 p-card`;
 
 const RANGE_IDS: readonly UsageRange[] = ["today", "7d", "30d", "90d", "all"];
 
@@ -121,6 +142,29 @@ const VIEW_OPTIONS: ReadonlyArray<{
   { id: "chart", labelKey: "usage.view.chart" },
   { id: "table", labelKey: "usage.view.table" },
 ];
+
+/** 卡片标题区：色系图标块 + 标题 + 说明，与记忆卡片保持同一观感 */
+function CardHeading({
+  tone,
+  icon,
+  title,
+  subtitle,
+}: {
+  tone: AccentTone;
+  icon: LucideIcon;
+  title: string;
+  subtitle: string;
+}) {
+  return (
+    <div className="flex min-w-0 items-start gap-3">
+      <AccentIconTile tone={tone} icon={icon} />
+      <div className="min-w-0">
+        <h2 className="ui-type-title text-text">{title}</h2>
+        <p className="mt-0.5 ui-type-note text-text-muted">{subtitle}</p>
+      </div>
+    </div>
+  );
+}
 
 /** 单格指标：标签 + 数值，只展示当前筛选范围内的总数 */
 function MetricCell({
@@ -190,6 +234,8 @@ function RankCard({
   note,
   emptyText,
   kind,
+  tone,
+  icon,
 }: {
   title: string;
   subtitle: string;
@@ -197,50 +243,52 @@ function RankCard({
   note: string;
   emptyText: string;
   kind: UsageColorKind;
+  tone: AccentTone;
+  icon: LucideIcon;
 }) {
   const max = Math.max(1, ...rows.map((row) => row.tokens));
   const colors = useMemo(() => assignUsageColors(rows, kind), [rows, kind]);
   return (
-    <section className={`${CARD} flex flex-col`}>
-      <div>
-        <h2 className="ui-type-title text-text">{title}</h2>
-        <p className="mt-0.5 ui-type-note text-text-muted">{subtitle}</p>
-      </div>
-      {rows.length === 0 ? (
-        <div className="mt-4 ui-type-note text-text-muted">{emptyText}</div>
-      ) : (
-        <div className="mt-4 flex flex-col gap-3">
-          {rows.map((row, index) => (
-            <div key={row.id} className="flex flex-col gap-1.5">
-              <div className="flex items-baseline justify-between gap-3">
-                <Tooltip content={row.label}>
-                  <span
-                    tabIndex={0}
-                    aria-label={row.label}
-                    className="truncate ui-type-body text-text-secondary"
-                  >
-                    {row.label}
+    <section className={`${ACCENT_CARD} flex flex-col`}>
+      <AccentCardDecor tone={tone} icon={icon} />
+      <div className="relative flex flex-1 flex-col">
+        <CardHeading tone={tone} icon={icon} title={title} subtitle={subtitle} />
+        {rows.length === 0 ? (
+          <div className="mt-4 ui-type-note text-text-muted">{emptyText}</div>
+        ) : (
+          <div className="mt-4 flex flex-col gap-3">
+            {rows.map((row, index) => (
+              <div key={row.id} className="flex flex-col gap-1.5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <Tooltip content={row.label}>
+                    <span
+                      tabIndex={0}
+                      aria-label={row.label}
+                      className="truncate ui-type-body text-text-secondary"
+                    >
+                      {row.label}
+                    </span>
+                  </Tooltip>
+                  <span className="shrink-0 ui-type-note tabular-nums text-text">
+                    {formatTokens(row.tokens)}
                   </span>
-                </Tooltip>
-                <span className="shrink-0 ui-type-note tabular-nums text-text">
-                  {formatTokens(row.tokens)}
+                </div>
+                <span className="h-1.5 overflow-hidden rounded-full bg-surface-3">
+                  <span
+                    className="block h-full rounded-full"
+                    style={{
+                      width: `${Math.min(100, (row.tokens / max) * 100)}%`,
+                      background: colors[index],
+                    }}
+                  />
                 </span>
               </div>
-              <span className="h-1.5 overflow-hidden rounded-full bg-surface-3">
-                <span
-                  className="block h-full rounded-full"
-                  style={{
-                    width: `${Math.min(100, (row.tokens / max) * 100)}%`,
-                    background: colors[index],
-                  }}
-                />
-              </span>
-            </div>
-          ))}
+            ))}
+          </div>
+        )}
+        <div className="mt-auto truncate whitespace-nowrap pt-4 ui-type-note text-text-muted">
+          {note}
         </div>
-      )}
-      <div className="mt-auto truncate whitespace-nowrap pt-4 ui-type-note text-text-muted">
-        {note}
       </div>
     </section>
   );
@@ -267,14 +315,17 @@ function HeatmapCard({
       value: value > 0 ? formatTokens(value) : t("usage.heatmap.noUsage"),
     });
   };
+  const tone = ACCENT_TONES.sky;
   return (
-    <section className={`${CARD} flex flex-col`}>
-      <div>
-        <h2 className="ui-type-title text-text">{t("usage.heatmap.title")}</h2>
-        <p className="mt-0.5 ui-type-note text-text-muted">
-          {t("usage.heatmap.subtitle")}
-        </p>
-      </div>
+    <section className={`${ACCENT_CARD} flex flex-col`}>
+      <AccentCardDecor tone={tone} icon={Clock} />
+      <div className="relative flex flex-1 flex-col">
+      <CardHeading
+        tone={tone}
+        icon={Clock}
+        title={t("usage.heatmap.title")}
+        subtitle={t("usage.heatmap.subtitle")}
+      />
       <div className="mt-4 flex flex-col gap-1" role="img"
         aria-label={t("usage.heatmap.aria", {
           max: formatTokens(matrix.max),
@@ -325,6 +376,7 @@ function HeatmapCard({
       <div className="mt-auto pt-4 ui-type-note text-text-muted">
         {t("usage.heatmap.hint")}
       </div>
+      </div>
     </section>
   );
 }
@@ -342,14 +394,17 @@ function TopSessionsCard({
   }>;
 }) {
   const t = useT();
+  const tone = ACCENT_TONES.amber;
   return (
-    <section className={`${CARD} flex flex-col`}>
-      <div>
-        <h2 className="ui-type-title text-text">{t("usage.topSessions.title")}</h2>
-        <p className="mt-0.5 ui-type-note text-text-muted">
-          {t("usage.topSessions.subtitle")}
-        </p>
-      </div>
+    <section className={`${ACCENT_CARD} flex flex-col`}>
+      <AccentCardDecor tone={tone} icon={Trophy} />
+      <div className="relative flex flex-1 flex-col">
+      <CardHeading
+        tone={tone}
+        icon={Trophy}
+        title={t("usage.topSessions.title")}
+        subtitle={t("usage.topSessions.subtitle")}
+      />
       {rows.length === 0 ? (
         <div className="mt-4 ui-type-note text-text-muted">
           {t("usage.topSessions.empty")}
@@ -389,6 +444,7 @@ function TopSessionsCard({
       )}
       <div className="mt-auto pt-4 ui-type-note text-text-muted">
         {t("usage.topSessions.note")}
+      </div>
       </div>
     </section>
   );
@@ -1015,7 +1071,12 @@ export function UsageView() {
               </div>
             )}
 
-            <section className={`${CARD} flex flex-col`}>
+            <section className={`${ACCENT_CARD} flex flex-col`}>
+              <AccentCardDecor
+                tone={ACCENT_TONES.accent}
+                icon={ChartNoAxesCombined}
+              />
+              <div className="relative">
               <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
                 <div className="min-w-0">
                   <div className="ui-type-note text-text-secondary">
@@ -1089,17 +1150,23 @@ export function UsageView() {
                   </>
                 )}
               </div>
+              </div>
             </section>
 
             <section className="grid gap-4 xl:grid-cols-[2.05fr_1fr]">
-              <div className={`${CARD} flex flex-col`}>
+              <div className={`${ACCENT_CARD} flex flex-col`}>
+                <AccentCardDecor
+                  tone={ACCENT_TONES.accent}
+                  icon={ChartColumn}
+                />
+                <div className="relative flex flex-1 flex-col">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h2 className="ui-type-title text-text">{chartTitle}</h2>
-                    <p className="mt-0.5 ui-type-note text-text-muted">
-                      {t("usage.chart.subtitle")}
-                    </p>
-                  </div>
+                  <CardHeading
+                    tone={ACCENT_TONES.accent}
+                    icon={ChartColumn}
+                    title={chartTitle}
+                    subtitle={t("usage.chart.subtitle")}
+                  />
                   <SegmentedTabs
                     size="sm"
                     options={viewOptions}
@@ -1124,17 +1191,21 @@ export function UsageView() {
                     onSelect={setSelected}
                   />
                 )}
+                </div>
               </div>
 
-              <div className={`${CARD} flex flex-col`}>
-                <div>
-                  <h2 className="ui-type-title text-text">
-                    {t("usage.composition.title")}
-                  </h2>
-                  <p className="mt-0.5 ui-type-note text-text-muted">
-                    {t("usage.composition.subtitle")}
-                  </p>
-                </div>
+              <div className={`${ACCENT_CARD} flex flex-col`}>
+                <AccentCardDecor
+                  tone={ACCENT_TONES.teal}
+                  icon={PieChart}
+                />
+                <div className="relative flex flex-1 flex-col">
+                <CardHeading
+                  tone={ACCENT_TONES.teal}
+                  icon={PieChart}
+                  title={t("usage.composition.title")}
+                  subtitle={t("usage.composition.subtitle")}
+                />
 
                 <div
                   className="mt-4 flex h-8 gap-0.5"
@@ -1211,6 +1282,7 @@ export function UsageView() {
                     </span>
                   </div>
                 </div>
+                </div>
               </div>
             </section>
 
@@ -1227,6 +1299,8 @@ export function UsageView() {
                 note={sourceNote}
                 emptyText={t("usage.rank.source.empty")}
                 kind="source"
+                tone={ACCENT_TONES.accent}
+                icon={Layers}
               />
               <RankCard
                 title={t("usage.rank.employee.title")}
@@ -1235,6 +1309,8 @@ export function UsageView() {
                 note={employeeNote}
                 emptyText={t("usage.rank.employee.empty")}
                 kind="employee"
+                tone={ACCENT_TONES.rose}
+                icon={Users}
               />
               <RankCard
                 title={t("usage.rank.model.title")}
@@ -1243,6 +1319,8 @@ export function UsageView() {
                 note={modelNote}
                 emptyText={t("usage.rank.model.empty")}
                 kind="model"
+                tone={ACCENT_TONES.moss}
+                icon={Cpu}
               />
               <RankCard
                 title={t("usage.rank.project.title")}
@@ -1251,6 +1329,8 @@ export function UsageView() {
                 note={projectNote}
                 emptyText={t("usage.rank.project.empty")}
                 kind="project"
+                tone={ACCENT_TONES.teal}
+                icon={FolderKanban}
               />
             </section>
           </div>

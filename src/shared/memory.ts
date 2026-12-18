@@ -50,6 +50,14 @@ export const PROJECT_MEMORY_KINDS: readonly ProjectMemoryKind[] = [
   "other",
 ];
 
+export const EMPLOYEE_MEMORY_KINDS: readonly MemoryKind[] = [
+  "preference",
+  "convention",
+  "pitfall",
+  "fact",
+  "other",
+];
+
 /** 全部合法分类（跨作用域并集，用于通用校验） */
 export const ALL_MEMORY_KINDS: readonly MemoryKind[] = Array.from(
   new Set<MemoryKind>([
@@ -79,6 +87,10 @@ export const MEMORY_PROMPT_CHAR_BUDGET = 1400;
 /** 项目记忆注入预算（与全局互不挤占） */
 export const MEMORY_PROMPT_MAX_ITEMS_PROJECT = 12;
 export const MEMORY_PROMPT_CHAR_BUDGET_PROJECT = 1200;
+
+/** 员工记忆注入预算（与项目 / 全局互不挤占） */
+export const MEMORY_PROMPT_MAX_ITEMS_EMPLOYEE = 10;
+export const MEMORY_PROMPT_CHAR_BUDGET_EMPLOYEE = 1000;
 
 export function isMemoryScopeKind(value: unknown): value is MemoryScopeKind {
   return (

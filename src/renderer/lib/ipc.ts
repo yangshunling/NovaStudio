@@ -479,6 +479,13 @@ export const ipc = {
   deleteMemory: (id: string) => call("memory:delete", { id }),
   setMemoryPinned: (id: string, pinned: boolean) =>
     call("memory:setPinned", { id, pinned }),
+  getMemoryStats: () => call("memory:stats"),
+  listAllMemories: (args: {
+    scopeKind: MemoryScopeKind;
+    scopeId?: string;
+    kind?: MemoryKind | "all";
+    query?: string;
+  }) => call("memory:listAll", args),
 
   // === 用量统计 ===
   getUsageSummary: (query: UsageQuery) => call("usage:summary", query),

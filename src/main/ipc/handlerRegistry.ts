@@ -173,6 +173,8 @@ export const HANDLER_REGISTRY = {
   "usage:summary": "usage",
   "usage:facets": "usage",
   "memory:list": "memory",
+  "memory:listAll": "memory",
+  "memory:stats": "memory",
   "memory:create": "memory",
   "memory:update": "memory",
   "memory:delete": "memory",

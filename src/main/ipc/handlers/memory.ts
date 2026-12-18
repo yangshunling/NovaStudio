@@ -11,17 +11,21 @@
 
 import { getDbContext } from "../../db/default-context";
 import {
+  countActiveMemoriesByScope,
   createMemory,
   deleteMemory,
   findActiveByHash,
   getMemory,
   listMemories,
+  listMemoriesAcrossScopes,
   setMemoryPinned,
   updateMemory,
 } from "../../db/repositories/memories";
 import { getProject } from "../../db/repositories/projects";
+import { getDigitalEmployee } from "../../db/repositories/employees";
 import { materializeScopeMemory } from "../../memory/store";
 import { validateMemoryDraft } from "../../memory/rules";
+import type { MemoryScopeStat, MemoryStats } from "../../../shared/types";
 import {
   GLOBAL_SCOPE,
   isMemoryScopeKind,
@@ -56,6 +60,12 @@ function resolveScope(scopeKind: unknown, scopeId: unknown): MemoryScope {
     }
     return { kind: "project", id };
   }
+  if (scopeKind === "employee") {
+    if (!id.trim() || !getDigitalEmployee(getDbContext(), id)) {
+      throw new Error(t("memory.error.employeeNotFound"));
+    }
+    return { kind: "employee", id };
+  }
   throw new Error(t("memory.error.scopeUnsupported"));
 }
 
@@ -85,6 +95,46 @@ export function registerMemoryHandlers(): void {
       });
     },
   );
+
+  handle(
+    "memory:listAll",
+    ({ scopeKind, scopeId, kind, query }) => {
+      if (!isMemoryScopeKind(scopeKind)) {
+        throw new Error(t("memory.error.badScope"));
+      }
+      const normalizedKind: MemoryKind | "all" | undefined =
+        kind === "all" || isMemoryKindForScope(scopeKind, kind)
+          ? (kind as MemoryKind | "all")
+          : undefined;
+      const normalizedScopeId =
+        scopeKind === "global"
+          ? undefined
+          : typeof scopeId === "string" && scopeId.trim()
+            ? scopeId.trim()
+            : undefined;
+      return listMemoriesAcrossScopes(getDbContext(), scopeKind, {
+        scopeId: normalizedScopeId,
+        kind: normalizedKind,
+        query,
+      });
+    },
+  );
+
+  handle("memory:stats", (): MemoryStats => {
+    const empty = (): MemoryScopeStat => ({ total: 0, pinned: 0, auto: 0 });
+    const stats: MemoryStats = { global: empty(), projects: {}, employees: {} };
+    for (const row of countActiveMemoriesByScope(getDbContext())) {
+      const stat = { total: row.total, pinned: row.pinned, auto: row.auto };
+      if (row.scopeKind === "global") {
+        stats.global = stat;
+      } else if (row.scopeKind === "project" && row.scopeId) {
+        stats.projects[row.scopeId] = stat;
+      } else if (row.scopeKind === "employee" && row.scopeId) {
+        stats.employees[row.scopeId] = stat;
+      }
+    }
+    return stats;
+  });
 
   handle("memory:create", async ({ scopeKind, scopeId, draft }) => {
     const scope = resolveScope(scopeKind, scopeId);

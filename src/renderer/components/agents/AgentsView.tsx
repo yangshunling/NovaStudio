@@ -40,6 +40,12 @@ import { Tooltip } from "../ui/Tooltip";
 import { Collapsible } from "../ui/Collapsible";
 import { OptionChips } from "../ui/OptionChips";
 import { CARD_BASE } from "../asset/AssetUi";
+import {
+  ACCENT_CARD_BASE,
+  ACCENT_TONES,
+  AccentCardDecor,
+  AccentIconTile,
+} from "../ui/AccentSurface";
 import { Combobox } from "../ui/Combobox";
 import { Field, FORM_INPUT_CLASS, inputClass } from "../ui/Field";
 import { Select } from "../ui/Select";
@@ -53,6 +59,8 @@ import type { TranslationKey } from "@shared/i18n";
 const CLAUDE_ID = "claude";
 /** 配置页卡片统一表面与内边距 */
 const SECTION_CARD_CLASS = `${CARD_BASE} scroll-mt-14`;
+/** 头部状态卡的渐变表面（仅顶部卡片使用，其余分区保持静态表面） */
+const STATUS_CARD_CLASS = `${ACCENT_CARD_BASE} p-card scroll-mt-14`;
 /** 日志区最大高度 */
 const LOG_MAX_HEIGHT_CLASS = "max-h-52";
 /** 安装引导最小高度 */
@@ -1145,13 +1153,18 @@ function AgentStatusCard({
       }`
     : t("agents.statusCard.followDefault");
 
+  const tone = ACCENT_TONES.accent;
   return (
-    <section className={`relative overflow-hidden ${SECTION_CARD_CLASS}`}>
+    <section className={STATUS_CARD_CLASS}>
+      <AccentCardDecor tone={tone} icon={Bot} />
       <div className="relative flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="grid h-8 w-8 shrink-0 place-items-center text-text-muted">
-            <Bot className="h-5 w-5" />
-          </span>
+          <AccentIconTile
+            tone={tone}
+            icon={Bot}
+            className="h-10 w-10 rounded-xl"
+            iconClassName="h-5 w-5"
+          />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="truncate ui-type-heading text-text">

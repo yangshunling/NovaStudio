@@ -37,6 +37,7 @@ import type {
   MemoryItem,
   MemoryKind,
   MemoryScopeKind,
+  MemoryStats,
   OpenFileExternalResult,
   Project,
   PromptDraft,
@@ -852,6 +853,23 @@ interface IpcInvokeMap {
     ];
     result: MemoryItem[];
   };
+  /**
+   * 跨作用域聚合查询：按作用域类型列出全部记忆，可再按具体项目 / 员工、
+   * 分类、关键字筛选（管理页的项目记忆 / 员工记忆视图用）。
+   */
+  "memory:listAll": {
+    args: [
+      {
+        scopeKind: MemoryScopeKind;
+        scopeId?: string;
+        kind?: MemoryKind | "all";
+        query?: string;
+      },
+    ];
+    result: MemoryItem[];
+  };
+  /** 记忆总览统计：全局与各项目 / 员工作用域的条数 / 置顶 / 自动抽取 */
+  "memory:stats": { args: []; result: MemoryStats };
   "memory:create": {
     args: [{ scopeKind: MemoryScopeKind; scopeId: string; draft: MemoryDraft }];
     result: MemoryItem;

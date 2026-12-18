@@ -597,7 +597,10 @@ export function createNodeExecutor(deps: NodeExecutorDeps): NodeExecutor {
     );
     active.sessions.add(session.id);
 
-    const memorySection = await resolveMemorySection(session.id);
+    const memorySection = await resolveMemorySection(
+      session.id,
+      employee?.id ?? null,
+    );
     const systemPrompt = buildSystemPrompt(
       employee,
       knowledge.promptSection,

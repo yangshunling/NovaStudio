@@ -32,6 +32,7 @@ import {
 import { resolveCompletionProvider } from "../agents/complete";
 import { GLOBAL_SCOPE, type MemoryScope } from "../../shared/memory";
 import { getProject } from "../db/repositories/projects";
+import { getDigitalEmployee } from "../db/repositories/employees";
 import {
   buildMemoryArchivePrompt,
   matchMemoryTrigger,
@@ -75,6 +76,12 @@ export type MemoryArchiveOutcome =
       matchedKeyword: string;
       /** 会话绑定了工作区时，项目作用域的归档结果 */
       project?: {
+        scopeId: string;
+        changed: boolean;
+        stats: MemoryArchiveStats;
+      };
+      /** 当前回答者是数字员工时，员工作用域的归档结果 */
+      employee?: {
         scopeId: string;
         changed: boolean;
         stats: MemoryArchiveStats;
@@ -200,10 +207,10 @@ function planActions(
   scope: MemoryScope,
   ops: readonly MemoryArchiveOp[],
   stats: MemoryArchiveStats,
-  crossScope?: MemoryScope,
+  crossScopes: readonly MemoryScope[] = [],
+  pendingHashes: Set<string> = new Set(),
 ): PlannedAction[] {
   const actions: PlannedAction[] = [];
-  const pendingHashes = new Set<string>();
   const plannedTargetIds = new Set<string>();
 
   for (const op of ops) {
@@ -239,11 +246,9 @@ function planActions(
 
     const hasHashConflict = (excludeId?: string): boolean =>
       Boolean(findActiveByHash(ctx, scope, validation.contentHash, excludeId)) ||
-      (crossScope
-        ? Boolean(
-            findActiveByHash(ctx, crossScope, validation.contentHash, excludeId),
-          )
-        : false) ||
+      crossScopes.some((other) =>
+        Boolean(findActiveByHash(ctx, other, validation.contentHash, excludeId)),
+      ) ||
       pendingHashes.has(validation.contentHash);
 
     const pushAdd = (): void => {
@@ -384,8 +389,8 @@ function recordFailedJobs(
  * 对一次聊天轮次执行自动归档。
  * 永不抛错：所有异常转换为 failed / skipped 结果。
  *
- * 会话绑定工作区时，一次模型调用同时产出全局记忆与项目记忆，
- * 按作用域分别校验、分别落库、分别重建物化文件。
+ * 会话绑定工作区 / 当前回答者是数字员工时，一次模型调用同时产出
+ * 全局、项目、员工记忆，按作用域分别校验、分别落库、分别重建物化文件。
  */
 export async function archiveChatTurn(
   ctx: DbContext,
@@ -395,6 +400,7 @@ export async function archiveChatTurn(
   let startedAt = Date.now();
   let markedBuilding = false;
   let projectScope: MemoryScope | null = null;
+  let employeeScope: MemoryScope | null = null;
   try {
     const session = getSession(ctx, sessionId);
     if (!session || (session.source ?? "chat") !== "chat") {
@@ -424,10 +430,29 @@ export async function archiveChatTurn(
       : null;
     if (project) projectScope = { kind: "project", id: project.id };
 
+    // 当前回答者：优先取本轮 assistant 消息上的 employeeId（显式 null = 通用助手），
+    // 仅老数据缺列（undefined）时才回退到会话当前绑定。
+    const messageEmployeeId = current.assistant?.employeeId;
+    const speakerEmployeeId =
+      messageEmployeeId === undefined
+        ? (session.employeeId ?? null)
+        : messageEmployeeId;
+    const employee = speakerEmployeeId
+      ? getDigitalEmployee(ctx, speakerEmployeeId)
+      : null;
+    if (employee) employeeScope = { kind: "employee", id: employee.id };
+
     const currentAssistant = assistantTextOf(current.assistant);
     const previous = turns.length >= 2 ? turns[turns.length - 2] : undefined;
     const previousUser = previous ? userTextOf(previous.user) : "";
     const previousAssistant = previous ? assistantTextOf(previous.assistant) : "";
+    const previousEmployeeId = previous?.assistant?.employeeId ?? null;
+    const previousSpeakerName =
+      previousEmployeeId === null
+        ? undefined
+        : previousEmployeeId === speakerEmployeeId
+          ? employee?.name
+          : getDigitalEmployee(ctx, previousEmployeeId)?.name;
 
     const existingGlobal = listActiveMemories(ctx, GLOBAL_SCOPE).slice(
       0,
@@ -436,11 +461,16 @@ export async function archiveChatTurn(
     const existingProject = projectScope
       ? listActiveMemories(ctx, projectScope).slice(0, EXISTING_MEMORIES_MAX)
       : [];
+    const existingEmployee = employeeScope
+      ? listActiveMemories(ctx, employeeScope).slice(0, EXISTING_MEMORIES_MAX)
+      : [];
     const prompt = buildMemoryArchivePrompt({
       currentUser: clip(currentUser, CURRENT_USER_MAX),
       currentAssistant: clip(currentAssistant, CURRENT_ASSISTANT_MAX),
       previousUser: clip(previousUser, PREVIOUS_TURN_MAX),
       previousAssistant: clip(previousAssistant, PREVIOUS_TURN_MAX),
+      currentSpeaker: employee?.name,
+      previousSpeaker: previousSpeakerName,
       existing: existingGlobal.map((item) => ({
         id: item.id,
         kind: item.kind,
@@ -457,15 +487,28 @@ export async function archiveChatTurn(
             })),
           }
         : undefined,
+      employee: employee
+        ? {
+            name: employee.name,
+            role: employee.role?.trim() || undefined,
+            existing: existingEmployee.map((item) => ({
+              id: item.id,
+              kind: item.kind,
+              content: item.content,
+            })),
+          }
+        : undefined,
     });
 
     const defaultCwd = getSetting(ctx, "defaultCwd")?.trim() || homedir();
     const cwd =
       session.cwd && existsSync(session.cwd) ? session.cwd : defaultCwd;
 
-    const failedScopes = projectScope
-      ? [GLOBAL_SCOPE, projectScope]
-      : [GLOBAL_SCOPE];
+    const failedScopes = [
+      GLOBAL_SCOPE,
+      ...(projectScope ? [projectScope] : []),
+      ...(employeeScope ? [employeeScope] : []),
+    ];
 
     startedAt = Date.now();
     const complete = deps.complete ?? defaultComplete;
@@ -495,21 +538,39 @@ export async function archiveChatTurn(
       return { status: "failed", error: message, matchedKeyword };
     }
 
-    // 按作用域拆分 op；未绑定工作区时 project op 丢弃
+    // 按作用域拆分 op；不可用的作用域（未绑定项目 / 当前非数字员工）丢弃
+    const scopeContext = {
+      hasProject: projectScope !== null,
+      hasEmployee: employeeScope !== null,
+    };
     const globalOps: MemoryArchiveOp[] = [];
     const projectOps: MemoryArchiveOp[] = [];
+    const employeeOps: MemoryArchiveOp[] = [];
     let droppedOps = 0;
     for (const op of ops) {
-      const resolved = resolveMemoryArchiveScope(op, projectScope !== null);
+      const resolved = resolveMemoryArchiveScope(op, scopeContext);
       if (resolved === "project") projectOps.push(op);
+      else if (resolved === "employee") employeeOps.push(op);
       else if (resolved === "global") globalOps.push(op);
       else droppedOps += 1;
     }
 
     const globalStats = emptyStats();
     const projectStats = projectScope ? emptyStats() : null;
+    const employeeStats = employeeScope ? emptyStats() : null;
     globalStats.skipped += droppedOps;
-    const globalActions = planActions(ctx, GLOBAL_SCOPE, globalOps, globalStats);
+    // 三个作用域共用同一份「本次计划写入的内容哈希」，避免同一句话被重复写入多个作用域
+    const pendingHashes = new Set<string>();
+    const globalActions = planActions(
+      ctx,
+      GLOBAL_SCOPE,
+      globalOps,
+      globalStats,
+      [projectScope, employeeScope].filter(
+        (scope): scope is MemoryScope => scope !== null,
+      ),
+      pendingHashes,
+    );
     const projectActions =
       projectScope && projectStats
         ? planActions(
@@ -517,21 +578,42 @@ export async function archiveChatTurn(
             projectScope,
             projectOps,
             projectStats,
-            GLOBAL_SCOPE,
+            [GLOBAL_SCOPE, ...(employeeScope ? [employeeScope] : [])],
+            pendingHashes,
+          )
+        : [];
+    const employeeActions =
+      employeeScope && employeeStats
+        ? planActions(
+            ctx,
+            employeeScope,
+            employeeOps,
+            employeeStats,
+            [GLOBAL_SCOPE, ...(projectScope ? [projectScope] : [])],
+            pendingHashes,
           )
         : [];
     const globalDigest = buildDigest(globalOps, globalStats);
     const projectDigest = projectStats
       ? buildDigest(projectOps, projectStats)
       : "";
+    const employeeDigest = employeeStats
+      ? buildDigest(employeeOps, employeeStats)
+      : "";
 
-    // 归档期间项目可能已被删除：提交前再确认一次，删除后丢弃项目动作
+    // 归档期间项目 / 员工可能已被删除：提交前再确认一次，删除后丢弃对应动作
     const projectAlive = projectScope
       ? getProject(ctx, projectScope.id) !== null
+      : false;
+    const employeeAlive = employeeScope
+      ? getDigitalEmployee(ctx, employeeScope.id) !== null
       : false;
     const committedProjectActions = projectAlive ? projectActions : [];
     const committedProjectStats =
       projectAlive && projectStats ? projectStats : null;
+    const committedEmployeeActions = employeeAlive ? employeeActions : [];
+    const committedEmployeeStats =
+      employeeAlive && employeeStats ? employeeStats : null;
 
     const sourceMessageId = current.assistant?.id ?? current.user.id;
     const sourceEmployeeId =
@@ -563,6 +645,9 @@ export async function archiveChatTurn(
         if (projectScope && projectAlive) {
           applyActions(projectScope, committedProjectActions);
         }
+        if (employeeScope && employeeAlive) {
+          applyActions(employeeScope, committedEmployeeActions);
+        }
         const finishedAt = Date.now();
         insertMemoryJob(ctx, {
           kind: "extract",
@@ -584,6 +669,17 @@ export async function archiveChatTurn(
             finishedAt,
           });
         }
+        if (employeeScope && committedEmployeeStats) {
+          insertMemoryJob(ctx, {
+            kind: "extract",
+            scope: employeeScope,
+            status: "succeeded",
+            statsJson: JSON.stringify(committedEmployeeStats),
+            digestMd: employeeDigest,
+            startedAt,
+            finishedAt,
+          });
+        }
       });
     } catch (err) {
       const message = errorMessage(err);
@@ -594,14 +690,18 @@ export async function archiveChatTurn(
 
     const globalChanged = globalActions.length > 0;
     const projectChanged = committedProjectActions.length > 0;
+    const employeeChanged = committedEmployeeActions.length > 0;
     if (globalChanged) {
       await materializeGlobalMemory(ctx);
     }
     if (projectChanged && projectScope) {
       await materializeScopeMemory(ctx, projectScope);
     }
+    if (employeeChanged && employeeScope) {
+      await materializeScopeMemory(ctx, employeeScope);
+    }
 
-    const changed = globalChanged || projectChanged;
+    const changed = globalChanged || projectChanged || employeeChanged;
     if (changed) {
       try {
         deps.onChanged?.();
@@ -622,6 +722,13 @@ export async function archiveChatTurn(
             stats: committedProjectStats ?? emptyStats(),
           }
         : undefined,
+      employee: employeeScope
+        ? {
+            scopeId: employeeScope.id,
+            changed: employeeChanged,
+            stats: committedEmployeeStats ?? emptyStats(),
+          }
+        : undefined,
     };
   } catch (err) {
     // 任何未预料异常（数据库关闭 / 读取失败等）都在这里收口，绝不外抛
@@ -629,7 +736,11 @@ export async function archiveChatTurn(
     console.warn("[memory] 自动归档异常：", message);
     recordFailedJobs(
       ctx,
-      projectScope ? [GLOBAL_SCOPE, projectScope] : [GLOBAL_SCOPE],
+      [
+        GLOBAL_SCOPE,
+        ...(projectScope ? [projectScope] : []),
+        ...(employeeScope ? [employeeScope] : []),
+      ],
       message,
       startedAt,
     );

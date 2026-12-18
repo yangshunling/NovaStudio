@@ -115,6 +115,80 @@ export function listMemories(
   return rows.map(rowToMemory);
 }
 
+export interface MemoryAcrossScopesFilter {
+  /** 限定某个项目 / 员工；不传或空串表示该作用域下的全部 */
+  scopeId?: string;
+  kind?: MemoryKind | "all";
+  query?: string;
+}
+
+/** 列出某一类作用域下的全部 active 记忆（跨工作区 / 跨员工聚合，供管理页筛选） */
+export function listMemoriesAcrossScopes(
+  ctx: DbContext,
+  scopeKind: MemoryScopeKind,
+  filter: MemoryAcrossScopesFilter = {},
+): MemoryItem[] {
+  const where: string[] = ["scope_kind = ?", "status = 'active'"];
+  const params: unknown[] = [scopeKind];
+
+  const scopeId = filter.scopeId?.trim();
+  if (scopeId) {
+    where.push("scope_id = ?");
+    params.push(scopeId);
+  }
+  if (filter.kind && filter.kind !== "all") {
+    where.push("kind = ?");
+    params.push(filter.kind);
+  }
+  const query = filter.query?.trim();
+  if (query) {
+    where.push("instr(lower(content), lower(?)) > 0");
+    params.push(query);
+  }
+
+  const rows = ctx
+    .prepare(
+      `SELECT * FROM memories
+       WHERE ${where.join(" AND ")}
+       ORDER BY pinned DESC, importance DESC, updated_at DESC, created_at DESC`,
+    )
+    .all(...params) as any[];
+  return rows.map(rowToMemory);
+}
+
+export interface MemoryScopeCountRow {
+  scopeKind: MemoryScopeKind;
+  scopeId: string;
+  total: number;
+  pinned: number;
+  auto: number;
+}
+
+/** 统计全部 active 记忆，按作用域分组（记忆管理页左侧导航与总览用） */
+export function countActiveMemoriesByScope(
+  ctx: DbContext,
+): MemoryScopeCountRow[] {
+  const rows = ctx
+    .prepare(
+      `SELECT scope_kind,
+              scope_id,
+              COUNT(*) AS total,
+              SUM(CASE WHEN pinned = 1 THEN 1 ELSE 0 END) AS pinned,
+              SUM(CASE WHEN source IN ('extract', 'consolidate') THEN 1 ELSE 0 END) AS auto
+       FROM memories
+       WHERE status = 'active'
+       GROUP BY scope_kind, scope_id`,
+    )
+    .all() as any[];
+  return rows.map((row) => ({
+    scopeKind: toScopeKind(row.scope_kind),
+    scopeId: row.scope_id ?? "",
+    total: Number(row.total ?? 0),
+    pinned: Number(row.pinned ?? 0),
+    auto: Number(row.auto ?? 0),
+  }));
+}
+
 export function getMemory(ctx: DbContext, id: string): MemoryItem | null {
   const row = ctx.prepare("SELECT * FROM memories WHERE id = ?").get(id) as
     | any

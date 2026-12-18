@@ -64,6 +64,21 @@ export interface MemoryItem {
   useCount: number;
 }
 
+/** 某作用域下的记忆统计（仅 active） */
+export interface MemoryScopeStat {
+  total: number;
+  pinned: number;
+  /** 自动抽取（source = extract / consolidate）条数 */
+  auto: number;
+}
+
+/** 记忆管理页总览统计：全局 + 各项目 / 员工作用域 */
+export interface MemoryStats {
+  global: MemoryScopeStat;
+  projects: Record<string, MemoryScopeStat>;
+  employees: Record<string, MemoryScopeStat>;
+}
+
 /** 手动新建 / 编辑记忆时提交的草稿 */
 export interface MemoryDraft {
   kind: MemoryKind;

@@ -224,7 +224,7 @@ export async function prepareClaudeChatRun(
     const memorySection =
       purpose === "materialize"
         ? ""
-        : await resolveMemorySection(session.id);
+        : await resolveMemorySection(session.id, null);
     return {
       configDir: home,
       env: { CLAUDE_CONFIG_DIR: home },
@@ -254,7 +254,7 @@ export async function prepareClaudeChatRun(
   }
 
   const knowledge = await resolveEmployeeKnowledge(employee.knowledgeBases);
-  const memorySection = await resolveMemorySection(session.id);
+  const memorySection = await resolveMemorySection(session.id, employee.id);
   return {
     configDir: home,
     env: { CLAUDE_CONFIG_DIR: home },
