@@ -1,13 +1,14 @@
 /**
- * 全局记忆自动归档（关键词触发 + 语义去重）
+ * 记忆自动归档（关键词触发 + 语义去重）
  *
  * 流程：
  *   每轮聊天成功结束后 → 读取该会话最近两轮问答
- *   → 对本轮用户消息做关键词门禁（未命中直接返回，不调模型）
+ *   → 对本轮用户消息做关键词门禁（未命中直接返回，不调模型）+ 会话冷却
  *   → 组装「本轮问答 + 上一轮问答 + 已有同类记忆」prompt
+ *     （会话绑定工作区 / 当前回答者是数字员工时同时归纳三类作用域）
  *   → provider.complete() + JSON Schema 输出 ops（add/update/merge/skip）
- *   → 宿主校验（分类 / 长度 / 敏感过滤 / targetId 有效性 / 手动与置顶保护）
- *   → 事务写 memories + memory_jobs → 重建 global.md
+ *   → 宿主校验（作用域 / 分类 / 长度 / 敏感过滤 / targetId 有效性 / 手动与置顶保护）
+ *   → 事务写 memories + memory_jobs → 重建对应作用域的物化文件
  *
  * 解耦约定：
  * - 所有异常都在本模块内部吞掉并转为返回值，绝不向调用方抛出；
@@ -30,7 +31,11 @@ import {
   updateMemory,
 } from "../db/repositories/memories";
 import { resolveCompletionProvider } from "../agents/complete";
-import { GLOBAL_SCOPE, type MemoryScope } from "../../shared/memory";
+import {
+  GLOBAL_SCOPE,
+  isMemoryKindForScope,
+  type MemoryScope,
+} from "../../shared/memory";
 import { getProject } from "../db/repositories/projects";
 import { getDigitalEmployee } from "../db/repositories/employees";
 import {
@@ -56,6 +61,10 @@ const PREVIOUS_TURN_MAX = 1500;
 const EXISTING_MEMORIES_MAX = 100;
 /** 低于该置信度不允许 update / merge */
 const MIN_OVERWRITE_CONFIDENCE = 0.6;
+/** 同一会话两次归档之间的最小间隔，避免短时间连续触发模型调用 */
+const ARCHIVE_COOLDOWN_MS = 60_000;
+/** 冷却记录上限；超出时清理过期项，避免长期运行内存增长 */
+const LAST_ARCHIVE_MAX_ENTRIES = 200;
 
 export interface MemoryArchiveStats {
   added: number;
@@ -67,7 +76,7 @@ export interface MemoryArchiveStats {
 export type MemoryArchiveOutcome =
   | {
       status: "skipped";
-      reason: "disabled" | "not-chat" | "no-content" | "no-trigger";
+      reason: "disabled" | "not-chat" | "no-content" | "no-trigger" | "cooldown";
     }
   | {
       status: "completed";
@@ -98,28 +107,63 @@ export interface MemoryArchiveDeps {
   complete?: (prompt: string, cwd: string) => Promise<string>;
   /** 提交成功且记忆有变化后回调（装配层用来推送 memory:changed） */
   onChanged?: () => void;
-  /** 归档开始（关键词命中后）/ 全部结束时的状态回调 */
-  onStatusChange?: (building: boolean) => void;
+  /** 归档开始（关键词命中后）/ 全部结束时的状态回调；附当前正在归档的会话数 */
+  onStatusChange?: (building: boolean, activeSessions: number) => void;
 }
 
-/** 当前正在归档的会话集合；仅用于汇总「是否正在构建记忆」 */
-const activeArchives = new Set<string>();
+/**
+ * 当前正在归档的会话及并发计数；仅用于汇总「是否正在构建记忆」。
+ * 同一会话可能因新一轮快速完成而被再次触发，必须计数而不是集合去重，
+ * 否则先结束的一次会把「构建中」状态提前清零。
+ */
+const activeArchives = new Map<string, number>();
 
 function setArchiveActive(
   sessionId: string,
   active: boolean,
-  notify?: (building: boolean) => void,
+  notify?: (building: boolean, activeSessions: number) => void,
 ): void {
-  const wasBuilding = activeArchives.size > 0;
-  if (active) activeArchives.add(sessionId);
-  else activeArchives.delete(sessionId);
-  const building = activeArchives.size > 0;
-  if (wasBuilding === building) return;
+  const previousSessions = activeArchives.size;
+  if (active) {
+    activeArchives.set(sessionId, (activeArchives.get(sessionId) ?? 0) + 1);
+  } else {
+    const next = (activeArchives.get(sessionId) ?? 0) - 1;
+    if (next > 0) activeArchives.set(sessionId, next);
+    else activeArchives.delete(sessionId);
+  }
+  const activeSessions = activeArchives.size;
+  const building = activeSessions > 0;
+  // 状态或并发会话数有变化时都通知，界面才能实时显示「N 个会话」
+  if ((previousSessions > 0) === building && previousSessions === activeSessions) {
+    return;
+  }
   try {
-    notify?.(building);
+    notify?.(building, activeSessions);
   } catch (err) {
     console.warn("[memory] 归档状态回调失败：", err);
   }
+}
+
+/** 各会话最近一次开始归档的时间，用于关键词命中后的冷却门禁 */
+const lastArchiveAt = new Map<string, number>();
+
+function isInCooldown(sessionId: string, now: number): boolean {
+  const previous = lastArchiveAt.get(sessionId);
+  return previous !== undefined && now - previous < ARCHIVE_COOLDOWN_MS;
+}
+
+function markArchiveStarted(sessionId: string, now: number): void {
+  if (lastArchiveAt.size >= LAST_ARCHIVE_MAX_ENTRIES) {
+    for (const [key, at] of lastArchiveAt) {
+      if (now - at >= ARCHIVE_COOLDOWN_MS) lastArchiveAt.delete(key);
+    }
+    // 全部都在冷却窗口内时按插入顺序淘汰最旧的一条
+    if (lastArchiveAt.size >= LAST_ARCHIVE_MAX_ENTRIES) {
+      const oldest = lastArchiveAt.keys().next().value;
+      if (oldest !== undefined) lastArchiveAt.delete(oldest);
+    }
+  }
+  lastArchiveAt.set(sessionId, now);
 }
 
 interface ConversationTurn {
@@ -240,6 +284,21 @@ function planActions(
       pinned: false,
     });
     if (!validation.ok) {
+      stats.skipped += 1;
+      continue;
+    }
+
+    /*
+     * add 的 kind 必须是该作用域允许的分类：模型显式给了非法分类（例如
+     * scope=global 却给 kind=decision）时跳过，避免被静默归一成「其他」。
+     * update / merge 会保留目标条目原有分类，不受此限。
+     */
+    if (
+      op.op === "add" &&
+      typeof op.kind === "string" &&
+      op.kind.trim() &&
+      !isMemoryKindForScope(scope.kind, op.kind)
+    ) {
       stats.skipped += 1;
       continue;
     }
@@ -421,6 +480,13 @@ export async function archiveChatTurn(
       return { status: "skipped", reason: "no-trigger" };
     }
 
+    // 会话冷却：短时间内连续命中（例如用户连续几轮微调要求）只归档一次
+    const archiveStartedAt = Date.now();
+    if (isInCooldown(sessionId, archiveStartedAt)) {
+      return { status: "skipped", reason: "cooldown" };
+    }
+    markArchiveStarted(sessionId, archiveStartedAt);
+
     // 只有命中关键词、真正开始构建时才提示用户
     markedBuilding = true;
     setArchiveActive(sessionId, true, deps.onStatusChange);
@@ -446,7 +512,14 @@ export async function archiveChatTurn(
     const previous = turns.length >= 2 ? turns[turns.length - 2] : undefined;
     const previousUser = previous ? userTextOf(previous.user) : "";
     const previousAssistant = previous ? assistantTextOf(previous.assistant) : "";
-    const previousEmployeeId = previous?.assistant?.employeeId ?? null;
+    // 与当前轮一致：显式 null = 通用助手，仅老数据缺列（undefined）时回退会话绑定
+    const previousRawEmployeeId = previous?.assistant?.employeeId;
+    const previousEmployeeId =
+      !previous?.assistant
+        ? null
+        : previousRawEmployeeId === undefined
+          ? (session.employeeId ?? null)
+          : previousRawEmployeeId;
     const previousSpeakerName =
       previousEmployeeId === null
         ? undefined
@@ -616,8 +689,8 @@ export async function archiveChatTurn(
       employeeAlive && employeeStats ? employeeStats : null;
 
     const sourceMessageId = current.assistant?.id ?? current.user.id;
-    const sourceEmployeeId =
-      current.assistant?.employeeId ?? session.employeeId ?? null;
+    // 与上面的 speakerEmployeeId 保持同一口径（显式 null 不回退会话绑定）
+    const sourceEmployeeId = speakerEmployeeId;
 
     const applyActions = (scope: MemoryScope, actions: PlannedAction[]) => {
       for (const action of actions) {
@@ -754,7 +827,7 @@ export async function archiveChatTurn(
 
 export interface MemoryArchiveHooks {
   onChanged?: () => void;
-  onStatusChange?: (building: boolean) => void;
+  onStatusChange?: (building: boolean, activeSessions: number) => void;
 }
 
 /**

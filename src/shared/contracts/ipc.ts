@@ -34,6 +34,7 @@ import type {
   McpWriteResult,
   Message,
   MemoryDraft,
+  MemoryDraftUpdate,
   MemoryItem,
   MemoryKind,
   MemoryScopeKind,
@@ -839,8 +840,8 @@ interface IpcInvokeMap {
   "prompts:delete": { args: [{ id: string }]; result: boolean };
 
   /**
-   * 记忆管理：v1 仅启用全局作用域（scopeKind = 'global', scopeId = ''）。
-   * 契约从一开始按作用域传参，后续加员工 / 工作区记忆无需改通道形状。
+   * 记忆管理：按作用域传参（global / ''、project / <projects.id>、
+   * employee / <employees.id>），所有通道共用同一套形状。
    */
   "memory:list": {
     args: [
@@ -875,7 +876,7 @@ interface IpcInvokeMap {
     result: MemoryItem;
   };
   "memory:update": {
-    args: [{ id: string; draft: MemoryDraft }];
+    args: [{ id: string; draft: MemoryDraftUpdate }];
     result: MemoryItem | null;
   };
   "memory:delete": { args: [{ id: string }]; result: boolean };
@@ -883,6 +884,8 @@ interface IpcInvokeMap {
     args: [{ id: string; pinned: boolean }];
     result: MemoryItem | null;
   };
+  /** 清除全部会话冻结的记忆快照；返回清理的会话数，下一轮对话按最新记忆重建 */
+  "memory:refreshSnapshots": { args: []; result: number };
 
   /**
    * 用量统计：区间总量 / 时间桶 / 来源 / 员工 / 模型分布。
@@ -949,10 +952,17 @@ export interface IpcPushMap {
   "triggers:updated": WorkflowTrigger;
   /** 待办增删改后推送未完成数量，供侧栏角标实时更新 */
   "todos:changed": { pending: number };
-  /** 记忆条目新增 / 修改 / 删除 / 置顶后推送，列表页据此刷新 */
-  "memory:changed": { at: number };
-  /** 自动归档进行中 / 结束状态（侧栏与记忆页显示「正在构建记忆」） */
-  "memory:archiveStatus": { building: boolean };
+  /**
+   * 记忆条目新增 / 修改 / 删除 / 置顶后推送，列表页据此刷新。
+   * origin=manual 表示来自记忆管理页自身操作（页面已就地更新，可跳过重拉）；
+   * origin=archive 表示自动归档写入。
+   */
+  "memory:changed": { at: number; origin?: "manual" | "archive" };
+  /**
+   * 自动归档进行中 / 结束状态（侧栏与记忆页显示「正在构建记忆」）；
+   * activeSessions 为当前正在归档的会话数，便于多会话并发时给出更明确的提示。
+   */
+  "memory:archiveStatus": { building: boolean; activeSessions?: number };
   /** 新一轮用量入账；统计页据此就地刷新 */
   "usage:changed": { at: number };
   /** 已监听目录内有文件变化：dirs 为相对路径，空串表示根目录 */

@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <a href="#session">Session Workspace</a> · <a href="#workflow">Workflows</a> · <a href="#employees">Digital Employees</a> · <a href="#assets">Assets</a> · <a href="#workspace">Workspace</a> · <a href="#usage">Usage Statistics</a> · <a href="#local-first">Local-first</a>
+  <a href="#session">Session Workspace</a> · <a href="#workflow">Workflows</a> · <a href="#employees">Digital Employees</a> · <a href="#assets">Assets</a> · <a href="#workspace">Workspace</a> · <a href="#usage">Usage Statistics</a> · <a href="#memory">Memory</a> · <a href="#local-first">Local-first</a>
 </p>
 
 ---
@@ -122,6 +122,22 @@ Every chat, workflow, and automation run is recorded in a local usage ledger.
 - Filters and export: filter by source, employee, and model; export details to Excel in one click.
 - Cost from CLI reports when available; estimated from model pricing otherwise.
 
+<a name="memory"></a>
+
+## 07 · Memory Management
+
+Global, project, and employee memories live in one place—captured from conversations, filtered by scope, and injected into new sessions automatically.
+
+<p align="center"><a href="resources/preview/记忆管理.png"><img src="resources/preview/记忆管理.png" alt="Memory management overview: global, project, and employee memory cards with recently updated memories" width="100%"></a></p>
+
+<p align="center"><sub>Overview · global / project / employee counts · recently updated memories</sub></p>
+
+- Three scopes: global user preferences, project knowledge per workspace, and working conventions per digital employee.
+- One archive pass per turn: the model decides the scope first, then summarizes; the host validates, deduplicates across scopes, and writes to the right scope.
+- Search and filter: project memory by workspace and category, employee memory by employee and category, and global memory by category.
+- One-line cards with pinned-first ordering; pin, edit, delete, or create memories for any scope.
+- Injection priority: project > employee > global, each scope with its own budget and session snapshot.
+
 <a name="local-first"></a>
 
 ## Local-first
@@ -186,11 +202,10 @@ npm run package:linux # Package the Linux AppImage / deb into release/
 - **Workspace**: file editing, Git, and terminal.
 - **Observability**: local usage ledger, statistics, and Excel export.
 - **Delivery**: Windows / macOS / Linux packages, CI releases, and update checks.
-- **Global memory**: manage cross-project preferences in the memory page.
+- **Memory**: global, project, and employee memory, managed in the memory page and auto-captured from conversations.
 
 ### Next
 
-- **Employee memory**: remember project context and preferences across sessions.
 - **AI teams**: multiple employees working together with roles, handoffs, and mutual review.
 - **Intelligent organization**: team structure and routing rules that automate recurring work.
 

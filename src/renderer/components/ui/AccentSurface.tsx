@@ -1,9 +1,14 @@
 /**
- * 带作用域色系的卡片表面
+ * 装饰性彩色卡片表面
  *
- * 记忆总览卡片的那套视觉语言收敛在这里：渐变底 + 顶部彩色高光线 +
- * 右上角柔和光晕 + 右下角水印图标。其他页面要复用同一套观感时直接取用，
- * 避免各处手写 class 造成色值 / 透明度漂移。
+ * 渐变底 + 顶部彩色高光线 + 右上角柔和光晕 + 右下角水印图标。
+ *
+ * 使用约束：
+ * - ACCENT_TONES 只提供「装饰性」色系，不承载业务语义务；
+ * - 业务作用域语义色（如记忆的全局蓝 / 项目青绿 / 员工琥珀）由各功能模块
+ *   自行维护，不要通过改这里的 tone 来表达业务含义；
+ * - 装饰只用于可点击的入口卡或页面的唯一主指标卡；静态数据卡使用
+ *   中性表面（CARD_BASE），避免每张卡都抢占注意力、也避免误导可点击。
  */
 
 import type { LucideIcon } from "lucide-react";
@@ -23,7 +28,7 @@ export interface AccentTone {
   badge: string;
 }
 
-/** 每个色系的一组静态 class（Tailwind 需要字面量才能生成工具类） */
+/** 每个色系的一组静态 class（仅装饰用；Tailwind 需要字面量才能生成工具类） */
 export const ACCENT_TONES: Record<AccentToneKey, AccentTone> = {
   accent: {
     icon: "bg-accent/15 text-accent",

@@ -20,30 +20,28 @@ import type { MemoryKind } from "./types/memory.ts";
  *
  * 客户端支持 7 种界面语言：zh-CN / zh-TW / en / ja / ko / es / ru。
  * 按语言分组维护，匹配时统一转小写后做子串包含。
+ *
+ * 只收录明确的长期偏好 / 纠偏 / 记忆指令信号；「默认、必须、不能、总是、
+ * 通常、always、must、prefer、avoid、never」这类普通叙述也高频出现的
+ * 泛词一律不收录，避免技术对话里频繁误触发模型调用。
  */
 export const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
   // ===== 简体中文 =====
   // 偏好 / 长期
   "以后",
   "后续",
-  "接下来",
   "往后",
   "今后",
   "从现在起",
   "从此",
   "每次",
-  "总是",
   "一贯",
   "一律",
-  "默认",
-  "通常",
   // 希望 / 请求
   "我希望",
   "希望以后",
   "希望后续",
-  "希望你能",
   "希望你以后",
-  "麻烦你",
   "麻烦以后",
   "请你以后",
   "请今后",
@@ -60,21 +58,11 @@ export const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
   "别改",
   "别问",
   "禁止",
-  "避免",
   "不许",
-  "而不是",
   "改成",
   // 要求
-  "必须",
   "记得",
   "记住",
-  "务必",
-  "一定要",
-  "不能",
-  "不得",
-  "不允许",
-  "需要你",
-  "要保证",
   // 习惯 / 身份
   "我习惯",
   "我通常",
@@ -101,14 +89,11 @@ export const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
   // ===== 繁體中文 =====
   "之後",
   "後續",
-  "接下來",
   "往後",
   "今後",
   "從現在起",
   "從此",
-  "總是",
   "一貫",
-  "預設",
   "我習慣",
   "我喜歡",
   "我偏好",
@@ -116,7 +101,6 @@ export const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
   "我們這邊",
   "我們的規範",
   "我們團隊",
-  "麻煩你",
   "麻煩以後",
   "請你以後",
   "請今後",
@@ -131,12 +115,8 @@ export const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
   "別改",
   "別問",
   "不許",
-  "必須",
   "記得",
   "記住",
-  "務必",
-  "不允許",
-  "要保證",
   "請用",
   "優先用",
   "統一用",
@@ -149,23 +129,11 @@ export const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
   "from now on",
   "going forward",
   "in the future",
-  "from now",
-  "always",
-  "never",
-  "prefer",
   "remember",
-  "do not",
-  "don't",
   "don't use",
   "stop using",
-  "please use",
   "please don't",
-  "make sure",
   "keep in mind",
-  "must",
-  "need you to",
-  "default to",
-  "instead of",
   "i like",
   "i prefer",
   "i want you to",
@@ -173,16 +141,12 @@ export const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
   "i would like you to",
   "use chinese",
   "use english",
-  "no more",
-  "avoid",
 
   // ===== 日本語 =====
   "これから",
   "今後",
   "以降",
   "毎回",
-  "いつも",
-  "必ず",
   "絶対に",
   "覚えて",
   "覚えておいて",
@@ -192,23 +156,17 @@ export const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
   "使ってください",
   "使ってほしい",
   "優先して",
-  "デフォルトで",
-  "私は",
   "私の好み",
   "私はいつも",
   "日本語で",
   "中国語で",
   "英語で",
-  "ではなく",
 
   // ===== 한국어 =====
   "앞으로",
   "이후",
   "다음부터",
   "매번",
-  "항상",
-  "꼭",
-  "반드시",
   "기억해",
   "기억해줘",
   "하지 마",
@@ -217,80 +175,64 @@ export const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
   "사용하지 마",
   "사용해줘",
   "사용해 주세요",
-  "우선",
-  "기본값",
-  "나는",
-  "저는",
   "제 취향",
   "내 취향",
   "한국어로",
   "중국어로",
   "영어로",
-  "바꿔",
-  "대신",
 
   // ===== Español =====
   "a partir de ahora",
   "de ahora en adelante",
-  "en adelante",
-  "siempre",
-  "nunca",
-  "cada vez",
-  "por defecto",
   "recuerda",
   "no uses",
-  "no use",
   "no hagas",
   "no escribas",
-  "evita",
   "prohibido",
   "prefiero",
   "me gusta",
   "me gustaría que",
-  "quiero que",
   "por favor usa",
   "usa siempre",
   "en español",
   "en chino",
   "en inglés",
-  "debe",
-  "debes",
-  "tienes que",
-  "en lugar de",
 
   // ===== Русский =====
   "с этого момента",
   "впредь",
   "отныне",
-  "всегда",
-  "никогда",
-  "каждый раз",
-  "по умолчанию",
   "запомни",
   "не используй",
   "не пиши",
   "не делай",
-  "избегай",
   "запрещено",
   "предпочитаю",
   "мне нравится",
   "я хочу чтобы",
   "я хочу, чтобы",
   "пожалуйста, используй",
-  "используй",
   "по-китайски",
   "по-русски",
   "по-английски",
-  "вместо",
-  "должен",
-  "должна",
   "нужно всегда",
 ];
+
+/**
+ * 匹配触发词前剥离代码块 / 行内代码：
+ * 代码里的 `default` / `must` / 注释字样不应被当作用户偏好信号。
+ */
+export function stripCodeForTrigger(text: string): string {
+  return text
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`[^`\n]*`/g, " ");
+}
 
 /** 返回命中的关键词；未命中返回 null */
 export function matchMemoryTrigger(text: string): string | null {
   if (!text) return null;
-  const lower = text.toLowerCase();
+  const lower = stripCodeForTrigger(text).toLowerCase();
+  if (!lower.trim()) return null;
   for (const keyword of MEMORY_TRIGGER_KEYWORDS) {
     if (lower.includes(keyword.toLowerCase())) return keyword;
   }
@@ -510,10 +452,15 @@ function buildScopedPrompt(
         ? "你是 Nova 的记忆整理助手。请从对话中同时归纳两类长期记忆——全局记忆（跨项目生效的用户偏好）与员工记忆（只对当前数字员工成立的长期工作约定与偏好），并分别与已有记忆去重。"
         : "你是 Nova 的记忆整理助手。请从对话中同时归纳两类长期记忆——全局记忆（跨项目生效的用户偏好）与项目记忆（只对当前项目成立的长期知识），并分别与已有记忆去重。";
 
+  // 规则编号用自增计数器分配，避免按作用域组合手工推算导致重复 / 乱序
+  let ruleNo = 1;
+  const numbered = (text: string) => `${ruleNo++}. ${text}`;
   const ruleLines: string[] = [
-    `1. 先判作用域，再归纳内容：每条候选必须先确定 scope（${scopeLines
-      .map((line) => line.split("：")[0].replace("- ", ""))
-      .join(" / ")} ${scopeCount === 3 ? "三选一" : "二选一"}），不得把同一条内容同时写入多个作用域；`,
+    numbered(
+      `先判作用域，再归纳内容：每条候选必须先确定 scope（${scopeLines
+        .map((line) => line.split("：")[0].replace("- ", ""))
+        .join(" / ")} ${scopeCount === 3 ? "三选一" : "二选一"}），不得把同一条内容同时写入多个作用域；`,
+    ),
     "   判断依据是内容指向的主体，而不是当前回答者是谁：",
     "   - 换一个完全无关的项目、换一位回答者仍然成立 → global；",
   ];
@@ -532,34 +479,43 @@ function buildScopedPrompt(
   }
   ruleLines.push("   - 拿不准归属或都不成立 → 跳过该条，不要硬记；");
   ruleLines.push(
-    "2. 全局记忆只记录对所有回答者、所有项目成立的稳定偏好或纠偏反馈；不记：密钥/密码/Token、个人敏感信息、一次性任务状态、临时上下文、助手自己说的话" +
-      (project ? "、项目/代码库专属事实（属于 project）" : "") +
-      (employee ? "、只对该员工成立的要求（属于 employee）" : "") +
-      "；",
+    numbered(
+      "全局记忆只记录对所有回答者、所有项目成立的稳定偏好或纠偏反馈；不记：密钥/密码/Token、个人敏感信息、一次性任务状态、临时上下文、助手自己说的话" +
+        (project ? "、项目/代码库专属事实（属于 project）" : "") +
+        (employee ? "、只对该员工成立的要求（属于 employee）" : "") +
+        "；",
+    ),
   );
   if (project) {
     ruleLines.push(
-      "3. 项目记忆只记录当前项目长期稳定、有复用价值的项目知识；不记：仓库 README/CLAUDE.md/配置文件里已能直接看到的事实、一次性的任务进度/计划/待办、工具输出原文、大段代码、报错堆栈、密钥、用户个人偏好（属于 global）" +
-        (employee ? "、员工角色专属要求（属于 employee）" : "") +
-        "、助手自己说的话；",
+      numbered(
+        "项目记忆只记录当前项目长期稳定、有复用价值的项目知识；不记：仓库 README/CLAUDE.md/配置文件里已能直接看到的事实、一次性的任务进度/计划/待办、工具输出原文、大段代码、报错堆栈、密钥、用户个人偏好（属于 global）" +
+          (employee ? "、员工角色专属要求（属于 employee）" : "") +
+          "、助手自己说的话；",
+      ),
     );
   }
   if (employee) {
     ruleLines.push(
-      "4. 员工记忆只记录当前数字员工长期稳定的工作约定、偏好、踩坑与角色事实；不记：该员工的系统提示词 / 人设里已经写明的固定设定、一次性的任务进度/计划/待办、密钥、用户个人偏好（属于 global）" +
-        (project ? "、项目专属知识（属于 project）" : "") +
-        "、助手自己说的话；",
+      numbered(
+        "员工记忆只记录当前数字员工长期稳定的工作约定、偏好、踩坑与角色事实；不记：该员工的系统提示词 / 人设里已经写明的固定设定、一次性的任务进度/计划/待办、密钥、用户个人偏好（属于 global）" +
+          (project ? "、项目专属知识（属于 project）" : "") +
+          "、助手自己说的话；",
+      ),
     );
   }
-  const emptyRuleIndex = 2 + (project ? 1 : 0) + (employee ? 1 : 0);
   ruleLines.push(
-    `${emptyRuleIndex}. 如果本轮没有值得记录的内容，返回 {"ops": []}，不要硬凑；`,
+    numbered(`如果本轮没有值得记录的内容，返回 {"ops": []}，不要硬凑；`),
   );
   ruleLines.push(
-    `${emptyRuleIndex + 1}. 一条记忆只表达一个原子事实或偏好，用与用户本轮消息相同的语言写一句完整的话，不超过 200 字；`,
+    numbered(
+      "一条记忆只表达一个原子事实或偏好，用与用户本轮消息相同的语言写一句完整的话，不超过 200 字；",
+    ),
   );
   ruleLines.push(
-    `${emptyRuleIndex + 2}. 归纳候选后，先确定 scope，再分别与对应作用域的已有记忆中同一 scope、同一分类的条目做语义对比（不是字面匹配，而是意思是否相同）：`,
+    numbered(
+      "归纳候选后，先确定 scope，再分别与对应作用域的已有记忆中同一 scope、同一分类的条目做语义对比（不是字面匹配，而是意思是否相同）：",
+    ),
   );
   ruleLines.push('   - 没有语义等价的条目 → op="add"，targetId 填 ""；');
   ruleLines.push(
@@ -572,10 +528,14 @@ function buildScopedPrompt(
     '   - 已有等价内容，或候选只是重复 → op="skip"，targetId 填对应已有条目 id（没有则填 ""）；',
   );
   ruleLines.push(
-    `${emptyRuleIndex + 3}. 不得把不同主题合并成一条；不得用新候选替换语义不同的已有条目；targetId 必须来自与 scope 相同的已有记忆列表；`,
+    numbered(
+      "不得把不同主题合并成一条；不得用新候选替换语义不同的已有条目；targetId 必须来自与 scope 相同的已有记忆列表；",
+    ),
   );
   ruleLines.push(
-    `${emptyRuleIndex + 4}. importance 取 1-5（5 最重要）；confidence 取 0-1；reason 用一句话说明本次决策理由。`,
+    numbered(
+      "importance 取 1-5（5 最重要）；confidence 取 0-1；reason 用一句话说明本次决策理由。",
+    ),
   );
 
   const sections: string[] = [intro, ""];

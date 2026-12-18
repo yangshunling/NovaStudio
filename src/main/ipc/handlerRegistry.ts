@@ -179,5 +179,6 @@ export const HANDLER_REGISTRY = {
   "memory:update": "memory",
   "memory:delete": "memory",
   "memory:setPinned": "memory",
+  "memory:refreshSnapshots": "memory",
   "usage:export": "usage",
 } as const satisfies Record<IpcInvokeChannel, string>;

@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <a href="#session">会话工作台</a> · <a href="#workflow">工作流</a> · <a href="#employees">数字员工</a> · <a href="#assets">资产</a> · <a href="#workspace">工作区</a> · <a href="#usage">用量统计</a> · <a href="#local-first">本地优先</a>
+  <a href="#session">会话工作台</a> · <a href="#workflow">工作流</a> · <a href="#employees">数字员工</a> · <a href="#assets">资产</a> · <a href="#workspace">工作区</a> · <a href="#usage">用量统计</a> · <a href="#memory">记忆管理</a> · <a href="#local-first">本地优先</a>
 </p>
 
 ---
@@ -122,6 +122,22 @@ Skill、MCP、知识库与提示词统一沉淀为可引用的资产，按需绑
 - 筛选与导出：按来源、数字员工与模型筛选，一键导出 Excel 明细。
 - 费用以 CLI 回报为准；未回报时按模型价目估算。
 
+<a name="memory"></a>
+
+## 07 · 记忆管理
+
+全局、项目、员工三类记忆集中在一处：从对话中自动归档、按作用域筛选管理，并在新会话中自动注入。
+
+<p align="center"><a href="../../resources/preview/记忆管理.png"><img src="../../resources/preview/记忆管理.png" alt="记忆管理总览：全局、项目、员工三类记忆卡片与最近更新的记忆" width="100%"></a></p>
+
+<p align="center"><sub>总览 · 全局 / 项目 / 员工三类作用域 · 最近更新的记忆</sub></p>
+
+- 三类作用域：全局用户偏好、项目工作区知识、数字员工工作约定。
+- 每轮一次归档：模型先判断作用域归属再归纳总结，宿主校验、跨作用域去重后写入对应作用域。
+- 搜索与筛选：项目记忆按工作区 + 维度，员工记忆按员工 + 维度，全局记忆按维度筛选。
+- 单行卡片、置顶优先排序，支持置顶、编辑、删除，以及为任意作用域新建记忆。
+- 注入优先级：项目 > 员工 > 全局，各自独立预算与会话快照。
+
 <a name="local-first"></a>
 
 ## 本地优先
@@ -186,11 +202,10 @@ npm run package:linux # 打包 Linux AppImage / deb 到 release/
 - **工作区**：文件编辑、Git 与终端。
 - **可观测性**：本地用量账本、统计与 Excel 导出。
 - **交付**：Windows / macOS / Linux 打包、CI 发布与更新检测。
-- **全局记忆**：记忆管理页维护跨项目通用偏好。
+- **记忆管理**：全局、项目、员工三级记忆，支持在记忆页维护并从对话自动归档。
 
 ### 接下来
 
-- **员工记忆**：跨会话记住项目背景与偏好。
 - **AI 团队**：多员工分工协作、互相评审。
 - **智能组织**：以团队结构与分派规则让重复工作自动流转。
 

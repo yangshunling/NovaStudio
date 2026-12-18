@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <a href="#session">工作階段工作台</a> · <a href="#workflow">工作流程</a> · <a href="#employees">數位員工</a> · <a href="#assets">資產</a> · <a href="#workspace">工作區</a> · <a href="#usage">用量統計</a> · <a href="#local-first">本機優先</a>
+  <a href="#session">工作階段工作台</a> · <a href="#workflow">工作流程</a> · <a href="#employees">數位員工</a> · <a href="#assets">資產</a> · <a href="#workspace">工作區</a> · <a href="#usage">用量統計</a> · <a href="#memory">記憶管理</a> · <a href="#local-first">本機優先</a>
 </p>
 
 ---
@@ -122,6 +122,22 @@ Skill、MCP、知識庫與提示詞統一沉澱為可引用的資產，按需綁
 - 篩選與匯出：按來源、數位員工與模型篩選，一鍵匯出 Excel 明細。
 - 費用以 CLI 回報為準；未回報時按模型價目估算。
 
+<a name="memory"></a>
+
+## 07 · 記憶管理
+
+全域、專案、員工三類記憶集中在一處：從對話自動歸檔、按作用域篩選管理，並在新會話中自動注入。
+
+<p align="center"><a href="../../resources/preview/记忆管理.png"><img src="../../resources/preview/记忆管理.png" alt="記憶管理總覽：全域、專案、員工三類記憶卡片與最近更新的記憶" width="100%"></a></p>
+
+<p align="center"><sub>總覽 · 全域 / 專案 / 員工三類作用域 · 最近更新的記憶</sub></p>
+
+- 三類作用域：全域使用者偏好、專案工作區知識、數位員工工作約定。
+- 每輪一次歸檔：模型先判斷作用域歸屬再歸納總結，宿主校驗、跨作用域去重後寫入對應作用域。
+- 搜尋與篩選：專案記憶依工作區 + 維度，員工記憶依員工 + 維度，全域記憶依維度篩選。
+- 單行卡片、置頂優先排序，支援置頂、編輯、刪除，以及為任意作用域新增記憶。
+- 注入優先順序：專案 > 員工 > 全域，各自獨立預算與會話快照。
+
 <a name="local-first"></a>
 
 ## 本機優先
@@ -186,11 +202,10 @@ npm run package:linux # 打包 Linux AppImage / deb 到 release/
 - **工作區**：檔案編輯、Git 與終端機。
 - **可觀測性**：本機用量帳本、統計與 Excel 匯出。
 - **交付**：Windows / macOS / Linux 打包、CI 發布與更新檢查。
-- **全域記憶**：記憶管理頁維護跨專案通用偏好。
+- **記憶管理**：全域、專案、員工三級記憶，支援在記憶頁維護並從對話自動歸檔。
 
 ### 接下來
 
-- **員工記憶**：跨工作階段記住專案背景與偏好。
 - **AI 團隊**：多員工分工協作、互相評審。
 - **智慧組織**：以團隊結構與分派規則讓重複工作自動流轉。
 

@@ -80,7 +80,7 @@ function normalizeImportance(value: unknown): number {
   return Math.min(5, Math.max(1, Math.round(num)));
 }
 
-/** 校验并规整一条记忆草稿；v1 只接受全局作用域 */
+/** 校验并规整一条记忆草稿；分类按作用域白名单规整 */
 export function validateMemoryDraft(
   scope: MemoryScope,
   draft: Partial<MemoryDraft> | null | undefined,

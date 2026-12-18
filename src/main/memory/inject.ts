@@ -1,5 +1,5 @@
 /**
- * 记忆读取与注入（全局记忆 + 项目记忆）
+ * 记忆读取与注入（全局记忆 + 项目记忆 + 员工记忆）
  *
  * 规则：
  * - 置顶记忆必选；其余按重要度 / 更新时间取前 N 条；
@@ -14,7 +14,7 @@
  */
 
 import { existsSync } from "fs";
-import { mkdir, readFile, rename, rm, writeFile } from "fs/promises";
+import { mkdir, readdir, readFile, rename, rm, writeFile } from "fs/promises";
 import { dirname, join } from "path";
 import { RUNTIME_ROOT } from "../utils/runtime-paths";
 import { getDbContext } from "../db/default-context";
@@ -311,7 +311,7 @@ export async function resolveMemorySection(
     .join("\n\n");
 }
 
-/** 清空全部记忆时删除某会话的记忆快照（运行目录随会话删除也会一并清理） */
+/** 删除某会话的记忆快照（运行目录随会话删除也会一并清理） */
 export async function removeSessionMemorySnapshot(
   sessionId: string,
 ): Promise<void> {
@@ -319,4 +319,26 @@ export async function removeSessionMemorySnapshot(
     recursive: true,
     force: true,
   }).catch(() => {});
+}
+
+/**
+ * 清除全部会话的记忆快照（派生物，可安全重建）。
+ * 返回被清理的会话数；这些会话下次运行时将按最新已提交记忆重新编译快照。
+ */
+export async function clearAllMemorySnapshots(): Promise<number> {
+  let entries: Array<{ name: string; isDirectory(): boolean }>;
+  try {
+    entries = await readdir(RUNTIME_ROOT, { withFileTypes: true });
+  } catch {
+    return 0;
+  }
+  let cleared = 0;
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const memoryDir = join(RUNTIME_ROOT, entry.name, "memory");
+    if (!existsSync(memoryDir)) continue;
+    await removeSessionMemorySnapshot(entry.name);
+    cleared += 1;
+  }
+  return cleared;
 }

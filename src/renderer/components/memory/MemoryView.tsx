@@ -8,8 +8,8 @@
  * - 项目 / 员工记忆在「全部」下拉下跨工作区 / 跨员工聚合展示，卡片带作用域标签
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import {
   BookA,
   BookOpen,
@@ -19,6 +19,7 @@ import {
   FileText,
   FolderKanban,
   Heart,
+  Info,
   LayoutGrid,
   Lightbulb,
   ListChecks,
@@ -54,13 +55,20 @@ import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { useIpcSubscription } from "../../hooks/useIpcSubscription";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
+import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useT, type TFunction } from "../../i18n";
 import { toast } from "../../stores/toast";
 import { useMemoryStatusStore } from "../../stores/memoryStatus";
 import { Spinner } from "../ui/Spinner";
-import { ACCENT_TONES, type AccentTone } from "../ui/AccentSurface";
+import {
+  ACCENT_CARD_BASE,
+  ACCENT_TONES,
+  AccentCardDecor,
+  AccentIconTile,
+  type AccentTone,
+} from "../ui/AccentSurface";
 import { confirmDialog } from "../../stores/confirm";
-import { Page, PageBody, PageHeader } from "../ui/Page";
+import { Page, PageBody, PageHeader, type PageHue } from "../ui/Page";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { RefreshButton } from "../ui/RefreshButton";
@@ -101,15 +109,31 @@ const SCOPE_ICONS: Record<MemoryScopeKind, LucideIcon> = {
   employee: Briefcase,
 };
 
-/** 每个作用域的图标色与文本色（全局蓝 / 项目青绿 / 员工琥珀） */
+/**
+ * 作用域语义色（全局蓝 / 项目青绿 / 员工琥珀）。
+ * 仅表示作用域身份，与 UsageView 等处纯装饰性的 AccentTones 不共享语义。
+ */
 const SCOPE_TONES: Record<MemoryScopeKind, AccentTone> = {
   global: ACCENT_TONES.accent,
   project: ACCENT_TONES.teal,
   employee: ACCENT_TONES.amber,
 };
 
+/** 作用域 → 空态 / 页头使用的分区色 */
+const SCOPE_HUES: Record<MemoryScopeKind, PageHue> = {
+  global: "blue",
+  project: "teal",
+  employee: "amber",
+};
+
 /** 最近更新的记忆展示上限 */
 const RECENT_LIMIT = 20;
+/** 搜索输入防抖间隔（毫秒） */
+const SEARCH_DEBOUNCE_MS = 150;
+/** 总览定位到具体记忆后高亮的持续时间（毫秒） */
+const LOCATE_HIGHLIGHT_MS = 1800;
+/** 重要度选项（单选组键盘漫游使用字符串值） */
+const IMPORTANCE_VALUES: readonly string[] = ["1", "2", "3", "4", "5"];
 
 function statOf(items: readonly MemoryItem[]): MemoryScopeStat {
   return {
@@ -186,6 +210,48 @@ function sortMemories(items: readonly MemoryItem[]): MemoryItem[] {
 function matchesQuery(item: MemoryItem, query: string): boolean {
   const keyword = query.trim().toLowerCase();
   return !keyword || item.content.toLowerCase().includes(keyword);
+}
+
+/**
+ * 单选组键盘漫游：方向键 / Home / End 在选项间移动并立即选中，
+ * Tab 只在当前选中项停靠（与原生 radio 行为一致）。
+ */
+function handleRadioGroupKeyDown<T extends string>(
+  event: KeyboardEvent<HTMLButtonElement>,
+  values: readonly T[],
+  onSelect: (value: T) => void,
+): void {
+  const current = event.currentTarget.dataset.radioValue as T | undefined;
+  const index = current === undefined ? -1 : values.indexOf(current);
+  let next: number;
+  switch (event.key) {
+    case "ArrowRight":
+    case "ArrowDown":
+      next = (index + 1 + values.length) % values.length;
+      break;
+    case "ArrowLeft":
+    case "ArrowUp":
+      next = (index - 1 + values.length) % values.length;
+      break;
+    case "Home":
+      next = 0;
+      break;
+    case "End":
+      next = values.length - 1;
+      break;
+    default:
+      return;
+  }
+  if (values.length === 0) return;
+  event.preventDefault();
+  const value = values[next];
+  onSelect(value);
+  const group = event.currentTarget.closest('[role="radiogroup"]');
+  group
+    ?.querySelector<HTMLButtonElement>(
+      `[role="radio"][data-radio-value="${value}"]`,
+    )
+    ?.focus();
 }
 
 // ============================================================================
@@ -279,18 +345,26 @@ interface MemoryCardProps {
   scopeHint?: string;
   t: TFunction;
   locale: string;
+  /** 从总览定位过来时短暂高亮 */
+  highlighted?: boolean;
   onPin: (item: MemoryItem) => void;
   onEdit: (item: MemoryItem) => void;
   onDelete: (item: MemoryItem) => void;
 }
 
-function MemoryCard({
+/**
+ * 单条记忆卡片。
+ * memo 化 + 稳定的回调引用，搜索输入 / 切换筛选时未变化的卡片跳过重渲染；
+ * content-visibility 让离屏卡片跳过布局与绘制，列表增长后依然顺滑。
+ */
+const MemoryCard = memo(function MemoryCard({
   item,
   scopeKind,
   scopeName,
   scopeHint,
   t,
   locale,
+  highlighted = false,
   onPin,
   onEdit,
   onDelete,
@@ -299,18 +373,19 @@ function MemoryCard({
   const showScopeBadge =
     (scopeKind === "project" || scopeKind === "employee") && scopeName;
   const ScopeIcon = scopeKind === "employee" ? User : FolderKanban;
-  const scopeBadgeClass =
-    scopeKind === "employee"
-      ? "border-hue-amber/25 text-hue-amber"
-      : "border-hue-teal/25 text-hue-teal";
+  const scopeTone =
+    scopeKind === "project" || scopeKind === "employee"
+      ? SCOPE_TONES[scopeKind]
+      : null;
 
   return (
     <article
-      className={`relative min-w-0 rounded-xl border py-3.5 pl-[18px] pr-4 transition-colors ${
+      data-memory-id={item.id}
+      className={`relative min-w-0 rounded-xl border py-3.5 pl-[18px] pr-4 transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_84px] ${
         item.pinned
           ? "border-accent/40 bg-gradient-to-r from-accent/10 via-accent/[0.04] to-surface-2 hover:border-accent/60"
           : "border-border bg-surface-2 hover:border-border-strong"
-      }`}
+      } ${highlighted ? "ring-2 ring-accent/50" : ""}`}
     >
       {item.pinned && (
         <span
@@ -322,7 +397,7 @@ function MemoryCard({
         <div className="min-w-0 flex-1">
           <p
             title={item.content}
-            className="truncate ui-type-body text-text"
+            className="line-clamp-2 break-words ui-type-body text-text"
           >
             {item.content}
           </p>
@@ -332,7 +407,9 @@ function MemoryCard({
                 <span
                   tabIndex={0}
                   aria-label={scopeHint || scopeName || ""}
-                  className={`inline-flex max-w-[200px] items-center gap-1 rounded-md border bg-surface px-1.5 py-0.5 ui-type-sub ${scopeBadgeClass}`}
+                  className={`inline-flex max-w-[200px] items-center gap-1 rounded-md border px-1.5 py-0.5 ui-type-sub ${
+                    scopeTone?.badge ?? ""
+                  }`}
                 >
                   <ScopeIcon className="h-3 w-3 shrink-0" />
                   <span className="truncate">{scopeName}</span>
@@ -443,7 +520,7 @@ function MemoryCard({
       </div>
     </article>
   );
-}
+});
 
 // ============================================================================
 // 主视图
@@ -453,6 +530,7 @@ export function MemoryView() {
   const t = useT();
   const locale = useAppSettingsStore((s) => s.language);
   const memoryBuilding = useMemoryStatusStore((s) => s.building);
+  const activeArchives = useMemoryStatusStore((s) => s.activeSessions);
 
   const [view, setView] = useState<MemoryViewKey>("overview");
   const [projects, setProjects] = useState<Project[]>([]);
@@ -486,6 +564,19 @@ export function MemoryView() {
   const [targetKind, setTargetKind] = useState<MemoryScopeKind>("global");
   const [targetScopeId, setTargetScopeId] = useState("");
   const [saving, setSaving] = useState(false);
+  const [refreshingSnapshots, setRefreshingSnapshots] = useState(false);
+  /** 待定位的记忆 id（从总览「最近更新」跳转而来） */
+  const [focusItemId, setFocusItemId] = useState<string | null>(null);
+  /** 正在短暂高亮的记忆 id */
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
+
+  // 搜索防抖：清空时立即生效，输入时等停顿后再过滤
+  const debouncedGlobalQuery = useDebouncedValue(globalQuery, SEARCH_DEBOUNCE_MS);
+  const debouncedProjectQuery = useDebouncedValue(projectQuery, SEARCH_DEBOUNCE_MS);
+  const debouncedEmployeeQuery = useDebouncedValue(employeeQuery, SEARCH_DEBOUNCE_MS);
+  const appliedGlobalQuery = globalQuery.trim() === "" ? "" : debouncedGlobalQuery;
+  const appliedProjectQuery = projectQuery.trim() === "" ? "" : debouncedProjectQuery;
+  const appliedEmployeeQuery = employeeQuery.trim() === "" ? "" : debouncedEmployeeQuery;
 
   const projectById = useMemo(
     () => new Map(projects.map((project) => [project.id, project])),
@@ -525,10 +616,54 @@ export function MemoryView() {
     void loadAll(true);
   }, [loadAll]);
 
-  // 主进程推送：新增 / 修改 / 删除 / 置顶 / 自动归档后刷新
-  useIpcSubscription("memory:changed", () => {
+  // 主进程推送：自动归档等外部变更后刷新；本页自己的手动操作已就地更新，跳过避免双刷
+  useIpcSubscription("memory:changed", (payload) => {
+    if (payload.origin === "manual") return;
     void loadAll(false);
   });
+
+  // 从总览「最近更新」跳到目标视图后，滚动定位到对应卡片并短暂高亮
+  useEffect(() => {
+    if (!focusItemId || view === "overview") return;
+    const frame = window.requestAnimationFrame(() => {
+      const selector = `[data-memory-id="${focusItemId}"]`;
+      const el = document.querySelector<HTMLElement>(selector);
+      if (el) {
+        const reduceMotion = window.matchMedia(
+          "(prefers-reduced-motion: reduce)",
+        ).matches;
+        el.scrollIntoView({
+          block: "center",
+          behavior: reduceMotion ? "auto" : "smooth",
+        });
+        setHighlightedId(focusItemId);
+      }
+      setFocusItemId(null);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusItemId, view]);
+
+  useEffect(() => {
+    if (!highlightedId) return;
+    const timer = window.setTimeout(
+      () => setHighlightedId(null),
+      LOCATE_HIGHLIGHT_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [highlightedId]);
+
+  const refreshSnapshots = useCallback(async () => {
+    if (refreshingSnapshots) return;
+    setRefreshingSnapshots(true);
+    try {
+      const count = await ipc.refreshMemorySnapshots();
+      toast.success(t("memory.toast.snapshotsRefreshed", { count }));
+    } catch (err) {
+      toast.error(toMessage(err));
+    } finally {
+      setRefreshingSnapshots(false);
+    }
+  }, [refreshingSnapshots, t]);
 
   // 当前筛选的工作区 / 员工被删除时回到「全部」
   useEffect(() => {
@@ -612,10 +747,10 @@ export function MemoryView() {
         globalItems.filter(
           (item) =>
             (globalKind === "all" || item.kind === globalKind) &&
-            matchesQuery(item, globalQuery),
+            matchesQuery(item, appliedGlobalQuery),
         ),
       ),
-    [globalItems, globalKind, globalQuery],
+    [globalItems, globalKind, appliedGlobalQuery],
   );
   const filteredProjects = useMemo(
     () =>
@@ -624,10 +759,10 @@ export function MemoryView() {
           (item) =>
             (projectScope === "all" || item.scopeId === projectScope) &&
             (projectKind === "all" || item.kind === projectKind) &&
-            matchesQuery(item, projectQuery),
+            matchesQuery(item, appliedProjectQuery),
         ),
       ),
-    [projectItems, projectKind, projectQuery, projectScope],
+    [projectItems, projectKind, appliedProjectQuery, projectScope],
   );
   const filteredEmployees = useMemo(
     () =>
@@ -636,10 +771,10 @@ export function MemoryView() {
           (item) =>
             (employeeScope === "all" || item.scopeId === employeeScope) &&
             (employeeKind === "all" || item.kind === employeeKind) &&
-            matchesQuery(item, employeeQuery),
+            matchesQuery(item, appliedEmployeeQuery),
         ),
       ),
-    [employeeItems, employeeKind, employeeQuery, employeeScope],
+    [employeeItems, employeeKind, appliedEmployeeQuery, employeeScope],
   );
 
   const resetFilters = () => {
@@ -657,21 +792,21 @@ export function MemoryView() {
     }
   };
 
-  // ---- 本地列表维护 ----
-  const replaceMemory = (updated: MemoryItem) => {
+  // ---- 本地列表维护（useCallback 保持引用稳定，配合 MemoryCard memo） ----
+  const replaceMemory = useCallback((updated: MemoryItem) => {
     const patch = (list: MemoryItem[]) =>
       list.map((item) => (item.id === updated.id ? updated : item));
     setGlobalItems(patch);
     setProjectItems(patch);
     setEmployeeItems(patch);
-  };
-  const removeMemoryLocal = (id: string) => {
+  }, []);
+  const removeMemoryLocal = useCallback((id: string) => {
     const drop = (list: MemoryItem[]) =>
       list.filter((item) => item.id !== id);
     setGlobalItems(drop);
     setProjectItems(drop);
     setEmployeeItems(drop);
-  };
+  }, []);
 
   // ---- 弹窗 ----
   const openCreate = () => {
@@ -697,12 +832,12 @@ export function MemoryView() {
     setEditing({ mode: "create" });
   };
 
-  const openEdit = (item: MemoryItem) => {
+  const openEdit = useCallback((item: MemoryItem) => {
     setTargetKind(item.scopeKind);
     setTargetScopeId(item.scopeId);
     setDraft(draftFromItem(item));
     setEditing({ mode: "edit", item });
-  };
+  }, []);
 
   const closeDialog = () => {
     if (saving) return;
@@ -755,7 +890,24 @@ export function MemoryView() {
         }
         toast.success(t("memory.toast.created"));
       } else {
-        const updated = await ipc.updateMemory(editing.item.id, draft);
+        /*
+         * 仅在用户于弹窗内改动了置顶开关时才提交 pinned；未改动时缺省，
+         * 由宿主保留当前值，避免弹窗打开期间列表置顶的变更被旧快照覆盖。
+         */
+        const update =
+          draft.pinned !== editing.item.pinned
+            ? {
+                kind: draft.kind,
+                content: draft.content,
+                importance: draft.importance,
+                pinned: draft.pinned,
+              }
+            : {
+                kind: draft.kind,
+                content: draft.content,
+                importance: draft.importance,
+              };
+        const updated = await ipc.updateMemory(editing.item.id, update);
         if (!updated) throw new Error(t("memory.error.duplicate"));
         replaceMemory(updated);
         toast.success(t("memory.toast.saved"));
@@ -768,37 +920,56 @@ export function MemoryView() {
     }
   };
 
-  const togglePin = async (item: MemoryItem) => {
-    try {
-      const updated = await ipc.setMemoryPinned(item.id, !item.pinned);
-      if (updated) {
-        replaceMemory(updated);
-        toast.success(
-          t(updated.pinned ? "memory.toast.pinned" : "memory.toast.unpinned"),
-        );
+  const togglePin = useCallback(
+    async (item: MemoryItem) => {
+      try {
+        const updated = await ipc.setMemoryPinned(item.id, !item.pinned);
+        if (updated) {
+          replaceMemory(updated);
+          toast.success(
+            t(updated.pinned ? "memory.toast.pinned" : "memory.toast.unpinned"),
+          );
+        }
+      } catch (err) {
+        toast.error(toMessage(err));
       }
-    } catch (err) {
-      toast.error(toMessage(err));
-    }
-  };
+    },
+    [replaceMemory, t],
+  );
 
-  const remove = async (item: MemoryItem) => {
-    const ok = await confirmDialog({
-      title: t("memory.confirm.deleteTitle"),
-      message: t("memory.confirm.deleteMessage", { content: item.content }),
-      tone: "danger",
-      confirmLabel: t("common.delete"),
-    });
-    if (!ok) return;
-    try {
-      const deleted = await ipc.deleteMemory(item.id);
-      if (!deleted) throw new Error(t("empty.loadFailed"));
-      removeMemoryLocal(item.id);
-      toast.success(t("memory.toast.deleted"));
-    } catch (err) {
-      toast.error(toMessage(err));
-    }
-  };
+  const remove = useCallback(
+    async (item: MemoryItem) => {
+      const ok = await confirmDialog({
+        title: t("memory.confirm.deleteTitle"),
+        message: t("memory.confirm.deleteMessage", { content: item.content }),
+        tone: "danger",
+        confirmLabel: t("common.delete"),
+      });
+      if (!ok) return;
+      try {
+        const deleted = await ipc.deleteMemory(item.id);
+        if (!deleted) throw new Error(t("memory.error.deleteFailed"));
+        removeMemoryLocal(item.id);
+        toast.success(t("memory.toast.deleted"));
+      } catch (err) {
+        toast.error(toMessage(err));
+      }
+    },
+    [removeMemoryLocal, t],
+  );
+
+  const handlePin = useCallback(
+    (item: MemoryItem) => {
+      void togglePin(item);
+    },
+    [togglePin],
+  );
+  const handleDelete = useCallback(
+    (item: MemoryItem) => {
+      void remove(item);
+    },
+    [remove],
+  );
 
   // ---- 通用渲染片段 ----
   const renderMemoryCard = (
@@ -825,9 +996,10 @@ export function MemoryView() {
         scopeHint={scopeHint}
         t={t}
         locale={locale}
-        onPin={(target) => void togglePin(target)}
+        highlighted={highlightedId === item.id}
+        onPin={handlePin}
         onEdit={openEdit}
-        onDelete={(target) => void remove(target)}
+        onDelete={handleDelete}
       />
     );
   };
@@ -909,31 +1081,17 @@ export function MemoryView() {
               key={card.viewKey}
               type="button"
               onClick={() => setView(card.viewKey)}
-              className={`group relative flex flex-col overflow-hidden rounded-xl border border-border bg-gradient-to-b from-surface-2 to-surface/80 p-card text-left text-text shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg ${tone.hoverBorder}`}
+              className={`${ACCENT_CARD_BASE} flex flex-col p-card text-left text-text transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:shadow-lg ${tone.hoverBorder}`}
             >
-              {/* 顶部高光线：随作用域着色 */}
-              <span
-                aria-hidden
-                className={`pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent to-transparent ${tone.topLine}`}
-              />
-              {/* 右上角柔和光晕 */}
-              <span
-                aria-hidden
-                className={`pointer-events-none absolute -right-12 -top-14 h-36 w-36 rounded-full opacity-40 blur-3xl transition-all duration-300 group-hover:scale-110 group-hover:opacity-75 ${tone.glow}`}
-              />
-              {/* 右下角水印图标 */}
-              <Icon
-                aria-hidden
-                className={`pointer-events-none absolute -bottom-5 -right-3 h-24 w-24 opacity-[0.06] transition-opacity duration-300 group-hover:opacity-[0.11] ${tone.text}`}
-              />
+              <AccentCardDecor tone={tone} icon={Icon} />
 
               <div className="relative flex items-center gap-3">
-                <span
-                  aria-hidden
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br shadow-sm ring-1 ring-inset ${tone.tile} ${tone.ring}`}
-                >
-                  <Icon className="h-5 w-5" />
-                </span>
+                <AccentIconTile
+                  tone={tone}
+                  icon={Icon}
+                  className="h-10 w-10 rounded-xl"
+                  iconClassName="h-5 w-5"
+                />
                 <div className="min-w-0 flex-1">
                   <div className="truncate ui-type-title font-semibold text-text">
                     {card.title}
@@ -980,6 +1138,27 @@ export function MemoryView() {
     );
   };
 
+  /** 总览点击某条最近记忆：切到对应作用域视图、清掉该视图筛选并定位到该卡片 */
+  const openRecentEntry = (entry: {
+    item: MemoryItem;
+    viewKey: MemoryViewKey;
+  }) => {
+    if (entry.viewKey === "global") {
+      setGlobalQuery("");
+      setGlobalKind("all");
+    } else if (entry.viewKey === "projects") {
+      setProjectQuery("");
+      setProjectScope("all");
+      setProjectKind("all");
+    } else {
+      setEmployeeQuery("");
+      setEmployeeScope("all");
+      setEmployeeKind("all");
+    }
+    setView(entry.viewKey);
+    setFocusItemId(entry.item.id);
+  };
+
   const renderOverview = () => (
     <div className="mx-auto flex w-full max-w-[980px] flex-col gap-5">
       <div className="flex flex-col gap-1 px-0.5">
@@ -1003,7 +1182,7 @@ export function MemoryView() {
       {recentEntries.length === 0 ? (
         <EmptyState
           icon={<Brain className="h-4 w-4" />}
-          hue="blue"
+          hue={SCOPE_HUES.global}
           title={t("memory.empty.title")}
           description={t("memory.empty.description")}
           action={
@@ -1025,7 +1204,7 @@ export function MemoryView() {
               <button
                 key={entry.item.id}
                 type="button"
-                onClick={() => setView(entry.viewKey)}
+                onClick={() => openRecentEntry(entry)}
                 className="flex w-full items-start gap-3 rounded-xl border border-border bg-surface-2 px-3.5 py-3 text-left text-text transition-colors hover:border-border-strong hover:bg-surface-hover/40"
               >
                 <span className="min-w-0 flex-1">
@@ -1204,15 +1383,26 @@ export function MemoryView() {
       );
     }
 
+    const hue = SCOPE_HUES[scopeKind];
     const emptyAll = stat.total === 0;
-    const emptyTitle =
-      view === "global"
+    // 还没有工作区 / 数字员工时，不给出注定无法保存的「新建」入口，改为引导说明
+    const missingTarget =
+      (scopeKind === "project" && projects.length === 0) ||
+      (scopeKind === "employee" && employees.length === 0);
+    const emptyTitle = missingTarget
+      ? scopeKind === "project"
+        ? t("memory.scope.noProjects")
+        : t("memory.scope.noEmployees")
+      : view === "global"
         ? t("memory.empty.title")
         : view === "projects"
           ? t("memory.empty.title.project")
           : t("memory.empty.title.employee");
-    const emptyDescription =
-      view === "global"
+    const emptyDescription = missingTarget
+      ? scopeKind === "project"
+        ? t("memory.empty.noProjectsDescription")
+        : t("memory.empty.noEmployeesDescription")
+      : view === "global"
         ? t("memory.empty.description")
         : view === "projects"
           ? t("memory.empty.description.project")
@@ -1229,12 +1419,12 @@ export function MemoryView() {
         {/* 总览卡片：放在最上面 */}
         <section className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl border border-border bg-surface-2 px-card py-3.5">
           <div className="flex min-w-0 items-center gap-3">
-            <span
-              aria-hidden
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tone.icon}`}
-            >
-              <ScopeIcon className="h-4 w-4" />
-            </span>
+            <AccentIconTile
+              tone={tone}
+              icon={ScopeIcon}
+              className="h-9 w-9 rounded-xl"
+              iconClassName="h-4 w-4"
+            />
             <div className="min-w-0">
               <h2 className="ui-type-title text-text">
                 {scopeTitleFor(t, scopeKind)}
@@ -1257,23 +1447,25 @@ export function MemoryView() {
         {emptyAll ? (
           <EmptyState
             icon={<ScopeIcon className="h-4 w-4" />}
-            hue="blue"
+            hue={hue}
             title={emptyTitle}
             description={emptyDescription}
             action={
-              <Button
-                variant="primary"
-                icon={<Plus className="h-4 w-4" />}
-                onClick={openCreate}
-              >
-                {emptyAction}
-              </Button>
+              missingTarget ? undefined : (
+                <Button
+                  variant="primary"
+                  icon={<Plus className="h-4 w-4" />}
+                  onClick={openCreate}
+                >
+                  {emptyAction}
+                </Button>
+              )
             }
           />
         ) : items.length === 0 ? (
           <EmptyState
-            icon={<Brain className="h-4 w-4" />}
-            hue="blue"
+            icon={<ScopeIcon className="h-4 w-4" />}
+            hue={hue}
             title={t("memory.filterEmpty.title")}
             description={t("memory.filterEmpty.description")}
             action={
@@ -1365,6 +1557,27 @@ export function MemoryView() {
     { kind: "employee", label: t("memory.dialog.target.employee") },
   ];
 
+  /** 快照生效说明 + 刷新入口：让记忆改动能立即作用于已开始的会话 */
+  const renderSnapshotHint = () => (
+    <div className="mx-auto mb-4 flex w-full max-w-[980px] flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-border bg-surface-2/60 px-3 py-2">
+      <span className="flex min-w-0 items-start gap-2 ui-type-note text-text-muted">
+        <Info
+          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-text-faint"
+          aria-hidden
+        />
+        <span>{t("memory.snapshot.hint")}</span>
+      </span>
+      <Button
+        variant="ghost"
+        size="sm"
+        loading={refreshingSnapshots}
+        onClick={() => void refreshSnapshots()}
+      >
+        {t("memory.snapshot.refresh")}
+      </Button>
+    </div>
+  );
+
   return (
     <Page>
       <PageHeader
@@ -1382,7 +1595,9 @@ export function MemoryView() {
                 className="inline-flex items-center gap-1.5 rounded-md border border-accent/30 bg-accent-soft px-2 py-1 ui-type-note text-accent"
               >
                 <Spinner className="h-3 w-3" />
-                {t("memory.building")}
+                {activeArchives > 1
+                  ? t("memory.building.count", { count: activeArchives })
+                  : t("memory.building")}
               </span>
             )}
             <RefreshButton
@@ -1471,10 +1686,11 @@ export function MemoryView() {
               <LoadingState className="h-full" />
             ) : error ? (
               <ErrorState message={error} onRetry={() => void loadAll(true)} />
-            ) : view === "overview" ? (
-              renderOverview()
             ) : (
-              renderMemoryView()
+              <>
+                {renderSnapshotHint()}
+                {view === "overview" ? renderOverview() : renderMemoryView()}
+              </>
             )}
           </div>
         </div>
@@ -1572,16 +1788,19 @@ export function MemoryView() {
             <textarea
               id="memory-content-input"
               rows={3}
-              maxLength={MEMORY_CONTENT_MAX_LENGTH}
               autoFocus
               value={draft.content}
               placeholder={contentPlaceholder}
-              onChange={(event) =>
-                setDraft((current) => ({
-                  ...current,
-                  content: event.target.value,
-                }))
-              }
+              onChange={(event) => {
+                // 按 Unicode 码点截断，与字数统计及宿主校验口径一致；
+                // 原生 maxLength 按 UTF-16 码元计，会把 emoji 当成 2 个字符
+                const chars = Array.from(event.target.value);
+                const content =
+                  chars.length > MEMORY_CONTENT_MAX_LENGTH
+                    ? chars.slice(0, MEMORY_CONTENT_MAX_LENGTH).join("")
+                    : event.target.value;
+                setDraft((current) => ({ ...current, content }));
+              }}
               className="ui-ring w-full resize-none rounded-xl border border-input-border bg-input-bg px-3.5 py-3 ui-type-body leading-relaxed text-text outline-none transition-colors placeholder:text-placeholder focus:border-input-border-focus"
             />
             <p className="mt-1.5 ui-type-note text-text-muted">{contentTip}</p>
@@ -1609,8 +1828,15 @@ export function MemoryView() {
                     type="button"
                     role="radio"
                     aria-checked={active}
+                    tabIndex={active ? 0 : -1}
+                    data-radio-value={kind}
                     onClick={() =>
                       setDraft((current) => ({ ...current, kind }))
+                    }
+                    onKeyDown={(event) =>
+                      handleRadioGroupKeyDown(event, dialogKinds, (nextKind) =>
+                        setDraft((current) => ({ ...current, kind: nextKind })),
+                      )
                     }
                     className={`group flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${
                       active
@@ -1663,11 +1889,24 @@ export function MemoryView() {
                     type="button"
                     role="radio"
                     aria-checked={active}
+                    tabIndex={active ? 0 : -1}
+                    data-radio-value={String(level)}
                     onClick={() =>
                       setDraft((current) => ({
                         ...current,
                         importance: level,
                       }))
+                    }
+                    onKeyDown={(event) =>
+                      handleRadioGroupKeyDown(
+                        event,
+                        IMPORTANCE_VALUES,
+                        (value) =>
+                          setDraft((current) => ({
+                            ...current,
+                            importance: Number(value),
+                          })),
+                      )
                     }
                     className={`flex h-10 items-center justify-center gap-1.5 rounded-lg border ui-type-body font-medium tabular-nums transition-colors ${
                       active

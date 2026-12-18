@@ -1,10 +1,11 @@
 /**
  * 记忆作用域与分类常量（主进程 / 渲染进程共用）
  *
- * - 作用域：global（全局记忆）、project（项目 / 工作区记忆）已启用；
- *   employee 为后续员工记忆预留
+ * - 作用域：global（全局记忆）、project（项目 / 工作区记忆）、
+ *   employee（数字员工记忆）
  * - 全局记忆分类：6+1，同时作为抽取模型的偏好分析维度
  * - 项目记忆分类：5+1，作为项目记忆抽取维度
+ * - 员工记忆分类：4+1，作为员工记忆抽取维度
  */
 
 import type {
@@ -67,7 +68,7 @@ export const ALL_MEMORY_KINDS: readonly MemoryKind[] = Array.from(
   ]),
 );
 
-/** 各作用域允许的分类；员工分类为后续扩展预留 */
+/** 各作用域允许的分类 */
 export const MEMORY_KINDS_BY_SCOPE: Record<
   MemoryScopeKind,
   readonly MemoryKind[]

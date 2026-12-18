@@ -4,7 +4,7 @@
  * 数据库是唯一事实来源；这里按作用域生成人类 / Agent 可读的 Markdown：
  *
  *   ~/.novastudio/memory/global.md
- *   ~/.novastudio/memory/employee/<id>.md   （后续扩展）
+ *   ~/.novastudio/memory/employee/<id>.md   （员工记忆）
  *   ~/.novastudio/memory/project/<id>.md    （项目记忆）
  *
  * 只由主进程写入；Agent 不允许直接编辑。文件失败不影响数据库写入。
@@ -14,6 +14,7 @@ import { existsSync } from "fs";
 import { mkdir, rename, rm, writeFile } from "fs/promises";
 import { dirname, join } from "path";
 import { DATA_DIR } from "../utils/paths";
+import { createSerialQueue } from "../utils/serial-queue";
 import type { DbContext } from "../db/context";
 import { listActiveMemories } from "../db/repositories/memories";
 import { getProject } from "../db/repositories/projects";
@@ -98,7 +99,7 @@ export function memoryRootDir(): string {
   return join(DATA_DIR, "memory");
 }
 
-/** 作用域 → 物化文件路径（预留员工 / 项目作用域） */
+/** 作用域 → 物化文件路径 */
 export function memoryFilePath(scope: MemoryScope): string {
   if (scope.kind === "employee") {
     return join(memoryRootDir(), "employee", `${scope.id}.md`);
@@ -184,34 +185,40 @@ async function writeFileAtomic(path: string, content: string): Promise<void> {
   }
 }
 
+/**
+ * 物化写入队列：按文件路径串行。
+ *
+ * 物化是「读 DB → 写文件」的派生流程，并发调用（多会话同时归档 / 归档与
+ * 手动编辑撞车）时若不串行，先读后写的任务可能后落盘，把已提交的新记忆
+ * 覆盖成旧快照。
+ */
+const enqueueMaterialize = createSerialQueue<string>();
+
 /** 重建全局记忆物化文件；失败只记日志，不影响主流程 */
 export async function materializeGlobalMemory(ctx: DbContext): Promise<void> {
-  try {
-    const items = listActiveMemories(ctx, GLOBAL_SCOPE);
-    await writeFileAtomic(globalMemoryFilePath(), renderMemoryMarkdown(items));
-  } catch (err) {
-    console.warn("[memory] 重建 global.md 失败：", err);
-  }
+  await materializeScopeMemory(ctx, GLOBAL_SCOPE);
 }
 
-/** 写入任意作用域的物化文件（全局 / 项目 / 后续员工复用） */
+/** 写入任意作用域的物化文件（全局 / 项目 / 员工） */
 export async function materializeScopeMemory(
   ctx: DbContext,
   scope: MemoryScope,
 ): Promise<void> {
-  try {
-    let projectName: string | undefined;
-    if (scope.kind === "project") {
-      const project = getProject(ctx, scope.id);
-      if (!project) return;
-      projectName = project.name;
+  await enqueueMaterialize(memoryFilePath(scope), async () => {
+    try {
+      let projectName: string | undefined;
+      if (scope.kind === "project") {
+        const project = getProject(ctx, scope.id);
+        if (!project) return;
+        projectName = project.name;
+      }
+      const items = listActiveMemories(ctx, scope);
+      const content = renderMemoryMarkdown(items, scope, projectName);
+      await writeFileAtomic(memoryFilePath(scope), content);
+    } catch (err) {
+      console.warn(`[memory] 重建 ${scope.kind} 记忆文件失败：`, err);
     }
-    const items = listActiveMemories(ctx, scope);
-    const content = renderMemoryMarkdown(items, scope, projectName);
-    await writeFileAtomic(memoryFilePath(scope), content);
-  } catch (err) {
-    console.warn(`[memory] 重建 ${scope.kind} 记忆文件失败：`, err);
-  }
+  });
 }
 
 export async function removeGlobalMemoryFile(): Promise<void> {

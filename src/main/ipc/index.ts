@@ -140,9 +140,10 @@ export function initIpcHandlers(window: BrowserWindow): void {
       // 自动归档：仅聊天会话；异步旁路，任何失败都不影响对话主流程
       if (source === "chat") {
         scheduleMemoryArchive(ctx, sessionId, {
-          onChanged: () => push("memory:changed", { at: Date.now() }),
-          onStatusChange: (building) =>
-            push("memory:archiveStatus", { building }),
+          onChanged: () =>
+            push("memory:changed", { at: Date.now(), origin: "archive" }),
+          onStatusChange: (building, activeSessions) =>
+            push("memory:archiveStatus", { building, activeSessions }),
         });
       }
     },

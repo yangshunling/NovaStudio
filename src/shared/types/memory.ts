@@ -1,8 +1,8 @@
 /**
  * 记忆领域模型
  *
- * 作用域：global（全局记忆）与 project（项目 / 工作区记忆）已启用；
- * employee 为后续员工记忆预留。
+ * 作用域：global（全局记忆）、project（项目 / 工作区记忆）、
+ * employee（数字员工记忆）。
  */
 
 export type MemoryScopeKind = "global" | "employee" | "project";
@@ -26,7 +26,7 @@ export type ProjectMemoryKind =
   | "term"
   | "other";
 
-/** 员工记忆分类（预留） */
+/** 员工记忆分类 */
 export type EmployeeMemoryKind =
   | "preference"
   | "convention"
@@ -79,10 +79,22 @@ export interface MemoryStats {
   employees: Record<string, MemoryScopeStat>;
 }
 
-/** 手动新建 / 编辑记忆时提交的草稿 */
+/** 手动新建记忆时提交的草稿 */
 export interface MemoryDraft {
   kind: MemoryKind;
   content: string;
   importance: number;
   pinned: boolean;
+}
+
+/**
+ * 编辑记忆时提交的草稿。
+ * pinned 为可选：缺省表示「保持当前置顶状态不变」，避免编辑弹窗里的旧快照
+ * 把期间通过列表 / 归档改过的置顶状态覆盖回去。
+ */
+export interface MemoryDraftUpdate {
+  kind: MemoryKind;
+  content: string;
+  importance: number;
+  pinned?: boolean;
 }

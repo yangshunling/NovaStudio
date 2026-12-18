@@ -1,12 +1,12 @@
 /**
- * 记忆管理 IPC（全局记忆 + 项目记忆）
+ * 记忆管理 IPC（全局记忆 + 项目记忆 + 员工记忆）
  *
  * 手动增删改查 + 置顶。所有写入都在宿主侧校验（分类、长度、
  * 敏感信息、内容哈希去重），落库后重建对应作用域的物化文件
- * （global.md / project/<id>.md）并推送 memory:changed。
+ * （global.md / project/<id>.md / employee/<id>.md）并推送 memory:changed。
  *
- * 作用域按 (scopeKind, scopeId) 传参：global / '' 与 project / <projects.id>；
- * 员工记忆后续沿用同一组通道。
+ * 作用域按 (scopeKind, scopeId) 传参：global / ''、project / <projects.id>、
+ * employee / <employees.id>。
  */
 
 import { getDbContext } from "../../db/default-context";
@@ -24,6 +24,7 @@ import {
 import { getProject } from "../../db/repositories/projects";
 import { getDigitalEmployee } from "../../db/repositories/employees";
 import { materializeScopeMemory } from "../../memory/store";
+import { clearAllMemorySnapshots } from "../../memory/inject";
 import { validateMemoryDraft } from "../../memory/rules";
 import type { MemoryScopeStat, MemoryStats } from "../../../shared/types";
 import {
@@ -41,10 +42,11 @@ import { push } from "../push";
 import { t } from "../../i18n";
 
 async function notifyChanged(): Promise<void> {
-  push("memory:changed", { at: Date.now() });
+  // origin=manual：本窗口的列表已就地更新，渲染层据此避免重复全量拉取
+  push("memory:changed", { at: Date.now(), origin: "manual" });
 }
 
-/** 允许 global / project；员工作用域未开放，非法参数直接拒绝 */
+/** 解析并校验作用域（global / project / employee），非法或目标不存在直接拒绝 */
 function resolveScope(scopeKind: unknown, scopeId: unknown): MemoryScope {
   if (!isMemoryScopeKind(scopeKind)) {
     throw new Error(t("memory.error.badScope"));
@@ -160,7 +162,10 @@ export function registerMemoryHandlers(): void {
     const existing = getMemory(ctx, id);
     if (!existing) return null;
     const scope: MemoryScope = { kind: existing.scopeKind, id: existing.scopeId };
-    const validated = validateDraft(scope, draft);
+    // pinned 缺省表示保持不变，避免编辑弹窗的旧快照覆盖期间变更过的置顶状态
+    const pinned =
+      typeof draft.pinned === "boolean" ? draft.pinned : existing.pinned;
+    const validated = validateDraft(scope, { ...draft, pinned });
     if (
       findActiveByHash(ctx, scope, validated.contentHash, existing.id)
     ) {
@@ -201,4 +206,6 @@ export function registerMemoryHandlers(): void {
     return item;
   });
 
+  /** 清除已开始会话冻结的记忆快照，让记忆改动在它们下一轮对话生效 */
+  handle("memory:refreshSnapshots", () => clearAllMemorySnapshots());
 }

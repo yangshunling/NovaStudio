@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <a href="#session">Espacio de sesión</a> · <a href="#workflow">Flujos de trabajo</a> · <a href="#employees">Empleados digitales</a> · <a href="#assets">Recursos</a> · <a href="#workspace">Espacio de trabajo</a> · <a href="#usage">Estadísticas de uso</a> · <a href="#local-first">Local-first</a>
+  <a href="#session">Espacio de sesión</a> · <a href="#workflow">Flujos de trabajo</a> · <a href="#employees">Empleados digitales</a> · <a href="#assets">Recursos</a> · <a href="#workspace">Espacio de trabajo</a> · <a href="#usage">Estadísticas de uso</a> · <a href="#memory">Gestión de memoria</a> · <a href="#local-first">Local-first</a>
 </p>
 
 ---
@@ -122,6 +122,22 @@ Cada chat, flujo de trabajo y ejecución automatizada se registra en un libro de
 - Filtros y exportación: filtra por origen, empleado digital y modelo y exporta los detalles a Excel con un clic.
 - El coste proviene del informe del CLI cuando está disponible; si no, se estima según el precio del modelo.
 
+<a name="memory"></a>
+
+## 07 · Gestión de memoria
+
+Memoria global, de proyecto y de empleado en un solo lugar: extraída de las conversaciones, filtrada por ámbito e inyectada automáticamente en las nuevas sesiones.
+
+<p align="center"><a href="../../resources/preview/记忆管理.png"><img src="../../resources/preview/记忆管理.png" alt="Resumen de gestión de memoria: tarjetas de memoria global, de proyecto y de empleado con memorias actualizadas recientemente" width="100%"></a></p>
+
+<p align="center"><sub>Resumen · recuento global / proyecto / empleado · memorias actualizadas recientemente</sub></p>
+
+- Tres ámbitos: preferencias globales del usuario, conocimiento del proyecto por espacio de trabajo y convenciones de trabajo por empleado digital.
+- Un archivado por turno: el modelo decide primero el ámbito y luego resume; el host valida, deduplica entre ámbitos y escribe en el ámbito correcto.
+- Búsqueda y filtros: memoria de proyecto por espacio de trabajo y categoría, memoria de empleado por empleado y categoría, y memoria global por categoría.
+- Tarjetas de una línea con fijadas primero; fijar, editar, eliminar o crear memorias en cualquier ámbito.
+- Prioridad de inyección: proyecto > empleado > global, cada ámbito con su propio presupuesto y instantánea de sesión.
+
 <a name="local-first"></a>
 
 ## Local-first
@@ -186,11 +202,10 @@ npm run package:linux # Empaquetar AppImage / deb de Linux en release/
 - **Espacio de trabajo**: edición de archivos, Git y terminal.
 - **Observabilidad**: libro de uso local, estadísticas y exportación a Excel.
 - **Entrega**: paquetes para Windows / macOS / Linux, lanzamientos con CI y comprobación de actualizaciones.
-- **Memoria global**: gestiona preferencias comunes entre proyectos en la página de memoria.
+- **Memoria**: memoria global, de proyecto y de empleado, gestionable en la página de memoria y extraída automáticamente de las conversaciones.
 
 ### Próximamente
 
-- **Memoria de empleados**: recordar el contexto del proyecto y las preferencias entre sesiones.
 - **Equipos de IA**: varios empleados colaboran con roles, traspasos y revisión mutua.
 - **Organización inteligente**: estructura de equipo y reglas de asignación para automatizar el trabajo recurrente.
 
