@@ -18,7 +18,6 @@ import claudeAvatarUrl from "../../assets/claude.png";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Button } from "../ui/Button";
 import { Field, TextInput } from "../ui/Field";
-import { RolePill } from "../ui/RolePill";
 import { EmployeeAvatar } from "../employees/EmployeeAvatar";
 import { WorkspacePicker } from "./WorkspacePicker";
 
@@ -122,24 +121,7 @@ export function GroupCreateDialog({
           label={t("groups.create.membersLabel")}
           hint={t("groups.create.membersHint", { count: selected.size })}
         >
-          <div className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
-            {/* 固定成员：通用助手 */}
-            <div className="flex items-center gap-2.5 rounded-lg border border-border/60 bg-surface-2/40 px-2.5 py-2">
-              <img
-                src={claudeAvatarUrl}
-                alt={DEFAULT_ASSISTANT.name}
-                className="h-7 w-7 shrink-0 rounded-lg object-cover ring-1 ring-border"
-              />
-              <div className="min-w-0 flex-1">
-                <div className="truncate ui-type-item text-text">
-                  {DEFAULT_ASSISTANT.name}
-                </div>
-                <div className="truncate ui-type-sub text-text-muted">
-                  {t("groups.members.fixedRole")}
-                </div>
-              </div>
-              <Check className="h-4 w-4 shrink-0 text-text-muted" />
-            </div>
+          <div className="max-h-56 overflow-y-auto rounded-lg border border-border/60 p-1">
             {loading && enabledEmployees.length === 0 ? (
               <p className="px-1 py-2 ui-type-note text-text-muted">
                 {t("groups.members.loading")}
@@ -149,45 +131,51 @@ export function GroupCreateDialog({
                 {t("groups.create.noEmployees")}
               </p>
             ) : (
-              enabledEmployees.map((employee) => {
-                const active = selected.has(employee.id);
-                return (
-                  <button
-                    key={employee.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => toggleMember(employee.id)}
-                    className={`flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left transition-colors ${
-                      active
-                        ? "border-accent/60 bg-accent/5"
-                        : "border-border/60 hover:bg-surface-hover"
-                    }`}
-                  >
-                    <EmployeeAvatar employee={employee} size={28} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate ui-type-item text-text">
-                        {employee.name}
-                      </span>
-                      <span className="mt-0.5 flex min-w-0">
-                        <RolePill
-                          role={employee.role || t("chat.employee.fallbackRole")}
-                          className="max-w-full"
-                          maxWidth="max-w-full"
-                        />
-                      </span>
-                    </span>
-                    <span
-                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(72px,1fr))] gap-1">
+                {/* 固定成员：通用助手 */}
+                <div className="flex min-w-0 flex-col items-center gap-0.5 rounded-lg border border-border/60 bg-surface-2/40 px-0.5 pb-1 pt-1.5">
+                  <img
+                    src={claudeAvatarUrl}
+                    alt={DEFAULT_ASSISTANT.name}
+                    className="h-9 w-9 shrink-0 rounded-lg object-cover ring-1 ring-border"
+                  />
+                  <span className="max-w-full truncate ui-type-sub leading-tight text-text">
+                    {DEFAULT_ASSISTANT.name}
+                  </span>
+                  <span className="max-w-full truncate ui-type-sub leading-tight text-text-muted">
+                    {t("groups.members.fixedRole")}
+                  </span>
+                </div>
+                {enabledEmployees.map((employee) => {
+                  const active = selected.has(employee.id);
+                  return (
+                    <button
+                      key={employee.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleMember(employee.id)}
+                      className={`relative flex min-w-0 flex-col items-center gap-0.5 rounded-lg border px-0.5 pb-1 pt-1.5 transition-colors ${
                         active
-                          ? "border-accent bg-accent text-on-accent"
-                          : "border-border text-transparent"
+                          ? "border-accent/60 bg-accent/5"
+                          : "border-transparent hover:bg-surface-hover"
                       }`}
                     >
-                      <Check className="h-3 w-3" />
-                    </span>
-                  </button>
-                );
-              })
+                      <EmployeeAvatar employee={employee} size={36} />
+                      <span className="max-w-full truncate ui-type-sub leading-tight text-text">
+                        {employee.name}
+                      </span>
+                      <span className="max-w-full truncate ui-type-sub leading-tight text-text-muted">
+                        {employee.role || t("chat.employee.fallbackRole")}
+                      </span>
+                      {active && (
+                        <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-on-accent">
+                          <Check className="h-2.5 w-2.5" />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </div>
         </Field>

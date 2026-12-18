@@ -38,6 +38,23 @@ export function createRuntimeActions(
     });
   };
 
+  /** 把运行期间暂存的群事件（成员加入 / 移出）补到消息流末尾 */
+  const flushPendingGroupEvents = (sessionId: string): void => {
+    set((s) => {
+      const pending = s.pendingGroupEventsBySession[sessionId];
+      if (!pending || pending.length === 0) return s;
+      const pendingGroupEventsBySession = { ...s.pendingGroupEventsBySession };
+      delete pendingGroupEventsBySession[sessionId];
+      return {
+        messagesBySession: {
+          ...s.messagesBySession,
+          [sessionId]: [...(s.messagesBySession[sessionId] ?? []), ...pending],
+        },
+        pendingGroupEventsBySession,
+      };
+    });
+  };
+
   return {
     _onEvent: ({ sessionId, event }) => {
       /*
@@ -82,6 +99,8 @@ export function createRuntimeActions(
       const last = memory[memory.length - 1];
       const hasUserMessage = memory.some((message) => message.role === "user");
       const complete = last?.role === "assistant" && hasUserMessage;
+      // 运行期间到达的群事件统一补在助手消息之后，不打断流式过程
+      flushPendingGroupEvents(data.sessionId);
 
       if (complete) {
         // 仅就地更新本会话的 updatedAt / messageCount，不整表重载
@@ -163,6 +182,7 @@ export function createRuntimeActions(
         };
       });
       patchSessionSummary(data.sessionId);
+      flushPendingGroupEvents(data.sessionId);
     },
 
     _onSessionTitle: (data) => {
