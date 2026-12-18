@@ -15,6 +15,10 @@ import { getAutomationTaskBySessionId } from "../../db/repositories/automation";
 import { getDigitalEmployee } from "../../db/repositories/employees";
 import { getProject } from "../../db/repositories/projects";
 import { createSession, deleteSession, getSession, listSessions, setSessionConfigDir, setSessionEmployee, setSessionModel, setSessionPermissionMode, setSessionPinned, setSessionTitle } from "../../db/repositories/sessions";
+import {
+  clearIngestionsForSession,
+  detachSessionSource,
+} from "../../db/repositories/memories";
 import { getSetting } from "../../db/repositories/settings";
 import {
   ensureSessionBaseRuntime,
@@ -271,8 +275,14 @@ export function registerSessionHandlers(service: AgentService): void {
 
     for (const id of unique) {
       try {
+        const ctx = getDbContext();
         await service.releaseSession(id);
-        deleteSession(getDbContext(), id);
+        // 记忆保留，但断开来源会话引用并清掉抽取水位线，避免悬挂数据
+        ctx.transaction(() => {
+          deleteSession(ctx, id);
+          detachSessionSource(ctx, [id]);
+          clearIngestionsForSession(ctx, id);
+        });
         await removeSessionRuntime(id);
         deleted.push(id);
       } catch (err) {

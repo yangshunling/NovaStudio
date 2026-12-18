@@ -35,7 +35,7 @@ import { writeJsonFile } from "../../utils/fs";
 import { assertId } from "../../utils/ids";
 import { copySessionFileToProjects } from "./sessions";
 import { resolveEmployeeKnowledge } from "../../knowledge/runtime";
-import { resolveGlobalMemorySection } from "../../memory/inject";
+import { resolveMemorySection } from "../../memory/inject";
 import {
   composeEmployeeChatPrompt,
   createDirLink,
@@ -224,7 +224,7 @@ export async function prepareClaudeChatRun(
     const memorySection =
       purpose === "materialize"
         ? ""
-        : await resolveGlobalMemorySection(session.id);
+        : await resolveMemorySection(session.id, null);
     return {
       configDir: home,
       env: { CLAUDE_CONFIG_DIR: home },
@@ -254,7 +254,7 @@ export async function prepareClaudeChatRun(
   }
 
   const knowledge = await resolveEmployeeKnowledge(employee.knowledgeBases);
-  const memorySection = await resolveGlobalMemorySection(session.id);
+  const memorySection = await resolveMemorySection(session.id, employee.id);
   return {
     configDir: home,
     env: { CLAUDE_CONFIG_DIR: home },

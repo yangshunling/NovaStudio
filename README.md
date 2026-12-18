@@ -4,10 +4,10 @@
 
 <p align="center">
   <a href="https://github.com/yangshunling/NovaStudio/releases"><img src="https://img.shields.io/github/v/release/yangshunling/NovaStudio?style=flat&amp;label=version&amp;color=2EA44F" alt="Latest version" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="Platform: Windows, macOS, Linux" />
-  <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="License: MIT" />
   <img src="https://img.shields.io/badge/Electron-31-47848F?style=flat&amp;logo=electron&amp;logoColor=white" alt="Electron: 31" />
   <img src="https://img.shields.io/badge/React-18-61DAFB?style=flat&amp;logo=react&amp;logoColor=white" alt="React: 18" />
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="Platform: Windows, macOS, Linux" />
+  <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="License: MIT" />
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
 
 <h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>Download Nova Studio</ins></a></h3>
 
-<p align="center">v1.0.0 · Windows x64 · macOS (Intel & Apple Silicon) · Linux (AppImage / deb)</p>
+<p align="center">Windows x64 · macOS (Intel & Apple Silicon) · Linux (AppImage / deb)</p>
 
 <p align="center">
   <a href="resources/preview/封面.png"><img src="resources/preview/封面.png" alt="Nova Studio brand cover: one window for your entire AI digital team" width="100%" /></a>
@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <a href="#session">Session Workspace</a> · <a href="#workflow">Workflows</a> · <a href="#employees">Digital Employees</a> · <a href="#assets">Assets</a> · <a href="#workspace">Workspace</a> · <a href="#usage">Usage Statistics</a> · <a href="#local-first">Local-first</a>
+  <a href="#session">Session Workspace</a> · <a href="#workflow">Workflows</a> · <a href="#employees">Digital Employees</a> · <a href="#assets">Assets</a> · <a href="#workspace">Workspace</a> · <a href="#usage">Usage Statistics</a> · <a href="#memory">Memory</a> · <a href="#local-first">Local-first</a>
 </p>
 
 ---
@@ -110,17 +110,33 @@ A persistent file tree, Git status, and terminal on the right—without leaving 
 
 ## 06 · Usage Statistics
 
-Every chat, workflow, and automation run is recorded in a local usage ledger, so token consumption and cost are always clear.
+Every chat, workflow, and automation run is recorded in a local usage ledger.
 
 <p align="center"><a href="resources/preview/用量统计.png"><img src="resources/preview/用量统计.png" alt="Usage statistics: overview metrics, stacked token consumption chart, token composition, time-of-day heatmap, and top sessions" width="100%"></a></p>
 
 <p align="center"><sub>Range overview · token trend and composition · time-of-day heatmap · top sessions</sub></p>
 
-- Range overview: total tokens, cost, turns, average per turn, active sessions, daily average, peak, and cache-read share, across Today / 7 days / 30 days / 90 days / All; today is bucketed hourly, 90 days weekly, and the rest daily.
-- Trend and composition: stacked by token type (input / cache write / cache read / output), switchable between chart and table; click any time bucket to open its breakdown, alongside the cache hit rate.
-- Multi-dimensional analysis: a 7 × 24 time-of-day heatmap, a top-sessions leaderboard, and rankings by source (chat / workflow / automation), digital employee, model, and workspace.
-- Filters and export: filter every card by source, digital employee, and model, and export the filtered details to Excel in one click.
-- Cost comes from the CLI report when available; otherwise it is estimated from model pricing and marked as estimated.
+- Range overview: tokens, cost, turns, and cache-read share across Today / 7 days / 30 days / 90 days / All.
+- Trend and composition: stacked token chart with table view and click-to-drill breakdowns.
+- Multi-dimensional analysis: time-of-day heatmap, top sessions, and rankings by source, employee, model, and workspace.
+- Filters and export: filter by source, employee, and model; export details to Excel in one click.
+- Cost from CLI reports when available; estimated from model pricing otherwise.
+
+<a name="memory"></a>
+
+## 07 · Memory Management
+
+Global, project, and employee memories live in one place—captured from conversations, filtered by scope, and injected into new sessions automatically.
+
+<p align="center"><a href="resources/preview/记忆管理.png"><img src="resources/preview/记忆管理.png" alt="Memory management overview: global, project, and employee memory cards with recently updated memories" width="100%"></a></p>
+
+<p align="center"><sub>Overview · global / project / employee counts · recently updated memories</sub></p>
+
+- Three scopes: global user preferences, project knowledge per workspace, and working conventions per digital employee.
+- One archive pass per turn: the model decides the scope first, then summarizes; the host validates, deduplicates across scopes, and writes to the right scope.
+- Search and filter: project memory by workspace and category, employee memory by employee and category, and global memory by category.
+- One-line cards with pinned-first ordering; pin, edit, delete, or create memories for any scope.
+- Injection priority: project > employee > global, each scope with its own budget and session snapshot.
 
 <a name="local-first"></a>
 
@@ -137,9 +153,6 @@ No Nova cloud accounts, model hosting, knowledge-base vectorization, multi-user 
 ### Install and use
 
 1. **Install Nova Studio** — download the installer for your platform from [Releases](https://github.com/yangshunling/NovaStudio/releases), or run from source as described below.
-   - **Windows**: `NovaStudio-<version>-win-x64.exe`
-   - **macOS**: `NovaStudio-<version>-mac-x64.dmg` (Intel) or `NovaStudio-<version>-mac-arm64.dmg` (Apple Silicon)
-   - **Linux**: `NovaStudio-<version>-linux-x86_64.AppImage` or `NovaStudio-<version>-linux-amd64.deb`
 2. **Launch Nova Studio** — it detects the local Claude Code automatically.
 3. **Install Claude Code** — if it is not detected, click one-click install.
 4. **Start a session** — chat right away; bind a workspace when file access is needed.
@@ -187,14 +200,12 @@ npm run package:linux # Package the Linux AppImage / deb into release/
 - **Assets**: unified management of MCP, Skill, knowledge bases, and prompts.
 - **Automation**: triggers, task board, to-dos, and weekly reports.
 - **Workspace**: file editing, Git, and terminal.
-- **Global memory**: manage cross-project preferences in the memory page, auto-archive preferences triggered by keywords after chat turns, and inject a per-session snapshot into the system prompt.
 - **Observability**: local usage ledger, statistics, and Excel export.
 - **Delivery**: Windows / macOS / Linux packages, CI releases, and update checks.
-- **Internationalization**: client UI with 7 language options: Simplified/Traditional Chinese, English, Korean, Japanese, Spanish, Russian.
+- **Memory**: global, project, and employee memory, managed in the memory page and auto-captured from conversations.
 
 ### Next
 
-- **Employee memory**: remember project context and preferences across sessions.
 - **AI teams**: multiple employees working together with roles, handoffs, and mutual review.
 - **Intelligent organization**: team structure and routing rules that automate recurring work.
 

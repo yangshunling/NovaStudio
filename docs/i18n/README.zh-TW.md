@@ -4,10 +4,10 @@
 
 <p align="center">
   <a href="https://github.com/yangshunling/NovaStudio/releases"><img src="https://img.shields.io/github/v/release/yangshunling/NovaStudio?style=flat&amp;label=version&amp;color=2EA44F" alt="最新版本" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="平台：Windows、macOS、Linux" />
-  <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="授權：MIT" />
   <img src="https://img.shields.io/badge/Electron-31-47848F?style=flat&amp;logo=electron&amp;logoColor=white" alt="Electron：31" />
   <img src="https://img.shields.io/badge/React-18-61DAFB?style=flat&amp;logo=react&amp;logoColor=white" alt="React：18" />
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4?style=flat" alt="平台：Windows、macOS、Linux" />
+  <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat" alt="授權：MIT" />
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
 
 <h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>下載 Nova Studio</ins></a></h3>
 
-<p align="center">v1.0.0 · Windows x64 · macOS（Intel 與 Apple 晶片）· Linux（AppImage / deb）</p>
+<p align="center">Windows x64 · macOS（Intel 與 Apple 晶片）· Linux（AppImage / deb）</p>
 
 <p align="center">
   <a href="../../resources/preview/封面.png"><img src="../../resources/preview/封面.png" alt="Nova Studio 品牌封面：一個視窗，管理你的整個 AI 數位團隊" width="100%" /></a>
@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <a href="#session">工作階段工作台</a> · <a href="#workflow">工作流程</a> · <a href="#employees">數位員工</a> · <a href="#assets">資產</a> · <a href="#workspace">工作區</a> · <a href="#usage">用量統計</a> · <a href="#local-first">本機優先</a>
+  <a href="#session">工作階段工作台</a> · <a href="#workflow">工作流程</a> · <a href="#employees">數位員工</a> · <a href="#assets">資產</a> · <a href="#workspace">工作區</a> · <a href="#usage">用量統計</a> · <a href="#memory">記憶管理</a> · <a href="#local-first">本機優先</a>
 </p>
 
 ---
@@ -110,17 +110,33 @@ Skill、MCP、知識庫與提示詞統一沉澱為可引用的資產，按需綁
 
 ## 06 · 用量統計
 
-每一次對話、工作流程與自動化執行都會記入本機用量帳本，token 消耗與費用一目了然。
+每一次對話、工作流程與自動化執行都會記入本機用量帳本。
 
 <p align="center"><a href="../../resources/preview/用量统计.png"><img src="../../resources/preview/用量统计.png" alt="用量統計：總覽指標、token 消耗堆疊圖、Token 組成、時段熱力圖與工作階段 Top 榜" width="100%"></a></p>
 
 <p align="center"><sub>區間總覽 · token 趨勢與組成 · 時段熱力圖 · 工作階段 Top 榜</sub></p>
 
-- 區間總覽：總消耗、費用、對話輪次、平均每輪、活躍工作階段、日均、峰值與快取讀占比，按今日／近 7 天／近 30 天／近 90 天／全部切換；今日按小時、90 天按週、其餘按天分桶。
-- 趨勢與組成：按 token 類型（輸入／快取寫／快取讀／輸出）堆疊展示，可在圖表與表格間切換；點擊任意時間桶展開明細，並給出快取命中率。
-- 多維分析：7 × 24 時段熱力圖、工作階段 Top 榜，以及來源（對話／工作流程／自動化）、數位員工、模型與工作區分布排行。
-- 篩選與匯出：按來源、數位員工與模型篩選所有卡片，一鍵匯出含篩選條件的 Excel 明細。
-- 費用口徑以 CLI 回報為準；未回報時按模型價目估算，並在頁面標註。
+- 區間總覽：token 總消耗、費用、輪次與快取讀占比，按今日／近 7 天／近 30 天／近 90 天／全部切換。
+- 趨勢與組成：token 類型堆疊圖，支援表格檢視與點擊展開明細。
+- 多維分析：時段熱力圖、工作階段 Top 榜，以及來源、數位員工、模型與工作區排行。
+- 篩選與匯出：按來源、數位員工與模型篩選，一鍵匯出 Excel 明細。
+- 費用以 CLI 回報為準；未回報時按模型價目估算。
+
+<a name="memory"></a>
+
+## 07 · 記憶管理
+
+全域、專案、員工三類記憶集中在一處：從對話自動歸檔、按作用域篩選管理，並在新會話中自動注入。
+
+<p align="center"><a href="../../resources/preview/记忆管理.png"><img src="../../resources/preview/记忆管理.png" alt="記憶管理總覽：全域、專案、員工三類記憶卡片與最近更新的記憶" width="100%"></a></p>
+
+<p align="center"><sub>總覽 · 全域 / 專案 / 員工三類作用域 · 最近更新的記憶</sub></p>
+
+- 三類作用域：全域使用者偏好、專案工作區知識、數位員工工作約定。
+- 每輪一次歸檔：模型先判斷作用域歸屬再歸納總結，宿主校驗、跨作用域去重後寫入對應作用域。
+- 搜尋與篩選：專案記憶依工作區 + 維度，員工記憶依員工 + 維度，全域記憶依維度篩選。
+- 單行卡片、置頂優先排序，支援置頂、編輯、刪除，以及為任意作用域新增記憶。
+- 注入優先順序：專案 > 員工 > 全域，各自獨立預算與會話快照。
 
 <a name="local-first"></a>
 
@@ -137,9 +153,6 @@ Skill、MCP、知識庫與提示詞統一沉澱為可引用的資產，按需綁
 ### 安裝使用
 
 1. **安裝 Nova Studio** —— 從 [Releases](https://github.com/yangshunling/NovaStudio/releases) 下載對應平台的安裝包，或按下方說明從原始碼執行。
-   - **Windows**：`NovaStudio-<version>-win-x64.exe`
-   - **macOS**：`NovaStudio-<version>-mac-x64.dmg`（Intel）或 `NovaStudio-<version>-mac-arm64.dmg`（Apple 晶片）
-   - **Linux**：`NovaStudio-<version>-linux-x86_64.AppImage` 或 `NovaStudio-<version>-linux-amd64.deb`
 2. **啟動 Nova Studio** —— 自動偵測本機 Claude Code。
 3. **安裝 Claude Code** —— 若偵測到未安裝，點擊一鍵安裝。
 4. **開啟工作階段** —— 直接開始對話，需要讀寫檔案時再綁定工作區。
@@ -187,14 +200,12 @@ npm run package:linux # 打包 Linux AppImage / deb 到 release/
 - **資產**：統一管理 MCP、Skill、知識庫與提示詞。
 - **自動化**：定時觸發器、任務看板、待辦與週報。
 - **工作區**：檔案編輯、Git 與終端機。
-- **全域記憶**：記憶管理頁維護跨專案通用偏好，對話回合命中關鍵詞後自動歸檔，並依工作階段快照注入系統提示詞。
 - **可觀測性**：本機用量帳本、統計與 Excel 匯出。
 - **交付**：Windows / macOS / Linux 打包、CI 發布與更新檢查。
-- **國際化**：用戶端介面支援簡體中文、繁體中文、English、한국어、日本語、Español、Русский 共 7 種語言切換。
+- **記憶管理**：全域、專案、員工三級記憶，支援在記憶頁維護並從對話自動歸檔。
 
 ### 接下來
 
-- **員工記憶**：跨工作階段記住專案背景與偏好。
 - **AI 團隊**：多員工分工協作、互相評審。
 - **智慧組織**：以團隊結構與分派規則讓重複工作自動流轉。
 

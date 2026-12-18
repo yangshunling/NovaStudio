@@ -8,7 +8,11 @@
  * 真正的模型调用、宿主校验与落库在主进程 memory/archive.ts。
  */
 
-import { GLOBAL_MEMORY_KINDS } from "./memory.ts";
+import {
+  EMPLOYEE_MEMORY_KINDS,
+  GLOBAL_MEMORY_KINDS,
+  PROJECT_MEMORY_KINDS,
+} from "./memory.ts";
 import type { MemoryKind } from "./types/memory.ts";
 
 /**
@@ -16,30 +20,28 @@ import type { MemoryKind } from "./types/memory.ts";
  *
  * 客户端支持 7 种界面语言：zh-CN / zh-TW / en / ja / ko / es / ru。
  * 按语言分组维护，匹配时统一转小写后做子串包含。
+ *
+ * 只收录明确的长期偏好 / 纠偏 / 记忆指令信号；「默认、必须、不能、总是、
+ * 通常、always、must、prefer、avoid、never」这类普通叙述也高频出现的
+ * 泛词一律不收录，避免技术对话里频繁误触发模型调用。
  */
 export const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
   // ===== 简体中文 =====
   // 偏好 / 长期
   "以后",
   "后续",
-  "接下来",
   "往后",
   "今后",
   "从现在起",
   "从此",
   "每次",
-  "总是",
   "一贯",
   "一律",
-  "默认",
-  "通常",
   // 希望 / 请求
   "我希望",
   "希望以后",
   "希望后续",
-  "希望你能",
   "希望你以后",
-  "麻烦你",
   "麻烦以后",
   "请你以后",
   "请今后",
@@ -56,21 +58,11 @@ export const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
   "别改",
   "别问",
   "禁止",
-  "避免",
   "不许",
-  "而不是",
   "改成",
   // 要求
-  "必须",
   "记得",
   "记住",
-  "务必",
-  "一定要",
-  "不能",
-  "不得",
-  "不允许",
-  "需要你",
-  "要保证",
   // 习惯 / 身份
   "我习惯",
   "我通常",
@@ -97,14 +89,11 @@ export const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
   // ===== 繁體中文 =====
   "之後",
   "後續",
-  "接下來",
   "往後",
   "今後",
   "從現在起",
   "從此",
-  "總是",
   "一貫",
-  "預設",
   "我習慣",
   "我喜歡",
   "我偏好",
@@ -112,7 +101,6 @@ export const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
   "我們這邊",
   "我們的規範",
   "我們團隊",
-  "麻煩你",
   "麻煩以後",
   "請你以後",
   "請今後",
@@ -127,12 +115,8 @@ export const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
   "別改",
   "別問",
   "不許",
-  "必須",
   "記得",
   "記住",
-  "務必",
-  "不允許",
-  "要保證",
   "請用",
   "優先用",
   "統一用",
@@ -145,23 +129,11 @@ export const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
   "from now on",
   "going forward",
   "in the future",
-  "from now",
-  "always",
-  "never",
-  "prefer",
   "remember",
-  "do not",
-  "don't",
   "don't use",
   "stop using",
-  "please use",
   "please don't",
-  "make sure",
   "keep in mind",
-  "must",
-  "need you to",
-  "default to",
-  "instead of",
   "i like",
   "i prefer",
   "i want you to",
@@ -169,16 +141,12 @@ export const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
   "i would like you to",
   "use chinese",
   "use english",
-  "no more",
-  "avoid",
 
   // ===== 日本語 =====
   "これから",
   "今後",
   "以降",
   "毎回",
-  "いつも",
-  "必ず",
   "絶対に",
   "覚えて",
   "覚えておいて",
@@ -188,23 +156,17 @@ export const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
   "使ってください",
   "使ってほしい",
   "優先して",
-  "デフォルトで",
-  "私は",
   "私の好み",
   "私はいつも",
   "日本語で",
   "中国語で",
   "英語で",
-  "ではなく",
 
   // ===== 한국어 =====
   "앞으로",
   "이후",
   "다음부터",
   "매번",
-  "항상",
-  "꼭",
-  "반드시",
   "기억해",
   "기억해줘",
   "하지 마",
@@ -213,80 +175,64 @@ export const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
   "사용하지 마",
   "사용해줘",
   "사용해 주세요",
-  "우선",
-  "기본값",
-  "나는",
-  "저는",
   "제 취향",
   "내 취향",
   "한국어로",
   "중국어로",
   "영어로",
-  "바꿔",
-  "대신",
 
   // ===== Español =====
   "a partir de ahora",
   "de ahora en adelante",
-  "en adelante",
-  "siempre",
-  "nunca",
-  "cada vez",
-  "por defecto",
   "recuerda",
   "no uses",
-  "no use",
   "no hagas",
   "no escribas",
-  "evita",
   "prohibido",
   "prefiero",
   "me gusta",
   "me gustaría que",
-  "quiero que",
   "por favor usa",
   "usa siempre",
   "en español",
   "en chino",
   "en inglés",
-  "debe",
-  "debes",
-  "tienes que",
-  "en lugar de",
 
   // ===== Русский =====
   "с этого момента",
   "впредь",
   "отныне",
-  "всегда",
-  "никогда",
-  "каждый раз",
-  "по умолчанию",
   "запомни",
   "не используй",
   "не пиши",
   "не делай",
-  "избегай",
   "запрещено",
   "предпочитаю",
   "мне нравится",
   "я хочу чтобы",
   "я хочу, чтобы",
   "пожалуйста, используй",
-  "используй",
   "по-китайски",
   "по-русски",
   "по-английски",
-  "вместо",
-  "должен",
-  "должна",
   "нужно всегда",
 ];
+
+/**
+ * 匹配触发词前剥离代码块 / 行内代码：
+ * 代码里的 `default` / `must` / 注释字样不应被当作用户偏好信号。
+ */
+export function stripCodeForTrigger(text: string): string {
+  return text
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`[^`\n]*`/g, " ");
+}
 
 /** 返回命中的关键词；未命中返回 null */
 export function matchMemoryTrigger(text: string): string | null {
   if (!text) return null;
-  const lower = text.toLowerCase();
+  const lower = stripCodeForTrigger(text).toLowerCase();
+  if (!lower.trim()) return null;
   for (const keyword of MEMORY_TRIGGER_KEYWORDS) {
     if (lower.includes(keyword.toLowerCase())) return keyword;
   }
@@ -298,10 +244,26 @@ export interface MemoryArchivePromptInput {
   currentAssistant: string;
   previousUser?: string;
   previousAssistant?: string;
+  /** 当前回答者名称（数字员工名）；未传表示通用助手 */
+  currentSpeaker?: string;
+  /** 上一轮回答者名称；与当前不同时用于提醒模型不要错归主体 */
+  previousSpeaker?: string;
   existing: ReadonlyArray<{ id: string; kind: MemoryKind; content: string }>;
+  /** 会话绑定了工作区时传入：提示词同时归纳全局记忆与项目记忆 */
+  project?: {
+    name: string;
+    cwd?: string;
+    existing: ReadonlyArray<{ id: string; kind: MemoryKind; content: string }>;
+  };
+  /** 当前回答者是数字员工时传入：提示词同时归纳员工记忆 */
+  employee?: {
+    name: string;
+    role?: string;
+    existing: ReadonlyArray<{ id: string; kind: MemoryKind; content: string }>;
+  };
 }
 
-const KIND_DESCRIPTIONS: Record<MemoryKind, string> = {
+const KIND_DESCRIPTIONS: Record<string, string> = {
   identity: "身份与背景：称呼、职业/领域背景、专业水平",
   communication: "沟通与表达：语言、语气、篇幅、结构、格式、术语偏好",
   collaboration: "协作方式：何时直接动手/先确认、歧义处理、进度汇报方式",
@@ -310,6 +272,40 @@ const KIND_DESCRIPTIONS: Record<MemoryKind, string> = {
   environment: "环境与工具：系统/Shell、常用语言、包管理/命令默认值",
   other: "其他：无法归入以上分类但确属稳定通用的偏好",
 };
+
+/** 项目记忆分类说明（抽取维度 checklist） */
+const PROJECT_KIND_DESCRIPTIONS: Record<string, string> = {
+  convention: "项目约定：本仓库特有的目录放置、命名、错误处理、测试与提交习惯",
+  decision: "技术决策：已选型或已定方案及原因、被否决的替代方案",
+  pitfall: "踩坑与注意：易错点、禁区、已知陷阱与规避方法",
+  fact: "项目事实：稳定的模块职责、入口、关键依赖、外部服务与数据流",
+  term: "领域术语：业务词在本项目中的含义与对应模块",
+  other: "其他：无法归入以上分类但确属本项目长期稳定的知识",
+};
+
+/** 员工记忆分类说明（抽取维度 checklist） */
+const EMPLOYEE_KIND_DESCRIPTIONS: Record<string, string> = {
+  preference: "偏好：该员工做事时稳定遵循的偏好",
+  convention: "工作约定：该员工角色固定的做事规范（报告格式、步骤、输出要求等）",
+  pitfall: "踩坑与注意：该员工容易出错的点与避免方式",
+  fact: "角色事实：该员工的职责范围、能力边界与固定背景",
+  other: "其他：无法归入以上分类但确属该员工长期稳定的信息",
+};
+
+/** 只属于全局记忆的分类（其余作用域没有） */
+const GLOBAL_ONLY_KINDS: ReadonlySet<string> = new Set(
+  GLOBAL_MEMORY_KINDS.filter((kind) => kind !== "other"),
+);
+
+/** 只属于项目记忆的分类 */
+const PROJECT_ONLY_KINDS: ReadonlySet<string> = new Set(["decision", "term"]);
+
+/** 项目与员工共享的分类：缺少显式 scope 且两者同时存在时无法安全推断 */
+const SHARED_PROJECT_EMPLOYEE_KINDS: ReadonlySet<string> = new Set([
+  "convention",
+  "pitfall",
+  "fact",
+]);
 
 function existingMemoryLine(memory: {
   id: string;
@@ -323,6 +319,10 @@ function existingMemoryLine(memory: {
 export function buildMemoryArchivePrompt(
   input: MemoryArchivePromptInput,
 ): string {
+  if (input.project || input.employee) {
+    return buildScopedPrompt(input, input.project, input.employee);
+  }
+
   const kindLines = GLOBAL_MEMORY_KINDS.map(
     (kind) => `- ${kind}：${KIND_DESCRIPTIONS[kind]}`,
   ).join("\n");
@@ -379,6 +379,242 @@ export function buildMemoryArchivePrompt(
   ].join("\n");
 }
 
+/** 会话绑定工作区 / 员工：一次归纳同时产出全局与项目 / 员工记忆 */
+function buildScopedPrompt(
+  input: MemoryArchivePromptInput,
+  project: MemoryArchivePromptInput["project"],
+  employee: MemoryArchivePromptInput["employee"],
+): string {
+  const globalKindLines = GLOBAL_MEMORY_KINDS.map(
+    (kind) => `- ${kind}：${KIND_DESCRIPTIONS[kind]}`,
+  ).join("\n");
+  const projectKindLines = PROJECT_MEMORY_KINDS.map(
+    (kind) => `- ${kind}：${PROJECT_KIND_DESCRIPTIONS[kind]}`,
+  ).join("\n");
+  const employeeKindLines = EMPLOYEE_MEMORY_KINDS.map(
+    (kind) => `- ${kind}：${EMPLOYEE_KIND_DESCRIPTIONS[kind]}`,
+  ).join("\n");
+
+  const existingBlock = (
+    memories: ReadonlyArray<{ id: string; kind: MemoryKind; content: string }>,
+    emptyText: string,
+  ) =>
+    memories.length > 0
+      ? memories.map(existingMemoryLine).join("\n")
+      : emptyText;
+
+  const previousParts: string[] = [];
+  if (input.previousUser?.trim()) {
+    previousParts.push(`用户：${input.previousUser.trim()}`);
+  }
+  if (input.previousAssistant?.trim()) {
+    const label = input.previousSpeaker
+      ? `助手（${input.previousSpeaker}）`
+      : "助手";
+    previousParts.push(`${label}：${input.previousAssistant.trim()}`);
+  }
+  if (
+    input.previousSpeaker &&
+    input.previousSpeaker !== input.currentSpeaker
+  ) {
+    previousParts.push(
+      `上一轮由「${input.previousSpeaker}」回答，仅用于消歧指代，不要把上一轮的要求归到当前回答者名下。`,
+    );
+  }
+  const previousSection =
+    previousParts.length > 0
+      ? previousParts.join("\n\n")
+      : "（无上一轮对话）";
+
+  const currentAssistantLabel = input.currentSpeaker
+    ? `助手（${input.currentSpeaker}）`
+    : "助手";
+
+  const scopeLines = [
+    "- global：对所有回答者、所有项目都成立的用户偏好或纠偏反馈；",
+    ...(project
+      ? [
+          "- project：只对当前项目成立、对未来在该项目的会话有复用价值的事实、约定、决策、踩坑或术语；",
+        ]
+      : []),
+    ...(employee
+      ? [
+          "- employee：只对当前数字员工成立、对未来与该员工的会话有复用价值的工作约定、偏好、踩坑或角色事实（不包含用户本人的通用偏好）；",
+        ]
+      : []),
+  ];
+  const scopeCount = scopeLines.length;
+
+  const intro =
+    project && employee
+      ? "你是 Nova 的记忆整理助手。请从对话中同时归纳三类长期记忆——全局记忆（跨项目生效的用户偏好）、项目记忆（只对当前项目成立的长期知识）与员工记忆（只对当前数字员工成立的长期工作约定与偏好），并分别与已有记忆去重。"
+      : employee
+        ? "你是 Nova 的记忆整理助手。请从对话中同时归纳两类长期记忆——全局记忆（跨项目生效的用户偏好）与员工记忆（只对当前数字员工成立的长期工作约定与偏好），并分别与已有记忆去重。"
+        : "你是 Nova 的记忆整理助手。请从对话中同时归纳两类长期记忆——全局记忆（跨项目生效的用户偏好）与项目记忆（只对当前项目成立的长期知识），并分别与已有记忆去重。";
+
+  // 规则编号用自增计数器分配，避免按作用域组合手工推算导致重复 / 乱序
+  let ruleNo = 1;
+  const numbered = (text: string) => `${ruleNo++}. ${text}`;
+  const ruleLines: string[] = [
+    numbered(
+      `先判作用域，再归纳内容：每条候选必须先确定 scope（${scopeLines
+        .map((line) => line.split("：")[0].replace("- ", ""))
+        .join(" / ")} ${scopeCount === 3 ? "三选一" : "二选一"}），不得把同一条内容同时写入多个作用域；`,
+    ),
+    "   判断依据是内容指向的主体，而不是当前回答者是谁：",
+    "   - 换一个完全无关的项目、换一位回答者仍然成立 → global；",
+  ];
+  if (project) {
+    ruleLines.push(
+      "   - 只在当前项目 / 工作区成立（本仓库目录约定、技术决策、踩坑、术语）→ project；",
+    );
+  }
+  if (employee) {
+    ruleLines.push(
+      "   - 只对当前数字员工这个角色成立（该员工固定的做事规范、输出格式要求、职责边界）→ employee；",
+    );
+    ruleLines.push(
+      "   - 注意：用户对当前员工提出的通用偏好（如称呼、语气、所有回答者都适用的格式）仍属于 global，不能因为当前回答者是员工就判给 employee；",
+    );
+  }
+  ruleLines.push("   - 拿不准归属或都不成立 → 跳过该条，不要硬记；");
+  ruleLines.push(
+    numbered(
+      "全局记忆只记录对所有回答者、所有项目成立的稳定偏好或纠偏反馈；不记：密钥/密码/Token、个人敏感信息、一次性任务状态、临时上下文、助手自己说的话" +
+        (project ? "、项目/代码库专属事实（属于 project）" : "") +
+        (employee ? "、只对该员工成立的要求（属于 employee）" : "") +
+        "；",
+    ),
+  );
+  if (project) {
+    ruleLines.push(
+      numbered(
+        "项目记忆只记录当前项目长期稳定、有复用价值的项目知识；不记：仓库 README/CLAUDE.md/配置文件里已能直接看到的事实、一次性的任务进度/计划/待办、工具输出原文、大段代码、报错堆栈、密钥、用户个人偏好（属于 global）" +
+          (employee ? "、员工角色专属要求（属于 employee）" : "") +
+          "、助手自己说的话；",
+      ),
+    );
+  }
+  if (employee) {
+    ruleLines.push(
+      numbered(
+        "员工记忆只记录当前数字员工长期稳定的工作约定、偏好、踩坑与角色事实；不记：该员工的系统提示词 / 人设里已经写明的固定设定、一次性的任务进度/计划/待办、密钥、用户个人偏好（属于 global）" +
+          (project ? "、项目专属知识（属于 project）" : "") +
+          "、助手自己说的话；",
+      ),
+    );
+  }
+  ruleLines.push(
+    numbered(`如果本轮没有值得记录的内容，返回 {"ops": []}，不要硬凑；`),
+  );
+  ruleLines.push(
+    numbered(
+      "一条记忆只表达一个原子事实或偏好，用与用户本轮消息相同的语言写一句完整的话，不超过 200 字；",
+    ),
+  );
+  ruleLines.push(
+    numbered(
+      "归纳候选后，先确定 scope，再分别与对应作用域的已有记忆中同一 scope、同一分类的条目做语义对比（不是字面匹配，而是意思是否相同）：",
+    ),
+  );
+  ruleLines.push('   - 没有语义等价的条目 → op="add"，targetId 填 ""；');
+  ruleLines.push(
+    '   - 同一个偏好/事实但新表述更准确 / 更完整 → op="update"，targetId 填对应已有条目 id；',
+  );
+  ruleLines.push(
+    '   - 同一个偏好/事实的不同侧面可以整合成一句更完整的表述 → op="merge"，targetId 填对应已有条目 id；',
+  );
+  ruleLines.push(
+    '   - 已有等价内容，或候选只是重复 → op="skip"，targetId 填对应已有条目 id（没有则填 ""）；',
+  );
+  ruleLines.push(
+    numbered(
+      "不得把不同主题合并成一条；不得用新候选替换语义不同的已有条目；targetId 必须来自与 scope 相同的已有记忆列表；",
+    ),
+  );
+  ruleLines.push(
+    numbered(
+      "importance 取 1-5（5 最重要）；confidence 取 0-1；reason 用一句话说明本次决策理由。",
+    ),
+  );
+
+  const sections: string[] = [intro, ""];
+  sections.push(`## 作用域（scope 必须从以下 ${scopeCount} 个值中选择）`);
+  sections.push(...scopeLines);
+  sections.push("");
+  if (project) {
+    sections.push("## 当前项目");
+    sections.push(
+      project.cwd
+        ? `名称：${project.name}（工作目录：${project.cwd}）`
+        : `名称：${project.name}`,
+    );
+    sections.push("");
+  }
+  if (employee) {
+    sections.push("## 当前数字员工");
+    sections.push(
+      employee.role
+        ? `名称：${employee.name}（角色：${employee.role}）`
+        : `名称：${employee.name}`,
+    );
+    if (input.currentSpeaker) {
+      sections.push(`当前回答者：${input.currentSpeaker}`);
+    }
+    sections.push("");
+  }
+  sections.push(
+    "## 全局记忆分类（scope=global 时 kind 必须从以下 7 个值中选择）",
+  );
+  sections.push(globalKindLines);
+  sections.push("");
+  if (project) {
+    sections.push(
+      "## 项目记忆分类（scope=project 时 kind 必须从以下 6 个值中选择）",
+    );
+    sections.push(projectKindLines);
+    sections.push("");
+  }
+  if (employee) {
+    sections.push(
+      "## 员工记忆分类（scope=employee 时 kind 必须从以下 5 个值中选择）",
+    );
+    sections.push(employeeKindLines);
+    sections.push("");
+  }
+  sections.push("## 当前已有的全局记忆（供语义对比）");
+  sections.push(existingBlock(input.existing, "（暂无已有记忆）"));
+  sections.push("");
+  if (project) {
+    sections.push("## 当前已有的项目记忆（供语义对比）");
+    sections.push(existingBlock(project.existing, "（暂无已有项目记忆）"));
+    sections.push("");
+  }
+  if (employee) {
+    sections.push("## 当前已有的员工记忆（供语义对比）");
+    sections.push(existingBlock(employee.existing, "（暂无已有员工记忆）"));
+    sections.push("");
+  }
+  sections.push("## 上一轮问答（仅用于消歧指代，不作为新信号来源）");
+  sections.push(previousSection);
+  sections.push("");
+  sections.push("## 本轮问答（核心依据）");
+  sections.push(`用户：${input.currentUser.trim()}`);
+  sections.push("");
+  sections.push(
+    `${currentAssistantLabel}：${input.currentAssistant.trim() || "（无回复）"}`,
+  );
+  sections.push("");
+  sections.push("## 判定规则");
+  sections.push(...ruleLines);
+  sections.push("");
+  sections.push("## 输出");
+  sections.push(
+    '只输出一个符合给定 JSON Schema 的对象：{"ops": [...]}，不要输出任何额外文字。',
+  );
+  return sections.join("\n");
+}
+
 export const MEMORY_ARCHIVE_SCHEMA = {
   type: "object",
   properties: {
@@ -392,18 +628,30 @@ export const MEMORY_ARCHIVE_SCHEMA = {
             type: "string",
             enum: ["add", "update", "merge", "skip"],
           },
+          scope: {
+            type: "string",
+            enum: ["global", "project", "employee"],
+            description:
+              "记忆作用域：global=全局记忆，project=项目记忆（仅会话绑定工作区时可用），employee=员工记忆（仅当前回答者是数字员工时可用）；必须显式给出",
+          },
           targetId: {
             type: "string",
             description: "update / merge / skip 时对应的已有记忆 id；add 时为空字符串",
           },
           kind: {
             type: "string",
-            enum: [...GLOBAL_MEMORY_KINDS],
-            description: "记忆分类",
+            enum: Array.from(
+              new Set<string>([
+                ...GLOBAL_MEMORY_KINDS,
+                ...PROJECT_MEMORY_KINDS,
+                ...EMPLOYEE_MEMORY_KINDS,
+              ]),
+            ),
+            description: "记忆分类（需与 scope 允许的分类匹配）",
           },
           content: {
             type: "string",
-            description: "单条原子偏好，≤200 字；skip 时可留空",
+            description: "单条原子事实或偏好，≤200 字；skip 时可留空",
           },
           importance: {
             type: "integer",
@@ -433,6 +681,7 @@ export type MemoryArchiveOpName = "add" | "update" | "merge" | "skip";
 
 export interface MemoryArchiveOp {
   op: MemoryArchiveOpName;
+  scope?: unknown;
   targetId: string | null;
   kind: unknown;
   content: unknown;
@@ -493,6 +742,7 @@ export function parseMemoryArchiveOps(raw: string): MemoryArchiveOp[] {
     const target = toText(record.targetId).trim();
     ops.push({
       op,
+      scope: record.scope,
       targetId: target ? target : null,
       kind: record.kind,
       content: record.content,
@@ -502,4 +752,45 @@ export function parseMemoryArchiveOps(raw: string): MemoryArchiveOp[] {
     });
   }
   return ops;
+}
+
+/** 归档时当前会话可用的作用域上下文 */
+export interface MemoryArchiveScopeContext {
+  hasProject: boolean;
+  hasEmployee: boolean;
+}
+
+/**
+ * 归一化模型给出的 op 作用域：
+ * - 显式 global / project / employee 优先；不可用的作用域丢弃返回 null；
+ * - 缺省或非法值按 kind 推断：
+ *   - 全局独有分类 → global；员工独有分类（preference）→ employee；
+ *   - 项目独有分类（decision / term）→ project（无项目无员工时退回 global）；
+ *   - 项目与员工共享分类（convention / pitfall / fact）在项目、员工都存在时
+ *     无法安全推断 → null（要求模型显式给 scope）；只存在其一时归到对应作用域；
+ *   - 其他兜底 → global。
+ */
+export function resolveMemoryArchiveScope(
+  op: Pick<MemoryArchiveOp, "scope" | "kind">,
+  context: MemoryArchiveScopeContext,
+): "global" | "project" | "employee" | null {
+  const raw = typeof op.scope === "string" ? op.scope.trim().toLowerCase() : "";
+  if (raw === "global") return "global";
+  if (raw === "project") return context.hasProject ? "project" : null;
+  if (raw === "employee") return context.hasEmployee ? "employee" : null;
+
+  const kind = typeof op.kind === "string" ? op.kind : "";
+  if (GLOBAL_ONLY_KINDS.has(kind)) return "global";
+  if (kind === "preference") return context.hasEmployee ? "employee" : null;
+  if (PROJECT_ONLY_KINDS.has(kind)) {
+    if (context.hasProject) return "project";
+    return context.hasEmployee ? null : "global";
+  }
+  if (SHARED_PROJECT_EMPLOYEE_KINDS.has(kind)) {
+    if (context.hasProject && context.hasEmployee) return null;
+    if (context.hasProject) return "project";
+    if (context.hasEmployee) return "employee";
+    return "global";
+  }
+  return "global";
 }

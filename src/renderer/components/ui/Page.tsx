@@ -176,14 +176,17 @@ export function PageBody({
   children,
   className = "",
   scroll = true,
+  noPadding = false,
 }: {
   children: ReactNode;
   className?: string;
   scroll?: boolean;
+  /** 取消默认内边距（两栏等需要内容贴边铺满的版式） */
+  noPadding?: boolean;
 }) {
   return (
     <div
-      className={`min-h-0 flex-1 p-section ${
+      className={`min-h-0 flex-1 ${noPadding ? "" : "p-section"} ${
         scroll ? "overflow-y-auto" : "flex flex-col overflow-hidden"
       } ${className}`.trim()}
     >

@@ -15,7 +15,7 @@ import type {
   MemorySource,
 } from "../../../shared/types";
 import {
-  GLOBAL_MEMORY_KINDS,
+  MEMORY_KINDS_BY_SCOPE,
   type MemoryScope,
 } from "../../../shared/memory";
 
@@ -23,9 +23,12 @@ import {
 // 行映射
 // ============================================================================
 
-function toMemoryKind(value: unknown): MemoryKind {
-  return typeof value === "string" &&
-    (GLOBAL_MEMORY_KINDS as readonly string[]).includes(value)
+function toMemoryKind(
+  value: unknown,
+  scopeKind: MemoryScopeKind,
+): MemoryKind {
+  const allowed = MEMORY_KINDS_BY_SCOPE[scopeKind] as readonly string[];
+  return typeof value === "string" && allowed.includes(value)
     ? (value as MemoryKind)
     : "other";
 }
@@ -35,11 +38,12 @@ function toScopeKind(value: unknown): MemoryScopeKind {
 }
 
 function rowToMemory(row: any): MemoryItem {
+  const scopeKind = toScopeKind(row.scope_kind);
   return {
     id: row.id,
-    scopeKind: toScopeKind(row.scope_kind),
+    scopeKind,
     scopeId: row.scope_id ?? "",
-    kind: toMemoryKind(row.kind),
+    kind: toMemoryKind(row.kind, scopeKind),
     content: row.content ?? "",
     importance:
       typeof row.importance === "number" && Number.isFinite(row.importance)
@@ -109,6 +113,80 @@ export function listMemories(
     )
     .all(...params) as any[];
   return rows.map(rowToMemory);
+}
+
+export interface MemoryAcrossScopesFilter {
+  /** 限定某个项目 / 员工；不传或空串表示该作用域下的全部 */
+  scopeId?: string;
+  kind?: MemoryKind | "all";
+  query?: string;
+}
+
+/** 列出某一类作用域下的全部 active 记忆（跨工作区 / 跨员工聚合，供管理页筛选） */
+export function listMemoriesAcrossScopes(
+  ctx: DbContext,
+  scopeKind: MemoryScopeKind,
+  filter: MemoryAcrossScopesFilter = {},
+): MemoryItem[] {
+  const where: string[] = ["scope_kind = ?", "status = 'active'"];
+  const params: unknown[] = [scopeKind];
+
+  const scopeId = filter.scopeId?.trim();
+  if (scopeId) {
+    where.push("scope_id = ?");
+    params.push(scopeId);
+  }
+  if (filter.kind && filter.kind !== "all") {
+    where.push("kind = ?");
+    params.push(filter.kind);
+  }
+  const query = filter.query?.trim();
+  if (query) {
+    where.push("instr(lower(content), lower(?)) > 0");
+    params.push(query);
+  }
+
+  const rows = ctx
+    .prepare(
+      `SELECT * FROM memories
+       WHERE ${where.join(" AND ")}
+       ORDER BY pinned DESC, importance DESC, updated_at DESC, created_at DESC`,
+    )
+    .all(...params) as any[];
+  return rows.map(rowToMemory);
+}
+
+export interface MemoryScopeCountRow {
+  scopeKind: MemoryScopeKind;
+  scopeId: string;
+  total: number;
+  pinned: number;
+  auto: number;
+}
+
+/** 统计全部 active 记忆，按作用域分组（记忆管理页左侧导航与总览用） */
+export function countActiveMemoriesByScope(
+  ctx: DbContext,
+): MemoryScopeCountRow[] {
+  const rows = ctx
+    .prepare(
+      `SELECT scope_kind,
+              scope_id,
+              COUNT(*) AS total,
+              SUM(CASE WHEN pinned = 1 THEN 1 ELSE 0 END) AS pinned,
+              SUM(CASE WHEN source IN ('extract', 'consolidate') THEN 1 ELSE 0 END) AS auto
+       FROM memories
+       WHERE status = 'active'
+       GROUP BY scope_kind, scope_id`,
+    )
+    .all() as any[];
+  return rows.map((row) => ({
+    scopeKind: toScopeKind(row.scope_kind),
+    scopeId: row.scope_id ?? "",
+    total: Number(row.total ?? 0),
+    pinned: Number(row.pinned ?? 0),
+    auto: Number(row.auto ?? 0),
+  }));
 }
 
 export function getMemory(ctx: DbContext, id: string): MemoryItem | null {
@@ -253,6 +331,26 @@ export function deleteMemoriesByScope(
   return ctx
     .prepare("DELETE FROM memories WHERE scope_kind = ? AND scope_id = ?")
     .run(scope.kind, scope.id).changes;
+}
+
+/** 删除某作用域的全部记忆数据（memories / memory_jobs / memory_ingestions） */
+export function deleteMemoryScopeData(
+  ctx: DbContext,
+  scope: MemoryScope,
+): void {
+  ctx.transaction(() => {
+    ctx
+      .prepare("DELETE FROM memories WHERE scope_kind = ? AND scope_id = ?")
+      .run(scope.kind, scope.id);
+    ctx
+      .prepare("DELETE FROM memory_jobs WHERE scope_kind = ? AND scope_id = ?")
+      .run(scope.kind, scope.id);
+    ctx
+      .prepare(
+        "DELETE FROM memory_ingestions WHERE scope_kind = ? AND scope_id = ?",
+      )
+      .run(scope.kind, scope.id);
+  });
 }
 
 /** 清空全部记忆数据（三张表），供「清空全部记忆」使用 */

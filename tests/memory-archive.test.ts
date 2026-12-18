@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   buildMemoryArchivePrompt,
+  MEMORY_ARCHIVE_SCHEMA,
   matchMemoryTrigger,
   parseMemoryArchiveOps,
+  resolveMemoryArchiveScope,
 } from "../src/shared/memory-archive.ts";
 
 test("关键词门禁：命中偏好 / 禁止 / 要求词", () => {
@@ -121,4 +123,199 @@ test("解析结构化 ops：非 JSON 或缺 ops 时抛错", () => {
   assert.throws(() => parseMemoryArchiveOps("not json"));
   assert.throws(() => parseMemoryArchiveOps("{\"foo\":[]}"));
   assert.throws(() => parseMemoryArchiveOps(""));
+});
+
+test("归纳 prompt：绑定工作区时同时包含全局与项目作用域", () => {
+  const prompt = buildMemoryArchivePrompt({
+    currentUser: "以后这个项目的迁移文件不要改已发布的",
+    currentAssistant: "好的。",
+    existing: [{ id: "g1", kind: "communication", content: "用中文回答" }],
+    project: {
+      name: "NovaStudio",
+      cwd: "E:\\Project\\NovaStudio",
+      existing: [
+        { id: "p1", kind: "convention", content: "IPC 通道需三处登记" },
+      ],
+    },
+  });
+  assert.match(prompt, /NovaStudio/);
+  assert.match(prompt, /scope=global/);
+  assert.match(prompt, /scope=project/);
+  assert.match(prompt, /convention：/);
+  assert.match(prompt, /\[p1\] \(convention\) IPC 通道需三处登记/);
+  assert.match(prompt, /全局记忆.*与项目记忆/);
+});
+
+test("解析结构化 ops：保留 scope 并按 kind 兜底推断作用域", () => {
+  const ops = parseMemoryArchiveOps(
+    JSON.stringify({
+      ops: [
+        { op: "add", scope: "project", kind: "pitfall", content: "a" },
+        { op: "add", kind: "convention", content: "b" },
+        { op: "add", scope: "project", kind: "communication", content: "c" },
+        { op: "add", scope: "global", kind: "feedback", content: "d" },
+        { op: "add", scope: "employee", kind: "preference", content: "e" },
+        { op: "add", kind: "preference", content: "f" },
+        { op: "add", kind: "identity", content: "g" },
+        { op: "add", kind: "decision", content: "h" },
+      ],
+    }),
+  );
+  const none = { hasProject: false, hasEmployee: false };
+  const projectOnly = { hasProject: true, hasEmployee: false };
+  const employeeOnly = { hasProject: false, hasEmployee: true };
+  const both = { hasProject: true, hasEmployee: true };
+
+  // 显式 scope 优先，但不可用作用域会被丢弃
+  assert.equal(resolveMemoryArchiveScope(ops[0], projectOnly), "project");
+  assert.equal(resolveMemoryArchiveScope(ops[0], none), null);
+  assert.equal(resolveMemoryArchiveScope(ops[0], both), "project");
+
+  // 共享分类 convention：只剩一种归属时按上下文推断，两者都在时要求显式 scope
+  assert.equal(resolveMemoryArchiveScope(ops[1], projectOnly), "project");
+  assert.equal(resolveMemoryArchiveScope(ops[1], employeeOnly), "employee");
+  assert.equal(resolveMemoryArchiveScope(ops[1], none), "global");
+  assert.equal(resolveMemoryArchiveScope(ops[1], both), null);
+
+  // 显式 scope 不受 kind 限制；对应作用域不可用时丢弃
+  assert.equal(resolveMemoryArchiveScope(ops[2], projectOnly), "project");
+  assert.equal(resolveMemoryArchiveScope(ops[2], none), null);
+  assert.equal(resolveMemoryArchiveScope(ops[3], both), "global");
+
+  // 员工专属 scope / 分类
+  assert.equal(resolveMemoryArchiveScope(ops[4], employeeOnly), "employee");
+  assert.equal(resolveMemoryArchiveScope(ops[4], projectOnly), null);
+  assert.equal(resolveMemoryArchiveScope(ops[5], employeeOnly), "employee");
+  assert.equal(resolveMemoryArchiveScope(ops[5], none), null);
+  assert.equal(resolveMemoryArchiveScope(ops[5], both), "employee");
+
+  // 全局独有分类始终归 global
+  assert.equal(resolveMemoryArchiveScope(ops[6], both), "global");
+
+  // 项目独有分类：无项目且存在员工时不能落到错误作用域
+  assert.equal(resolveMemoryArchiveScope(ops[7], projectOnly), "project");
+  assert.equal(resolveMemoryArchiveScope(ops[7], both), "project");
+  assert.equal(resolveMemoryArchiveScope(ops[7], employeeOnly), null);
+  assert.equal(resolveMemoryArchiveScope(ops[7], none), "global");
+});
+
+test("归纳 prompt：当前回答者是数字员工时包含员工作用域", () => {
+  const prompt = buildMemoryArchivePrompt({
+    currentUser: "以后缺陷报告必须附复现步骤",
+    currentAssistant: "好的。",
+    currentSpeaker: "测试工程师",
+    existing: [{ id: "g1", kind: "communication", content: "用中文回答" }],
+    employee: {
+      name: "测试工程师",
+      role: "编写与复核测试用例、输出缺陷报告",
+      existing: [
+        { id: "e1", kind: "convention", content: "测试结论先行" },
+      ],
+    },
+  });
+  assert.match(prompt, /测试工程师/);
+  assert.match(prompt, /scope=global/);
+  assert.match(prompt, /scope=employee/);
+  assert.doesNotMatch(prompt, /scope=project/);
+  assert.match(prompt, /编写与复核测试用例、输出缺陷报告/);
+  assert.match(prompt, /\[e1\] \(convention\) 测试结论先行/);
+  assert.match(prompt, /助手（测试工程师）/);
+  assert.match(prompt, /二选一/);
+});
+
+test("归纳 prompt：同时绑定项目与员工时包含三类作用域", () => {
+  const prompt = buildMemoryArchivePrompt({
+    currentUser: "以后这个项目的迁移文件不要改已发布的",
+    currentAssistant: "好的。",
+    currentSpeaker: "测试工程师",
+    previousAssistant: "上一轮的话",
+    previousSpeaker: "翻译助手",
+    existing: [],
+    project: { name: "NovaStudio", cwd: "E:\\NovaStudio", existing: [] },
+    employee: {
+      name: "测试工程师",
+      role: "测试",
+      existing: [],
+    },
+  });
+  assert.match(prompt, /三类长期记忆/);
+  assert.match(prompt, /当前项目/);
+  assert.match(prompt, /当前数字员工/);
+  assert.match(prompt, /scope=project/);
+  assert.match(prompt, /scope=employee/);
+  assert.match(prompt, /三选一/);
+  assert.match(prompt, /上一轮由「翻译助手」回答/);
+});
+
+test("归档 Schema：包含三类作用域与全部分类枚举", () => {
+  const item = MEMORY_ARCHIVE_SCHEMA.properties.ops.items.properties;
+  assert.deepEqual([...item.scope.enum], ["global", "project", "employee"]);
+  assert.ok(item.kind.enum.includes("feedback"));
+  assert.ok(item.kind.enum.includes("convention"));
+  assert.ok(item.kind.enum.includes("pitfall"));
+  assert.ok(item.kind.enum.includes("preference"));
+});
+
+test("关键词门禁：普通叙述里的情态泛词不误触发", () => {
+  assert.equal(matchMemoryTrigger("这个字段默认不能为空"), null);
+  assert.equal(matchMemoryTrigger("The function must return a string here"), null);
+  assert.equal(matchMemoryTrigger("Please make sure the test passes"), null);
+  assert.equal(matchMemoryTrigger("It will always retry and never stop"), null);
+  assert.equal(matchMemoryTrigger("Try to avoid mutating the input array"), null);
+  assert.equal(matchMemoryTrigger("このAPIはいつも必ず応答します"), null);
+  assert.equal(matchMemoryTrigger("이 값은 항상 반드시 필요합니다"), null);
+  assert.equal(matchMemoryTrigger("siempre que ejecuto esto falla"), null);
+  assert.equal(matchMemoryTrigger("всегда нужно перезапускать сервер"), null);
+});
+
+test("关键词门禁：代码块内的字样不触发", () => {
+  assert.equal(
+    matchMemoryTrigger("```ts\nexport const defaultHandler = () => {};\n```\n帮我看看这段代码"),
+    null,
+  );
+  assert.equal(
+    matchMemoryTrigger("这个字符串 `from now on` 为什么没有高亮？"),
+    null,
+  );
+  // 代码块之外的明确偏好仍然命中
+  assert.equal(
+    matchMemoryTrigger("以后代码里不要用 any：\n```ts\nlet x: any;\n```"),
+    "以后",
+  );
+});
+
+test("作用域 prompt 的规则编号严格从 1 递增且不重复", () => {
+  const numbersOf = (prompt: string): number[] =>
+    prompt
+      .split("\n")
+      .map((line) => /^(\d+)\. /.exec(line)?.[1])
+      .filter((value): value is string => value !== undefined)
+      .map(Number);
+
+  const both = buildMemoryArchivePrompt({
+    currentUser: "以后这个项目的迁移文件不要改已发布的",
+    currentAssistant: "好的。",
+    currentSpeaker: "测试工程师",
+    existing: [],
+    project: { name: "NovaStudio", cwd: "E:\\NovaStudio", existing: [] },
+    employee: { name: "测试工程师", role: "测试", existing: [] },
+  });
+  assert.deepEqual(numbersOf(both), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+
+  const projectOnly = buildMemoryArchivePrompt({
+    currentUser: "以后这个项目的迁移文件不要改已发布的",
+    currentAssistant: "好的。",
+    existing: [],
+    project: { name: "NovaStudio", cwd: "E:\\NovaStudio", existing: [] },
+  });
+  assert.deepEqual(numbersOf(projectOnly), [1, 2, 3, 4, 5, 6, 7, 8]);
+
+  const employeeOnly = buildMemoryArchivePrompt({
+    currentUser: "以后缺陷报告必须附复现步骤",
+    currentAssistant: "好的。",
+    currentSpeaker: "测试工程师",
+    existing: [],
+    employee: { name: "测试工程师", role: "测试", existing: [] },
+  });
+  assert.deepEqual(numbersOf(employeeOnly), [1, 2, 3, 4, 5, 6, 7, 8]);
 });

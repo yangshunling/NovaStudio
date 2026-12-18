@@ -31,11 +31,11 @@
   --c-border: #263040;
   --c-border-strong: #46536b;
 
-  /* === 文本 === */
+  /* === 文本：muted / faint 在四阶表面上对比度均 ≥ 4.5:1 === */
   --c-text: #f2f6fc;
   --c-text-secondary: #b4bfd1;
   --c-text-muted: #8b97ab;
-  --c-text-faint: #7d899d;
+  --c-text-faint: #8590a4;
   --c-placeholder: #98a4b7;
 
   /* === 强调色：金色矿脉，深蓝底上的黄铁矿 === */

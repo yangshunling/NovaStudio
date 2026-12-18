@@ -127,8 +127,8 @@ function ViewFallback() {
 
 export default function App() {
   useAgentStream();
-  useIpcSubscription("memory:archiveStatus", ({ building }) =>
-    useMemoryStatusStore.getState().setBuilding(building),
+  useIpcSubscription("memory:archiveStatus", ({ building, activeSessions }) =>
+    useMemoryStatusStore.getState().setBuilding(building, activeSessions ?? 0),
   );
   const tr = useT();
   const language = useAppSettingsStore((s) => s.language);
@@ -271,19 +271,12 @@ export default function App() {
       }
     });
     /*
-     * 首屏稳定后再预热 Shiki（2.7MB 语言包 + 622KB wasm）。
-     * 动态 import 保证它不进入首屏依赖图；延后到 4 秒并交给空闲回调，
-     * 避免启动期用户正在操作时发生一次明显的解析/编译抖动。
+     * Shiki（2.7MB 语言包 + 622KB wasm）不在启动后无条件预热：
+     * 没有代码块需求的用户不应为它付出解析与常驻内存成本。
+     * 代码块 / 代码文件预览首次出现时由 MarkdownRenderer / FilePreview
+     * 按需动态加载（见 lib/shiki.ts）。
      */
-    const prewarmTimer = setTimeout(() => {
-      void import("./lib/shiki")
-        .then((module) => module.prewarmHighlighter())
-        .catch(() => {
-          // 预热失败不影响按需加载
-        });
-    }, 4000);
     return () => {
-      clearTimeout(prewarmTimer);
       cancelAnimationFrame(assetsFrame);
       if (assetsIdleId !== null) window.cancelIdleCallback(assetsIdleId);
       if (assetsTimer !== null) clearTimeout(assetsTimer);

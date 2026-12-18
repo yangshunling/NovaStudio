@@ -28,6 +28,7 @@ import type {
   TodoDraft,
   WorkflowDraft,
   MemoryDraft,
+  MemoryDraftUpdate,
   MemoryKind,
   MemoryScopeKind,
   WorkflowTriggerDraft,
@@ -462,7 +463,7 @@ export const ipc = {
     call("prompts:update", { id, draft }),
   deletePrompt: (id: string) => call("prompts:delete", { id }),
 
-  // === 记忆管理（v1 全局作用域） ===
+  // === 记忆管理（全局 / 项目 / 员工三类作用域） ===
   listMemories: (args: {
     scopeKind: MemoryScopeKind;
     scopeId: string;
@@ -474,11 +475,19 @@ export const ipc = {
     scopeId: string;
     draft: MemoryDraft;
   }) => call("memory:create", args),
-  updateMemory: (id: string, draft: MemoryDraft) =>
+  updateMemory: (id: string, draft: MemoryDraftUpdate) =>
     call("memory:update", { id, draft }),
   deleteMemory: (id: string) => call("memory:delete", { id }),
   setMemoryPinned: (id: string, pinned: boolean) =>
     call("memory:setPinned", { id, pinned }),
+  refreshMemorySnapshots: () => call("memory:refreshSnapshots"),
+  getMemoryStats: () => call("memory:stats"),
+  listAllMemories: (args: {
+    scopeKind: MemoryScopeKind;
+    scopeId?: string;
+    kind?: MemoryKind | "all";
+    query?: string;
+  }) => call("memory:listAll", args),
 
   // === 用量统计 ===
   getUsageSummary: (query: UsageQuery) => call("usage:summary", query),

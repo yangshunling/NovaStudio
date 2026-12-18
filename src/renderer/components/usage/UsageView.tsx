@@ -19,7 +19,19 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ChartNoAxesCombined, Download } from "lucide-react";
+import {
+  ChartColumn,
+  ChartNoAxesCombined,
+  Clock,
+  Cpu,
+  Download,
+  FolderKanban,
+  Layers,
+  PieChart,
+  Trophy,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import type {
   UsageBucket,
   UsageFacets,
@@ -59,6 +71,11 @@ import { EmptyState, ErrorState, LoadingState } from "../ui/EmptyState";
 import { Tooltip } from "../ui/Tooltip";
 import { CARD_BASE as CARD } from "../asset/AssetUi";
 import {
+  ACCENT_CARD_BASE,
+  ACCENT_TONES,
+  AccentCardDecor,
+} from "../ui/AccentSurface";
+import {
   UsageChart,
   UsageChartTable,
   UsageLegend,
@@ -77,6 +94,13 @@ import { buildUsageWorkbook } from "./usageWorkbook";
 const FILTER_ALL = "all";
 const FILTER_NONE = "__none__";
 const FILTER_DEFAULT_MODEL = "__default__";
+
+/**
+ * 顶部主指标卡的渐变表面（全页唯一的装饰性卡片，用来建立视觉重心）；
+ * 其余数据卡一律用中性静态表面 DATA_CARD，避免装饰抢走对数据的注意力。
+ */
+const ACCENT_CARD = `${ACCENT_CARD_BASE} min-w-0 p-card`;
+const DATA_CARD = `${CARD} flex flex-col`;
 
 const RANGE_IDS: readonly UsageRange[] = ["today", "7d", "30d", "90d", "all"];
 
@@ -121,6 +145,32 @@ const VIEW_OPTIONS: ReadonlyArray<{
   { id: "chart", labelKey: "usage.view.chart" },
   { id: "table", labelKey: "usage.view.table" },
 ];
+
+/** 数据卡片标题区：中性图标块 + 标题 + 说明，保持安静不抢数据 */
+function CardHeading({
+  icon: Icon,
+  title,
+  subtitle,
+}: {
+  icon: LucideIcon;
+  title: string;
+  subtitle: string;
+}) {
+  return (
+    <div className="flex min-w-0 items-start gap-3">
+      <span
+        aria-hidden
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-text-muted"
+      >
+        <Icon className="h-4 w-4" />
+      </span>
+      <div className="min-w-0">
+        <h2 className="ui-type-title text-text">{title}</h2>
+        <p className="mt-0.5 ui-type-note text-text-muted">{subtitle}</p>
+      </div>
+    </div>
+  );
+}
 
 /** 单格指标：标签 + 数值，只展示当前筛选范围内的总数 */
 function MetricCell({
@@ -190,6 +240,7 @@ function RankCard({
   note,
   emptyText,
   kind,
+  icon,
 }: {
   title: string;
   subtitle: string;
@@ -197,15 +248,13 @@ function RankCard({
   note: string;
   emptyText: string;
   kind: UsageColorKind;
+  icon: LucideIcon;
 }) {
   const max = Math.max(1, ...rows.map((row) => row.tokens));
   const colors = useMemo(() => assignUsageColors(rows, kind), [rows, kind]);
   return (
-    <section className={`${CARD} flex flex-col`}>
-      <div>
-        <h2 className="ui-type-title text-text">{title}</h2>
-        <p className="mt-0.5 ui-type-note text-text-muted">{subtitle}</p>
-      </div>
+    <section className={DATA_CARD}>
+      <CardHeading icon={icon} title={title} subtitle={subtitle} />
       {rows.length === 0 ? (
         <div className="mt-4 ui-type-note text-text-muted">{emptyText}</div>
       ) : (
@@ -268,13 +317,12 @@ function HeatmapCard({
     });
   };
   return (
-    <section className={`${CARD} flex flex-col`}>
-      <div>
-        <h2 className="ui-type-title text-text">{t("usage.heatmap.title")}</h2>
-        <p className="mt-0.5 ui-type-note text-text-muted">
-          {t("usage.heatmap.subtitle")}
-        </p>
-      </div>
+    <section className={DATA_CARD}>
+      <CardHeading
+        icon={Clock}
+        title={t("usage.heatmap.title")}
+        subtitle={t("usage.heatmap.subtitle")}
+      />
       <div className="mt-4 flex flex-col gap-1" role="img"
         aria-label={t("usage.heatmap.aria", {
           max: formatTokens(matrix.max),
@@ -343,13 +391,12 @@ function TopSessionsCard({
 }) {
   const t = useT();
   return (
-    <section className={`${CARD} flex flex-col`}>
-      <div>
-        <h2 className="ui-type-title text-text">{t("usage.topSessions.title")}</h2>
-        <p className="mt-0.5 ui-type-note text-text-muted">
-          {t("usage.topSessions.subtitle")}
-        </p>
-      </div>
+    <section className={DATA_CARD}>
+      <CardHeading
+        icon={Trophy}
+        title={t("usage.topSessions.title")}
+        subtitle={t("usage.topSessions.subtitle")}
+      />
       {rows.length === 0 ? (
         <div className="mt-4 ui-type-note text-text-muted">
           {t("usage.topSessions.empty")}
@@ -1015,7 +1062,12 @@ export function UsageView() {
               </div>
             )}
 
-            <section className={`${CARD} flex flex-col`}>
+            <section className={`${ACCENT_CARD} flex flex-col`}>
+              <AccentCardDecor
+                tone={ACCENT_TONES.accent}
+                icon={ChartNoAxesCombined}
+              />
+              <div className="relative">
               <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
                 <div className="min-w-0">
                   <div className="ui-type-note text-text-secondary">
@@ -1089,17 +1141,18 @@ export function UsageView() {
                   </>
                 )}
               </div>
+              </div>
             </section>
 
             <section className="grid gap-4 xl:grid-cols-[2.05fr_1fr]">
-              <div className={`${CARD} flex flex-col`}>
+              <div className={DATA_CARD}>
+                <div className="flex flex-1 flex-col">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h2 className="ui-type-title text-text">{chartTitle}</h2>
-                    <p className="mt-0.5 ui-type-note text-text-muted">
-                      {t("usage.chart.subtitle")}
-                    </p>
-                  </div>
+                  <CardHeading
+                    icon={ChartColumn}
+                    title={chartTitle}
+                    subtitle={t("usage.chart.subtitle")}
+                  />
                   <SegmentedTabs
                     size="sm"
                     options={viewOptions}
@@ -1124,17 +1177,16 @@ export function UsageView() {
                     onSelect={setSelected}
                   />
                 )}
+                </div>
               </div>
 
-              <div className={`${CARD} flex flex-col`}>
-                <div>
-                  <h2 className="ui-type-title text-text">
-                    {t("usage.composition.title")}
-                  </h2>
-                  <p className="mt-0.5 ui-type-note text-text-muted">
-                    {t("usage.composition.subtitle")}
-                  </p>
-                </div>
+              <div className={DATA_CARD}>
+                <div className="flex flex-1 flex-col">
+                <CardHeading
+                  icon={PieChart}
+                  title={t("usage.composition.title")}
+                  subtitle={t("usage.composition.subtitle")}
+                />
 
                 <div
                   className="mt-4 flex h-8 gap-0.5"
@@ -1211,6 +1263,7 @@ export function UsageView() {
                     </span>
                   </div>
                 </div>
+                </div>
               </div>
             </section>
 
@@ -1227,6 +1280,7 @@ export function UsageView() {
                 note={sourceNote}
                 emptyText={t("usage.rank.source.empty")}
                 kind="source"
+                icon={Layers}
               />
               <RankCard
                 title={t("usage.rank.employee.title")}
@@ -1235,6 +1289,7 @@ export function UsageView() {
                 note={employeeNote}
                 emptyText={t("usage.rank.employee.empty")}
                 kind="employee"
+                icon={Users}
               />
               <RankCard
                 title={t("usage.rank.model.title")}
@@ -1243,6 +1298,7 @@ export function UsageView() {
                 note={modelNote}
                 emptyText={t("usage.rank.model.empty")}
                 kind="model"
+                icon={Cpu}
               />
               <RankCard
                 title={t("usage.rank.project.title")}
@@ -1251,6 +1307,7 @@ export function UsageView() {
                 note={projectNote}
                 emptyText={t("usage.rank.project.empty")}
                 kind="project"
+                icon={FolderKanban}
               />
             </section>
           </div>
