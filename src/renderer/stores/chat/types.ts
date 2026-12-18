@@ -3,6 +3,7 @@ import type {
   AgentEvent,
   DisplayReference,
   GroupAssignmentMeta,
+  GroupMemberSnapshot,
   InputImage,
   Message,
   Project,
@@ -207,6 +208,12 @@ export interface ChatActions {
     userMessageId: string;
     phase: "start" | "end";
     assignment?: GroupAssignmentMeta;
+  }) => void;
+  /** 群聊多轮协作换人：切换本轮回答者并切出新消息 */
+  _onGroupTurn: (data: {
+    sessionId: string;
+    employeeId: string | null;
+    snapshot?: GroupMemberSnapshot | null;
   }) => void;
 }
 

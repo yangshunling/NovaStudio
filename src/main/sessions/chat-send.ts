@@ -11,18 +11,21 @@
 
 import type { Emit, SendAgentResult } from "../../shared/contracts/ipc";
 import type {
+  AgentEvent,
   DigitalEmployee,
   DisplayReference,
   GroupMemberSnapshot,
+  GroupMemberSummary,
   InputImage,
   MessageMeta,
 } from "../../shared/types";
+import { appendEvent } from "../../shared/agent-events";
 import { errorMessage } from "../../shared/error";
 import {
   condenseSessionTitle,
   SESSION_TITLE_MAX_CHARS,
 } from "../../shared/session-title";
-import type { AgentService } from "../agents/agent-service";
+import type { AgentService, RunOutcome } from "../agents/agent-service";
 import { BASE_CHAT_NAME } from "../agents/chat-identity";
 import type { DbContext } from "../db/context";
 import { getDigitalEmployee } from "../db/repositories/employees";
@@ -37,7 +40,11 @@ import {
   isGroupMember,
   listGroupMembers,
 } from "../db/repositories/groups";
-import { routeInstruction as defaultRouteInstruction } from "../groups/routing";
+import {
+  buildCoordinatorReviewPrompt,
+  MAX_GROUP_DISPATCHES,
+  parseCoordinatorDispatch,
+} from "../groups/protocol";
 import { HEADLESS_PERMISSION_MODE } from "../../shared/permission";
 import { t } from "../i18n";
 import {
@@ -61,14 +68,23 @@ function memberSnapshotOf(employee: DigitalEmployee): GroupMemberSnapshot {
   };
 }
 
+/** 取事件流里最后一段非空正文（服务层未直接返回 assistantText 时的兜底） */
+function lastTextOf(events: AgentEvent[]): string {
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const event = events[i];
+    if (event.type !== "text") continue;
+    const text = event.content.trim();
+    if (text) return text;
+  }
+  return "";
+}
+
 /** 可注入的宿主依赖（测试用假实现替换，生产默认走真实模块） */
 export interface ChatSenderDeps {
   prepareRun?: typeof defaultPrepareSessionChatRun;
   push?: Emit;
   flushEvents?: () => void;
   generateTitle?: typeof defaultGenerateSessionTitle;
-  /** 群聊路由判断；测试可注入假实现 */
-  routeInstruction?: typeof defaultRouteInstruction;
 }
 
 /** agent:send 入参 */
@@ -147,7 +163,6 @@ export function createChatSender({
   const push = deps.push ?? defaultPush;
   const flushEvents = deps.flushEvents ?? defaultFlushEvents;
   const generateTitle = deps.generateTitle ?? defaultGenerateSessionTitle;
-  const routeInstruction = deps.routeInstruction ?? defaultRouteInstruction;
   /**
    * 同一会话的发送占位。
    *
@@ -158,8 +173,6 @@ export function createChatSender({
   const pendingSends = new Set<string>();
   /** 发送尚在准备阶段时用户点了停止：准备完成后不再启动本轮 */
   const canceling = new Set<string>();
-  /** 群聊路由判断进行中的取消句柄（按会话） */
-  const routingControllers = new Map<string, AbortController>();
 
   const sendAgent = async (input: ChatSendInput): Promise<SendAgentResult> => {
     const {
@@ -188,7 +201,9 @@ export function createChatSender({
     let employee: DigitalEmployee | null = null;
     /** 群聊：本轮指派结论，随用户消息一起落库 */
     let groupAssignment: MessageMeta["groupAssignment"] | undefined;
-    /** 自动路由：待推送 routing end 的用户消息 id（确定回答者并附上快照后再推） */
+    /** 群聊全部成员（含停用，用于拼提示词与过滤分派目标） */
+    let groupMembers: GroupMemberSummary[] = [];
+    /** 自动路由：待推送 routing end 的用户消息 id（确定发言者后再推） */
     let routingEndUserMessageId: string | null = null;
     /** 推一次 routing end（已推过或不是自动路由时为 no-op） */
     const pushRoutingEnd = (): void => {
@@ -213,59 +228,20 @@ export function createChatSender({
         return { ok: false, error: t("agents.error.groupNotFound") };
       }
 
+      groupMembers = listGroupMembers(ctx, groupId);
+
       if (employeeId === undefined) {
-        // 未 @ 人：通用助手先判断谁最合适；判断不出来交回通用助手自己处理
+        /*
+         * 未 @ 人：由通用助手（协调者）先承接，第一时间把用户需求与成员
+         * 匹配并在回复中用 @成员 分派；只有没有合适成员时才由它直接回答。
+         */
         const userMsgId = input.userMessageId ?? "";
         routingEndUserMessageId = userMsgId || null;
-        const controller = new AbortController();
-        routingControllers.set(sessionId, controller);
         if (userMsgId) {
           push("group:routing", { sessionId, userMessageId: userMsgId, phase: "start" });
         }
-
-        let decision: Awaited<ReturnType<typeof routeInstruction>>;
-        try {
-          decision = await routeInstruction({
-            ctx,
-            session,
-            groupName: group.name,
-            members: listGroupMembers(ctx, groupId),
-            instruction: prompt,
-            imageCount: images?.length ?? 0,
-            signal: controller.signal,
-          });
-        } catch (err) {
-          routingControllers.delete(sessionId);
-          if (userMsgId) {
-            push("group:routing", { sessionId, userMessageId: userMsgId, phase: "end" });
-          }
-          if (controller.signal.aborted || canceling.has(sessionId)) {
-            canceling.delete(sessionId);
-            flushEvents();
-            push("agent:aborted", { sessionId });
-            return { ok: true, exitCode: -1, duration: 0, canceled: true };
-          }
-          console.warn("[groups] 路由判断异常，回退通用助手：", err);
-          decision = { targetEmployeeId: null, routedBy: "fallback" };
-        }
-        routingControllers.delete(sessionId);
-
-        if (controller.signal.aborted || canceling.has(sessionId)) {
-          if (userMsgId) {
-            push("group:routing", { sessionId, userMessageId: userMsgId, phase: "end" });
-          }
-          canceling.delete(sessionId);
-          flushEvents();
-          push("agent:aborted", { sessionId });
-          return { ok: true, exitCode: -1, duration: 0, canceled: true };
-        }
-
-        requestedEmployeeId = decision.targetEmployeeId;
-        groupAssignment = {
-          targetEmployeeId: decision.targetEmployeeId,
-          routedBy: decision.routedBy,
-          ...(decision.reason ? { reason: decision.reason } : {}),
-        };
+        requestedEmployeeId = null;
+        groupAssignment = { targetEmployeeId: null, routedBy: "fallback" };
       } else {
         // @ 指派：直接交给被 @ 的成员（null = @通用助手）
         requestedEmployeeId = employeeId;
@@ -294,7 +270,7 @@ export function createChatSender({
       if (employee && groupAssignment) {
         groupAssignment = { ...groupAssignment, targetSnapshot: memberSnapshotOf(employee) };
       }
-      pushRoutingEnd();
+      // 未 @ 消息的「正在分析…」状态保留到通用助手首轮结束，期间由真实流式回复接管
     } else {
       /*
        * 普通会话固定由默认回答者（通用助手）处理，
@@ -312,6 +288,7 @@ export function createChatSender({
     try {
       run = await prepareRun(session, employee);
     } catch (err) {
+      pushRoutingEnd();
       return {
         ok: false,
         error: t("agents.error.prepareRunFailed", { error: errorMessage(err) }),
@@ -331,6 +308,7 @@ export function createChatSender({
      */
     if (canceling.has(sessionId)) {
       canceling.delete(sessionId);
+      pushRoutingEnd();
       flushEvents();
       push("agent:aborted", { sessionId });
       return { ok: true, exitCode: -1, duration: 0, canceled: true };
@@ -398,57 +376,159 @@ export function createChatSender({
           : `@${speaker}`;
     }
 
-    const outcome = await service.run({
-      sessionId,
-      prompt,
-      displayPrompt: display,
-      displayReferences: references,
-      images,
-      contextPrompt,
-      cwd,
-      // 聊天是唯一有用户在场的入口：允许把工具授权询问弹给用户
-      interactivePermissions: true,
-      // 落库时记到本轮消息上：历史回复按当时的回答者显示头像
-      employeeId: requestedEmployeeId,
-      // 团队群聊：回答者都是数字员工，固定最高权限，不跟随会话/全局的降级配置
-      ...(isGroup ? { permissionMode: HEADLESS_PERMISSION_MODE } : {}),
-      // 群聊指派结论：随用户消息写入 meta_json（不参与普通会话）
-      ...(groupAssignment ? { userMessageMeta: { groupAssignment } } : {}),
-      // 群聊员工回复：把发言者快照随 assistant 消息落库，历史展示不依赖目录
-      ...(isGroup && employee
-        ? { assistantMessageMeta: { groupActor: memberSnapshotOf(employee) } }
-        : {}),
-      // 重试已有轮次：原用户消息已落库，不要重复写一条
-      recordUserMessage: recordUser,
-      // 沿用渲染层的乐观消息 id（重试轮次不落用户消息，无需传入）
-      ...(userMessageId ? { userMessageId } : {}),
-      ...(run.env ? { env: run.env } : {}),
-      ...(run.envRemove ? { envRemove: run.envRemove } : {}),
-      extraArgs: run.extraArgs,
-      ...(run.systemPrompt
-        ? { opts: { systemPrompt: run.systemPrompt } }
-        : {}),
-      // 覆盖历史导入 await 期间到达的停止请求
-      shouldCancel: () => canceling.has(sessionId),
-    });
-    if (outcome.canceled) {
-      // 取消发生在 touchSession 之后、用户消息落库之前：撤回计数
-      if (recordUser) touchSession(ctx, sessionId, { countDelta: -1 });
-      flushEvents();
-      push("agent:aborted", { sessionId });
-      return { ok: true, exitCode: -1, duration: 0, canceled: true };
-    }
-    if (!outcome.ok) {
-      /*
-       * 运行没起来：只有用户消息确实没有落库时才撤回计数。
-       * provider.start 失败时服务层已先写入用户消息，此时减计数会让
-       * message_count 与真实消息数长期不一致。
-       */
-      if (recordUser && !outcome.userMessagePersisted) {
-        touchSession(ctx, sessionId, { countDelta: -1 });
+    /*
+     * 团队群聊的多轮协作循环：
+     * - 通用助手（协调者）先分析并在回复开头 @成员 分派；
+     * - 被 @ 到的员工在共享上下文里接手执行；
+     * - 员工交付后通用助手自动接手，继续 @下一位 或向用户总结。
+     * 普通会话只跑一轮，与原有行为一致。
+     */
+    let isFirstTurn = true;
+    let actor: DigitalEmployee | null = employee;
+    let turnPrompt = contextPrompt;
+    let turnPrepared = run;
+    let dispatchCount = 0;
+    let totalDuration = 0;
+    let finalOutcome: RunOutcome | null = null;
+
+    while (true) {
+      if (!isFirstTurn) {
+        // 换人运行：重新读取会话（含上一轮落库的 CLI 会话引用）并准备对应 home
+        const freshSession = getSession(ctx, sessionId) ?? session;
+        try {
+          const prepared = await prepareRun(freshSession, actor);
+          if (prepared.configDir) setSessionConfigDir(ctx, sessionId, prepared.configDir);
+          if (prepared.warnings.length > 0) {
+            console.warn(
+              `[agent:send] 会话运行时警告：\n${prepared.warnings.join("\n")}`,
+            );
+          }
+          turnPrepared = prepared;
+        } catch (err) {
+          return {
+            ok: false,
+            error: t("agents.error.prepareRunFailed", { error: errorMessage(err) }),
+          };
+        }
+        // 轮次之间点过停止：不再启动下一位
+        if (canceling.has(sessionId)) {
+          canceling.delete(sessionId);
+          flushEvents();
+          push("agent:aborted", { sessionId });
+          return { ok: true, exitCode: -1, duration: 0, canceled: true };
+        }
       }
-      return { ok: false, error: outcome.error ?? t("agents.error.runFailed") };
+
+      if (isGroup) {
+        // 先冲掉上一轮的尾事件，再通知渲染层「换人发言」，界面据此切出新消息
+        flushEvents();
+        push("group:turn", {
+          sessionId,
+          employeeId: actor?.id ?? null,
+          snapshot: actor ? memberSnapshotOf(actor) : null,
+        });
+      }
+
+      let collected: AgentEvent[] = [];
+      const outcome = await service.run({
+        sessionId,
+        prompt,
+        ...(isFirstTurn
+          ? { displayPrompt: display, displayReferences: references, images }
+          : {}),
+        contextPrompt: turnPrompt,
+        cwd,
+        // 聊天是唯一有用户在场的入口：允许把工具授权询问弹给用户
+        interactivePermissions: true,
+        // 落库时记到本轮消息上：历史回复按当时的回答者显示头像
+        employeeId: actor?.id ?? null,
+        // 团队群聊：回答者都是数字员工，固定最高权限，不跟随会话/全局的降级配置
+        ...(isGroup ? { permissionMode: HEADLESS_PERMISSION_MODE } : {}),
+        // 群聊指派结论：随用户消息写入 meta_json（不参与普通会话）
+        ...(isFirstTurn && groupAssignment
+          ? { userMessageMeta: { groupAssignment } }
+          : {}),
+        // 群聊员工回复：把发言者快照随 assistant 消息落库，历史展示不依赖目录
+        ...(actor
+          ? { assistantMessageMeta: { groupActor: memberSnapshotOf(actor) } }
+          : {}),
+        // 重试已有轮次 / 协作后续轮次：原用户消息已落库，不要重复写一条
+        recordUserMessage: isFirstTurn ? recordUser : false,
+        // 沿用渲染层的乐观消息 id（重试轮次不落用户消息，无需传入）
+        ...(isFirstTurn && userMessageId ? { userMessageId } : {}),
+        ...(turnPrepared.env ? { env: turnPrepared.env } : {}),
+        ...(turnPrepared.envRemove ? { envRemove: turnPrepared.envRemove } : {}),
+        extraArgs: turnPrepared.extraArgs,
+        ...(turnPrepared.systemPrompt
+          ? { opts: { systemPrompt: turnPrepared.systemPrompt } }
+          : {}),
+        // 覆盖历史导入 await 期间到达的停止请求
+        shouldCancel: () => canceling.has(sessionId),
+        onEvent: (event) => {
+          collected = appendEvent(collected, event);
+        },
+      });
+
+      if (outcome.canceled) {
+        // 取消发生在 touchSession 之后、用户消息落库之前：撤回计数
+        if (isFirstTurn && recordUser) touchSession(ctx, sessionId, { countDelta: -1 });
+        pushRoutingEnd();
+        flushEvents();
+        push("agent:aborted", { sessionId });
+        return { ok: true, exitCode: -1, duration: 0, canceled: true };
+      }
+      if (!outcome.ok) {
+        /*
+         * 运行没起来：只有用户消息确实没有落库时才撤回计数。
+         * provider.start 失败时服务层已先写入用户消息，此时减计数会让
+         * message_count 与真实消息数长期不一致。
+         */
+        if (isFirstTurn && recordUser && !outcome.userMessagePersisted) {
+          touchSession(ctx, sessionId, { countDelta: -1 });
+        }
+        pushRoutingEnd();
+        return { ok: false, error: outcome.error ?? t("agents.error.runFailed") };
+      }
+
+      // 首轮已跑起来：收掉「正在分析…」占位，并附带用户消息上的指派结论
+      if (isFirstTurn) pushRoutingEnd();
+
+      totalDuration += outcome.duration;
+      finalOutcome = outcome;
+      if (outcome.aborted) break;
+
+      const turnText = (outcome.assistantText ?? "").trim() || lastTextOf(collected);
+
+      if (!isGroup) break;
+
+      const finishedActor = actor;
+      isFirstTurn = false;
+
+      if (finishedActor) {
+        // 员工交付完成：通用助手自动接手分析并决定下一步
+        actor = null;
+        turnPrompt = buildCoordinatorReviewPrompt({
+          memberName: finishedActor.name,
+          emptyOutput: !turnText,
+          hop: dispatchCount,
+          maxDispatches: MAX_GROUP_DISPATCHES,
+        });
+        continue;
+      }
+
+      // 通用助手发言：首行以 @成员 开头才视为分派，否则作为最终答复结束本轮
+      const dispatch = parseCoordinatorDispatch(turnText, groupMembers);
+      if (!dispatch || dispatchCount >= MAX_GROUP_DISPATCHES) break;
+      const next = getDigitalEmployee(ctx, dispatch.employeeId);
+      if (!next || !next.enabled) break;
+      dispatchCount += 1;
+      actor = next;
+      // 协调者的 @消息原文即分派指令，直接交给被唤醒的员工执行
+      turnPrompt = turnText.trim() || `@${next.name} 请开始处理上述任务。`;
     }
+
+    const outcome = finalOutcome;
+    if (!outcome) return { ok: false, error: t("agents.error.runFailed") };
 
     flushEvents();
 
@@ -458,7 +538,7 @@ export function createChatSender({
       push("agent:done", {
         sessionId,
         exitCode: outcome.exitCode,
-        duration: outcome.duration,
+        duration: totalDuration,
       });
     } else {
       push("agent:aborted", { sessionId });
@@ -467,7 +547,7 @@ export function createChatSender({
     return {
       ok: true,
       exitCode: outcome.exitCode,
-      duration: outcome.duration,
+      duration: totalDuration,
     };
   };
 
@@ -484,21 +564,15 @@ export function createChatSender({
       } finally {
         pendingSends.delete(input.sessionId);
         canceling.delete(input.sessionId);
-        routingControllers.delete(input.sessionId);
       }
     },
     abort(sessionId) {
       const aborted = service.abort(sessionId);
       // 还在准备阶段（尚未 provider.start）：登记取消，准备完成后直接刹车
       if (!aborted && pendingSends.has(sessionId)) canceling.add(sessionId);
-      // 正在路由判断：直接中止一次性生成调用
-      const controller = routingControllers.get(sessionId);
-      if (controller) controller.abort();
       flushEvents();
       return (
-        aborted ||
-        Boolean(controller) ||
-        (canceling.has(sessionId) && pendingSends.has(sessionId))
+        aborted || (canceling.has(sessionId) && pendingSends.has(sessionId))
       );
     },
     isPreparing(sessionId) {

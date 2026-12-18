@@ -22,6 +22,7 @@ import type {
   FileEntry,
   GitStatusSummary,
   GroupAssignmentMeta,
+  GroupMemberSnapshot,
   GroupSummary,
   InputImage,
   KnowledgeBaseAsset,
@@ -933,7 +934,7 @@ export interface IpcPushMap {
   /** 后台总结出的会话标题：首条消息后异步更新，列表就地改标题即可 */
   "session:title": { sessionId: string; title: string };
   /**
-   * 群聊路由阶段：start 时界面显示「正在分派」，end 时附带指派结论。
+   * 群聊路由阶段：start 时界面显示「正在分析」，end 时附带指派结论。
    * 结论同时会随用户消息落库，渲染层先据此就地更新指派卡片与回答者。
    */
   "group:routing": {
@@ -941,6 +942,15 @@ export interface IpcPushMap {
     userMessageId: string;
     phase: "start" | "end";
     assignment?: GroupAssignmentMeta;
+  };
+  /**
+   * 群聊多轮协作的换人事件：该轮即将由通用助手（employeeId = null）或某位
+   * 数字员工发言。渲染层据此切换回答者并切出新消息，避免多轮内容粘连。
+   */
+  "group:turn": {
+    sessionId: string;
+    employeeId: string | null;
+    snapshot?: GroupMemberSnapshot | null;
   };
   /** 工具执行前的授权询问；必须即时送达，不能参与批量聚合 */
   "agent:permission:request": PermissionPromptView;

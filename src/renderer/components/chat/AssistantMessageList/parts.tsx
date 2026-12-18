@@ -67,6 +67,14 @@ export const ASSISTANT_PART_COMPONENTS = {
  */
 export const ProcessPanelContext = createContext(false);
 
+/**
+ * 群聊成员姓名列表：正文里的 @姓名 据此渲染成强调样式的提及。
+ * 非群聊 / 未提供时为 null，不启用高亮。
+ */
+export const GroupMentionNamesContext = createContext<readonly string[] | null>(
+  null,
+);
+
 /** 折叠态只渲染前一段正文，避免隐藏内容仍被完整解析成 DOM */
 const COLLAPSED_PREVIEW_CHARS = 4_000;
 
@@ -79,6 +87,7 @@ function collapsedPreview(text: string): string {
 function AnswerPart() {
   const t = useT();
   const locale = useAppSettingsStore((s) => s.language);
+  const mentionNames = useContext(GroupMentionNamesContext) ?? undefined;
   /*
    * 直接渲染权威文本，不再套 useSmooth 的打字机动画。
    *
@@ -104,7 +113,7 @@ function AnswerPart() {
     return (
       <div className="relative w-full text-text">
         <div className="max-h-[28rem] overflow-hidden">
-          <StreamingMarkdown content={collapsedPreview(text)} streaming={false} renderEmoji />
+          <StreamingMarkdown content={collapsedPreview(text)} streaming={false} renderEmoji mentionNames={mentionNames} />
         </div>
         <div
           aria-hidden
@@ -127,7 +136,7 @@ function AnswerPart() {
 
   return (
     <div className="w-full text-text">
-      <StreamingMarkdown content={text} streaming={running} renderEmoji />
+      <StreamingMarkdown content={text} streaming={running} renderEmoji mentionNames={mentionNames} />
       {isLong && expanded && (
         <div className="flex justify-center pt-2">
           <button

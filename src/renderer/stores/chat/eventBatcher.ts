@@ -44,6 +44,11 @@ export interface EventBatcher {
   enqueue: (sessionId: string, event: AgentEvent) => void;
   /** 立即冲掉缓冲中的事件（done / 回填前调用，保证不丢内容） */
   flush: () => void;
+  /**
+   * 标记该会话下一条 assistant 流式内容要新建消息，而不是并入上一条。
+   * 群聊多轮协作里换人发言时调用（调用前应先 flush 上一轮尾事件）。
+   */
+  beginNewMessage: (sessionId: string) => void;
   /** 会话删除后丢弃尚未落地的该会话事件，防止已删会话在内存里复活 */
   dropSessions: (sessionIds: ReadonlySet<string>) => void;
   /** 清理定时器与队列 */
@@ -66,6 +71,8 @@ function isStructuralEvent(event: AgentEvent): boolean {
 export function createEventBatcher(deps: EventBatcherDeps): EventBatcher {
   let pendingEvents: Array<{ sessionId: string; event: AgentEvent }> = [];
   let pendingFlushTimer: ReturnType<typeof setTimeout> | null = null;
+  /** 已登记「下一条必须新建消息」的会话（群聊多轮换人边界） */
+  const newMessageSessions = new Set<string>();
 
   function flush(): void {
     if (pendingFlushTimer) {
@@ -117,12 +124,17 @@ export function createEventBatcher(deps: EventBatcherDeps): EventBatcher {
         const msgs = messagesBySession[sessionId] ?? [];
         const last = msgs[msgs.length - 1];
 
-        if (last && last.role === "assistant") {
+        if (
+          last &&
+          last.role === "assistant" &&
+          !newMessageSessions.has(sessionId)
+        ) {
           let content = last.content;
           for (const event of events) content = appendEvent(content, event);
           messagesBySession[sessionId] = [...msgs.slice(0, -1), { ...last, content }];
           continue;
         }
+        newMessageSessions.delete(sessionId);
 
         let content: AgentEvent[] = [];
         for (const event of events) content = appendEvent(content, event);
@@ -165,6 +177,10 @@ export function createEventBatcher(deps: EventBatcherDeps): EventBatcher {
     }
   }
 
+  function beginNewMessage(sessionId: string): void {
+    newMessageSessions.add(sessionId);
+  }
+
   function dropSessions(sessionIds: ReadonlySet<string>): void {
     /*
      * 删除后可能还有最后一批流式事件在途。_onEvent 会把未知会话当成
@@ -175,6 +191,7 @@ export function createEventBatcher(deps: EventBatcherDeps): EventBatcher {
         (item) => !sessionIds.has(item.sessionId),
       );
     }
+    for (const sessionId of sessionIds) newMessageSessions.delete(sessionId);
   }
 
   function dispose(): void {
@@ -183,7 +200,8 @@ export function createEventBatcher(deps: EventBatcherDeps): EventBatcher {
       pendingFlushTimer = null;
     }
     pendingEvents = [];
+    newMessageSessions.clear();
   }
 
-  return { enqueue, flush, dropSessions, dispose };
+  return { enqueue, flush, beginNewMessage, dropSessions, dispose };
 }

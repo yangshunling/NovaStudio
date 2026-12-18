@@ -4,11 +4,16 @@ import type { GroupDelegationMeta, GroupMemberSnapshot } from "@shared/types";
 import { selectEffectiveAgentId, useChatStore } from "../../../stores/chat";
 import { DEFAULT_ASSISTANT } from "../../../lib/default-assistant";
 import { useGroupMemberResolver } from "../../../hooks/useGroupMemberResolver";
+import { useGroupsStore } from "../../../stores/groups";
 import { RolePill } from "../../ui/RolePill";
 import { AgentAvatar, EmployeeChatAvatar } from "../../ui/MessageAvatar";
 import { useT } from "../../../i18n";
 import { useFreshMessage } from "./user-system-messages";
-import { ASSISTANT_PART_COMPONENTS, ProcessAnalysisCard } from "./parts";
+import {
+  ASSISTANT_PART_COMPONENTS,
+  GroupMentionNamesContext,
+  ProcessAnalysisCard,
+} from "./parts";
 import {
   CopyMessageButton,
   RegenerateButton,
@@ -102,6 +107,26 @@ export function AssistantMessage() {
       s.sessions.find((item) => item.id === s.currentSessionId)?.source ===
       "group",
   );
+  const currentGroupId = useChatStore(
+    (s) =>
+      s.sessions.find((item) => item.id === s.currentSessionId)?.groupId ??
+      null,
+  );
+  const groupMembers = useGroupsStore((s) =>
+    currentGroupId
+      ? (s.groups.find((group) => group.id === currentGroupId)?.members ?? null)
+      : null,
+  );
+  /** 正文高亮 @成员 用的姓名清单（含通用助手，按姓名长度排序由插件处理） */
+  const mentionNames = useMemo(() => {
+    if (!isGroupChat) return undefined;
+    const names = new Set<string>([DEFAULT_ASSISTANT.name]);
+    for (const item of groupMembers ?? []) {
+      const name = item.name.trim();
+      if (name) names.add(name);
+    }
+    return [...names];
+  }, [isGroupChat, groupMembers]);
   const member = useMemo(() => {
     if (!isGroupChat || !messageEmployeeId) return null;
     return resolveMember(messageEmployeeId, actorSnapshot);
@@ -158,7 +183,9 @@ export function AssistantMessage() {
 
   return (
     <MessagePrimitive.Root
-      className={`group/message relative mx-auto mb-4 max-w-[var(--c-layout-content)] last:mb-0 ${
+      className={`group/message relative mx-auto ${
+        isGroupChat ? "mb-6" : "mb-4"
+      } max-w-[var(--c-layout-content)] last:mb-0 ${
         fresh ? "ui-msg-in" : ""
       }`}
     >
@@ -195,7 +222,7 @@ export function AssistantMessage() {
         {delegation ? (
           <DelegationBody delegation={delegation} />
         ) : isGroupChat ? (
-          <>
+          <GroupMentionNamesContext.Provider value={mentionNames ?? null}>
             {processIndices.length > 0 && (
               <ProcessAnalysisCard indices={processIndices} running={running} />
             )}
@@ -215,14 +242,8 @@ export function AssistantMessage() {
             ))}
             {/* 固定在整条回复末尾：不论是思考、工具调用还是正文流式，只要没结束就一直在 */}
             {running && <WorkingIndicator />}
-            {/* 回复结束后才出现：流式复制到一半的文本没有意义 */}
-            {!running && (
-              <div className="flex items-center gap-1">
-                <CopyMessageButton title={t("chat.messages.copyAnswerTitle")} />
-                <RegenerateButton messageId={messageId} />
-              </div>
-            )}
-          </>
+            {/* 群聊（数字团队）不显示复制 / 重新生成操作 */}
+          </GroupMentionNamesContext.Provider>
         ) : (
           <>
             <MessagePrimitive.Parts components={ASSISTANT_PART_COMPONENTS} />

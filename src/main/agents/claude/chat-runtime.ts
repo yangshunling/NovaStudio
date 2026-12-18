@@ -216,8 +216,16 @@ export async function prepareClaudeChatRun(
   const purpose = input.purpose ?? "send";
 
   await ensureSessionRuntime(session, paths.projectsDir);
-  // 群聊：当前成员名单与协作约定（非群会话为空串）
-  const groupSection = purpose === "warmup" ? "" : resolveGroupSection(session);
+  // 群聊：当前成员名单与协作约定（非群会话为空串）；
+  // 通用助手用协调者规则，数字员工用成员规则
+  const groupSection =
+    purpose === "warmup"
+      ? ""
+      : resolveGroupSection(
+          session,
+          employee ? "member" : "coordinator",
+          employee?.name,
+        );
 
   if (!employee) {
     const { home, warnings } = await ensureBaseHome(paths);

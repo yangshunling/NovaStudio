@@ -9,7 +9,7 @@ export function createRuntimeActions(
   deps: ChatStoreDeps,
 ): Pick<
   ChatActions,
-  "_onEvent" | "_onDone" | "_onAborted" | "_onSessionTitle" | "_onGroupRouting"
+  "_onEvent" | "_onDone" | "_onAborted" | "_onSessionTitle" | "_onGroupRouting" | "_onGroupTurn"
 > {
   const { get, set, getCoordinator, getEventBatcher } = deps;
 
@@ -212,6 +212,18 @@ export function createRuntimeActions(
           ),
         },
       }));
+    },
+
+    _onGroupTurn: (data) => {
+      const eventBatcher = getEventBatcher();
+      // 上一轮缓冲的尾事件先落到上一条消息，再切出新消息
+      eventBatcher.flush();
+      getCoordinator().setActiveEmployee(
+        data.sessionId,
+        data.employeeId,
+        data.snapshot ?? null,
+      );
+      eventBatcher.beginNewMessage(data.sessionId);
     },
   };
 }

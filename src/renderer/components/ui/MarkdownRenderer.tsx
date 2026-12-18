@@ -37,6 +37,7 @@ import {
   splitMarkdownBlocks,
 } from "../../lib/markdown-blocks";
 import { remarkEmoji } from "../../lib/remark-emoji";
+import { createRemarkGroupMention } from "../../lib/remark-group-mention";
 
 /**
  * 内嵌图片的解析上下文。
@@ -401,6 +402,8 @@ interface MarkdownRendererProps {
   streaming?: boolean;
   /** 把正文里的表情渲染为 Fluent 图标（对话消息启用，文档预览保持原字符） */
   renderEmoji?: boolean;
+  /** 群聊成员姓名：正文里出现的 @姓名 会渲染为强调样式的提及 */
+  mentionNames?: readonly string[];
   /**
    * 不输出外层 .nova-markdown 容器。
    * 块级渲染时由父组件提供唯一容器，否则每个块都会命中
@@ -416,6 +419,7 @@ function MarkdownRendererImpl({
   allowHtml = false,
   streaming = false,
   renderEmoji = false,
+  mentionNames,
   bare = false,
 }: MarkdownRendererProps) {
   const imageContext = useMemo(
@@ -434,11 +438,15 @@ function MarkdownRendererImpl({
     [allowHtml],
   );
 
+  const remarkPlugins = useMemo(() => {
+    const base = renderEmoji ? REMARK_PLUGINS_WITH_EMOJI : REMARK_PLUGINS;
+    if (!mentionNames || mentionNames.length === 0) return base;
+    return [...base, createRemarkGroupMention(mentionNames)];
+  }, [renderEmoji, mentionNames]);
+
   const markdown = (
     <ReactMarkdown
-      remarkPlugins={
-        renderEmoji ? REMARK_PLUGINS_WITH_EMOJI : REMARK_PLUGINS
-      }
+      remarkPlugins={remarkPlugins}
       rehypePlugins={rehypePlugins}
       urlTransform={markdownUrlTransform}
       components={MARKDOWN_COMPONENTS}
@@ -477,6 +485,7 @@ function StreamingMarkdownImpl({
   markdownPath,
   allowHtml = false,
   renderEmoji = false,
+  mentionNames,
 }: MarkdownRendererProps) {
   /*
    * 长正文始终按块渲染（不只流式期间）：回复结束时若切回整段渲染，
@@ -500,6 +509,7 @@ function StreamingMarkdownImpl({
         markdownPath={markdownPath}
         allowHtml={allowHtml}
         renderEmoji={renderEmoji}
+        mentionNames={mentionNames}
       />
     );
   }
@@ -519,6 +529,7 @@ function StreamingMarkdownImpl({
           markdownPath={markdownPath}
           allowHtml={allowHtml}
           renderEmoji={renderEmoji}
+          mentionNames={mentionNames}
           bare
         />
       ))}
@@ -530,6 +541,7 @@ function StreamingMarkdownImpl({
           markdownPath={markdownPath}
           allowHtml={allowHtml}
           renderEmoji={renderEmoji}
+          mentionNames={mentionNames}
           bare
         />
       )}

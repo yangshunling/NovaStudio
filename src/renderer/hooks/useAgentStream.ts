@@ -18,6 +18,7 @@ export function useAgentStream(): void {
   const _onAborted = useChatStore((s) => s._onAborted);
   const _onSessionTitle = useChatStore((s) => s._onSessionTitle);
   const _onGroupRouting = useChatStore((s) => s._onGroupRouting);
+  const _onGroupTurn = useChatStore((s) => s._onGroupTurn);
   // 用 selector 取 action，保证依赖稳定且绕开 getState 的非响应式调用
   const _onTaskUpdated = useAutomationStore((s) => s._onTaskUpdated);
 
@@ -43,6 +44,8 @@ export function useAgentStream(): void {
     unsubs.push(ipc.on.sessionTitle((data) => _onSessionTitle(data)));
     // 群聊路由：展示「正在分派」，结束时就地更新指派卡片与回答者
     unsubs.push(ipc.on.groupRouting((data) => _onGroupRouting(data)));
+    // 群聊多轮协作换人：切换本轮回答者并切出新消息
+    unsubs.push(ipc.on.groupTurn((data) => _onGroupTurn(data)));
     // 收到 Agent 检测结果推送后刷新 store
     unsubs.push(
       ipc.on.agentsDetected((agents) => {
@@ -72,5 +75,5 @@ export function useAgentStream(): void {
     return () => {
       unsubs.forEach((unsub) => unsub());
     };
-  }, [_onEvent, _onDone, _onAborted, _onTaskUpdated, _onSessionTitle, _onGroupRouting]);
+  }, [_onEvent, _onDone, _onAborted, _onTaskUpdated, _onSessionTitle, _onGroupRouting, _onGroupTurn]);
 }

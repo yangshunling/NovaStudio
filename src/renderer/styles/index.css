@@ -1339,6 +1339,13 @@ select.ui-ring {
   object-fit: contain;
 }
 
+/* 群聊正文里的 @成员 提及：强调色 + 加粗，不加背景色 */
+.nova-md-mention {
+  display: inline;
+  color: var(--c-accent);
+  font-weight: 600;
+}
+
 /* ============================================================================
  * 加载圆环（Material 风格不定进度）
  *
