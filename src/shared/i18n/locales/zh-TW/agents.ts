@@ -222,6 +222,8 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.error.sessionNotFound": "工作階段不存在: {{sessionId}}",
   "agents.error.employeeNotFound": "本次工作階段選擇的數位員工已不存在，請重新選擇員工",
   "agents.error.employeeDisabled": "數位員工「{{name}}」已停用，請啟用後再繼續本次工作階段",
+  "agents.error.groupNotFound": "團隊不存在或已被刪除",
+  "agents.error.employeeNotInGroup": "該數位員工不在目前團隊中，請重新選擇",
   "agents.error.prepareRunFailed": "工作階段執行環境準備失敗：{{error}}",
   "agents.error.runFailed": "執行失敗",
   "agents.error.sessionBusy": "工作階段正在執行，請等待本次執行結束",

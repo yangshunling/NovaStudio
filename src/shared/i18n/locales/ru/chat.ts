@@ -98,7 +98,9 @@ export const chat: Record<keyof typeof zh, string> = {
     "Опишите задачу; привяжите рабочую область рядом с полем ввода, чтобы агент мог читать и записывать локальные файлы.",
   "chat.empty.noWorkspace": "Рабочая область не привязана",
   "chat.empty.shortcutHint":
-    "Enter — отправить · Shift + Enter — новая строка · @ — выбрать сотрудника · # — сослаться",
+    "Enter — отправить · Shift + Enter — новая строка · @ — сослаться на контент",
+  "chat.empty.shortcutHintGroup":
+    "Enter — отправить · Shift + Enter — новая строка · @ — назначить участника · # — сослаться на контент",
 
   // ---------------------------------------------------------------------------
   // Center tabs
@@ -209,21 +211,9 @@ export const chat: Record<keyof typeof zh, string> = {
   // Digital employee selector
   // ---------------------------------------------------------------------------
   "chat.employee.fallbackRole": "Цифровой сотрудник",
-  "chat.employee.manage": "Управление цифровыми сотрудниками…",
-  "chat.employee.manageDetail": "Создание / редактирование сотрудников и привязок возможностей",
   "chat.employee.invalid": "Сотрудник недоступен",
-  "chat.employee.currentTitle": "На следующее сообщение ответит «{{name}}»",
-  "chat.employee.invalidTitle":
-    "Привязанный цифровой сотрудник больше недоступен. Выберите другого",
-  "chat.employee.defaultTitle":
-    "На следующее сообщение ответит {{name}} (по умолчанию)",
-  "chat.employee.header": "Кто отвечает на следующее сообщение",
-  "chat.employee.searchPlaceholder": "Поиск цифровых сотрудников",
-  "chat.employee.emptyFiltered": "Подходящих цифровых сотрудников нет",
-  "chat.employee.emptyNone":
-    "Цифровых сотрудников ещё нет. Сначала создайте одного на странице «Цифровые сотрудники».",
-  "chat.employee.emptyDisabled":
-    "Нет включённых цифровых сотрудников. Сначала включите одного на странице «Цифровые сотрудники».",
+  "chat.employee.loading": "Участник",
+  "chat.employee.removed": "Участник удалён",
   "chat.selector.runningSwitchHint":
     "Текущий раунд выполняется; изменения вступят в силу со следующего раунда",
   "chat.selector.navHint": "↑↓ — выбор",
@@ -237,9 +227,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.mention.category.session.label": "Сеансы",
   "chat.mention.category.session.description":
     "Сослаться на полный диалог другого сеанса",
-  "chat.mention.category.employee.label": "Цифровые сотрудники",
-  "chat.mention.category.employee.description":
-    "Выбрать, кто выполнит этот сеанс",
   "chat.mention.category.tool.label": "Инструменты",
   "chat.mention.category.tool.description": "Подключённые сервисы MCP",
   "chat.mention.category.skill.label": "Навыки",
@@ -276,7 +263,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.mention.empty.noSkills": "Установленных доступных навыков пока нет",
   "chat.mention.empty.noPrompts": "Библиотека промптов пуста",
   "chat.mention.empty.noKnowledge": "Базы знаний ещё не созданы",
-  "chat.mention.header.chooseAnswerer": "Выберите отвечающего",
   "chat.mention.header.chooseCategory": "Выберите тип ссылки",
   "chat.mention.header.chooseEntry": "Выберите элемент ссылки",
   "chat.mention.error.sessionFileNotFound":
@@ -455,6 +441,8 @@ export const chat: Record<keyof typeof zh, string> = {
   // Thinking / tool cards
   // ---------------------------------------------------------------------------
   "chat.thinking.title": "Процесс рассуждения",
+  "chat.process.title": "Анализ процесса",
+  "chat.process.running": "Анализ",
   "chat.thinking.running": "Размышляет",
   "chat.tool.collapse": "Свернуть",
   "chat.tool.expandAll": "Развернуть все",
@@ -516,18 +504,12 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.error.invalidModelId": "Недопустимый ID модели",
   "chat.session.error.unknownAgent": "Неизвестный агент: {{agentId}}",
   "chat.session.error.projectNotFound": "Проект не найден",
-  "chat.session.error.employeeNotFound": "Цифровой сотрудник не найден",
-  "chat.session.error.employeeDisabledStart":
-    "Цифровой сотрудник «{{name}}» отключён и не может запустить сеанс",
-  "chat.session.error.employeeDisabled": "Цифровой сотрудник «{{name}}» отключён",
   "chat.session.error.titleEmpty": "Название сеанса не может быть пустым",
   "chat.session.error.titleTooLong":
     "Название сеанса не может превышать 120 символов",
   "chat.session.error.sessionNotFound": "Сеанс не найден",
   "chat.session.error.nothingToExport":
     "В этом сеансе пока нет содержимого для экспорта",
-  "chat.session.error.cannotSwitchEmployee":
-    "В сеансах рабочих процессов / автоматизации нельзя сменить цифрового сотрудника",
   "chat.session.error.cannotSetPermissionMode":
     "В сеансах рабочих процессов / автоматизации нельзя изменить режим разрешений",
   "chat.session.error.automationCannotSetPermissionMode":
@@ -567,4 +549,20 @@ export const chat: Record<keyof typeof zh, string> = {
     "Не удалось найти сообщение пользователя для повтора",
   "chat.store.error.retryImagesUnreadable":
     "Изображения из исходного сообщения невозможно прочитать повторно. Прикрепите их заново и отправьте ещё раз",
+  // ---------------------------------------------------------------------------
+  // 表情选择器
+  // ---------------------------------------------------------------------------
+  "chat.emoji.button": "Эмодзи",
+  "chat.emoji.title": "Эмодзи",
+  "chat.emoji.searchPlaceholder": "Поиск эмодзи",
+  "chat.emoji.empty": "Подходящие эмодзи не найдены",
+  "chat.emoji.category.smileys": "Смайлики",
+  "chat.emoji.category.gestures": "Жесты",
+  "chat.emoji.category.symbols": "Сердца и символы",
+  "chat.emoji.category.nature": "Животные и природа",
+  "chat.emoji.category.foods": "Еда и напитки",
+  "chat.emoji.category.activity": "Занятия",
+  "chat.emoji.category.objects": "Предметы",
+  "chat.mention.button": "Упомянуть участника",
+  "chat.mention.referenceButton": "Сослаться на контент",
 };

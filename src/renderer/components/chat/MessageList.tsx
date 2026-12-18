@@ -18,6 +18,7 @@
 import { memo, useMemo } from "react";
 import { Bug, AlertTriangle } from "lucide-react";
 import { StreamingMarkdown } from "../ui/MarkdownRenderer";
+import { EmojiText } from "../ui/Emoji";
 import { UserBubble } from "../ui/UserBubble";
 import { isToolResultError, firstText } from "../../lib/utils";
 import { imageSrc } from "../../lib/attachment";
@@ -150,6 +151,7 @@ function EventBlock({
             <StreamingMarkdown
               content={event.content}
               streaming={!!streaming}
+              renderEmoji
             />
           </div>
         </div>
@@ -215,7 +217,7 @@ export const MessageGroup = memo(function MessageGroup({
               />
             );
           })}
-          {text}
+          <EmojiText text={text} />
         </UserBubble>
       </div>
     );

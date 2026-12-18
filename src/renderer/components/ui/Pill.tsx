@@ -39,7 +39,7 @@ export function Pill({
   const body = (
     <span
       className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 ui-type-sub ${
-        toneClassName ? `bg-transparent ${toneClassName}` : variantClasses[variant]
+        toneClassName ?? variantClasses[variant]
       } ${className}`.trim()}
     >
       {icon}

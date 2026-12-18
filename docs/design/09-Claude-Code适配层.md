@@ -61,7 +61,7 @@ claude -p --resume <session_id> \
 | `--forward-subagent-text` | 把子代理文本 / 思考 / 工具调用带 `parent_tool_use_id` 转发到主事件流 | 新版本能力；detect 时用 `claude --help` 探测一次并缓存，旧版本不传 |
 | `--append-system-prompt-file <path>` | 追加系统提示词 | 多行文本不能走命令行 |
 | `--mcp-config` / `--strict-mcp-config` | 员工 MCP 投影 | 隔离全局 MCP（base home 不传 `--strict-mcp-config`） |
-| `--system-prompt-snapshot off` | 每轮重新渲染系统提示词 | 聊天运行通过 `extraArgs` 传入；切换员工时提示词必须跟着变 |
+| `--system-prompt-snapshot off` | 每轮重新渲染系统提示词 | 聊天运行通过 `extraArgs` 传入；群聊切换回答者时提示词必须跟着变 |
 
 ### 2.4 不传的参数
 
@@ -449,7 +449,7 @@ const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 - 回放结束后用 `<sessionId>/subagents/agent-*.meta.json` 补齐子代理模型 / 描述 / 类型与状态（`finished` → completed，否则 stopped）；
 - `attachment` / `queue-operation` / `atis-latch` 等其余系统记录跳过。
 
-> 会话运行时切换 home 时，`copySessionFileToProjects` 会把旧 `configDir` 下的会话 JSONL 迁移到会话共享的 `projects/`（目标已存在则跳过），保证 `--resume` 不断档。
+> 升级前的旧会话（JSONL 仍在 `~/.claude` 或旧员工运行时目录）首次发送时，`copySessionFileToProjects` 会把旧 `configDir` 下的会话 JSONL 迁移到会话共享的 `projects/`（目标已存在则跳过），保证 `--resume` 不断档。
 
 ### 5.6 版本号
 
@@ -670,7 +670,7 @@ function parseCustomHeaders(raw: string): Record<string, string>;
 if (input.mode !== "workflow" || !input.employee) return {};
 ```
 
-聊天由 `prepareChatRun` 单独准备：未绑定员工时使用 base home，`@` 员工时把该员工的技能 / MCP 投影到会话 home。
+聊天由 `prepareChatRun` 单独准备：普通会话使用 base home；团队群聊按本轮成员把其技能 / MCP 投影到会话内的员工 home。
 
 ### 9.2 目录结构
 
@@ -684,7 +684,7 @@ if (input.mode !== "workflow" || !input.employee) return {};
 └── mcp.json                 # 只包含员工选中的 MCP
 ```
 
-聊天会话的 home 在 `~/.novastudio/runtime/<sessionId>/employees/<employeeId>/claude-home/`；未绑定员工时用 `~/.novastudio/runtime/<sessionId>/claude-home/`。所有 home 的 `projects/` 是指向共享 `runtime/<sessionId>/projects/` 的目录链接（junction / dir link），因此 `--resume` 能贯穿不同员工。未绑定员工的 base home 还会把 `<configDir>`（`$CLAUDE_CONFIG_DIR` 或 `~/.claude`）下的 `skills` / `plugins` / `agents` / `commands` / `output-styles` 目录链接进来并复制全局 `CLAUDE.md`，其 `mcp.json` 写入全局 `mcpServers` 且**不传** `--strict-mcp-config`（保留项目级 `.mcp.json` 加载）；员工 home 只叠加该员工的技能 / MCP，并传 `--strict-mcp-config`。base 与员工 home 还会写入 `systemPrompt`（通用助手 / 员工人设 + 知识库 + 全局记忆段，`purpose === "materialize"` 时跳过知识库与记忆扫描）。
+普通会话的 home 在 `~/.novastudio/runtime/<sessionId>/claude-home/`；团队群聊成员的 home 在 `~/.novastudio/runtime/<sessionId>/employees/<employeeId>/claude-home/`。所有 home 的 `projects/` 是指向共享 `runtime/<sessionId>/projects/` 的目录链接（junction / dir link），因此 `--resume` 能贯穿群成员。base home 还会把 `<configDir>`（`$CLAUDE_CONFIG_DIR` 或 `~/.claude`）下的 `skills` / `plugins` / `agents` / `commands` / `output-styles` 目录链接进来并复制全局 `CLAUDE.md`，其 `mcp.json` 写入全局 `mcpServers` 且**不传** `--strict-mcp-config`（保留项目级 `.mcp.json` 加载）；员工 home 只叠加该员工的技能 / MCP，并传 `--strict-mcp-config`。base 与员工 home 还会写入 `systemPrompt`（通用助手 / 员工人设 + 知识库 + 记忆段，`purpose === "warmup"` 时仅建会话，跳过群上下文、知识库与记忆扫描）。
 
 ### 9.3 同步规则
 
@@ -709,7 +709,7 @@ if (input.mode !== "workflow" || !input.employee) return {};
 // 聊天（prepareClaudeChatRun）另带 systemPrompt；
 // 员工 home 的 extraArgs 为 ["--mcp-config", "<home>/mcp.json", "--strict-mcp-config", "--system-prompt-snapshot", "off"]，
 // base home 为 ["--mcp-config", "<home>/mcp.json", "--system-prompt-snapshot", "off"]；
-// purpose === "materialize" 只提前物化目录，返回 configDir / env / warnings。
+// purpose === "warmup" 仅建会话时提前准备 base 目录，返回 configDir / env / warnings。
 ```
 
 `syncEmployeeRuntime` 自身返回 `{ employeeId, configDir, mcpConfigPath, warnings, syncedAt, injected }`。

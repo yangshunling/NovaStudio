@@ -222,6 +222,8 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.error.sessionNotFound": "Сеанс не найден: {{sessionId}}",
   "agents.error.employeeNotFound": "Цифровой сотрудник, выбранный для этого сеанса, больше не существует; выберите другого сотрудника",
   "agents.error.employeeDisabled": "Цифровой сотрудник «{{name}}» отключён; включите его, чтобы продолжить этот сеанс",
+  "agents.error.groupNotFound": "Команда не существует или удалена",
+  "agents.error.employeeNotInGroup": "Этот цифровой сотрудник не состоит в команде; выберите другого",
   "agents.error.prepareRunFailed": "Не удалось подготовить среду выполнения сеанса: {{error}}",
   "agents.error.runFailed": "Ошибка выполнения",
   "agents.error.sessionBusy": "Сеанс выполняется; дождитесь завершения текущего запуска",

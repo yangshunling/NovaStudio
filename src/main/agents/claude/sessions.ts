@@ -86,10 +86,10 @@ export async function locateSessionFile(
 }
 
 /**
- * 把旧配置目录里的会话 JSONL 复制到新的共享 projects 目录。
+ * 把旧配置目录里的会话 JSONL 复制到会话共享的 projects 目录。
  *
- * 会话运行时切换 home 后，所有 home 的 projects 都指向同一个目录；
- * 迁移老会话时只需把文件搬到这里一次。
+ * 兼容升级前的会话（JSONL 仍在 ~/.claude 或旧的员工运行时目录）：
+ * 首次发送时搬一次即可，之后所有 home 都通过链接读同一份文件。
  * 目标已存在时直接返回 true，避免把新产生的对话覆盖成旧文件。
  */
 export async function copySessionFileToProjects(

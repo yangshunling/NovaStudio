@@ -28,13 +28,14 @@ export function createSession(ctx: DbContext,
   employeeId?: string | null,
   permissionMode?: string | null,
   model?: string | null,
+  groupId?: string | null,
 ): Session {
   const id = randomUUID();
   const now = Date.now();
   const resolvedTitle = title || t("shell.main.db.newSessionTitle");
 
   ctx.prepare(
-    "INSERT INTO sessions (id, project_id, employee_id, agent_id, agent_session_id, title, cwd, config_dir, permission_mode, model, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO sessions (id, project_id, employee_id, agent_id, agent_session_id, title, cwd, config_dir, permission_mode, model, source, group_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
   ).run(
     id,
     projectId,
@@ -47,6 +48,7 @@ export function createSession(ctx: DbContext,
     permissionMode ?? null,
     model ?? null,
     source,
+    groupId ?? null,
     now,
     now,
   );
@@ -56,6 +58,7 @@ export function createSession(ctx: DbContext,
     projectId,
     employeeId: employeeId ?? null,
     source,
+    groupId: groupId ?? null,
     agentId,
     agentSessionId: null,
     permissionMode: permissionMode ?? null,
@@ -114,27 +117,10 @@ export function updateAgentSessionId(ctx: DbContext, sessionId: string, agentSes
 }
 
 /**
- * 切换会话当前使用的数字员工。
- *
- * 只改 employee_id，不触碰 agent_session_id / config_dir：
- * 会话的 CLI 上下文由会话级 projects 目录承载，换员工不能丢上下文。
- * 也不更新 updated_at，避免仅切换员工就把会话顶到列表最前。
- */
-export function setSessionEmployee(ctx: DbContext,
-  sessionId: string,
-  employeeId: string | null,
-): void {
-  ctx.prepare("UPDATE sessions SET employee_id = ? WHERE id = ?").run(
-    employeeId,
-    sessionId,
-  );
-}
-
-/**
  * 改写会话的权限模式。
  *
  * 只影响本会话后续运行，不碰 agent_session_id：权限是运行参数，不是上下文，
- * 换档位不应该重置 --resume。与切换员工一样不更新 updated_at，
+ * 换档位不应该重置 --resume，也不更新 updated_at，
  * 避免只是改权限就把会话顶到列表最前。
  */
 export function setSessionPermissionMode(ctx: DbContext,
@@ -161,7 +147,7 @@ export function setSessionModel(ctx: DbContext,
 }
 
 /**
- * 记录会话实际使用的 CLI 配置目录（数字员工 home）。
+ * 记录会话实际使用的 CLI 配置目录（普通会话的 base home / 群聊成员 home）。
  *
  * 必须在启动进程前落库：历史回放 / --resume 都按这个目录定位会话 JSONL，
  * 晚一步就等于在旧目录里找一个不存在的会话。
@@ -196,28 +182,6 @@ export function listWorkflowSessionIdsWithCliRef(ctx: DbContext): string[] {
   return rows.map((row) => row.id);
 }
 
-/** 使用某数字员工的会话（用于删除前的影响提示） */
-export function listSessionsByEmployee(ctx: DbContext, employeeId: string): Session[] {
-  const rows = ctx
-    .prepare(
-      "SELECT * FROM sessions WHERE employee_id = ? AND source = 'chat' ORDER BY updated_at DESC",
-    )
-    .all(employeeId) as any[];
-  return rows.map(rowToSession);
-}
-
-/**
- * 员工被强制删除后，解除其会话绑定。
- *
- * config_dir / agent_session_id 属于会话本身，不能随员工清除：
- * 会话级 projects 里还有完整的 CLI 对话，下一次发送会切到 base-home 继续。
- */
-export function clearEmployeeBindings(ctx: DbContext, employeeId: string): void {
-  ctx.prepare("UPDATE sessions SET employee_id = NULL WHERE employee_id = ?").run(
-    employeeId,
-  );
-}
-
 /** 更新会话标题 */
 export function setSessionTitle(ctx: DbContext, sessionId: string, title: string): void {
   ctx.prepare("UPDATE sessions SET title = ?, updated_at = ? WHERE id = ?").run(
@@ -244,13 +208,14 @@ export function setSessionPinned(ctx: DbContext, sessionId: string, pinned: bool
  */
 export function saveSessionMessage(ctx: DbContext, sessionId: string, msg: Message): void {
   ctx.prepare(
-    "INSERT INTO messages (id, session_id, role, employee_id, content_json, timestamp) VALUES (?, ?, ?, ?, ?, ?)",
+    "INSERT INTO messages (id, session_id, role, employee_id, content_json, meta_json, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?)",
   ).run(
     msg.id,
     sessionId,
     msg.role,
     msg.employeeId ?? null,
     JSON.stringify(msg.content),
+    msg.meta ? JSON.stringify(msg.meta) : null,
     msg.timestamp,
   );
 }
@@ -277,6 +242,9 @@ function parseMessageRows(rows: any[]): Message[] {
        * 否则升级后老会话的回复会全部退回 Claude 头像。
        */
       employeeId: row.employee_id ?? undefined,
+      ...(row.meta_json
+        ? { meta: parseJsonSafe<Message["meta"] | undefined>(row.meta_json, undefined) }
+        : {}),
     });
   }
   return messages;
@@ -376,7 +344,7 @@ export function importSessionMessages(ctx: DbContext,
 ): void {
   if (messages.length === 0) return;
   const insert = ctx.prepare(
-    "INSERT OR IGNORE INTO messages (id, session_id, role, employee_id, content_json, timestamp) VALUES (?, ?, ?, ?, ?, ?)",
+    "INSERT OR IGNORE INTO messages (id, session_id, role, employee_id, content_json, meta_json, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?)",
   );
   ctx.transaction(() => {
     for (const message of messages) {
@@ -386,6 +354,7 @@ export function importSessionMessages(ctx: DbContext,
         message.role,
         message.employeeId ?? null,
         JSON.stringify(message.content),
+        message.meta ? JSON.stringify(message.meta) : null,
         message.timestamp,
       );
     }
@@ -435,6 +404,7 @@ function rowToSession(row: any): Session {
     projectId: row.project_id,
     employeeId: row.employee_id ?? null,
     source: (row.source ?? "chat") as Session["source"],
+    groupId: row.group_id ?? null,
     agentId: row.agent_id,
     agentSessionId: row.agent_session_id,
     permissionMode: row.permission_mode ?? null,
@@ -487,5 +457,50 @@ export function listSessionIdsByProject(ctx: DbContext, projectId: string): stri
  */
 export function deleteSession(ctx: DbContext, id: string): void {
   ctx.prepare("DELETE FROM sessions WHERE id = ?").run(id);
+}
+
+/**
+ * 清空会话的全部持久化消息并重置 CLI 上下文引用。
+ * 下一次发送会开启全新的 CLI 会话，不再续用旧对话。
+ */
+export function clearSessionHistory(ctx: DbContext, sessionId: string): void {
+  ctx.transaction(() => {
+    ctx.prepare("DELETE FROM messages WHERE session_id = ?").run(sessionId);
+    ctx
+      .prepare(
+        "UPDATE sessions SET agent_session_id = NULL, message_count = 0, history_complete = 0, updated_at = ? WHERE id = ?",
+      )
+      .run(Date.now(), sessionId);
+  });
+}
+
+/** 按群 id 取群对应的共享会话（一个群只对应一条会话） */
+export function getSessionByGroupId(ctx: DbContext, groupId: string): Session | null {
+  const row = ctx.prepare("SELECT * FROM sessions WHERE group_id = ?").get(groupId) as any;
+  return row ? rowToSession(row) : null;
+}
+
+/**
+ * 取会话最后一条非 system 消息的正文摘要（群列表的「最后一条消息」）。
+ * 无消息时返回 null。
+ */
+export function getLastMessagePreview(ctx: DbContext, sessionId: string): string | null {
+  const rows = ctx
+    .prepare(
+      "SELECT content_json FROM messages WHERE session_id = ? AND role != 'system' ORDER BY timestamp DESC, rowid DESC LIMIT 5",
+    )
+    .all(sessionId) as Array<{ content_json: string }>;
+  for (const row of rows) {
+    const content = parseJsonSafe<Message["content"] | null>(row.content_json, null);
+    if (!Array.isArray(content)) continue;
+    const text = content
+      .filter((event): event is Extract<typeof event, { type: "text" }> => event.type === "text")
+      .map((event) => event.content)
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (text) return text.length > 80 ? `${text.slice(0, 80)}…` : text;
+  }
+  return null;
 }
 

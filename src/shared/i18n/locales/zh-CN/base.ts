@@ -32,10 +32,10 @@ export const base = {
   "app.errors.loadWorkspaceOrSessions": "工作区或会话加载失败，请稍后重试",
   "app.errors.loadAutomationTasks": "自动化任务加载失败，请稍后重试",
 
-  "sidebar.groups.personal": "个人",
-  "sidebar.groups.engineering": "工程",
+  "sidebar.groups.workbench": "工作台",
+  "sidebar.groups.automation": "自动化",
   "sidebar.groups.assets": "资产",
-  "sidebar.groups.runtime": "运行时",
+  "sidebar.groups.agent": "Agent",
   "sidebar.items.sessions": "会话管理",
   "sidebar.items.todos": "待办事项",
   "sidebar.items.workspaces": "工作区",

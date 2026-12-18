@@ -222,6 +222,8 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.error.sessionNotFound": "Session not found: {{sessionId}}",
   "agents.error.employeeNotFound": "The digital employee selected for this session no longer exists; select another employee",
   "agents.error.employeeDisabled": "Digital employee \"{{name}}\" is disabled; enable it before continuing this session",
+  "agents.error.groupNotFound": "The team does not exist or was deleted",
+  "agents.error.employeeNotInGroup": "That digital employee is not a member of this team; choose another",
   "agents.error.prepareRunFailed": "Failed to prepare the session runtime: {{error}}",
   "agents.error.runFailed": "Run failed",
   "agents.error.sessionBusy": "The session is running; wait for the current execution to finish",

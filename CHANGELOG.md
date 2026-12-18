@@ -2,6 +2,57 @@
 
 本文件记录 Nova Studio 各版本的功能变更。版本号遵循 `MAJOR.MINOR.PATCH`。
 
+## v1.3.0 — 2026-12-18
+
+### 新增功能
+
+**数字团队（群组协作）**
+
+- 新增「数字团队」一级页面（侧栏「工作台」分组、紧挨「会话管理」下方，路由 `groups`）：左侧群列表、中间 IM 消息流与输入区、右侧复用工作区面板；一个群对应一条 `source = 'group'` 的会话并绑定必选工作区。
+- 群管理：新建群（群名、绑定工作区、多选启用成员）、改名、切换工作区（有历史时二次确认并重置上下文）、成员增删（写入群事件分隔行）、清空聊天历史、删除群；通用助手固定在场且不可移出。
+- 多轮协作协议：通用助手（协调者）与数字员工（成员）使用两套独立系统提示段；协调者只负责匹配、分派、衔接与汇总，回复首行以 `@成员姓名` 开头即被宿主解析为分派；成员交付后宿主自动唤醒协调者并附带「协作交接」提示词，决定继续 `@下一位` 或向用户总结；单次用户请求最多连续派活 8 次（`MAX_GROUP_DISPATCHES`）。
+- 用户 `@成员` 直接指派本轮回答者；`@通用助手` 或不 `@` 由通用助手先承接；分派消息就是通用助手的回复本身，不再单独做一次路由模型调用。
+- 群内所有成员共享同一条 CLI 对话记录（`--resume`），各轮按当前回答者切换配置 home 与系统提示词，并注入对应员工记忆、项目记忆与全局记忆；整个协作循环占同一次发送位，只推送一次 `agent:done` / `agent:aborted`。
+- 新增 `group:list` / `group:create` / `group:rename` / `group:addMembers` / `group:removeMember` / `group:delete` IPC 与 `group:routing`、`group:turn` 推送；渲染层按 `group:turn` 切换回答者并切出新的 assistant 消息，避免多轮内容粘连。
+- 群聊成员身份展示统一经 `useGroupMemberResolver` 解析（当前群成员 → 全局员工目录 → 消息快照），消息写入时固化 `{ employeeId, name, role }` 快照；员工改名、移出或删除后历史仍可正确展示。
+- 群聊正文中的 `@成员` 经 remark 插件高亮为强调样式（跳过代码块与行内代码）；群聊消息不显示复制与重新生成操作。
+
+**消息与输入**
+
+- 群聊输入区新增表情面板：内置 Fluent Emoji 本地图标集，支持分类浏览与中英文关键词搜索，插入标准 Unicode 字符；消息中的表情统一渲染为 Fluent 图标；左下角提供表情、`@`、`#` 快捷入口。
+- 普通会话移除员工选择器与 `session:setEmployee`，固定由默认回答者（通用助手）处理；普通会话输入框内容引用触发字符由 `#` 改为 `@`，`#` 按普通文本处理。
+- 群聊输入框中 `@` 弹出本群成员（含通用助手）选择列表，`#` 用于引用文件 / 会话 / 工具 / 技能 / 提示词 / 知识库。
+
+**界面**
+
+- 侧栏分组调整为「工作台 / 自动化 / 资产 / Agent」；「数字团队」位于「工作台」，数字员工移至「资产」，记忆管理与用量统计归入「Agent」。
+
+### 变更与优化
+
+**协作协议实现调整**
+
+- 删除 `src/main/groups/routing.ts`，新增 `src/main/groups/protocol.ts`（`parseCoordinatorDispatch`、`buildCoordinatorReviewPrompt`、`MAX_GROUP_DISPATCHES`）。
+- `src/main/groups/context.ts` 拆分为 `composeCoordinatorSection` 与 `composeMemberSection`。
+- `agent-service` 与工作流 `runner` / `node-executor` 拆分为目录模块，行为不变。
+- `listSessions` 仍只返回 `source = 'chat'` 的普通会话，群会话通过 `group:list` 获取。
+
+**性能**
+
+- Git 差异视图按固定行高做窗口化渲染，仅挂载视口附近的行；Git 状态对象做结构比较，内容未变时保留旧引用，避免大仓库下的整块重渲染。
+
+**工程与发布**
+
+- 新增数据库迁移 `004-groups`（`groups` / `group_members` 表、`sessions.group_id`、`messages.meta_json` 与唯一索引）、`005-group-runtime-defaults`（群会话固定 `bypassPermissions`、模型跟随默认）与 `006-plain-chat-default-answerer`（清理普通会话残留的员工绑定）。
+- 新增 `tests/group-protocol.test.ts`、`tests/emoji.test.ts`，重写 `tests/group-send.test.ts`；`npm test` 共 267 项全部通过。
+- 新增 Fluent Emoji 资源与许可证说明（`resources/licenses/fluentui-emoji-LICENSE.txt`）。
+- 设计文档新增 `docs/design/26-AI团队-群组协作.md`，同步更新页面规格、会话子系统、侧栏导航等文档与多语言 README。
+
+### 升级说明
+
+- 直接覆盖安装即可，历史会话、工作区、知识库、记忆与设置保持可用。
+- 首次启动自动执行 `004`–`006` 迁移：新增群相关表与字段；普通会话固定回归默认回答者，原普通会话中的员工绑定与消息员工归属会被清除（不影响工作流、自动化与群聊）。
+- 原普通会话中的 `#` 引用改为 `@` 引用触发；多员工协作请使用新的「数字团队」页面。
+
 ## v1.2.1 — 2026-12-18
 
 ### 新增功能

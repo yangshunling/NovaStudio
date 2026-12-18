@@ -29,6 +29,7 @@ import { flushEvents, getMainWindow, push, setMainWindow } from "./push";
 import { t } from "../i18n";
 import { registerAgentHandlers } from "./handlers/agent";
 import { registerSessionHandlers } from "./handlers/session";
+import { registerGroupHandlers } from "./handlers/group";
 import { registerProjectHandlers } from "./handlers/project";
 import { registerSettingsHandlers } from "./handlers/settings";
 import { registerDialogHandlers } from "./handlers/dialog";
@@ -136,9 +137,13 @@ export function initIpcHandlers(window: BrowserWindow): void {
     },
     // 聊天 / 自动化运行成功：工作流由下方运行事件统一汇报
     onRunSucceeded: ({ sessionId, source, title, durationMs }) => {
-      notifyRunSucceeded({ source, title, durationMs });
-      // 自动归档：仅聊天会话；异步旁路，任何失败都不影响对话主流程
-      if (source === "chat") {
+      notifyRunSucceeded({
+        source: source === "automation" ? "automation" : "chat",
+        title,
+        durationMs,
+      });
+      // 自动归档：聊天与团队群聊会话；异步旁路，任何失败都不影响对话主流程
+      if (source === "chat" || source === "group") {
         scheduleMemoryArchive(ctx, sessionId, {
           onChanged: () =>
             push("memory:changed", { at: Date.now(), origin: "archive" }),
@@ -206,6 +211,7 @@ export function initIpcHandlers(window: BrowserWindow): void {
 
   registerAgentHandlers(service);
   registerSessionHandlers(service);
+  registerGroupHandlers(service);
   registerProjectHandlers(service, runner);
   registerSettingsHandlers();
   registerDialogHandlers();

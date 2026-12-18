@@ -3,6 +3,7 @@
 // ============================================================================
 
 import type { AgentEvent } from "./agent-events";
+import type { MessageMeta } from "./group";
 
 /**
  * 项目 = 一个工作文件夹 + 名字。
@@ -20,9 +21,10 @@ export interface Project {
  * 会话来源：
  * - chat：用户主动发起的对话，出现在会话列表里；
  * - workflow：工作流节点执行，只服务运行详情；
- * - automation：自动化任务执行，只服务任务详情，不进入会话列表。
+ * - automation：自动化任务执行，只服务任务详情，不进入会话列表；
+ * - group：AI 团队群聊，一个群对应一条会话，不出现在普通会话列表。
  */
-export type SessionSource = "chat" | "workflow" | "automation";
+export type SessionSource = "chat" | "workflow" | "automation" | "group";
 
 /**
  * 会话可选地绑定一个项目（工作目录）。
@@ -35,12 +37,14 @@ export interface Session {
   /** 绑定的项目；null 表示未绑定（使用默认工作目录） */
   projectId: string | null;
   /**
-   * 绑定的数字员工；null 表示普通会话。
-   * 会话发出第一条消息后锁定，换人只能新建会话。
+   * 绑定的数字员工：仅自动化 / 工作流中显式指定执行人的会话有值；
+   * 普通会话与团队群聊恒为 null（普通会话固定用默认回答者，群聊按轮指派）。
    */
   employeeId?: string | null;
   /** 未声明时视为 chat（兼容旧数据） */
   source?: SessionSource;
+  /** 所属团队；仅 source = 'group' 时有值 */
+  groupId?: string | null;
   /** 对应 AgentManifest.id */
   agentId: string;
   /**
@@ -80,8 +84,8 @@ export interface Session {
   /** 分页读取时是否还有更早的消息未返回 */
   hasMoreMessages?: boolean;
   /**
-   * CLI 配置目录（如 Claude 的 CLAUDE_CONFIG_DIR）。
-   * 工作流节点会为每次运行使用独立配置目录；普通会话为 null，走用户默认目录。
+   * 会话实际使用的 CLI 配置目录（如 Claude 的 CLAUDE_CONFIG_DIR）。
+   * 普通会话与群聊指向会话运行时目录下的 home；工作流节点使用员工运行时目录。
    */
   configDir?: string | null;
 }
@@ -96,12 +100,12 @@ export interface Message {
   content: AgentEvent[];
   timestamp: number;
   /**
-   * 本条助手回复由哪位数字员工产生；缺省 / null 表示走 Agent 全局配置。
-   *
-   * 记录在消息上而不是只读会话绑定：会话中途换人时，只影响之后的回复，
-   * 历史回复仍显示当时的回答者头像。
+   * 团队群聊中记录本条回复由哪位成员产生（普通会话 / 未指定时为 null）。
+   * 落库在消息上，历史回复按当时的回答者显示头像与姓名。
    */
   employeeId?: string | null;
+  /** 宿主侧元信息（团队指派结论 / 群事件），不送入 CLI */
+  meta?: MessageMeta;
 }
 
 /** 切换会话工作区的结果 */

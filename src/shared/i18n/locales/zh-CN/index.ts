@@ -12,6 +12,7 @@ import { usage } from "./usage.ts";
 import { shell } from "./shell.ts";
 import { base } from "./base.ts";
 import { memory } from "./memory.ts";
+import { groups } from "./groups.ts";
 
 export const zhCN = {
   ...base,
@@ -24,6 +25,7 @@ export const zhCN = {
   ...usage,
   ...shell,
   ...memory,
+  ...groups,
 } as const;
 
 export type TranslationKey = keyof typeof zhCN;

@@ -234,6 +234,8 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.error.sessionNotFound": "세션이 존재하지 않습니다: {{sessionId}}",
   "agents.error.employeeNotFound": "이 세션에서 선택한 디지털 직원이 존재하지 않습니다. 직원을 다시 선택하세요",
   "agents.error.employeeDisabled": "디지털 직원 「{{name}}」이(가) 비활성화되어 있습니다. 활성화한 후 이 세션을 계속하세요",
+  "agents.error.groupNotFound": "팀이 없거나 삭제되었습니다",
+  "agents.error.employeeNotInGroup": "해당 디지털 직원은 이 팀의 멤버가 아닙니다. 다시 선택하세요",
   "agents.error.prepareRunFailed": "세션 실행 환경 준비 실패: {{error}}",
   "agents.error.runFailed": "실행 실패",
   "agents.error.sessionBusy": "세션이 실행 중입니다. 이번 실행이 끝날 때까지 기다리세요",

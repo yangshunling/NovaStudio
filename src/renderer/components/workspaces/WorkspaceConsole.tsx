@@ -24,6 +24,7 @@ import { useGitStatusRefresh } from "../../hooks/useGitStatusRefresh";
 import { FilesTab, type FilesRequest } from "./FilesTab";
 import { GitTab } from "./GitTab";
 import { changeCount } from "./gitUi";
+import { sameGitStatusDetail } from "./git/statusCompare";
 import { useT } from "../../i18n";
 
 export type WorkspaceTab = "files" | "git";
@@ -67,7 +68,9 @@ export function WorkspaceConsole({
     void ipc
       .getGitStatusDetail(id)
       .then((status) => {
-        if (projectIdRef.current === id) setGit(status);
+        if (projectIdRef.current !== id) return;
+        // 内容未变时保留旧引用：避免大仓库每次轮询都触发整页重渲染
+        setGit((prev) => (sameGitStatusDetail(prev, status) ? prev : status));
       })
       .catch(() => {
         // 保留旧值
@@ -91,7 +94,7 @@ export function WorkspaceConsole({
       .getGitStatusDetail(project.id)
       .then(async (status) => {
         if (cancelled) return;
-        setGit(status);
+        setGit((prev) => (sameGitStatusDetail(prev, status) ? prev : status));
 
         if (!status.available) {
           setBranches([]);

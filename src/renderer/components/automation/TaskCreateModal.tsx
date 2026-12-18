@@ -17,7 +17,7 @@ import claudeAvatarUrl from "../../assets/claude.png";
 import { useAutomationStore } from "../../stores/automation";
 import { useChatStore } from "../../stores/chat";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
-import { DEFAULT_ASSISTANT } from "../../lib/employee-switch";
+import { DEFAULT_ASSISTANT } from "../../lib/default-assistant";
 import { confirmDialog } from "../../stores/confirm";
 import { toast } from "../../stores/toast";
 import { toMessage } from "../../lib/utils";

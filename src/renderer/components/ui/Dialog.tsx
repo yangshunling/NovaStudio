@@ -43,6 +43,8 @@ interface DialogProps {
   description?: ReactNode;
   /** 标题栏额外类名（例如更紧凑的 mb-2） */
   headerClassName?: string;
+  /** 外层固定容器的层级类名，透传给 Modal */
+  overlayClassName?: string;
   children: ReactNode;
 }
 
@@ -56,6 +58,7 @@ export function Dialog({
   size,
   description,
   headerClassName,
+  overlayClassName,
   children,
 }: DialogProps) {
   return (
@@ -65,6 +68,7 @@ export function Dialog({
       requestClose={requestClose}
       widthClass={widthClass ?? DIALOG_WIDTHS[width]}
       size={size}
+      overlayClassName={overlayClassName}
     >
       <div className="p-section">
         <ModalHeader

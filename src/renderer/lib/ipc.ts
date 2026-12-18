@@ -121,7 +121,8 @@ export const ipc = {
       display,
       images,
       references,
-      employeeId,
+      // undefined = 群聊自动路由（不传该字段）；null = 明确由通用助手回答
+      ...(employeeId !== undefined ? { employeeId } : {}),
       ...(skipUserRecord ? { skipUserRecord: true } : {}),
       ...(userMessageId ? { userMessageId } : {}),
     }),
@@ -225,19 +226,15 @@ export const ipc = {
   createSession: (
     projectId: string | null,
     agentId: string,
-    employeeId?: string | null,
     permissionMode?: string | null,
     model?: string | null,
   ) =>
     call("session:create", {
       projectId,
       agentId,
-      employeeId,
       permissionMode,
       model,
     }),
-  setSessionEmployee: (sessionId: string, employeeId: string | null) =>
-    call("session:setEmployee", { sessionId, employeeId }),
   setSessionPermissionMode: (sessionId: string, permissionMode: string) =>
     call("session:setPermissionMode", { sessionId, permissionMode }),
   setSessionModel: (sessionId: string, model: string | null) =>
@@ -253,7 +250,7 @@ export const ipc = {
   renameSession: (id: string, title: string) => call("session:rename", { id, title }),
   /** 导出完整会话过程为 Markdown；返回保存路径，取消返回 null */
   exportSession: (id: string) => call("session:export", { id }),
-  /** 取会话原始存储文件路径，供 `#` 引用交给 Agent 自己读取 */
+  /** 取会话原始存储文件路径，供 `@` 引用交给 Agent 自己读取 */
   getSessionFilePath: (id: string) => call("session:filePath", { id }),
   /** 批量删除；返回实际删除与失败的会话 id，失败的保留在列表里 */
   deleteSessions: (ids: string[]) => call("session:deleteMany", { ids }),
@@ -261,6 +258,24 @@ export const ipc = {
     call("session:setPinned", { id, pinned }),
   setSessionProject: (sessionId: string, projectId: string | null) =>
     call("session:setProject", { sessionId, projectId }),
+
+  // === AI 团队（群组协作） ===
+  listGroups: () => call("group:list"),
+  createGroup: (input: {
+    name: string;
+    projectId: string;
+    agentId: string;
+    employeeIds: string[];
+  }) => call("group:create", input),
+  renameGroup: (groupId: string, name: string) =>
+    call("group:rename", { groupId, name }),
+  addGroupMembers: (groupId: string, employeeIds: string[]) =>
+    call("group:addMembers", { groupId, employeeIds }),
+  removeGroupMember: (groupId: string, employeeId: string) =>
+    call("group:removeMember", { groupId, employeeId }),
+  clearGroupHistory: (groupId: string) =>
+    call("group:clearHistory", { groupId }),
+  deleteGroup: (groupId: string) => call("group:delete", { groupId }),
 
   // === 原生对话框 ===
   pickDirectory: () => call("dialog:pickDirectory"),
@@ -308,8 +323,7 @@ export const ipc = {
     call("employees:create", { draft }),
   updateEmployee: (id: string, draft: DigitalEmployeeDraft) =>
     call("employees:update", { id, draft }),
-  deleteEmployee: (id: string, force?: boolean) =>
-    call("employees:delete", { id, force }),
+  deleteEmployee: (id: string) => call("employees:delete", { id }),
 
   // === MCP 资产 ===
   listMcpServers: () => call("mcp:list"),
@@ -510,6 +524,10 @@ export const ipc = {
       on("agent:aborted", cb),
     sessionTitle: (cb: (payload: IpcPushMap["session:title"]) => void) =>
       on("session:title", cb),
+    groupRouting: (cb: (payload: IpcPushMap["group:routing"]) => void) =>
+      on("group:routing", cb),
+    groupTurn: (cb: (payload: IpcPushMap["group:turn"]) => void) =>
+      on("group:turn", cb),
     permissionRequest: (
       cb: (payload: IpcPushMap["agent:permission:request"]) => void,
     ) => on("agent:permission:request", cb),

@@ -26,7 +26,17 @@ export function createSessionActions(
   return {
     loadSessions: async () => {
       try {
-        const sessions = await ipc.listSessions();
+        const fetched = await ipc.listSessions();
+        // 群会话不出现在普通会话列表，但当前选中的群会话需要留在 store 里
+        // 供 ChatArea / 标题 / 工作区等读取，刷新列表时不能把它丢掉
+        const groupSessions = get().sessions.filter(
+          (session) => session.source === "group",
+        );
+        const fetchedIds = new Set(fetched.map((session) => session.id));
+        const sessions = [
+          ...fetched,
+          ...groupSessions.filter((session) => !fetchedIds.has(session.id)),
+        ];
         set({ sessions, sessionsLoaded: true, sessionsError: null });
       } catch (err) {
         // 失败也要结束加载态，否则会话列表会永远停在骨架屏；
@@ -42,15 +52,9 @@ export function createSessionActions(
       // projectId 从 store 里已持有的 sessions 查，不必等 ipc.getSession。
       const known = get().sessions.find((s) => s.id === id);
       if (known) {
-        set((s) => {
-          // 以会话记录为准回填员工快照（null 也要写入，避免回退到过期的会话列表）
-          const employeeIdBySession = { ...s.employeeIdBySession };
-          employeeIdBySession[id] = known.employeeId ?? null;
-          return {
-            currentSessionId: id,
-            currentProjectId: known.projectId,
-            employeeIdBySession,
-          };
+        set({
+          currentSessionId: id,
+          currentProjectId: known.projectId,
         });
       } else {
         set({ currentSessionId: id });
@@ -302,7 +306,7 @@ export function createSessionActions(
           loadingEarlierBySession: drop(s.loadingEarlierBySession),
           draftsBySession,
           queuedBySession: drop(s.queuedBySession),
-          employeeIdBySession: drop(s.employeeIdBySession),
+          routingMessageBySession: drop(s.routingMessageBySession),
           currentSessionId: wasCurrent ? null : s.currentSessionId,
           currentProjectId: wasCurrent ? null : s.currentProjectId,
           // 被删会话若正在回放历史，进度标记也要一起清掉
@@ -333,15 +337,12 @@ export function createSessionActions(
       useComposerDraftsStore.getState().clearDraft(NEW_SESSION_DRAFT_KEY);
       set((state) => {
         /*
-         * 每次新建会话都回到默认回答者「通用助手」：员工是按任务派的，
-         * 沿用上一次的选择容易让人以为新任务仍然带着旧人设。
-         * 模型同理回到「跟随 Agent 默认」，避免上一个任务的临时选择
-         * 被无声地带到不相关的任务里。
+         * 每次新建会话都回到「跟随 Agent 默认模型」，
+         * 避免上一个任务的临时选择被无声地带到不相关的任务里。
          */
         const cleared = {
           currentSessionId: null,
           currentProjectId: rememberedProjectId(state.projects),
-          selectedEmployeeId: null,
           selectedModel: null,
         };
         if (!(NEW_SESSION_DRAFT_KEY in state.draftsBySession)) {

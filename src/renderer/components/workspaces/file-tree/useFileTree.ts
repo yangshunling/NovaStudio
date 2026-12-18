@@ -510,39 +510,68 @@ export function buildGitStatusIndex(
   return { statusByPath, directoryStatusByPath };
 }
 
-/** 把被 Git 标记删除、但已不在目录列表中的文件叠加为占位行 */
-export function overlayDeletedEntries(
-  entries: FileEntry[],
-  directoryPath: string,
+/**
+ * 把被 Git 标记删除的路径按「出现位置所在的目录」预分组。
+ *
+ * 例如 `src/a/b.ts` 会同时在根目录产生目录占位 `src`、在 `src` 下产生
+ * 目录占位 `a`、在 `src/a` 下产生文件占位 `b.ts`。一次遍历算出所有占位，
+ * 渲染每个展开目录时只取自己那一组，复杂度从 O(行数 × 删除数) 降到线性。
+ */
+export function buildDeletedEntriesByDir(
   deletedPaths: readonly string[],
-): FileEntry[] {
-  if (deletedPaths.length === 0) return entries;
-
-  const existingPaths = new Set(entries.map((entry) => entry.relativePath));
-  const additions = new Map<string, FileEntry>();
-  const prefix = directoryPath ? `${directoryPath}/` : "";
+): Map<string, FileEntry[]> {
+  const byDir = new Map<string, Map<string, FileEntry>>();
+  const add = (dir: string, entry: FileEntry) => {
+    let bucket = byDir.get(dir);
+    if (!bucket) {
+      bucket = new Map();
+      byDir.set(dir, bucket);
+    }
+    if (!bucket.has(entry.relativePath)) bucket.set(entry.relativePath, entry);
+  };
 
   for (const deletedPath of deletedPaths) {
-    if (!deletedPath.startsWith(prefix)) continue;
-    const remainder = deletedPath.slice(prefix.length);
-    if (!remainder) continue;
+    const parts = deletedPath.split("/").filter(Boolean);
+    if (parts.length === 0) continue;
 
-    const slash = remainder.indexOf("/");
-    const isDirectory = slash >= 0;
-    const relativePath = isDirectory
-      ? `${prefix}${remainder.slice(0, slash)}`
-      : deletedPath;
-    if (existingPaths.has(relativePath) || additions.has(relativePath)) continue;
-
-    additions.set(relativePath, {
-      name: relativePath.slice(relativePath.lastIndexOf("/") + 1),
-      relativePath,
-      isDirectory,
-    });
+    let parent = "";
+    for (let i = 0; i < parts.length; i += 1) {
+      const name = parts[i];
+      const relativePath = parent ? `${parent}/${name}` : name;
+      const isDirectory = i < parts.length - 1;
+      add(parent, {
+        name,
+        relativePath,
+        isDirectory,
+      });
+      if (!isDirectory) break;
+      parent = relativePath;
+    }
   }
 
-  if (additions.size === 0) return entries;
-  return [...entries, ...additions.values()].sort((a, b) => {
+  const result = new Map<string, FileEntry[]>();
+  for (const [dir, bucket] of byDir) {
+    result.set(dir, [...bucket.values()]);
+  }
+  return result;
+}
+
+/** 把某个目录下的删除占位合并进目录列表（去重 + 目录优先排序） */
+export function mergeDeletedEntries(
+  entries: FileEntry[],
+  additions: readonly FileEntry[],
+): FileEntry[] {
+  if (additions.length === 0) return entries;
+
+  const existingPaths = new Set(entries.map((entry) => entry.relativePath));
+  const extra: FileEntry[] = [];
+  for (const addition of additions) {
+    if (existingPaths.has(addition.relativePath)) continue;
+    existingPaths.add(addition.relativePath);
+    extra.push(addition);
+  }
+  if (extra.length === 0) return entries;
+  return [...entries, ...extra].sort((a, b) => {
     if (a.isDirectory !== b.isDirectory) return a.isDirectory ? -1 : 1;
     return a.name.localeCompare(b.name);
   });

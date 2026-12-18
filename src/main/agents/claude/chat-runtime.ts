@@ -1,24 +1,25 @@
 /**
  * Claude Code 聊天运行时
  *
- * 一个会话 = 一份对话 + 多个可切换的 home：
+ * 普通会话只使用一个 base home；团队群聊额外为每位成员准备各自 home，
+ * 所有 home 共享同一份 CLI 会话 JSONL（projects/）：
  *
  *   <会话运行时根目录>/
  *     projects/                         ← 所有 home 共享的 CLI 会话 JSONL
- *     claude-home/                      ← 无员工时使用（base 环境）
+ *     claude-home/                      ← 普通会话与通用助手使用（base 环境）
  *       projects  -> ../../projects     （junction）
  *       settings.json / .credentials.json
  *       skills / plugins / agents / commands / output-styles -> ~/.claude/*
  *       CLAUDE.md
  *       mcp.json
- *     employees/<employeeId>/claude-home/   ← @ 员工时使用
+ *     employees/<employeeId>/claude-home/   ← 团队群聊成员使用
  *       projects  -> ../../projects     （junction）
  *       settings.json / .credentials.json
  *       skills    -> 员工资产 skills
  *       mcp.json
  *
- * 发送消息时只切换 `CLAUDE_CONFIG_DIR`，对话始终落在同一个 projects 目录里，
- * 因此 `--resume` 能贯穿所有员工，实现共享上下文。
+ * 群聊换人时只切换 `CLAUDE_CONFIG_DIR`，对话始终落在同一个 projects 目录里，
+ * 因此 `--resume` 能贯穿所有群成员，实现共享上下文。
  *
  * 目录布局与 CLI 参数全部收敛在本文件；宿主只传会话级路径，不感知 Claude 细节。
  */
@@ -36,6 +37,7 @@ import { assertId } from "../../utils/ids";
 import { copySessionFileToProjects } from "./sessions";
 import { resolveEmployeeKnowledge } from "../../knowledge/runtime";
 import { resolveMemorySection } from "../../memory/inject";
+import { resolveGroupSection } from "../../groups/context";
 import {
   composeEmployeeChatPrompt,
   createDirLink,
@@ -55,12 +57,12 @@ const GLOBAL_DIRS = [
   "output-styles",
 ] as const;
 
-/** 无员工时使用的 base home */
+/** 普通会话与通用助手使用的 base home */
 function sessionBaseHome(paths: ChatRuntimePaths): string {
   return join(paths.root, "claude-home");
 }
 
-/** @ 某个员工时使用的员工 home */
+/** 团队群聊成员使用的员工 home */
 function sessionEmployeeHome(
   paths: ChatRuntimePaths,
   employeeId: string,
@@ -196,17 +198,13 @@ async function ensureEmployeeHome(
 }
 
 /**
- * 通用助手的系统提示词。
+ * 通用助手的系统提示词（普通会话与团队群聊通用）。
  *
- * 它不是数字员工，但会话可能刚由某位员工发言过：
- * 共享上下文里留着对方“我是某某”的自我介绍，没有这层约束时，
- * 通用助手很容易顺着继续扮演上一位员工。这里只做身份边界，
- * 不改任何模型 / 工具行为。
+ * 群聊的多成员协作约定（共享上下文、@回答者 前缀等）由 `resolveGroupSection`
+ * 追加，普通会话不注入这部分。
  */
 const BASE_CHAT_PROMPT = [
   `你是「${BASE_CHAT_NAME}」，使用本机 Claude Code 的全局配置回答。`,
-  "本会话可能由多位数字员工先后发言；他们的自我介绍不代表你，不要沿用其他角色的身份或职责。",
-  "上下文里每条用户消息都以「@回答者」开头；前缀只用于区分发言者，不是你回复的一部分。",
   `当用户问「你是谁」时，以「${BASE_CHAT_NAME}」自称；只有被明确询问底层模型或运行平台时，才说明由 Claude Code 驱动。`,
 ].join("");
 
@@ -218,11 +216,21 @@ export async function prepareClaudeChatRun(
   const purpose = input.purpose ?? "send";
 
   await ensureSessionRuntime(session, paths.projectsDir);
+  // 群聊：当前成员名单与协作约定（非群会话为空串）；
+  // 通用助手用协调者规则，数字员工用成员规则
+  const groupSection =
+    purpose === "warmup"
+      ? ""
+      : resolveGroupSection(
+          session,
+          employee ? "member" : "coordinator",
+          employee?.name,
+        );
 
   if (!employee) {
     const { home, warnings } = await ensureBaseHome(paths);
     const memorySection =
-      purpose === "materialize"
+      purpose === "warmup"
         ? ""
         : await resolveMemorySection(session.id, null);
     return {
@@ -231,28 +239,19 @@ export async function prepareClaudeChatRun(
       extraArgs: [
         "--mcp-config",
         join(home, "mcp.json"),
-        // 切换员工时需要重新渲染系统提示词，不能复用首轮快照
+        // 群聊换人时需要重新渲染系统提示词，不能复用首轮快照
         "--system-prompt-snapshot",
         "off",
       ],
-      systemPrompt: [BASE_CHAT_PROMPT, memorySection]
+      systemPrompt: [BASE_CHAT_PROMPT, groupSection, memorySection]
         .filter((part) => part && part.trim())
         .join("\n\n"),
       warnings,
     };
   }
 
+  // 员工 home 仅团队群聊使用；每次发送都完整准备（知识库 + 记忆 + 群上下文）
   const { home, warnings } = await ensureEmployeeHome(employee, paths);
-
-  // 只是提前物化目录（切换员工时）：跳过知识库扫描，发送前还会再准备一次
-  if (purpose === "materialize") {
-    return {
-      configDir: home,
-      env: { CLAUDE_CONFIG_DIR: home },
-      warnings,
-    };
-  }
-
   const knowledge = await resolveEmployeeKnowledge(employee.knowledgeBases);
   const memorySection = await resolveMemorySection(session.id, employee.id);
   return {
@@ -267,7 +266,9 @@ export async function prepareClaudeChatRun(
     ],
     systemPrompt: composeEmployeeChatPrompt(
       employee,
-      knowledge.promptSection,
+      [groupSection, knowledge.promptSection]
+        .filter((part) => part && part.trim())
+        .join("\n\n"),
       memorySection,
     ),
     warnings: [...warnings, ...knowledge.warnings],

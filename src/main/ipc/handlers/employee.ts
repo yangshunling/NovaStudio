@@ -8,8 +8,8 @@
 
 import { getDbContext } from "../../db/default-context";
 import { createDigitalEmployee, deleteDigitalEmployee, getDigitalEmployee, listDigitalEmployees, updateDigitalEmployee } from "../../db/repositories/employees";
-import { clearEmployeeBindings, listSessionsByEmployee } from "../../db/repositories/sessions";
 import { deleteMemoryScopeData } from "../../db/repositories/memories";
+import { removeEmployeeFromGroups } from "../../db/repositories/groups";
 import { removeScopeMemoryFile } from "../../memory/store";
 import { listWorkflows } from "../../db/repositories/workflows";
 import { t } from "../../i18n";
@@ -72,7 +72,7 @@ export function registerEmployeeHandlers(
     updateDigitalEmployee(getDbContext(), id, normalizeDraft(draft)),
   );
 
-  handle("employees:delete", async ({ id, force }) => {
+  handle("employees:delete", async ({ id }) => {
     const employee = getDigitalEmployee(getDbContext(), id);
     if (!employee) return true;
 
@@ -86,9 +86,8 @@ export function registerEmployeeHandlers(
     }
 
     /*
-     * 聊天运行中也不能删：运行时目录里是它正在使用的配置与认证副本。
-     * 不能按会话当前绑定判断 —— 运行中允许把回答者切给别人，绑定的员工
-     * 已经不是本轮实际在用的那个；这里按运行快照（run 启动时的员工）判断。
+     * 聊天（含团队群聊）运行中也不能删：运行时目录里是它正在使用的配置与认证。
+     * 群聊路由 / 指派允许中途换成员，这里按运行启动时的员工快照判断。
      */
     if (service.isEmployeeInUse(id)) {
       throw new Error(t("assets.main.emp.inSession"));
@@ -108,33 +107,8 @@ export function registerEmployeeHandlers(
       );
     }
 
-    /*
-     * 聊天会话也持有员工绑定。不直接拒绝删除（用户可能确实不再需要），
-     * 但必须在第一次尝试时明确告知影响；确认后带 force 重试。
-     */
-    const sessions = listSessionsByEmployee(getDbContext(), id);
-    if (sessions.length > 0 && !force) {
-      const shown = sessions
-        .slice(0, 3)
-        .map((session) =>
-          t("assets.main.emp.sessionTitle", { title: session.title }),
-        )
-        .join(t("assets.main.listSep"));
-      const rest =
-        sessions.length > 3 ? t("assets.main.emp.andMoreShort") : "";
-      throw new Error(
-        t("assets.main.emp.sessionUsing", {
-          marker: t("assets.main.emp.sessionUsingMarker"),
-          shown,
-          rest,
-          count: sessions.length,
-        }) +
-          t("assets.main.emp.sessionUsingHint"),
-      );
-    }
-
-    // 强制删除后，会话退回普通模式：只清员工绑定，保留会话自己的 CLI 上下文
-    if (sessions.length > 0) clearEmployeeBindings(getDbContext(), id);
+    // 从所有团队群中移出该员工（历史消息保留）
+    removeEmployeeFromGroups(getDbContext(), id);
     deleteDigitalEmployee(getDbContext(), id);
     // 员工记忆随员工一起清理（全局 / 项目记忆不受影响）
     const scope = { kind: "employee" as const, id };

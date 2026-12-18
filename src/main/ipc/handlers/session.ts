@@ -14,7 +14,7 @@ import { getDbContext } from "../../db/default-context";
 import { getAutomationTaskBySessionId } from "../../db/repositories/automation";
 import { getDigitalEmployee } from "../../db/repositories/employees";
 import { getProject } from "../../db/repositories/projects";
-import { createSession, deleteSession, getSession, listSessions, setSessionConfigDir, setSessionEmployee, setSessionModel, setSessionPermissionMode, setSessionPinned, setSessionTitle } from "../../db/repositories/sessions";
+import { createSession, deleteSession, getSession, listSessions, setSessionConfigDir, setSessionModel, setSessionPermissionMode, setSessionPinned, setSessionTitle } from "../../db/repositories/sessions";
 import {
   clearIngestionsForSession,
   detachSessionSource,
@@ -22,7 +22,6 @@ import {
 import { getSetting } from "../../db/repositories/settings";
 import {
   ensureSessionBaseRuntime,
-  ensureSessionEmployeeRuntime,
   removeSessionRuntime,
 } from "../../sessions/runtime";
 import {
@@ -77,28 +76,12 @@ export function registerSessionHandlers(service: AgentService): void {
    *
    * projectId 可为 null：会话不强制绑定项目，未绑定时在默认目录运行。
    */
-  handle("session:create", async ({ projectId, agentId, employeeId, permissionMode, model }) => {
+  handle("session:create", async ({ projectId, agentId, permissionMode, model }) => {
     if (!getProvider(agentId)) {
       throw new Error(t("chat.session.error.unknownAgent", { agentId }));
     }
     const project = projectId ? getProject(getDbContext(), projectId) : null;
     if (projectId && !project) throw new Error(t("chat.session.error.projectNotFound"));
-
-    /*
-     * 员工只是会话当前的回答者；会话创建时仍记录初始选择，
-     * 之后可以通过 session:setEmployee 随时切换。
-     */
-    let boundEmployeeId: string | null = null;
-    if (employeeId) {
-      const employee = getDigitalEmployee(getDbContext(), employeeId);
-      if (!employee) throw new Error(t("chat.session.error.employeeNotFound"));
-      if (!employee.enabled) {
-        throw new Error(
-          t("chat.session.error.employeeDisabledStart", { name: employee.name }),
-        );
-      }
-      boundEmployeeId = employee.id;
-    }
 
     const cwd = service.resolveCwd(
       project?.cwd,
@@ -113,22 +96,21 @@ export function registerSessionHandlers(service: AgentService): void {
       permissionMode?.trim() ||
       getProvider(agentId)?.defaultPermissionMode?.() ||
       DEFAULT_PERMISSION_MODE;
-    const session = createSession(getDbContext(), 
+    const session = createSession(getDbContext(),
       agentId,
       project?.id ?? null,
       cwd,
       t("chat.session.defaultTitle"),
       null,
       "chat",
-      boundEmployeeId,
+      null,
       resolvedPermissionMode,
       normalizeSessionModel(model),
     );
 
     /*
      * 会话一创建就把 base 环境准备好：
-     * - 首轮不 @ 员工时可以直接使用；
-     * - 之后 @ 员工只是切到另一个 home，projects 始终共享。
+     * 普通会话固定由默认回答者使用 base home。
      * 准备失败不阻断建会话，首次发送时会重试。
      */
     try {
@@ -191,7 +173,7 @@ export function registerSessionHandlers(service: AgentService): void {
    *
    * 必须走 getSessionWithHistory：列表与分页接口只返回窗口内的消息，
    * 导出 / 引用需要完整的对话、思考与工具调用事件。
-   * 导出与 `#` 会话引用共用同一份内容，避免两处格式漂移。
+   * 导出与 `@` 会话引用共用同一份内容，避免两处格式漂移。
    */
   const buildTranscript = async (
     id: string,
@@ -235,7 +217,7 @@ export function registerSessionHandlers(service: AgentService): void {
   });
 
   /**
-   * 取会话原始存储文件的绝对路径，供输入框 `#` 引用。
+   * 取会话原始存储文件的绝对路径，供输入框 `@` 引用。
    *
    * 引用只传路径，不把会话内容拼进用户消息：Agent 拿到路径后
    * 自己决定读多少、怎么读，避免一次引用就占满上下文。
@@ -292,63 +274,6 @@ export function registerSessionHandlers(service: AgentService): void {
     }
 
     return { deleted, failed };
-  });
-
-  /**
-   * 切换会话当前使用的数字员工；null 表示不使用员工。
-   *
-   * 语义是「下一条消息由谁回答」：运行中也可以切，只落库、不物化。
-   * 本轮进程在启动时已固定配置目录 / 系统提示词 / MCP / 技能，
-   * 改绑定影响不到它；下一轮 agent:send 的 prepareSessionChatRun 会按新员工
-   * 重新准备运行时。
-   */
-  handle("session:setEmployee", async ({ sessionId, employeeId }) => {
-    const session = getSession(getDbContext(), sessionId);
-    if (!session) return null;
-    if (session.source !== "chat") {
-      throw new Error(t("chat.session.error.cannotSwitchEmployee"));
-    }
-
-    let employee: ReturnType<typeof getDigitalEmployee> = null;
-    if (employeeId) {
-      employee = getDigitalEmployee(getDbContext(), employeeId);
-      if (!employee) throw new Error(t("chat.session.error.employeeNotFound"));
-      if (!employee.enabled) {
-        throw new Error(
-        t("chat.session.error.employeeDisabled", { name: employee.name }),
-      );
-      }
-    }
-
-    // 选择没变：直接返回。运行中重选同一个员工若继续物化，会重写它正在
-    // 使用的 skills 链接与 mcp.json，技能调用可能撞上「文件刚好被删」的瞬间。
-    if ((session.employeeId ?? null) === (employeeId ?? null)) return session;
-
-    setSessionEmployee(getDbContext(), sessionId, employeeId);
-
-    /*
-     * @ / 选中员工时就提前建好它的 home，首条消息不用等物化。
-     * 运行中跳过：本轮正在用旧 home，新 home 交给下一轮发送前准备即可，
-     * 也避免在进程运行期间改动会话运行时目录。
-     * 失败不阻断切换：发送前还会再准备一次。
-     */
-    if (employee && !service.isRunning(sessionId)) {
-      try {
-        const { warnings } = await ensureSessionEmployeeRuntime(
-          session,
-          employee,
-        );
-        if (warnings.length > 0) {
-          console.warn(
-            `[session] 员工「${employee.name}」运行时警告：\n${warnings.join("\n")}`,
-          );
-        }
-      } catch (err) {
-        console.warn("[session] 创建员工运行时失败，将在发送时重试：", err);
-      }
-    }
-
-    return getSession(getDbContext(), sessionId);
   });
 
   /**

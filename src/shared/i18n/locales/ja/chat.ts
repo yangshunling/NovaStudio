@@ -91,7 +91,9 @@ export const chat: Record<keyof typeof zh, string> = {
     "タスクを記述してください。入力欄の横でワークスペースを紐づけると、Agent がローカルファイルを読み書きできます。",
   "chat.empty.noWorkspace": "ワークスペース未紐づけ",
   "chat.empty.shortcutHint":
-    "Enter で送信 · Shift + Enter で改行 · @ でデジタル社員を選択 · # でコンテンツを参照",
+    "Enter で送信 · Shift + Enter で改行 · @ でコンテンツを参照",
+  "chat.empty.shortcutHintGroup":
+    "Enter で送信 · Shift + Enter で改行 · @ でメンバー指定 · # でコンテンツを参照",
 
   // ---------------------------------------------------------------------------
   // 中央タブバー
@@ -198,19 +200,9 @@ export const chat: Record<keyof typeof zh, string> = {
   // デジタル社員セレクター
   // ---------------------------------------------------------------------------
   "chat.employee.fallbackRole": "デジタル社員",
-  "chat.employee.manage": "デジタル社員を管理…",
-  "chat.employee.manageDetail": "社員の作成 / 編集と能力バインディング",
   "chat.employee.invalid": "社員が無効になりました",
-  "chat.employee.currentTitle": "次のメッセージは「{{name}}」が回答します",
-  "chat.employee.invalidTitle": "紐づけたデジタル社員が無効になりました。再選択してください",
-  "chat.employee.defaultTitle": "次のメッセージは {{name}} が回答します（デフォルト）",
-  "chat.employee.header": "次のメッセージの回答者",
-  "chat.employee.searchPlaceholder": "デジタル社員を検索",
-  "chat.employee.emptyFiltered": "一致するデジタル社員がいません",
-  "chat.employee.emptyNone":
-    "デジタル社員がまだありません。先に「デジタル社員」ページで作成してください。",
-  "chat.employee.emptyDisabled":
-    "有効なデジタル社員がいません。先に「デジタル社員」ページで有効にしてください。",
+  "chat.employee.loading": "メンバー",
+  "chat.employee.removed": "削除済みメンバー",
   "chat.selector.runningSwitchHint": "このターンは実行中です。切り替えは次のターンから反映されます",
   "chat.selector.navHint": "↑↓ で選択",
 
@@ -221,8 +213,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.mention.category.file.description": "ワークスペース内のファイル、または本機から選択",
   "chat.mention.category.session.label": "セッション",
   "chat.mention.category.session.description": "別のセッションの会話全体を参照",
-  "chat.mention.category.employee.label": "デジタル社員",
-  "chat.mention.category.employee.description": "このセッションの実行者を指定",
   "chat.mention.category.tool.label": "ツール",
   "chat.mention.category.tool.description": "接続済みの MCP サービス",
   "chat.mention.category.skill.label": "スキル",
@@ -257,7 +247,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.mention.empty.noSkills": "インストール済みの利用可能なスキルがありません",
   "chat.mention.empty.noPrompts": "プロンプトライブラリは空です",
   "chat.mention.empty.noKnowledge": "ナレッジベースがまだ作成されていません",
-  "chat.mention.header.chooseAnswerer": "回答者を選択",
   "chat.mention.header.chooseCategory": "参照タイプを選択",
   "chat.mention.header.chooseEntry": "参照項目を選択",
   "chat.mention.error.sessionFileNotFound":
@@ -420,6 +409,8 @@ export const chat: Record<keyof typeof zh, string> = {
   // 思考 / ツールカード
   // ---------------------------------------------------------------------------
   "chat.thinking.title": "思考プロセス",
+  "chat.process.title": "プロセス分析",
+  "chat.process.running": "分析中",
   "chat.thinking.running": "思考中",
   "chat.tool.collapse": "折りたたむ",
   "chat.tool.expandAll": "すべて展開",
@@ -477,16 +468,10 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.error.invalidModelId": "モデル ID が不正です",
   "chat.session.error.unknownAgent": "不明な Agent：{{agentId}}",
   "chat.session.error.projectNotFound": "プロジェクトが存在しません",
-  "chat.session.error.employeeNotFound": "デジタル社員が存在しません",
-  "chat.session.error.employeeDisabledStart":
-    "デジタル社員「{{name}}」は無効なため、セッションを開始できません",
-  "chat.session.error.employeeDisabled": "デジタル社員「{{name}}」は無効です",
   "chat.session.error.titleEmpty": "セッションタイトルは空にできません",
   "chat.session.error.titleTooLong": "セッションタイトルは 120 文字を超えられません",
   "chat.session.error.sessionNotFound": "セッションが存在しません",
   "chat.session.error.nothingToExport": "このセッションにはエクスポートできる内容がまだありません",
-  "chat.session.error.cannotSwitchEmployee":
-    "ワークフロー / 自動化セッションではデジタル社員を切り替えられません",
   "chat.session.error.cannotSetPermissionMode":
     "ワークフロー / 自動化セッションでは権限モードを変更できません",
   "chat.session.error.automationCannotSetPermissionMode":
@@ -523,4 +508,20 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.store.error.retryUserMessageNotFound": "再試行できるユーザーメッセージが見つかりません",
   "chat.store.error.retryImagesUnreadable":
     "元のメッセージ内の画像を再読み込みできません。画像を再添付してから送信してください",
+  // ---------------------------------------------------------------------------
+  // 表情选择器
+  // ---------------------------------------------------------------------------
+  "chat.emoji.button": "絵文字",
+  "chat.emoji.title": "絵文字",
+  "chat.emoji.searchPlaceholder": "絵文字を検索",
+  "chat.emoji.empty": "一致する絵文字がありません",
+  "chat.emoji.category.smileys": "顔",
+  "chat.emoji.category.gestures": "ジェスチャー",
+  "chat.emoji.category.symbols": "ハートと記号",
+  "chat.emoji.category.nature": "動物と自然",
+  "chat.emoji.category.foods": "食べ物と飲み物",
+  "chat.emoji.category.activity": "アクティビティ",
+  "chat.emoji.category.objects": "物",
+  "chat.mention.button": "メンバーをメンション",
+  "chat.mention.referenceButton": "コンテンツを参照",
 };

@@ -100,6 +100,8 @@ interface ToolCallCardProps {
   isError?: boolean;
   /** 是否正在执行（无结果时用于区分「进行中」和「未完成」） */
   running?: boolean;
+  /** 初始强制折叠（过程分析面板内使用），忽略按 diff 行数自动展开的默认策略 */
+  defaultCollapsed?: boolean;
   changes: FileChange[];
 }
 
@@ -118,6 +120,7 @@ export const ToolCallCard = memo(function ToolCallCard({
   resultImages,
   isError = false,
   running = false,
+  defaultCollapsed = false,
   changes,
 }: ToolCallCardProps) {
   const t = useT();
@@ -132,6 +135,7 @@ export const ToolCallCard = memo(function ToolCallCard({
    */
   const DIFF_AUTO_EXPAND_LINES = 24;
   const [collapsed, setCollapsed] = useState(() => {
+    if (defaultCollapsed) return true;
     if (changes.length === 0) return !resultImages?.length;
     const totalLines = changes.reduce(
       (sum, change) => sum + change.lines.length,
@@ -142,10 +146,11 @@ export const ToolCallCard = memo(function ToolCallCard({
   /** 用户手动点过折叠按钮后，不再因为图片结果晚到而自动展开 */
   const userToggledRef = useRef(false);
   useEffect(() => {
+    if (defaultCollapsed) return;
     if (!userToggledRef.current && resultImages && resultImages.length > 0) {
       setCollapsed(false);
     }
-  }, [resultImages]);
+  }, [resultImages, defaultCollapsed]);
 
   const status = failed ? "error" : done ? "done" : running ? "running" : "pending";
   const statusText =

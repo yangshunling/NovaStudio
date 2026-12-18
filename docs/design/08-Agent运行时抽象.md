@@ -87,10 +87,10 @@ export interface AgentProvider {
 | `describeRuntimeConfig` | 运行产物的配置快照（模型 / 权限 / 接入地址） |
 | `defaultPermissionMode` | 新会话的初始权限快照；缺省表示没有权限档位概念 |
 | `prepareRun` | 工作流节点的员工运行时准备（同步常驻目录，不做 attempt 级临时投影） |
-| `prepareChatRun` | 聊天会话的运行时 home（多员工共享同一份会话数据） |
+| `prepareChatRun` | 聊天会话的运行时 home（普通会话用 base home，团队群聊按成员切换 home、共享同一份会话数据） |
 | `complete` | 一次性文本生成（提交信息、标题、周报等） |
 | `install` | 一键安装 Agent；缺省时设置页只展示手动安装命令 |
-| `sessionFilePath` | CLI 侧会话文件的绝对路径（`#` 引用会话）；缺省时不提供该引用 |
+| `sessionFilePath` | CLI 侧会话文件的绝对路径（`@` 引用会话）；缺省时不提供该引用 |
 | `readSubagentTranscript` | 读取某个子代理的完整对话（详情抽屉懒加载）；缺省 / 找不到时返回 `null` |
 
 ### 2.2 `AgentManifest` / 能力声明
@@ -220,7 +220,7 @@ export interface AgentInvocationInfo {
 
 ### 2.7 聊天运行时与一次性生成
 
-聊天与工作流的环境形态不同：聊天按员工各用一份 home（`runtime/<sessionId>/claude-home` 或 `runtime/<sessionId>/employees/<employeeId>/claude-home`），但共享同一个 `projects/` 目录，`--resume` 才能贯穿所有员工；工作流节点则复用员工级常驻运行时。宿主只分配路径，provider 决定目录布局。
+聊天与工作流的环境形态不同：普通会话只用 `runtime/<sessionId>/claude-home`；团队群聊成员各用一份 home（`employees/<employeeId>/claude-home`），与 base home 共享同一个 `projects/` 目录，`--resume` 才能贯穿所有群成员。工作流节点则复用员工级常驻运行时。宿主只分配路径，provider 决定目录布局。
 
 ```ts
 export interface ChatRuntimePaths {
@@ -232,7 +232,7 @@ export interface ChatRuntimeInput {
   session: Session;
   employee: DigitalEmployee | null;  // null = 通用助手
   paths: ChatRuntimePaths;
-  purpose?: "send" | "materialize";  // materialize 可跳过知识库扫描
+  purpose?: "send" | "warmup";  // warmup 仅建会话时准备 base home，跳过群上下文与记忆扫描
 }
 
 export interface PreparedChatRun extends PreparedAgentRun {
@@ -661,7 +661,7 @@ const historyCache = new Map<string, { version: string; messages: Message[] }>()
 
 - `running`：同一会话只允许一个运行；
 - `preparing`：准备阶段占位（历史导入、图片落盘等 await 窗口也算会话忙，`abort()` 置取消标记）；
-- `runningEmployees`：本轮实际回答者快照（会话绑定可在运行中改成「下一轮」的员工，不能用于判断「谁在运行」）；
+- `runningEmployees`：本轮实际回答者快照（群聊路由后按本轮指派的成员记录，不能用于判断「谁在运行」）；
 - `pendingPermissions`：待回答的工具授权询问，键为 `sessionId + requestId`，不落库；
 - `historyCache`：LRU，上限 32；缓存键是 `agentId + configDir + agentSessionId`。
 

@@ -387,6 +387,10 @@
   contain-intrinsic-size: auto 28px;
 }
 
+.ws-commit-file.ui-cv-row {
+  contain-intrinsic-size: auto 24px;
+}
+
 .ws-file {
   position: relative;
   display: flex;

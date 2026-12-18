@@ -503,7 +503,7 @@ Schema 仅为每个 op 要求 `required: ["op"]`；其余字段缺省时由宿�
 | 位置 | 实际行为 |
 |---|---|
 | `src/main/sessions/runtime.ts` `prepareSessionChatRun` / `ensureSessionBaseRuntime` | 只做宿主侧编排，调用 `provider.prepareChatRun(input)` 并透传返回的 `systemPrompt`；**不调用**记忆解析，`ChatRuntimeInput` 也没有 `memorySection` 字段 |
-| `src/main/agents/claude/chat-runtime.ts` `prepareClaudeChatRun` | base（通用助手）路径：`purpose !== "materialize"` 时调用 `resolveGlobalMemorySection(session.id)`，把 `BASE_CHAT_PROMPT` 与记忆段落用空行拼接；员工路径：仅 `send` 时解析记忆并传入 `composeEmployeeChatPrompt(employee, knowledge.promptSection, memorySection)`（`materialize` 提前物化时跳过知识与记忆扫描） |
+| `src/main/agents/claude/chat-runtime.ts` `prepareClaudeChatRun` | base（通用助手）路径：`purpose !== "warmup"` 时调用 `resolveMemorySection(session.id, null)`，把 `BASE_CHAT_PROMPT` 与群上下文 / 记忆段落用空行拼接；员工路径（团队群聊成员）每次发送解析知识库与记忆并传入 `composeEmployeeChatPrompt(employee, groupSection + knowledge.promptSection, memorySection)`（`warmup` 仅建会话时准备 base 目录） |
 | `src/main/employees/runtime.ts` `composeEmployeeChatPrompt(employee, knowledgeSection, memorySection = "")` | 拼接顺序：身份 → 身份规则 → 员工系统提示词 → 知识库 → 记忆；不含工作流协作约定 |
 | `src/main/workflow/node-executor.ts` | 每个节点创建会话后调用 `resolveGlobalMemorySection(session.id)`，把 `memorySection` 与 `knowledge.promptSection` 一起传给 `buildSystemPrompt` |
 | `src/main/workflow/prompts.ts` `buildSystemPrompt(employee, knowledgeSection, memorySection = "")` | 拼接顺序：身份 → 员工系统提示词（通用助手为空）→ 知识库 → 记忆 → 工作流协作约定；`memorySection` 缺省空串，兼容旧调用 |

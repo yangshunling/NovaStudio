@@ -220,6 +220,8 @@ export const agents = {
   "agents.error.sessionNotFound": "会话不存在: {{sessionId}}",
   "agents.error.employeeNotFound": "本次会话选择的数字员工已不存在，请重新选择员工",
   "agents.error.employeeDisabled": "数字员工「{{name}}」已停用，请启用后再继续本次会话",
+  "agents.error.groupNotFound": "团队不存在或已被删除",
+  "agents.error.employeeNotInGroup": "该数字员工不在当前团队中，请重新选择",
   "agents.error.prepareRunFailed": "会话运行环境准备失败：{{error}}",
   "agents.error.runFailed": "运行失败",
   "agents.error.sessionBusy": "会话正在运行，请等待本次执行结束",

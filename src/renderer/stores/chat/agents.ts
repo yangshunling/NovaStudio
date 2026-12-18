@@ -8,7 +8,6 @@ export function createAgentActions(
   ChatActions,
   | "detectAgents"
   | "selectAgent"
-  | "selectEmployee"
   | "setPermissionMode"
   | "setModel"
 > {
@@ -35,51 +34,6 @@ export function createAgentActions(
     selectAgent: (id) => {
       set({ selectedAgentId: id });
       void ipc.setSettings({ defaultAgent: id });
-    },
-
-    selectEmployee: async (id) => {
-      const { currentSessionId, employeeIdBySession } = get();
-
-      // 新会话：只更新默认选择，首条消息创建会话时再落库
-      if (!currentSessionId) {
-        set({ selectedEmployeeId: id });
-        return;
-      }
-
-      // 记录乐观更新前的快照状态，失败时精确回滚
-      const hadSnapshot = currentSessionId in employeeIdBySession;
-      const previousSnapshot = employeeIdBySession[currentSessionId] ?? null;
-
-      /*
-       * 乐观更新：选择器和下一条消息立即使用新员工（null 也要写入，
-       * 表示明确选择默认回答者，而不是回退到会话列表里的旧值）。
-       */
-      set((s) => ({
-        employeeIdBySession: {
-          ...s.employeeIdBySession,
-          [currentSessionId]: id,
-        },
-      }));
-
-      try {
-        const session = await ipc.setSessionEmployee(currentSessionId, id);
-        if (!session) throw new Error(t("chat.session.error.sessionNotFound"));
-        set((s) => ({
-          sessions: s.sessions.map((item) =>
-            item.id === session.id
-              ? { ...item, employeeId: session.employeeId ?? null }
-              : item,
-          ),
-        }));
-      } catch (err) {
-        set((s) => {
-          const next = { ...s.employeeIdBySession };
-          if (hadSnapshot) next[currentSessionId] = previousSnapshot;
-          else delete next[currentSessionId];
-          return { employeeIdBySession: next };
-        });
-        throw err;
-      }
     },
 
     setPermissionMode: async (mode) => {

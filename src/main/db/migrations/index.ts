@@ -8,12 +8,18 @@
 import { initialMigration } from "./001-initial";
 import { memoryMigration } from "./002-memory";
 import { dropKnowledgeSearchMigration } from "./003-drop-knowledge-search";
+import { groupsMigration } from "./004-groups";
+import { groupRuntimeDefaultsMigration } from "./005-group-runtime-defaults";
+import { plainChatDefaultAnswererMigration } from "./006-plain-chat-default-answerer";
 import type { Migration } from "./types";
 
 export const MIGRATIONS: readonly Migration[] = [
   initialMigration,
   memoryMigration,
   dropKnowledgeSearchMigration,
+  groupsMigration,
+  groupRuntimeDefaultsMigration,
+  plainChatDefaultAnswererMigration,
 ];
 
 export { backfillSortOrder, ensureColumn } from "./helpers";

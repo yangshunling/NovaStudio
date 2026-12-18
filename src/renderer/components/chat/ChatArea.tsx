@@ -15,6 +15,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ChangeEvent as ReactChangeEvent,
   type DragEvent as ReactDragEvent,
 } from "react";
 import {
@@ -35,10 +36,13 @@ import {
   Library,
   ListOrdered,
   Keyboard,
+  Smile,
+  AtSign,
+  Hash,
+  Users,
   X,
 } from "lucide-react";
 import { AgentSelector } from "./AgentSelector";
-import { EmployeeSelector } from "./EmployeeSelector";
 import { PermissionPromptBanner } from "./PermissionPromptBanner";
 import { PermissionSelector } from "./PermissionSelector";
 import { ModelSelector } from "./ModelSelector";
@@ -49,12 +53,18 @@ import {
   type MentionReference,
 } from "./MentionPicker";
 import { AssistantMessageList } from "./AssistantMessageList";
+import { EmojiPicker } from "./EmojiPicker";
 import { ContextGauge } from "./ContextGauge";
 import { useInputHistory } from "../../hooks/useInputHistory";
 import { useDismissableLayer } from "../../hooks/useDismissableLayer";
 import { useComposerSubmit, usePasteNormalizer } from "./useComposer";
 import { fileToInputImage } from "../../lib/image-attachment";
+import { warmEmojiAssets } from "../../lib/emoji-assets";
 import { useComposerDraftsStore } from "../../stores/composerDrafts";
+import { useGroupsStore } from "../../stores/groups";
+import { GroupHeaderActions } from "../groups/GroupHeaderActions";
+import { DEFAULT_ASSISTANT } from "../../lib/default-assistant";
+import { resolveGroupMention } from "../../lib/group-mention";
 import { useUnsavedGuard } from "../../lib/unsaved-guard";
 import { newId } from "../../lib/utils";
 import type { InputImage } from "@shared/types";
@@ -165,6 +175,13 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
 
   const currentProject = projects.find((p) => p.id === currentProjectId);
   const currentSession = sessions.find((s) => s.id === currentSessionId);
+  /** 群聊会话：@ 用于直接指派成员，输入框不显示工作区 / 权限 / 模型选择器，头部展示群信息与成员管理 */
+  const isGroupChat = currentSession?.source === "group" && Boolean(currentSession.groupId);
+  const currentGroup = useGroupsStore((s) =>
+    currentSession?.groupId
+      ? (s.groups.find((group) => group.id === currentSession.groupId) ?? null)
+      : null,
+  );
   /**
    * 会话一旦创建（currentSessionId 已确定），本次会话由哪个 Agent 执行就定死了：
    * 输入框旁的 Agent 选择器随之锁定。未创建时它决定"新会话用谁"。
@@ -212,6 +229,9 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
     [draftKey],
   );
   const [imagesBusy, setImagesBusy] = useState(false);
+  /** 群聊表情面板：开关状态与承载点击外部关闭的容器（按钮 + 面板） */
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const emojiRef = useRef<HTMLDivElement>(null);
   /**
    * 文件拖入输入区的高亮。
    * dragenter / dragleave 会随子元素冒泡反复触发，用计数判断「真正离开」，
@@ -240,7 +260,14 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
   useEffect(() => {
     // 图片按草稿保留；切换会话只复位本组件里「正在编码」的短暂忙碌态
     setImagesBusy(false);
+    // 表情面板属于当前输入焦点，切走会话时收起
+    setEmojiOpen(false);
   }, [draftKey]);
+
+  useEffect(() => {
+    // 群聊进入后空闲预热表情图标：首次点开面板时图标已在已解码缓存里
+    if (isGroupChat) warmEmojiAssets();
+  }, [isGroupChat]);
 
   /**
    * 粘贴 / 选择 / 拖入的图片统一在这里预处理（缩放 + 编码）。
@@ -431,6 +458,64 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
   );
   const handlePaste = usePasteNormalizer(setInput, handleImageFiles);
 
+  /**
+   * 把表情插入输入框当前光标位置（有选区时替换选区）。
+   * 表情以标准 Unicode 字符写入草稿，发送、复制、编辑仍是纯文本；
+   * 插入后把焦点和光标交还输入框，方便继续输入。
+   */
+  const insertEmoji = useCallback(
+    (emoji: string) => {
+      const textarea = textareaRef.current;
+      const current = useChatStore.getState().draftsBySession[draftKey] ?? "";
+      const start = textarea?.selectionStart ?? current.length;
+      const end = textarea?.selectionEnd ?? current.length;
+      const next = current.slice(0, start) + emoji + current.slice(end);
+      history.handleManualEdit();
+      mention.closeMention();
+      setInput(next);
+      requestAnimationFrame(() => {
+        const element = textareaRef.current;
+        if (!element || element.offsetParent === null) return;
+        element.focus();
+        const caret = Math.min(start + emoji.length, next.length);
+        element.setSelectionRange(caret, caret);
+      });
+    },
+    [draftKey, history, mention, setInput],
+  );
+
+  /**
+   * 群聊左下角触发器按钮：`@` 调用成员、`#` 引用内容（普通会话用 `@` 引用内容）。
+   * 在光标处插入触发字符并直接打开对应选择弹窗，与直接键入走同一条
+   * handleChange 逻辑，后续继续键入即可筛选。
+   */
+  const insertTrigger = useCallback(
+    (trigger: "@" | "#") => {
+      const textarea = textareaRef.current;
+      const current = useChatStore.getState().draftsBySession[draftKey] ?? "";
+      const start = textarea?.selectionStart ?? current.length;
+      const end = textarea?.selectionEnd ?? current.length;
+      const next = current.slice(0, start) + trigger + current.slice(end);
+      history.handleManualEdit();
+      setEmojiOpen(false);
+      mention.handleChange({
+        target: {
+          value: next,
+          selectionStart: start + 1,
+          selectionEnd: start + 1,
+        },
+      } as unknown as ReactChangeEvent<HTMLTextAreaElement>);
+      requestAnimationFrame(() => {
+        const element = textareaRef.current;
+        if (!element || element.offsetParent === null) return;
+        element.focus();
+        const caret = Math.min(start + 1, next.length);
+        element.setSelectionRange(caret, caret);
+      });
+    },
+    [draftKey, history, mention],
+  );
+
   /*
    * 工作区文件树等外部面板发起的「引用到输入框」。
    * 引用标签属于当前草稿（useMention 内部状态），这里只负责追加并聚焦，
@@ -452,10 +537,10 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
   }, [mention.addReference]);
 
   /**
-   * 拖入非图片文件 → 作为 `#` 文件引用挂到输入框上方。
+   * 拖入非图片文件 → 作为文件引用挂到输入框上方。
    *
    * CLI 的输入只接受文本与图片，不能直接传二进制；因此文件以路径引用
-   * 的形式交给 Agent，由它按需读取。工作区内的文件用相对路径（与 `#`
+   * 的形式交给 Agent，由它按需读取。工作区内的文件用相对路径（与输入框
    * 引用一致），工作区外保留绝对路径。
    */
   const handleDroppedFiles = useCallback(
@@ -473,7 +558,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
           continue;
         }
         const relative = relativePathIn(root, rawPath);
-        // 工作区内用相对路径，和 # 引用完全一致；区外保留绝对路径
+        // 工作区内用相对路径，和输入框引用完全一致；区外保留绝对路径
         const displayPath = relative ?? rawPath.replace(/\\/g, "/");
         const key = `drop:${displayPath.toLowerCase()}`;
         mention.addReference({
@@ -497,12 +582,12 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
   const [helpOpen, setHelpOpen] = useState(false);
   const helpRef = useRef<HTMLDivElement>(null);
   useDismissableLayer(helpOpen, () => setHelpOpen(false), [helpRef]);
+  useDismissableLayer(emojiOpen, () => setEmojiOpen(false), [emojiRef]);
   const shortcutRows: Array<[string, string]> = [
     ["Enter", t("chat.composer.shortcut.send")],
     ["Shift + Enter", t("chat.composer.shortcut.newline")],
     ["Ctrl + V", t("chat.composer.shortcut.pasteImage")],
-    ["@", t("chat.composer.shortcut.pickEmployee")],
-    ["#", t("chat.composer.shortcut.reference")],
+    ["@", t("chat.composer.shortcut.reference")],
     [t("chat.composer.shortcut.dragFile"), t("chat.composer.shortcut.addFileReference")],
     ["↑ / ↓", t("chat.composer.shortcut.history")],
     ["Esc / Ctrl + .", t("chat.composer.shortcut.stopWhenEmpty")],
@@ -512,8 +597,15 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
   ];
 
   /** 占位提示用独立的一行文本渲染：textarea 原生 placeholder 会自动折行。
-   *  快捷键与 @ / # 的用法收在右下角的键盘说明里，输入框只留最短的动词。 */
-  const placeholder = t("chat.composer.placeholder");
+   *  快捷键与触发字符的用法收在右下角的键盘说明里，输入框只留最短的动词。 */
+  const placeholder = isGroupChat
+    ? t("groups.composer.placeholder")
+    : t("chat.composer.placeholder");
+
+  /** 群聊：从正文里的 @成员 解析本轮直接指派目标；没有 @ 走自动路由 */
+  const groupTarget = isGroupChat && currentGroup
+    ? resolveGroupMention(input, currentGroup.members, DEFAULT_ASSISTANT.name)
+    : undefined;
 
   const handleSend = useComposerSubmit({
     input,
@@ -526,6 +618,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
     setInput,
     pushHistory: history.push,
     sendMessage,
+    groupTarget,
   });
 
   /*
@@ -564,6 +657,21 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
     refocusComposer();
   }, [imagesBusy, handleSend, refocusComposer, t]);
 
+  /** 有内容可发时才把发送按钮点亮成主按钮，空输入保持安静的中性外观 */
+  const canSubmit =
+    !imagesBusy &&
+    (input.trim().length > 0 ||
+      mention.references.length > 0 ||
+      pendingImages.length > 0);
+
+  const contextGauge = (
+    <ContextGauge
+      usage={usage}
+      agentId={effectiveAgentId}
+      model={currentSession?.model ?? null}
+    />
+  );
+
   return (
     <main className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden">
       {/* 主体纸面：顶栏 / 消息区 / 输入区同属一张纸，浮在画布底色之上 */}
@@ -574,22 +682,46 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
             : "ui-page relative z-10 flex flex-1 flex-col overflow-hidden rounded-xl"
         }
       >
-        {/* 顶栏：会话标题 + 绑定的工作目录 */}
+        {/* 顶栏：会话标题（群聊为群名与成员）+ 绑定的工作目录 */}
         <PageHeader
-          title={currentSession?.title ?? t("chat.session.defaultTitle")}
+          title={
+            isGroupChat && currentGroup
+              ? currentGroup.name
+              : (currentSession?.title ?? t("chat.session.defaultTitle"))
+          }
           hue="blue"
-          icon={<MessageSquare className="h-4 w-4" />}
+          icon={
+            isGroupChat ? (
+              <Users className="h-4 w-4" />
+            ) : (
+              <MessageSquare className="h-4 w-4" />
+            )
+          }
+          badge={
+            isGroupChat && currentGroup ? (
+              <span className="ui-type-sub shrink-0 text-text-muted">
+                {t("groups.header.memberCount", {
+                  count: currentGroup.members.length + 1,
+                })}
+              </span>
+            ) : undefined
+          }
           subtitle={currentProject?.cwd}
           actions={
-            /* 面板打开时由面板自身的关闭按钮收起，这里只保留「重新打开」入口 */
-            !showWorkspace && (
-              <IconButton
-                icon={<PanelRightOpen className="h-4 w-4" />}
-                label={t("chat.composer.showWorkspaceFiles")}
-                size="icon"
-                onClick={() => setShowWorkspace(true)}
-              />
-            )
+            <>
+              {isGroupChat && currentGroup && (
+                <GroupHeaderActions group={currentGroup} />
+              )}
+              {/* 面板打开时由面板自身的关闭按钮收起，这里只保留「重新打开」入口 */}
+              {!showWorkspace && (
+                <IconButton
+                  icon={<PanelRightOpen className="h-4 w-4" />}
+                  label={t("chat.composer.showWorkspaceFiles")}
+                  size="icon"
+                  onClick={() => setShowWorkspace(true)}
+                />
+              )}
+            </>
           }
         />
 
@@ -597,6 +729,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
         <div className="ui-chat-scroll-area relative z-10 flex min-h-0 flex-1 overflow-hidden">
           <div className="relative min-h-0 min-w-0 flex-1">
             <AssistantMessageList
+              isGroupChat={isGroupChat}
               onSuggestion={(text) => {
                 // 示例只填入输入框，发不发送由用户决定
                 setInput(text);
@@ -616,7 +749,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
         <div className="ui-chat-gutter relative z-10 border-t border-border/60 bg-transparent py-3">
           <div className="mx-auto w-full max-w-[var(--c-layout-content)]">
             <div
-              className="ui-composer relative rounded-input px-3 py-2"
+              className="ui-composer relative rounded-input px-4 pb-2.5 pt-3"
               onDragEnter={(e) => {
                 if (!isFileDrag(e)) return;
                 e.preventDefault();
@@ -792,7 +925,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                 </div>
               )}
 
-              {/* 正文：独占整行，宽度不再被右侧控件挤占 */}
+              {/* 正文：独占整行 */}
               <div className="relative">
                 <textarea
                   ref={textareaRef}
@@ -814,11 +947,11 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                   onKeyDown={(e) => {
                     // 中文输入法选词时的回车 / 方向键不能当发送、翻历史或
                     // 弹窗确认：否则会把还没上屏的拼音当成完整消息发出去。
-                    // 必须放在最前面，早于 @ / # 弹窗的按键处理。
+                    // 必须放在最前面，早于选择弹窗的按键处理。
                     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                     /*
                      * 停止本轮：输入框为空时 Esc 或 Ctrl/Cmd+.。
-                     * 有附件 / 引用 / 历史浏览 / @# 弹窗时先交给它们各自的语义。
+                     * 有附件 / 引用 / 历史浏览 / 选择弹窗时先交给它们各自的语义。
                      */
                     if (
                       !mention.active &&
@@ -850,12 +983,12 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                   }}
                   placeholder=""
                   rows={1}
-                  className="max-h-48 min-h-[36px] w-full resize-none bg-transparent px-1.5 py-1 ui-type-item text-text placeholder-text-muted outline-none"
+                  className="ui-composer-input max-h-48 min-h-[40px] w-full resize-none bg-transparent px-1 py-1.5 ui-type-item text-text placeholder-text-muted outline-none"
                 />
                 {input.length === 0 && (
                   <span
                     aria-hidden
-                    className="pointer-events-none absolute inset-x-0 top-0 select-none truncate px-1.5 py-1 ui-type-item text-text-muted"
+                    className="pointer-events-none absolute inset-x-0 top-0 select-none truncate px-1 py-1.5 ui-type-item text-text-muted"
                   >
                     {placeholder}
                   </span>
@@ -879,16 +1012,77 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
               </div>
 
               {/* 操作栏：左边是上下文，右边是仪表与发送。
-                  分隔线与上下内容的间距对齐（正文尾部 ~9px / 按钮上方 8px），
-                  线条大致落在留白中间，而不是紧贴按钮。
-                  窄窗口下左侧选择器在自己的区域内换行，而不是横向溢出：
-                  右侧「上下文 + 发送」始终保持在一行内，不会被压住。 */}
-              <div className="ui-groove mt-0 flex items-center justify-between gap-3 pt-2">
+                  分隔线用淡一档的描边，与正文留出呼吸感；窄窗口下左侧
+                  选择器在自己的区域内换行，右侧「上下文 + 发送」始终
+                  保持在一行内，不会被压住。 */}
+              <div className="mt-1 flex items-center justify-between gap-3 border-t border-border/50 px-0.5 pt-2.5">
+                {/* 团队群聊：不绑定工作区、固定最高权限、模型跟随 Claude 默认，
+                    输入框下方不显示上下文选择器，只在左下角保留表情入口；
+                    仪表与发送按钮统一靠右 */}
+                {isGroupChat && (
+                  <div
+                    className="relative flex min-w-0 items-center gap-0.5"
+                    ref={emojiRef}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        mention.closeMention();
+                        setEmojiOpen((open) => !open);
+                      }}
+                      onPointerEnter={warmEmojiAssets}
+                      onFocus={warmEmojiAssets}
+                      title={t("chat.emoji.button")}
+                      aria-label={t("chat.emoji.button")}
+                      aria-expanded={emojiOpen}
+                      aria-haspopup="dialog"
+                      className={`rounded-md p-1.5 transition-colors hover:bg-surface-hover hover:text-text ${
+                        emojiOpen
+                          ? "bg-surface-hover text-accent"
+                          : "text-text-muted"
+                      }`}
+                    >
+                      <Smile className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => insertTrigger("@")}
+                      title={t("chat.mention.button")}
+                      aria-label={t("chat.mention.button")}
+                      className={`rounded-md p-1.5 transition-colors hover:bg-surface-hover hover:text-text ${
+                        mention.active && mention.trigger === "@"
+                          ? "bg-surface-hover text-accent"
+                          : "text-text-muted"
+                      }`}
+                    >
+                      <AtSign className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => insertTrigger("#")}
+                      title={t("chat.mention.referenceButton")}
+                      aria-label={t("chat.mention.referenceButton")}
+                      className={`rounded-md p-1.5 transition-colors hover:bg-surface-hover hover:text-text ${
+                        mention.active && mention.trigger === "#"
+                          ? "bg-surface-hover text-accent"
+                          : "text-text-muted"
+                      }`}
+                    >
+                      <Hash className="h-4 w-4" />
+                    </button>
+                    {emojiOpen && (
+                      <EmojiPicker
+                        onPick={insertEmoji}
+                        className="absolute bottom-full left-0 z-50 mb-2"
+                      />
+                    )}
+                  </div>
+                )}
+                {!isGroupChat && (
                 <div className="flex min-w-0 flex-wrap items-center gap-x-0.5 gap-y-1">
                   {/* 工作目录：可选。绑定后 Agent 在该工作区目录运行 */}
                   <ProjectSelector />
-                  {/* 数字员工：可选。选中后本次会话使用其提示词与能力 */}
-                  <EmployeeSelector />
+                  {/* 普通会话固定由默认回答者处理；多员工协作在「数字团队」里使用 */}
                   {/* 权限模式：按任务切换，下一轮运行生效 */}
                   <PermissionSelector />
                   {/* 模型：按任务切换，只作用于本会话，不写回 settings.json */}
@@ -940,21 +1134,13 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                     )}
                   </div>
                 </div>
+                )}
 
-                <div className="flex shrink-0 items-center gap-3">
-                  <ContextGauge
-                    usage={usage}
-                    agentId={effectiveAgentId}
-                    model={currentSession?.model ?? null}
-                  />
+                <div className="ml-auto flex shrink-0 items-center gap-3">
+                  {contextGauge}
                   <button
                     onClick={submit}
-                    disabled={
-                      imagesBusy ||
-                      (!input.trim() &&
-                        mention.references.length === 0 &&
-                        pendingImages.length === 0)
-                    }
+                    disabled={!canSubmit}
                     title={
                       imagesBusy
                         ? t("chat.composer.send.imagesProcessing")
@@ -969,7 +1155,9 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                         ? t("chat.composer.send.queueAria")
                         : t("chat.composer.send.sendAria")
                     }
-                    className="ui-btn ui-btn-sm ui-btn-primary shrink-0 disabled:cursor-not-allowed disabled:opacity-40"
+                    className={`ui-btn ui-btn-sm shrink-0 disabled:cursor-not-allowed disabled:opacity-50 ${
+                      canSubmit ? "ui-btn-primary" : "ui-btn-ghost"
+                    }`}
                   >
                     <Send className="h-3.5 w-3.5" />
                     {isBusy

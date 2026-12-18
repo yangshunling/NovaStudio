@@ -272,7 +272,7 @@ dbTest("发送成功：沿用渲染层 userMessageId 落库、计数 +2 并推�
     assert.equal(result.ok, true);
     assert.equal(h.runs.length, 1);
     assert.equal(h.runs[0].userMessageId, "renderer-u1");
-    assert.equal(h.runs[0].contextPrompt, "@通用助手 hello");
+    assert.equal(h.runs[0].contextPrompt, "hello");
     assert.equal(h.runs[0].recordUserMessage, true);
     assert.equal(api.getSession(h.ctx, h.session.id)?.messageCount, 2);
     assert.equal(messageCount(h.ctx, h.session.id), 1);

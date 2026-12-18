@@ -15,6 +15,7 @@
 
 export * from "./types/agent-events";
 export * from "./types/session";
+export * from "./types/group";
 export * from "./types/workspace";
 export * from "./types/automation";
 export * from "./types/assets";

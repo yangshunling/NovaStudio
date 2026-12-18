@@ -12,12 +12,13 @@
  * 一次执行整批；点文件名只加载 diff，不会改动暂存区。
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Project } from "@shared/types";
 import type {
   GitBranchInfo,
   GitCommitFile,
   GitCommitSummary,
+  GitFileStatus,
   GitStatusDetail,
 } from "@shared/git";
 import { ipc } from "../../lib/ipc";
@@ -125,7 +126,7 @@ export function GitTab({
       ),
     );
   });
-  const toggleGroup = (key: GroupKey) => {
+  const toggleGroup = useCallback((key: GroupKey) => {
     setCollapsedGroups((current) => {
       const next = new Set(current);
       if (next.has(key)) next.delete(key);
@@ -134,7 +135,11 @@ export function GitTab({
       writeSet(KEY_GIT_COLLAPSED_GROUPS, next);
       return next;
     });
-  };
+  }, []);
+  const toggleCommitsCollapsed = useCallback(
+    () => toggleGroup("commits"),
+    [toggleGroup],
+  );
   const isCollapsed = (key: GroupKey) => collapsedGroups.has(key);
 
   /**
@@ -159,6 +164,44 @@ export function GitTab({
   );
   const conflicted = useMemo(() => conflictedFiles(status), [status]);
   const changes = status?.available ? status.files.length : 0;
+  /** 路径 → 状态索引：避免每次渲染对几千条 files 反复 find */
+  const filesByPath = useMemo(() => {
+    const map = new Map<string, GitFileStatus>();
+    if (status?.available) {
+      for (const file of status.files) map.set(file.relativePath, file);
+    }
+    return map;
+  }, [status]);
+
+  /**
+   * 放弃只作用于工作区：未跟踪，或索引里没有内容的纯未暂存文件。
+   * 已暂存（包括部分暂存）的文件必须先取消暂存，
+   * 否则一次操作会把暂存内容和工作区修改一起抹掉。
+   *
+   * 注意：所有 hook 都必须位于下方的 status 空值早退之前。
+   */
+  const discardablePicks = useMemo(() => {
+    const result = new Set<string>();
+    for (const path of stagePicks) {
+      const file = filesByPath.get(path);
+      if (file !== undefined && file.indexStatus === null) result.add(path);
+    }
+    return result;
+  }, [stagePicks, filesByPath]);
+
+  /** 点提交里的文件：右侧改成预览该提交对它的改动 */
+  const selectCommitFile = useCallback(
+    (commit: GitCommitSummary, file: GitCommitFile) => {
+      setSelected({
+        kind: "commit",
+        hash: commit.hash,
+        shortHash: commit.shortHash,
+        relativePath: file.path,
+        oldPath: file.oldPath,
+      });
+    },
+    [],
+  );
 
   const clearCommitText = () => {
     commitTextRef.current?.setText("");
@@ -234,8 +277,24 @@ export function GitTab({
     setUnstagePicks(new Set());
   }, [project.id]);
 
+  /**
+   * 当前选中的对象标识：用于区分「换了文件」与「同一文件的状态刷新」。
+   * 状态刷新时静默重拉 diff，不清空内容、不闪 loading，避免几千行 diff
+   * 在每次 git status 刷新时被卸载重建。
+   */
+  const selectionKey = !selected
+    ? ""
+    : `${project.id}|` +
+      (selected.kind === "commit"
+        ? `commit:${selected.hash}:${selected.relativePath}:${selected.oldPath ?? ""}`
+        : `worktree:${selected.staged ? 1 : 0}:${selected.untracked ? 1 : 0}:${selected.relativePath}`);
+  const lastSelectionKeyRef = useRef<string | null>(null);
+
   // 加载选中文件的 diff；未跟踪文件没有 diff，直接读内容做「全部新增」预览
   useEffect(() => {
+    const selectionChanged = lastSelectionKeyRef.current !== selectionKey;
+    lastSelectionKeyRef.current = selectionKey;
+
     if (!selected) {
       setDiff("");
       setDiffBinary(false);
@@ -246,12 +305,17 @@ export function GitTab({
       return;
     }
 
+    // 提交内容的 diff 是不可变的：同一选中项不需要因工作区状态刷新重拉
+    if (selected.kind === "commit" && !selectionChanged) return;
+
     let cancelled = false;
-    setDiffLoading(true);
-    setDiffError(null);
-    setDiffBinary(false);
-    setDiffNewFile(selected.kind === "worktree" && selected.untracked);
-    setDiffTruncated(false);
+    if (selectionChanged) {
+      setDiffLoading(true);
+      setDiffError(null);
+      setDiffBinary(false);
+      setDiffNewFile(selected.kind === "worktree" && selected.untracked);
+      setDiffTruncated(false);
+    }
 
     const request =
       selected.kind === "commit"
@@ -272,6 +336,7 @@ export function GitTab({
                 );
                 return;
               }
+              setDiffError(null);
               setDiff(result.diff);
               setDiffBinary(result.binary);
             })
@@ -290,7 +355,9 @@ export function GitTab({
                 setDiffBinary(true);
                 return;
               }
+              setDiffError(null);
               setDiff(file.content);
+              setDiffBinary(false);
               setDiffTruncated(Boolean(file.truncated));
             })
           : ipc
@@ -305,18 +372,22 @@ export function GitTab({
                   );
                   return;
                 }
+                setDiffError(null);
                 setDiff(result.diff);
                 setDiffBinary(result.binary);
               });
 
     request
       .catch((err) => {
-        if (!cancelled) {
+        // 静默刷新失败时保留已有 diff，避免偶发错误把内容清空
+        if (!cancelled && selectionChanged) {
           setDiff("");
           setDiffError(toMessage(err));
         }
       })
       .finally(() => {
+        // 静默刷新时 loading 本来就是 false，setState 会自动 bail；
+        // 这里无条件清理也能覆盖 StrictMode 下 effect 二次执行的场景
         if (!cancelled) setDiffLoading(false);
       });
 
@@ -324,7 +395,7 @@ export function GitTab({
       cancelled = true;
     };
     // status 变化同样重新拉取：外部修改 / 刷新后选中文件的 diff 不能停留在旧内容
-  }, [project.id, selected, status]);
+  }, [project.id, selectionKey, selected, status, t]);
 
   // 文件被提交 / 取消暂存后可能从列表消失，或从未跟踪变成已暂存。
   // 提交里的文件不属于工作区状态，不参与这里的同步。
@@ -332,9 +403,7 @@ export function GitTab({
     if (!selected || selected.kind !== "worktree" || !status?.available) {
       return;
     }
-    const entry = status.files.find(
-      (file) => file.relativePath === selected.relativePath,
-    );
+    const entry = filesByPath.get(selected.relativePath);
     if (!entry) {
       setSelected(null);
       return;
@@ -349,7 +418,7 @@ export function GitTab({
         untracked: nextUntracked,
       });
     }
-  }, [status, selected]);
+  }, [status, selected, filesByPath]);
 
   // ==========================================================================
   // 渲染
@@ -388,17 +457,6 @@ export function GitTab({
     !status.inProgress &&
     (branches.length === 0 || hasUpstream);
 
-  /**
-   * 放弃只作用于工作区：未跟踪，或索引里没有内容的纯未暂存文件。
-   * 已暂存（包括部分暂存）的文件必须先取消暂存，
-   * 否则一次操作会把暂存内容和工作区修改一起抹掉。
-   */
-  const discardablePicks = new Set(
-    [...stagePicks].filter((path) => {
-      const file = status.files.find((item) => item.relativePath === path);
-      return file !== undefined && file.indexStatus === null;
-    }),
-  );
   const discardPicked = () => {
     const files = status.files.filter((file) =>
       discardablePicks.has(file.relativePath),
@@ -409,24 +467,11 @@ export function GitTab({
   /** 变更分组只关心工作区选中；提交里的文件不会高亮变更行 */
   const worktreeSelected = selected?.kind === "worktree" ? selected : null;
   const selectedEntry = worktreeSelected
-    ? (status.files.find(
-        (file) => file.relativePath === worktreeSelected.relativePath,
-      ) ?? null)
+    ? (filesByPath.get(worktreeSelected.relativePath) ?? null)
     : null;
   const selectedDeleted =
     selectedEntry?.worktreeStatus === "deleted" ||
     selectedEntry?.indexStatus === "deleted";
-
-  /** 点提交里的文件：右侧改成预览该提交对它的改动 */
-  const selectCommitFile = (commit: GitCommitSummary, file: GitCommitFile) => {
-    setSelected({
-      kind: "commit",
-      hash: commit.hash,
-      shortHash: commit.shortHash,
-      relativePath: file.path,
-      oldPath: file.oldPath,
-    });
-  };
 
   /** 顶栏路径：提交文件带上短哈希，避免和工作区同名文件混淆 */
   const selectionLabel = selected
@@ -518,7 +563,7 @@ export function GitTab({
             selected={selected?.kind === "commit" ? selected : null}
             onSelectFile={selectCommitFile}
             collapsed={isCollapsed("commits")}
-            onToggleCollapsed={() => toggleGroup("commits")}
+            onToggleCollapsed={toggleCommitsCollapsed}
           />
         </aside>
 

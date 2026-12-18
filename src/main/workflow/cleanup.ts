@@ -20,6 +20,7 @@ import { join } from "path";
 import type { AgentService } from "../agents/agent-service";
 import type { DbContext } from "../db/context";
 import { deleteProject, getProject } from "../db/repositories/projects";
+import { deleteGroupsByProject } from "../db/repositories/groups";
 import { clearSessionCliRef, deleteSession, listSessionIdsByProject, listWorkflowSessionIdsWithCliRef } from "../db/repositories/sessions";
 import { deleteWorkflowRun, deleteWorkflowRuns } from "../db/repositories/workflow-runs";
 import { deleteWorkflow, listWorkflowsByWorkspace } from "../db/repositories/workflows";
@@ -116,6 +117,8 @@ export async function deleteWorkspaceData(
   // 剩余的是普通聊天会话：先中断并等待运行收尾，再删项目（会话行级联删除）
   const projectSessionIds = listSessionIdsByProject(ctx, projectId);
   await deps.service.releaseProject(projectId);
+  // 绑定到该工作区的团队群随工作区一并清理，避免留下孤儿群
+  deleteGroupsByProject(ctx, projectId);
   deleteProject(ctx, projectId);
 
   // 被级联删除的会话：记忆保留，但断开来源会话引用并清掉抽取水位线

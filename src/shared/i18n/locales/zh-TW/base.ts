@@ -29,10 +29,10 @@ export const base: Record<BaseTranslationKey, string> = {
   "app.errors.loadWorkspaceOrSessions": "工作區或工作階段載入失敗，請稍後重試",
   "app.errors.loadAutomationTasks": "自動化任務載入失敗，請稍後重試",
 
-  "sidebar.groups.personal": "個人",
-  "sidebar.groups.engineering": "工程",
+  "sidebar.groups.workbench": "工作台",
+  "sidebar.groups.automation": "自動化",
   "sidebar.groups.assets": "資產",
-  "sidebar.groups.runtime": "執行階段",
+  "sidebar.groups.agent": "Agent",
   "sidebar.items.sessions": "工作階段管理",
   "sidebar.items.todos": "待辦事項",
   "sidebar.items.workspaces": "工作區",
