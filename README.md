@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <a href="#session">Session Workspace</a> · <a href="#workflow">Workflows</a> · <a href="#employees">Digital Employees</a> · <a href="#assets">Assets</a> · <a href="#workspace">Workspace</a> · <a href="#usage">Usage Statistics</a> · <a href="#memory">Memory</a> · <a href="#local-first">Local-first</a>
+  <a href="#session">Session Workspace</a> · <a href="#teams">Digital Teams</a> · <a href="#workflow">Workflows</a> · <a href="#employees">Digital Employees</a> · <a href="#assets">Assets</a> · <a href="#workspace">Workspace</a> · <a href="#usage">Usage Statistics</a> · <a href="#memory">Memory</a> · <a href="#local-first">Local-first</a>
 </p>
 
 ---
@@ -48,9 +48,25 @@ Multiple sessions run in parallel; full history is kept and can be replayed afte
 - Session-level permission modes and tool authorization.
 - Paste, drag in, or pick images.
 
+<a name="teams"></a>
+
+## 02 · Digital Teams
+
+Bring digital employees into a group and hand a request to the whole team like a group chat—dispatch, handoff, and wrap-up happen automatically.
+
+<p align="center"><a href="resources/preview/数字团队.png"><img src="resources/preview/数字团队.png" alt="Digital Teams: team list on the left, group chat with @ dispatch in the center, workspace files on the right" width="100%"></a></p>
+
+<p align="center"><sub>Coordinator dispatch · members work in sequence · shared context and workspace</sub></p>
+
+- The general assistant acts as coordinator: it first matches the request to the most suitable member and dispatches with `@`; after that member finishes it takes over, schedules the next step, or summarizes when everything is done.
+- You can also `@` a member directly in the input box; the general assistant still takes over to wrap up afterwards.
+- All members share one conversation context while each works with their own role, skills, tools, and memory.
+- Add or remove members at any time; new members immediately see the full group history.
+- See the bound workspace's files, Git, and terminal on the right.
+
 <a name="workflow"></a>
 
-## 02 · Workflows
+## 03 · Workflows
 
 Nodes reference digital employees, and edges define the order. Branches run in parallel and converge at joins; every step's results and artifacts are saved.
 
@@ -65,7 +81,7 @@ Nodes reference digital employees, and edges define the order. Branches run in p
 
 <a name="employees"></a>
 
-## 03 · Digital Employees
+## 04 · Digital Employees
 
 Persona, responsibilities, and available capabilities—define once, reuse everywhere.
 
@@ -79,7 +95,7 @@ Persona, responsibilities, and available capabilities—define once, reuse every
 
 <a name="assets"></a>
 
-## 04 · Assets
+## 05 · Assets
 
 Skills, MCP, knowledge bases, and prompts are captured as reusable assets and bound to digital employees as needed.
 
@@ -94,7 +110,7 @@ Skills, MCP, knowledge bases, and prompts are captured as reusable assets and bo
 
 <a name="workspace"></a>
 
-## 05 · Workspace
+## 06 · Workspace
 
 A persistent file tree, Git status, and terminal on the right—without leaving Nova.
 
@@ -108,7 +124,7 @@ A persistent file tree, Git status, and terminal on the right—without leaving 
 
 <a name="usage"></a>
 
-## 06 · Usage Statistics
+## 07 · Usage Statistics
 
 Every chat, workflow, and automation run is recorded in a local usage ledger.
 
@@ -124,7 +140,7 @@ Every chat, workflow, and automation run is recorded in a local usage ledger.
 
 <a name="memory"></a>
 
-## 07 · Memory Management
+## 08 · Memory Management
 
 Global, project, and employee memories live in one place—captured from conversations, filtered by scope, and injected into new sessions automatically.
 
@@ -213,7 +229,7 @@ npm run package:linux # Package the Linux AppImage / deb into release/
 | Memory | Global, project, and employee memory: maintained in the Memory page, auto-captured from conversations | ✅ |
 | Usage | Local usage ledger, multi-dimensional statistics, and Excel export | ✅ |
 | Delivery | Windows / macOS / Linux packages, CI releases, and update checks | ✅ |
-| Digital Teams | Multiple employees working together with roles, handoffs, and mutual review | Planned |
+| Digital Teams | Coordinator dispatch, employees working in sequence with shared context and workspace | ✅ |
 | Intelligent organization | Team structure and routing rules that automate recurring work | Planned |
 
 ## Community & Support

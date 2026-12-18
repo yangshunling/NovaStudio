@@ -56,7 +56,13 @@ function upsertSession(summary: GroupSummary): void {
   }));
 }
 
-/** 立即把群事件（成员加入 / 移出）追加到当前消息流，不等下次回放 */
+/**
+ * 立即把群事件（成员加入 / 移出）追加到当前消息流，不等下次回放。
+ *
+ * 如果该会话正在流式输出，不能直接插进消息流：那样会把正在增长的助手
+ * 消息从中间切开，后续事件会新建一条助手消息，看起来像运行被打断了。
+ * 此时先暂存，等本轮 done / aborted 后由 chat store 补到末尾。
+ */
 function appendGroupEvent(
   sessionId: string,
   text: string,
@@ -69,12 +75,25 @@ function appendGroupEvent(
     timestamp: Date.now(),
     meta,
   };
-  useChatStore.setState((s) => ({
-    messagesBySession: {
-      ...s.messagesBySession,
-      [sessionId]: [...(s.messagesBySession[sessionId] ?? []), message],
-    },
-  }));
+  useChatStore.setState((s) => {
+    if (s.streamingBySession[sessionId]) {
+      return {
+        pendingGroupEventsBySession: {
+          ...s.pendingGroupEventsBySession,
+          [sessionId]: [
+            ...(s.pendingGroupEventsBySession[sessionId] ?? []),
+            message,
+          ],
+        },
+      };
+    }
+    return {
+      messagesBySession: {
+        ...s.messagesBySession,
+        [sessionId]: [...(s.messagesBySession[sessionId] ?? []), message],
+      },
+    };
+  });
 }
 
 /** 用最新摘要替换列表中的同一群，并同步 chat store 里的会话快照 */
@@ -245,6 +264,8 @@ export const useGroupsStore = create<GroupsState>((set, get) => {
         delete queued[sid];
         const routing = { ...s.routingMessageBySession };
         delete routing[sid];
+        const pendingGroupEvents = { ...s.pendingGroupEventsBySession };
+        delete pendingGroupEvents[sid];
         const hasMore = { ...s.hasMoreBySession };
         delete hasMore[sid];
         const earlier = { ...s.loadingEarlierBySession };
@@ -256,6 +277,7 @@ export const useGroupsStore = create<GroupsState>((set, get) => {
           usageBySession: usage,
           queuedBySession: queued,
           routingMessageBySession: routing,
+          pendingGroupEventsBySession: pendingGroupEvents,
           hasMoreBySession: hasMore,
           loadingEarlierBySession: earlier,
           historyErrorBySession: historyError,
@@ -286,6 +308,7 @@ export const useGroupsStore = create<GroupsState>((set, get) => {
             streamingBySession: drop(s.streamingBySession),
             stoppingBySession: drop(s.stoppingBySession),
             routingMessageBySession: drop(s.routingMessageBySession),
+            pendingGroupEventsBySession: drop(s.pendingGroupEventsBySession),
             usageBySession: drop(s.usageBySession),
             hasMoreBySession: drop(s.hasMoreBySession),
             loadingEarlierBySession: drop(s.loadingEarlierBySession),

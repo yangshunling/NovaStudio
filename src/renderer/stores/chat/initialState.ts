@@ -17,6 +17,7 @@ export function createInitialState(): ChatStateData {
     draftsBySession: {},
     streamingBySession: {},
     routingMessageBySession: {},
+    pendingGroupEventsBySession: {},
     stoppingBySession: {},
     queuedBySession: {},
     loadingHistoryFor: null,

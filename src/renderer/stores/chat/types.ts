@@ -59,6 +59,12 @@ export interface ChatStateData {
   /** 每个会话正在路由分派的用户消息 id（群聊「通用助手正在分派…」） */
   routingMessageBySession: Record<string, string | null>;
   /**
+   * 运行中产生的群事件（成员加入 / 移出）暂存区。
+   * 流式消息未结束前直接追加会把同一条回复切分成两条消息，
+   * 因此先暂存在这里，等本轮 done / aborted 后再落到消息流末尾。
+   */
+  pendingGroupEventsBySession: Record<string, Message[]>;
+  /**
    * 每个会话是否正在「停止中」。
    *
    * abort() 发出后进程可能还要几十毫秒到几秒才收尾；这段时间里不能再启动

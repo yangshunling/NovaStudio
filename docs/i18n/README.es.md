@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <a href="#session">Espacio de sesión</a> · <a href="#workflow">Flujos de trabajo</a> · <a href="#employees">Empleados digitales</a> · <a href="#assets">Recursos</a> · <a href="#workspace">Espacio de trabajo</a> · <a href="#usage">Estadísticas de uso</a> · <a href="#memory">Gestión de memoria</a> · <a href="#local-first">Local-first</a>
+  <a href="#session">Espacio de sesión</a> · <a href="#teams">Equipos digitales</a> · <a href="#workflow">Flujos de trabajo</a> · <a href="#employees">Empleados digitales</a> · <a href="#assets">Recursos</a> · <a href="#workspace">Espacio de trabajo</a> · <a href="#usage">Estadísticas de uso</a> · <a href="#memory">Gestión de memoria</a> · <a href="#local-first">Local-first</a>
 </p>
 
 ---
@@ -48,9 +48,25 @@ Varias sesiones se ejecutan en paralelo; el historial se conserva completo y se 
 - Modos de permisos y autorización de herramientas por sesión.
 - Pega, arrastra o selecciona imágenes.
 
+<a name="teams"></a>
+
+## 02 · Equipos digitales
+
+Reúne empleados digitales en un grupo y entrega la solicitud a todo el equipo como en un chat grupal: la asignación, el relevo y el resumen se hacen automáticamente.
+
+<p align="center"><a href="../../resources/preview/数字团队.png"><img src="../../resources/preview/数字团队.png" alt="Equipos digitales: lista de equipos a la izquierda, chat grupal con asignaciones @ en el centro, archivos del espacio de trabajo a la derecha" width="100%"></a></p>
+
+<p align="center"><sub>El coordinador asigna · los miembros relevan por turnos · contexto y espacio de trabajo compartidos</sub></p>
+
+- El asistente general actúa como coordinador: primero relaciona la solicitud con el miembro más adecuado y la asigna con `@`; cuando ese miembro termina, retoma el control, programa el siguiente paso o resume cuando todo está listo.
+- También puedes `@` a un miembro directamente en el cuadro de entrada; al terminar, el asistente general retoma el cierre igualmente.
+- Todos los miembros comparten el mismo contexto de conversación, cada uno con su rol, skills, herramientas y memoria.
+- Añade o quita miembros en cualquier momento; los nuevos ven de inmediato todo el historial del grupo.
+- Consulta directamente a la derecha los archivos, Git y terminal del espacio de trabajo vinculado al equipo.
+
 <a name="workflow"></a>
 
-## 02 · Flujos de trabajo
+## 03 · Flujos de trabajo
 
 Los nodos referencian empleados digitales y las conexiones definen el orden. Las ramas se ejecutan en paralelo y convergen en un punto de unión; los resultados y artefactos de cada paso se guardan.
 
@@ -65,7 +81,7 @@ Los nodos referencian empleados digitales y las conexiones definen el orden. Las
 
 <a name="employees"></a>
 
-## 03 · Empleados digitales
+## 04 · Empleados digitales
 
 Persona, responsabilidades y capacidades disponibles: defínelo una vez y reutilízalo en todas partes.
 
@@ -79,7 +95,7 @@ Persona, responsabilidades y capacidades disponibles: defínelo una vez y reutil
 
 <a name="assets"></a>
 
-## 04 · Recursos
+## 05 · Recursos
 
 Skills, MCP, bases de conocimiento y prompts se registran como recursos reutilizables y se vinculan a los empleados digitales según sea necesario.
 
@@ -94,7 +110,7 @@ Skills, MCP, bases de conocimiento y prompts se registran como recursos reutiliz
 
 <a name="workspace"></a>
 
-## 05 · Espacio de trabajo
+## 06 · Espacio de trabajo
 
 Un árbol de archivos persistente, estado de Git y terminal a la derecha, sin salir de Nova.
 
@@ -108,7 +124,7 @@ Un árbol de archivos persistente, estado de Git y terminal a la derecha, sin sa
 
 <a name="usage"></a>
 
-## 06 · Estadísticas de uso
+## 07 · Estadísticas de uso
 
 Cada chat, flujo de trabajo y ejecución automatizada se registra en un libro de uso local.
 
@@ -124,7 +140,7 @@ Cada chat, flujo de trabajo y ejecución automatizada se registra en un libro de
 
 <a name="memory"></a>
 
-## 07 · Gestión de memoria
+## 08 · Gestión de memoria
 
 Memoria global, de proyecto y de empleado en un solo lugar: extraída de las conversaciones, filtrada por ámbito e inyectada automáticamente en las nuevas sesiones.
 
@@ -213,7 +229,7 @@ npm run package:linux # Empaquetar AppImage / deb de Linux en release/
 | Memoria | Memoria global, de proyecto y de empleado: gestión en la página de memoria y captura automática de conversaciones | ✅ |
 | Uso | Libro de uso local, estadísticas multidimensionales y exportación a Excel | ✅ |
 | Entrega | Paquetes para Windows / macOS / Linux, lanzamientos con CI y comprobación de actualizaciones | ✅ |
-| Equipos digitales | Varios empleados trabajan juntos con roles, traspasos y revisión mutua | Planificado |
+| Equipos digitales | El coordinador asigna y varios empleados colaboran por turnos con contexto y espacio de trabajo compartidos | ✅ |
 | Organización inteligente | Estructura de equipo y reglas de asignación para automatizar el trabajo recurrente | Planificado |
 
 ## Comunidad y soporte
