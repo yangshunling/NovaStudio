@@ -174,15 +174,24 @@ export function QuestionNav() {
     viewport.addEventListener("scroll", onScroll, { passive: true });
     /*
      * 历史回放 / 流式追加会让消息节点晚于本次 effect 出现，观察到变化再算一次。
-     * 流式 Markdown 重渲染会产生大量 mutation，必须像滚动一样按帧合并，
-     * 否则每次 DOM 变更都同步执行一轮全量 getBoundingClientRect 测量。
+     * 流式 Markdown 重渲染会产生大量 mutation，若按帧触发等于持续强制同步布局；
+     * 这里用 120ms 节流，既保证新消息出现后导航及时更新，又不和流式渲染抢主线程。
      */
-    const observer = new MutationObserver(onScroll);
+    let mutationTimer: number | null = null;
+    const onMutation = () => {
+      if (mutationTimer !== null) return;
+      mutationTimer = window.setTimeout(() => {
+        mutationTimer = null;
+        update();
+      }, 120);
+    };
+    const observer = new MutationObserver(onMutation);
     observer.observe(viewport, { childList: true, subtree: true });
 
     return () => {
       viewport.removeEventListener("scroll", onScroll);
       cancelAnimationFrame(frame);
+      if (mutationTimer !== null) window.clearTimeout(mutationTimer);
       observer.disconnect();
     };
   }, [sessionId, idsKey]);

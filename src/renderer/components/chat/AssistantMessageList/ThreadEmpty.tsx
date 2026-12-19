@@ -16,6 +16,7 @@ import { UserBubble } from "../../ui/UserBubble";
 import { Button } from "../../ui/Button";
 import { useT, type TFunction } from "../../../i18n";
 import { GroupThreadEmpty } from "./GroupThreadEmpty";
+import { useChatThread } from "./thread-context";
 
 /**
  * 空会话的起手式：点击后填入输入框，由用户决定是否发送。
@@ -84,12 +85,7 @@ export function ThreadEmpty({
   const selectedModel = useChatStore((s) => s.selectedModel);
   const agentName = getAgentName(agents, agentId);
   const modelLabel = selectedModel ?? t("chat.messages.followDefaultModel");
-  const currentSession = useChatStore((s) =>
-    s.currentSessionId
-      ? (s.sessions.find((item) => item.id === s.currentSessionId) ?? null)
-      : null,
-  );
-  const groupId = currentSession?.groupId ?? null;
+  const { groupId, sessionTitle } = useChatThread();
   const group = useGroupsStore((s) =>
     groupId
       ? (s.groups.find((item) => item.id === groupId) ?? null)
@@ -169,7 +165,7 @@ export function ThreadEmpty({
     return (
       <GroupThreadEmpty
         group={group}
-        fallbackTitle={currentSession?.title ?? ""}
+        fallbackTitle={sessionTitle}
         workspaceName={project?.name ?? null}
         onSuggestion={onSuggestion}
       />

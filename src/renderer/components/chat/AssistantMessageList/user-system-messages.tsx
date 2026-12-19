@@ -23,6 +23,7 @@ import {
   MESSAGE_ACTION_CLASS,
   MESSAGE_ACTION_REVEAL,
 } from "./message-actions";
+import { useChatThread } from "./thread-context";
 
 /** 新消息入场的判定窗口 */
 const FRESH_MESSAGE_MS = 1500;
@@ -45,11 +46,7 @@ export function UserMessage() {
   const t = useT();
   const fresh = useFreshMessage();
   /** 团队群聊里用户消息不提供编辑 / 复制操作，保持消息流简洁 */
-  const isGroupChat = useChatStore(
-    (s) =>
-      s.sessions.find((item) => item.id === s.currentSessionId)?.source ===
-      "group",
-  );
+  const { isGroupChat } = useChatThread();
   const text = useAuiState((s) =>
     s.message.content
       .map((part) => (part.type === "text" ? part.text : ""))

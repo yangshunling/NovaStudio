@@ -508,6 +508,20 @@ export function getSessionByGroupId(ctx: DbContext, groupId: string): Session | 
   return row ? rowToSession(row) : null;
 }
 
+/** 从消息 content_json 提取最多 80 字正文摘要；没有正文返回 null */
+function previewFromContentJson(contentJson: string): string | null {
+  const content = parseJsonSafe<Message["content"] | null>(contentJson, null);
+  if (!Array.isArray(content)) return null;
+  const text = content
+    .filter((event): event is Extract<typeof event, { type: "text" }> => event.type === "text")
+    .map((event) => event.content)
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!text) return null;
+  return text.length > 80 ? `${text.slice(0, 80)}…` : text;
+}
+
 /**
  * 取会话最后一条非 system 消息的正文摘要（群列表的「最后一条消息」）。
  * 无消息时返回 null。
@@ -519,16 +533,60 @@ export function getLastMessagePreview(ctx: DbContext, sessionId: string): string
     )
     .all(sessionId) as Array<{ content_json: string }>;
   for (const row of rows) {
-    const content = parseJsonSafe<Message["content"] | null>(row.content_json, null);
-    if (!Array.isArray(content)) continue;
-    const text = content
-      .filter((event): event is Extract<typeof event, { type: "text" }> => event.type === "text")
-      .map((event) => event.content)
-      .join(" ")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (text) return text.length > 80 ? `${text.slice(0, 80)}…` : text;
+    const preview = previewFromContentJson(row.content_json);
+    if (preview) return preview;
   }
   return null;
+}
+
+/**
+ * 批量取多个会话的最后一条消息摘要（群列表用）。
+ * 用窗口函数在每个会话内只取最近 5 条，一次查询代替逐会话查询。
+ */
+export function getLastMessagePreviews(
+  ctx: DbContext,
+  sessionIds: readonly string[],
+): Map<string, string | null> {
+  const result = new Map<string, string | null>();
+  for (const id of sessionIds) result.set(id, null);
+  if (sessionIds.length === 0) return result;
+  const placeholders = sessionIds.map(() => "?").join(",");
+  const rows = ctx
+    .prepare(
+      `SELECT session_id, content_json FROM (
+         SELECT session_id, content_json,
+                ROW_NUMBER() OVER (
+                  PARTITION BY session_id ORDER BY timestamp DESC, rowid DESC
+                ) AS rn
+         FROM messages
+         WHERE role != 'system' AND session_id IN (${placeholders})
+       ) WHERE rn <= 5
+       ORDER BY session_id ASC, rn ASC`,
+    )
+    .all(...sessionIds) as Array<{ session_id: string; content_json: string }>;
+  for (const row of rows) {
+    if (result.get(row.session_id)) continue;
+    const preview = previewFromContentJson(row.content_json);
+    if (preview) result.set(row.session_id, preview);
+  }
+  return result;
+}
+
+/** 批量取所有群对应的会话（group_id → Session） */
+export function listGroupSessions(ctx: DbContext): Map<string, Session> {
+  const rows = ctx
+    .prepare(
+      "SELECT * FROM sessions WHERE group_id IS NOT NULL ORDER BY updated_at DESC",
+    )
+    .all() as any[];
+  const result = new Map<string, Session>();
+  for (const row of rows) {
+    const session = rowToSession(row);
+    // 同一群理论只有一条会话；若存在历史重复，取最近更新的一条
+    if (session.groupId && !result.has(session.groupId)) {
+      result.set(session.groupId, session);
+    }
+  }
+  return result;
 }
 

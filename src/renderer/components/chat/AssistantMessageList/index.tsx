@@ -38,6 +38,7 @@ import {
 } from "./message-conversion";
 import { ThreadEmpty } from "./ThreadEmpty";
 import { SystemMessage, UserMessage } from "./user-system-messages";
+import { ChatThreadContext } from "./thread-context";
 import { AssistantMessage } from "./AssistantMessage";
 
 /**
@@ -54,11 +55,21 @@ const THREAD_MESSAGE_COMPONENTS = {
 export function AssistantMessageList({
   onSuggestion,
   isGroupChat = false,
+  groupId = null,
+  sessionTitle = "",
 }: {
   onSuggestion?: (text: string) => void;
   isGroupChat?: boolean;
+  /** 当前群聊的群 id（仅群聊） */
+  groupId?: string | null;
+  /** 当前会话标题（空态展示用） */
+  sessionTitle?: string;
 } = {}) {
   const t = useT();
+  const threadInfo = useMemo(
+    () => ({ isGroupChat, groupId, sessionTitle }),
+    [isGroupChat, groupId, sessionTitle],
+  );
   const currentSessionId = useChatStore((s) => s.currentSessionId);
   const messages = useChatStore(selectCurrentMessages);
   const streaming = useChatStore(
@@ -365,6 +376,7 @@ export function AssistantMessageList({
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
+      <ChatThreadContext.Provider value={threadInfo}>
       <ThreadPrimitive.Root className="relative h-full">
         <ThreadPrimitive.Viewport
           id={CHAT_VIEWPORT_ID}
@@ -397,6 +409,7 @@ export function AssistantMessageList({
           <ThreadPrimitive.Messages components={THREAD_MESSAGE_COMPONENTS} />
         </ThreadPrimitive.Viewport>
       </ThreadPrimitive.Root>
+      </ChatThreadContext.Provider>
     </AssistantRuntimeProvider>
   );
 }

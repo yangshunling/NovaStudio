@@ -85,6 +85,27 @@ eventBatcher = createEventBatcher({
     coordinator.getActiveEmployeeSnapshot(sessionId),
 });
 
+/**
+ * 是否存在任意会话的未发送正文草稿。
+ *
+ * 按 draftsBySession 对象引用缓存结果：流式期间 store 高频通知时引用不变，
+ * 不再每次遍历全部草稿。
+ */
+let hasAnyDraftCache: {
+  map: ChatState["draftsBySession"];
+  dirty: boolean;
+} | null = null;
+
+export function selectHasAnyDraft(s: ChatState): boolean {
+  const map = s.draftsBySession;
+  if (hasAnyDraftCache && hasAnyDraftCache.map === map) {
+    return hasAnyDraftCache.dirty;
+  }
+  const dirty = Object.values(map).some((value) => value.trim().length > 0);
+  hasAnyDraftCache = { map, dirty };
+  return dirty;
+}
+
 /** 选择器：当前会话的消息（无会话时返回冻结空数组，避免无谓重渲染） */
 export function selectCurrentMessages(s: ChatState): readonly Message[] {
   if (!s.currentSessionId) return EMPTY;

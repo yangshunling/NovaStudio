@@ -24,6 +24,7 @@ import {
   useChatStore,
   selectCurrentStreaming,
   selectEffectiveAgentId,
+  selectHasAnyDraft,
 } from "../../stores/chat";
 import {
   Send,
@@ -640,9 +641,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
    * 其它会话的草稿虽然当前看不见，关窗后同样会丢失，不能只检查当前会话。
    * 侧栏切页不会卸载会话页，因此不拦截站内导航。
    */
-  const hasAnyDraft = useChatStore((s) =>
-    Object.values(s.draftsBySession).some((value) => value.trim().length > 0),
-  );
+  const hasAnyDraft = useChatStore(selectHasAnyDraft);
   const hasAnyAttachments = useComposerDraftsStore(
     (s) =>
       Object.keys(s.imagesByKey).length > 0 ||
@@ -750,6 +749,8 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
           <div className="relative min-h-0 min-w-0 flex-1">
             <AssistantMessageList
               isGroupChat={isGroupChat}
+              groupId={currentSession?.groupId ?? null}
+              sessionTitle={currentSession?.title ?? ""}
               onSuggestion={(text) => {
                 // 示例只填入输入框，发不发送由用户决定
                 setInput(text);

@@ -23,6 +23,16 @@ export function getAutomationTask(ctx: DbContext, id: string): AutomationTask | 
   return row ? rowToAutomationTask(row) : null;
 }
 
+/** 一次取出所有自动化任务的执行会话 id（会话列表批量判定用） */
+export function listAutomationSessionIds(ctx: DbContext): Set<string> {
+  const rows = ctx
+    .prepare(
+      "SELECT DISTINCT session_id FROM automation_tasks WHERE session_id IS NOT NULL",
+    )
+    .all() as Array<{ session_id: string }>;
+  return new Set(rows.map((row) => row.session_id));
+}
+
 /** 按执行会话反查自动化任务（自动化会话在 sessions 表里 source 也是 chat） */
 export function getAutomationTaskBySessionId(ctx: DbContext,
   sessionId: string,

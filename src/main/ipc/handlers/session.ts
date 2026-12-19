@@ -11,7 +11,10 @@ import {
 import type { AgentService } from "../../agents/agent-service";
 import { getProvider } from "../../agents/registry";
 import { getDbContext } from "../../db/default-context";
-import { getAutomationTaskBySessionId } from "../../db/repositories/automation";
+import {
+  getAutomationTaskBySessionId,
+  listAutomationSessionIds,
+} from "../../db/repositories/automation";
 import { getDigitalEmployee } from "../../db/repositories/employees";
 import { getProject } from "../../db/repositories/projects";
 import { createSession, deleteSession, getSession, listSessions, setSessionConfigDir, setSessionModel, setSessionPermissionMode, setSessionPinned, setSessionTitle } from "../../db/repositories/sessions";
@@ -37,7 +40,13 @@ import { getMainLocale, t } from "../../i18n";
  * 旧会话（补列前）与工作流会话的 permission_mode 为 NULL：
  * 返回前补上当前 Agent 的默认值，界面就不必再单独查一次 Agent 配置。
  */
-function withEffectivePermissionMode(session: Session): Session {
+function withEffectivePermissionMode(
+  session: Session,
+  resolve?: {
+    automationSessionIds?: ReadonlySet<string>;
+    defaultModeFor?: (agentId: string) => string;
+  },
+): Session {
   if (session.permissionMode) return session;
   // 自动化任务的会话落库时 permission_mode 为 NULL，运行固定 bypass，
   // 展示必须与行为一致。
@@ -45,14 +54,18 @@ function withEffectivePermissionMode(session: Session): Session {
     return { ...session, permissionMode: HEADLESS_PERMISSION_MODE };
   }
   // 旧数据：升级前创建的自动化会话 source 仍是 chat，按任务表反查兜底。
-  if (getAutomationTaskBySessionId(getDbContext(), session.id)) {
+  const isAutomation = resolve?.automationSessionIds
+    ? resolve.automationSessionIds.has(session.id)
+    : Boolean(getAutomationTaskBySessionId(getDbContext(), session.id));
+  if (isAutomation) {
     return { ...session, permissionMode: HEADLESS_PERMISSION_MODE };
   }
   return {
     ...session,
-    permissionMode:
-      getProvider(session.agentId)?.defaultPermissionMode?.() ??
-      DEFAULT_PERMISSION_MODE,
+    permissionMode: resolve?.defaultModeFor
+      ? resolve.defaultModeFor(session.agentId)
+      : (getProvider(session.agentId)?.defaultPermissionMode?.() ??
+        DEFAULT_PERMISSION_MODE),
   };
 }
 
@@ -123,9 +136,28 @@ export function registerSessionHandlers(service: AgentService): void {
     }
   });
 
-  handle("session:list", () =>
-    listSessions(getDbContext()).map(withEffectivePermissionMode),
-  );
+  handle("session:list", () => {
+    const ctx = getDbContext();
+    // 列表批量解析：automation 会话一次查全，Agent 默认权限每个 Agent 只读一次
+    const automationSessionIds = listAutomationSessionIds(ctx);
+    const defaultModeByAgent = new Map<string, string>();
+    const defaultModeFor = (agentId: string): string => {
+      let mode = defaultModeByAgent.get(agentId);
+      if (mode === undefined) {
+        mode =
+          getProvider(agentId)?.defaultPermissionMode?.() ??
+          DEFAULT_PERMISSION_MODE;
+        defaultModeByAgent.set(agentId, mode);
+      }
+      return mode;
+    };
+    return listSessions(ctx).map((session) =>
+      withEffectivePermissionMode(session, {
+        automationSessionIds,
+        defaultModeFor,
+      }),
+    );
+  });
 
   /**
    * 未绑定工作区时真正使用的目录。

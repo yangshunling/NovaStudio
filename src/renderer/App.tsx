@@ -127,6 +127,61 @@ function ViewFallback() {
   );
 }
 
+/**
+ * 右侧工作区停靠面板。
+ *
+ * 单独成组件订阅标签 / 终端 / 工作区状态：终端输出与标签切换只重渲染
+ * 这块面板，不再带动整个应用壳重渲染。
+ */
+function WorkspaceDock() {
+  const showWorkspace = useChatStore((s) => s.showWorkspace);
+  const projects = useChatStore((s) => s.projects);
+  const activeTabId = useFileViewerStore((s) => s.activeTabId);
+  const fileTabs = useFileViewerStore((s) => s.tabs);
+  const terminals = useTerminalStore((s) => s.terminals);
+
+  /** 终端标签激活时，右侧工作区面板跟随终端所属工作区 */
+  const activeTerminal =
+    terminals.find((tab) => tab.id === activeTabId) ?? null;
+  const workspacePanelProject = activeTerminal
+    ? (projects.find((project) => project.id === activeTerminal.workspaceId) ??
+      null)
+    : undefined;
+
+  /*
+   * 窄窗口下工作区面板是覆盖层。对话页头的右侧放着工作区开关与群设置，
+   * 不能被面板盖住，所以对话可见时让面板从页头下方开始；打开文件 / 终端
+   * 标签后页头隐藏，面板恢复铺满整列。
+   */
+  const activeTabExists =
+    activeTabId !== null &&
+    (fileTabs.some((tab) => tab.id === activeTabId) ||
+      terminals.some((tab) => tab.id === activeTabId));
+  const chatVisible = activeTabId === null || !activeTabExists;
+  const hasCenterTabsRow = fileTabs.length > 0 || terminals.length > 0;
+  const workspaceDockTop = chatVisible
+    ? `calc(var(--c-page-inset, 0px) + var(--c-layout-header)${
+        hasCenterTabsRow ? " + 2.5rem" : ""
+      })`
+    : "0px";
+
+  if (!showWorkspace) return null;
+  return (
+    /*
+     * 窄窗口下工作区改为覆盖层：否则 1024 宽时侧栏 + 会话列表 +
+     * 工作区会把对话正文压到 300px 左右，输入区几乎不可用。
+     */
+    <div
+      className="ui-workspace-dock ui-panel-shadow flex shrink-0 max-[1400px]:absolute max-[1400px]:right-0 max-[1400px]:z-40"
+      style={{
+        ["--nova-workspace-dock-top" as string]: workspaceDockTop,
+      }}
+    >
+      <WorkspacePanelContainer project={workspacePanelProject} />
+    </div>
+  );
+}
+
 export default function App() {
   useAgentStream();
   useGroupViewSync();
@@ -194,37 +249,7 @@ export default function App() {
   const loadSessions = useChatStore((s) => s.loadSessions);
   const loadProjects = useChatStore((s) => s.loadProjects);
   const showSettings = useChatStore((s) => s.showSettings);
-  const showWorkspace = useChatStore((s) => s.showWorkspace);
-  const projects = useChatStore((s) => s.projects);
-  const activeTabId = useFileViewerStore((s) => s.activeTabId);
-  const fileTabs = useFileViewerStore((s) => s.tabs);
-  const terminals = useTerminalStore((s) => s.terminals);
   const loadTasks = useAutomationStore((s) => s.loadTasks);
-
-  /** 终端标签激活时，右侧工作区面板跟随终端所属工作区 */
-  const activeTerminal =
-    terminals.find((tab) => tab.id === activeTabId) ?? null;
-  const workspacePanelProject = activeTerminal
-    ? (projects.find((project) => project.id === activeTerminal.workspaceId) ??
-      null)
-    : undefined;
-
-  /*
-   * 窄窗口下工作区面板是覆盖层。对话页头的右侧放着工作区开关与群设置，
-   * 不能被面板盖住，所以对话可见时让面板从页头下方开始；打开文件 / 终端
-   * 标签后页头隐藏，面板恢复铺满整列。
-   */
-  const activeTabExists =
-    activeTabId !== null &&
-    (fileTabs.some((tab) => tab.id === activeTabId) ||
-      terminals.some((tab) => tab.id === activeTabId));
-  const chatVisible = activeTabId === null || !activeTabExists;
-  const hasCenterTabsRow = fileTabs.length > 0 || terminals.length > 0;
-  const workspaceDockTop = chatVisible
-    ? `calc(var(--c-page-inset, 0px) + var(--c-layout-header)${
-        hasCenterTabsRow ? " + 2.5rem" : ""
-      })`
-    : "0px";
 
   /*
    * 三个「首次进入才挂载、之后常驻」的页面 / 弹窗：
@@ -356,20 +381,7 @@ export default function App() {
             }
           >
             <SessionsView />
-            {showWorkspace && (
-              /*
-               * 窄窗口下工作区改为覆盖层：否则 1024 宽时侧栏 + 会话列表 +
-               * 工作区会把对话正文压到 300px 左右，输入区几乎不可用。
-               */
-              <div
-                className="ui-workspace-dock ui-panel-shadow flex shrink-0 max-[1400px]:absolute max-[1400px]:right-0 max-[1400px]:z-40"
-                style={{
-                  ["--nova-workspace-dock-top" as string]: workspaceDockTop,
-                }}
-              >
-                <WorkspacePanelContainer project={workspacePanelProject} />
-              </div>
-            )}
+            <WorkspaceDock />
           </div>
           {/*
             工作流页常驻挂载：编辑器的画布草稿与未保存状态都是组件内部

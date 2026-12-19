@@ -15,6 +15,7 @@ import type {
   Group,
   GroupSummary,
   Message,
+  Session,
 } from "../../shared/types";
 import type { DbContext } from "../db/context";
 import { getDigitalEmployee } from "../db/repositories/employees";
@@ -26,6 +27,7 @@ import {
   getGroup,
   listGroupMemberIds,
   listGroupMembers,
+  listGroupMembersByGroupIds,
   listGroupRows,
   removeGroupMember as removeGroupMemberRow,
   renameGroupRow,
@@ -40,7 +42,9 @@ import {
   createSession,
   deleteSession,
   getLastMessagePreview,
+  getLastMessagePreviews,
   getSessionByGroupId,
+  listGroupSessions,
   saveSessionMessage,
   setSessionConfigDir,
 } from "../db/repositories/sessions";
@@ -86,11 +90,38 @@ function requireGroupSummary(ctx: DbContext, groupId: string): GroupSummary {
   return summary;
 }
 
-/** 按会话最近活动时间倒序列出全部群摘要 */
+/** 按会话最近活动时间倒序列出全部群摘要（会话 / 成员 / 预览各一次批量查询） */
 export function listGroupSummaries(ctx: DbContext): GroupSummary[] {
-  return listGroupRows(ctx)
-    .map((group) => buildGroupSummary(ctx, group))
-    .filter((item): item is GroupSummary => item !== null)
+  const groups = listGroupRows(ctx);
+  if (groups.length === 0) return [];
+
+  const sessionsByGroup = listGroupSessions(ctx);
+  const membersByGroup = listGroupMembersByGroupIds(
+    ctx,
+    groups.map((group) => group.id),
+  );
+  const summaries: Array<{ group: Group; session: Session }> = [];
+  for (const group of groups) {
+    const session = sessionsByGroup.get(group.id);
+    if (session) summaries.push({ group, session });
+  }
+  if (summaries.length === 0) return [];
+
+  const previews = getLastMessagePreviews(
+    ctx,
+    summaries.map((item) => item.session.id),
+  );
+  return summaries
+    .map(({ group, session }): GroupSummary => ({
+      id: group.id,
+      name: group.name,
+      agentId: group.agentId,
+      session,
+      members: membersByGroup.get(group.id) ?? [],
+      lastMessage: previews.get(session.id) ?? null,
+      createdAt: group.createdAt,
+      updatedAt: group.updatedAt,
+    }))
     .sort((a, b) => b.session.updatedAt - a.session.updatedAt);
 }
 
