@@ -22,6 +22,8 @@ import {
 } from "../db/repositories/sessions";
 import { getSetting } from "../db/repositories/settings";
 import { t } from "../i18n";
+import { errorMessage } from "../../shared/error";
+import { isSessionPreparing } from "./active-sends";
 
 export interface SetSessionProjectInput {
   ctx: DbContext;
@@ -58,7 +60,7 @@ export async function setSessionProject({
    * 运行中切换目录会改写 cwd 与 agentSessionId，而运行收尾又会把旧引用
    * 写回，导致「提示已重置上下文，实际没有」——必须在主进程拦住。
    */
-  if (service.isRunning(sessionId)) {
+  if (service.isRunning(sessionId) || isSessionPreparing(sessionId)) {
     throw new Error(t("chat.session.error.runningCannotSwitchWorkspace"));
   }
 
@@ -93,7 +95,13 @@ export async function setSessionProject({
         importSessionMessages(ctx, sessionId, persisted);
       }
     } catch (err) {
+      // 导入失败时不能重置 agentSessionId，否则仅存于 CLI 侧的旧历史会永久丢失
       console.warn("[session] 切换工作区前导入 CLI 历史失败：", err);
+      throw new Error(
+        t("chat.session.error.importHistoryFailed", {
+          error: errorMessage(err),
+        }),
+      );
     }
   }
 

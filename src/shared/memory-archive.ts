@@ -299,11 +299,12 @@ const GLOBAL_ONLY_KINDS: ReadonlySet<string> = new Set(
 /** 只属于项目记忆的分类 */
 const PROJECT_ONLY_KINDS: ReadonlySet<string> = new Set(["decision", "term"]);
 
-/** 项目与员工共享的分类：缺少显式 scope 且两者同时存在时无法安全推断 */
+/** 项目与员工共享的分类（含 other）：缺少显式 scope 且两者同时存在时无法安全推断 */
 const SHARED_PROJECT_EMPLOYEE_KINDS: ReadonlySet<string> = new Set([
   "convention",
   "pitfall",
   "fact",
+  "other",
 ]);
 
 function existingMemoryLine(memory: {

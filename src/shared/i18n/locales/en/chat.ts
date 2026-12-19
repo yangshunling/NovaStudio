@@ -522,6 +522,8 @@ export const chat: Record<keyof typeof zh, string> = {
     "Automation session cannot change the model",
   "chat.session.error.cannotSwitchWorkspace":
     "Workflow / automation sessions cannot switch workspaces",
+  "chat.session.error.importHistoryFailed":
+    "Failed to import previous session history before switching workspaces: {{error}}",
   "chat.session.error.runningCannotSwitchWorkspace":
     "Session is running. Stop it before switching workspaces",
   "chat.session.marker.switchedWorkspace":

@@ -5,6 +5,7 @@ import {
   hasSessionMessages,
   importSessionMessages,
   isSessionHistoryComplete,
+  recountSessionMessages,
   saveSessionMessage,
 } from "../../db/repositories/sessions";
 import type { AgentServiceContext } from "./context";
@@ -47,6 +48,7 @@ export async function prepareRunMessages(
         })),
       );
       importSessionMessages(ctx, sessionId, persisted);
+      recountSessionMessages(ctx, sessionId);
     }
   }
 
@@ -122,6 +124,7 @@ export async function prepareRunMessages(
       content: persistedUserContent,
       ...(params.userMessageMeta ? { meta: params.userMessageMeta } : {}),
     });
+    recountSessionMessages(ctx, sessionId);
   }
   const userMessageId = userMsg.id;
   if (userMessagePersisted) {

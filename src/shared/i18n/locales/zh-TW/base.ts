@@ -24,6 +24,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "app.views.knowledge": "知識庫",
   "app.views.workspaces": "工作區",
   "app.views.agents": "Agent 設定",
+  "app.views.memory": "記憶管理",
   "app.views.usage": "用量統計",
   "app.errors.agentDetect": "Agent 偵測失敗，請檢查本機 CLI 是否可用",
   "app.errors.loadWorkspaceOrSessions": "工作區或工作階段載入失敗，請稍後重試",
@@ -222,6 +223,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "notify.untitledWorkflow": "未命名工作流程",
   "notify.untitledNode": "未命名節點",
 
+  "common.recordGone": "紀錄已不存在，可能已被刪除",
   "common.save": "儲存",
   "common.delete": "刪除",
   "common.edit": "編輯",

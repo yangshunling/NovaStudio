@@ -522,6 +522,8 @@ export const chat: Record<keyof typeof zh, string> = {
     "La sesión de automatización no puede cambiar el modelo",
   "chat.session.error.cannotSwitchWorkspace":
     "Las sesiones de flujo de trabajo / automatización no pueden cambiar de espacio de trabajo",
+  "chat.session.error.importHistoryFailed":
+    "No se pudo importar el historial de la sesión anterior antes de cambiar de espacio de trabajo: {{error}}",
   "chat.session.error.runningCannotSwitchWorkspace":
     "La sesión está en ejecución. Detenla antes de cambiar de espacio de trabajo",
   "chat.session.marker.switchedWorkspace":

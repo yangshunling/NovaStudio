@@ -24,6 +24,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "app.views.knowledge": "지식 베이스",
   "app.views.workspaces": "워크스페이스",
   "app.views.agents": "Agent 설정",
+  "app.views.memory": "기억 관리",
   "app.views.usage": "사용량 통계",
   "app.errors.agentDetect":
     "Agent 감지에 실패했습니다. 로컬 CLI를 사용할 수 있는지 확인하세요.",
@@ -232,6 +233,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "notify.untitledWorkflow": "제목 없는 워크플로",
   "notify.untitledNode": "제목 없는 노드",
 
+  "common.recordGone": "항목이 더 이상 존재하지 않습니다. 이미 삭제되었을 수 있습니다",
   "common.save": "저장",
   "common.delete": "삭제",
   "common.edit": "편집",

@@ -156,8 +156,16 @@ export function EmployeeDrawer({
     try {
       const payload = { ...draft, name };
       // 保存只落库；员工目录在下次运行前按最新定义物化
-      if (employee) await ipc.updateEmployee(employee.id, payload);
-      else await ipc.createEmployee(payload);
+      if (employee) {
+        const updated = await ipc.updateEmployee(employee.id, payload);
+        if (!updated) {
+          setError(t("common.recordGone"));
+          setSaving(false);
+          return;
+        }
+      } else {
+        await ipc.createEmployee(payload);
+      }
       await onSaved();
       onClose();
     } catch (err) {
@@ -177,7 +185,11 @@ export function EmployeeDrawer({
     if (!confirmed) return;
 
     try {
-      await ipc.deleteEmployee(employee.id);
+      const removed = await ipc.deleteEmployee(employee.id);
+      if (!removed) {
+        setError(t("common.recordGone"));
+        return;
+      }
       await onSaved();
       onClose();
     } catch (err) {

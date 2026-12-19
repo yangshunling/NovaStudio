@@ -473,6 +473,8 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.error.cannotSetModel": "工作流程 / 自動化工作階段不能修改模型",
   "chat.session.error.automationCannotSetModel": "自動化任務的工作階段不能修改模型",
   "chat.session.error.cannotSwitchWorkspace": "工作流程 / 自動化工作階段不能切換工作區",
+  "chat.session.error.importHistoryFailed":
+    "切換工作區前匯入舊工作階段歷史失敗：{{error}}",
   "chat.session.error.runningCannotSwitchWorkspace":
     "工作階段正在執行，請先停止再切換工作區",
   "chat.session.marker.switchedWorkspace":

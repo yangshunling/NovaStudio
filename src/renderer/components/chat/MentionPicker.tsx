@@ -813,14 +813,18 @@ export function useMention({
    * Agent 读取时由工具授权流程询问。多选时逐条追加，重复路径忽略。
    */
   const pickExternalFiles = useCallback(async () => {
+    const draftAtPick = draftKeyRef.current;
     let picked: string[] | null;
     try {
       picked = await ipc.pickFiles();
     } catch (error) {
+      if (draftKeyRef.current !== draftAtPick) return;
       toast.error(toMessage(error), 5000);
       return;
     }
     if (!picked || picked.length === 0) return;
+    // 原生选择框打开期间用户可能已切换会话：结果不能再写进新会话草稿
+    if (draftKeyRef.current !== draftAtPick) return;
 
     const references: MentionReference[] = picked.map((rawPath) => {
       const normalized = rawPath.replace(/\\/g, "/");

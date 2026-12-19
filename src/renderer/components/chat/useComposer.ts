@@ -112,6 +112,8 @@ export function useComposerSubmit({
   clearImages,
   restoreImages,
   setInput,
+  getCurrentInput,
+  hasPendingAttachments,
   pushHistory,
   sendMessage,
   groupTargets,
@@ -124,6 +126,10 @@ export function useComposerSubmit({
   clearImages: () => void;
   restoreImages: (snapshot: InputImage[]) => void;
   setInput: (value: string) => void;
+  /** 当前草稿正文（用于判断发送失败时用户是否已输入新内容） */
+  getCurrentInput?: () => string;
+  /** 当前草稿是否已有新附件 / 引用 */
+  hasPendingAttachments?: () => boolean;
   pushHistory: (value: string) => void;
   /** 群聊本轮 @ 目标（按顺序）：undefined = 自动路由；null = 通用助手；string = 成员 id */
   groupTargets?: Array<string | null>;
@@ -168,9 +174,16 @@ export function useComposerSubmit({
         pushHistory(trimmed);
       })
       .catch((err) => {
-        setInput(trimmed);
-        restoreReferences(referenceSnapshot);
-        restoreImages(imageSnapshot);
+        // 发送期间用户可能已经继续输入：只有当前输入框仍为空时才回填旧内容，
+        // 避免覆盖用户刚打的字 / 新贴的图
+        const hasNewContent =
+          Boolean((getCurrentInput?.() ?? "").trim()) ||
+          Boolean(hasPendingAttachments?.());
+        if (!hasNewContent) {
+          setInput(trimmed);
+          restoreReferences(referenceSnapshot);
+          restoreImages(imageSnapshot);
+        }
         toast.error(toMessage(err), 5000);
       });
   }, [
@@ -182,6 +195,8 @@ export function useComposerSubmit({
     clearImages,
     restoreImages,
     setInput,
+    getCurrentInput,
+    hasPendingAttachments,
     pushHistory,
     sendMessage,
     groupTargets,

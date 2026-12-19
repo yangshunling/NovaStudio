@@ -2,11 +2,14 @@ import { errorMessage } from "@shared/error";
 import { t } from "../../i18n";
 import { ipc } from "../../lib/ipc";
 import { useComposerDraftsStore } from "../composerDrafts";
-import { usePermissionPromptStore } from "../permissionPrompt";
 import { NEW_SESSION_DRAFT_KEY, SESSION_PAGE_SIZE } from "./constants";
 import { rememberedProjectId } from "./projects";
 import type { ChatActions, ChatStoreDeps } from "./types";
 import { summarizeUsage } from "./usage";
+import {
+  purgeSessionSideEffects,
+  purgeSessionsFromState,
+} from "./purgeSessions";
 
 export function createSessionActions(
   deps: ChatStoreDeps,
@@ -274,54 +277,15 @@ export function createSessionActions(
       const coordinator = getCoordinator();
       const eventBatcher = getEventBatcher();
       const removed = new Set(deleted);
-      for (const id of deleted) {
-        usePermissionPromptStore.getState().clearSession(id);
-        coordinator.clearActiveEmployee(id);
-      }
-      /*
-       * 删除后可能还有最后一批流式事件在途。_onEvent 会把未知会话当成
-       * 「运行中重连」恢复消息桶，若不在这里丢弃，已删会话会在内存里复活。
-       */
-      eventBatcher.dropSessions(removed);
-
-      set((s) => {
-        // 逐表清掉被删除会话的运行时状态：只保留未删除的键
-        const drop = <T,>(map: Record<string, T>) => {
-          const next = { ...map };
-          for (const id of removed) delete next[id];
-          return next;
-        };
-        const draftsBySession = drop(s.draftsBySession);
-        const wasCurrent =
-          s.currentSessionId !== null && removed.has(s.currentSessionId);
-        // 删除当前会话后输入区回到「新会话」态：不要翻出更早遗留的新会话草稿
-        if (wasCurrent) delete draftsBySession[NEW_SESSION_DRAFT_KEY];
-        return {
-          sessions: s.sessions.filter((se) => !removed.has(se.id)),
-          messagesBySession: drop(s.messagesBySession),
-          streamingBySession: drop(s.streamingBySession),
-          stoppingBySession: drop(s.stoppingBySession),
-          usageBySession: drop(s.usageBySession),
-          hasMoreBySession: drop(s.hasMoreBySession),
-          loadingEarlierBySession: drop(s.loadingEarlierBySession),
-          draftsBySession,
-          queuedBySession: drop(s.queuedBySession),
-          routingMessageBySession: drop(s.routingMessageBySession),
-          currentSessionId: wasCurrent ? null : s.currentSessionId,
-          currentProjectId: wasCurrent ? null : s.currentProjectId,
-          // 被删会话若正在回放历史，进度标记也要一起清掉
-          loadingHistoryFor:
-            s.loadingHistoryFor !== null && removed.has(s.loadingHistoryFor)
-              ? null
-              : s.loadingHistoryFor,
-        };
+      purgeSessionSideEffects(removed, {
+        clearActiveEmployee: (id) => coordinator.clearActiveEmployee(id),
+        dropBatchedEvents: (set) => eventBatcher.dropSessions(set),
       });
+      set((s) => purgeSessionsFromState(s, removed));
 
-      // 同步清掉被删会话的未发送图片 / 引用；删除当前会话时新会话草稿桶一并清空
-      const composerDrafts = useComposerDraftsStore.getState();
-      for (const id of removed) composerDrafts.clearDraft(id);
+      // 删除当前会话后回到新会话态：新会话草稿桶一并清空（被删会话的草稿已在上面清理）
       if (get().currentSessionId === null) {
-        composerDrafts.clearDraft(NEW_SESSION_DRAFT_KEY);
+        useComposerDraftsStore.getState().clearDraft(NEW_SESSION_DRAFT_KEY);
       }
 
       return deleted;

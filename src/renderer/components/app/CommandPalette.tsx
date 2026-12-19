@@ -154,12 +154,6 @@ export function CommandPalette({
         "employees",
       ],
       [
-        "shell.commandPalette.nav.agents.label",
-        "shell.commandPalette.nav.agents.hint",
-        Bot,
-        "agents",
-      ],
-      [
         "shell.commandPalette.nav.memory.label",
         "shell.commandPalette.nav.memory.hint",
         Brain,
@@ -170,6 +164,12 @@ export function CommandPalette({
         "shell.commandPalette.nav.usage.hint",
         ChartNoAxesCombined,
         "usage",
+      ],
+      [
+        "shell.commandPalette.nav.agents.label",
+        "shell.commandPalette.nav.agents.hint",
+        Bot,
+        "agents",
       ],
     ];
     return [

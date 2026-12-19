@@ -22,7 +22,7 @@ import { stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, join, resolve } from "node:path";
 import { app } from "electron";
-import { isInside } from "../utils/paths";
+import { isInside, isInsideReal } from "../utils/paths";
 import { t } from "../i18n";
 import { VIEWER_MIME_TYPES } from "../utils/mime";
 
@@ -63,6 +63,12 @@ async function serveFile(
       notFound(response);
       return;
     }
+    // 真实路径仍须位于 root 内：阻止资源目录里的符号链接逃逸
+    if (!(await isInsideReal(root, fullPath))) {
+      response.writeHead(403, { "content-type": "text/plain; charset=utf-8" });
+      response.end("Forbidden");
+      return;
+    }
     size = info.size;
   } catch {
     notFound(response);
@@ -85,7 +91,12 @@ async function serveFile(
     response.end();
     return;
   }
-  createReadStream(fullPath).pipe(response);
+  const stream = createReadStream(fullPath);
+  stream.on("error", () => {
+    // 读取途中文件被删 / 被占用：结束响应，避免未处理的 stream error 崩主进程
+    response.destroy();
+  });
+  stream.pipe(response);
 }
 
 export async function startViewerServer(): Promise<string> {

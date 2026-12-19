@@ -61,6 +61,8 @@ export function createWorkspaceWatcher(
   deps: WorkspaceWatcherDeps,
 ): WorkspaceWatcher {
   const projects = new Map<string, WatchedProject>();
+  /** 每个项目最近一次 setWatchDirs 的调用序号：并发调用时旧调用主动让位 */
+  const watchGenerations = new Map<string, number>();
 
   function closeProject(projectId: string): void {
     const state = projects.get(projectId);
@@ -117,6 +119,9 @@ export function createWorkspaceWatcher(
     projectId: string,
     dirs: string[],
   ): Promise<void> {
+    const generation = (watchGenerations.get(projectId) ?? 0) + 1;
+    watchGenerations.set(projectId, generation);
+    const isCurrentCall = () => watchGenerations.get(projectId) === generation;
     const wanted = new Set(dirs.map(normalizeDir));
     if (wanted.size === 0) {
       closeProject(projectId);
@@ -128,14 +133,16 @@ export function createWorkspaceWatcher(
       closeProject(projectId);
       return;
     }
+    if (!isCurrentCall()) return;
 
     let cwd: string;
     try {
       cwd = await realpath(projectCwd);
     } catch {
-      closeProject(projectId);
+      if (isCurrentCall()) closeProject(projectId);
       return;
     }
+    if (!isCurrentCall()) return;
 
     let state = projects.get(projectId);
     if (state && state.cwd !== cwd) {
@@ -160,7 +167,8 @@ export function createWorkspaceWatcher(
       if (current.watchers.has(dir)) continue;
       // 渲染层传参不作数：必须真实存在于工作区内
       const absolutePath = await resolveInsideReal(cwd, dir);
-      // 等待期间项目可能已被关闭 / 换过工作区，不能再往旧状态里塞句柄
+      // 等待期间项目可能已被关闭 / 换过工作区 / 发起更新的调用，旧调用不能再塞句柄
+      if (!isCurrentCall()) return;
       if (projects.get(projectId) !== current) return;
       // 并发的另一次调用可能刚建好同一个目录的监听
       if (current.watchers.has(dir)) continue;

@@ -53,7 +53,7 @@ export function Modal({
 }: ModalProps) {
   const handleRequestClose = requestClose ?? onClose;
   const { contentRef, onOpenAutoFocus, onCloseAutoFocus } =
-    useDialogFocusRestore(open);
+    useDialogFocusRestore();
 
   return (
     <DialogPrimitive.Root

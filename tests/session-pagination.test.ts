@@ -198,16 +198,16 @@ dbTest("同一会话内以 beforeMessageId 为锚点返回严格更早的消息�
   }
 });
 
-dbTest("跨会话 beforeMessageId 不参与本会话定位，回退到最新一页", () => {
+dbTest("跨会话 beforeMessageId 不参与本会话定位，返回空页而不是最新一页", () => {
   const { ctx, sessionA } = setup();
   try {
     const page = api.readSessionMessagesPage(ctx, sessionA.id, {
       limit: 2,
       beforeMessageId: "b1",
     });
-    // b1 属于会话 B：不能用作 A 的锚点，应按无锚点返回 A 最近 2 条
-    assert.deepEqual(ids(page), ["a3", "a4"]);
-    assert.equal(page?.hasMore, true);
+    // b1 属于会话 B：不能用作 A 的锚点，也不能静默回落到最新页造成重复加载
+    assert.deepEqual(ids(page), []);
+    assert.equal(page?.hasMore, false);
   } finally {
     ctx.close();
   }

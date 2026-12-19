@@ -536,7 +536,7 @@ function StreamingMarkdownImpl({
       {blocks.tail && (
         <MarkdownRenderer
           content={blocks.tail}
-          streaming
+          streaming={streaming}
           projectId={projectId}
           markdownPath={markdownPath}
           allowHtml={allowHtml}

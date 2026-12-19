@@ -8,7 +8,7 @@ import { notifyActivityChanged } from "../../lifecycle/activity";
 import type { AgentServiceContext } from "./context";
 import { isBusy } from "./sessions";
 import { handlePermissionControl } from "./permissions";
-import { prepareRunMessages } from "./run-prepare";
+import { prepareRunMessages, type PrepareRunResult } from "./run-prepare";
 import {
   cleanupRun,
   handleRunCompletion,
@@ -91,7 +91,14 @@ export async function run(
     // 用对象持有闭包内的赋值，避免被控制流分析误判为恒 null
     const captured: { rawId: string | null } = { rawId: null };
 
-    const prepared = await prepareRunMessages(context, params, session, gate);
+    let prepared: PrepareRunResult;
+    try {
+      prepared = await prepareRunMessages(context, params, session, gate);
+    } catch (err) {
+      // 准备阶段（历史导入 / 图片落盘）失败也走统一失败返回，
+      // 避免异常逃逸导致调用方拿不到终态、计数残留。
+      return failed(errorMessage(err));
+    }
     if (prepared.kind === "canceled") {
       return {
         ok: true,
@@ -173,19 +180,27 @@ export async function run(
 
     try {
       const result = await runSession.done;
-      return await handleRunCompletion(
-        context,
-        params,
-        session,
-        provider,
-        runSession,
-        captured,
-        sessionRef,
-        state,
-        result,
-        userMessageId,
-        userMessagePersisted,
-      );
+      try {
+        return await handleRunCompletion(
+          context,
+          params,
+          session,
+          provider,
+          runSession,
+          captured,
+          sessionRef,
+          state,
+          result,
+          userMessageId,
+          userMessagePersisted,
+        );
+      } catch (err) {
+        return {
+          ...failed(errorMessage(err)),
+          userMessageId,
+          userMessagePersisted,
+        };
+      }
     } finally {
       recordRunUsage(context, params, session, model, state);
       cleanupRun(context, sessionId, runRef);

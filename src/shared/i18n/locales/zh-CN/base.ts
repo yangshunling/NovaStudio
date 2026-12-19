@@ -27,6 +27,7 @@ export const base = {
   "app.views.knowledge": "知识库",
   "app.views.workspaces": "工作区",
   "app.views.agents": "Agent 配置",
+  "app.views.memory": "记忆管理",
   "app.views.usage": "用量统计",
   "app.errors.agentDetect": "Agent 检测失败，请检查本机 CLI 是否可用",
   "app.errors.loadWorkspaceOrSessions": "工作区或会话加载失败，请稍后重试",
@@ -225,6 +226,7 @@ export const base = {
   "notify.untitledWorkflow": "未命名工作流",
   "notify.untitledNode": "未命名节点",
 
+  "common.recordGone": "记录已不存在，可能已被删除",
   "common.save": "保存",
   "common.delete": "删除",
   "common.edit": "编辑",

@@ -18,6 +18,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "app.views.knowledge": "База знаний",
   "app.views.workspaces": "Рабочая область",
   "app.views.agents": "Настройки агентов",
+  "app.views.memory": "Память",
   "app.views.usage": "Статистика использования",
   "app.errors.agentDetect":
     "Не удалось обнаружить агента. Проверьте доступность локального CLI.",
@@ -220,6 +221,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "notify.untitledWorkflow": "Рабочий процесс без названия",
   "notify.untitledNode": "Узел без названия",
 
+  "common.recordGone": "Запись больше не существует и могла быть удалена",
   "common.save": "Сохранить",
   "common.delete": "Удалить",
   "common.edit": "Редактировать",

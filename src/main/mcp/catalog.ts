@@ -84,17 +84,24 @@ function normalizeTransport(value: unknown, url: string): McpTransport {
   return url.trim() ? "http" : "stdio";
 }
 
+/** 只有名称像密钥的字段才需要按「含字面量密钥」提醒（NODE_ENV 等普通配置不算） */
+const SECRET_NAME_PATTERN =
+  /(api[-_]?key|token|secret|pass(word|wd)?|credential|cookie|authorization|private[-_]?key|(^|[-_])auth([-_]|$))/i;
+
 /**
  * 是否包含字面量密钥。
- * 只要值里用到了 ${VAR} 占位符就视为由环境注入（例如 `Bearer ${TOKEN}`），
- * 不标「含密钥」；完全字面量的值才提示用户。
+ * 字段名像密钥，且值里没有 ${VAR} 占位符（例如 `Bearer ${TOKEN}`）时才提示；
+ * 完全字面量的值才标「含密钥」。
  */
 function hasLiteralSecrets(
   env: Record<string, string>,
   headers: Record<string, string>,
 ): boolean {
-  return [...Object.values(env), ...Object.values(headers)].some(
-    (value) => value.trim() !== "" && !/\$\{[^}]+\}/.test(value),
+  return [...Object.entries(env), ...Object.entries(headers)].some(
+    ([key, value]) =>
+      SECRET_NAME_PATTERN.test(key) &&
+      value.trim() !== "" &&
+      !/\$\{[^}]+\}/.test(value),
   );
 }
 

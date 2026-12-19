@@ -41,10 +41,6 @@ import {
   Hash,
   Users,
   X,
-  Copy,
-  Scissors,
-  ClipboardPaste,
-  TextSelect,
 } from "lucide-react";
 import { AgentSelector } from "./AgentSelector";
 import { PermissionPromptBanner } from "./PermissionPromptBanner";
@@ -71,9 +67,7 @@ import { DEFAULT_ASSISTANT } from "../../lib/default-assistant";
 import { resolveGroupMentions } from "../../lib/group-mention";
 import { useUnsavedGuard } from "../../lib/unsaved-guard";
 import { newId } from "../../lib/utils";
-import { ipc } from "../../lib/ipc";
-import { useContextMenu } from "../../hooks/useContextMenu";
-import { MenuPanel, MenuToolbarItem } from "../ui/Menu";
+import { useInputContextMenu } from "../ui/InputContextMenu";
 import type { InputImage } from "@shared/types";
 import { QuestionNav } from "./QuestionNav";
 import { ChatScrollOverlay } from "./ChatScrollOverlay";
@@ -221,25 +215,10 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
     [draftKey, setDraft],
   );
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  /** 输入框右键编辑菜单：横排浮层，记录打开时是否已有选区 */
   const {
-    menu: composerMenu,
-    openAt: openComposerMenuAt,
-    close: closeComposerMenu,
-  } = useContextMenu<{ hasSelection: boolean }>();
-  const runComposerEdit = useCallback(
-    (command: "paste" | "copy" | "cut" | "selectAll") => {
-      closeComposerMenu();
-      // 等菜单卸载并把焦点交还输入框后，再执行原生编辑命令
-      requestAnimationFrame(() => {
-        const textarea = textareaRef.current;
-        if (!textarea) return;
-        textarea.focus();
-        void ipc.editCommand(command);
-      });
-    },
-    [closeComposerMenu],
-  );
+    onContextMenu: handleComposerContextMenu,
+    contextMenu: composerContextMenu,
+  } = useInputContextMenu(textareaRef);
 
   /**
    * 待发送图片：按草稿（会话）存放在 composerDrafts store 里。
@@ -642,6 +621,15 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
     clearImages,
     restoreImages,
     setInput,
+    getCurrentInput: () =>
+      useChatStore.getState().draftsBySession[draftKey] ?? "",
+    hasPendingAttachments: () => {
+      const drafts = useComposerDraftsStore.getState();
+      return (
+        (drafts.imagesByKey[draftKey]?.length ?? 0) > 0 ||
+        (drafts.referencesByKey[draftKey]?.length ?? 0) > 0
+      );
+    },
     pushHistory: history.push,
     sendMessage,
     groupTargets,
@@ -978,14 +966,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                     mention.handleChange(e);
                   }}
                   onPaste={handlePaste}
-                  onContextMenu={(event) => {
-                    const textarea = event.currentTarget;
-                    const hasSelection =
-                      textarea.value
-                        .slice(textarea.selectionStart, textarea.selectionEnd)
-                        .trim().length > 0;
-                    openComposerMenuAt({ hasSelection }, event);
-                  }}
+                  onContextMenu={handleComposerContextMenu}
                   onKeyDown={(e) => {
                     // 中文输入法选词时的回车 / 方向键不能当发送、翻历史或
                     // 弹窗确认：否则会把还没上屏的拼音当成完整消息发出去。
@@ -1279,44 +1260,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
         </div>
       </div>
 
-      {/*
-        输入框右键菜单：横排工具条形态，替代系统原生纵向菜单。
-        复制 / 剪切仅在有选区时出现；分隔线把编辑动作与全选分开。
-      */}
-      {composerMenu && (
-        <MenuPanel
-          x={composerMenu.x}
-          y={composerMenu.y}
-          horizontal
-          onClose={closeComposerMenu}
-        >
-          {composerMenu.value.hasSelection && (
-            <>
-              <MenuToolbarItem
-                icon={Copy}
-                label={t("shell.main.contextMenu.copy")}
-                onClick={() => runComposerEdit("copy")}
-              />
-              <MenuToolbarItem
-                icon={Scissors}
-                label={t("shell.main.contextMenu.cut")}
-                onClick={() => runComposerEdit("cut")}
-              />
-            </>
-          )}
-          <MenuToolbarItem
-            icon={ClipboardPaste}
-            label={t("shell.main.contextMenu.paste")}
-            onClick={() => runComposerEdit("paste")}
-          />
-          <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-border" />
-          <MenuToolbarItem
-            icon={TextSelect}
-            label={t("shell.main.contextMenu.selectAll")}
-            onClick={() => runComposerEdit("selectAll")}
-          />
-        </MenuPanel>
-      )}
+      {composerContextMenu}
     </main>
   );
 }

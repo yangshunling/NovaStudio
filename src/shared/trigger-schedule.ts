@@ -61,7 +61,14 @@ export function normalizeTriggerSchedule(raw: unknown): WorkflowTriggerSchedule 
   }
 
   if (value.kind === "interval") {
-    const rawMinutes = Number(value.minutes);
+    // null / 空串不是 0 分钟：按缺省回退 60，避免被夹成 1 分钟
+    const raw = value.minutes as unknown;
+    const rawMinutes =
+      typeof raw === "number"
+        ? raw
+        : typeof raw === "string" && raw.trim() !== ""
+          ? Number(raw)
+          : Number.NaN;
     const minutes = Number.isFinite(rawMinutes)
       ? Math.min(
           TRIGGER_INTERVAL_MAX,

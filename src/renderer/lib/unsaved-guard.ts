@@ -63,20 +63,22 @@ export function useUnsavedGuard({
 }: UnsavedGuardOptions): void {
   const saveRef = useRef(save);
   saveRef.current = save;
+  const canSave = Boolean(save);
 
   useEffect(() => {
     guards.set(id, {
       label,
       dirty,
       blocksNavigation,
-      save: saveRef.current ? () => saveRef.current!() : undefined,
+      // 始终读取最新 save；是否可保存由 canSave 决定并在变化时重新登记
+      save: canSave ? () => saveRef.current?.() ?? Promise.resolve(false) : undefined,
     });
     return () => {
       guards.delete(id);
     };
     // label 的变化由下面的 effect 同步，不参与重登记
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, dirty, blocksNavigation]);
+  }, [id, dirty, blocksNavigation, canSave]);
 
   useEffect(() => {
     const guard = guards.get(id);

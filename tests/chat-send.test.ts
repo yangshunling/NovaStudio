@@ -252,6 +252,12 @@ dbTest("发送成功：沿用渲染层 userMessageId 落库、计数 +2 并推�
         content: [{ type: "text", content: "hello" }],
         timestamp: 1,
       });
+      api.saveSessionMessage(h.ctx, h.session.id, {
+        id: "assistant-u1",
+        role: "assistant",
+        content: [{ type: "text", content: "hi" }],
+        timestamp: 2,
+      });
       return {
         ok: true,
         exitCode: 0,
@@ -275,7 +281,7 @@ dbTest("发送成功：沿用渲染层 userMessageId 落库、计数 +2 并推�
     assert.equal(h.runs[0].contextPrompt, "hello");
     assert.equal(h.runs[0].recordUserMessage, true);
     assert.equal(api.getSession(h.ctx, h.session.id)?.messageCount, 2);
-    assert.equal(messageCount(h.ctx, h.session.id), 1);
+    assert.equal(messageCount(h.ctx, h.session.id), 2);
     assert.ok(h.pushes.some((item) => item.channel === "agent:done"));
     assert.ok(!h.pushes.some((item) => item.channel === "agent:aborted"));
   } finally {

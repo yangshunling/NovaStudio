@@ -483,6 +483,8 @@ export const chat: Record<keyof typeof zh, string> = {
     "自動化タスクのセッションではモデルを変更できません",
   "chat.session.error.cannotSwitchWorkspace":
     "ワークフロー / 自動化セッションではワークスペースを切り替えられません",
+  "chat.session.error.importHistoryFailed":
+    "ワークスペース切り替え前に以前のセッション履歴をインポートできませんでした：{{error}}",
   "chat.session.error.runningCannotSwitchWorkspace":
     "セッションが実行中です。停止してからワークスペースを切り替えてください",
   "chat.session.marker.switchedWorkspace":

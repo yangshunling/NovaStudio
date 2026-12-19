@@ -18,6 +18,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "app.views.knowledge": "Knowledge Base",
   "app.views.workspaces": "Workspace",
   "app.views.agents": "Agent Settings",
+  "app.views.memory": "Memory",
   "app.views.usage": "Usage",
   "app.errors.agentDetect":
     "Agent detection failed. Check that the local CLI is available.",
@@ -220,6 +221,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "notify.untitledWorkflow": "Untitled workflow",
   "notify.untitledNode": "Untitled node",
 
+  "common.recordGone": "This item no longer exists and may have been deleted",
   "common.save": "Save",
   "common.delete": "Delete",
   "common.edit": "Edit",

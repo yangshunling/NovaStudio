@@ -166,16 +166,21 @@ export function TriggersView() {
       const created = await ipc.createTrigger(draft);
       setTriggers((current) => [created, ...current]);
       toast.success(t("triggers.created"));
-    } else if (editing) {
-      const updated = await ipc.updateTrigger(editing.id, draft);
-      if (updated) {
-        setTriggers((current) =>
-          current.map((item) => (item.id === updated.id ? updated : item)),
-        );
-        toast.success(t("triggers.saved"));
-      }
+      setEditing(null);
+      return;
     }
-    setEditing(null);
+    if (editing) {
+      const updated = await ipc.updateTrigger(editing.id, draft);
+      if (!updated) {
+        // 抛给 TriggerDialog 统一提示，保留弹窗与已填内容，避免静默丢失
+        throw new Error(t("common.recordGone"));
+      }
+      setTriggers((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      toast.success(t("triggers.saved"));
+      setEditing(null);
+    }
   };
 
   const toggleTrigger = async (trigger: WorkflowTrigger, enabled: boolean) => {

@@ -216,7 +216,10 @@ export function WorkflowsView() {
   const [allTriggers, setAllTriggers] = useState<WorkflowTrigger[]>([]);
   const [selectedTriggerIds, setSelectedTriggerIds] = useState<string[]>([]);
   const [triggerDialogLoading, setTriggerDialogLoading] = useState(false);
+  const [triggerDialogError, setTriggerDialogError] = useState<string | null>(null);
   const [triggerSaving, setTriggerSaving] = useState(false);
+  /** 触发器弹窗请求序号：后打开的弹窗覆盖前一个请求的结果 */
+  const triggerRequestRef = useRef(0);
 
   /** 当前工作区的运行记录：卡片用它展示运行中 / 最近一次结果 */
   const [runs, setRuns] = useState<WorkflowRun[]>([]);
@@ -585,22 +588,36 @@ export function WorkflowsView() {
     }
   };
 
+  const closeTriggerDialog = () => {
+    triggerRequestRef.current += 1;
+    setTriggerTarget(null);
+    setTriggerDialogLoading(false);
+    setTriggerDialogError(null);
+  };
+
   /** 卡片操作：选择该工作流由哪些触发器定时启动 */
   const openTriggerDialog = async (workflow: Workflow) => {
+    const requestId = triggerRequestRef.current + 1;
+    triggerRequestRef.current = requestId;
     setTriggerTarget(workflow);
     setTriggerDialogLoading(true);
+    setTriggerDialogError(null);
+    setAllTriggers([]);
     setSelectedTriggerIds([]);
     try {
       const [list, ids] = await Promise.all([
         ipc.listTriggers(),
         ipc.listWorkflowTriggerIds(workflow.id),
       ]);
+      if (triggerRequestRef.current !== requestId) return;
       setAllTriggers(list);
       setSelectedTriggerIds(ids);
     } catch (err) {
-      toast.error(toMessage(err), 5000);
+      if (triggerRequestRef.current !== requestId) return;
+      // 失败信息留在弹窗内，给出重试入口，不能伪装成「没有触发器」
+      setTriggerDialogError(toMessage(err));
     } finally {
-      setTriggerDialogLoading(false);
+      if (triggerRequestRef.current === requestId) setTriggerDialogLoading(false);
     }
   };
 
@@ -625,7 +642,7 @@ export function WorkflowsView() {
             })
           : t("workflows.list.triggersCleared"),
       );
-      setTriggerTarget(null);
+      closeTriggerDialog();
     } catch (err) {
       toast.error(toMessage(err), 5000);
     } finally {
@@ -664,13 +681,15 @@ export function WorkflowsView() {
         description: renameDescription.trim(),
         graph: renameTarget.graph,
       });
-      if (updated) {
-        setWorkflows((current) =>
-          current.map((item) => (item.id === updated.id ? updated : item)),
-        );
-        setRenameTarget(null);
-        toast.success(t("workflows.list.updated"));
+      if (!updated) {
+        toast.error(t("common.recordGone"));
+        return;
       }
+      setWorkflows((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      setRenameTarget(null);
+      toast.success(t("workflows.list.updated"));
     } catch (err) {
       toast.error(toMessage(err));
     } finally {
@@ -1038,7 +1057,7 @@ export function WorkflowsView() {
       {/* 工作流 → 绑定触发器 */}
       <Dialog
         open={triggerTarget !== null}
-        onClose={() => setTriggerTarget(null)}
+        onClose={closeTriggerDialog}
         title={
           triggerTarget
             ? t("workflows.list.triggerDialogTitleWithName", {
@@ -1054,6 +1073,18 @@ export function WorkflowsView() {
               <Spinner className="h-4 w-4" />
               {t("workflows.list.triggersLoading")}
             </div>
+          ) : triggerDialogError ? (
+            <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
+              <p className="ui-type-note text-error">{triggerDialogError}</p>
+              <Button
+                size="sm"
+                onClick={() => {
+                  if (triggerTarget) void openTriggerDialog(triggerTarget);
+                }}
+              >
+                {t("common.retry")}
+              </Button>
+            </div>
           ) : allTriggers.length === 0 ? (
             <EmptyBlock
               icon={<Zap />}
@@ -1065,7 +1096,7 @@ export function WorkflowsView() {
                   variant="primary"
                   icon={<Plus className="h-3.5 w-3.5" />}
                   onClick={() => {
-                    setTriggerTarget(null);
+                    closeTriggerDialog();
                     useChatStore.getState().setViewMode("triggers");
                   }}
                 >
@@ -1115,13 +1146,16 @@ export function WorkflowsView() {
           )}
 
           <DialogActions>
-            <Button onClick={() => setTriggerTarget(null)}>
+            <Button
+              onClick={closeTriggerDialog}
+              disabled={triggerSaving}
+            >
               {t("common.cancel")}
             </Button>
             <Button
               variant="primary"
               onClick={() => void saveWorkflowTriggers()}
-              disabled={triggerDialogLoading}
+              disabled={triggerDialogLoading || triggerDialogError !== null}
               loading={triggerSaving}
             >
               {t("common.save")}

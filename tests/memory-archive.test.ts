@@ -352,3 +352,15 @@ test("归纳 prompt：项目 decision 分类排除单次功能设计结论", () 
   });
   assert.match(prompt, /不记单次功能的设计结论/);
 });
+
+test("共享分类 other 在项目与员工同时存在时要求显式 scope", () => {
+  const both = { hasProject: true, hasEmployee: true };
+  const projectOnly = { hasProject: true, hasEmployee: false };
+  const employeeOnly = { hasProject: false, hasEmployee: true };
+  const none = { hasProject: false, hasEmployee: false };
+  const op = { kind: "other" };
+  assert.equal(resolveMemoryArchiveScope(op, both), null);
+  assert.equal(resolveMemoryArchiveScope(op, projectOnly), "project");
+  assert.equal(resolveMemoryArchiveScope(op, employeeOnly), "employee");
+  assert.equal(resolveMemoryArchiveScope(op, none), "global");
+});

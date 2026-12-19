@@ -1,9 +1,12 @@
 import type { Project } from "@shared/types";
 import { t } from "../../i18n";
 import { ipc } from "../../lib/ipc";
-import { usePermissionPromptStore } from "../permissionPrompt";
 import { toast } from "../toast";
 import type { ChatActions, ChatState, ChatStoreDeps } from "./types";
+import {
+  purgeSessionSideEffects,
+  purgeSessionsFromState,
+} from "./purgeSessions";
 
 /**
  * 本次进程内「上一次选择的工作区」。
@@ -38,7 +41,7 @@ export function createProjectActions(
   | "bindProject"
   | "pickDirectory"
 > {
-  const { get, set } = deps;
+  const { get, set, getCoordinator, getEventBatcher } = deps;
 
   return {
     loadProjects: async () => {
@@ -83,53 +86,22 @@ export function createProjectActions(
       await ipc.deleteProject(id);
       // 记住的工作区已被删除：新会话不能默认再选中它
       if (lastUsedProjectId === id) lastUsedProjectId = null;
-      set((state) => {
-        // 删除项目会级联删除其下所有会话，渲染层同步清空对应消息桶
-        const removed = new Set(
-          state.sessions.filter((s) => s.projectId === id).map((s) => s.id),
-        );
-        const messagesBySession = { ...state.messagesBySession };
-        const streamingBySession = { ...state.streamingBySession };
-        const stoppingBySession = { ...state.stoppingBySession };
-        const usageBySession = { ...state.usageBySession };
-        const hasMoreBySession = { ...state.hasMoreBySession };
-        const loadingEarlierBySession = { ...state.loadingEarlierBySession };
-        const draftsBySession = { ...state.draftsBySession };
-        const queuedBySession = { ...state.queuedBySession };
-        for (const sessionId of removed) {
-          delete messagesBySession[sessionId];
-          delete streamingBySession[sessionId];
-          delete stoppingBySession[sessionId];
-          delete usageBySession[sessionId];
-          delete hasMoreBySession[sessionId];
-          delete loadingEarlierBySession[sessionId];
-          delete draftsBySession[sessionId];
-          delete queuedBySession[sessionId];
-          usePermissionPromptStore.getState().clearSession(sessionId);
-        }
-        return {
-          projects: state.projects.filter((p) => p.id !== id),
-          sessions: state.sessions.filter((s) => s.projectId !== id),
-          messagesBySession,
-          streamingBySession,
-          stoppingBySession,
-          usageBySession,
-          hasMoreBySession,
-          loadingEarlierBySession,
-          draftsBySession,
-          queuedBySession,
-          currentProjectId:
-            state.currentProjectId === id ? null : state.currentProjectId,
-          currentSessionId:
-            state.currentSessionId && removed.has(state.currentSessionId)
-              ? null
-              : state.currentSessionId,
-          loadingHistoryFor:
-            state.loadingHistoryFor && removed.has(state.loadingHistoryFor)
-              ? null
-              : state.loadingHistoryFor,
-        };
+      const removed = new Set(
+        get()
+          .sessions.filter((s) => s.projectId === id)
+          .map((s) => s.id),
+      );
+      purgeSessionSideEffects(removed, {
+        clearActiveEmployee: (sessionId) =>
+          getCoordinator().clearActiveEmployee(sessionId),
+        dropBatchedEvents: (set) => getEventBatcher().dropSessions(set),
       });
+      set((state) => ({
+        ...purgeSessionsFromState(state, removed),
+        projects: state.projects.filter((p) => p.id !== id),
+        currentProjectId:
+          state.currentProjectId === id ? null : state.currentProjectId,
+      }));
     },
 
     bindProject: async (projectId) => {

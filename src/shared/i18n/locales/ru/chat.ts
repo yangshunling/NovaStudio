@@ -522,6 +522,8 @@ export const chat: Record<keyof typeof zh, string> = {
     "В сеансе автоматизации нельзя изменить модель",
   "chat.session.error.cannotSwitchWorkspace":
     "В сеансах рабочих процессов / автоматизации нельзя сменить рабочую область",
+  "chat.session.error.importHistoryFailed":
+    "Не удалось импортировать историю предыдущего сеанса перед сменой рабочей области: {{error}}",
   "chat.session.error.runningCannotSwitchWorkspace":
     "Сеанс выполняется. Остановите его перед сменой рабочей области",
   "chat.session.marker.switchedWorkspace":

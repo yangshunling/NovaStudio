@@ -274,6 +274,8 @@ export function AssistantMessageList({
    * 上一个会话停在半途的位置如果不复位，新会话会打开在任意偏移处。
    */
   useEffect(() => {
+    // 切会话时作废上一会话的前插滚动补偿
+    prependHeightRef.current = null;
     let inner = 0;
     const outer = requestAnimationFrame(() => {
       inner = requestAnimationFrame(() => {
@@ -314,6 +316,11 @@ export function AssistantMessageList({
     // 本地窗口已经到底：向主进程取更早的一页
     void loadEarlierMessages(currentSessionId)
       .then((added) => {
+        // 等待期间可能已切走会话：旧会话的结果不能污染当前窗口 / 滚动补偿
+        if (useChatStore.getState().currentSessionId !== currentSessionId) {
+          prependHeightRef.current = null;
+          return;
+        }
         if (added > 0) {
           setMessageWindow({ sessionId: currentSessionId, start: 0 });
           setPrependVersion((value) => value + 1);

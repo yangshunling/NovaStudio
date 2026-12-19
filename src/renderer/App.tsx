@@ -175,6 +175,7 @@ export default function App() {
       knowledge: "app.views.knowledge",
       workspaces: "app.views.workspaces",
       agents: "app.views.agents",
+      memory: "app.views.memory",
       usage: "app.views.usage",
     };
     const titleKey = VIEW_TITLES[viewMode];

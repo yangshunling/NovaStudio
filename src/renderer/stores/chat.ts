@@ -37,6 +37,10 @@ import type { ChatState, ChatStoreDeps } from "./chat/types";
 import { EMPTY } from "./chat/types";
 import type { SessionUsage } from "./chat/usage";
 import { createViewActions } from "./chat/view";
+import {
+  purgeSessionSideEffects,
+  purgeSessionsFromState,
+} from "./chat/purgeSessions";
 
 export { EMPTY_QUEUE };
 export type { SessionUsage };
@@ -98,6 +102,20 @@ export function selectCurrentStreaming(s: ChatState): boolean {
  * 已有会话时以会话记录的 Agent 为准（会话可能由自动化创建，未必等于当前选中项），
  * 否则用当前选中的 Agent。发送目标以此为准。
  */
+/**
+ * 删除会话后的完整内存清理（供群删除等外部 store 复用）。
+ * 与 deleteSessions 共用同一套清理规则，避免漏表导致已删会话复活。
+ */
+export function purgeSessions(ids: Iterable<string>): void {
+  const removed = new Set(ids);
+  if (removed.size === 0) return;
+  purgeSessionSideEffects(removed, {
+    clearActiveEmployee: (id) => coordinator.clearActiveEmployee(id),
+    dropBatchedEvents: (set) => eventBatcher.dropSessions(set),
+  });
+  useChatStore.setState((state) => purgeSessionsFromState(state, removed));
+}
+
 export function selectEffectiveAgentId(s: ChatState): string {
   if (s.currentSessionId) {
     const session = s.sessions.find((x) => x.id === s.currentSessionId);

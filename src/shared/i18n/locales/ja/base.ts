@@ -18,6 +18,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "app.views.knowledge": "ナレッジベース",
   "app.views.workspaces": "ワークスペース",
   "app.views.agents": "Agent 設定",
+  "app.views.memory": "メモリ管理",
   "app.views.usage": "使用量統計",
   "app.errors.agentDetect":
     "Agent の検出に失敗しました。ローカル CLI が利用可能か確認してください",
@@ -216,6 +217,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "notify.workflow.succeededBody": "「{{workflow}}」が実行完了しました。",
   "notify.untitledWorkflow": "無題のワークフロー",
   "notify.untitledNode": "無題のノード",
+  "common.recordGone": "項目はすでに存在しません。削除された可能性があります",
   "common.save": "保存",
   "common.delete": "削除",
   "common.edit": "編集",

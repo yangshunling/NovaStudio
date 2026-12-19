@@ -80,6 +80,9 @@ test("日 key 与小时 key 可还原成本地时间", () => {
     new Date(2026, 11, 11, 14, 0, 0, 0).getTime(),
   );
   assert.ok(Number.isNaN(parseLocalDayKey("not-a-day")));
+  assert.ok(Number.isNaN(parseLocalDayKey("2026-13-40")));
+  assert.ok(Number.isNaN(parseLocalHourKey("2026-02-30T10")));
+  assert.ok(Number.isNaN(parseLocalHourKey("2026-01-01T25")));
 });
 
 test("行聚合按天归入桶，并把来源拆开", () => {

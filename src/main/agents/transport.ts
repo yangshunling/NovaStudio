@@ -96,7 +96,14 @@ export function createLineBuffer() {
       let start = 0;
       let index = buffer.indexOf("\n", searchFrom);
       while (index >= 0) {
-        lines.push(buffer.slice(start, index));
+        const line = buffer.slice(start, index);
+        if (line.length > MAX_LINE_CHARS) {
+          console.warn(
+            `[transport] 单行输出超过 ${MAX_LINE_CHARS} 字符，已丢弃该行`,
+          );
+        } else {
+          lines.push(line);
+        }
         start = index + 1;
         index = buffer.indexOf("\n", start);
       }

@@ -86,12 +86,12 @@ export function registerFileTabSaver(
 
 /** 标签已关闭 / 修改已放弃：同时丢掉草稿、保存回调与未保存标记 */
 export function forgetFileTab(tabId: string): void {
-  const had =
-    dirtyTabs.delete(tabId) ||
-    savers.delete(tabId) ||
-    readFileDraft(tabId) !== undefined;
+  // 三项都要执行：短路会让标签为脏时漏删 saver 回调
+  const hadDirty = dirtyTabs.delete(tabId);
+  const hadSaver = savers.delete(tabId);
+  const hadDraft = readFileDraft(tabId) !== undefined;
   clearFileDraft(tabId);
-  if (had) notifyDirtyChange();
+  if (hadDirty || hadSaver || hadDraft) notifyDirtyChange();
 }
 
 /** 某个路径（或其下任意子路径）是否有未保存的文件草稿；返回命中的文件名 */

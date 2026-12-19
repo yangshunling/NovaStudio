@@ -280,10 +280,12 @@ export function TodosView() {
       toast.success(t("todos.toast.created"));
     } else if (editing) {
       const updated = await ipc.updateTodo(editing.id, draft);
-      if (updated) {
-        patchTodo(updated);
-        toast.success(t("todos.toast.saved"));
+      if (!updated) {
+        // 让 TodoEditorDialog 捕获并提示，保持弹窗打开，避免编辑内容静默丢失
+        throw new Error(t("common.recordGone"));
       }
+      patchTodo(updated);
+      toast.success(t("todos.toast.saved"));
     }
     setEditing(null);
   };
@@ -326,8 +328,12 @@ export function TodosView() {
     );
   };
 
-  const handleDrop = async (targetId: string, position: DragPosition) => {
-    const draggedId = draggingId;
+  const handleDrop = async (
+    targetId: string,
+    position: DragPosition,
+    explicitDraggedId?: string,
+  ) => {
+    const draggedId = explicitDraggedId ?? draggingId;
     resetDrag();
     if (!draggedId || draggedId === targetId || sort !== "manual") return;
 
@@ -383,11 +389,13 @@ export function TodosView() {
     if (index < 0) return;
     const target = siblings[direction === "up" ? index - 1 : index + 1];
     if (!target) return;
-    // 借用拖拽落点：上移放到前一项之前，下移放到后一项之后
+    // 借用拖拽落点：上移放到前一项之前，下移放到后一项之后（显式传入被移动项，
+    // 不能依赖 setDraggingId 后的旧闭包）
     setDraggingId(id);
     void handleDrop(
       target.id,
       direction === "up" ? "before" : "after",
+      id,
     );
   };
 

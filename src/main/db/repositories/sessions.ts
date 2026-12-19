@@ -294,33 +294,44 @@ export function readSessionMessagesPage(ctx: DbContext,
   },
 ): SessionMessagePage | null {
   const limit = Math.max(1, Math.min(500, Math.round(input.limit)));
-  // 锚点必须限定在当前会话内：跨会话的消息 id 不能参与本会话的分页定位
-  const anchor = input.beforeMessageId
-    ? (ctx.prepare(
-        "SELECT timestamp, rowid FROM messages WHERE id = ? AND session_id = ?",
-      ).get(
-        input.beforeMessageId,
-        sessionId,
-      ) as { timestamp: number; rowid: number } | undefined)
-    : undefined;
-
-  const rows = anchor
-    ? (ctx.prepare(
+  let rows: any[];
+  if (input.beforeMessageId) {
+    // 锚点必须限定在当前会话内：跨会话的消息 id 不能参与本会话的分页定位
+    const anchor = ctx.prepare(
+      "SELECT timestamp, rowid FROM messages WHERE id = ? AND session_id = ?",
+    ).get(
+      input.beforeMessageId,
+      sessionId,
+    ) as { timestamp: number; rowid: number } | undefined;
+    if (anchor) {
+      rows = ctx.prepare(
         `SELECT * FROM messages
          WHERE session_id = ? AND (timestamp < ? OR (timestamp = ? AND rowid < ?))
          ORDER BY timestamp DESC, rowid DESC LIMIT ?`,
-      ).all(sessionId, anchor.timestamp, anchor.timestamp, anchor.rowid, limit + 1) as any[])
-    : input.beforeTimestamp !== undefined
-      ? (ctx.prepare(
-          `SELECT * FROM messages
-           WHERE session_id = ? AND timestamp < ?
-           ORDER BY timestamp DESC, rowid DESC LIMIT ?`,
-        ).all(sessionId, input.beforeTimestamp, limit + 1) as any[])
-      : (ctx.prepare(
-          `SELECT * FROM messages
-           WHERE session_id = ?
-           ORDER BY timestamp DESC, rowid DESC LIMIT ?`,
-        ).all(sessionId, limit + 1) as any[]);
+      ).all(sessionId, anchor.timestamp, anchor.timestamp, anchor.rowid, limit + 1) as any[];
+    } else if (input.beforeTimestamp !== undefined) {
+      rows = ctx.prepare(
+        `SELECT * FROM messages
+         WHERE session_id = ? AND timestamp < ?
+         ORDER BY timestamp DESC, rowid DESC LIMIT ?`,
+      ).all(sessionId, input.beforeTimestamp, limit + 1) as any[];
+    } else {
+      // 游标失效（消息被删 / 跨会话）：返回空页，避免回落到最新页造成重复加载
+      return { messages: [], hasMore: false };
+    }
+  } else if (input.beforeTimestamp !== undefined) {
+    rows = ctx.prepare(
+      `SELECT * FROM messages
+       WHERE session_id = ? AND timestamp < ?
+       ORDER BY timestamp DESC, rowid DESC LIMIT ?`,
+    ).all(sessionId, input.beforeTimestamp, limit + 1) as any[];
+  } else {
+    rows = ctx.prepare(
+      `SELECT * FROM messages
+       WHERE session_id = ?
+       ORDER BY timestamp DESC, rowid DESC LIMIT ?`,
+    ).all(sessionId, limit + 1) as any[];
+  }
 
   if (rows.length === 0) return null;
   const hasMore = rows.length > limit;
@@ -377,23 +388,40 @@ export function markSessionHistoryComplete(ctx: DbContext, sessionId: string): v
 }
 
 /**
- * 刷新会话索引：更新时间戳、消息计数增量；首条消息时一并写标题。
+ * 按 messages 表实际行数重算会话消息数（只统计 user / assistant，
+ * system 分隔提示不计入）。消息落库后调用，避免调用方各自加减 delta 漂移。
+ */
+export function recountSessionMessages(ctx: DbContext, sessionId: string): void {
+  const now = Date.now();
+  ctx.prepare(
+    `UPDATE sessions
+     SET message_count = (
+           SELECT COUNT(*) FROM messages
+           WHERE session_id = ? AND role IN ('user', 'assistant')
+         ),
+         updated_at = ?
+     WHERE id = ?`,
+  ).run(sessionId, now, sessionId);
+}
+
+/**
+ * 刷新会话索引：更新时间戳，首条消息时一并写标题。
+ * 消息计数统一由 recountSessionMessages 按实际落库行数维护。
  * 对话正文不入库（由对应 Agent 的 provider 回放）。
  */
 export function touchSession(ctx: DbContext,
   sessionId: string,
-  opts?: { title?: string; countDelta?: number },
+  opts?: { title?: string },
 ): void {
   const now = Date.now();
-  const delta = opts?.countDelta ?? 0;
   if (opts?.title) {
     ctx.prepare(
-      "UPDATE sessions SET title = ?, updated_at = ?, message_count = message_count + ? WHERE id = ?",
-    ).run(opts.title, now, delta, sessionId);
+      "UPDATE sessions SET title = ?, updated_at = ? WHERE id = ?",
+    ).run(opts.title, now, sessionId);
   } else {
     ctx.prepare(
-      "UPDATE sessions SET updated_at = ?, message_count = message_count + ? WHERE id = ?",
-    ).run(now, delta, sessionId);
+      "UPDATE sessions SET updated_at = ? WHERE id = ?",
+    ).run(now, sessionId);
   }
 }
 

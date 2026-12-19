@@ -471,6 +471,8 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.error.cannotSetModel": "워크플로 / 자동화 세션에서는 모델을 수정할 수 없습니다",
   "chat.session.error.automationCannotSetModel": "자동화 작업 세션에서는 모델을 수정할 수 없습니다",
   "chat.session.error.cannotSwitchWorkspace": "워크플로 / 자동화 세션에서는 워크스페이스를 전환할 수 없습니다",
+  "chat.session.error.importHistoryFailed":
+    "워크스페이스를 전환하기 전에 이전 세션 기록을 가져오지 못했습니다: {{error}}",
   "chat.session.error.runningCannotSwitchWorkspace":
     "세션이 실행 중입니다. 먼저 중지한 후 워크스페이스를 전환하세요",
   "chat.session.marker.switchedWorkspace":

@@ -714,13 +714,6 @@ export function Sidebar({
           className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
         >
           <SidebarItem
-            icon={<Bot className="h-4 w-4 shrink-0" />}
-            label={tr("sidebar.items.agents")}
-            collapsed={collapsed}
-            active={viewMode === "agents"}
-            onClick={() => setViewMode("agents")}
-          />
-          <SidebarItem
             icon={
               memoryBuilding ? (
                 <Spinner className="h-4 w-4 shrink-0 text-accent" />
@@ -749,6 +742,13 @@ export function Sidebar({
             collapsed={collapsed}
             active={viewMode === "usage"}
             onClick={() => setViewMode("usage")}
+          />
+          <SidebarItem
+            icon={<Bot className="h-4 w-4 shrink-0" />}
+            label={tr("sidebar.items.agents")}
+            collapsed={collapsed}
+            active={viewMode === "agents"}
+            onClick={() => setViewMode("agents")}
           />
         </div>
       </div>

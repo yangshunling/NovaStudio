@@ -32,6 +32,7 @@ import type { DbContext } from "../db/context";
 import { getDigitalEmployee } from "../db/repositories/employees";
 import {
   getSession,
+  recountSessionMessages,
   setSessionConfigDir,
   touchSession,
 } from "../db/repositories/sessions";
@@ -54,6 +55,10 @@ import {
   push as defaultPush,
 } from "../ipc/push";
 import { prepareSessionChatRun as defaultPrepareSessionChatRun } from "./runtime";
+import {
+  clearSessionPreparing,
+  markSessionPreparing,
+} from "./active-sends";
 import { generateSessionTitle as defaultGenerateSessionTitle } from "./title";
 
 /** 单条消息的图片上限：与渲染层输入区保持一致 */
@@ -350,9 +355,9 @@ export function createChatSender({
           titleSource.slice(0, SESSION_TITLE_MAX_CHARS)
         : undefined;
     if (recordUser) {
+      // 计数由消息落库后的 recountSessionMessages 统一维护，这里只刷新索引
       touchSession(ctx, sessionId, {
         ...(fallbackTitle ? { title: fallbackTitle } : {}),
-        countDelta: 1,
       });
     }
 
@@ -453,7 +458,9 @@ export function createChatSender({
       }
 
       let collected: AgentEvent[] = [];
-      const outcome = await service.run({
+      let outcome: RunOutcome;
+      try {
+        outcome = await service.run({
         sessionId,
         prompt,
         ...(isFirstTurn
@@ -491,24 +498,23 @@ export function createChatSender({
           collected = appendEvent(collected, event);
         },
       });
+      } catch (err) {
+        // service.run 意外失败也要返回失败结果，不让异常逃逸到 IPC
+        recountSessionMessages(ctx, sessionId);
+        pushRoutingEnd();
+        flushEvents();
+        return { ok: false, error: errorMessage(err) };
+      }
+      // 每轮结束按实际落库消息数重算计数：多轮 / 中断 / 失败都不会漂移
+      recountSessionMessages(ctx, sessionId);
 
       if (outcome.canceled) {
-        // 取消发生在 touchSession 之后、用户消息落库之前：撤回计数
-        if (isFirstTurn && recordUser) touchSession(ctx, sessionId, { countDelta: -1 });
         pushRoutingEnd();
         flushEvents();
         push("agent:aborted", { sessionId });
         return { ok: true, exitCode: -1, duration: 0, canceled: true };
       }
       if (!outcome.ok) {
-        /*
-         * 运行没起来：只有用户消息确实没有落库时才撤回计数。
-         * provider.start 失败时服务层已先写入用户消息，此时减计数会让
-         * message_count 与真实消息数长期不一致。
-         */
-        if (isFirstTurn && recordUser && !outcome.userMessagePersisted) {
-          touchSession(ctx, sessionId, { countDelta: -1 });
-        }
         pushRoutingEnd();
         return { ok: false, error: outcome.error ?? t("agents.error.runFailed") };
       }
@@ -560,7 +566,6 @@ export function createChatSender({
 
     // 被用户中断的会话不记为完成：推送独立的 aborted 终态
     if (!outcome.aborted) {
-      if (recordUser) touchSession(ctx, sessionId, { countDelta: 1 });
       push("agent:done", {
         sessionId,
         exitCode: outcome.exitCode,
@@ -585,10 +590,12 @@ export function createChatSender({
         return { ok: false, error: t("agents.error.sessionBusy") };
       }
       pendingSends.add(input.sessionId);
+      markSessionPreparing(input.sessionId);
       try {
         return await sendAgent(input);
       } finally {
         pendingSends.delete(input.sessionId);
+        clearSessionPreparing(input.sessionId);
         canceling.delete(input.sessionId);
       }
     },

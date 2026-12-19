@@ -9,8 +9,8 @@
  * 文件没有逃出 attachments 目录。
  */
 
-import { createHash } from "node:crypto";
-import { access, mkdir, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { access, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { AgentEvent, ImagePayload } from "../../shared/types";
 import { sessionRuntimeDir } from "../sessions/runtime";
@@ -60,10 +60,19 @@ async function saveImage(
   await mkdir(dir, { recursive: true });
 
   const file = join(dir, filename);
+  // 内容寻址：先写临时文件再原子 rename，读者要么看不到文件，要么看到完整文件
+  const temp = `${file}.${process.pid}.${randomUUID()}.tmp`;
   try {
-    await access(file);
-  } catch {
-    await writeFile(file, Buffer.from(base64, "base64"));
+    await writeFile(temp, Buffer.from(base64, "base64"));
+    await rename(temp, file);
+  } catch (err) {
+    await rm(temp, { force: true }).catch(() => {});
+    try {
+      // 并发写入同一 hash：目标已存在且内容一致，视为成功
+      await access(file);
+    } catch {
+      throw err;
+    }
   }
 
   return `${sessionId}/${filename}`;

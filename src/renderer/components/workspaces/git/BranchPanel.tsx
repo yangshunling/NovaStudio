@@ -160,7 +160,12 @@ export function NewBranchDialog({
           placeholder="feature/my-change"
           autoFocus
           onKeyDown={(event) => {
-            if (event.key === "Enter") onCreate();
+            // 中文输入法选词的回车不能当提交
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+            if (event.key === "Enter") {
+              event.preventDefault();
+              if (!createBusy && !operationBusy) onCreate();
+            }
           }}
         />
       </Field>

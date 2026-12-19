@@ -15,6 +15,14 @@ test("splitArgs 支持单双引号", () => {
   ]);
 });
 
+test("splitArgs 支持引号嵌在参数中与反斜杠转义", () => {
+  assert.deepEqual(splitArgs(`--flag="a b" "x\\"y" 'c d'`), [
+    "--flag=a b",
+    'x"y',
+    "c d",
+  ]);
+});
+
 test("parseKeyValueLines 忽略空行、注释与无等号行", () => {
   assert.deepEqual(
     parseKeyValueLines("\n# 注释\nTOKEN=${MCP_TOKEN}\nBROKEN\nLOG=info\n"),

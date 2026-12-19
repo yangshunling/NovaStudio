@@ -42,6 +42,15 @@ export function ensureDataDirs(): void {
 // 路径包含校验
 // ============================================================================
 
+/**
+ * 路径比较用的归一化：统一 `/` 分隔、去尾部斜杠；仅 Windows 忽略大小写。
+ * 项目查重与终端工作区校验共用，避免在大小写敏感平台误判重复。
+ */
+export function normalizePathForCompare(value: string): string {
+  const normalized = value.replace(/\\/g, "/").replace(/\/+$/, "");
+  return process.platform === "win32" ? normalized.toLowerCase() : normalized;
+}
+
 /** target 是否位于 root 内（仅字符串层面，不解析符号链接） */
 export function isInside(root: string, target: string): boolean {
   const rel = relative(root, target);

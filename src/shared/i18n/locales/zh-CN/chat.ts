@@ -471,6 +471,8 @@ export const chat = {
   "chat.session.error.cannotSetModel": "工作流 / 自动化会话不能修改模型",
   "chat.session.error.automationCannotSetModel": "自动化任务的会话不能修改模型",
   "chat.session.error.cannotSwitchWorkspace": "工作流 / 自动化会话不能切换工作区",
+  "chat.session.error.importHistoryFailed":
+    "切换工作区前导入旧会话历史失败：{{error}}",
   "chat.session.error.runningCannotSwitchWorkspace":
     "会话正在运行，请先停止再切换工作区",
   "chat.session.marker.switchedWorkspace":

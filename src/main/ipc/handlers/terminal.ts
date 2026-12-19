@@ -11,12 +11,7 @@ import { listProjects } from "../../db/repositories/projects";
 import type { TerminalManager } from "../../terminal/manager";
 import { handle } from "../register";
 import { t } from "../../i18n";
-
-/** 路径归一化：Windows 下大小写与分隔符都不敏感 */
-function normalizePath(value: string): string {
-  const trimmed = value.replace(/\\/g, "/").replace(/\/+$/, "");
-  return process.platform === "win32" ? trimmed.toLowerCase() : trimmed;
-}
+import { normalizePathForCompare as normalizePath } from "../../utils/paths";
 
 /** 校验 cwd 属于某个已登记的工作区；不存在时直接拒绝 */
 function resolveWorkspaceCwd(cwd: string | undefined): string {

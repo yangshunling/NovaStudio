@@ -10,26 +10,24 @@
 
 import { useRef } from "react";
 
-export function useDialogFocusRestore(open = true) {
+export function useDialogFocusRestore() {
   const contentRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
-  const wasOpenRef = useRef(false);
-
-  // 在 render 阶段记录（Radix 的自动聚焦发生在 commit 之后的 effect 里）
-  if (open && !wasOpenRef.current) {
-    wasOpenRef.current = true;
-    previousFocusRef.current =
-      document.activeElement instanceof HTMLElement &&
-      document.activeElement !== document.body
-        ? document.activeElement
-        : null;
-  } else if (!open) {
-    wasOpenRef.current = false;
-  }
 
   const onOpenAutoFocus = (event: Event) => {
     event.preventDefault();
     const panel = contentRef.current;
+    const active = document.activeElement;
+    // 在打开回调里记录触发元素（此前仍聚焦在打开前的控件上）；
+    // 若内部 autoFocus 已把焦点放进面板内，则保留原有记录
+    if (
+      active instanceof HTMLElement &&
+      active !== document.body &&
+      active !== document.documentElement &&
+      !panel?.contains(active)
+    ) {
+      previousFocusRef.current = active;
+    }
     if (panel && !panel.contains(document.activeElement)) panel.focus();
   };
 

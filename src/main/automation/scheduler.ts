@@ -28,7 +28,7 @@ import type { DbContext } from "../db/context";
 import { getAutomationTask, listAutomationTasks, updateAutomationTask } from "../db/repositories/automation";
 import { getDigitalEmployee } from "../db/repositories/employees";
 import { getProject } from "../db/repositories/projects";
-import { createSession, setSessionConfigDir, touchSession } from "../db/repositories/sessions";
+import { createSession, setSessionConfigDir } from "../db/repositories/sessions";
 import { getSetting } from "../db/repositories/settings";
 import { t } from "../i18n";
 
@@ -211,7 +211,6 @@ export function createScheduler(
       employee?.id ?? null,
     );
     patchTask(task.id, { sessionId: session.id });
-    touchSession(ctx, session.id, { countDelta: 1 });
 
     // 与聊天一致：按执行人物化运行时（配置目录 / MCP / 技能 / 系统提示词）
     let run: Awaited<ReturnType<typeof prepareSessionChatRun>>;
@@ -237,11 +236,6 @@ export function createScheduler(
      * 绝不能继续调用 agentService.run 浪费一次完整的模型调用。
      */
     if (stopped || stopping.has(task.id)) {
-      try {
-        touchSession(ctx, session.id, { countDelta: -1 });
-      } catch {
-        // 退出竞态下数据库可能已关闭，忽略
-      }
       return;
     }
 
@@ -295,7 +289,6 @@ export function createScheduler(
       return;
     }
 
-    touchSession(ctx, session.id, { countDelta: 1 });
     emit("agent:done", {
       sessionId: session.id,
       exitCode: outcome.exitCode,

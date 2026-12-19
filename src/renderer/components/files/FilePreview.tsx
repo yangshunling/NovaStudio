@@ -987,6 +987,11 @@ function DocumentPreview({
   const t = useT();
   const [imageError, setImageError] = useState(false);
 
+  // 重新读取 / 内容变化时清掉上一次的渲染失败状态，允许重试
+  useEffect(() => {
+    setImageError(false);
+  }, [reloadKey, content, live]);
+
   if (kind === "markdown") {
     return (
       <div className="h-full overflow-y-auto p-section">

@@ -257,10 +257,16 @@ export function getHighlighter(): Promise<HighlighterCore> {
     themes: [...new Set(Object.values(THEMES))],
     langs: LANGS,
     engine: createOnigurumaEngine(() => import("shiki/wasm")),
-  }).then((h) => {
-    highlighter = h;
-    return h;
-  });
+  })
+    .then((h) => {
+      highlighter = h;
+      return h;
+    })
+    .catch((err) => {
+      // 初始化失败后清空缓存，下次调用还能重试，避免永久禁用高亮
+      initPromise = null;
+      throw err;
+    });
 
   return initPromise;
 }

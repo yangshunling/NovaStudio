@@ -199,13 +199,24 @@ const detailCache = new Map<
   { at: number; value: GitStatusDetail }
 >();
 const detailInflight = new Map<string, Promise<GitStatusDetail>>();
+/** 缓存版本：失效时递增，旧读请求返回后不再把过期结果写回缓存 */
+let gitCacheEpoch = 0;
+const detailCwdVersions = new Map<string, number>();
+
+function cacheVersionOf(cwd: string): string {
+  return `${gitCacheEpoch}:${detailCwdVersions.get(cwd) ?? 0}`;
+}
 
 export function invalidateGitCaches(cwd?: string): void {
   if (cwd) {
     detailCache.delete(cwd);
+    detailInflight.delete(cwd);
+    detailCwdVersions.set(cwd, (detailCwdVersions.get(cwd) ?? 0) + 1);
     return;
   }
   detailCache.clear();
+  detailInflight.clear();
+  gitCacheEpoch += 1;
 }
 
 export async function readStatusDetail(cwd: string): Promise<GitStatusDetail> {
@@ -217,13 +228,17 @@ export async function readStatusDetail(cwd: string): Promise<GitStatusDetail> {
   const pending = detailInflight.get(cwd);
   if (pending) return pending;
 
+  const version = cacheVersionOf(cwd);
   const promise = computeStatusDetail(cwd)
     .then((value) => {
-      detailCache.set(cwd, { at: Date.now(), value });
+      // 计算期间被写操作失效过：结果可能已过期，只返回不写回缓存
+      if (cacheVersionOf(cwd) === version) {
+        detailCache.set(cwd, { at: Date.now(), value });
+      }
       return value;
     })
     .finally(() => {
-      detailInflight.delete(cwd);
+      if (detailInflight.get(cwd) === promise) detailInflight.delete(cwd);
     });
   detailInflight.set(cwd, promise);
   return promise;
