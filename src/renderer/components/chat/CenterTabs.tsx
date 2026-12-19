@@ -9,17 +9,13 @@
  * - 中键：直接关闭当前标签
  */
 
-import { useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from "react";
 import {
-  ChevronLeft,
-  ChevronRight,
   MessageSquare,
   Pencil,
   Plus,
   SquareTerminal,
-  Trash2,
   X,
-  XCircle,
 } from "lucide-react";
 import { useFileViewerStore } from "../../stores/fileViewer";
 import { useTerminalStore } from "../../stores/terminal";
@@ -27,12 +23,15 @@ import { FileTypeIcon } from "../ui/FileTypeIcon";
 import { Tooltip } from "../ui/Tooltip";
 import { IconAction } from "../ui/IconAction";
 import { Input } from "../ui/Field";
-import { MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
+import { MenuItem } from "../ui/Menu";
+import { TabActionsMenu, tabPointerHandlers } from "../ui/TabContextMenu";
 import { useContextMenu } from "../../hooks/useContextMenu";
 import { useT } from "../../i18n";
 import { confirmDialog } from "../../stores/confirm";
+import { requestComposerFocus } from "../../lib/chat-events";
+import { nextTerminalName } from "../terminal/terminal-name";
 import {
-  confirmDiscardFileChanges,
+  resolveFileChanges,
   getFileDirtyVersion,
   isFileTabDirty,
   subscribeFileDirty,
@@ -52,11 +51,17 @@ export function CenterTabs() {
   useSyncExternalStore(subscribeFileDirty, getFileDirtyVersion);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
+  const renameInputRef = useRef<HTMLInputElement>(null);
 
   const startRename = (id: string, name: string) => {
     setRenamingId(id);
     setRenameValue(name);
   };
+
+  // 进入重命名时全选原名：直接打字即可替换，而不是追加在末尾
+  useEffect(() => {
+    if (renamingId) renameInputRef.current?.select();
+  }, [renamingId]);
   const commitRename = () => {
     if (renamingId) renameTerminal(renamingId, renameValue);
     setRenamingId(null);
@@ -67,17 +72,10 @@ export function CenterTabs() {
     const base =
       terminals.find((tab) => tab.id === activeTabId) ??
       terminals[terminals.length - 1];
-    const used = new Set(terminals.map((tab) => tab.name));
-    let index = terminals.length + 1;
-    let name = t("chat.tabs.terminalName", { index });
-    while (used.has(name)) {
-      index += 1;
-      name = t("chat.tabs.terminalName", { index });
-    }
     const id = openTerminal({
       workspaceId: base?.workspaceId ?? null,
       cwd: base?.cwd ?? "",
-      name,
+      name: nextTerminalName(terminals, t),
       forceNew: true,
     });
     activateTab(id);
@@ -97,11 +95,20 @@ export function CenterTabs() {
     ...terminals.map((tab) => ({ id: tab.id, kind: "terminal" as const })),
   ];
 
-  /** 切换中心标签（对话 / 文件 / 终端）前确认：活动文件可能有未保存草稿 */
+  /**
+   * 切换中心标签（对话 / 文件 / 终端）。
+   * 文件草稿由 FilePreview 按标签缓存，切走再切回来会自动恢复，
+   * 因此切换标签不需要弹「保存 / 放弃」确认；只有真正关闭标签时才确认。
+   */
   const requestActivate = async (id: string | null) => {
-    if (id === activeTabId) return;
-    if (activeTabId && !(await confirmDiscardFileChanges([activeTabId]))) return;
+    if (id === activeTabId) {
+      // 已在「对话」标签：点它就是为了回到输入框
+      if (id === null) requestComposerFocus();
+      return;
+    }
     activateTab(id);
+    // 切回「对话」标签后把焦点交给输入框，省去再点一次
+    if (id === null) requestComposerFocus();
   };
 
   /**
@@ -121,7 +128,7 @@ export function CenterTabs() {
     // 文件标签里可能有编辑中未保存的草稿
     if (
       fileIds.length > 0 &&
-      !(await confirmDiscardFileChanges(fileIds))
+      !(await resolveFileChanges(fileIds))
     ) {
       return;
     }
@@ -165,6 +172,8 @@ export function CenterTabs() {
 
     if (forcedActive !== undefined) activateTab(forcedActive);
     else if (nextActive !== activeTabId) activateTab(nextActive);
+    // 关闭最后一个标签回落到对话时，焦点直接交给输入框
+    if ((forcedActive ?? nextActive) === null) requestComposerFocus();
   };
 
   const closeOne = (id: string) => void closeIds(new Set([id]));
@@ -173,19 +182,11 @@ export function CenterTabs() {
     showMenu(id, event);
   };
 
-  const tabHandlers = (id: string) => ({
-    onContextMenu: (event: ReactMouseEvent) => openMenu(event, id),
-    // 中键按下时阻止 Chromium 的自动滚动，抬起后再关闭标签
-    onMouseDown: (event: ReactMouseEvent) => {
-      if (event.button === 1) event.preventDefault();
-    },
-    onAuxClick: (event: ReactMouseEvent) => {
-      if (event.button === 1) {
-        event.preventDefault();
-        closeOne(id);
-      }
-    },
-  });
+  const tabHandlers = (id: string) =>
+    tabPointerHandlers({
+      onContextMenu: (event) => openMenu(event, id),
+      onMiddleClick: () => closeOne(id),
+    });
 
   const chipClass = (active: boolean) =>
     `ui-press flex h-7 shrink-0 items-center gap-1.5 rounded-sm px-2.5 ui-type-note transition-colors ${
@@ -268,12 +269,15 @@ export function CenterTabs() {
             >
               {renaming ? (
                 <Input
+                  ref={renameInputRef}
                   size="xs"
                   autoFocus
                   value={renameValue}
                   onChange={(event) => setRenameValue(event.target.value)}
                   onBlur={commitRename}
                   onKeyDown={(event) => {
+                    // 中文输入法选词的回车 / Esc 属于输入法
+                    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                     if (event.key === "Enter") {
                       event.preventDefault();
                       commitRename();
@@ -336,12 +340,21 @@ export function CenterTabs() {
       </div>
 
       {menu && menuIndex >= 0 && (
-        <MenuPanel onClose={closeMenu}
+        <TabActionsMenu
           x={menu.x}
           y={menu.y}
-        >
-          {allTabs[menuIndex]?.kind === "terminal" && (
-            <>
+          onCloseMenu={closeMenu}
+          index={menuIndex}
+          total={allTabs.length}
+          labels={{
+            close: t("chat.tabs.close"),
+            closeOthers: t("chat.tabs.closeOthers"),
+            closeLeft: t("chat.tabs.closeLeft"),
+            closeRight: t("chat.tabs.closeRight"),
+            closeAll: t("chat.tabs.closeAll"),
+          }}
+          leadingItems={
+            allTabs[menuIndex]?.kind === "terminal" ? (
               <MenuItem
                 icon={Pencil}
                 label={t("chat.tabs.renameTerminal")}
@@ -351,63 +364,29 @@ export function CenterTabs() {
                   closeMenu();
                 }}
               />
-              <MenuSeparator />
-            </>
-          )}
-          <MenuItem
-            icon={X}
-            label={t("chat.tabs.close")}
-            onClick={() => {
-              closeOne(menu.value);
-              closeMenu();
-            }}
-          />
-          <MenuItem
-            icon={XCircle}
-            label={t("chat.tabs.closeOthers")}
-            disabled={allTabs.length <= 1}
-            onClick={() => {
-              const others = allTabs
-                .filter((tab) => tab.id !== menu.value)
-                .map((tab) => tab.id);
-              void closeIds(new Set(others), menu.value);
-              closeMenu();
-            }}
-          />
-          <MenuSeparator />
-          <MenuItem
-            icon={ChevronLeft}
-            label={t("chat.tabs.closeLeft")}
-            disabled={menuIndex === 0}
-            onClick={() => {
-              void closeIds(
-                new Set(allTabs.slice(0, menuIndex).map((tab) => tab.id)),
-              );
-              closeMenu();
-            }}
-          />
-          <MenuItem
-            icon={ChevronRight}
-            label={t("chat.tabs.closeRight")}
-            disabled={menuIndex === allTabs.length - 1}
-            onClick={() => {
-              void closeIds(
-                new Set(allTabs.slice(menuIndex + 1).map((tab) => tab.id)),
-              );
-              closeMenu();
-            }}
-          />
-          <MenuSeparator />
-          <MenuItem
-            icon={Trash2}
-            label={t("chat.tabs.closeAll")}
-            danger
-            onClick={() => {
-              void closeIds(new Set(allTabs.map((tab) => tab.id)));
-              closeMenu();
-            }}
-          />
-        </MenuPanel>
+            ) : undefined
+          }
+          onCloseOne={() => closeOne(menu.value)}
+          onCloseOthers={() => {
+            const others = allTabs
+              .filter((tab) => tab.id !== menu.value)
+              .map((tab) => tab.id);
+            void closeIds(new Set(others), menu.value);
+          }}
+          onCloseLeft={() =>
+            void closeIds(
+              new Set(allTabs.slice(0, menuIndex).map((tab) => tab.id)),
+            )
+          }
+          onCloseRight={() =>
+            void closeIds(
+              new Set(allTabs.slice(menuIndex + 1).map((tab) => tab.id)),
+            )
+          }
+          onCloseAll={() =>
+            void closeIds(new Set(allTabs.map((tab) => tab.id)))
+          }
+        />
       )}
     </div>
   );

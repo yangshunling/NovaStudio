@@ -15,6 +15,7 @@ import { Command } from "cmdk";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Boxes } from "lucide-react";
 import { cn } from "../../lib/cn";
+import { requestComposerFocus } from "../../lib/chat-events";
 import { Input } from "../ui/Field";
 import {
   SELECTOR_ITEM_CLASS,
@@ -154,12 +155,15 @@ export function ModelSelector() {
     setCustomOpen(false);
     setCustomValue("");
     const normalized = next === null ? null : normalizeModel(next);
-    if (normalized === value) return;
-    try {
-      await setModel(normalized);
-    } catch (err) {
-      toast.error(errorMessage(err));
+    if (normalized !== value) {
+      try {
+        await setModel(normalized);
+      } catch (err) {
+        toast.error(errorMessage(err));
+      }
     }
+    // 选完模型回到输入框继续输入
+    requestComposerFocus();
   };
 
   /** 可选择的条目：0 = 跟随默认，1..n = 模型 */
@@ -332,8 +336,16 @@ export function ModelSelector() {
                   value={customValue}
                   onChange={(e) => setCustomValue(e.target.value)}
                   onKeyDown={(e) => {
-                    // 自定义输入自己处理回车，方向键不再驱动上方列表
-                    e.stopPropagation();
+                    // 只截住方向键与回车，避免驱动上方列表；Esc 仍交给 Popover 关闭
+                    if (
+                      e.key === "ArrowDown" ||
+                      e.key === "ArrowUp" ||
+                      e.key === "Enter"
+                    ) {
+                      e.stopPropagation();
+                    }
+                    // 中文输入法选词的回车不能当提交
+                    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                     if (e.key === "Enter" && customValue.trim()) {
                       void activate(customValue.trim());
                     }

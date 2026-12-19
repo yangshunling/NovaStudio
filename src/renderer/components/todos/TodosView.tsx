@@ -51,6 +51,7 @@ import {
   formatDateLabel,
   groupTodos,
   isOverdue,
+  orderVisibleTodos,
   sortOptions,
   sortTodos,
   type DueBucket,
@@ -212,51 +213,17 @@ export function TodosView() {
     });
   }, [todos, filter, query, activeTags, selectedDate]);
 
-  const pendingGroups = useMemo(() => {
-    if (filter === "done" || selectedDate !== null) return [];
-    if (filter === "all") {
-      // 「全部」里已完成条目沉到各分组末尾，避免和未完成条目交错
-      const pendingItems = sortTodos(
-        visible.filter((item) => !item.done),
-        sort,
-      );
-      const doneItems = visible
-        .filter((item) => item.done)
-        .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
-      return groupTodos([...pendingItems, ...doneItems], Date.now(), locale);
-    }
-    return groupTodos(sortTodos(visible, sort), Date.now(), locale);
-  }, [visible, filter, sort, selectedDate, locale]);
+  const { pendingForGroups, dayList, doneList } = useMemo(
+    () => orderVisibleTodos(visible, filter, sort, selectedDate),
+    [visible, filter, sort, selectedDate],
+  );
 
-  /** 选中某天时，左侧只渲染这一天的条目 */
-  const dayList = useMemo(() => {
-    if (selectedDate === null) return [];
-    if (filter === "done") {
-      return [...visible].sort(
-        (a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0),
-      );
-    }
-    if (filter === "all") {
-      const pendingItems = sortTodos(
-        visible.filter((item) => !item.done),
-        sort,
-      );
-      const doneItems = visible
-        .filter((item) => item.done)
-        .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
-      return [...pendingItems, ...doneItems];
-    }
-    return sortTodos(visible, sort);
-  }, [selectedDate, visible, filter, sort]);
-
-  const doneList = useMemo(
+  const pendingGroups = useMemo(
     () =>
-      filter === "done"
-        ? [...visible].sort(
-            (a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0),
-          )
-        : [],
-    [visible, filter],
+      filter === "done" || selectedDate !== null
+        ? []
+        : groupTodos(pendingForGroups, Date.now(), locale),
+    [pendingForGroups, filter, selectedDate, locale],
   );
 
   const patchTodo = (updated: TodoItem) => {
@@ -610,7 +577,7 @@ export function TodosView() {
                         value={sort}
                         onChange={(value) => setSort(value as TodoSort)}
                         options={sortOptions(locale)}
-                        className="ui-type-note text-text-secondary"
+                        className="h-control-sm ui-type-note text-text-secondary"
                         minMenuWidth={160}
                         aria-label={t("todos.sortAria")}
                       />

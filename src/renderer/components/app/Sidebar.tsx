@@ -11,7 +11,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { useChatStore } from "../../stores/chat";
+import { useFileViewerStore } from "../../stores/fileViewer";
 import { ipc } from "../../lib/ipc";
+import { requestComposerFocus } from "../../lib/chat-events";
 import {
   refreshWorkflowRuns,
   registerWorkflowRunLoader,
@@ -523,7 +525,17 @@ export function Sidebar({
             label={tr("sidebar.items.sessions")}
             collapsed={collapsed}
             active={viewMode === "chat"}
-            onClick={() => setViewMode("chat")}
+            onClick={() => {
+              // 点「会话管理」就是为了输入：切回会话页后把焦点交给输入框
+              void (async () => {
+                await setViewMode("chat");
+                // 切页可能因未保存确认被取消，只有确实停在会话页才聚焦
+                if (useChatStore.getState().viewMode !== "chat") return;
+                // 如果中心区正停在文件 / 终端标签，先切回「对话」标签
+                useFileViewerStore.getState().activateTab(null);
+                requestComposerFocus();
+              })();
+            }}
             dot={pendingPermissions > 0 ? "error" : undefined}
             hint={
               pendingPermissions > 0
@@ -545,7 +557,15 @@ export function Sidebar({
             label={tr("sidebar.items.groups")}
             collapsed={collapsed}
             active={viewMode === "groups"}
-            onClick={() => setViewMode("groups")}
+            onClick={() => {
+              // 与「会话管理」一致：切回群聊后直接落到输入框
+              void (async () => {
+                await setViewMode("groups");
+                if (useChatStore.getState().viewMode !== "groups") return;
+                useFileViewerStore.getState().activateTab(null);
+                requestComposerFocus();
+              })();
+            }}
             running={runningGroupCount > 0}
             hint={
               runningGroupCount > 0

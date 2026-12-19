@@ -26,6 +26,7 @@ import {
 } from "../../stores/assets";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { useUnsavedGuard } from "../../lib/unsaved-guard";
 import { countUsage } from "../../stores/employees";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
@@ -170,6 +171,8 @@ export function KnowledgeView() {
     }
 
     let cancelled = false;
+    // 切换知识库 / 目录的瞬间就清空勾选：旧路径属于上一个位置，不能带过去
+    setSelectedPaths(new Set());
     setDocsLoading(true);
     setDocsError(null);
     ipc
@@ -258,6 +261,7 @@ export function KnowledgeView() {
   }, [reload]);
 
   const selectBase = (id: string) => {
+    setSelectedPaths(new Set());
     setSelectedId(id);
     setSubPath("");
   };
@@ -407,15 +411,15 @@ export function KnowledgeView() {
                   onClick={() => setCreateOpen(true)}
                 />
               }
-            >
-              <div className="px-1 pb-2">
+              toolbar={
                 <SearchInput
                   widthClass="w-full"
                   value={baseQuery}
                   onChange={setBaseQuery}
                   placeholder={t("assets.kb.searchPlaceholder")}
                 />
-              </div>
+              }
+            >
               {filteredBases.length === 0 ? (
                 <FilterEmpty
                   title={t("assets.kb.filterEmpty", { query: baseQuery.trim() })}
@@ -592,6 +596,7 @@ export function KnowledgeView() {
                             type="button"
                             onClick={() => {
                               if (document.isDirectory) {
+                                setSelectedPaths(new Set());
                                 setSubPath(document.relativePath);
                               } else if (selectedId) {
                                 void openPreview({
@@ -654,8 +659,8 @@ export function KnowledgeView() {
                 )}
               </PageBody>
 
-              {/* 批量操作条 */}
-              {selectedPaths.size > 0 && (
+              {/* 批量操作条：加载中 / 加载失败时隐藏，避免对旧勾选误操作 */}
+              {selectedPaths.size > 0 && !docsLoading && !docsError && (
                 <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-surface-2 px-card py-2">
                   <span className="ui-type-note text-text-secondary">
                     {t("assets.kb.selectedCount", {
@@ -1043,31 +1048,23 @@ function KnowledgeFormModal({
   });
 
   /** 遮罩 / Esc / 取消：有未保存修改时先确认 */
-  const requestClose = async () => {
-    if (busy) return;
-    if (!dirty) {
-      onClose();
-      return;
-    }
-    const confirmed = await confirmDialog({
-      title: t("common.discardTitle"),
-      message: t("assets.kb.formDiscardMsg"),
-      confirmLabel: t("common.discardConfirm"),
-      tone: "danger",
-    });
-    if (confirmed) onClose();
-  };
+  const requestClose = useDiscardGuard({
+    busy,
+    dirty,
+    message: t("assets.kb.formDiscardMsg"),
+    onClose,
+  });
 
   const handleSubmit = async () => {
-    if (busy) return;
+    if (busy || !name.trim()) return;
     setBusy(true);
     setError(null);
     try {
       const result =
         mode === "create"
-          ? await ipc.createKnowledgeBase(name, description)
+          ? await ipc.createKnowledgeBase(name.trim(), description)
           : asset
-            ? await ipc.updateKnowledgeBase(asset.id, name, description)
+            ? await ipc.updateKnowledgeBase(asset.id, name.trim(), description)
             : { ok: false as const, error: t("assets.kb.notExist") };
 
       if (!result.ok) {
@@ -1110,7 +1107,12 @@ function KnowledgeFormModal({
             value={name}
             onChange={(event) => setName(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") void handleSubmit();
+              // 中文输入法选词的回车不能当提交
+              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+              if (event.key === "Enter") {
+                event.preventDefault();
+                void handleSubmit();
+              }
             }}
             placeholder={t("assets.kb.namePlaceholder")}
           />
@@ -1137,7 +1139,7 @@ function KnowledgeFormModal({
       )}
 
       <DialogActions>
-        <Button onClick={() => void requestClose()}>
+        <Button onClick={() => void requestClose()} disabled={busy}>
           {t("common.cancel")}
         </Button>
         <Button
@@ -1182,6 +1184,16 @@ function FolderFormModal({
     }
   }, [open]);
 
+  const dirty = open && name.trim().length > 0;
+
+  /** 遮罩 / Esc / 取消：已输入文件夹名时先确认，保存中不允许关闭 */
+  const requestClose = useDiscardGuard({
+    busy,
+    dirty,
+    message: t("assets.kb.formDiscardMsg"),
+    onClose,
+  });
+
   const handleCreate = async () => {
     if (busy || !name.trim()) return;
     setBusy(true);
@@ -1204,6 +1216,7 @@ function FolderFormModal({
     <Dialog
       open={open}
       onClose={onClose}
+      requestClose={requestClose}
       title={t("assets.kb.newFolder")}
       width="sm"
       description={t("assets.kb.folderParent", {
@@ -1224,14 +1237,21 @@ function FolderFormModal({
             if (error) setError(null);
           }}
           onKeyDown={(event) => {
-            if (event.key === "Enter") void handleCreate();
+            // 中文输入法选词的回车不能当提交
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+            if (event.key === "Enter") {
+              event.preventDefault();
+              void handleCreate();
+            }
           }}
           placeholder={t("assets.kb.folderPlaceholder")}
         />
       </Field>
 
       <DialogActions>
-        <Button onClick={onClose}>{t("common.cancel")}</Button>
+        <Button onClick={() => void requestClose()} disabled={busy}>
+          {t("common.cancel")}
+        </Button>
         <Button
           variant="primary"
           onClick={() => void handleCreate()}

@@ -71,45 +71,23 @@ export function permissionModeDescription(
   return key ? translate(locale, key) : "";
 }
 
-/** 按指定语言生成权限模式候选列表（默认 zh-CN，保持与既有调用方兼容） */
+/** 权限模式值的展示顺序（与旧版选项列表保持一致） */
+const PERMISSION_MODE_VALUES = [
+  "default",
+  "auto",
+  "acceptEdits",
+  "plan",
+  "dontAsk",
+  "bypassPermissions",
+] as const;
+
+/** 按指定语言生成权限模式候选列表 */
 export function getPermissionModeOptions(
   locale: Locale = "zh-CN",
 ): readonly PermissionModeOption[] {
-  return PERMISSION_MODE_OPTIONS.map((option) => ({
-    ...option,
-    description: permissionModeDescription(option.value, locale),
+  return PERMISSION_MODE_VALUES.map((value) => ({
+    value,
+    label: value,
+    description: permissionModeDescription(value, locale),
   }));
 }
-
-export const PERMISSION_MODE_OPTIONS: readonly PermissionModeOption[] = [
-  {
-    value: "default",
-    label: "default",
-    description: permissionModeDescription("default"),
-  },
-  {
-    value: "auto",
-    label: "auto",
-    description: permissionModeDescription("auto"),
-  },
-  {
-    value: "acceptEdits",
-    label: "acceptEdits",
-    description: permissionModeDescription("acceptEdits"),
-  },
-  {
-    value: "plan",
-    label: "plan",
-    description: permissionModeDescription("plan"),
-  },
-  {
-    value: "dontAsk",
-    label: "dontAsk",
-    description: permissionModeDescription("dontAsk"),
-  },
-  {
-    value: "bypassPermissions",
-    label: "bypassPermissions",
-    description: permissionModeDescription("bypassPermissions"),
-  },
-];

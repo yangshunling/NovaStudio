@@ -73,6 +73,7 @@ export function CodeTextarea({
   value,
   onChange,
   readOnly = false,
+  autoFocus = false,
   placeholder,
   minHeightClass = EDITOR_MIN_HEIGHT_CLASS,
   rows,
@@ -83,6 +84,7 @@ export function CodeTextarea({
   value: string;
   onChange?: (value: string) => void;
   readOnly?: boolean;
+  autoFocus?: boolean;
   placeholder?: string;
   minHeightClass?: string;
   rows?: number;
@@ -96,6 +98,7 @@ export function CodeTextarea({
       value={value}
       onChange={onChange ? (event) => onChange(event.target.value) : undefined}
       readOnly={readOnly}
+      autoFocus={autoFocus}
       spellCheck={false}
       placeholder={placeholder}
       rows={rows}

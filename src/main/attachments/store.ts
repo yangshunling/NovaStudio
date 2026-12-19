@@ -15,6 +15,7 @@ import { join } from "node:path";
 import type { AgentEvent, ImagePayload } from "../../shared/types";
 import { sessionRuntimeDir } from "../sessions/runtime";
 import { isInsideReal } from "../utils/paths";
+import { IMAGE_EXTENSION_BY_MIME, IMAGE_MIME_TYPES } from "../utils/mime";
 import { t } from "../i18n";
 
 const ATTACHMENT_DIR = "attachments";
@@ -22,30 +23,6 @@ const ATTACHMENT_DIR = "attachments";
 /** `<sessionId>/att_<hash>.<ext>`；两段都只允许安全字符 */
 const REF_PATTERN =
   /^([A-Za-z0-9_-]+)\/(att_[a-f0-9]{24,64}\.(?:png|jpg|jpeg|webp|gif|avif|bmp|svg))$/;
-
-const EXT_BY_MIME: Record<string, string> = {
-  "image/png": "png",
-  "image/apng": "png",
-  "image/jpeg": "jpg",
-  "image/jpg": "jpg",
-  "image/webp": "webp",
-  "image/gif": "gif",
-  "image/avif": "avif",
-  "image/bmp": "bmp",
-  "image/x-icon": "png",
-  "image/svg+xml": "svg",
-};
-
-const MIME_BY_EXT: Record<string, string> = {
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  webp: "image/webp",
-  gif: "image/gif",
-  avif: "image/avif",
-  bmp: "image/bmp",
-  svg: "image/svg+xml",
-};
 
 /** 兼容误传的 data URL；正常路径是纯 base64 */
 function stripDataUrl(data: string): string {
@@ -62,7 +39,7 @@ async function saveImage(
   sessionId: string,
   image: { mediaType: string; data: string },
 ): Promise<string> {
-  const ext = EXT_BY_MIME[image.mediaType];
+  const ext = IMAGE_EXTENSION_BY_MIME[image.mediaType];
   if (!ext) {
     throw new Error(
       t("shell.main.attachments.unsupportedImageType", {
@@ -113,7 +90,7 @@ export async function resolveImageRef(
   const ext = filename.split(".").pop() ?? "";
   return {
     file,
-    mediaType: MIME_BY_EXT[ext] ?? "application/octet-stream",
+    mediaType: IMAGE_MIME_TYPES[ext] ?? "application/octet-stream",
   };
 }
 

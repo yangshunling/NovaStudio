@@ -16,6 +16,7 @@ import { Bot, Check, Lock, AlertCircle } from "lucide-react";
 import { SELECTOR_MENU_CLASS, SelectorChevron } from "../ui/SelectorMenu";
 import { ToolbarChip } from "../ui/ToolbarChip";
 import { cn } from "../../lib/cn";
+import { requestComposerFocus } from "../../lib/chat-events";
 import { agentTone } from "../../lib/utils";
 import type { AgentInfo } from "@shared/contracts/agent";
 import { useT } from "../../i18n";
@@ -92,7 +93,11 @@ export function AgentSelector({
           )}
           <DropdownMenu.RadioGroup
             value={agentId}
-            onValueChange={(id) => onSelect(id)}
+            onValueChange={(id) => {
+              onSelect(id);
+              // 选完 Agent 回到输入框，不用再点一次
+              requestComposerFocus();
+            }}
           >
             {agents.map((agent) => {
               const active = agent.id === agentId;

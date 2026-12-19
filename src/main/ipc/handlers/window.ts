@@ -36,4 +36,25 @@ export function registerWindowHandlers(): void {
     const win = getMainWindow();
     return { maximized: win?.isMaximized() ?? false };
   });
+
+  handle("window:editCommand", ({ command }) => {
+    const win = getMainWindow();
+    if (!win) return false;
+    const contents = win.webContents;
+    switch (command) {
+      case "paste":
+        contents.paste();
+        break;
+      case "copy":
+        contents.copy();
+        break;
+      case "cut":
+        contents.cut();
+        break;
+      case "selectAll":
+        contents.selectAll();
+        break;
+    }
+    return true;
+  });
 }

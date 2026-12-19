@@ -343,7 +343,6 @@ export function GitOperationToolbar({
         label={t("workspaces.git.refreshStatus")}
         size="xs"
         tone="muted"
-        iconClassName="h-3.5 w-3.5"
         disabled={loading}
         onClick={onRefresh}
       />

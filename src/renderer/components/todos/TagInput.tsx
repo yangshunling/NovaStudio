@@ -78,14 +78,14 @@ export function TagInput({
               size="xs"
               tone="muted"
               onClick={() => remove(tag)}
-              className="-mr-1 size-4 border-0 bg-transparent shadow-none"
+              className="-mr-1 size-4 [&>svg]:size-3"
             />
           </Pill>
         ))}
         <Input
           variant="bare"
           value={draft}
-          disabled={atLimit}
+          readOnly={atLimit}
           onChange={(event) => setDraft(event.target.value)}
           onBlur={() => add(draft)}
           onKeyDown={(event) => {
@@ -101,7 +101,7 @@ export function TagInput({
             }
           }}
           placeholder={atLimit ? t("todos.tags.max", { max }) : placeholder ?? t("todos.tags.placeholder")}
-          className="min-w-24 flex-1 px-0.5 py-0.5 ui-type-body placeholder-text-muted disabled:cursor-not-allowed"
+          className="min-w-24 flex-1 px-0.5 py-0.5 ui-type-body placeholder-text-muted read-only:cursor-not-allowed"
         />
       </div>
 

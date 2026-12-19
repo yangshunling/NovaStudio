@@ -20,7 +20,6 @@ interface ComposerDraftsState {
   setImages: (key: string, updater: Updater<ComposerDraftImage>) => void;
   setReferences: (key: string, updater: Updater<MentionReference>) => void;
   clearDraft: (key: string) => void;
-  clearSession: (key: string) => void;
 }
 
 function resolve<T>(previous: T[], updater: Updater<T>): T[] {
@@ -60,12 +59,4 @@ export const useComposerDraftsStore = create<ComposerDraftsState>((set) => ({
       return { imagesByKey, referencesByKey };
     }),
 
-  clearSession: (key) =>
-    set((state) => {
-      const imagesByKey = { ...state.imagesByKey };
-      const referencesByKey = { ...state.referencesByKey };
-      delete imagesByKey[key];
-      delete referencesByKey[key];
-      return { imagesByKey, referencesByKey };
-    }),
 }));

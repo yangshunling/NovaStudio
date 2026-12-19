@@ -15,7 +15,7 @@ import { DEFAULT_SETTINGS } from "@shared/types";
 import type { SkinVariant } from "@shared/contracts/skin";
 import { SKIN_ID_ALIASES } from "@shared/skin-default";
 import { defaultSkinId, getSkin, hasSkin, skins } from "../skins/registry";
-import { fontFamilyCss } from "../skins/typography";
+import { fontFamilyCss, isSystemFontFamily } from "../skins/typography";
 import { KEY_SKIN, readJson, writeJson } from "../storage";
 
 /** 启动缓存键（只缓存皮肤与字号，真值仍在主进程设置里） */
@@ -94,7 +94,7 @@ function applyChatFontSize(px: number): void {
  */
 function applyFontFamily(value: string): void {
   const root = document.documentElement;
-  if (!value || value === "system") {
+  if (isSystemFontFamily(value)) {
     root.style.removeProperty("--c-font-sans");
     return;
   }

@@ -27,6 +27,8 @@ import { useT } from "../../i18n";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import type { TranslationKey } from "@shared/i18n";
 import { useIpcSubscription } from "../../hooks/useIpcSubscription";
+import { usePendingActions } from "../../hooks/usePendingActions";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { EmptyBlock, EmptyState, ErrorState, FilterEmpty } from "../ui/EmptyState";
 import { SkeletonCardGrid } from "../ui/Skeleton";
 import { Page, PageBody, PageHeader } from "../ui/Page";
@@ -54,7 +56,7 @@ import {
   sortWeekdays,
   TRIGGER_INTERVAL_MAX,
   TRIGGER_INTERVAL_MIN,
-  TRIGGER_WEEKDAYS,
+  TRIGGER_WEEKDAY_VALUES,
 } from "@shared/trigger-schedule";
 import type {
   Workflow,
@@ -127,8 +129,11 @@ export function TriggersView() {
   const [bindingSaving, setBindingSaving] = useState(false);
   const [bindingQuery, setBindingQuery] = useState("");
   /** 正在切换启停状态的触发器 id：请求期间禁用开关，防止连点竞态 */
-  const togglingRef = useRef<Set<string>>(new Set());
-  const [togglingIds, setTogglingIds] = useState<Record<string, boolean>>({});
+  const {
+    pending: togglingIds,
+    begin: beginToggle,
+    end: endToggle,
+  } = usePendingActions<"toggle">();
 
   // 调度器触发后会推送新的 lastFiredAt / nextFireAt，直接就地更新卡片
   useIpcSubscription("triggers:updated", (updated) => {
@@ -174,9 +179,7 @@ export function TriggersView() {
   };
 
   const toggleTrigger = async (trigger: WorkflowTrigger, enabled: boolean) => {
-    if (togglingRef.current.has(trigger.id)) return;
-    togglingRef.current.add(trigger.id);
-    setTogglingIds((current) => ({ ...current, [trigger.id]: true }));
+    if (!beginToggle(trigger.id, "toggle")) return;
     try {
       const updated = await ipc.updateTrigger(trigger.id, {
         title: trigger.title,
@@ -200,12 +203,7 @@ export function TriggersView() {
       // 保持原状态（未乐观更新），只需提示失败原因
       toast.error(toMessage(err), 5000);
     } finally {
-      togglingRef.current.delete(trigger.id);
-      setTogglingIds((current) => {
-        const next = { ...current };
-        delete next[trigger.id];
-        return next;
-      });
+      endToggle(trigger.id);
     }
   };
 
@@ -236,14 +234,38 @@ export function TriggersView() {
     }
   };
 
+  const bindingInitialRef = useRef<string[]>([]);
   const openBindings = (trigger: WorkflowTrigger) => {
+    const initialIds = bindings
+      .filter((binding) => binding.triggerId === trigger.id)
+      .map((binding) => binding.workflowId);
+    bindingInitialRef.current = initialIds;
     setBindingTarget(trigger);
     setBindingQuery("");
-    setBindingWorkflowIds(
-      bindings
-        .filter((binding) => binding.triggerId === trigger.id)
-        .map((binding) => binding.workflowId),
-    );
+    setBindingWorkflowIds(initialIds);
+  };
+
+  const bindingDirty =
+    bindingTarget !== null &&
+    (bindingWorkflowIds.length !== bindingInitialRef.current.length ||
+      bindingWorkflowIds.some(
+        (id) => !bindingInitialRef.current.includes(id),
+      ));
+
+  /** 绑定弹窗关闭前确认：改过勾选但未保存时不能静默丢弃 */
+  const requestBindingClose = async () => {
+    if (bindingSaving) return;
+    if (!bindingDirty) {
+      setBindingTarget(null);
+      return;
+    }
+    const confirmed = await confirmDialog({
+      title: t("common.discardTitle"),
+      message: t("triggers.discardMessage"),
+      confirmLabel: t("common.discardConfirm"),
+      tone: "danger",
+    });
+    if (confirmed) setBindingTarget(null);
   };
 
   const toggleBinding = (workflowId: string) => {
@@ -360,6 +382,7 @@ export function TriggersView() {
       <Dialog
         open={bindingTarget !== null}
         onClose={() => setBindingTarget(null)}
+        requestClose={requestBindingClose}
         title={
           bindingTarget
             ? t("triggers.bindTitleWithName", { title: bindingTarget.title })
@@ -377,6 +400,7 @@ export function TriggersView() {
         ) : (
           <>
             <SearchInput
+              autoFocus
               value={bindingQuery}
               onChange={setBindingQuery}
               placeholder={t("triggers.bindSearchPlaceholder")}
@@ -388,6 +412,7 @@ export function TriggersView() {
                 title={t("triggers.bindFilterEmpty", {
                   query: bindingQuery.trim(),
                 })}
+                onClear={() => setBindingQuery("")}
               />
             ) : (
               <div className={`${BIND_LIST_MAX_HEIGHT_CLASS} space-y-1.5 overflow-y-auto pr-0.5`}>
@@ -426,7 +451,10 @@ export function TriggersView() {
         )}
 
         <DialogActions>
-          <Button onClick={() => setBindingTarget(null)}>
+          <Button
+            onClick={() => void requestBindingClose()}
+            disabled={bindingSaving}
+          >
             {t("common.cancel")}
           </Button>
           <Button
@@ -786,20 +814,12 @@ function TriggerDialog({
   };
 
   /** 遮罩 / Esc / 取消：有未保存修改时先确认 */
-  const requestClose = async () => {
-    if (busy) return;
-    if (!dirty) {
-      onClose();
-      return;
-    }
-    const confirmed = await confirmDialog({
-      title: t("common.discardTitle"),
-      message: t("triggers.discardMessage"),
-      confirmLabel: t("common.discardConfirm"),
-      tone: "danger",
-    });
-    if (confirmed) onClose();
-  };
+  const requestClose = useDiscardGuard({
+    busy,
+    dirty,
+    message: t("triggers.discardMessage"),
+    onClose,
+  });
 
   const kindHint =
     KIND_OPTIONS.find((item) => item.kind === kind)?.hintKey ?? null;
@@ -932,11 +952,9 @@ function TriggerDialog({
                   <OptionChips
                     mode="multi"
                     size="md"
-                    items={TRIGGER_WEEKDAYS.map((day) => ({
-                      id: day.value,
-                      label: t(
-                        `trigger.weekday.${day.value}` as TranslationKey,
-                      ),
+                    items={TRIGGER_WEEKDAY_VALUES.map((day) => ({
+                      id: day,
+                      label: t(`trigger.weekday.${day}` as TranslationKey),
                     }))}
                     selected={weekdays}
                     onToggle={(id) => toggleWeekday(Number(id))}

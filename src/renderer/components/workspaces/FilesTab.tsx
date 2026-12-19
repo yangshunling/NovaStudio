@@ -5,14 +5,14 @@
  * 不做全盘文件索引 / 统计 —— 大仓库下逐个 stat 会明显拖慢页面。
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from "react";
-import { ChevronLeft, ChevronRight, FolderOpen, RefreshCw, Trash2, X, XCircle } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { FolderOpen, RefreshCw, X } from "lucide-react";
 import type { FileEntry, Project } from "@shared/types";
 import type { GitStatusDetail } from "@shared/git";
 import type { FileTab } from "../../stores/fileViewer";
 import { ipc } from "../../lib/ipc";
 import {
-  confirmDiscardFileChanges,
+  resolveFileChanges,
   forgetFileTab,
   getFileDirtyVersion,
   isFileTabDirty,
@@ -22,10 +22,10 @@ import { toast } from "../../stores/toast";
 import { requestComposerReference } from "../../lib/chat-events";
 import { useElementVisible } from "../../hooks/useElementVisible";
 import { useContextMenu } from "../../hooks/useContextMenu";
-import { MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
+import { TabActionsMenu, tabPointerHandlers } from "../ui/TabContextMenu";
 import { WorkspaceEmptyState } from "./workspaceUi";
 import { FileTypeIcon } from "../ui/FileTypeIcon";
-import { FolderTypeIcon } from "../ui/FolderTypeIcon";
+import { FileSearchResults } from "./FileSearchResults";
 import { FilePreview } from "../files/FilePreview";
 import { displayStatus } from "./gitUi";
 import { LoadingState } from "../ui/EmptyState";
@@ -45,7 +45,6 @@ import {
 import { FileTree } from "./file-tree/FileTree";
 import {
   buildGitStatusIndex,
-  SEARCH_RESULT_LIMIT,
   searchLoadedTree,
   useFileTree,
 } from "./file-tree/useFileTree";
@@ -122,7 +121,17 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
         id: tabIdFor(project.id, tab.relativePath),
       }));
   });
-  const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  const [activeTabId, setActiveTabId] = useState<string | null>(() => {
+    // 切走工作区再回来时恢复上次正在看的文件，而不是跳回第一个标签
+    const saved = readJson<unknown>(
+      `${KEY_PREFIX_FILES_OPEN_TABS}:active:${project.id}`,
+      null,
+    );
+    if (typeof saved === "string" && openTabs.some((tab) => tab.id === saved)) {
+      return saved;
+    }
+    return openTabs[0]?.id ?? null;
+  });
 
   // 打开的文件标签按工作区持久化，切换工作区 / 重启后回来仍在
   useEffect(() => {
@@ -138,14 +147,13 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
     );
   }, [openTabs, project.id]);
 
-  // 恢复的标签默认激活第一个，避免出现「标签都在但中间是空态」
+  // 当前活动标签按工作区持久化
   useEffect(() => {
-    if (openTabs.length > 0 && activeTabIdRef.current === null) {
-      setActiveTabId(openTabs[0].id);
-    }
-    // 仅挂载时执行一次
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    writeJson(
+      `${KEY_PREFIX_FILES_OPEN_TABS}:active:${project.id}`,
+      activeTabId,
+    );
+  }, [activeTabId, project.id]);
   const activeTabIdRef = useRef(activeTabId);
   activeTabIdRef.current = activeTabId;
 
@@ -217,7 +225,7 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
   );
 
   const openFile = useCallback(
-    async (relativePath: string, name: string) => {
+    (relativePath: string, name: string) => {
       const tab: FileTab = {
         kind: "file",
         id: tabIdFor(project.id, relativePath),
@@ -225,15 +233,7 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
         relativePath,
         name,
       };
-      // 切到另一个文件前先确认：活动文件可能还有未保存的草稿
-      const currentId = activeTabIdRef.current;
-      if (
-        currentId &&
-        currentId !== tab.id &&
-        !(await confirmDiscardFileChanges([currentId]))
-      ) {
-        return;
-      }
+      // 草稿按标签缓存，切换文件不会丢失未保存内容，无需中途确认
       setOpenTabs((current) =>
         current.some((item) => item.id === tab.id)
           ? current
@@ -244,16 +244,14 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
     [project.id],
   );
 
-  /** 切换预览标签：离开当前标签前确认未保存的修改 */
-  const activateTab = async (id: string) => {
-    const currentId = activeTabIdRef.current;
-    if (id === currentId) return;
-    if (currentId && !(await confirmDiscardFileChanges([currentId]))) return;
+  /** 切换预览标签：草稿按标签缓存，直接切换即可 */
+  const activateTab = (id: string) => {
+    if (id === activeTabIdRef.current) return;
     setActiveTabId(id);
   };
 
   const closeTab = async (id: string) => {
-    if (!(await confirmDiscardFileChanges([id]))) return;
+    if (!(await resolveFileChanges([id]))) return;
     const index = openTabs.findIndex((tab) => tab.id === id);
     if (index < 0) return;
     forgetFileTab(id);
@@ -268,7 +266,7 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
   const closeMany = async (ids: string[]) => {
     if (ids.length === 0) return;
     const closing = new Set(ids);
-    if (!(await confirmDiscardFileChanges(ids))) return;
+    if (!(await resolveFileChanges(ids))) return;
     for (const id of closing) forgetFileTab(id);
     const remaining = openTabs.filter((tab) => !closing.has(tab.id));
     setOpenTabs(remaining);
@@ -386,52 +384,17 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
                 className="h-40"
               />
             ) : searchResults ? (
-              searchResults.length === 0 ? (
-                <div className="px-3 py-8 text-center ui-type-sub text-text-muted">
-                  {t("workspaces.files.filterEmpty", { query: query.trim() })}
-                </div>
-              ) : (
-                <>
-                  <div className="space-y-0.5">
-                    {searchResults.slice(0, SEARCH_RESULT_LIMIT).map((entry) => (
-                      <button
-                        key={entry.relativePath}
-                        type="button"
-                        title={entry.relativePath}
-                        onClick={() => {
-                          if (entry.isDirectory) {
-                            setQuery("");
-                            void revealDirectory(entry.relativePath);
-                          } else {
-                            void openFile(entry.relativePath, entry.name);
-                          }
-                        }}
-                        className="ui-clickable flex h-control-sm w-full items-center gap-1.5 rounded-md px-2 text-left ui-type-body text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
-                      >
-                        {entry.isDirectory ? (
-                          <FolderTypeIcon />
-                        ) : (
-                          <FileTypeIcon name={entry.name} />
-                        )}
-                        <span className="min-w-0 shrink-0 max-w-[45%] truncate">
-                          {entry.name}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate ui-type-sub text-text-muted">
-                          {entry.relativePath}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                  {searchResults.length > SEARCH_RESULT_LIMIT && (
-                    <div className="px-3 py-1.5 ui-type-sub text-text-muted">
-                      {t("workspaces.files.filterTruncated", {
-                        shown: SEARCH_RESULT_LIMIT,
-                        total: searchResults.length,
-                      })}
-                    </div>
-                  )}
-                </>
-              )
+              <FileSearchResults
+                results={searchResults}
+                query={query}
+                onRevealDirectory={(path) => {
+                  setQuery("");
+                  void revealDirectory(path);
+                }}
+                onOpenFile={(entry) => {
+                  void openFile(entry.relativePath, entry.name);
+                }}
+              />
             ) : rootItems.length === 0 ? (
               <div className="px-3 py-8 text-center ui-type-note text-text-muted">
                 {t("workspaces.files.emptyDir")}
@@ -555,18 +518,11 @@ function PreviewTabs({
 
   if (tabs.length === 0) return null;
   const menuIndex = menu ? tabs.findIndex((tab) => tab.id === menu.value.id) : -1;
-  const tabHandlers = (tab: FileTab) => ({
-    onContextMenu: (event: ReactMouseEvent) => openMenu(tab, event),
-    onMouseDown: (event: ReactMouseEvent) => {
-      if (event.button === 1) event.preventDefault();
-    },
-    onAuxClick: (event: ReactMouseEvent) => {
-      if (event.button === 1) {
-        event.preventDefault();
-        onClose(tab.id);
-      }
-    },
-  });
+  const tabHandlers = (tab: FileTab) =>
+    tabPointerHandlers({
+      onContextMenu: (event) => openMenu(tab, event),
+      onMiddleClick: () => onClose(tab.id),
+    });
 
   return (
     <div className="ws-preview-tabs">
@@ -610,59 +566,35 @@ function PreviewTabs({
       </TextButton>
 
       {menu && menuIndex >= 0 && (
-        <MenuPanel onClose={closeMenu}
+        <TabActionsMenu
           x={menu.x}
           y={menu.y}
-        >
-          <MenuItem
-            icon={X}
-            label={t("workspaces.files.close")}
-            onClick={() => {
-              onClose(menu.value.id);
-              closeMenu();
-            }}
-          />
-          <MenuItem
-            icon={XCircle}
-            label={t("workspaces.files.closeOthers")}
-            disabled={tabs.length <= 1}
-            onClick={() => {
-              onCloseMany(
-                tabs.filter((tab) => tab.id !== menu.value.id).map((tab) => tab.id),
-              );
-              closeMenu();
-            }}
-          />
-          <MenuSeparator />
-          <MenuItem
-            icon={ChevronLeft}
-            label={t("workspaces.files.closeLeft")}
-            disabled={menuIndex === 0}
-            onClick={() => {
-              onCloseMany(tabs.slice(0, menuIndex).map((tab) => tab.id));
-              closeMenu();
-            }}
-          />
-          <MenuItem
-            icon={ChevronRight}
-            label={t("workspaces.files.closeRight")}
-            disabled={menuIndex === tabs.length - 1}
-            onClick={() => {
-              onCloseMany(tabs.slice(menuIndex + 1).map((tab) => tab.id));
-              closeMenu();
-            }}
-          />
-          <MenuSeparator />
-          <MenuItem
-            icon={Trash2}
-            label={t("workspaces.files.closeAll")}
-            danger
-            onClick={() => {
-              onCloseAll();
-              closeMenu();
-            }}
-          />
-        </MenuPanel>
+          onCloseMenu={closeMenu}
+          index={menuIndex}
+          total={tabs.length}
+          labels={{
+            close: t("workspaces.files.close"),
+            closeOthers: t("workspaces.files.closeOthers"),
+            closeLeft: t("workspaces.files.closeLeft"),
+            closeRight: t("workspaces.files.closeRight"),
+            closeAll: t("workspaces.files.closeAll"),
+          }}
+          onCloseOne={() => onClose(menu.value.id)}
+          onCloseOthers={() =>
+            onCloseMany(
+              tabs
+                .filter((tab) => tab.id !== menu.value.id)
+                .map((tab) => tab.id),
+            )
+          }
+          onCloseLeft={() =>
+            onCloseMany(tabs.slice(0, menuIndex).map((tab) => tab.id))
+          }
+          onCloseRight={() =>
+            onCloseMany(tabs.slice(menuIndex + 1).map((tab) => tab.id))
+          }
+          onCloseAll={onCloseAll}
+        />
       )}
     </div>
   );

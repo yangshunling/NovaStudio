@@ -9,6 +9,8 @@ import {
 import { Pencil } from "lucide-react";
 import type { ReferenceKind } from "@shared/types";
 import { useChatStore } from "../../../stores/chat";
+import { useComposerDraftsStore } from "../../../stores/composerDrafts";
+import { confirmDialog } from "../../../stores/confirm";
 import { requestComposerFocus } from "../../../lib/chat-events";
 import { EmojiText } from "../../ui/Emoji";
 import { NovaAvatar } from "../../ui/MessageAvatar";
@@ -54,13 +56,28 @@ export function UserMessage() {
       .filter(Boolean)
       .join("\n\n"),
   );
-  const editInComposer = () => {
+  const editInComposer = async () => {
     if (!text.trim()) return;
     const state = useChatStore.getState();
-    state.setDraft(
-      state.currentSessionId ?? "__new__",
-      text,
-    );
+    const key = state.currentSessionId ?? "__new__";
+    const existing = state.draftsBySession[key] ?? "";
+    const attachments = useComposerDraftsStore.getState();
+    const hasAttachments =
+      (attachments.imagesByKey[key]?.length ?? 0) > 0 ||
+      (attachments.referencesByKey[key]?.length ?? 0) > 0;
+    // 当前输入框里已有未发送内容时先确认，避免直接覆盖用户正在写的内容
+    if ((existing.trim() && existing !== text) || hasAttachments) {
+      const confirmed = await confirmDialog({
+        title: t("chat.session.discardDraftTitle"),
+        message: t("chat.session.discardDraftMessage"),
+        confirmLabel: t("chat.session.discardDraftConfirm"),
+        tone: "danger",
+      });
+      if (!confirmed) return;
+    }
+    // 清掉当前草稿的附件，避免旧图片 / 引用被带进这次编辑
+    attachments.clearDraft(key);
+    state.setDraft(key, text);
     requestComposerFocus();
   };
 
@@ -83,7 +100,7 @@ export function UserMessage() {
           {text.trim() && (
             <div className={MESSAGE_ACTION_REVEAL}>
               <TextButton
-                onClick={editInComposer}
+                onClick={() => void editInComposer()}
                 title={t("chat.messages.editTitle")}
                 aria-label={t("chat.messages.editAria")}
                 icon={<Pencil className="h-3.5 w-3.5" />}

@@ -10,7 +10,6 @@ import { FolderOpen, PanelRightClose, RotateCw } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
-import { confirmDiscardFileChanges } from "../../lib/file-dirty";
 import { useElementVisible } from "../../hooks/useElementVisible";
 import { useGitStatusRefresh } from "../../hooks/useGitStatusRefresh";
 import {
@@ -20,7 +19,6 @@ import {
 import { EmptyState, ErrorState, LoadingState } from "../ui/EmptyState";
 import { PageHeader } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
-import { FileTypeIcon } from "../ui/FileTypeIcon";
 import { FolderTypeIcon } from "../ui/FolderTypeIcon";
 import type { FileEntry, GitStatusSummary, Project } from "@shared/types";
 import { clamp } from "@shared/math";
@@ -28,11 +26,11 @@ import { SearchInput } from "../ui/SearchInput";
 import { useT } from "../../i18n";
 import { KEY_WORKSPACE_WIDTH, readNumber, writeNumber, remove as removeStorage } from "../../storage";
 import { FileTree } from "./file-tree/FileTree";
+import { FileSearchResults } from "./FileSearchResults";
 import {
   buildDeletedEntriesByDir,
   buildGitStatusIndex,
   mergeDeletedEntries,
-  SEARCH_RESULT_LIMIT,
   searchLoadedTree,
   useFileTree,
 } from "./file-tree/useFileTree";
@@ -139,20 +137,13 @@ export const WorkspacePanel = memo(function WorkspacePanel({
   const t = useT();
   const project = projectProp ?? null;
 
-  const handleOpenFile = async (entry: FileEntry, owner: Project) => {
+  const handleOpenFile = (entry: FileEntry, owner: Project) => {
     if (onOpenFile) {
       onOpenFile(entry, owner);
       return;
     }
     if (!openFile) return;
-    const id = `${owner.id}:${entry.relativePath}`;
-    if (
-      activeTabId &&
-      activeTabId !== id &&
-      !(await confirmDiscardFileChanges([activeTabId]))
-    ) {
-      return;
-    }
+    // 草稿按标签缓存，切换活动文件不会丢失未保存内容，无需中途确认
     openFile(owner.id, entry.relativePath, entry.name);
   };
 
@@ -556,53 +547,17 @@ export const WorkspacePanel = memo(function WorkspacePanel({
               onRetry={reload}
             />
           ) : searchResults ? (
-            searchResults.length === 0 ? (
-              <div className="px-3 py-8 text-center ui-type-sub text-text-muted">
-                {t("workspaces.files.filterEmpty", { query: query.trim() })}
-              </div>
-            ) : (
-              <>
-                <div role="list" className="space-y-0.5">
-                  {searchResults.slice(0, SEARCH_RESULT_LIMIT).map((entry) => (
-                    <button
-                      key={entry.relativePath}
-                      type="button"
-                      role="listitem"
-                      title={entry.relativePath}
-                      onClick={() => {
-                        if (entry.isDirectory) {
-                          setQuery("");
-                          void revealDirectory(entry.relativePath);
-                        } else if (project) {
-                          void handleOpenFile(entry, project);
-                        }
-                      }}
-                      className="ui-clickable flex h-control-sm w-full items-center gap-1.5 rounded-md px-2 text-left ui-type-body text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
-                    >
-                      {entry.isDirectory ? (
-                        <FolderTypeIcon />
-                      ) : (
-                        <FileTypeIcon name={entry.name} />
-                      )}
-                      <span className="min-w-0 shrink-0 max-w-[45%] truncate">
-                        {entry.name}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate ui-type-sub text-text-muted">
-                        {entry.relativePath}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                {searchResults.length > SEARCH_RESULT_LIMIT && (
-                  <div className="px-3 py-1.5 ui-type-sub text-text-muted">
-                    {t("workspaces.files.filterTruncated", {
-                      shown: SEARCH_RESULT_LIMIT,
-                      total: searchResults.length,
-                    })}
-                  </div>
-                )}
-              </>
-            )
+            <FileSearchResults
+              results={searchResults}
+              query={query}
+              onRevealDirectory={(path) => {
+                setQuery("");
+                void revealDirectory(path);
+              }}
+              onOpenFile={(entry) => {
+                if (project) void handleOpenFile(entry, project);
+              }}
+            />
           ) : displayRootItems.length === 0 ? (
             <EmptyState
               size="compact"

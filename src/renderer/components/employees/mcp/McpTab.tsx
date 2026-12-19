@@ -5,8 +5,10 @@
  * 「移除」。不再经过「点添加 → 弹窗选择」两步。
  */
 
+import { useState } from "react";
 import { AlertTriangle, KeyRound, Plug, Upload } from "lucide-react";
 import { IconButton } from "../../ui/IconButton";
+import { Spinner } from "../../ui/Spinner";
 import { ipc } from "../../../lib/ipc";
 import {
   useAssetCatalog,
@@ -42,9 +44,12 @@ export function McpTab({
   /** MCP 库中的全部资产：既作候选，也用于判断已绑定条目是否仍存在 */
   const { items: catalog, loading, error: loadError, setItems: setCatalog } =
     useAssetCatalog(useMcpServersStore);
+  /** 正在迁移的旧版绑定下标：请求在途时禁用按钮，避免双击创建重复资产 */
+  const [migrating, setMigrating] = useState<Set<number>>(new Set());
 
   const migrateLegacy = async (binding: EmployeeMcpServer, index: number) => {
-    if (binding.assetId) return;
+    if (binding.assetId || migrating.has(index)) return;
+    setMigrating((current) => new Set(current).add(index));
 
     const rawName = binding.name?.trim() || "mcp";
     const draft: McpServerDraft = {
@@ -83,6 +88,12 @@ export function McpTab({
       toast.success(t("assets.mcpTab.migrated"));
     } catch (err) {
       toast.error(errorMessage(err));
+    } finally {
+      setMigrating((current) => {
+        const next = new Set(current);
+        next.delete(index);
+        return next;
+      });
     }
   };
 
@@ -169,10 +180,17 @@ export function McpTab({
       renderOrphanActions={(binding, index) =>
         binding.assetId ? null : (
           <IconButton
-            icon={<Upload className="h-4 w-4" />}
+            icon={
+              migrating.has(index) ? (
+                <Spinner className="h-4 w-4" />
+              ) : (
+                <Upload className="h-4 w-4" />
+              )
+            }
             label={t("assets.mcpTab.migrateTitle")}
             size="sm"
             tone="muted"
+            disabled={migrating.has(index)}
             onClick={() => void migrateLegacy(binding, index)}
           />
         )

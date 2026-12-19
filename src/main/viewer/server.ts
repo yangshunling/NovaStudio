@@ -24,37 +24,14 @@ import { extname, join, resolve } from "node:path";
 import { app } from "electron";
 import { isInside } from "../utils/paths";
 import { t } from "../i18n";
-
-const MIME_TYPES: Record<string, string> = {
-  html: "text/html; charset=utf-8",
-  js: "text/javascript; charset=utf-8",
-  mjs: "text/javascript; charset=utf-8",
-  cjs: "text/javascript; charset=utf-8",
-  css: "text/css; charset=utf-8",
-  json: "application/json; charset=utf-8",
-  map: "application/json; charset=utf-8",
-  wasm: "application/wasm",
-  svg: "image/svg+xml",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  gif: "image/gif",
-  webp: "image/webp",
-  ico: "image/x-icon",
-  txt: "text/plain; charset=utf-8",
-  woff: "font/woff",
-  woff2: "font/woff2",
-  ttf: "font/ttf",
-  otf: "font/otf",
-  pdf: "application/pdf",
-};
+import { VIEWER_MIME_TYPES } from "../utils/mime";
 
 let server: Server | null = null;
 let baseUrl = "";
 
 function contentTypeFor(filePath: string): string {
   const extension = extname(filePath).slice(1).toLowerCase();
-  return MIME_TYPES[extension] ?? "application/octet-stream";
+  return VIEWER_MIME_TYPES[extension] ?? "application/octet-stream";
 }
 
 function notFound(response: ServerResponse): void {

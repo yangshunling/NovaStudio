@@ -108,7 +108,7 @@ function EditorHeader({
           onChange={(next) => {
             onWorkspaceChange(next);
           }}
-          className="ui-ring ui-control shrink-0 rounded-lg bg-input-bg px-2.5 ui-type-note text-text transition-colors focus:border-input-border-focus"
+          className="ui-ring h-control-lg shrink-0 rounded-lg bg-input-bg px-2.5 ui-type-note text-text transition-colors focus:border-input-border-focus"
           options={[
             {
               value: "",

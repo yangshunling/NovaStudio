@@ -41,7 +41,7 @@ export function BranchSelector({
             onChange={onRequestCheckout}
             options={branchOptions}
             disabled={operationBusy || Boolean(status.inProgress)}
-            className="ws-branch-name max-w-44 text-text-secondary"
+            className="ws-branch-name h-control-sm max-w-44 text-text-secondary"
             minMenuWidth={200}
             aria-label={t("workspaces.git.switchBranch")}
           />

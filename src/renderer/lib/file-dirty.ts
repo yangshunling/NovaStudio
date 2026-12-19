@@ -267,14 +267,3 @@ export async function resolveFileChanges(
   return true;
 }
 
-/**
- * 关闭 / 切换标签前确认是否可以继续（三态：保存 / 不保存 / 取消）。
- *
- * 传入的 id 里可能混有终端标签；终端标签从未登记，按「无改动」处理。
- * 保留旧函数名避免调用点全部改动；内部升级为三态确认。
- */
-export async function confirmDiscardFileChanges(
-  tabIds: readonly string[],
-): Promise<boolean> {
-  return resolveFileChanges(tabIds);
-}

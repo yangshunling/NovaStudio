@@ -66,6 +66,8 @@ interface PageHeaderProps {
   actions?: ReactNode;
   /** 标题栏额外类名 */
   className?: string;
+  /** 标题文字的字号角色覆盖（如群聊标题需要更醒目的大字号） */
+  titleClassName?: string;
   /**
    * 停靠面板的紧凑页头：高度收到 44px，去掉分区色底边。
    * 页面级页头仍使用 56px，分区的 2px 底边只属于页面。
@@ -85,6 +87,7 @@ export function PageHeader({
   actions,
   className = "",
   compact = false,
+  titleClassName,
 }: PageHeaderProps) {
   const hueColor = hue ? PAGE_HUE_VAR[hue] : undefined;
   const iconStyle = hueColor
@@ -121,7 +124,9 @@ export function PageHeader({
           <div className="flex min-w-0 items-center gap-2">
             <span
               className={`${
-                compact ? "ui-type-item font-medium" : "ui-type-title"
+                compact
+                  ? "ui-type-item font-medium"
+                  : (titleClassName ?? "ui-type-title")
               } truncate text-text`}
             >
               {title}

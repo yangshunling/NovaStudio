@@ -77,6 +77,11 @@ function escapeFontFamily(name: string): string {
     .replace(/[\r\n]+/g, " ");
 }
 
+/** 是否系统默认字体（空串或旧版 "system" 预设） */
+export function isSystemFontFamily(value: string): boolean {
+  return !value || value === "system";
+}
+
 /**
  * 任意字体设置值 → 可直接放进 style 的 fontFamily。
  *
@@ -87,6 +92,6 @@ function escapeFontFamily(name: string): string {
 export function fontFamilyCss(value: string): string {
   const preset = FONT_PRESETS.find((item) => item.id === value);
   if (preset) return `var(${preset.token})`;
-  if (!value || value === "system") return "var(--c-font-preset-system)";
+  if (!value) return "var(--c-font-preset-system)";
   return `"${escapeFontFamily(value)}", var(--c-font-preset-system)`;
 }

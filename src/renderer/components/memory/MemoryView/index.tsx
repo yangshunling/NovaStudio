@@ -98,6 +98,7 @@ export function MemoryView() {
     setTargetScopeId,
     saving,
     targetMissing,
+    dirty,
     openCreate,
     openEdit,
     closeDialog,
@@ -301,7 +302,6 @@ export function MemoryView() {
               onClick={() => void refresh()}
               size="sm"
               tone="muted"
-              iconClassName="h-3.5 w-3.5"
             />
             <Button
               variant="primary"
@@ -407,6 +407,7 @@ export function MemoryView() {
         projects={projects}
         employees={employees}
         targetMissing={targetMissing}
+        dirty={dirty}
         onChangeTargetKind={changeTargetKind}
         onClose={closeDialog}
         onSave={() => void save()}

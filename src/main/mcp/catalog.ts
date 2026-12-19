@@ -28,6 +28,7 @@ import type {
 import { getDbContext } from "../db/default-context";
 import { listDigitalEmployees, updateEmployeeBindings } from "../db/repositories/employees";
 import { createCachedList } from "../utils/cached-list";
+import { stripAssetOrigin } from "../employees/assets";
 import {
   claudeUserConfigPath,
   readClaudeMcpServers,
@@ -418,9 +419,7 @@ function remapEmployeeMcpRefs(oldName: string, newName: string): void {
   for (const employee of listDigitalEmployees(getDbContext())) {
     let changed = false;
     const next = employee.mcpServers.map((ref) => {
-      const key = ref.assetId.includes(":")
-        ? ref.assetId.slice(ref.assetId.indexOf(":") + 1)
-        : ref.assetId || ref.name;
+      const key = stripAssetOrigin(ref.assetId || ref.name);
       if (key !== oldName) return ref;
       changed = true;
       return { ...ref, assetId: `${SOURCE}:${newName}`, name: newName };
@@ -502,9 +501,7 @@ export async function saveMcpDefinition(
 function dropEmployeeMcpRefs(name: string): void {
   for (const employee of listDigitalEmployees(getDbContext())) {
     const next = employee.mcpServers.filter((ref) => {
-      const key = ref.assetId.includes(":")
-        ? ref.assetId.slice(ref.assetId.indexOf(":") + 1)
-        : ref.assetId || ref.name;
+      const key = stripAssetOrigin(ref.assetId || ref.name);
       return key !== name;
     });
     if (next.length === employee.mcpServers.length) continue;

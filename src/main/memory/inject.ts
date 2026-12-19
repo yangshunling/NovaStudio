@@ -14,9 +14,10 @@
  */
 
 import { existsSync } from "fs";
-import { mkdir, readdir, readFile, rename, rm, writeFile } from "fs/promises";
+import { mkdir, readdir, readFile, rm } from "fs/promises";
 import { dirname, join } from "path";
 import { RUNTIME_ROOT } from "../utils/runtime-paths";
+import { writeFileAtomic } from "../utils/fs";
 import { getDbContext } from "../db/default-context";
 import { getSession } from "../db/repositories/sessions";
 import { getProject } from "../db/repositories/projects";
@@ -187,14 +188,7 @@ function selectPromptItems(
 
 async function writeSnapshot(path: string, content: string): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
-  const temp = `${path}.${process.pid}.${Date.now()}.tmp`;
-  try {
-    await writeFile(temp, content, "utf8");
-    await rename(temp, path);
-  } catch (err) {
-    await rm(temp, { force: true }).catch(() => {});
-    throw err;
-  }
+  await writeFileAtomic(path, content);
 }
 
 /** 读取冻结快照，不存在则编译并写入；任何失败返回空串 */

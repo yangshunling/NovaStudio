@@ -33,7 +33,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useChatStore } from "../../stores/chat";
+import { useFileViewerStore } from "../../stores/fileViewer";
 import { startNewSession } from "../../hooks/useStartNewSession";
+import { requestComposerFocus } from "../../lib/chat-events";
 import { useT } from "../../i18n";
 import type { TranslationKey } from "@shared/i18n";
 import { Modal } from "../ui/Modal";
@@ -60,8 +62,16 @@ export function CommandPalette({
 
   const items = useMemo<CommandItem[]>(() => {
     const go = (mode: Parameters<typeof setViewMode>[0]) => () => {
-      void setViewMode(mode);
       onClose();
+      void (async () => {
+        await setViewMode(mode);
+        // 跳到会话 / 群聊页后焦点直接落到输入框，省去再点一次
+        if (mode !== "chat" && mode !== "groups") return;
+        if (useChatStore.getState().viewMode !== mode) return;
+        // 文件 / 终端标签会盖住输入框，跳回会话时一并切回「对话」标签
+        useFileViewerStore.getState().activateTab(null);
+        requestComposerFocus();
+      })();
     };
     const nav: Array<
       [
@@ -215,7 +225,7 @@ export function CommandPalette({
         className="flex flex-col overflow-hidden"
       >
         <div className="flex items-center gap-2 border-b border-border px-4 py-3">
-          <div className="ui-ring ui-control flex min-w-0 flex-1 items-center gap-1.5 rounded-input bg-input-bg px-3 text-text">
+          <div className="ui-ring h-control-lg flex min-w-0 flex-1 items-center gap-1.5 rounded-input bg-input-bg px-3 text-text">
             <Search className="h-3.5 w-3.5 shrink-0 text-text-muted" />
             <Command.Input
               autoFocus

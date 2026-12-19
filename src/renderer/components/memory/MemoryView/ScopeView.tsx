@@ -127,7 +127,7 @@ export function ScopeView({
   ];
 
   const selectClass =
-    "ui-ring ui-control w-52 shrink-0 rounded-input bg-input-bg px-3 ui-type-note text-text";
+    "ui-ring h-control-lg w-52 shrink-0 rounded-input bg-input-bg px-3 ui-type-note text-text";
 
   let filterBar: ReactNode = null;
   if (view === "global") {

@@ -37,7 +37,7 @@ import { execCli, spawnChild, type Transport } from "../transport";
 import { trackChildProcess } from "../child-processes";
 import { probeVersion } from "../probe";
 import { manifest } from "./manifest";
-import { createDecoder, createStreamDecoder, extractSessionId } from "./parse";
+import { createStreamDecoder } from "./parse";
 import { buildUserInput } from "./input";
 import { buildAbortControlLines } from "./control";
 import { createLineStartsResolver } from "./file-lines";
@@ -462,7 +462,6 @@ export const provider: AgentProvider = {
         timeoutMs: opts.timeoutMs,
         env: opts.env,
         envRemove: opts.envRemove,
-        extractSessionId,
         // 每次运行新建解码器：它记住本次运行内 tool_use id → 工具名，
         // 让随后到达的 tool_result 能补上工具名。
         // 所有工具（含 Bash 等命令类）都进入事件流，聊天、任务中心与
@@ -470,10 +469,6 @@ export const provider: AgentProvider = {
         // 行号定位需要 cwd：Edit / MultiEdit 的 old_string 要在磁盘上的
         // 改动前文件里找位置，供聊天里的 diff 展示真实行号
         decodeLine: createStreamDecoder({
-          resolveLineStarts: createLineStartsResolver(opts.cwd),
-        }),
-        // 兜底通道：decodeLine 已接管实际解析并同时产出事件，decode 不参与
-        decode: createDecoder({
           resolveLineStarts: createLineStartsResolver(opts.cwd),
         }),
       },

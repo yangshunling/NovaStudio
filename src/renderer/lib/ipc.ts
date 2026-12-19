@@ -294,6 +294,9 @@ export const ipc = {
   toggleMaximizeWindow: () => call("window:toggleMaximize"),
   closeWindow: () => call("window:close"),
   getWindowState: () => call("window:state"),
+  /** 对当前聚焦的输入框执行原生编辑命令（自定义右键菜单） */
+  editCommand: (command: "paste" | "copy" | "cut" | "selectAll") =>
+    call("window:editCommand", { command }),
   /** 最大化状态推送：双击拖拽区 / Win+↑ / 贴边分屏都会触发 */
   onWindowMaximized: (callback: (payload: { maximized: boolean }) => void) =>
     on("window:maximized", callback),

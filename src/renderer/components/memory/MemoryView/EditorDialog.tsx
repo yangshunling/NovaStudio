@@ -14,6 +14,8 @@ import type {
   Project,
 } from "@shared/types";
 import type { TFunction } from "../../../i18n";
+import { useDiscardGuard } from "../../../hooks/useDiscardGuard";
+import { useUnsavedGuard } from "../../../lib/unsaved-guard";
 import { Button } from "../../ui/Button";
 import { TextArea } from "../../ui/Field";
 import { Dialog, DialogActions } from "../../ui/Dialog";
@@ -47,6 +49,8 @@ interface EditorDialogProps {
   projects: Project[];
   employees: DigitalEmployee[];
   targetMissing: boolean;
+  /** 弹窗内是否有未保存的修改 */
+  dirty: boolean;
   onChangeTargetKind: (nextKind: MemoryScopeKind) => void;
   onClose: () => void;
   onSave: () => void;
@@ -66,6 +70,7 @@ export function EditorDialog({
   projects,
   employees,
   targetMissing,
+  dirty,
   onChangeTargetKind,
   onClose,
   onSave,
@@ -144,10 +149,25 @@ export function EditorDialog({
     { kind: "employee", label: t("memory.dialog.target.employee") },
   ];
 
+  useUnsavedGuard({
+    id: "memory-editor",
+    label: dialogTitle,
+    dirty: editing !== null && dirty && !saving,
+  });
+
+  /** 遮罩 / Esc / 关闭按钮：有未保存修改时先确认，避免误触丢失正在写的内容 */
+  const requestClose = useDiscardGuard({
+    busy: saving,
+    dirty,
+    message: t("todos.editor.discardMessage"),
+    onClose,
+  });
+
   return (
     <Dialog
       open={editing !== null}
       onClose={onClose}
+      requestClose={requestClose}
       title={dialogTitle}
       description={dialogDescription}
       width="lg"
@@ -206,7 +226,7 @@ export function EditorDialog({
                 value={targetScopeId}
                 onChange={setTargetScopeId}
                 options={targetOptions}
-                className="ui-ring ui-control w-full rounded-input bg-input-bg px-3 ui-type-note text-text"
+                className="ui-ring h-control-lg w-full rounded-input bg-input-bg px-3 ui-type-note text-text"
                 minMenuWidth={300}
                 aria-label={scopeTitleFor(t, targetKind)}
               />
@@ -396,7 +416,7 @@ export function EditorDialog({
       </div>
 
       <DialogActions>
-        <Button onClick={onClose} disabled={saving}>
+        <Button onClick={() => void requestClose()} disabled={saving}>
           {t("common.cancel")}
         </Button>
         <Button

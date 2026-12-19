@@ -81,7 +81,7 @@ export function extractSessionId(line: string): string | null {
  * tool_result 的内容可能是字符串，也可能是 [{type:"text",text}]。
  * 统一取文本；取不到则返回空串。
  */
-function resultText(content: unknown): string {
+export function resultText(content: unknown): string {
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return "";
   const parts: string[] = [];
@@ -127,7 +127,7 @@ function resultImages(content: unknown): ToolResultImage[] | undefined {
 }
 
 /** API 错误 assistant 记录的错误文案：优先取 content 里的 text 块，其次取 error 字段 */
-function assistantErrorText(content: unknown, error: unknown): string {
+export function assistantErrorText(content: unknown, error: unknown): string {
   if (typeof content === "string") return content.trim();
   const parts: string[] = [];
   if (Array.isArray(content)) {

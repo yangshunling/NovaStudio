@@ -95,6 +95,14 @@ export function EmployeesView() {
         icon={<Users className="h-4 w-4" />}
         actions={
           <>
+            {employees.length > 0 && (
+              <SearchInput
+                widthClass="w-56"
+                value={query}
+                onChange={setQuery}
+                placeholder={tr("assets.empView.searchPlaceholder")}
+              />
+            )}
             {/* 列表只在首次进入时加载，外部（直接改库）新增的员工靠这里强制重读 */}
             <RefreshButton
               loading={loading}
@@ -113,16 +121,6 @@ export function EmployeesView() {
 
       {/* 画廊 */}
       <PageBody>
-        {employees.length > 0 && (
-          <div className="mb-4 flex">
-            <SearchInput
-              widthClass="w-full max-w-sm"
-              value={query}
-              onChange={setQuery}
-              placeholder={tr("assets.empView.searchPlaceholder")}
-            />
-          </div>
-        )}
           {loading && employees.length === 0 ? (
             <SkeletonCardGrid label={tr("assets.empView.loading")} />
           ) : error ? (

@@ -24,7 +24,11 @@ import { clamp } from "@shared/math";
 import { selectCurrentMessages, useChatStore } from "../../../stores/chat";
 import { useEmployeesCatalog } from "../../../hooks/useEmployeesCatalog";
 import { REVEAL_MESSAGE_EVENT } from "../../../lib/chat-events";
-import { CHAT_VIEWPORT_ID, scrollToMessage } from "../../../lib/chat-scroll";
+import {
+  CHAT_VIEWPORT_ID,
+  scrollChatToBottom,
+  scrollToMessage,
+} from "../../../lib/chat-scroll";
 import { useT } from "../../../i18n";
 import { earlierStartFor, windowStartFor } from "./message-window";
 import {
@@ -264,6 +268,23 @@ export function AssistantMessageList({
     frame = requestAnimationFrame(attempt);
     return () => cancelAnimationFrame(frame);
   }, [start]);
+
+  /*
+   * 切换会话后回到最新消息：滚动容器被所有会话复用，
+   * 上一个会话停在半途的位置如果不复位，新会话会打开在任意偏移处。
+   */
+  useEffect(() => {
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => {
+        scrollChatToBottom("instant");
+      });
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+    };
+  }, [currentSessionId]);
 
   // 前插更早消息后抵消高度差，保持用户当前阅读位置
   useLayoutEffect(() => {

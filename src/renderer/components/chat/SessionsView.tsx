@@ -104,7 +104,7 @@ export function SessionsView() {
     <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
       <div className="ui-page ui-page-enter relative z-10 flex min-h-0 flex-1 overflow-hidden rounded-xl">
         {isNarrow ? (
-          <SessionRail onExpandList={openList} />
+          <SessionRail onExpandList={openList} groups={isGroups} />
         ) : isGroups ? (
           <GroupListPanel />
         ) : (

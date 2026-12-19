@@ -11,10 +11,11 @@
  */
 
 import { existsSync } from "fs";
-import { mkdir, rename, rm, writeFile } from "fs/promises";
+import { mkdir, rm } from "fs/promises";
 import { dirname, join } from "path";
 import { DATA_DIR } from "../utils/paths";
 import { createSerialQueue } from "../utils/serial-queue";
+import { writeFileAtomic } from "../utils/fs";
 import type { DbContext } from "../db/context";
 import { listActiveMemories } from "../db/repositories/memories";
 import { getProject } from "../db/repositories/projects";
@@ -173,18 +174,6 @@ export function renderMemoryMarkdown(
   return lines.join("\n");
 }
 
-async function writeFileAtomic(path: string, content: string): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  const temp = `${path}.${process.pid}.${Date.now()}.tmp`;
-  try {
-    await writeFile(temp, content, "utf8");
-    await rename(temp, path);
-  } catch (err) {
-    await rm(temp, { force: true }).catch(() => {});
-    throw err;
-  }
-}
-
 /**
  * 物化写入队列：按文件路径串行。
  *
@@ -214,7 +203,9 @@ export async function materializeScopeMemory(
       }
       const items = listActiveMemories(ctx, scope);
       const content = renderMemoryMarkdown(items, scope, projectName);
-      await writeFileAtomic(memoryFilePath(scope), content);
+      const file = memoryFilePath(scope);
+      await mkdir(dirname(file), { recursive: true });
+      await writeFileAtomic(file, content);
     } catch (err) {
       console.warn(`[memory] 重建 ${scope.kind} 记忆文件失败：`, err);
     }

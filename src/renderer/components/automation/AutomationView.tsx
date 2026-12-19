@@ -19,7 +19,7 @@
  * - TaskDetailDrawer（任务详情抽屉）
  */
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -33,6 +33,7 @@ import { useAutomationStore } from "../../stores/automation";
 import { useChatStore } from "../../stores/chat";
 import { confirmDialog } from "../../stores/confirm";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
+import { usePendingActions } from "../../hooks/usePendingActions";
 import { Page, PageHeader } from "../ui/Page";
 import { Button } from "../ui/Button";
 import { TextButton } from "../ui/TextButton";
@@ -67,30 +68,23 @@ export function AutomationView() {
   const [detailTask, setDetailTask] = useState<AutomationTask | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   /** 任务卡片操作忙态：每条任务独立，防止重复点击 */
-  const pendingRef = useRef<
-    Record<string, "retry" | "stop" | "delete">
-  >({});
-  const [pendingByTask, setPendingByTask] = useState<
-    Record<string, "retry" | "stop" | "delete">
-  >({});
+  const {
+    pending: pendingByTask,
+    pendingRef,
+    begin: beginTaskAction,
+    end: endTaskAction,
+  } = usePendingActions<"retry" | "stop" | "delete">();
 
   const runTaskAction = async (
     id: string,
     kind: "retry" | "stop" | "delete",
     action: () => Promise<unknown>,
   ) => {
-    if (pendingRef.current[id]) return;
-    pendingRef.current[id] = kind;
-    setPendingByTask((current) => ({ ...current, [id]: kind }));
+    if (!beginTaskAction(id, kind)) return;
     try {
       await action();
     } finally {
-      delete pendingRef.current[id];
-      setPendingByTask((current) => {
-        const next = { ...current };
-        delete next[id];
-        return next;
-      });
+      endTaskAction(id);
     }
   };
 

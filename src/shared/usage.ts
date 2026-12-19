@@ -11,6 +11,7 @@ import {
   type Locale,
   type TranslationKey,
 } from "./i18n/index.ts";
+import { splitModelContext } from "./model-context.ts";
 
 /** 用量来源：与 SessionSource 对齐（workflow 节点也走同一个账本） */
 export type UsageSource = "chat" | "workflow" | "automation";
@@ -559,7 +560,7 @@ export function usageModelLabel(
 ): string {
   const raw = model?.trim();
   if (!raw) return translate(locale, "usage.model.default");
-  return raw.replace(/\[[^\]]*\]$/, "").trim() || raw;
+  return splitModelContext(raw).name || raw;
 }
 
 interface UsagePrice {

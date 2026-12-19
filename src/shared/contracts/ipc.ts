@@ -552,6 +552,14 @@ interface IpcInvokeMap {
   "window:close": { args: []; result: boolean };
   /** 初始窗口状态：渲染层挂载时用来画对最大化按钮图标 */
   "window:state": { args: []; result: { maximized: boolean } };
+  /**
+   * 对当前聚焦的输入框执行原生编辑命令（自定义横排右键菜单用）。
+   * 走 WebContents 而非渲染层手工改值，粘贴事件 / 图片粘贴 / 撤销栈保持一致。
+   */
+  "window:editCommand": {
+    args: [{ command: "paste" | "copy" | "cut" | "selectAll" }];
+    result: boolean;
+  };
 
   /** 应用与运行环境信息（关于页） */
   "app:info": { args: []; result: AppInfo };

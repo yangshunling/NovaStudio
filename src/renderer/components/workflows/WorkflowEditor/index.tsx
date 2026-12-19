@@ -22,6 +22,7 @@ import { ipc } from "../../../lib/ipc";
 import { newId } from "../../../lib/utils";
 import { toast } from "../../../stores/toast";
 import { confirmDialog } from "../../../stores/confirm";
+import { useChatStore } from "../../../stores/chat";
 import { useUnsavedGuard } from "../../../lib/unsaved-guard";
 import { Page } from "../../ui/Page";
 import { defaultNodeConfig } from "../defaults";
@@ -327,6 +328,9 @@ export function WorkflowEditor({
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey)) return;
+      // 工作流页常驻挂载、切页只隐藏：隐藏时不能抢其它页面的 Ctrl+S / Ctrl+Z
+      if (useChatStore.getState().viewMode !== "workflow") return;
+      if (document.querySelector('[role="dialog"]')) return;
       const key = event.key.toLowerCase();
       if (key === "s") {
         event.preventDefault();

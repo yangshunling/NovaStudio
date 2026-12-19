@@ -128,11 +128,15 @@ const TOKEN_COLUMN_MIN_WIDTH_CLASS = "min-w-14";
 const BREAKDOWN_COLUMNS =
   "grid grid-cols-[10px_minmax(0,1fr)_auto_44px] items-center gap-2";
 
-/** 热力图单格底色：无用量时中性浅底，有用量按比例取强调色浓度 */
+/**
+ * 热力图单格底色：无用量时中性浅底，有用量按比例取主题强调色浓度。
+ * 起点 12% 保证低用量格可见；指数 1.8 让中低用量保持浅色、
+ * 高用量快速拉满到纯强调色，各档位之间的色差更明显。
+ */
 function heatmapCellBackground(value: number, ratio: number): string {
   return value > 0
     ? `color-mix(in srgb, var(--c-accent) ${Math.round(
-        8 + 92 * Math.pow(ratio, 1.4),
+        12 + 88 * Math.pow(ratio, 1.8),
       )}%, transparent)`
     : "color-mix(in srgb, var(--c-text-muted) 8%, transparent)";
 }

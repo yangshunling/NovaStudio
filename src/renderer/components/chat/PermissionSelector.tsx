@@ -34,6 +34,7 @@ import {
 } from "../ui/SelectorMenu";
 import { ToolbarChip } from "../ui/ToolbarChip";
 import { cn } from "../../lib/cn";
+import { requestComposerFocus } from "../../lib/chat-events";
 
 /** 高风险的档位用警示色，其余保持中性，避免工具栏过于花哨 */
 function modeIcon(value: string): LucideIcon {
@@ -81,12 +82,15 @@ export function PermissionSelector() {
   const Icon = modeIcon(value);
 
   const activate = async (next: string) => {
-    if (next === value) return;
-    try {
-      await setPermissionMode(next);
-    } catch (err) {
-      toast.error(errorMessage(err));
+    if (next !== value) {
+      try {
+        await setPermissionMode(next);
+      } catch (err) {
+        toast.error(errorMessage(err));
+      }
     }
+    // 选完权限回到输入框：菜单关闭时焦点不应停在触发器上
+    requestComposerFocus();
   };
 
   return (

@@ -28,6 +28,7 @@ import {
 } from "../../lib/workflow-run-sync";
 import type { WorkflowRun } from "@shared/types";
 import { errorMessage } from "@shared/error";
+import { usePendingActions } from "../../hooks/usePendingActions";
 import { useT } from "../../i18n";
 
 export function WorkflowRunHistoryView({
@@ -57,24 +58,12 @@ export function WorkflowRunHistoryView({
   >("all");
   const [refreshing, setRefreshing] = useState(false);
   /** 行级操作忙态：每条运行独立，互不禁用；记录具体动作以便对应按钮显示 loading */
-  const pendingRef = useRef<Record<string, "rerun" | "stop" | "delete">>({});
-  const [pendingByRun, setPendingByRun] = useState<
-    Record<string, "rerun" | "stop" | "delete">
-  >({});
-  const beginRunAction = (id: string, kind: "rerun" | "stop" | "delete") => {
-    if (pendingRef.current[id]) return false;
-    pendingRef.current[id] = kind;
-    setPendingByRun((current) => ({ ...current, [id]: kind }));
-    return true;
-  };
-  const endRunAction = (id: string) => {
-    delete pendingRef.current[id];
-    setPendingByRun((current) => {
-      const next = { ...current };
-      delete next[id];
-      return next;
-    });
-  };
+  const {
+    pending: pendingByRun,
+    pendingRef,
+    begin: beginRunAction,
+    end: endRunAction,
+  } = usePendingActions<"rerun" | "stop" | "delete">();
   const handleRefresh = async () => {
     if (refreshing) return;
     setRefreshing(true);

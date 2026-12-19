@@ -88,6 +88,7 @@ export function GroupCreateDialog({
   const clearMembers = () => setSelected(new Set());
 
   const handleCreate = async () => {
+    if (saving) return;
     const trimmed = name.trim();
     if (!trimmed || !projectId) return;
     const agentId =
@@ -145,7 +146,9 @@ export function GroupCreateDialog({
               autoFocus
               onChange={(event) => setName(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                if (event.key === "Enter") {
+                  event.preventDefault();
                   void handleCreate();
                 }
               }}
@@ -288,7 +291,9 @@ export function GroupCreateDialog({
         </div>
       </div>
       <DialogActions>
-        <Button onClick={onClose}>{t("groups.action.cancel")}</Button>
+        <Button onClick={onClose} disabled={saving}>
+          {t("groups.action.cancel")}
+        </Button>
         <Button
           variant="primary"
           loading={saving}

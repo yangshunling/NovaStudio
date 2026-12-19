@@ -5,8 +5,8 @@
  * `<button>` + `rounded-md p-1.5 text-text-muted hover:bg-surface-hover` 写法。
  *
  * 选型约定：
- * - 圆形带描边的操作入口（页头 / 列表头部）用 IconButton；
- * - 方形无描边、悬停才浮出底色的工具按钮用本组件；
+ * - 页头 / 列表头部等主要图标操作入口用 IconButton（无外圈、图标更大）；
+ * - 尺寸紧凑的方形工具按钮（行内 / 工具条 / 角标）用本组件；
  * - 带文字的操作按体量用 Button（标准按钮）或 TextButton（行内小字按钮）。
  *
  * label 同时作为 aria-label 与默认 Tooltip 文案；外层已有 Tooltip 或

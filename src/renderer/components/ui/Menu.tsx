@@ -23,6 +23,7 @@ export function MenuPanel({
   x,
   y,
   width = MENU_WIDTH,
+  horizontal = false,
   onClose,
   children,
   className = "",
@@ -30,6 +31,8 @@ export function MenuPanel({
   x: number;
   y: number;
   width?: number;
+  /** 横排工具条形态：宽度随内容收缩，菜单项横向排列（输入框右键编辑菜单） */
+  horizontal?: boolean;
   /** 用户按 Esc / 点击外部 / 选择菜单项关闭时回调 */
   onClose?: () => void;
   children: ReactNode;
@@ -83,7 +86,7 @@ export function MenuPanel({
           side="bottom"
           sideOffset={0}
           collisionPadding={8}
-          style={{ width }}
+          style={horizontal ? undefined : { width }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             // 若菜单项的动作已经把焦点交给新的输入框 / 弹窗（如行内重命名、
@@ -102,7 +105,10 @@ export function MenuPanel({
             }
           }}
           className={cn(
-            "ui-dropdown ui-glass-strong ui-ring ui-depth z-[60] max-h-[min(70vh,340px)] overflow-y-auto rounded-2xl p-1.5 outline-none",
+            "ui-dropdown ui-glass-strong ui-ring ui-depth z-[60] rounded-2xl outline-none",
+            horizontal
+              ? "flex items-center gap-0.5 p-1"
+              : "max-h-[min(70vh,340px)] overflow-y-auto p-1.5",
             className,
           )}
         >
@@ -146,4 +152,32 @@ export function MenuItem({
 
 export function MenuSeparator() {
   return <DropdownMenu.Separator className="my-1 h-px bg-border" />;
+}
+
+/** 横排菜单项：用于 horizontal MenuPanel，只占内容宽度并保持单行 */
+export function MenuToolbarItem({
+  icon: Icon,
+  label,
+  disabled = false,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <DropdownMenu.Item
+      disabled={disabled}
+      onSelect={onClick}
+      className={cn(
+        "flex cursor-pointer select-none items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 ui-type-note outline-none transition-colors",
+        "data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
+        "text-text-secondary data-[highlighted]:bg-surface-hover data-[highlighted]:text-text",
+      )}
+    >
+      <Icon className="h-3.5 w-3.5 shrink-0" />
+      {label}
+    </DropdownMenu.Item>
+  );
 }

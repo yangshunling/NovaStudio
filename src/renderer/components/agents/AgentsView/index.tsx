@@ -15,11 +15,12 @@ import type {
   AgentSettingsDraft,
   AgentSettingsView,
 } from "@shared/contracts/agent";
-import { PERMISSION_MODE_OPTIONS } from "@shared/permission";
+import { getPermissionModeOptions } from "@shared/permission";
 import { ipc } from "../../../lib/ipc";
 import { copyText } from "../../../lib/clipboard";
 import { useUnsavedGuard } from "../../../lib/unsaved-guard";
 import { useAgentSettingsStore } from "../../../stores/agentSettings";
+import { useAppSettingsStore } from "../../../hooks/useAppSettings";
 import { toMessage } from "../../../lib/utils";
 import { useChatStore } from "../../../stores/chat";
 import { confirmDialog } from "../../../stores/confirm";
@@ -48,6 +49,7 @@ import {
 import type { FormState } from "./form";
 
 export function AgentsView() {
+  const locale = useAppSettingsStore((s) => s.language);
   const t = useT();
   const agents = useChatStore((state) => state.agents);
   const detectAgents = useChatStore((state) => state.detectAgents);
@@ -186,11 +188,10 @@ export function AgentsView() {
   }, [form]);
 
   const permissionOptions = useMemo(() => {
-    if (!form) return [...PERMISSION_MODE_OPTIONS];
-    return PERMISSION_MODE_OPTIONS.some(
-      (option) => option.value === form.permissionMode,
-    )
-      ? [...PERMISSION_MODE_OPTIONS]
+    const base = getPermissionModeOptions(locale);
+    if (!form) return [...base];
+    return base.some((option) => option.value === form.permissionMode)
+      ? [...base]
       : [
           {
             value: form.permissionMode,
@@ -199,9 +200,9 @@ export function AgentsView() {
             }),
             description: t("agents.view.permissionCustomDesc"),
           },
-          ...PERMISSION_MODE_OPTIONS,
+          ...base,
         ];
-  }, [form, t]);
+  }, [form, t, locale]);
 
   const refreshAgents = async () => {
     setDetecting(true);

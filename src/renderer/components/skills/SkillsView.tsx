@@ -119,6 +119,15 @@ export function SkillsView() {
         icon={<Sparkles className="h-4 w-4" />}
         actions={
           <>
+            {skills.length > 0 && (
+              <SearchInput
+                widthClass="w-56"
+                value={query}
+                onChange={setQuery}
+                placeholder={t("skills.searchPlaceholder")}
+              />
+            )}
+
             <RefreshButton
               loading={loading}
               label={t("skills.refresh")}
@@ -145,16 +154,6 @@ export function SkillsView() {
 
       {/* 列表 */}
       <PageBody>
-        {skills.length > 0 && (
-          <div className="mb-4 flex">
-            <SearchInput
-              widthClass="w-full max-w-sm"
-              value={query}
-              onChange={setQuery}
-              placeholder={t("skills.searchPlaceholder")}
-            />
-          </div>
-        )}
           {loading && skills.length === 0 ? (
             <SkeletonCardGrid label={t("skills.scanning")} />
           ) : error && skills.length === 0 ? (

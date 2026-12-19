@@ -66,7 +66,7 @@ export function WorkspacePicker({
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
       aria-describedby={ariaDescribedBy}
-      className="ui-ring ui-surface-transition ui-control w-full rounded-lg bg-input-bg px-2.5 text-text hover:border-input-border-focus focus-visible:border-input-border-focus data-[state=open]:border-input-border-focus"
+      className="ui-ring ui-surface-transition h-control-lg w-full rounded-lg bg-input-bg px-2.5 text-text hover:border-input-border-focus focus-visible:border-input-border-focus data-[state=open]:border-input-border-focus"
     />
   );
 }

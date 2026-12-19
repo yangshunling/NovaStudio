@@ -21,6 +21,7 @@ import type {
 } from "../../shared/types";
 import { appendEvent } from "../../shared/agent-events";
 import { errorMessage } from "../../shared/error";
+import { lastAssistantText } from "../agents/agent-service/utils";
 import {
   condenseSessionTitle,
   SESSION_TITLE_MAX_CHARS,
@@ -67,17 +68,6 @@ function memberSnapshotOf(employee: DigitalEmployee): GroupMemberSnapshot {
     name: employee.name,
     role: employee.role,
   };
-}
-
-/** 取事件流里最后一段非空正文（服务层未直接返回 assistantText 时的兜底） */
-function lastTextOf(events: AgentEvent[]): string {
-  for (let i = events.length - 1; i >= 0; i -= 1) {
-    const event = events[i];
-    if (event.type !== "text") continue;
-    const text = event.content.trim();
-    if (text) return text;
-  }
-  return "";
 }
 
 /** 可注入的宿主依赖（测试用假实现替换，生产默认走真实模块） */
@@ -530,7 +520,7 @@ export function createChatSender({
       finalOutcome = outcome;
       if (outcome.aborted) break;
 
-      const turnText = (outcome.assistantText ?? "").trim() || lastTextOf(collected);
+      const turnText = (outcome.assistantText ?? "").trim() || lastAssistantText(collected);
 
       if (!isGroup) break;
 

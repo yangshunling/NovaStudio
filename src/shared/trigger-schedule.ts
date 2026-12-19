@@ -12,19 +12,15 @@ import {
   type TranslationKey,
 } from "./i18n/index.ts";
 
-/** 星期展示顺序：周一在前，符合中文习惯 */
-export const TRIGGER_WEEKDAYS: ReadonlyArray<{ value: number; label: string }> =
-  [1, 2, 3, 4, 5, 6, 0].map((value) => ({
-    value,
-    label: translate("zh-CN", `trigger.weekday.${value}` as TranslationKey),
-  }));
+/** 星期展示顺序：周一在前，符合中文习惯（文案在渲染层按当前语言翻译） */
+export const TRIGGER_WEEKDAY_VALUES = [1, 2, 3, 4, 5, 6, 0] as const;
 
 /** 间隔触发的上下限（分钟）：下限避免把应用打成死循环，上限一天的分钟数 */
 export const TRIGGER_INTERVAL_MIN = 1;
 export const TRIGGER_INTERVAL_MAX = 1440;
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
-const WEEKDAY_ORDER = TRIGGER_WEEKDAYS.map((item) => item.value);
+const WEEKDAY_ORDER: readonly number[] = [...TRIGGER_WEEKDAY_VALUES];
 const MINUTE_MS = 60_000;
 
 /** 是否是合法的 HH:mm */

@@ -355,6 +355,16 @@ export function PromptsView() {
                 onClick={startCreate}
               />
             }
+            toolbar={
+              items.length > 0 ? (
+                <SearchInput
+                  widthClass="w-full"
+                  value={query}
+                  onChange={setQuery}
+                  placeholder={t("prompts.searchPlaceholder")}
+                />
+              ) : undefined
+            }
           >
             {items.length === 0 ? (
               <EmptyState
@@ -363,14 +373,6 @@ export function PromptsView() {
               />
             ) : (
               <>
-                <div className="px-1 pb-2">
-                  <SearchInput
-                    widthClass="w-full"
-                    value={query}
-                    onChange={setQuery}
-                    placeholder={t("prompts.searchPlaceholder")}
-                  />
-                </div>
                 {filtered.length === 0 ? (
                   <FilterEmpty
                     title={t("prompts.filterEmpty", { query: query.trim() })}
@@ -482,6 +484,7 @@ export function PromptsView() {
                   <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col pb-2 pt-4">
                     <Input
                       variant="bare"
+                      autoFocus={creating}
                       value={form.title}
                       maxLength={120}
                       aria-label={t("prompts.titleAria")}

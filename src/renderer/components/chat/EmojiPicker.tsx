@@ -84,6 +84,8 @@ export function EmojiPicker({
             resetScroll();
           }}
           onKeyDown={(event) => {
+            // 中文输入法选词的回车不能当选中第一个表情
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
             if (event.key === "Enter" && entries.length > 0) {
               event.preventDefault();
               onPick(entries[0].char);

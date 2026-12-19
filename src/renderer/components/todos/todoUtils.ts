@@ -263,6 +263,47 @@ export function groupTodos(
   );
 }
 
+/** 已完成条目按完成时间倒序 */
+function sortDone(items: TodoItem[]): TodoItem[] {
+  return [...items].sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
+}
+
+/**
+ * 页面主体三块列表共用的排序规则：
+ * - 全部：未完成按当前排序置前，已完成按完成时间倒序沉底；
+ * - 待办：直接按当前排序；
+ * - 已完成：按完成时间倒序。
+ */
+export function orderVisibleTodos(
+  visible: TodoItem[],
+  filter: TodoFilter,
+  sort: TodoSort,
+  selectedDate: number | null,
+): {
+  pendingForGroups: TodoItem[];
+  dayList: TodoItem[];
+  doneList: TodoItem[];
+} {
+  const pendingSorted = () => sortTodos(visible.filter((item) => !item.done), sort);
+  const allOrdered = () => [...pendingSorted(), ...sortDone(visible)];
+  const pendingForGroups =
+    filter === "done" || selectedDate !== null
+      ? []
+      : filter === "all"
+        ? allOrdered()
+        : sortTodos(visible, sort);
+  const dayList =
+    selectedDate === null
+      ? []
+      : filter === "done"
+        ? sortDone(visible)
+        : filter === "all"
+          ? allOrdered()
+          : sortTodos(visible, sort);
+  const doneList = filter === "done" ? sortDone(visible) : [];
+  return { pendingForGroups, dayList, doneList };
+}
+
 /** 汇总全部标签，按使用频次倒序；频次相同按拼音排序，保证顺序稳定 */
 export function collectTags(items: TodoItem[]): string[] {
   const counts = new Map<string, { label: string; count: number }>();

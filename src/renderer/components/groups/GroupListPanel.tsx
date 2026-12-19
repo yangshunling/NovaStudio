@@ -12,6 +12,7 @@ import type { GroupSummary } from "@shared/types";
 import { formatHm } from "@shared/time";
 import { useT } from "../../i18n";
 import { toMessage } from "../../lib/utils";
+import { requestComposerFocus } from "../../lib/chat-events";
 import { useChatStore } from "../../stores/chat";
 import { useGroupsStore } from "../../stores/groups";
 import { confirmDialog } from "../../stores/confirm";
@@ -81,7 +82,7 @@ export function GroupListPanel({
   };
 
   const submitRename = async () => {
-    if (!renameTarget) return;
+    if (!renameTarget || renaming) return;
     const next = renameValue.trim();
     if (!next) return;
     setRenaming(true);
@@ -133,6 +134,16 @@ export function GroupListPanel({
           )}
         </div>
       }
+      toolbar={
+        groups.length > 0 ? (
+          <SearchInput
+            widthClass="w-full"
+            value={query}
+            onChange={setQuery}
+            placeholder={t("groups.list.searchPlaceholder")}
+          />
+        ) : undefined
+      }
     >
       {groups.length === 0 && !loaded ? (
         <div className="flex justify-center py-6 text-text-muted">
@@ -169,14 +180,6 @@ export function GroupListPanel({
         />
       ) : (
         <>
-          <div className="px-1 pb-2">
-            <SearchInput
-              widthClass="w-full"
-              value={query}
-              onChange={setQuery}
-              placeholder={t("groups.list.searchPlaceholder")}
-            />
-          </div>
           {filtered.length === 0 ? (
             <EmptyState
               size="compact"
@@ -212,6 +215,7 @@ export function GroupListPanel({
                     titleAttr={group.name}
                     onClick={() => {
                       void selectGroup(group.id);
+                      requestComposerFocus();
                       onRequestClose?.();
                     }}
                     onContextMenu={(event) => openAt(group, event)}
@@ -280,14 +284,19 @@ export function GroupListPanel({
             autoFocus
             onChange={(event) => setRenameValue(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+              if (event.key === "Enter") {
+                event.preventDefault();
                 void submitRename();
               }
             }}
           />
         </Field>
         <DialogActions>
-          <Button onClick={() => setRenameTarget(null)}>
+          <Button
+            onClick={() => setRenameTarget(null)}
+            disabled={renaming}
+          >
             {t("groups.action.cancel")}
           </Button>
           <Button

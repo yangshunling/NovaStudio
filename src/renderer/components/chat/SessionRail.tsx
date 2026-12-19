@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { MessageSquare, PanelLeftOpen, Plus } from "lucide-react";
 import { useChatStore } from "../../stores/chat";
+import { useGroupsStore } from "../../stores/groups";
 import { useFileViewerStore } from "../../stores/fileViewer";
 import { usePermissionPromptStore } from "../../stores/permissionPrompt";
 import { requestComposerFocus } from "../../lib/chat-events";
@@ -57,9 +58,11 @@ function orderSessions(sessions: Session[]): Session[] {
 interface SessionRailProps {
   /** 展开完整会话列表（覆盖层抽屉） */
   onExpandList: () => void;
+  /** 是否处于「数字团队」视图：此时快捷栏只列群会话，不提供新建普通会话 */
+  groups?: boolean;
 }
 
-export function SessionRail({ onExpandList }: SessionRailProps) {
+export function SessionRail({ onExpandList, groups = false }: SessionRailProps) {
   const t = useT();
   const sessions = useChatStore((s) => s.sessions);
   const currentSessionId = useChatStore((s) => s.currentSessionId);
@@ -68,10 +71,19 @@ export function SessionRail({ onExpandList }: SessionRailProps) {
     (s) => s.countBySession,
   );
   const selectSession = useChatStore((s) => s.selectSession);
+  const selectGroup = useGroupsStore((s) => s.selectGroup);
   const activateCenterTab = useFileViewerStore((s) => s.activateTab);
   const startNewSession = useStartNewSession();
 
-  const orderedSessions = useMemo(() => orderSessions(sessions), [sessions]);
+  const orderedSessions = useMemo(
+    () =>
+      orderSessions(
+        groups
+          ? sessions.filter((session) => session.source === "group")
+          : sessions.filter((session) => session.source !== "group"),
+      ),
+    [sessions, groups],
+  );
 
   /** 当前会话可能在长列表下方：进入窄屏时把它滚进可视区 */
   const activeRef = useRef<HTMLButtonElement | null>(null);
@@ -80,7 +92,9 @@ export function SessionRail({ onExpandList }: SessionRailProps) {
   }, [currentSessionId]);
 
   const openSession = (sessionId: string) => {
-    void selectSession(sessionId);
+    const session = sessions.find((item) => item.id === sessionId);
+    if (groups && session?.groupId) void selectGroup(session.groupId);
+    else void selectSession(sessionId);
     // 点击会话即回到「对话」标签，与完整列表行为一致
     activateCenterTab(null);
     requestComposerFocus();
@@ -100,13 +114,15 @@ export function SessionRail({ onExpandList }: SessionRailProps) {
         />
       </div>
 
-      <div className="flex shrink-0 flex-col items-center px-2 py-2">
-        <RailButton
-          icon={<Plus className="h-4 w-4 shrink-0" />}
-          label={t("chat.session.newSession")}
-          onClick={() => void startNewSession()}
-        />
-      </div>
+      {!groups && (
+        <div className="flex shrink-0 flex-col items-center px-2 py-2">
+          <RailButton
+            icon={<Plus className="h-4 w-4 shrink-0" />}
+            label={t("chat.session.newSession")}
+            onClick={() => void startNewSession()}
+          />
+        </div>
+      )}
 
       {orderedSessions.length > 0 && (
         <>

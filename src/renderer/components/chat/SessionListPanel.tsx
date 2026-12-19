@@ -56,6 +56,7 @@ import { useT } from "../../i18n";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import { translate, type Locale } from "@shared/i18n";
 import { requestComposerFocus } from "../../lib/chat-events";
+import { nextTerminalName } from "../terminal/terminal-name";
 import { useContextMenu } from "../../hooks/useContextMenu";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { useStartNewSession } from "../../hooks/useStartNewSession";
@@ -320,14 +321,25 @@ export function SessionListPanel({
    * 只统计实际渲染出来的行：折叠组 / 被渲染上限隐藏的行不参与，
    * 避免 Shift 连选或「全选」静默选中看不见的会话。
    */
+  const searching = query.trim().length > 0;
   const visibleOrder = useMemo(() => {
     const ids: string[] = [];
     for (const group of renderedGroups) {
-      if (collapsedGroups.has(group.id)) continue;
+      if (!searching && collapsedGroups.has(group.id)) continue;
       for (const item of group.visibleItems) ids.push(item.id);
     }
     return ids;
-  }, [renderedGroups, collapsedGroups]);
+  }, [renderedGroups, collapsedGroups, searching]);
+
+  /* 搜索或折叠后，把看不见的行移出选择集：批量删除不能删掉当前看不见的会话 */
+  useEffect(() => {
+    setSelection((current) => {
+      if (!current) return current;
+      const visible = new Set(visibleOrder);
+      const next = new Set([...current].filter((id) => visible.has(id)));
+      return next.size === current.size ? current : next;
+    });
+  }, [visibleOrder]);
   /** 全选与 Shift 连选一样只覆盖当前可见的行（折叠组/被搜索过滤的不算） */
   const allSelected =
     visibleOrder.length > 0 &&
@@ -512,14 +524,10 @@ export function SessionListPanel({
 
   /** 在会话工作目录里新建终端，并作为中心区域的新标签打开 */
   const openSessionTerminal = (session: Session) => {
-    const usedNames = new Set(terminals.map((tab) => tab.name));
-    let index = terminals.length + 1;
-    while (usedNames.has(t("chat.tabs.terminalName", { index }))) index += 1;
-
     const id = openTerminal({
       workspaceId: session.projectId,
       cwd: session.cwd,
-      name: t("chat.tabs.terminalName", { index }),
+      name: nextTerminalName(terminals, t),
       forceNew: true,
     });
     activateCenterTab(id);
@@ -597,6 +605,16 @@ export function SessionListPanel({
           )}
         </div>
       }
+      toolbar={
+        sessions.length > 0 ? (
+          <SearchInput
+            widthClass="w-full"
+            value={query}
+            onChange={setQuery}
+            placeholder={t("chat.session.searchPlaceholder")}
+          />
+        ) : undefined
+      }
     >
       {sessions.length === 0 && !sessionsLoaded ? (
         <SessionListSkeleton />
@@ -632,14 +650,6 @@ export function SessionListPanel({
           onKeyDown={handleRowKeyDown}
           className="space-y-0.5"
         >
-          <div className="px-1 pb-2">
-            <SearchInput
-              widthClass="w-full"
-              value={query}
-              onChange={setQuery}
-              placeholder={t("chat.session.searchPlaceholder")}
-            />
-          </div>
           {filteredSessions.length === 0 ? (
             <EmptyState
               size="compact"
@@ -656,7 +666,8 @@ export function SessionListPanel({
             />
           ) : (
             renderedGroups.map((group) => {
-              const collapsed = collapsedGroups.has(group.id);
+              // 搜索时强制展开，避免命中结果被折叠分组藏起来
+              const collapsed = !searching && collapsedGroups.has(group.id);
               // 折叠分组时也要能看出里面有没有在等授权 / 正在跑的会话
               const pendingCount = group.items.reduce(
                 (sum, item) =>
@@ -670,7 +681,9 @@ export function SessionListPanel({
                 <div key={group.id} className="pb-1">
                   <button
                     type="button"
-                    onClick={() => toggleGroup(group.id)}
+                    onClick={() => {
+                      if (!searching) toggleGroup(group.id);
+                    }}
                     aria-expanded={!collapsed}
                     title={
                       collapsed
@@ -840,6 +853,7 @@ function SessionRow({
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
   /** Esc 取消时避免随后的 blur 又把内容提交出去 */
   const cancelEditRef = useRef(false);
   /** 菜单坐标（视口坐标）；null 表示关闭 */
@@ -877,6 +891,14 @@ function SessionRow({
     setEditing(false);
   };
 
+  /** 键盘确认 / 取消重命名后把焦点还给会话行，避免掉到 body */
+  const finishEditFromKeyboard = (cancel: boolean) => {
+    if (cancel) cancelEditRef.current = true;
+    else submitEdit();
+    setEditing(false);
+    requestAnimationFrame(() => rowRef.current?.focus());
+  };
+
   useEffect(() => {
     if (editing) inputRef.current?.select();
   }, [editing]);
@@ -904,10 +926,14 @@ function SessionRow({
             submitEdit();
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter") submitEdit();
-            if (e.key === "Escape") {
-              cancelEditRef.current = true;
-              setEditing(false);
+            // 中文输入法选词的回车 / Esc 不能当确认 / 取消
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+            if (e.key === "Enter") {
+              e.preventDefault();
+              finishEditFromKeyboard(false);
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              finishEditFromKeyboard(true);
             }
           }}
           className="min-w-0 flex-1 rounded-md px-2 ui-type-body"
@@ -938,6 +964,7 @@ function SessionRow({
 
   return (
     <div
+      ref={rowRef}
       role={selectionMode ? "checkbox" : "button"}
       tabIndex={tabIndex}
       data-session-row={session.id}
@@ -984,6 +1011,15 @@ function SessionRow({
           e.preventDefault();
           const rect = e.currentTarget.getBoundingClientRect();
           openMenuAt(rect.right - MENU_WIDTH, rect.bottom + 4);
+          return;
+        }
+        // 常用行操作快捷键：F2 重命名、Delete 删除
+        if (e.key === "F2") {
+          e.preventDefault();
+          startEdit();
+        } else if (e.key === "Delete") {
+          e.preventDefault();
+          void requestDelete();
         }
       }}
       className={`ui-cv-row ui-clickable relative flex min-h-13 items-center gap-2.5 rounded-lg px-3 py-2 [content-visibility:auto] [contain-intrinsic-size:auto_52px] ${rowTone}`}

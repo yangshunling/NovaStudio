@@ -21,8 +21,6 @@ interface RefreshButtonProps {
   label?: string;
   size?: "xs" | "sm" | "md" | "icon";
   tone?: "default" | "muted" | "accent" | "danger";
-  /** 图标尺寸类；默认 h-4 w-4，紧凑工具条可传 h-3.5 w-3.5 */
-  iconClassName?: string;
   disabled?: boolean;
   className?: string;
 }
@@ -33,20 +31,13 @@ export function RefreshButton({
   label,
   size = "md",
   tone = "default",
-  iconClassName = "h-4 w-4",
   disabled,
   className,
 }: RefreshButtonProps) {
   const t = useT();
   return (
     <IconButton
-      icon={
-        loading ? (
-          <Spinner className={iconClassName} />
-        ) : (
-          <RefreshCw className={iconClassName} />
-        )
-      }
+      icon={loading ? <Spinner /> : <RefreshCw />}
       label={label ?? t("shell.action.refresh")}
       size={size}
       tone={tone}

@@ -11,6 +11,7 @@ import { switchWorkspace } from "../../lib/workspace-switch";
 import { useChatStore } from "../../stores/chat";
 import { useGroupsStore } from "../../stores/groups";
 import { confirmDialog } from "../../stores/confirm";
+import { confirmDiscardChanges } from "../../hooks/useDiscardGuard";
 import { toast } from "../../stores/toast";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Button } from "../ui/Button";
@@ -59,6 +60,7 @@ export function GroupSettingsDialog({
   };
 
   const handleRename = async () => {
+    if (savingName) return;
     const next = name.trim();
     if (!next || next === group.name) {
       onClose();
@@ -115,10 +117,25 @@ export function GroupSettingsDialog({
     }
   };
 
+  /** 遮罩 / Esc / 关闭：群名有未保存修改或操作在途时先处理 */
+  const requestClose = async () => {
+    if (savingName || clearing || deleting) return;
+    if (
+      await confirmDiscardChanges(
+        name.trim() !== group.name,
+        t("agents.confirm.discardMessage"),
+        t,
+      )
+    ) {
+      onClose();
+    }
+  };
+
   return (
     <Dialog
       open={open}
       onClose={onClose}
+      requestClose={requestClose}
       title={t("groups.settings.title")}
       width="lg"
     >
@@ -131,7 +148,11 @@ export function GroupSettingsDialog({
               maxLength={60}
               onChange={(event) => setName(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Enter") void handleRename();
+                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void handleRename();
+                }
               }}
               placeholder={t("groups.create.namePlaceholder")}
             />
@@ -204,7 +225,12 @@ export function GroupSettingsDialog({
         </section>
       </div>
       <DialogActions>
-        <Button onClick={onClose}>{t("groups.action.cancel")}</Button>
+        <Button
+          onClick={() => void requestClose()}
+          disabled={savingName || clearing || deleting}
+        >
+          {t("groups.action.cancel")}
+        </Button>
         <Button
           variant="primary"
           loading={savingName}

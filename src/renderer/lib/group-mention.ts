@@ -67,12 +67,3 @@ export function resolveGroupMentions(
   return targets.length > 0 ? targets : undefined;
 }
 
-/** 兼容旧调用：只取第一条 @ 指派目标 */
-export function resolveGroupMention(
-  text: string,
-  members: Pick<GroupMemberSummary, "id" | "name" | "enabled">[],
-  assistantName: string,
-): string | null | undefined {
-  const targets = resolveGroupMentions(text, members, assistantName);
-  return targets ? targets[0] : undefined;
-}
