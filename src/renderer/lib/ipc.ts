@@ -108,7 +108,7 @@ export const ipc = {
   sendAgent: (
     sessionId: string,
     prompt: string,
-    employeeId?: string | null,
+    employeeIds?: Array<string | null>,
     images?: InputImage[],
     display?: string,
     references?: DisplayReference[],
@@ -121,8 +121,8 @@ export const ipc = {
       display,
       images,
       references,
-      // undefined = 群聊自动路由（不传该字段）；null = 明确由通用助手回答
-      ...(employeeId !== undefined ? { employeeId } : {}),
+      // undefined = 群聊自动路由（不传该字段）；数组 = 按顺序 @ 的成员（null 为通用助手）
+      ...(employeeIds && employeeIds.length > 0 ? { employeeIds } : {}),
       ...(skipUserRecord ? { skipUserRecord: true } : {}),
       ...(userMessageId ? { userMessageId } : {}),
     }),

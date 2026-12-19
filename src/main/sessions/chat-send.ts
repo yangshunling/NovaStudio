@@ -42,6 +42,7 @@ import {
 } from "../db/repositories/groups";
 import {
   buildCoordinatorReviewPrompt,
+  buildPendingMentionsHint,
   MAX_GROUP_DISPATCHES,
   parseCoordinatorDispatch,
 } from "../groups/protocol";
@@ -97,10 +98,11 @@ export interface ChatSendInput {
   /** 引用标签的展示信息：只落库，不送给 Agent */
   references?: DisplayReference[];
   /**
-   * 群聊本轮回答者：不传 = 自动路由；null = 通用助手；员工 id = @ 指定成员。
+   * 群聊本轮 @ 目标（按出现顺序）：不传或空数组 = 自动路由；
+   * 元素 null = 通用助手，员工 id = @ 指定成员；多位成员按顺序串行安排。
    * 普通会话忽略该字段，固定由默认回答者处理。
    */
-  employeeId?: string | null;
+  employeeIds?: Array<string | null>;
   /** 重试已有轮次：原用户消息已落库，本轮不再重复记录与计数 */
   skipUserRecord?: boolean;
   /** 渲染层乐观用户消息 id；落库时沿用，保证前后端 id 一致 */
@@ -181,7 +183,7 @@ export function createChatSender({
       display,
       images,
       references,
-      employeeId,
+      employeeIds,
       skipUserRecord,
       userMessageId,
     } = input;
@@ -197,12 +199,13 @@ export function createChatSender({
 
     const isGroup = session.source === "group" && Boolean(session.groupId);
     /** 本轮回答者：普通会话恒为 null（默认回答者），只有群聊会指派给成员 */
-    let requestedEmployeeId: string | null = null;
     let employee: DigitalEmployee | null = null;
     /** 群聊：本轮指派结论，随用户消息一起落库 */
     let groupAssignment: MessageMeta["groupAssignment"] | undefined;
     /** 群聊全部成员（含停用，用于拼提示词与过滤分派目标） */
     let groupMembers: GroupMemberSummary[] = [];
+    /** 用户一条消息里 @ 了多位成员时，尚未安排的其余成员（按原顺序交给协调者判断） */
+    let pendingMentions: DigitalEmployee[] = [];
     /** 自动路由：待推送 routing end 的用户消息 id（确定发言者后再推） */
     let routingEndUserMessageId: string | null = null;
     /** 推一次 routing end（已推过或不是自动路由时为 no-op） */
@@ -230,7 +233,7 @@ export function createChatSender({
 
       groupMembers = listGroupMembers(ctx, groupId);
 
-      if (employeeId === undefined) {
+      if (!employeeIds || employeeIds.length === 0) {
         /*
          * 未 @ 人：由通用助手（协调者）先承接，第一时间把用户需求与成员
          * 匹配并在回复中用 @成员 分派；只有没有合适成员时才由它直接回答。
@@ -240,35 +243,55 @@ export function createChatSender({
         if (userMsgId) {
           push("group:routing", { sessionId, userMessageId: userMsgId, phase: "start" });
         }
-        requestedEmployeeId = null;
         groupAssignment = { targetEmployeeId: null, routedBy: "fallback" };
       } else {
-        // @ 指派：直接交给被 @ 的成员（null = @通用助手）
-        requestedEmployeeId = employeeId;
-        if (requestedEmployeeId !== null && !isGroupMember(ctx, groupId, requestedEmployeeId)) {
-          return { ok: false, error: t("agents.error.employeeNotInGroup") };
+        /*
+         * 显式 @：逐个校验目标（发送前全量校验，避免跑到一半才发现无效成员）。
+         * 第一位直接开始执行（@通用助手则先由通用助手承接），其余成员作为
+         * 待办提示交给协调者在每次交接时决定是否继续安排。
+         */
+        const resolved: Array<{
+          id: string | null;
+          employee: DigitalEmployee | null;
+        }> = [];
+        for (const id of employeeIds) {
+          if (id === null) {
+            resolved.push({ id: null, employee: null });
+            continue;
+          }
+          if (!isGroupMember(ctx, groupId, id)) {
+            return { ok: false, error: t("agents.error.employeeNotInGroup") };
+          }
+          const found = getDigitalEmployee(ctx, id);
+          if (!found) {
+            return { ok: false, error: t("agents.error.employeeNotFound") };
+          }
+          if (!found.enabled) {
+            return {
+              ok: false,
+              error: t("agents.error.employeeDisabled", { name: found.name }),
+            };
+          }
+          resolved.push({ id, employee: found });
         }
+        const first = resolved[0];
+        employee = first.employee;
+        // 身份快照随指派结论一起固化：渲染层不再强依赖员工目录即可显示 @成员
         groupAssignment = {
-          targetEmployeeId: requestedEmployeeId,
+          targetEmployeeId: first.id,
+          ...(first.employee
+            ? { targetSnapshot: memberSnapshotOf(first.employee) }
+            : {}),
+          ...(resolved.length > 1
+            ? { targetEmployeeIds: resolved.map((item) => item.id) }
+            : {}),
           routedBy: "mention",
         };
-      }
-
-      if (requestedEmployeeId) {
-        const found = getDigitalEmployee(ctx, requestedEmployeeId);
-        if (!found) {
-          pushRoutingEnd();
-          return { ok: false, error: t("agents.error.employeeNotFound") };
-        }
-        if (!found.enabled) {
-          pushRoutingEnd();
-          return { ok: false, error: t("agents.error.employeeDisabled", { name: found.name }) };
-        }
-        employee = found;
-      }
-      // 身份快照随指派结论一起固化：渲染层不再强依赖员工目录即可显示 @成员
-      if (employee && groupAssignment) {
-        groupAssignment = { ...groupAssignment, targetSnapshot: memberSnapshotOf(employee) };
+        // 通用助手本身就是每次交接的接手人，不进入待办；其余成员按原顺序保留
+        pendingMentions = resolved
+          .slice(1)
+          .map((item) => item.employee)
+          .filter((item): item is DigitalEmployee => item !== null);
       }
       // 未 @ 消息的「正在分析…」状态保留到通用助手首轮结束，期间由真实流式回复接管
     } else {
@@ -276,7 +299,7 @@ export function createChatSender({
        * 普通会话固定由默认回答者（通用助手）处理，
        * 不再接受渲染层传入的员工，旧会话记录的 employee_id 也忽略。
        */
-      requestedEmployeeId = null;
+      employee = null;
     }
 
     /*
@@ -385,7 +408,17 @@ export function createChatSender({
      */
     let isFirstTurn = true;
     let actor: DigitalEmployee | null = employee;
-    let turnPrompt = contextPrompt;
+    /*
+     * 第一棒由通用助手承接（未 @、@通用助手 或首个目标是通用助手）且还有
+     * 待安排成员时，把待办提示附在本轮上下文里，方便它首轮就统筹安排。
+     */
+    const pendingHint = buildPendingMentionsHint(
+      pendingMentions.map((item) => item.name),
+    );
+    let turnPrompt =
+      isGroup && actor === null && pendingHint
+        ? `${contextPrompt}\n\n${pendingHint}`
+        : contextPrompt;
     let turnPrepared = run;
     let dispatchCount = 0;
     let totalDuration = 0;
@@ -505,13 +538,14 @@ export function createChatSender({
       isFirstTurn = false;
 
       if (finishedActor) {
-        // 员工交付完成：通用助手自动接手分析并决定下一步
+        // 员工交付完成：通用助手自动接手分析并决定下一步（含尚未安排的 @ 待办）
         actor = null;
         turnPrompt = buildCoordinatorReviewPrompt({
           memberName: finishedActor.name,
           emptyOutput: !turnText,
           hop: dispatchCount,
           maxDispatches: MAX_GROUP_DISPATCHES,
+          pendingMembers: pendingMentions.map((item) => item.name),
         });
         continue;
       }
@@ -522,6 +556,8 @@ export function createChatSender({
       const next = getDigitalEmployee(ctx, dispatch.employeeId);
       if (!next || !next.enabled) break;
       dispatchCount += 1;
+      // 协调者安排了某位用户最初 @ 的成员（或改派了别人）：从待办里划掉本次安排的成员
+      pendingMentions = pendingMentions.filter((item) => item.id !== next.id);
       actor = next;
       // 协调者的 @消息原文即分派指令，直接交给被唤醒的员工执行
       turnPrompt = turnText.trim() || `@${next.name} 请开始处理上述任务。`;

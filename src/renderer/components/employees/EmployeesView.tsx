@@ -14,6 +14,7 @@ import { EmptyState, ErrorState, FilterEmpty } from "../ui/EmptyState";
 import { SkeletonCardGrid } from "../ui/Skeleton";
 import { Page, PageBody, PageHeader } from "../ui/Page";
 import { Button } from "../ui/Button";
+import { RefreshButton } from "../ui/RefreshButton";
 import { SearchInput } from "../ui/SearchInput";
 import { Toggle } from "../ui/Toggle";
 import { Tooltip } from "../ui/Tooltip";
@@ -93,13 +94,20 @@ export function EmployeesView() {
         countSuffix={tr("assets.empView.countSuffix")}
         icon={<Users className="h-4 w-4" />}
         actions={
-          <Button
-            variant="primary"
-            onClick={openCreate}
-            icon={<Plus className="h-4 w-4" />}
-          >
-            {tr("assets.empView.create")}
-          </Button>
+          <>
+            {/* 列表只在首次进入时加载，外部（直接改库）新增的员工靠这里强制重读 */}
+            <RefreshButton
+              loading={loading}
+              onClick={() => void load(true)}
+            />
+            <Button
+              variant="primary"
+              onClick={openCreate}
+              icon={<Plus className="h-4 w-4" />}
+            >
+              {tr("assets.empView.create")}
+            </Button>
+          </>
         }
       />
 
@@ -115,7 +123,7 @@ export function EmployeesView() {
             />
           </div>
         )}
-          {loading ? (
+          {loading && employees.length === 0 ? (
             <SkeletonCardGrid label={tr("assets.empView.loading")} />
           ) : error ? (
             <ErrorState message={error} onRetry={() => void load(true)} />

@@ -95,6 +95,8 @@ interface SidebarItemProps {
   dot?: "accent" | "muted" | "error";
   /** 收起时 title / aria-label 里补充的说明 */
   hint?: string;
+  /** 有任务正在运行时显示跳动的运行指示（展开为三柱脉冲，收起为呼吸圆点） */
+  running?: boolean;
 }
 
 function SidebarItem({
@@ -106,6 +108,7 @@ function SidebarItem({
   trailing,
   dot,
   hint,
+  running = false,
 }: SidebarItemProps) {
   const tr = useT();
   const accessibleLabel = hint ? tr("sidebar.accessibleLabel", { label, hint }) : label;
@@ -145,15 +148,27 @@ function SidebarItem({
             {trailing}
           </span>
         )}
-        {collapsed && dot && (
+        {running && !collapsed && (
           <span
             aria-hidden
-            className={`absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full ${
-              dot === "accent"
-                ? "bg-accent"
-                : dot === "error"
-                  ? "bg-error"
-                  : "bg-text-muted"
+            className="ui-running-pulse ml-auto flex h-2.5 shrink-0 items-end gap-[2px]"
+          >
+            <i />
+            <i />
+            <i />
+          </span>
+        )}
+        {collapsed && (running || dot) && (
+          <span
+            aria-hidden
+            className={`absolute right-2 top-1.5 rounded-full ${
+              running
+                ? "ui-breathe h-2 w-2 bg-accent"
+                : dot === "accent"
+                  ? "h-1.5 w-1.5 bg-accent"
+                  : dot === "error"
+                    ? "h-1.5 w-1.5 bg-error"
+                    : "h-1.5 w-1.5 bg-text-muted"
             }`}
           />
         )}
@@ -225,6 +240,16 @@ export function Sidebar({
   const pendingPermissions = usePermissionPromptStore((s) =>
     Object.values(s.countBySession).reduce((sum, count) => sum + count, 0),
   );
+  /** 正在工作的群组数量：群聊切到别的页面仍在后台运行，菜单上也要有运行指示 */
+  const runningGroupCount = useChatStore((s) => {
+    let count = 0;
+    for (const session of s.sessions) {
+      if (session.source === "group" && s.streamingBySession[session.id]) {
+        count += 1;
+      }
+    }
+    return count;
+  });
 
   const [collapsed, setCollapsed] = usePersistentState(
     COLLAPSED_KEY,
@@ -521,6 +546,14 @@ export function Sidebar({
             collapsed={collapsed}
             active={viewMode === "groups"}
             onClick={() => setViewMode("groups")}
+            running={runningGroupCount > 0}
+            hint={
+              runningGroupCount > 0
+                ? tr("sidebar.hints.groupsRunning", {
+                    count: runningGroupCount,
+                  })
+                : undefined
+            }
           />
           <SidebarItem
             icon={<FolderKanban className="h-4 w-4 shrink-0" />}

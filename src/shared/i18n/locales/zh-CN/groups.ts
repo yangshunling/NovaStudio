@@ -83,4 +83,27 @@ export const groups = {
   "groups.clear.confirm": "清空",
   "groups.clear.success": "聊天历史已清空",
   "groups.clear.running": "团队正在运行，请先停止当前任务后再清空聊天历史",
+  "groups.empty.title": "把任务交给团队",
+  "groups.empty.subtitle":
+    "在「{{name}}」里把目标交给团队：通用助手会自动分派给合适的成员，也可以用 @ 直接指定。",
+  "groups.empty.suggestion.breakdown.label": "拆解需求并分工",
+  "groups.empty.suggestion.breakdown.description":
+    "拆成可执行任务，按专长分派",
+  "groups.empty.suggestion.breakdown.prompt":
+    "我有个需求，请帮我拆解成可执行的任务，并按成员专长分派推进。",
+  "groups.empty.suggestion.research.label": "多角度调研方案",
+  "groups.empty.suggestion.research.description":
+    "成员分头调研，再汇总对比",
+  "groups.empty.suggestion.research.prompt":
+    "请组织团队成员分头调研这个问题的可行方案，再汇总对比给出建议。",
+  "groups.empty.suggestion.troubleshoot.label": "协作排查问题",
+  "groups.empty.suggestion.troubleshoot.description":
+    "定位原因，协作给出修复方案",
+  "groups.empty.suggestion.troubleshoot.prompt":
+    "团队一起排查这个问题：先从日志与报错定位原因，再给出修复方案。",
+  "groups.empty.suggestion.report.label": "汇总团队周报",
+  "groups.empty.suggestion.report.description":
+    "收集团队进展，整理成周报",
+  "groups.empty.suggestion.report.prompt":
+    "请汇总团队成员本周的工作进展，整理成一份周报。",
 } as const;

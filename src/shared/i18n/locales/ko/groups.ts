@@ -85,4 +85,27 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.clear.confirm": "지우기",
   "groups.clear.success": "채팅 기록이 지워졌습니다",
   "groups.clear.running": "팀이 실행 중입니다. 현재 작업을 먼저 중지한 후 채팅 기록을 지우세요",
+  "groups.empty.title": "팀에게 작업을 맡기세요",
+  "groups.empty.subtitle":
+    "「{{name}}」에서 목표를 팀에 맡기세요. 범용 어시스턴트가 적합한 멤버에게 자동으로 분배하며, @로 직접 지명할 수도 있습니다.",
+  "groups.empty.suggestion.breakdown.label": "요구사항 분해 및 분담",
+  "groups.empty.suggestion.breakdown.description":
+    "실행 가능한 작업으로 나눠 전문성에 맞게 분배",
+  "groups.empty.suggestion.breakdown.prompt":
+    "요구사항이 있습니다. 실행 가능한 작업으로 나누고 멤버의 전문성에 맞게 분배해 진행해 주세요.",
+  "groups.empty.suggestion.research.label": "다각도로 방안 조사",
+  "groups.empty.suggestion.research.description":
+    "멤버가 나눠 조사한 뒤 비교",
+  "groups.empty.suggestion.research.prompt":
+    "팀원들이 이 문제의 실행 가능한 방안을 나눠 조사한 뒤 비교하고 제안을 정리해 주세요.",
+  "groups.empty.suggestion.troubleshoot.label": "함께 문제 해결",
+  "groups.empty.suggestion.troubleshoot.description":
+    "원인을 찾고 수정 방안을 제시",
+  "groups.empty.suggestion.troubleshoot.prompt":
+    "팀이 함께 이 문제를 조사합시다. 먼저 로그와 오류에서 원인을 찾고 수정 방안을 제시해 주세요.",
+  "groups.empty.suggestion.report.label": "팀 주간 보고서",
+  "groups.empty.suggestion.report.description":
+    "팀 진행 상황을 모아 보고서로",
+  "groups.empty.suggestion.report.prompt":
+    "팀원들의 이번 주 진행 상황을 모아 주간 보고서를 작성해 주세요.",
 };

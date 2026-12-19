@@ -85,4 +85,27 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.clear.confirm": "クリア",
   "groups.clear.success": "チャット履歴をクリアしました",
   "groups.clear.running": "チームが実行中です。現在のタスクを停止してから履歴をクリアしてください",
+  "groups.empty.title": "チームにタスクを任せる",
+  "groups.empty.subtitle":
+    "「{{name}}」で目標をチームに伝えましょう。汎用アシスタントが適切なメンバーに自動で割り当てます。@ で直接指名することもできます。",
+  "groups.empty.suggestion.breakdown.label": "要件を分解して分担",
+  "groups.empty.suggestion.breakdown.description":
+    "実行可能なタスクに分け、得意分野で割り当て",
+  "groups.empty.suggestion.breakdown.prompt":
+    "要件があります。実行可能なタスクに分解し、メンバーの得意分野に応じて割り当てて進めてください。",
+  "groups.empty.suggestion.research.label": "多角的に方案を調査",
+  "groups.empty.suggestion.research.description":
+    "メンバーが分担調査し、最後に比較",
+  "groups.empty.suggestion.research.prompt":
+    "チームメンバーにこの問題の実現可能な案を分担調査させ、比較して提案をまとめてください。",
+  "groups.empty.suggestion.troubleshoot.label": "協力して問題を調査",
+  "groups.empty.suggestion.troubleshoot.description":
+    "原因を特定し、修正案をまとめる",
+  "groups.empty.suggestion.troubleshoot.prompt":
+    "チームでこの問題を調査しましょう。まずログとエラーから原因を特定し、修正案を出してください。",
+  "groups.empty.suggestion.report.label": "チーム週報をまとめる",
+  "groups.empty.suggestion.report.description":
+    "チームの進捗を集めて週報に",
+  "groups.empty.suggestion.report.prompt":
+    "チームメンバーの今週の進捗をまとめて、週報を作成してください。",
 };

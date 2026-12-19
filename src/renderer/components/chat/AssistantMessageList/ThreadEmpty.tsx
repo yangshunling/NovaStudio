@@ -10,10 +10,12 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { selectEffectiveAgentId, useChatStore } from "../../../stores/chat";
+import { useGroupsStore } from "../../../stores/groups";
 import { getAgentName } from "../../../lib/utils";
 import { UserBubble } from "../../ui/UserBubble";
 import { Button } from "../../ui/Button";
 import { useT, type TFunction } from "../../../i18n";
+import { GroupThreadEmpty } from "./GroupThreadEmpty";
 
 /**
  * 空会话的起手式：点击后填入输入框，由用户决定是否发送。
@@ -82,6 +84,17 @@ export function ThreadEmpty({
   const selectedModel = useChatStore((s) => s.selectedModel);
   const agentName = getAgentName(agents, agentId);
   const modelLabel = selectedModel ?? t("chat.messages.followDefaultModel");
+  const currentSession = useChatStore((s) =>
+    s.currentSessionId
+      ? (s.sessions.find((item) => item.id === s.currentSessionId) ?? null)
+      : null,
+  );
+  const groupId = currentSession?.groupId ?? null;
+  const group = useGroupsStore((s) =>
+    groupId
+      ? (s.groups.find((item) => item.id === groupId) ?? null)
+      : null,
+  );
 
   if (loadingHistory) {
     return (
@@ -148,6 +161,18 @@ export function ThreadEmpty({
           {t("chat.messages.creatingSession")}
         </div>
       </div>
+    );
+  }
+
+  /* 群聊空态讲的是「团队协作」：团队名片 + 派活方式 + 协作起手式 */
+  if (isGroupChat) {
+    return (
+      <GroupThreadEmpty
+        group={group}
+        fallbackTitle={currentSession?.title ?? ""}
+        workspaceName={project?.name ?? null}
+        onSuggestion={onSuggestion}
+      />
     );
   }
 

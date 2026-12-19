@@ -34,6 +34,11 @@ export interface GroupAssignmentMeta {
   targetEmployeeId: string | null;
   /** 指派对象的展示快照；null 表示通用助手 */
   targetSnapshot?: GroupMemberSnapshot | null;
+  /**
+   * 用户一条消息里 @ 了多位成员时的完整目标顺序（含 null = 通用助手）；
+   * 单目标时可省略。重试该轮按这份列表重放。
+   */
+  targetEmployeeIds?: Array<string | null>;
   /** mention：@ 指定；router：路由判断命中；fallback：未命中或失败，通用助手兜底 */
   routedBy: "mention" | "router" | "fallback";
   /** 路由给出的一句话理由 */

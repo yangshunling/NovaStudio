@@ -59,9 +59,7 @@ function DelegationBody({ delegation }: { delegation: GroupDelegationMeta }) {
   const body = delegation.reason?.trim() || t("groups.delegation.takeOver");
   return (
     <div className="w-full break-words ui-type-prose text-text">
-      <span className="mr-1 rounded-md bg-accent/10 px-1 py-0.5 font-medium text-accent">
-        @{name}
-      </span>
+      <span className="nova-md-mention mr-1">@{name}</span>
       {body}
     </div>
   );

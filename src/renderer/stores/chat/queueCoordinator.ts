@@ -38,11 +38,11 @@ export interface QueuedMessage {
   references?: DisplayReference[];
   createdAt: number;
   /**
-   * 入队时选定的回答者，出队时按这个值发送（仅团队群聊使用）。
-   * undefined = 自动路由；null = 通用助手；string = 指定成员。
-   * 普通会话恒为 null。
+   * 入队时选定的 @ 目标列表，出队时按这个值发送（仅团队群聊使用）。
+   * undefined = 自动路由；元素 null = 通用助手；string = 指定成员。
+   * 普通会话恒为 undefined。
    */
-  employeeId: string | null | undefined;
+  employeeIds?: Array<string | null>;
   /** 群聊直接指派时随用户消息展示的乐观指派结论 */
   groupAssignment?: GroupAssignmentMeta;
 }
@@ -197,7 +197,7 @@ export class QueueCoordinator {
   async dispatchPrompt(
     sessionId: string,
     prompt: string,
-    employeeId: string | null | undefined,
+    employeeIds: Array<string | null> | undefined,
     images?: InputImage[],
     display?: string,
     references?: DisplayReference[],
@@ -248,16 +248,16 @@ export class QueueCoordinator {
     // 本轮回答者：事件流回来时据此给新建的 assistant 消息打归属
     this.setActiveEmployee(
       sessionId,
-      employeeId ?? null,
+      employeeIds?.[0] ?? null,
       options?.optimisticAssignment?.targetSnapshot ?? null,
     );
 
     try {
-      // 回答者随消息一起传入：队列里的消息始终用入队时选定的员工
+      // @ 目标列表随消息一起传入：队列里的消息始终用入队时选定的目标
       const result = await ipc.sendAgent(
         sessionId,
         prompt,
-        employeeId,
+        employeeIds,
         images,
         display,
         references,
@@ -304,7 +304,7 @@ export class QueueCoordinator {
               role: "assistant",
               content: [{ type: "error", message: String(err) }],
               timestamp: Date.now(),
-              employeeId: employeeId ?? null,
+              employeeId: employeeIds?.[0] ?? null,
             },
           ],
         },
@@ -337,7 +337,7 @@ export class QueueCoordinator {
     void this.dispatchPrompt(
       sessionId,
       head.prompt,
-      head.employeeId,
+      head.employeeIds,
       head.images,
       head.display,
       head.references,
@@ -356,7 +356,7 @@ export class QueueCoordinator {
    */
   deliverToSession(
     sessionId: string,
-    employeeId: string | null | undefined,
+    employeeIds: Array<string | null> | undefined,
     prompt: string,
     images?: InputImage[],
     display?: string,
@@ -392,7 +392,7 @@ export class QueueCoordinator {
               // 展示正文允许为空（只有引用块）；暂存区自行做兜底文案
               display: display ?? prompt,
               createdAt: Date.now(),
-              employeeId,
+              employeeIds,
               ...(groupAssignment ? { groupAssignment } : {}),
             },
           ],
@@ -406,7 +406,7 @@ export class QueueCoordinator {
     return this.dispatchPrompt(
       sessionId,
       prompt,
-      employeeId,
+      employeeIds,
       images,
       display,
       references,
@@ -432,7 +432,7 @@ export class QueueCoordinator {
     display?: string,
     images?: InputImage[],
     references?: DisplayReference[],
-    groupTarget?: string | null,
+    groupTargets?: Array<string | null>,
   ): Promise<void> {
     const state = this.getState();
     const currentId = state.currentSessionId;
@@ -442,18 +442,27 @@ export class QueueCoordinator {
       const isGroup = session?.source === "group";
       /*
        * 普通会话固定由默认回答者回复（不绑定数字员工）。
-       * 群聊：groupTarget 为 undefined 表示自动路由（通用助手先判断），
-       * null 表示 @通用助手，string 表示 @ 指定成员。
+       * 群聊：groupTargets 为 undefined 表示自动路由（通用助手先判断），
+       * 数组按顺序列出全部 @ 目标（null 表示通用助手）。
        */
-      const employeeId = isGroup ? groupTarget : null;
+      const employeeIds =
+        isGroup && groupTargets && groupTargets.length > 0
+          ? groupTargets
+          : undefined;
       const groupAssignment: GroupAssignmentMeta | undefined =
-        isGroup && groupTarget !== undefined
-          ? { targetEmployeeId: groupTarget, routedBy: "mention" }
+        isGroup && employeeIds
+          ? {
+              targetEmployeeId: employeeIds[0] ?? null,
+              ...(employeeIds.length > 1
+                ? { targetEmployeeIds: employeeIds }
+                : {}),
+              routedBy: "mention",
+            }
           : undefined;
 
       await this.deliverToSession(
         currentId,
-        employeeId,
+        employeeIds,
         prompt,
         images,
         display,
@@ -536,7 +545,7 @@ export class QueueCoordinator {
     // 并发首条消息可能撞上第一条已经开始的运行：统一投递逻辑会把它排进暂存区。
     await this.deliverToSession(
       sessionId,
-      null,
+      undefined,
       prompt,
       images,
       display,

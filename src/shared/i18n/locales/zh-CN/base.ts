@@ -58,6 +58,7 @@ export const base = {
   "sidebar.hints.todosPending": "{{count}} 件待办未完成",
   "sidebar.hints.awaitingReview": "{{count}} 个实例等待审核",
   "sidebar.hints.running": "{{count}} 个实例正在运行",
+  "sidebar.hints.groupsRunning": "{{count}} 个数字团队正在运行",
   "sidebar.badge.awaiting": "{{count}} 待审",
   "sidebar.badge.running": "{{count}} 运行",
   "sidebar.accessibleLabel": "{{label}}，{{hint}}",

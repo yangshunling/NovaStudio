@@ -171,8 +171,8 @@ export interface ChatActions {
     display?: string,
     images?: InputImage[],
     references?: DisplayReference[],
-    /** 群聊本轮指派目标：undefined = 自动路由；null = 通用助手；string = 指定员工 */
-    groupTarget?: string | null,
+    /** 群聊本轮 @ 目标（按顺序）：undefined = 自动路由；null = 通用助手；string = 指定员工 */
+    groupTargets?: Array<string | null>,
   ) => Promise<void>;
   /**
    * 重试某条失败助手回复所属的轮次：

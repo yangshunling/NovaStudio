@@ -64,7 +64,7 @@ import { useComposerDraftsStore } from "../../stores/composerDrafts";
 import { useGroupsStore } from "../../stores/groups";
 import { GroupHeaderActions } from "../groups/GroupHeaderActions";
 import { DEFAULT_ASSISTANT } from "../../lib/default-assistant";
-import { resolveGroupMention } from "../../lib/group-mention";
+import { resolveGroupMentions } from "../../lib/group-mention";
 import { useUnsavedGuard } from "../../lib/unsaved-guard";
 import { newId } from "../../lib/utils";
 import type { InputImage } from "@shared/types";
@@ -602,9 +602,9 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
     ? t("groups.composer.placeholder")
     : t("chat.composer.placeholder");
 
-  /** 群聊：从正文里的 @成员 解析本轮直接指派目标；没有 @ 走自动路由 */
-  const groupTarget = isGroupChat && currentGroup
-    ? resolveGroupMention(input, currentGroup.members, DEFAULT_ASSISTANT.name)
+  /** 群聊：从正文里的 @成员 解析本轮全部 @ 目标（按顺序）；没有 @ 走自动路由 */
+  const groupTargets = isGroupChat && currentGroup
+    ? resolveGroupMentions(input, currentGroup.members, DEFAULT_ASSISTANT.name)
     : undefined;
 
   const handleSend = useComposerSubmit({
@@ -618,7 +618,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
     setInput,
     pushHistory: history.push,
     sendMessage,
-    groupTarget,
+    groupTargets,
   });
 
   /*

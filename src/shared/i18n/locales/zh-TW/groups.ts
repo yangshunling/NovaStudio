@@ -85,4 +85,27 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.clear.confirm": "清空",
   "groups.clear.success": "聊天記錄已清空",
   "groups.clear.running": "團隊正在執行，請先停止目前任務後再清空聊天記錄",
+  "groups.empty.title": "把任務交給團隊",
+  "groups.empty.subtitle":
+    "在「{{name}}」裡把目標交給團隊：通用助手會自動分派給合適的成員，也可以用 @ 直接指定。",
+  "groups.empty.suggestion.breakdown.label": "拆解需求並分工",
+  "groups.empty.suggestion.breakdown.description":
+    "拆成可執行任務，依專長分派",
+  "groups.empty.suggestion.breakdown.prompt":
+    "我有個需求，請幫我拆解成可執行的任務，並依成員專長分派推進。",
+  "groups.empty.suggestion.research.label": "多角度調研方案",
+  "groups.empty.suggestion.research.description":
+    "成員分頭調研，再彙總對比",
+  "groups.empty.suggestion.research.prompt":
+    "請組織團隊成員分頭調研這個問題的可行方案，再彙總對比給出建議。",
+  "groups.empty.suggestion.troubleshoot.label": "協作排查問題",
+  "groups.empty.suggestion.troubleshoot.description":
+    "定位原因，協作給出修復方案",
+  "groups.empty.suggestion.troubleshoot.prompt":
+    "團隊一起排查這個問題：先從日誌與報錯定位原因，再給出修復方案。",
+  "groups.empty.suggestion.report.label": "彙總團隊週報",
+  "groups.empty.suggestion.report.description":
+    "收集團隊進展，整理成週報",
+  "groups.empty.suggestion.report.prompt":
+    "請彙總團隊成員本週的工作進展，整理成一份週報。",
 };

@@ -1331,11 +1331,20 @@ select.ui-ring {
   object-fit: contain;
 }
 
-/* 群聊正文里的 @成员 提及：强调色 + 加粗，不加背景色 */
+/* 群聊正文里的 @成员 提及：实心填充标签（强调色底 + 白色加粗文字），
+ * 整个边框内部都有填充背景；行内展示，不打断正文排版。 */
 .nova-md-mention {
-  display: inline;
-  color: var(--c-accent);
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05em 0.42em;
+  border: 1px solid var(--c-accent);
+  border-radius: var(--c-radius-md);
+  background: var(--c-accent);
+  color: #ffffff;
   font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  vertical-align: baseline;
 }
 
 /* ============================================================================

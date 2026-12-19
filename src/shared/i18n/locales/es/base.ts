@@ -52,6 +52,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.hints.todosPending": "{{count}} tareas pendientes",
   "sidebar.hints.awaitingReview": "{{count}} ejecuciones pendientes de revisión",
   "sidebar.hints.running": "{{count}} ejecuciones en curso",
+  "sidebar.hints.groupsRunning": "{{count}} equipos digitales en ejecución",
   "sidebar.badge.awaiting": "{{count}} por revisar",
   "sidebar.badge.running": "{{count}} en curso",
   "sidebar.accessibleLabel": "{{label}}, {{hint}}",

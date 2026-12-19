@@ -85,4 +85,27 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.clear.confirm": "Borrar",
   "groups.clear.success": "Historial de chat borrado",
   "groups.clear.running": "El equipo está en ejecución; detén la tarea actual antes de borrar el historial",
+  "groups.empty.title": "Entrega la tarea al equipo",
+  "groups.empty.subtitle":
+    "En «{{name}}», entrega el objetivo al equipo: el asistente general lo asignará al miembro adecuado, o usa @ para nombrarlo directamente.",
+  "groups.empty.suggestion.breakdown.label": "Desglosar y repartir",
+  "groups.empty.suggestion.breakdown.description":
+    "Dividir en tareas según la especialidad",
+  "groups.empty.suggestion.breakdown.prompt":
+    "Tengo un requisito. Divide en tareas ejecutables y asígnalas a los miembros según su especialidad.",
+  "groups.empty.suggestion.research.label": "Investigar desde varios ángulos",
+  "groups.empty.suggestion.research.description":
+    "Los miembros investigan y luego comparan",
+  "groups.empty.suggestion.research.prompt":
+    "Pide al equipo que investigue por separado las opciones viables para este problema y luego resume y compara.",
+  "groups.empty.suggestion.troubleshoot.label": "Resolver en equipo",
+  "groups.empty.suggestion.troubleshoot.description":
+    "Encontrar la causa y proponer una solución",
+  "groups.empty.suggestion.troubleshoot.prompt":
+    "Investiguemos este problema en equipo: primero encuentra la causa en los registros y errores, luego propone una solución.",
+  "groups.empty.suggestion.report.label": "Informe semanal del equipo",
+  "groups.empty.suggestion.report.description":
+    "Reunir el avance del equipo en un informe",
+  "groups.empty.suggestion.report.prompt":
+    "Resume el avance de los miembros del equipo esta semana en un informe semanal.",
 };

@@ -85,4 +85,27 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.clear.confirm": "Clear",
   "groups.clear.success": "Chat history cleared",
   "groups.clear.running": "The team is running; stop the current task before clearing chat history",
+  "groups.empty.title": "Hand the task to your team",
+  "groups.empty.subtitle":
+    "Give the goal to your team in “{{name}}”: the general assistant will assign it to the right member, or use @ to name one directly.",
+  "groups.empty.suggestion.breakdown.label": "Break down and assign",
+  "groups.empty.suggestion.breakdown.description":
+    "Split into executable tasks by member expertise",
+  "groups.empty.suggestion.breakdown.prompt":
+    "I have a requirement. Break it into executable tasks and assign them to members based on their expertise.",
+  "groups.empty.suggestion.research.label": "Research from all angles",
+  "groups.empty.suggestion.research.description":
+    "Members research in parallel, then compare",
+  "groups.empty.suggestion.research.prompt":
+    "Have the team research viable options for this problem separately, then summarize and compare them.",
+  "groups.empty.suggestion.troubleshoot.label": "Troubleshoot together",
+  "groups.empty.suggestion.troubleshoot.description":
+    "Find the cause and agree on a fix",
+  "groups.empty.suggestion.troubleshoot.prompt":
+    "Let's troubleshoot this issue as a team: find the cause from logs and errors first, then propose a fix.",
+  "groups.empty.suggestion.report.label": "Team weekly report",
+  "groups.empty.suggestion.report.description":
+    "Collect team progress into a report",
+  "groups.empty.suggestion.report.prompt":
+    "Summarize the team members' progress this week into a weekly report.",
 };

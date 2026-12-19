@@ -85,4 +85,27 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.clear.confirm": "Очистить",
   "groups.clear.success": "История чата очищена",
   "groups.clear.running": "Команда выполняется; сначала остановите текущую задачу, затем очищайте историю",
+  "groups.empty.title": "Отдайте задачу команде",
+  "groups.empty.subtitle":
+    "В «{{name}}» передайте цель команде: универсальный помощник сам назначит подходящего сотрудника, или укажите его через @.",
+  "groups.empty.suggestion.breakdown.label": "Разбить и распределить",
+  "groups.empty.suggestion.breakdown.description":
+    "Разделить на задачи по специализации",
+  "groups.empty.suggestion.breakdown.prompt":
+    "У меня есть требование. Разбей его на выполнимые задачи и распредели между сотрудниками по их специализации.",
+  "groups.empty.suggestion.research.label": "Исследовать варианты",
+  "groups.empty.suggestion.research.description":
+    "Сотрудники изучают параллельно, затем сравнивают",
+  "groups.empty.suggestion.research.prompt":
+    "Попроси участников команды отдельно исследовать возможные варианты решения этой задачи, а затем свести и сравнить их.",
+  "groups.empty.suggestion.troubleshoot.label": "Совместно найти причину",
+  "groups.empty.suggestion.troubleshoot.description":
+    "Найти причину и предложить исправление",
+  "groups.empty.suggestion.troubleshoot.prompt":
+    "Давайте разберём эту проблему вместе: сначала найдите причину по логам и ошибкам, затем предложите исправление.",
+  "groups.empty.suggestion.report.label": "Недельный отчёт команды",
+  "groups.empty.suggestion.report.description":
+    "Собрать прогресс команды в отчёт",
+  "groups.empty.suggestion.report.prompt":
+    "Собери прогресс участников команды за эту неделю и оформи недельный отчёт.",
 };

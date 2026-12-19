@@ -71,6 +71,17 @@ export interface CoordinatorReviewInput {
   hop: number;
   /** 派活次数上限 */
   maxDispatches?: number;
+  /** 用户最初 @ 了、但还没安排的成员姓名（按原顺序） */
+  pendingMembers?: string[];
+}
+
+/**
+ * 用户一条消息 @ 多位成员时，告知协调者还有哪些人尚未安排的提示。
+ * 仅作提示，是否继续、按什么顺序由协调者判断。
+ */
+export function buildPendingMentionsHint(names: string[]): string {
+  if (names.length === 0) return "";
+  return `用户最初还 @ 了以下成员，尚未安排：${names.join("、")}。请结合已完成成员的产出判断是否需要继续分派给他们（可按你的判断调整顺序或改派）；全部完成或无需继续时，直接向用户总结，总结中不要出现 @ 符号。`;
 }
 
 /**
@@ -90,6 +101,8 @@ export function buildCoordinatorReviewPrompt(input: CoordinatorReviewInput): str
     "1. 如果还需要其他成员继续推进下一步，请让回复的第一个字符是 @，紧跟群成员清单中的完整姓名（后接一个空格），一句话说明理由并给出明确的下一步任务；",
     "2. 如果任务已经完成或无需继续，请直接向用户总结最终结果（结论、关键产物、遗留事项），总结中不要出现 @ 符号。",
   ];
+  const pendingHint = buildPendingMentionsHint(input.pendingMembers ?? []);
+  if (pendingHint) lines.push(pendingHint);
   if (input.hop >= max) {
     lines.push(
       `注意：本轮协作已经达到步数上限（${max} 次），请不要再 @ 任何成员，直接向用户总结当前进展与后续建议，且不要出现 @ 符号。`,

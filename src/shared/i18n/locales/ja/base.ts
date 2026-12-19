@@ -52,6 +52,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.hints.todosPending": "{{count}} 件の ToDo が未完了",
   "sidebar.hints.awaitingReview": "{{count}} 件のインスタンスがレビュー待ち",
   "sidebar.hints.running": "{{count}} 件のインスタンスが実行中",
+  "sidebar.hints.groupsRunning": "{{count}} 個のデジタルチームが実行中",
   "sidebar.badge.awaiting": "{{count}} レビュー待ち",
   "sidebar.badge.running": "{{count}} 実行中",
   "sidebar.accessibleLabel": "{{label}}、{{hint}}",

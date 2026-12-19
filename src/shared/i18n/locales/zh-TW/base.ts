@@ -55,6 +55,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.hints.todosPending": "{{count}} 件待辦未完成",
   "sidebar.hints.awaitingReview": "{{count}} 個執行個體等待審核",
   "sidebar.hints.running": "{{count}} 個執行個體正在執行",
+  "sidebar.hints.groupsRunning": "{{count}} 個數位團隊正在運行",
   "sidebar.badge.awaiting": "{{count}} 待審",
   "sidebar.badge.running": "{{count}} 執行中",
   "sidebar.accessibleLabel": "{{label}}，{{hint}}",
