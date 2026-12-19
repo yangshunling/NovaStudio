@@ -20,8 +20,10 @@ import {
   Undo2,
 } from "lucide-react";
 import { useT } from "../../../i18n";
+import { IconAction } from "../../ui/IconAction";
 import { displayStatus, GIT_STATUS_META } from "../gitUi";
 import { NO_PICKS, parentPath, togglePath, togglePaths } from "./pathSets";
+import { sameFile } from "./statusCompare";
 import type { GroupKey, SelectedFile, WorktreeSelection } from "./types";
 
 type GroupKind = "staged" | "unstaged" | "conflict";
@@ -323,17 +325,6 @@ function ChangeGroup({
   );
 }
 
-function sameFile(a: GitFileStatus, b: GitFileStatus): boolean {
-  return (
-    a.relativePath === b.relativePath &&
-    a.originalPath === b.originalPath &&
-    a.indexStatus === b.indexStatus &&
-    a.worktreeStatus === b.worktreeStatus &&
-    a.untracked === b.untracked &&
-    a.conflicted === b.conflicted
-  );
-}
-
 const FileRow = memo(
   function FileRow({
     file,
@@ -426,51 +417,52 @@ const FileRow = memo(
         </button>
         {/* 行内快捷操作：悬停 / 键盘聚焦时出现，紧急操作仍需二次确认 */}
         {kind === "unstaged" && onQuickStage && (
-          <button
-            type="button"
+          <IconAction
+            icon={<Plus className="h-3 w-3" />}
+            label={t("workspaces.git.addToStage")}
+            tooltip={false}
+            title={t("workspaces.git.addToStage")}
+            size="xs"
             disabled={busy}
             onClick={(event) => {
               event.stopPropagation();
               onQuickStage(file);
             }}
-            title={t("workspaces.git.addToStage")}
-            aria-label={t("workspaces.git.addToStage")}
-            className="shrink-0 rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-surface-hover hover:text-text focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40"
-          >
-            <Plus className="h-3 w-3" />
-          </button>
+            className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+          />
         )}
         {kind === "unstaged" &&
           file.indexStatus === null &&
           onQuickDiscard && (
-            <button
-              type="button"
+            <IconAction
+              icon={<Undo2 className="h-3 w-3" />}
+              label={t("workspaces.git.discardChanges")}
+              tooltip={false}
+              title={t("workspaces.git.discardChanges")}
+              tone="error"
+              size="xs"
               disabled={busy}
               onClick={(event) => {
                 event.stopPropagation();
                 onQuickDiscard(file);
               }}
-              title={t("workspaces.git.discardChanges")}
-              aria-label={t("workspaces.git.discardChanges")}
-              className="shrink-0 rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-error-bg hover:text-error focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40"
-            >
-              <Undo2 className="h-3 w-3" />
-            </button>
+              className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+            />
           )}
         {kind === "staged" && onQuickUnstage && (
-          <button
-            type="button"
+          <IconAction
+            icon={<Minus className="h-3 w-3" />}
+            label={t("workspaces.git.unstage")}
+            tooltip={false}
+            title={t("workspaces.git.unstage")}
+            size="xs"
             disabled={busy}
             onClick={(event) => {
               event.stopPropagation();
               onQuickUnstage(file);
             }}
-            title={t("workspaces.git.unstage")}
-            aria-label={t("workspaces.git.unstage")}
-            className="shrink-0 rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-surface-hover hover:text-text focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40"
-          >
-            <Minus className="h-3 w-3" />
-          </button>
+            className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+          />
         )}
         {kind === "conflict" && (
           <button

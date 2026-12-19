@@ -15,6 +15,7 @@ import type {
 } from "@shared/types";
 import type { TFunction } from "../../../i18n";
 import { Button } from "../../ui/Button";
+import { TextArea } from "../../ui/Field";
 import { Dialog, DialogActions } from "../../ui/Dialog";
 import { Select } from "../../ui/Select";
 import { Toggle } from "../../ui/Toggle";
@@ -179,7 +180,7 @@ export function EditorDialog({
                       type="button"
                       aria-pressed={active}
                       onClick={() => onChangeTargetKind(item.kind)}
-                      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 ui-type-note transition-colors ${
+                      className={`ui-press inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 ui-type-note transition-colors ${
                         active
                           ? "bg-accent-soft font-medium text-accent"
                           : "text-text-secondary hover:text-text"
@@ -233,7 +234,7 @@ export function EditorDialog({
               {contentLength(draft.content)} / {MEMORY_CONTENT_MAX_LENGTH}
             </span>
           </div>
-          <textarea
+          <TextArea
             id="memory-content-input"
             rows={3}
             autoFocus
@@ -249,7 +250,7 @@ export function EditorDialog({
                   : event.target.value;
               setDraft((current) => ({ ...current, content }));
             }}
-            className="ui-ring w-full resize-none rounded-xl border border-input-border bg-input-bg px-3.5 py-3 ui-type-body leading-relaxed text-text outline-none transition-colors placeholder:text-placeholder focus:border-input-border-focus"
+            className="resize-none rounded-xl px-3.5 py-3 leading-relaxed"
           />
           <p className="mt-1.5 ui-type-note text-text-muted">{contentTip}</p>
         </div>
@@ -286,7 +287,7 @@ export function EditorDialog({
                       setDraft((current) => ({ ...current, kind: nextKind })),
                     )
                   }
-                  className={`group flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                  className={`ui-press group flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${
                     active
                       ? "border-accent/50 bg-accent-soft text-accent"
                       : "border-border bg-surface-2 text-text-secondary hover:border-border-strong hover:bg-surface-hover hover:text-text"
@@ -356,7 +357,7 @@ export function EditorDialog({
                         })),
                     )
                   }
-                  className={`flex h-10 items-center justify-center gap-1.5 rounded-lg border ui-type-body font-medium tabular-nums transition-colors ${
+                  className={`ui-press flex h-10 items-center justify-center gap-1.5 rounded-lg border ui-type-body font-medium tabular-nums transition-colors ${
                     active
                       ? "border-accent/50 bg-accent-soft text-accent"
                       : "border-border bg-surface-2 text-text-secondary hover:border-border-strong hover:bg-surface-hover hover:text-text"

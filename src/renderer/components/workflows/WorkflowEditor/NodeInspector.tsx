@@ -2,10 +2,13 @@ import { Bot, Flag, Play, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { DigitalEmployee, WorkflowNode } from "@shared/types";
 import { useT } from "../../../i18n";
-import claudeAvatarUrl from "../../../assets/claude.png";
+import { AssistantIcon } from "../../ui/MessageAvatar";
 import { DEFAULT_ASSISTANT } from "../../../lib/default-assistant";
 import { EmployeeAvatar } from "../../employees/EmployeeAvatar";
 import { SearchInput } from "../../ui/SearchInput";
+import { Input, TextArea } from "../../ui/Field";
+import { IconAction } from "../../ui/IconAction";
+import { Button } from "../../ui/Button";
 import { Select } from "../../ui/Select";
 import {
   FAILURE_OPTIONS,
@@ -71,16 +74,7 @@ function NodeInspector({
             value: "",
             label: DEFAULT_ASSISTANT.name,
             description: DEFAULT_ASSISTANT.detail,
-            icon: (
-              <img
-                src={claudeAvatarUrl}
-                alt=""
-                width={18}
-                height={18}
-                draggable={false}
-                className="rounded-full object-cover"
-              />
-            ),
+            icon: <AssistantIcon size={18} />,
           },
         ]
       : []),
@@ -133,23 +127,21 @@ function NodeInspector({
             {node.name || t("workflows.editor.inspector.unnamedNode")}
           </p>
         </div>
-        <button
-          type="button"
+        <IconAction
+          icon={<X className="h-4 w-4" />}
+          label={t("workflows.editor.inspector.collapse")}
           onClick={onClose}
-          title={t("workflows.editor.inspector.collapse")}
-          className="rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:scale-95"
-        >
-          <X className="h-4 w-4" />
-        </button>
+        />
       </div>
 
       <label className={LABEL_CLASS}>
         {t("workflows.editor.inspector.nodeName")}
       </label>
-      <input
+      <Input
+        size="sm"
         value={node.name}
         onChange={(event) => onPatch(node.id, { name: event.target.value })}
-        className={INPUT_CLASS}
+        className="w-full ui-type-note"
       />
 
       {node.type === "employee" ? (
@@ -206,7 +198,7 @@ function NodeInspector({
               {t("workflows.editor.inspector.taskDetail")}
               <span className="ml-0.5 text-error">*</span>
             </label>
-            <textarea
+            <TextArea
               id={`task-detail-${node.id}`}
               value={node.config.taskDetail}
               aria-invalid={taskDetailEmpty ? true : undefined}
@@ -215,7 +207,7 @@ function NodeInspector({
               }
               rows={6}
               placeholder={t("workflows.editor.inspector.taskDetailPlaceholder")}
-              className={`${INPUT_CLASS} resize-none cursor-text ${
+              className={`resize-none cursor-text rounded-lg px-3 py-2 ui-type-note ${
                 taskDetailEmpty ? "border-error" : ""
               }`}
             />
@@ -327,14 +319,14 @@ function NodeInspector({
         </p>
       )}
 
-      <button
-        type="button"
+      <Button
+        variant="dangerSoft"
+        icon={<Trash2 className="h-4 w-4" />}
         onClick={() => onDelete(node.id)}
-        className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-error/25 bg-error-bg px-3 py-2 ui-type-body font-medium text-error transition-colors hover:bg-error/10 active:scale-[0.99]"
+        className="mt-4 w-full"
       >
-        <Trash2 className="h-4 w-4" />
         {t("workflows.editor.inspector.deleteNode")}
-      </button>
+      </Button>
     </aside>
   );
 }

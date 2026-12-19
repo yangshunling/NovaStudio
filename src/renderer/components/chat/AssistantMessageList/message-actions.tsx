@@ -6,6 +6,7 @@ import { copyText } from "../../../lib/clipboard";
 import { toast } from "../../../stores/toast";
 import { toMessage } from "../../../lib/utils";
 import { useT } from "../../../i18n";
+import { TextButton } from "../../ui/TextButton";
 
 /**
  * 「复制消息」按钮，助手回复与用户消息共用。
@@ -17,12 +18,12 @@ import { useT } from "../../../i18n";
  * 整体推下去，阅读时视线跟着跳。
  */
 /**
- * 消息操作按钮的统一样式与显隐约定：
- * 所有操作（编辑 / 复制 / 重新生成）共用同一套按钮外观，
- * 常驻占位、仅在悬浮消息或键盘聚焦时浮现，避免显隐不一致或撑动布局。
+ * 消息操作按钮的显隐约定：所有操作（编辑 / 复制 / 重新生成）常驻占位、
+ * 仅在悬浮消息或键盘聚焦时浮现，避免显隐不一致或撑动布局。
+ * 按钮外观统一走 TextButton；编辑 / 复制 / 重新生成的共用描边补充样式在下方。
  */
 export const MESSAGE_ACTION_CLASS =
-  "flex items-center gap-1.5 rounded-md border border-transparent px-2 py-1 ui-type-sub text-text-muted transition-colors hover:border-border/70 hover:bg-surface-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-30";
+  "gap-1.5 border border-transparent px-2 py-1 hover:border-border/70";
 export const MESSAGE_ACTION_REVEAL =
   "flex h-6 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/message:opacity-100";
 
@@ -34,8 +35,7 @@ export function RegenerateButton({ messageId }: { messageId: string }) {
   const disabled = streaming || busy;
   return (
     <div className={MESSAGE_ACTION_REVEAL}>
-      <button
-        type="button"
+      <TextButton
         disabled={disabled}
         onClick={() => {
           if (busy) return;
@@ -53,12 +53,11 @@ export function RegenerateButton({ messageId }: { messageId: string }) {
             ? t("chat.messages.regenerateRunning")
             : t("chat.messages.regenerateTitle")
         }
-        aria-label={t("chat.messages.regenerateTitle")}
+        icon={<RotateCcw className="h-3.5 w-3.5" />}
         className={MESSAGE_ACTION_CLASS}
       >
-        <RotateCcw className="h-3.5 w-3.5" />
-        <span>{t("chat.messages.regenerate")}</span>
-      </button>
+        {t("chat.messages.regenerate")}
+      </TextButton>
     </div>
   );
 }
@@ -97,22 +96,20 @@ export function CopyMessageButton({ title }: { title: string }) {
 
   return (
     <div className={MESSAGE_ACTION_REVEAL}>
-      <button
-        type="button"
+      <TextButton
         onClick={copy}
         title={copied ? t("chat.messages.copied") : title}
-        aria-label={copied ? t("chat.messages.copied") : title}
+        icon={
+          copied ? (
+            <Check className="h-3.5 w-3.5 text-success" />
+          ) : (
+            <Copy className="h-3.5 w-3.5" />
+          )
+        }
         className={MESSAGE_ACTION_CLASS}
       >
-        {copied ? (
-          <Check className="h-3.5 w-3.5 text-success" />
-        ) : (
-          <Copy className="h-3.5 w-3.5" />
-        )}
-        <span>
-          {copied ? t("chat.messages.copied") : t("chat.messages.copy")}
-        </span>
-      </button>
+        {copied ? t("chat.messages.copied") : t("chat.messages.copy")}
+      </TextButton>
     </div>
   );
 }

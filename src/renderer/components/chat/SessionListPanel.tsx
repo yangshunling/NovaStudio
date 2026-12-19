@@ -25,13 +25,17 @@ import {
   MenuPanel,
   MenuSeparator,
 } from "../ui/Menu";
-import { INLINE_INPUT_CLASS } from "../ui/Field";
+import { Input } from "../ui/Field";
+import { TextButton } from "../ui/TextButton";
+import { Checkbox } from "../ui/Checkbox";
+import { IconAction } from "../ui/IconAction";
 import {
   Check,
   ChevronRight,
   ListChecks,
-  MessageSquarePlus,
+  MessageSquare,
   PenLine,
+  Plus,
   Pin,
   PinOff,
   Share2,
@@ -55,6 +59,7 @@ import { requestComposerFocus } from "../../lib/chat-events";
 import { useContextMenu } from "../../hooks/useContextMenu";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { useStartNewSession } from "../../hooks/useStartNewSession";
+import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { SearchInput } from "../ui/SearchInput";
 import { IconButton } from "../ui/IconButton";
@@ -68,9 +73,6 @@ import {
   startOfDay,
   startOfWeek,
 } from "@shared/time";
-
-/** 会话操作菜单尺寸：用于贴近视口边缘时收拢位置（置顶 / 重命名 / 分享 / 终端 / 多选 / 删除） */
-const MENU_HEIGHT = 232;
 
 /** 分组折叠状态：纯界面偏好，存 localStorage；不可用时退化为内存态 */
 const COLLAPSED_KEY = "nova-session-groups-collapsed";
@@ -542,7 +544,7 @@ export function SessionListPanel({
                 type="button"
                 onClick={toggleSelectAll}
                 disabled={deleting}
-                className="rounded-md px-1.5 py-1 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+                className="ui-press rounded-md px-1.5 py-1 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {allSelected
                   ? t("chat.session.deselectAll")
@@ -578,7 +580,7 @@ export function SessionListPanel({
             </>
           ) : (
             <IconButton
-              icon={<MessageSquarePlus className="h-4 w-4" />}
+              icon={<Plus className="h-4 w-4" />}
               label={t("chat.session.newSession")}
               tone="accent"
               onClick={handleNewSession}
@@ -601,13 +603,12 @@ export function SessionListPanel({
       ) : sessions.length === 0 && sessionsError ? (
         <EmptyState
           size="compact"
-          icon={<MessageSquarePlus />}
+          icon={<MessageSquare />}
           title={t("chat.session.loadFailed")}
           description={sessionsError}
           action={
-            <button
-              type="button"
-              className="ui-btn ui-btn-sm"
+            <Button
+              size="sm"
               onClick={() => {
                 void loadSessions().catch(() => {
                   // 失败原因已写入 sessionsError，由列表错误态展示
@@ -615,13 +616,13 @@ export function SessionListPanel({
               }}
             >
               {t("common.retry")}
-            </button>
+            </Button>
           }
         />
       ) : sessions.length === 0 ? (
         <EmptyState
           size="compact"
-          icon={<MessageSquarePlus />}
+          icon={<MessageSquare />}
           title={t("chat.session.emptyTitle")}
           description={t("chat.session.emptyDescription")}
         />
@@ -642,19 +643,15 @@ export function SessionListPanel({
           {filteredSessions.length === 0 ? (
             <EmptyState
               size="compact"
-              icon={<MessageSquarePlus />}
+              icon={<MessageSquare />}
               title={t("chat.session.noMatchesTitle")}
               description={t("chat.session.noMatchesDescription", {
                 query: query.trim(),
               })}
               action={
-                <button
-                  type="button"
-                  className="ui-btn ui-btn-sm"
-                  onClick={() => setQuery("")}
-                >
+                <Button size="sm" onClick={() => setQuery("")}>
                   {t("chat.session.clearSearch")}
-                </button>
+                </Button>
               }
             />
           ) : (
@@ -761,15 +758,15 @@ export function SessionListPanel({
                         />
                       ))}
                       {group.hiddenCount > 0 && (
-                        <button
-                          type="button"
+                        <TextButton
+                          size="sm"
                           onClick={() => showMoreInGroup(group.id)}
-                          className="ui-type-sub w-full rounded-md px-2 py-1.5 text-left text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
+                          className="w-full justify-start"
                         >
                           {t("chat.session.showMore", {
                             count: group.hiddenCount,
                           })}
-                        </button>
+                        </TextButton>
                       )}
                     </div>
                   </Collapsible>
@@ -848,11 +845,9 @@ function SessionRow({
   /** 菜单坐标（视口坐标）；null 表示关闭 */
   const {
     menu,
-    closing: menuClosing,
     open,
     close: closeMenu,
-    ref: menuRef,
-  } = useContextMenu<null>(MENU_WIDTH, MENU_HEIGHT);
+  } = useContextMenu<null>();
 
   const startEdit = () => {
     closeMenu();
@@ -893,8 +888,9 @@ function SessionRow({
           isActive ? "ui-row-active" : ""
         }`}
       >
-        <input
+        <Input
           ref={inputRef}
+          size="sm"
           autoFocus
           aria-label={t("chat.session.renameInputAria")}
           value={editTitle}
@@ -914,16 +910,14 @@ function SessionRow({
               setEditing(false);
             }
           }}
-          className={`${INLINE_INPUT_CLASS} ui-type-body`}
+          className="min-w-0 flex-1 rounded-md px-2 ui-type-body"
         />
-        <button
+        <IconAction
+          icon={<Check className="h-3.5 w-3.5" />}
+          label={t("chat.session.confirmRenameAria")}
+          tone="success"
           onClick={submitEdit}
-          title={t("common.confirm")}
-          aria-label={t("chat.session.confirmRenameAria")}
-          className="shrink-0 rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-success"
-        >
-          <Check className="h-3.5 w-3.5" />
-        </button>
+        />
       </div>
     );
   }
@@ -992,18 +986,16 @@ function SessionRow({
           openMenuAt(rect.right - MENU_WIDTH, rect.bottom + 4);
         }
       }}
-      className={`ui-cv-row ui-interactive relative flex min-h-13 items-center gap-2.5 rounded-lg px-3 py-2 [content-visibility:auto] [contain-intrinsic-size:auto_52px] ${rowTone}`}
+      className={`ui-cv-row ui-clickable relative flex min-h-13 items-center gap-2.5 rounded-lg px-3 py-2 [content-visibility:auto] [contain-intrinsic-size:auto_52px] ${rowTone}`}
     >
       {/* 多选态用复选框替代选中竖条；浏览态保留左侧细竖条，比整块变色更克制 */}
       {selectionMode ? (
-        <input
-          type="checkbox"
+        <Checkbox
           checked={selected}
           readOnly
           tabIndex={-1}
           aria-hidden
-          className="pointer-events-none h-3.5 w-3.5 shrink-0"
-          style={{ accentColor: "var(--c-accent)" }}
+          className="pointer-events-none"
         />
       ) : (
         <span
@@ -1068,11 +1060,9 @@ function SessionRow({
 
       {/* 置顶 / 重命名 / 分享 / 终端 / 多选 / 删除统一收进右键菜单，保持列表清爽 */}
       {!selectionMode && menu && (
-        <MenuPanel
+        <MenuPanel onClose={closeMenu}
           x={menu.x}
           y={menu.y}
-          menuRef={menuRef}
-          closing={menuClosing}
         >
           <MenuItem
             icon={session.pinnedAt ? PinOff : Pin}

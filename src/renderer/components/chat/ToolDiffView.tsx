@@ -11,6 +11,7 @@
 import { useState } from "react";
 import type { DiffLine, FileChange } from "../../lib/tool-diff";
 import { useT } from "../../i18n";
+import { TextButton } from "../ui/TextButton";
 
 /**
  * 默认最多渲染多少行 diff。
@@ -99,13 +100,13 @@ export function ToolDiffView({ changes }: { changes: FileChange[] }) {
       ))}
       {clippedAny && (
         <div className="flex justify-center border-t border-border px-3 py-1.5">
-          <button
-            type="button"
+          <TextButton
+            tone="accent"
+            size="sm"
             onClick={() => setExpanded(true)}
-            className="rounded px-2 py-0.5 ui-type-sub text-accent transition-colors hover:bg-surface-hover"
           >
             {t("chat.tool.expandAll")}
-          </button>
+          </TextButton>
         </div>
       )}
     </div>

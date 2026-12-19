@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useT } from "../../../i18n";
-import { COMPACT_INPUT_CLASS } from "./constants";
+import { Input } from "../../ui/Field";
 
 // ============================================================================
 // 整数输入：越界 / 非整数就地提示，不静默钳制
@@ -53,15 +53,16 @@ function IntegerField({
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="flex items-center gap-1.5">
-        <input
+        <Input
           id={id}
+          size="sm"
           type="number"
           min={min}
           max={max}
           value={text}
           aria-invalid={error ? true : undefined}
           onChange={(event) => handleChange(event.target.value)}
-          className={`${COMPACT_INPUT_CLASS} w-16 shrink-0 ${
+          className={`w-16 shrink-0 text-center ui-type-note ${
             error ? "border-error" : ""
           }`}
         />

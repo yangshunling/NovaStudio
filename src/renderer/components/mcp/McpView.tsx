@@ -52,6 +52,7 @@ import {
   CARD_SHELL,
   CARD_TITLE,
   cardIconTile,
+  CARD_GRID_CLASS,
 } from "../ui/cardStyles";
 import {
   Drawer,
@@ -140,12 +141,6 @@ export function McpView() {
         icon={<Server className="h-4 w-4" />}
         actions={
           <>
-            <SearchInput
-              value={query}
-              onChange={setQuery}
-              placeholder={t("mcp.searchPlaceholder")}
-            />
-
             <RefreshButton
               loading={loading}
               label={t("mcp.refresh")}
@@ -172,6 +167,16 @@ export function McpView() {
 
       {/* 列表 */}
       <PageBody>
+        {servers.length > 0 && (
+          <div className="mb-4 flex">
+            <SearchInput
+              widthClass="w-full max-w-sm"
+              value={query}
+              onChange={setQuery}
+              placeholder={t("mcp.searchPlaceholder")}
+            />
+          </div>
+        )}
           {loading && servers.length === 0 ? (
             <SkeletonCardGrid label={t("mcp.scanning")} />
           ) : error && servers.length === 0 ? (
@@ -187,7 +192,7 @@ export function McpView() {
               onClear={() => setQuery("")}
             />
           ) : (
-            <div className="ui-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            <div className={CARD_GRID_CLASS}>
               {filtered.map((server) => (
                 <McpCard
                   key={server.id}

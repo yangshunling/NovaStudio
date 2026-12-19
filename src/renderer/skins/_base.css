@@ -69,20 +69,20 @@
    *
    * 只有这五级，按「元素多大」选，不按心情选：
    *   sm  4px  行内代码、极小勾选框
-   *   md  6px  菜单项、图标按钮、标签、小控件
-   *   lg  8px  输入框、列表行、普通按钮
-   *   xl 12px  卡片、浮层、页面容器、工作流节点
-   *   2xl 12px 弹窗、空状态、消息气泡（与 xl 同值：大容器保持同一弧度）
+   *   md  8px  菜单项、图标按钮、标签、小控件
+   *   lg 10px  输入框、列表行、普通按钮
+   *   xl 12px  卡片、页面容器、工作流节点
+   *   2xl 16px 弹窗、抽屉、浮层（与卡片拉开层级）
    *
    * 组件里只允许写 rounded-sm / md / lg / xl / 2xl；
    * 需要「圆形」时用 rounded-full（那是形状，不参与刻度）。
    * 改尺寸只改本文件，不要在组件里写 rounded-[6px] 这类任意值。
    */
   --c-radius-sm: 4px;
-  --c-radius-md: 6px;
-  --c-radius-lg: 8px;
+  --c-radius-md: 8px;
+  --c-radius-lg: 10px;
   --c-radius-xl: 12px;
-  --c-radius-2xl: 12px;
+  --c-radius-2xl: 16px;
 
   /* 语义别名：输入框跟随 lg，按钮单独留一个口子 */
   --c-radius-input: var(--c-radius-lg);
@@ -127,16 +127,24 @@
   --c-layout-chart: 240px;
   /* 聊天区单列最大宽度：空会话入口等单列排版 */
   --c-layout-chat-column: 760px;
+  /* 表单页单列最大宽度：设置 / 新建表单等 */
+  --c-layout-form: 640px;
 
   /* === 间距（皮肤可变层） ===
    *
    * 只描述「皮肤设计上会改变」的间距角色：组件里的容器内边距、卡片内边距、
    * 区块间距与表单项间距。组件内部细碎排布（图标与文字的间隙等）仍用
-   * Tailwind 的常规间距刻度，不在此列 —— 那属于结构，不属于皮肤。
+   * Tailwind 的常规间距刻度（4/8/12/16/24/32），不在此列 —— 那属于结构，不属于皮肤。
+   *
+   * 纵向节奏（三拍子）：卡片内 16 → 卡片间 / 堆叠 16 → 区块间 24 → 页边 24~32。
    */
   --c-space-inset: 12px; /* 控件 / 输入框内边距 */
+  --c-space-row: 8px; /* 列表行上下 / 工具条上下 */
   --c-space-card: 16px; /* 卡片 / 面板内边距 */
-  --c-space-section: 20px; /* 区块之间的间距 */
+  --c-space-stack: 16px; /* 卡片网格 / 表单纵向堆叠间距 */
+  --c-space-section: 24px; /* 区块之间的间距 */
+  --c-space-page: clamp(20px, 2vw, 32px); /* 页面内容区外边距 */
+  --c-space-sidebar: 12px; /* 侧栏水平内边距 */
 
   /* === 控件尺寸 ===
    *
@@ -145,9 +153,9 @@
    */
   --c-size-avatar: 32px; /* 图标头像容器（Agent 选择器、设置入口） */
   --c-size-icon-btn: 36px; /* 圆形图标按钮直径 */
-  --c-size-control: 32px; /* 标准控件高度（工具条选择器、输入区按钮） */
-  --c-size-control-lg: 36px; /* 大号控件高度（主按钮、页头图标按钮） */
-  --c-size-control-sm: 28px; /* 紧凑行高（文件树行） */
+  --c-size-control: 36px; /* 标准控件高度（输入框、下拉框、工具条选择器、输入区按钮） */
+  --c-size-control-lg: 40px; /* 大号控件高度（主按钮、页头图标按钮） */
+  --c-size-control-sm: 32px; /* 紧凑控件 / 行高（下拉内搜索、紧凑输入、文件树行） */
   --c-size-toolbar-max: 130px; /* 工具条单个选择器的最大宽度 */
   --c-size-chip-x: 6px; /* 选择器左右内边距 */
   --c-size-chip-gap: 6px; /* 选择器图标与文字的间隙 */
@@ -163,11 +171,20 @@
    *
    * 皮肤可整套调整节奏（例如要求零动效 / 更舒缓）。
    * prefers-reduced-motion 的无障碍兜底在各使用处单独处理。
+   *
+   * 原则：快进慢出 —— 入场用 --c-ease-out，退场用 --c-ease-in 且时长更短；
+   * 状态过渡（颜色 / 阴影）用 --c-ease-standard；按压反馈用 instant。
    */
-  --c-motion-fast: 140ms;
-  --c-motion-base: 200ms;
-  --c-motion-loop: 2s; /* 循环动效的周期（不确定进度） */
+  --c-motion-instant: 90ms; /* 按压、勾选等微反馈 */
+  --c-motion-fast: 150ms; /* 颜色 / 背景 / 描边 / 阴影 / 退场 */
+  --c-motion-base: 220ms; /* 浮层入场、列表项、选中指示 */
+  --c-motion-slow: 300ms; /* 抽屉、页面转场、侧栏折叠、图表过渡 */
+  --c-motion-loop: 1.8s; /* 循环动效的周期（不确定进度） */
   --c-ease-standard: cubic-bezier(0.22, 0.78, 0.2, 1);
+  --c-ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* 入场：快速启动、平缓落定 */
+  --c-ease-in: cubic-bezier(0.4, 0, 1, 1); /* 退场：缓慢启动、快速离开 */
+  /* 轻微回弹的弹性曲线：用于开关滑块、页签 / 选项选中、弹出层入场 */
+  --c-ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
 
   /* === 语义色兜底（每套皮肤应显式声明；这里仅供新皮肤缺失时保底） === */
   --c-warning: #d9a441;

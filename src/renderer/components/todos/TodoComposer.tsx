@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 import type { TodoDraft, TodoPriority } from "@shared/types";
 import { Button } from "../ui/Button";
+import { Input } from "../ui/Field";
 import { Field, TextArea, TextInput } from "../ui/Field";
 import { Tooltip } from "../ui/Tooltip";
 import { OptionChips } from "../ui/OptionChips";
@@ -118,7 +119,8 @@ export function TodoComposer({
         >
           <Plus className="h-4 w-4" />
         </span>
-        <input
+        <Input
+          variant="bare"
           ref={inputRef}
           value={title}
           onChange={(event) => setTitle(event.target.value)}
@@ -137,7 +139,7 @@ export function TodoComposer({
               ? t("todos.composer.placeholderDay")
               : t("todos.composer.placeholder")
           }
-          className="min-w-0 flex-1 bg-transparent ui-type-item text-text outline-none placeholder-text-muted"
+          className="flex-1 ui-type-item placeholder-text-muted"
         />
         {!expanded && defaultDueAt !== null && (
           <span className="shrink-0 rounded-md border border-border px-1.5 py-0.5 ui-type-sub text-text-muted">

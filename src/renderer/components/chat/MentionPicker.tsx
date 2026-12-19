@@ -60,6 +60,8 @@ import { RolePill } from "../ui/RolePill";
 import { useT } from "../../i18n";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import { translate, type Locale } from "@shared/i18n";
+import { IconAction } from "../ui/IconAction";
+import { SelectorMenuHeader } from "../ui/SelectorMenu";
 
 // ============================================================================
 // 类型与常量
@@ -301,7 +303,6 @@ export function useMention({
   const loadedKeyRef = useRef<string | null>(null);
   const cacheRef = useRef<Record<string, FileEntry[]>>({});
   const pendingCursorRef = useRef<number | null>(null);
-  const popupRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const promptRequestRef = useRef(0);
   /** 异步引用返回时确认草稿仍属于同一个会话，避免切走后把引用加到新会话 */
@@ -763,24 +764,6 @@ export function useMention({
     setMentionStart(-1);
   }, []);
 
-  // ---- 外部点击关闭 ----
-  useEffect(() => {
-    if (!active) return;
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        popupRef.current &&
-        !popupRef.current.contains(target) &&
-        textareaRef.current &&
-        !textareaRef.current.contains(target)
-      ) {
-        closeMention();
-      }
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [active, textareaRef, closeMention]);
-
   /** 用 replacement 替换当前触发串（`@query` / 群聊 `#query`）；eatSpace 会顺带吞掉一个连续空格 */
   const replaceMention = useCallback(
     (replacement: string, eatSpace = false) => {
@@ -1107,7 +1090,6 @@ export function useMention({
     headerLabel,
     canBack: parsed.category !== null,
     goBack,
-    popupRef,
     itemRefs,
     references,
     addReference,
@@ -1174,7 +1156,6 @@ export function MentionPopup({
   onBack,
   onHover,
   onSelect,
-  popupRef,
   itemRefs,
 }: {
   /** category = 类型层（行可进入下一级）；entries = 条目层 */
@@ -1188,7 +1169,6 @@ export function MentionPopup({
   onBack: () => void;
   onHover: (idx: number) => void;
   onSelect: (entry: MentionEntry) => void;
-  popupRef: React.RefObject<HTMLDivElement>;
   itemRefs: React.MutableRefObject<(HTMLButtonElement | null)[]>;
 }) {
   const t = useT();
@@ -1196,7 +1176,6 @@ export function MentionPopup({
 
   return (
     <div
-      ref={popupRef}
       id="nova-mention-popup"
       role="listbox"
       aria-label={
@@ -1204,29 +1183,23 @@ export function MentionPopup({
           ? t("chat.mention.header.chooseCategory")
           : t("chat.mention.header.chooseEntry")
       }
-      className="ui-dropdown-in ui-ring absolute bottom-full left-0 z-50 mb-2 max-h-72 w-dropdown max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl bg-surface p-1.5"
-      style={{ boxShadow: "var(--c-shadow)" }}
+      className="ui-ring ui-glass-strong ui-depth max-h-72 w-dropdown max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl p-1.5 shadow-[var(--c-shadow)]"
     >
       {/* 标题栏：类型层显示说明，条目层显示返回 + 分类路径 */}
-      <div className="flex items-center gap-1 px-2 pb-1 pt-0.5">
-        {canBack && (
-          <button
-            type="button"
-            onClick={onBack}
-            title={t("chat.mention.backTitle")}
-            aria-label={t("chat.mention.backTitle")}
-            className="rounded-sm p-0.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
-          </button>
-        )}
-        <span className="min-w-0 flex-1 truncate ui-type-sub text-text-muted">
-          {headerLabel}
-        </span>
-        <span className="shrink-0 ui-type-sub text-text-muted/70">
-          {t("chat.selector.navHint")}
-        </span>
-      </div>
+      <SelectorMenuHeader
+        leading={
+          canBack ? (
+            <IconAction
+              icon={<ChevronLeft className="h-3.5 w-3.5" />}
+              label={t("chat.mention.backTitle")}
+              size="xs"
+              onClick={onBack}
+            />
+          ) : undefined
+        }
+        title={headerLabel}
+        hint={t("chat.selector.navHint")}
+      />
 
       {loading && entries.length === 0 ? (
         <div className="flex items-center gap-2 px-2.5 py-2 ui-type-note text-text-muted">

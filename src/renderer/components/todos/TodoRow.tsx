@@ -12,6 +12,8 @@ import type { TodoItem, TodoPriority } from "@shared/types";
 import { ConfirmDeleteButton } from "../ui/ConfirmDeleteButton";
 import { IconButton } from "../ui/IconButton";
 import { Tooltip } from "../ui/Tooltip";
+import { TextButton } from "../ui/TextButton";
+import { IconAction } from "../ui/IconAction";
 import {
   dueBucket,
   formatCompletedAt,
@@ -141,8 +143,11 @@ export function TodoRow({
       <span className={DRAG_SLOT_CLASS}>
         {manualSort && !todo.done && (
           <Tooltip content={t("todos.row.dragTitle")}>
-            <button
-              type="button"
+            <IconAction
+              icon={<GripVertical className="h-3.5 w-3.5" />}
+              label={t("todos.row.dragAria")}
+              tooltip={false}
+              size="xs"
               onMouseDown={() => setArmed(true)}
               onMouseUp={() => setArmed(false)}
               onKeyDown={(event) => {
@@ -157,11 +162,8 @@ export function TodoRow({
                 event.preventDefault();
                 onMove(todo.id, event.key === "ArrowUp" ? "up" : "down");
               }}
-              aria-label={t("todos.row.dragAria")}
-              className="pointer-events-none cursor-grab rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:text-text active:cursor-grabbing group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
-            >
-              <GripVertical className="h-3.5 w-3.5" />
-            </button>
+              className="pointer-events-none cursor-grab opacity-0 active:cursor-grabbing group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
+            />
           </Tooltip>
         )}
       </span>
@@ -176,7 +178,7 @@ export function TodoRow({
             : t("todos.row.markDoneAria", { title: todo.title })
         }
         onClick={() => onToggle(todo)}
-        className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-sm border transition-colors ${
+        className={`ui-press mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-sm border transition-colors ${
           todo.done
             ? "border-accent bg-accent text-accent-foreground"
             : "border-border-strong text-transparent hover:border-accent"
@@ -237,14 +239,13 @@ export function TodoRow({
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {todo.tags.map((tag) => (
               <Tooltip key={tag} content={t("todos.row.filterTagTitle", { tag })}>
-                <button
-                  type="button"
+                <TextButton
                   onClick={() => onTagClick?.(tag)}
                   aria-label={t("todos.row.filterTagTitle", { tag })}
-                  className="rounded-md border border-border px-1.5 py-0.5 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
+                  className="rounded-md border border-border"
                 >
                   #{tag}
-                </button>
+                </TextButton>
               </Tooltip>
             ))}
             {todo.done && todo.completedAt !== null && (

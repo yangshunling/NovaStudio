@@ -63,7 +63,7 @@ function EditorSidebar({
                 title={t("workflows.editor.addEmployeeNode", {
                   name: employee.name,
                 })}
-                className="group flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-surface-hover active:scale-[0.99]"
+                className="ui-press group flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-surface-hover"
               >
                 <EmployeeAvatar employee={employee} size={32} />
                 <span className="min-w-0 flex-1">

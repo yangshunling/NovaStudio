@@ -48,6 +48,7 @@ import { IconButton } from "../ui/IconButton";
 import { Field, TextArea, TextInput } from "../ui/Field";
 import { Toggle } from "../ui/Toggle";
 import { SearchInput } from "../ui/SearchInput";
+import { Checkbox } from "../ui/Checkbox";
 import {
   describeTriggerSchedule,
   sortWeekdays,
@@ -395,17 +396,16 @@ export function TriggersView() {
                   return (
                     <label
                       key={workflow.id}
-                      className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 transition-colors ${
+                      className={`ui-press flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 transition-colors ${
                         selected
                           ? "border-accent/50 bg-selected"
                           : "border-border bg-surface-2/40 hover:bg-surface-hover"
                       }`}
                     >
-                      <input
-                        type="checkbox"
+                      <Checkbox
+                        size="md"
                         checked={selected}
                         onChange={() => toggleBinding(workflow.id)}
-                        className={CHECKBOX_CLASS}
                       />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate ui-type-body font-medium text-text">
@@ -445,8 +445,6 @@ export function TriggersView() {
 
 /** 绑定列表滚动区高度上限 */
 const BIND_LIST_MAX_HEIGHT_CLASS = "max-h-80";
-/** 原生 checkbox 统一尺寸与强调色 */
-const CHECKBOX_CLASS = "h-4 w-4 shrink-0 accent-accent";
 
 // ============================================================================
 // 卡片

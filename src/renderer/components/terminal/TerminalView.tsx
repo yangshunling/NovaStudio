@@ -27,7 +27,7 @@ import { copyText, readText } from "../../lib/clipboard";
 import { newId } from "../../lib/utils";
 import { useSkin } from "../../hooks/useTheme";
 import { useContextMenu } from "../../hooks/useContextMenu";
-import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
+import { MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import { Button } from "../ui/Button";
 import { PageHeader } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
@@ -104,11 +104,9 @@ export function TerminalView({
 
   const {
     menu,
-    closing: menuClosing,
     openAt: openMenu,
     close: closeMenu,
-    ref: menuRef,
-  } = useContextMenu<null>(MENU_WIDTH, 200);
+  } = useContextMenu<null>();
 
   const changeFontSize = (next: number) => {
     const clamped = clampFontSize(next);
@@ -438,11 +436,9 @@ export function TerminalView({
       />
 
       {menu && (
-        <MenuPanel
+        <MenuPanel onClose={closeMenu}
           x={menu.x}
           y={menu.y}
-          menuRef={menuRef}
-          closing={menuClosing}
         >
           <MenuItem
             icon={Copy}

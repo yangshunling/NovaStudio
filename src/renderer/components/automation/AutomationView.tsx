@@ -35,6 +35,7 @@ import { confirmDialog } from "../../stores/confirm";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { Page, PageHeader } from "../ui/Page";
 import { Button } from "../ui/Button";
+import { TextButton } from "../ui/TextButton";
 import { ErrorState, LoadingState } from "../ui/EmptyState";
 import { BoardColumn } from "./BoardColumn";
 import { TaskCreateModal } from "./TaskCreateModal";
@@ -185,7 +186,7 @@ export function AutomationView() {
         />
 
         {/* 四列看板：列是独立圆角卡片，窄窗口横向滚动 */}
-        <div className="relative z-10 flex min-h-0 flex-1 gap-3 overflow-x-auto p-4">
+        <div className="relative z-10 flex min-h-0 flex-1 gap-stack overflow-x-auto p-page">
           {loading && tasks.length === 0 ? (
                        <LoadingState
               text={t("automation.loading")}
@@ -257,15 +258,16 @@ export function AutomationView() {
               emptyHint={t("automation.empty.failed")}
               footer={
                 failed.length > failedLimit ? (
-                  <button
-                    type="button"
-                    className={moreButtonClass}
+                  <TextButton
+                    tone="plain"
+                    size="sm"
+                    className={`${moreButtonClass} justify-center`}
                     onClick={() => setFailedLimit((value) => value + COLUMN_PAGE_SIZE)}
                   >
                     {t("automation.loadMore", {
                       count: failed.length - failedLimit,
                     })}
-                  </button>
+                  </TextButton>
                 ) : undefined
               }
             />
@@ -285,15 +287,16 @@ export function AutomationView() {
               emptyHint={t("automation.empty.done")}
               footer={
                 done.length > doneLimit ? (
-                  <button
-                    type="button"
-                    className={moreButtonClass}
+                  <TextButton
+                    tone="plain"
+                    size="sm"
+                    className={`${moreButtonClass} justify-center`}
                     onClick={() => setDoneLimit((value) => value + COLUMN_PAGE_SIZE)}
                   >
                     {t("automation.loadMore", {
                       count: done.length - doneLimit,
                     })}
-                  </button>
+                  </TextButton>
                 ) : undefined
               }
             />

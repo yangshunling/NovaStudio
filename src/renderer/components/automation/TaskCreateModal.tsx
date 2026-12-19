@@ -13,7 +13,7 @@ import { Button } from "../ui/Button";
 import { Field, TextArea, FORM_INPUT_CLASS } from "../ui/Field";
 import { Select } from "../ui/Select";
 import { EmployeeAvatar } from "../employees/EmployeeAvatar";
-import claudeAvatarUrl from "../../assets/claude.png";
+import { AssistantIcon } from "../ui/MessageAvatar";
 import { useAutomationStore } from "../../stores/automation";
 import { useChatStore } from "../../stores/chat";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
@@ -54,16 +54,7 @@ export function TaskCreateModal({ onClose }: { onClose: () => void }) {
       value: "",
       label: DEFAULT_ASSISTANT.name,
       description: DEFAULT_ASSISTANT.detail,
-      icon: (
-        <img
-          src={claudeAvatarUrl}
-          alt=""
-          width={20}
-          height={20}
-          draggable={false}
-          className="rounded-full object-cover"
-        />
-      ),
+      icon: <AssistantIcon size={20} />,
     },
     ...employees
       .filter((employee) => employee.enabled)

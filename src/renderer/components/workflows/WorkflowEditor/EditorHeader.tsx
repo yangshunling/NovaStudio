@@ -10,6 +10,8 @@ import type { Project } from "@shared/types";
 import { useT } from "../../../i18n";
 import { Button } from "../../ui/Button";
 import { Select } from "../../ui/Select";
+import { Input } from "../../ui/Field";
+import { SubHeader } from "../../ui/Page";
 
 function EditorHeader({
   name,
@@ -50,7 +52,7 @@ function EditorHeader({
 }) {
   const t = useT();
   return (
-    <header className="ui-glass relative z-10 flex h-[var(--c-layout-header)] shrink-0 items-center gap-3 border-b border-border px-4">
+    <SubHeader>
       <Button
         variant="ghost"
         size="sm"
@@ -74,14 +76,15 @@ function EditorHeader({
           {name || t("workflows.editor.unnamed")}
         </span>
 
-        <input
+        <Input
+          variant="bare"
           value={name}
           onChange={(event) => {
             onNameChange(event.target.value);
           }}
           placeholder={t("workflows.editor.unnamed")}
           style={{ width: nameWidth }}
-          className="ui-type-title min-w-0 bg-transparent text-text outline-none placeholder:text-text-muted"
+          className="ui-type-title min-w-0 placeholder:text-text-muted"
         />
 
         {dirty && (
@@ -105,7 +108,7 @@ function EditorHeader({
           onChange={(next) => {
             onWorkspaceChange(next);
           }}
-          className="ui-ring h-8 shrink-0 rounded-lg bg-input-bg px-2.5 ui-type-note text-text transition-colors focus:border-input-border-focus"
+          className="ui-ring ui-control shrink-0 rounded-lg bg-input-bg px-2.5 ui-type-note text-text transition-colors focus:border-input-border-focus"
           options={[
             {
               value: "",
@@ -173,7 +176,7 @@ function EditorHeader({
       >
         {t("common.save")}
       </Button>
-    </header>
+    </SubHeader>
   );
 }
 

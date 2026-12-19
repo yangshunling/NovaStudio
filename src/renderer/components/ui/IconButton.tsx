@@ -2,35 +2,48 @@
  * 圆形图标按钮
  *
  * 所有「只有图标」的操作入口都用它：新建 / 刷新 / 关闭 / 重试 / 危险操作。
- * 尺寸、hover、按下反馈与禁用态在这里统一，调用方只关心图标与动作。
+ * 样式经 cva 定义，全部走 token 工具类；调用方只关心图标与动作。
  */
 
 import { forwardRef } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { cva, type VariantProps } from "class-variance-authority";
+
+import { cn } from "../../lib/cn";
 import { Tooltip } from "./Tooltip";
 
-type IconButtonSize = "xs" | "sm" | "md" | "icon";
+const iconButtonVariants = cva(
+  [
+    "ui-press inline-flex shrink-0 items-center justify-center rounded-full border",
+    "[background:var(--c-btn-round-bg)] text-btn-round-text shadow-[var(--c-btn-round-shadow)]",
+    "hover:-translate-y-px hover:border-btn-round-hover-border hover:text-btn-round-hover-text",
+    "disabled:pointer-events-none disabled:opacity-55",
+  ],
+  {
+    variants: {
+      size: {
+        xs: "size-control-sm",
+        sm: "size-control",
+        md: "size-control-lg",
+        /** 跟随 --c-size-icon-btn（聊天 / 终端顶栏） */
+        icon: "size-icon-btn",
+      },
+      tone: {
+        default: "",
+        muted: "text-text-muted hover:text-text",
+        accent: "text-accent hover:text-accent-hover",
+        danger: "text-text-muted hover:bg-error-bg hover:text-error",
+      },
+    },
+    defaultVariants: {
+      size: "md",
+      tone: "default",
+    },
+  },
+);
 
-const SIZE_CLASS: Record<IconButtonSize, string> = {
-  xs: "size-control-sm",
-  sm: "size-control",
-  md: "size-control-lg",
-  /** 跟随 --c-size-icon-btn（聊天 / 终端顶栏） */
-  icon: "size-icon-btn",
-};
-
-type IconButtonTone = "default" | "muted" | "accent" | "danger";
-
-const TONE_CLASS: Record<IconButtonTone, string> = {
-  /** 继承 .ui-btn-round 的默认文字色 */
-  default: "",
-  muted: "text-text-muted hover:text-text",
-  accent: "text-accent hover:text-accent-hover",
-  danger: "text-text-muted hover:bg-error-bg hover:text-error",
-};
-
-const BASE_CLASS =
-   "ui-btn-round flex shrink-0 items-center justify-center rounded-full transition-colors active:scale-95 disabled:cursor-not-allowed disabled:opacity-55";
+type IconButtonSize = NonNullable<VariantProps<typeof iconButtonVariants>["size"]>;
+type IconButtonTone = NonNullable<VariantProps<typeof iconButtonVariants>["tone"]>;
 
 interface IconButtonProps
   extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
@@ -48,7 +61,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
       label,
       size = "md",
       tone = "default",
-      className = "",
+      className,
       type = "button",
       ...rest
     },
@@ -63,10 +76,11 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
       <Tooltip content={label}>
         <button
           ref={ref}
+          data-slot="icon-button"
           type={type}
           aria-label={label}
           {...rest}
-          className={`${BASE_CLASS} ${SIZE_CLASS[size]} ${TONE_CLASS[tone]} ${className}`.trim()}
+          className={cn(iconButtonVariants({ size, tone }), className)}
         >
           {icon}
         </button>

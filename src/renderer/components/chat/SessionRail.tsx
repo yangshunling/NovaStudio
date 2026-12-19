@@ -12,7 +12,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
-import { MessageSquare, MessageSquarePlus, PanelLeftOpen } from "lucide-react";
+import { MessageSquare, PanelLeftOpen, Plus } from "lucide-react";
 import { useChatStore } from "../../stores/chat";
 import { useFileViewerStore } from "../../stores/fileViewer";
 import { usePermissionPromptStore } from "../../stores/permissionPrompt";
@@ -102,7 +102,7 @@ export function SessionRail({ onExpandList }: SessionRailProps) {
 
       <div className="flex shrink-0 flex-col items-center px-2 py-2">
         <RailButton
-          icon={<MessageSquarePlus className="h-4 w-4 shrink-0" />}
+          icon={<Plus className="h-4 w-4 shrink-0" />}
           label={t("chat.session.newSession")}
           onClick={() => void startNewSession()}
         />

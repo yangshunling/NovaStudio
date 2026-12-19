@@ -27,7 +27,7 @@ import {
  * 到达边缘时褪成透明（disabled:pointer-events-none 保证不挡消息点击）。
  */
 const ARROW_CLASS =
-  "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border bg-surface/85 text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:scale-95 disabled:pointer-events-none disabled:border-transparent disabled:bg-transparent disabled:text-text-muted/25";
+  "ui-press flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border bg-surface/85 text-text-muted transition-colors hover:bg-surface-hover hover:text-text disabled:pointer-events-none disabled:border-transparent disabled:bg-transparent disabled:text-text-muted/25";
 
 export function QuestionNav() {
   const t = useT();

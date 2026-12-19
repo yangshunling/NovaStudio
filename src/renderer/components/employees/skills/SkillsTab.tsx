@@ -45,13 +45,6 @@ export function SkillsTab({
       }}
       bindings={skills}
       onChange={onChange}
-      getAssetId={(asset) => asset.id}
-      getBindingAssetId={(binding) => binding.assetId}
-      makeBinding={(asset) => ({
-        assetId: asset.id,
-        name: asset.name,
-        enabled: true,
-      })}
       toggleLabel={t("assets.skillsTab.toggle")}
       orphanHint={t("assets.skillsTab.orphanHint")}
       renderAssetMeta={(asset) => {

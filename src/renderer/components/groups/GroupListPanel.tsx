@@ -22,14 +22,12 @@ import { SearchInput } from "../ui/SearchInput";
 import { EmptyState } from "../ui/EmptyState";
 import { IconButton } from "../ui/IconButton";
 import { Spinner } from "../ui/Spinner";
-import { MENU_WIDTH, MenuItem, MenuPanel } from "../ui/Menu";
+import { MenuItem, MenuPanel } from "../ui/Menu";
 import { Button } from "../ui/Button";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Field, TextInput } from "../ui/Field";
-import { GroupAvatarStack } from "./GroupAvatarStack";
+import { GroupAvatarGrid } from "./GroupAvatarGrid";
 import { GroupCreateDialog } from "./GroupCreateDialog";
-
-const MENU_HEIGHT = 96;
 
 export function GroupListPanel({
   onRequestClose,
@@ -54,8 +52,8 @@ export function GroupListPanel({
   const [renameValue, setRenameValue] = useState("");
   const [renaming, setRenaming] = useState(false);
 
-  const { menu, closing, openAt, close, ref: menuRef } =
-    useContextMenu<GroupSummary>(MENU_WIDTH, MENU_HEIGHT);
+  const { menu, openAt, close } =
+    useContextMenu<GroupSummary>();
 
   /*
    * 列表兜底自加载：不依赖外层同步 hook 一定触发（例如开发期 HMR 重建了
@@ -207,13 +205,7 @@ export function GroupListPanel({
                     key={group.id}
                     active={currentSessionId === group.session.id}
                     leading={
-                      <span className="grid h-9 w-9 shrink-0 place-items-center">
-                        <GroupAvatarStack
-                          members={group.members}
-                          size={18}
-                          max={2}
-                        />
-                      </span>
+                      <GroupAvatarGrid members={group.members} size={36} />
                     }
                     title={group.name}
                     subtitle={subtitle}
@@ -250,7 +242,7 @@ export function GroupListPanel({
       )}
 
       {menu && (
-        <MenuPanel x={menu.x} y={menu.y} menuRef={menuRef} closing={closing}>
+        <MenuPanel onClose={close} x={menu.x} y={menu.y}>
           <MenuItem
             icon={PenLine}
             label={t("groups.action.rename")}

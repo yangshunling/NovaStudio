@@ -69,7 +69,7 @@ export function SettingsModal({ open = true }: { open?: boolean }) {
       <ModalHeader
         title={t("settings.modal.title")}
         onClose={() => setShowSettings(false)}
-        className="h-[var(--c-layout-header)] shrink-0 border-b border-border px-section"
+        className="h-[var(--c-layout-header)] shrink-0 border-b border-border px-page"
       />
 
       {/* 弹框正文：左侧菜单 + 右侧内容 */}
@@ -122,7 +122,7 @@ export function SettingsModal({ open = true }: { open?: boolean }) {
         </aside>
 
         {/* 右侧内容区 */}
-        <div className="flex-1 overflow-y-auto p-section">
+        <div className="flex-1 overflow-y-auto p-page">
           {section === "general" && <GeneralPanel />}
           {section === "appearance" && <AppearancePanel />}
           {section === "automation" && <AutomationPanel />}

@@ -14,8 +14,9 @@
 import { forwardRef } from "react";
 import type { KeyboardEventHandler } from "react";
 import { Search, X } from "lucide-react";
-import { Tooltip } from "./Tooltip";
+import { IconAction } from "./IconAction";
 import { useT } from "../../i18n";
+import { cn } from "../../lib/cn";
 
 interface SearchInputProps {
   value: string;
@@ -25,6 +26,8 @@ interface SearchInputProps {
   ariaLabel?: string;
   /** 容器宽度（布局用），默认 w-64（需要撑满父容器时传 "w-full"） */
   widthClass?: string;
+  /** 打开面板即聚焦（如表情选择器） */
+  autoFocus?: boolean;
   className?: string;
   onKeyDown?: KeyboardEventHandler<HTMLInputElement>;
 }
@@ -38,6 +41,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
       ariaLabel,
       widthClass = "w-64",
       className = "",
+      autoFocus,
       onKeyDown,
     },
     ref,
@@ -45,11 +49,17 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
     const t = useT();
     return (
       <div
-        className={`ui-ring ui-control flex items-center gap-1.5 rounded-input bg-input-bg px-3 text-text ${widthClass} ${className}`.trim()}
+        data-slot="search-input"
+        className={cn(
+          "ui-ring ui-control flex items-center gap-1.5 rounded-input bg-input-bg px-3 text-text",
+          widthClass,
+          className,
+        )}
       >
         <Search className="h-3.5 w-3.5 shrink-0 text-text-muted" />
         <input
           ref={ref}
+          autoFocus={autoFocus}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={onKeyDown}
@@ -58,16 +68,14 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
           className="min-w-0 flex-1 bg-transparent ui-type-note outline-none placeholder:text-placeholder"
         />
         {value !== "" && (
-          <Tooltip content={t("empty.clearSearch")}>
-            <button
-              type="button"
-              onClick={() => onChange("")}
-              aria-label={t("empty.clearSearch")}
-              className="shrink-0 rounded-full p-0.5 text-text-muted transition-colors hover:text-text"
-            >
-              <X className="h-3 w-3" />
-            </button>
-          </Tooltip>
+          <IconAction
+            icon={<X className="h-3 w-3" />}
+            label={t("empty.clearSearch")}
+            size="xs"
+            tone="plain"
+            onClick={() => onChange("")}
+            className="shrink-0 rounded-full text-text-muted hover:text-text"
+          />
         )}
       </div>
     );

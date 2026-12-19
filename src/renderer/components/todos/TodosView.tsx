@@ -492,11 +492,6 @@ export function TodosView() {
         countSuffix={t("todos.countSuffix")}
         actions={
           <>
-            <SearchInput
-              value={query}
-              onChange={setQuery}
-              placeholder={t("todos.searchPlaceholder")}
-            />
             <Button
               variant="ghost"
               size="sm"
@@ -520,6 +515,16 @@ export function TodosView() {
 
       <PageBody>
         <div className={CONTENT_WIDTH_CLASS}>
+          {todos.length > 0 && (
+            <div className="mb-4 flex">
+              <SearchInput
+                widthClass="w-full max-w-sm"
+                value={query}
+                onChange={setQuery}
+                placeholder={t("todos.searchPlaceholder")}
+              />
+            </div>
+          )}
           <div className={TWO_COLUMN_GRID_CLASS}>
             <div className="min-w-0">
               {/* 概览：日期主视觉 + 摘要 + 进度 */}

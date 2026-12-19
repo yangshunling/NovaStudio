@@ -102,7 +102,7 @@ export function OptionButton({
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`rounded-md border px-2.5 py-1 ui-type-note transition-colors ${
+      className={`ui-press rounded-md border px-2.5 py-1 ui-type-note transition-colors ${
         active
           ? "border-accent/30 bg-accent-soft font-medium text-accent"
           : "border-border bg-transparent text-text-secondary hover:bg-surface-hover hover:text-text"

@@ -5,8 +5,10 @@
  * 图标全部来自本地 Fluent Emoji Color 资源，不走网络。
  */
 
+import * as Tabs from "@radix-ui/react-tabs";
 import { useMemo, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { cn } from "../../lib/cn";
+import { SearchInput } from "../ui/SearchInput";
 import {
   EMOJI_CATEGORIES,
   type EmojiCategoryId,
@@ -63,36 +65,36 @@ export function EmojiPicker({
   };
 
   return (
-    <div
-      className={`ui-dropdown-in ui-ring flex w-80 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl bg-surface ${className}`}
-      style={{ boxShadow: "var(--c-shadow)" }}
+    <Tabs.Root
+      value={category}
+      onValueChange={(next) => selectCategory(next as EmojiCategoryId)}
+      className={cn(
+        "ui-ring ui-glass-strong ui-depth flex w-80 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl shadow-[var(--c-shadow)]",
+        className,
+      )}
     >
       {/* 搜索框：打开面板即聚焦，直接键入中文名 / 英文关键词筛选 */}
-      <div className="border-b border-border/60 p-2">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
-          <input
-            type="text"
-            autoFocus
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              resetScroll();
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && entries.length > 0) {
-                event.preventDefault();
-                onPick(entries[0].char);
-              }
-            }}
-            placeholder={t("chat.emoji.searchPlaceholder")}
-            aria-label={t("chat.emoji.searchPlaceholder")}
-            className="w-full rounded-md border border-border/60 bg-surface-2/60 py-1.5 pl-8 pr-2 ui-type-note text-text outline-none placeholder-text-muted transition-colors focus:border-accent/50"
-          />
-        </div>
+      <div className="p-2 pb-1.5">
+        <SearchInput
+          autoFocus
+          widthClass="w-full"
+          value={query}
+          onChange={(next) => {
+            setQuery(next);
+            resetScroll();
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && entries.length > 0) {
+              event.preventDefault();
+              onPick(entries[0].char);
+            }
+          }}
+          placeholder={t("chat.emoji.searchPlaceholder")}
+        />
       </div>
 
       {/* 表情网格：固定八列，一次只渲染当前分类 / 搜索结果 */}
+      <Tabs.Content value={category} className="outline-none">
       <div
         ref={gridRef}
         className="max-h-64 min-h-[9.5rem] overflow-y-auto p-2"
@@ -112,7 +114,7 @@ export function EmojiPicker({
                   title={entry.name}
                   aria-label={entry.name}
                   onClick={() => onPick(entry.char)}
-                  className="flex h-9 w-9 items-center justify-center rounded-md transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none"
+                  className="ui-press flex h-9 w-9 items-center justify-center rounded-md transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none"
                 >
                   {url ? (
                     <img
@@ -130,30 +132,22 @@ export function EmojiPicker({
           </div>
         )}
       </div>
+      </Tabs.Content>
 
-      {/* 分类栏 */}
-      <div
-        role="tablist"
+      {/* 分类栏（Radix Tabs：方向键切换、roving focus 由库负责） */}
+      <Tabs.List
         aria-label={t("chat.emoji.title")}
         className="flex items-center gap-0.5 border-t border-border/60 bg-surface-2/40 px-2 py-1.5"
       >
         {CATEGORY_ICONS.map((item) => {
-          const active = item.id === category;
           const label = t(categoryLabelKey(item.id));
           return (
-            <button
+            <Tabs.Trigger
               key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
+              value={item.id}
               title={label}
               aria-label={label}
-              onClick={() => selectCategory(item.id)}
-              className={`flex h-8 flex-1 items-center justify-center rounded-md transition-colors ${
-                active
-                  ? "bg-surface text-text shadow-[var(--c-shadow-sm)]"
-                  : "text-text-muted hover:bg-surface-hover hover:text-text"
-              }`}
+              className="ui-press flex h-8 flex-1 items-center justify-center rounded-md text-text-muted outline-none transition-colors hover:bg-surface-hover hover:text-text data-[state=active]:bg-surface data-[state=active]:text-text data-[state=active]:shadow-[var(--c-shadow-sm)]"
             >
               {item.url ? (
                 <img
@@ -165,10 +159,10 @@ export function EmojiPicker({
               ) : (
                 <span className="text-base leading-none">{item.icon}</span>
               )}
-            </button>
+            </Tabs.Trigger>
           );
         })}
-      </div>
-    </div>
+      </Tabs.List>
+    </Tabs.Root>
   );
 }

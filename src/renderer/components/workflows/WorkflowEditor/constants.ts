@@ -15,15 +15,6 @@ import { inputClass } from "../../ui/Field";
 
 const INPUT_CLASS = inputClass({ density: "compact" });
 
-/**
- * 数字小输入框：视觉与 INPUT_CLASS 一致，但不撑满宽度。
- * 宽度在生成类名时就已排除 w-full，不依赖 Tailwind 的产出顺序。
- */
-const COMPACT_INPUT_CLASS = `${inputClass({
-  width: "auto",
-  density: "compact",
-})} text-center`;
-
 const COL_W = 300;
 const ROW_H = 160;
 
@@ -80,7 +71,6 @@ const SECTION_TITLE_CLASS = "mb-2 ui-type-body font-medium text-text";
 
 export {
   INPUT_CLASS,
-  COMPACT_INPUT_CLASS,
   COL_W,
   ROW_H,
   FAILURE_OPTIONS,

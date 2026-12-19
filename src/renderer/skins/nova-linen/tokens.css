@@ -28,10 +28,10 @@
   --c-surface-active: rgba(60, 50, 35, 0.09);
 
   /* === 玻璃：实色，不做模糊 === */
-  --c-glass-bg: #faf8f4;
-  --c-glass-filter: none;
-  --c-glass-strong-bg: #fffdfa;
-  --c-glass-strong-filter: none;
+  --c-glass-bg: rgba(250, 248, 244, 0.82);
+  --c-glass-filter: blur(18px) saturate(140%);
+  --c-glass-strong-bg: rgba(255, 253, 250, 0.9);
+  --c-glass-strong-filter: blur(22px) saturate(150%);
 
   /* === 边框：暖灰发丝线 === */
   --c-border: #d8d1c4;
@@ -97,20 +97,24 @@
   --c-scrollbar-hover: #23486f;
 
   /* === 阴影：中性、小而软 === */
-  --c-shadow: 0 12px 32px rgba(50, 40, 25, 0.1),
+  --c-shadow: 0 14px 34px rgba(50, 40, 25, 0.11),
     0 2px 8px rgba(50, 40, 25, 0.05);
-  --c-shadow-sm: 0 1px 2px rgba(50, 40, 25, 0.05);
+  --c-shadow-sm: 0 1px 2px rgba(50, 40, 25, 0.06);
 
-  /* === 材质：去掉倒角高光，只保留浮起与凹陷 === */
-  --c-bevel-highlight: transparent;
-  --c-bevel-shadow: transparent;
-  --c-raised-shadow: 0 1px 2px rgba(50, 40, 25, 0.06),
-    0 6px 16px rgba(50, 40, 25, 0.05);
-  --c-inset-shadow: inset 0 1px 2px rgba(50, 40, 25, 0.06);
+  /* === 材质：纸张顶缘高光 + 暖色接触影 === */
+  --c-bevel-highlight: rgba(255, 255, 255, 0.85);
+  --c-bevel-shadow: rgba(60, 50, 35, 0.06);
+  --c-raised-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 1px 2px rgba(50, 40, 25, 0.07), 0 8px 22px rgba(50, 40, 25, 0.08);
+  --c-inset-shadow: inset 0 1px 2px rgba(50, 40, 25, 0.08),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5);
 
-  /* === 板材：实色表面，不做渐变 === */
-  --c-card-gradient: #fffdfa;
-  --c-panel-gradient: #fbf9f5;
+  /* === 板材：暖白纸面的轻微明度过渡 === */
+  --c-card-gradient: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #fffefb 0%, #faf6ef 100%);
+  --c-panel-gradient: linear-gradient(180deg, #fdfbf7 0%, #f8f5ee 100%);
+  --c-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 4px rgba(50, 40, 25, 0.08), 0 14px 30px rgba(50, 40, 25, 0.12);
   --c-sidebar-glow: none;
 
   /* === 选中态：一层藏青，不加渐变 === */
@@ -118,18 +122,20 @@
   --c-sel-bottom: rgba(35, 72, 111, 0.16);
 
   /* === 主体纸面：暖白浮在亚麻画布上，内缩 8px === */
-  --c-page-bg: #faf8f4;
-  --c-page-shadow: inset 0 0 0 1px #dcd5c8, 0 12px 30px rgba(50, 40, 25, 0.1);
+  --c-page-bg: linear-gradient(180deg, #fbf9f5 0%, #f7f4ed 100%);
+  --c-page-shadow: inset 0 0 0 1px #dcd5c8,
+    inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 14px 32px rgba(50, 40, 25, 0.11);
   --c-page-inset: 8px;
 
   /* === 字体：入口标题略收紧字距 === */
   --c-display-tracking: -0.01em;
 
   /* === 主按钮：实色藏青，白字 === */
-  --c-btn-primary-bg: #23486f;
+  --c-btn-primary-bg: linear-gradient(180deg, #2b5681 0%, #23486f 55%, #1c3d61 100%);
   --c-btn-primary-border: #23486f;
   --c-btn-primary-text: #ffffff;
-  --c-btn-primary-shadow: 0 1px 2px rgba(50, 40, 25, 0.14);
+  --c-btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 1px 2px rgba(50, 40, 25, 0.18), 0 6px 16px rgba(35, 72, 111, 0.2);
 
   /* === 次级按钮 === */
   --c-btn-ghost-border: #d5cec1;
@@ -139,10 +145,10 @@
   --c-btn-ghost-hover-bg: rgba(60, 50, 35, 0.05);
 
   /* === 圆形图标按钮 === */
-  --c-btn-round-bg: #fffdfa;
+  --c-btn-round-bg: linear-gradient(180deg, #fffefb 0%, #f6f2ea 100%);
   --c-btn-round-border: #dcd5c8;
   --c-btn-round-text: #4f4a43;
-  --c-btn-round-shadow: none;
+  --c-btn-round-shadow: inset 0 1px 0 #ffffff, 0 1px 2px rgba(50, 40, 25, 0.08);
   --c-btn-round-hover-text: #1c1a17;
   --c-btn-round-hover-border: #b8af9f;
 
@@ -152,7 +158,7 @@
 
   /* === 侧栏：比画布略亮 === */
   --c-sidebar-bg: #efebe3;
-  --c-sidebar-texture: none;
+  --c-sidebar-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
 
   /* === 列表侧栏 === */
   --c-panel-bg: #fbf9f5;

@@ -65,7 +65,7 @@ function SubagentCard({
 
   return (
     <article
-      className={`group relative min-w-0 flex-1 overflow-hidden rounded-xl border bg-surface px-4 py-3.5 pl-[18px] transition-colors ${tone.card}`}
+      className={`ui-hover-lift group relative min-w-0 flex-1 overflow-hidden rounded-xl border bg-surface px-4 py-3.5 pl-[18px] transition-colors ${tone.card}`}
     >
       {/* 左侧状态色条：一眼扫出每条子代理的运行态 */}
       <span
@@ -105,7 +105,7 @@ function SubagentCard({
         <button
           type="button"
           onClick={onOpenDetail}
-          className={`shrink-0 rounded-md border border-transparent px-1.5 py-0.5 ui-type-sub font-medium transition-colors hover:border-current hover:bg-current/10 ${tone.fg}`}
+          className={`ui-press shrink-0 rounded-md border border-transparent px-1.5 py-0.5 ui-type-sub font-medium transition-colors hover:border-current hover:bg-current/10 ${tone.fg}`}
         >
           {t("chat.subagent.detail")}
         </button>

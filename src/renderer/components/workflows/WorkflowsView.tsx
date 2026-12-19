@@ -10,7 +10,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
+import { MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import {
   ChevronRight, Copy, Folder, FolderKanban, GripVertical, History, PenLine, Play, Plus, SquarePen, Trash2, Workflow as WorkflowIcon, Zap } from "lucide-react";
 import { ipc } from "../../lib/ipc";
@@ -36,6 +36,7 @@ import {
 } from "../ui/EmptyState";
 import { Page, PageHeader } from "../ui/Page";
 import { SearchInput } from "../ui/SearchInput";
+import { Checkbox } from "../ui/Checkbox";
 import { ListItem, ListPane } from "../ui/ListPane";
 import { SortMenuItems } from "../ui/SortMenuItems";
 import {
@@ -44,6 +45,7 @@ import {
   CARD_SHELL,
   CARD_TITLE,
   cardIconTile,
+  CARD_GRID_CLASS,
 } from "../ui/cardStyles";
 import { NoWorkspaceState } from "../ui/NoWorkspaceState";
 import { WorkflowEditor } from "./WorkflowEditor";
@@ -109,12 +111,6 @@ function collectGraphIssues(
     return [errorMessage(err)];
   }
 }
-
-/** 右键菜单尺寸：用于贴近视口边缘时收拢位置 */
-const WORKFLOW_MENU_HEIGHT = 340;
-
-/** 左侧工作区右键菜单尺寸：置顶 / 上移 / 下移（与「工作区」页的排序项一致） */
-const WORKSPACE_MENU_HEIGHT = 120;
 
 /** 工作流页右键菜单对象：工作流卡片或左侧工作区 */
 type WorkflowPageMenu =
@@ -242,11 +238,9 @@ export function WorkflowsView() {
   /** 右键菜单：工作流卡片与左侧工作区共用，同一时间只开一个 */
   const {
     menu: contextMenu,
-    closing: contextMenuClosing,
     openAt: openContextMenu,
     close: closeContextMenu,
-    ref: contextMenuRef,
-  } = useContextMenu<WorkflowPageMenu>(MENU_WIDTH, WORKFLOW_MENU_HEIGHT);
+  } = useContextMenu<WorkflowPageMenu>();
 
   const openWorkflowMenu = (workflow: Workflow, event: React.MouseEvent) => {
     openContextMenu({ kind: "workflow", workflow }, event);
@@ -470,11 +464,7 @@ export function WorkflowsView() {
 
   const openWorkspaceMenu = (workspace: Project, event: React.MouseEvent) => {
     selectWorkspace(workspace.id);
-    openContextMenu(
-      { kind: "workspace", workspace },
-      event,
-      WORKSPACE_MENU_HEIGHT,
-    );
+    openContextMenu({ kind: "workspace", workspace }, event);
   };
 
   /** 工作区的新增 / 删除统一在「工作区」页面完成 */
@@ -881,12 +871,6 @@ export function WorkflowsView() {
                       {t("workflows.list.history")}
                     </Button>
 
-                    <SearchInput
-                      value={query}
-                      onChange={setQuery}
-                      placeholder={t("workflows.list.searchPlaceholder")}
-                    />
-
                     <Button
                       variant="primary"
                       onClick={openCreateWorkflow}
@@ -902,6 +886,17 @@ export function WorkflowsView() {
               />
 
               <div className="min-h-0 flex-1 overflow-y-auto p-section">
+                {selectedWorkspace?.id !== ORPHAN_ID &&
+                  selectedWorkflows.length > 0 && (
+                    <div className="mb-4 flex">
+                      <SearchInput
+                        widthClass="w-full max-w-sm"
+                        value={query}
+                        onChange={setQuery}
+                        placeholder={t("workflows.list.searchPlaceholder")}
+                      />
+                    </div>
+                  )}
                 {selectedWorkspace?.id === ORPHAN_ID ? (
                   <EmptyState
                     hue="blue"
@@ -927,7 +922,7 @@ export function WorkflowsView() {
                     onClear={() => setQuery("")}
                   />
                 ) : (
-                  <div className="ui-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                  <div className={CARD_GRID_CLASS}>
                     {filtered.map((workflow) => (
                       <WorkflowCard
                         key={workflow.id}
@@ -1091,12 +1086,11 @@ export function WorkflowsView() {
                         : "border-border bg-surface-2/40 hover:bg-surface-hover"
                     }`}
                   >
-                    <input
-                      type="checkbox"
+                    <Checkbox
+                      size="md"
                       checked={selected}
                       onChange={() => toggleTriggerSelection(trigger.id)}
-                      className="mt-0.5 h-4 w-4 shrink-0"
-                      style={{ accentColor: "var(--c-accent)" }}
+                      className="mt-0.5"
                     />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
@@ -1271,11 +1265,9 @@ export function WorkflowsView() {
 
       {/* 右键菜单：工作流卡片操作 / 左侧工作区排序（与「工作区」页一致） */}
       {contextMenu && (
-        <MenuPanel
+        <MenuPanel onClose={closeContextMenu}
           x={contextMenu.x}
           y={contextMenu.y}
-          menuRef={contextMenuRef}
-          closing={contextMenuClosing}
         >
           {menuWorkflow ? (
             <>

@@ -467,7 +467,7 @@ export function AgentsView() {
             onScroll={handleContentScroll}
             className="min-h-0 flex-1 overflow-y-auto"
           >
-            <div className="mx-auto max-w-4xl space-y-4 px-section pt-section pb-6">
+            <div className="mx-auto w-full max-w-4xl space-y-stack p-page">
               {!selected ? (
                 <EmptyAgent />
               ) : !selected.status.installed ? (

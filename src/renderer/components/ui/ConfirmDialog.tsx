@@ -6,7 +6,6 @@
  */
 
 import { useEffect, useRef } from "react";
-import { createPortal } from "react-dom";
 import { Dialog, DialogActions } from "./Dialog";
 import { Button } from "./Button";
 import { useConfirmStore } from "../../stores/confirm";
@@ -42,10 +41,10 @@ export function ConfirmDialog() {
   } = request;
 
   /*
-   * 挂到 body 并抬高一级：确认框可能由挂在 body 的弹窗（如群设置）触发，
-   * 若留在 #root 里且同为 z-50，会因 DOM 顺序被压在触发它的弹窗下面。
+   * 抬高一级：确认框可能由另一个弹窗（如群设置）触发，
+   * 必须稳定压在上层弹窗之上；Dialog 内部由 Radix 自动 Portal 到 body。
    */
-  return createPortal(
+  return (
     <Dialog
       open
       onClose={() => settle(false)}
@@ -71,7 +70,6 @@ export function ConfirmDialog() {
           {confirmLabel}
         </Button>
       </DialogActions>
-    </Dialog>,
-    document.body,
+    </Dialog>
   );
 }

@@ -19,7 +19,7 @@
  * 把卡片自身的最小宽度归零，内部再用 truncate 截断，长文本才会显示省略号。
  */
 export const CARD_SHELL =
-  "ui-card-material group relative flex h-full min-h-32 min-w-0 flex-col items-stretch overflow-hidden rounded-xl border border-border p-card text-left transition-[translate,border-color,box-shadow] duration-[var(--c-motion-fast)] hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-shadow-sm)]";
+  "group relative flex h-full min-h-32 min-w-0 flex-col items-stretch overflow-hidden rounded-xl border border-border p-card text-left [background:var(--c-card-gradient,var(--c-surface-2))] shadow-[var(--c-raised-shadow,var(--c-shadow-sm))] transition-[translate,border-color,box-shadow] duration-[var(--c-motion-base)] ease-enter active:scale-[0.99] hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-hover-shadow,var(--c-raised-shadow))]";
 
 /**
  * 图标容器的色槽位。
@@ -63,3 +63,7 @@ export const CARD_META =
 /** 元信息 + 操作按钮的底栏 */
 export const CARD_FOOTER =
   "mt-auto flex flex-wrap items-center justify-between gap-2 pt-3 ui-type-note text-text-muted";
+
+/** 资产卡片网格：四列自适应 + 入场递进（员工 / MCP / 技能 / 工作流共用） */
+export const CARD_GRID_CLASS =
+  "ui-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";

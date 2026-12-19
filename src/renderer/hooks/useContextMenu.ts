@@ -1,21 +1,16 @@
 /**
- * 右键菜单接线
+ * 右键 / 坐标菜单的状态控制器
  *
- * 收敛各页面重复的「useMenuState + 菜单 ref + 外部点击关闭 + 视口坐标收拢」：
+ * 只保存「当前菜单挂在哪、附带哪个业务对象」；定位翻转、外部点击、Esc、
+ * 键盘导航、焦点归还全部由 Radix DropdownMenu（见 ui/Menu.tsx）负责，
+ * 这里不再监听任何事件。
  *
- *   const { menu, closing, openAt, close, ref } = useContextMenu<Item>(MENU_WIDTH, 96);
- *   <MenuPanel x={menu.x} y={menu.y} menuRef={ref} closing={closing}>…</MenuPanel>
- *
- * - `open` 接收视口坐标，适合键盘菜单键（贴住行右下角）；
- * - `openAt` 直接接收右键事件，内部 preventDefault 后按指针坐标打开；
- * - 菜单高度因行内容不同时，可在 open/openAt 的最后一个参数覆盖。
+ *   const { menu, openAt, open, close } = useContextMenu<Item>();
+ *   {menu && <MenuPanel x={menu.x} y={menu.y} onClose={close}>…</MenuPanel>}
  */
 
-import { useCallback, useRef } from "react";
-import type { MouseEvent as ReactMouseEvent, RefObject } from "react";
-import { clampMenuPosition } from "../lib/popup";
-import { useDismissableLayer } from "./useDismissableLayer";
-import { useMenuState } from "./useMenuState";
+import { useCallback, useState } from "react";
+import type { MouseEvent as ReactMouseEvent } from "react";
 
 export interface ContextMenuSpot<T> {
   /** 菜单附带的业务对象；无对象的菜单传 null */
@@ -25,58 +20,31 @@ export interface ContextMenuSpot<T> {
 }
 
 export interface ContextMenuController<T> {
-  /** 打开中的菜单；null 表示关闭（退场期间仍保留，供动画使用） */
+  /** 打开中的菜单；null 表示关闭 */
   menu: ContextMenuSpot<T> | null;
-  /** 正在播退场 */
-  closing: boolean;
   /** 在视口坐标打开 */
-  open: (value: T, x: number, y: number, heightOverride?: number) => void;
+  open: (value: T, x: number, y: number) => void;
   /** 右键事件入口：preventDefault 后按指针坐标打开 */
-  openAt: (value: T, event: ReactMouseEvent, heightOverride?: number) => void;
+  openAt: (value: T, event: ReactMouseEvent) => void;
   close: () => void;
-  /** 传给 <MenuPanel menuRef> */
-  ref: RefObject<HTMLDivElement>;
 }
 
-export function useContextMenu<T>(
-  width: number,
-  height: number,
-  options?: { restoreFocus?: boolean },
-): ContextMenuController<T> {
-  const { menu, closing, openMenu, closeMenu } = useMenuState<ContextMenuSpot<T>>();
-  const ref = useRef<HTMLDivElement>(null);
-  /** 默认开启：Esc 关闭菜单时把焦点归还给打开前的触发元素 */
-  const restoreFocus = options?.restoreFocus !== false;
-  const restoreRef = useRef<HTMLElement | null>(null);
+export function useContextMenu<T>(): ContextMenuController<T> {
+  const [menu, setMenu] = useState<ContextMenuSpot<T> | null>(null);
 
-  // 外部点击 / Esc / 滚动 / 窗口缩放时关闭；Esc 时 useDismissableLayer 会恢复 restoreRef
-  useDismissableLayer(Boolean(menu), closeMenu, [ref], restoreRef);
-
-  const open = useCallback(
-    (value: T, x: number, y: number, heightOverride?: number) => {
-      // 记录打开前的焦点元素，避免菜单关闭后焦点落到被卸载的节点 / body
-      if (
-        restoreFocus &&
-        document.activeElement instanceof HTMLElement &&
-        document.activeElement !== document.body
-      ) {
-        restoreRef.current = document.activeElement;
-      }
-      openMenu({
-        value,
-        ...clampMenuPosition(x, y, { width, height: heightOverride ?? height }),
-      });
-    },
-    [openMenu, width, height, restoreFocus],
-  );
+  const open = useCallback((value: T, x: number, y: number) => {
+    setMenu({ value, x, y });
+  }, []);
 
   const openAt = useCallback(
-    (value: T, event: ReactMouseEvent, heightOverride?: number) => {
+    (value: T, event: ReactMouseEvent) => {
       event.preventDefault();
-      open(value, event.clientX, event.clientY, heightOverride);
+      open(value, event.clientX, event.clientY);
     },
     [open],
   );
 
-  return { menu, closing, open, openAt, close: closeMenu, ref };
+  const close = useCallback(() => setMenu(null), []);
+
+  return { menu, open, openAt, close };
 }

@@ -1,5 +1,5 @@
 /**
- * 选项段按钮组
+ * 选项段按钮组（Radix ToggleGroup）
  *
  * 收敛「主从式单选/多选 chips」的重复样式。三处典型用法：
  *
@@ -8,7 +8,6 @@
  *     items={options}
  *     selected={value}
  *     onSelect={setValue}
- *     showCount          // 选中态在 chip 上展示计数
  *   />
  *
  *   // 2. 页面筛选（来源、星期）：selected 集合，可多选
@@ -19,14 +18,15 @@
  *     trailing={<span>说明</span>}
  *   />
  *
- * items: { id: string; label: ReactNode; count?: number }[]；item.id === "all"
- * 或 match "all" 的 id 不作为 key 冲突源；选中态 chip = accent-soft 强调，
- * 未选中 = surface-2 中性；可选 count 角标。
+ * 键盘方向键、roving focus、aria-pressed 由 Radix ToggleGroup 负责；
+ * 选中态由 data-state="on" 驱动样式。
  *
  * 不适合：带详细描述的卡片式单选、自定义复杂内容——那些保留各自实现。
  */
 
+import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import type { ReactNode } from "react";
+import { cn } from "../../lib/cn";
 
 interface ChipItem {
   id: string | number;
@@ -67,10 +67,50 @@ interface MultiModeProps extends BaseProps {
 
 type OptionChipsProps = SingleModeProps | MultiModeProps;
 
-const CHIPS_CONTAINER = "flex flex-wrap items-center gap-1.5";
+/** Radix ToggleGroup 的值必须是字符串；给数字 id 加前缀避免与字符串 id 撞车 */
+const encodeId = (id: ChipId) => (typeof id === "number" ? `n:${id}` : `s:${id}`);
+const decodeId = (value: string): ChipId => {
+  const raw = value.slice(2);
+  return value.startsWith("n:") ? Number(raw) : raw;
+};
+
+const CHIP_BASE = [
+  "outline-none transition-[color,background-color,border-color,box-shadow,scale] duration-[var(--c-motion-fast)] ease-[var(--c-ease-standard)] active:scale-[0.97]",
+  "data-[state=on]:border-accent/30 data-[state=on]:bg-accent-soft data-[state=on]:text-accent data-[state=on]:shadow-[var(--c-shadow-sm)]",
+  "data-[state=off]:border-border data-[state=off]:bg-transparent data-[state=off]:text-text-secondary",
+  "data-[state=off]:hover:bg-surface-hover data-[state=off]:hover:text-text",
+  "disabled:cursor-not-allowed disabled:opacity-55",
+];
+
+function chipClass(variant: "pill" | "rect", size: "sm" | "md") {
+  if (variant === "pill") {
+    return cn(
+      "rounded-md border ui-type-note",
+      size === "sm" ? "px-2 py-1" : "px-3 py-1.5",
+      "data-[state=on]:font-medium",
+      CHIP_BASE,
+    );
+  }
+  return cn(
+    "flex-1 rounded-lg border px-3 py-2 ui-type-body font-medium",
+    CHIP_BASE,
+  );
+}
+
+function ChipContent({ item }: { item: ChipItem }) {
+  return (
+    <>
+      {item.label}
+      {item.count !== undefined && (
+        <span className="ml-1 tabular-nums opacity-70">{item.count}</span>
+      )}
+    </>
+  );
+}
 
 export function OptionChips(props: OptionChipsProps) {
   const { items, className = "", trailing, variant = "pill", size = "sm" } = props;
+
   const isSelected = (id: ChipId) =>
     props.mode === "single"
       ? props.selected === id
@@ -78,54 +118,65 @@ export function OptionChips(props: OptionChipsProps) {
         ? props.selected.has(id)
         : props.selected.includes(id);
 
-  const disabled = "disabled:cursor-not-allowed disabled:opacity-55";
-  const chipClass = (active: boolean) =>
-    variant === "pill"
-      ? `rounded-md border ui-type-note transition-colors ${disabled} ${
-          size === "sm" ? "px-2 py-1" : "px-3 py-1.5"
-        } ${
-          active
-            ? "border-accent/30 bg-accent-soft font-medium text-accent"
-            : "border-border bg-transparent text-text-secondary hover:bg-surface-hover hover:text-text"
-        }`
-      : `flex-1 rounded-lg border px-3 py-2 ui-type-body font-medium transition-colors ${disabled} ${
-          active
-            ? "border-accent/30 bg-accent-soft text-accent"
-            : "border-border bg-transparent text-text-secondary hover:bg-surface-hover hover:text-text"
-        }`;
+  const itemClass = chipClass(variant, size);
+  const groupProps = {
+    id: props.id,
+    "aria-labelledby": props["aria-labelledby"],
+    "aria-describedby": props["aria-describedby"],
+    className: cn("flex flex-wrap items-center gap-1.5", className),
+  };
 
-  return (
-    <div
-      id={props.id}
-      role="group"
-      aria-labelledby={props["aria-labelledby"]}
-      aria-describedby={props["aria-describedby"]}
-      className={`${CHIPS_CONTAINER} ${className}`.trim()}
-    >
-      {items.map((item) => {
-        const active = isSelected(item.id);
-        const handleClick = () => {
-          if (item.disabled) return;
-          if (props.mode === "single") props.onSelect(item.id);
-          else props.onToggle(item.id);
-        };
-        return (
-          <button
-            key={item.id}
-            type="button"
-            disabled={item.disabled}
-            aria-pressed={active}
-            onClick={handleClick}
-            className={chipClass(active)}
-          >
-            {item.label}
-            {item.count !== undefined && (
-              <span className="ml-1 tabular-nums opacity-70">{item.count}</span>
-            )}
-          </button>
-        );
-      })}
-      {trailing && <span className="ml-auto ui-type-note text-text-muted">{trailing}</span>}
-    </div>
+  const trailingNode = trailing && (
+    <span className="ml-auto ui-type-note text-text-muted">{trailing}</span>
   );
+
+  return props.mode === "single" ? (
+        <ToggleGroup.Root
+          type="single"
+          value={encodeId(props.selected)}
+          // 再次点击已选中项时 Radix 会传空串：忽略即可保持「始终选中一项」
+          onValueChange={(next) => {
+            if (!next) return;
+            props.onSelect(decodeId(next));
+          }}
+          {...groupProps}
+        >
+          {items.map((item) => (
+            <ToggleGroup.Item
+              key={item.id}
+              value={encodeId(item.id)}
+              disabled={item.disabled}
+              className={itemClass}
+            >
+              <ChipContent item={item} />
+            </ToggleGroup.Item>
+          ))}
+          {trailingNode}
+        </ToggleGroup.Root>
+      ) : (
+        <ToggleGroup.Root
+          type="multiple"
+          value={items.filter((item) => isSelected(item.id)).map((item) => encodeId(item.id))}
+          onValueChange={(next) => {
+            const nextSet = new Set(next);
+            const changed = items.find(
+              (item) => isSelected(item.id) !== nextSet.has(encodeId(item.id)),
+            );
+            if (changed) props.onToggle(changed.id);
+          }}
+          {...groupProps}
+        >
+          {items.map((item) => (
+            <ToggleGroup.Item
+              key={item.id}
+              value={encodeId(item.id)}
+              disabled={item.disabled}
+              className={itemClass}
+            >
+              <ChipContent item={item} />
+            </ToggleGroup.Item>
+          ))}
+          {trailingNode}
+        </ToggleGroup.Root>
+      );
 }

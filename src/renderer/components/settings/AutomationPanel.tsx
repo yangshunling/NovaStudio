@@ -9,6 +9,7 @@ import { DEFAULT_SETTINGS } from "@shared/types";
 import { clamp } from "@shared/math";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import { Select } from "../ui/Select";
+import { Input } from "../ui/Field";
 import { useT } from "../../i18n";
 import {
   SettingsCard,
@@ -75,7 +76,8 @@ function NumberSetting({
 
   return (
     <div className={`flex items-center gap-1.5 ${CONTROL_CLASS}`}>
-      <input
+      <Input
+        variant="bare"
         type="number"
         min={min}
         max={max}
@@ -85,7 +87,7 @@ function NumberSetting({
         onKeyDown={(e) => {
           if (e.key === "Enter") e.currentTarget.blur();
         }}
-        className="min-w-0 flex-1 bg-transparent text-text outline-none"
+        className="flex-1"
       />
       <span className="shrink-0 text-text-muted">{unit}</span>
     </div>

@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { FileText } from "lucide-react";
 import { ipc } from "../../../lib/ipc";
 import { Button } from "../../ui/Button";
+import { TextButton } from "../../ui/TextButton";
 import { EmptyState, LoadingState } from "../../ui/EmptyState";
 import { Page } from "../../ui/Page";
 import { useChatStore } from "../../../stores/chat";
@@ -395,14 +396,14 @@ export function WorkflowRunView({
             </div>
 
             {!following && (
-              <button
-                type="button"
+              <TextButton
+                tone="plain"
                 onClick={scrollToLatest}
-                className="ui-glass-strong ui-ring ui-depth absolute bottom-4 right-4 z-20 flex items-center gap-1.5 rounded-full px-3 py-1.5 ui-type-sub text-text-secondary transition-colors hover:text-text"
+                icon={<span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />}
+                className="ui-glass-strong ui-ring ui-depth absolute bottom-4 right-4 z-20 gap-1.5 rounded-full px-3 py-1.5 text-text-secondary hover:text-text"
               >
-                <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
                 {t("workflows.runView.pausedFollow")}
-              </button>
+              </TextButton>
             )}
           </div>
 

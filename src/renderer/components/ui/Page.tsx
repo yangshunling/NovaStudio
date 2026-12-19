@@ -99,7 +99,7 @@ export function PageHeader({
       className={`ui-glass ui-header-bar relative z-10 flex shrink-0 items-center justify-between gap-3 border-b border-border ${
         compact
           ? "ui-header-bar-compact"
-          : "h-[var(--c-layout-header)] px-card"
+          : "h-[var(--c-layout-header)] px-page"
       } ${className}`.trim()}
       style={
         hueColor && !compact
@@ -150,6 +150,23 @@ export function PageHeader({
   );
 }
 
+/** 二级页头：工作流编辑器 / 运行历史 / 运行详情等全屏子页面共用的玻璃头栏 */
+export function SubHeader({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <header
+      className={`ui-glass relative z-10 flex h-[var(--c-layout-header)] shrink-0 items-center gap-3 border-b border-border px-4 ${className}`.trim()}
+    >
+      {children}
+    </header>
+  );
+}
+
 /** 顶栏下方的次级工具条（筛选 chips / 说明），统一底分隔线 */
 export function PageToolbar({
   children,
@@ -160,7 +177,7 @@ export function PageToolbar({
 }) {
   return (
     <div
-      className={`flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border px-card py-2 ${className}`.trim()}
+      className={`flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border px-page py-row ${className}`.trim()}
     >
       {children}
     </div>
@@ -186,7 +203,7 @@ export function PageBody({
 }) {
   return (
     <div
-      className={`min-h-0 flex-1 ${noPadding ? "" : "p-section"} ${
+      className={`min-h-0 flex-1 ${noPadding ? "" : "p-page"} ${
         scroll ? "overflow-y-auto" : "flex flex-col overflow-hidden"
       } ${className}`.trim()}
     >

@@ -10,6 +10,8 @@ import { X } from "lucide-react";
 import { useT } from "../../i18n";
 import { IconButton } from "../ui/IconButton";
 import { Pill } from "../ui/Pill";
+import { TextButton } from "../ui/TextButton";
+import { Input } from "../ui/Field";
 
 interface TagInputProps {
   value: string[];
@@ -80,7 +82,8 @@ export function TagInput({
             />
           </Pill>
         ))}
-        <input
+        <Input
+          variant="bare"
           value={draft}
           disabled={atLimit}
           onChange={(event) => setDraft(event.target.value)}
@@ -98,7 +101,7 @@ export function TagInput({
             }
           }}
           placeholder={atLimit ? t("todos.tags.max", { max }) : placeholder ?? t("todos.tags.placeholder")}
-          className="min-w-24 flex-1 bg-transparent px-0.5 py-0.5 ui-type-body text-text outline-none placeholder-text-muted disabled:cursor-not-allowed"
+          className="min-w-24 flex-1 px-0.5 py-0.5 ui-type-body placeholder-text-muted disabled:cursor-not-allowed"
         />
       </div>
 
@@ -106,14 +109,13 @@ export function TagInput({
         <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-border pt-2">
           <span className="ui-type-sub text-text-muted">{t("todos.tags.existing")}</span>
           {available.map((tag) => (
-            <button
+            <TextButton
               key={tag}
-              type="button"
               onClick={() => add(tag)}
-              className="rounded-md border border-border px-1.5 py-0.5 ui-type-sub text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
+              className="rounded-md border border-border text-text-secondary"
             >
               #{tag}
-            </button>
+            </TextButton>
           ))}
         </div>
       )}

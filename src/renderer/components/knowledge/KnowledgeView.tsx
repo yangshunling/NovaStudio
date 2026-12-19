@@ -11,11 +11,10 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, } from "react";
-import {
-  MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator, } from "../ui/Menu";
+import { MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import { SortMenuItems } from "../ui/SortMenuItems";
 import {
-  ChevronRight, ExternalLink, FileText, Folder, FolderOpen, FolderPlus, FolderUp, GripVertical, Library, Pencil, Trash2, Upload, Users } from "lucide-react";
+  ChevronRight, ExternalLink, FileText, Folder, FolderOpen, FolderUp, GripVertical, Library, Pencil, Plus, Trash2, Upload, Users } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { formatBytes, isSameText, normalizeNewlines, toMessage } from "../../lib/utils";
 import { useContextMenu } from "../../hooks/useContextMenu";
@@ -37,6 +36,7 @@ import { Page, PageBody, PageHeader } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
 import { RefreshButton } from "../ui/RefreshButton";
 import { SearchInput } from "../ui/SearchInput";
+import { Checkbox } from "../ui/Checkbox";
 import { Tooltip } from "../ui/Tooltip";
 import { Pill } from "../ui/Pill";
 import { EDITOR_DRAWER_MIN_HEIGHT_CLASS } from "../asset/EditorUi";
@@ -77,16 +77,12 @@ import { useAppSettingsStore } from "../../hooks/useAppSettings";
 // 工具
 // ============================================================================
 
-/** 右键菜单尺寸：打开目录 / 重命名 / 排序三项 / 删除 */
-const KB_MENU_HEIGHT = 240;
-
 /** 文档表列模板：表头与行必须共用同一份，避免错位 */
 const DOC_GRID_CLASS =
   "grid grid-cols-[28px_minmax(0,1fr)_90px_130px_36px] items-center gap-3";
 /** 文档表统一水平内边距 */
 const DOC_ROW_PAD_CLASS = "px-3";
 /** 原生 checkbox 统一尺寸与强调色 */
-const CHECKBOX_CLASS = "h-3.5 w-3.5 accent-accent";
 
 type UploadKind = "files" | "folders";
 
@@ -147,11 +143,9 @@ export function KnowledgeView() {
   /** 知识库右键菜单：同一时间只开一个 */
   const {
     menu: contextMenu,
-    closing: contextMenuClosing,
     openAt: openContextMenu,
     close: closeContextMenu,
-    ref: contextMenuRef,
-  } = useContextMenu<KnowledgeBaseAsset>(MENU_WIDTH, KB_MENU_HEIGHT);
+  } = useContextMenu<KnowledgeBaseAsset>();
 
   // 列表变化后校正选中项：被删则回退到第一个；新建后通过 setSelectedId 选中
   useEffect(() => {
@@ -390,7 +384,7 @@ export function KnowledgeView() {
             </ListPane>
             <div className="flex min-w-0 flex-1 flex-col">
               <SkeletonHeader />
-              <div className="min-h-0 flex-1 p-section">
+              <div className="min-h-0 flex-1 p-page">
                 <Skeleton className="h-full min-h-40 w-full rounded-xl" />
               </div>
             </div>
@@ -407,21 +401,21 @@ export function KnowledgeView() {
               count={bases.length}
               action={
                 <IconButton
-                  icon={<FolderPlus className="h-4 w-4" />}
+                  icon={<Plus className="h-4 w-4" />}
                   label={t("assets.kb.new")}
-                  tone="muted"
+                  tone="accent"
                   onClick={() => setCreateOpen(true)}
                 />
               }
-              toolbar={
+            >
+              <div className="px-1 pb-2">
                 <SearchInput
                   widthClass="w-full"
                   value={baseQuery}
                   onChange={setBaseQuery}
                   placeholder={t("assets.kb.searchPlaceholder")}
                 />
-              }
-            >
+              </div>
               {filteredBases.length === 0 ? (
                 <FilterEmpty
                   title={t("assets.kb.filterEmpty", { query: baseQuery.trim() })}
@@ -489,7 +483,7 @@ export function KnowledgeView() {
                     <Button
                       onClick={() => setFolderOpen(true)}
                       disabled={!selected}
-                      icon={<FolderPlus className="h-4 w-4" />}
+                      icon={<Plus className="h-4 w-4" />}
                     >
                       {t("assets.kb.newFolder")}
                     </Button>
@@ -548,8 +542,7 @@ export function KnowledgeView() {
                 ) : (
                   <div className="overflow-hidden rounded-xl border border-border bg-surface-2">
                     <div className={`sticky top-0 z-10 ${DOC_GRID_CLASS} border-b border-border bg-surface-2 ${DOC_ROW_PAD_CLASS} py-2 ui-type-sub font-medium text-text-muted`}>
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={allSelected}
                         aria-label={t("assets.kb.selectAll")}
                         onChange={() =>
@@ -561,7 +554,6 @@ export function KnowledgeView() {
                                 ),
                           )
                         }
-                        className={CHECKBOX_CLASS}
                       />
                       <span>{t("assets.kb.colName")}</span>
                       <span className="text-right">{t("assets.kb.colSize")}</span>
@@ -576,12 +568,11 @@ export function KnowledgeView() {
                       return (
                         <div
                           key={document.relativePath}
-                          className={`ui-cv-row group ${DOC_GRID_CLASS} border-b border-border/40 ${DOC_ROW_PAD_CLASS} py-2.5 transition-colors last:border-b-0 ${
+                          className={`ui-cv-row ui-hover-surface group ${DOC_GRID_CLASS} border-b border-border/40 ${DOC_ROW_PAD_CLASS} py-2.5 transition-colors last:border-b-0 ${
                             checked ? "bg-selected" : "hover:bg-surface-hover"
                           }`}
                         >
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={checked}
                             onChange={() =>
                               setSelectedPaths((current) => {
@@ -595,7 +586,6 @@ export function KnowledgeView() {
                               })
                             }
                             aria-label={`${t("assets.kb.select")} ${document.name}`}
-                            className={CHECKBOX_CLASS}
                           />
 
                           <button
@@ -697,11 +687,9 @@ export function KnowledgeView() {
 
       {/* 知识库右键菜单：与工作流的工作区菜单同一套交互 */}
       {contextMenu && (
-        <MenuPanel
+        <MenuPanel onClose={closeContextMenu}
           x={contextMenu.x}
           y={contextMenu.y}
-          menuRef={contextMenuRef}
-          closing={contextMenuClosing}
         >
           <MenuItem
             icon={FolderOpen}
@@ -1272,7 +1260,7 @@ function EmptyKnowledge({ onCreate }: { onCreate: () => void }) {
         <Button
           variant="primary"
           onClick={onCreate}
-          icon={<FolderPlus className="h-4 w-4" />}
+          icon={<Plus className="h-4 w-4" />}
         >
           {t("assets.kb.new")}
         </Button>

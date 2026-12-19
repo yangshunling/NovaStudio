@@ -34,6 +34,7 @@ import { SessionsView } from "./components/chat/SessionsView";
 import { WorkspacePanelContainer } from "./components/workspaces/WorkspacePanelContainer";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { ToastViewport } from "./components/ui/ToastViewport";
+import { TooltipProvider } from "./components/ui/Tooltip";
 import { ConfirmDialog } from "./components/ui/ConfirmDialog";
 import { CommandPalette } from "./components/app/CommandPalette";
 import { Spinner } from "./components/ui/Spinner";
@@ -306,7 +307,8 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <div className="flex h-screen w-screen flex-col overflow-hidden bg-bg text-text">
+      <TooltipProvider delayDuration={400} skipDelayDuration={300}>
+        <div className="flex h-screen w-screen flex-col overflow-hidden bg-bg text-text">
         {/* Windows 自绘窗口外壳；macOS 继续使用原生交通灯 */}
         {IS_WINDOWS && <WindowTitleBar />}
 
@@ -408,6 +410,7 @@ export default function App() {
           <ToastViewport />
         </div>
       </div>
+      </TooltipProvider>
     </ErrorBoundary>
   );
 }

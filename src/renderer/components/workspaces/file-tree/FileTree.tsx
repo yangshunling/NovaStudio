@@ -47,11 +47,6 @@ const TREE_STATUS_META: Record<GitStatusKind, TreeStatusMeta> = {
   },
 };
 
-const CONSOLE_MENU_HEIGHT = 136;
-const PANEL_MENU_HEIGHT = 168;
-/** 没有「引用到输入框」时收拢高度，避免菜单浮在半空 */
-const PANEL_MENU_HEIGHT_NO_REF = PANEL_MENU_HEIGHT - 36;
-
 interface FileTreeProps {
   entries: FileEntry[];
   depth?: number;
@@ -122,22 +117,15 @@ function FileTreeRow({
 } & Omit<FileTreeProps, "entries" | "depth">) {
   const t = useT();
   const isConsole = variant === "console";
-  const menuHeight = isConsole
-    ? CONSOLE_MENU_HEIGHT
-    : allowReference
-      ? PANEL_MENU_HEIGHT
-      : PANEL_MENU_HEIGHT_NO_REF;
 
   const {
     menu,
-    closing: menuClosing,
     open,
     close: closeMenu,
-    ref: menuRef,
-  } = useContextMenu<null>(MENU_WIDTH, menuHeight);
+  } = useContextMenu<null>();
 
   const openMenuAt = (x: number, y: number) => {
-    open(null, x, y, menuHeight);
+    open(null, x, y);
   };
   const handleContextMenu = (event: ReactMouseEvent) => {
     event.preventDefault();
@@ -210,7 +198,7 @@ function FileTreeRow({
   const dirError = entry.isDirectory ? dirErrors[entry.relativePath] : undefined;
 
   const menuPanel = menu && (
-    <MenuPanel x={menu.x} y={menu.y} menuRef={menuRef} closing={menuClosing}>
+    <MenuPanel onClose={closeMenu} x={menu.x} y={menu.y}>
       {(isConsole || allowReference) && (
         <MenuItem
           icon={AtSign}
@@ -379,7 +367,7 @@ function FileTreeRow({
    * 每层缩进 12px，窄栏里深层目录也不会把文件名挤没。
    */
   const rowClass =
-    "ui-cv-row ui-tree-row relative flex h-control-sm w-full items-center gap-1.5 rounded-md pr-1.5 text-left ui-type-body transition-colors outline-none";
+    "ui-cv-row ui-tree-row ui-clickable relative flex h-control-sm w-full items-center gap-1.5 rounded-md pr-1.5 text-left ui-type-body outline-none";
 
   return (
     <div>

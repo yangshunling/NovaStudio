@@ -168,7 +168,7 @@ export function AgentInstallView({
               type="button"
               aria-expanded={manualOpen}
               onClick={() => setManualOpen((value) => !value)}
-              className="flex w-full items-center gap-1.5 ui-type-note text-text-muted transition-colors hover:text-text"
+              className="ui-press flex w-full items-center gap-1.5 ui-type-note text-text-muted transition-colors hover:text-text"
             >
               <Terminal className="h-3.5 w-3.5" />
               {t("agents.install.manualToggle")}
@@ -219,7 +219,7 @@ function InstallStep({
 }) {
   return (
     <div
-      className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+      className={`ui-press flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${
         state === "active"
           ? "border-accent/40 bg-accent-soft/20"
           : "border-border bg-input-bg/50"

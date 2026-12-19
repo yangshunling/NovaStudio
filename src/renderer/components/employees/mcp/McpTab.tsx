@@ -104,13 +104,6 @@ export function McpTab({
       }}
       bindings={servers}
       onChange={onChange}
-      getAssetId={(asset) => asset.id}
-      getBindingAssetId={(binding) => binding.assetId}
-      makeBinding={(asset) => ({
-        assetId: asset.id,
-        name: asset.name,
-        enabled: true,
-      })}
       toggleLabel={t("assets.mcpTab.toggle")}
       orphanHint={t("assets.mcpTab.orphanHint")}
       renderAssetMeta={(asset) => {

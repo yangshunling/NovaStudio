@@ -55,7 +55,7 @@ export function ListPane({
           : undefined
       }
     >
-      <div className="ui-header-bar flex h-[var(--c-layout-header)] shrink-0 items-center justify-between gap-2 border-b border-border px-4">
+      <div className="ui-header-bar flex h-[var(--c-layout-header)] shrink-0 items-center justify-between gap-2 border-b border-border px-card">
         <div className="flex min-w-0 items-center gap-2">
           <p className="ui-type-label truncate text-text-muted">{title}</p>
           {count !== undefined && (
@@ -68,15 +68,15 @@ export function ListPane({
       </div>
 
       {toolbar && (
-        <div className="shrink-0 border-b border-border px-3 py-2">{toolbar}</div>
+        <div className="shrink-0 border-b border-border px-card py-row">{toolbar}</div>
       )}
 
-      <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-4 pt-3">
+      <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-sidebar pb-4 pt-3">
         {children}
       </div>
 
       {footer && (
-        <div className="shrink-0 border-t border-border p-2.5">{footer}</div>
+        <div className="shrink-0 border-t border-border p-3">{footer}</div>
       )}
     </aside>
   );

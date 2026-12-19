@@ -30,6 +30,7 @@ import type {
 import { clamp } from "@shared/math";
 import { EmployeeAvatar } from "../employees/EmployeeAvatar";
 import { useT } from "../../i18n";
+import { IconAction } from "../ui/IconAction";
 
 export const WF_NODE_W = 240;
 /**
@@ -1275,30 +1276,24 @@ export function WorkflowCanvas({
         data-canvas-ui
         className="ui-ring ui-glass absolute bottom-3 left-3 z-10 flex items-center gap-1 rounded-lg p-1"
       >
-        <button
-          type="button"
+        <IconAction
+          icon={<ZoomIn className="h-4 w-4" />}
+          label={t("workflows.canvas.zoomIn")}
           onClick={() => zoomBy(1.15)}
-          title={t("workflows.canvas.zoomIn")}
-          className="rounded-lg p-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:scale-95"
-        >
-          <ZoomIn className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
+          className="rounded-lg"
+        />
+        <IconAction
+          icon={<ZoomOut className="h-4 w-4" />}
+          label={t("workflows.canvas.zoomOut")}
           onClick={() => zoomBy(1 / 1.15)}
-          title={t("workflows.canvas.zoomOut")}
-          className="rounded-lg p-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:scale-95"
-        >
-          <ZoomOut className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
+          className="rounded-lg"
+        />
+        <IconAction
+          icon={<Maximize2 className="h-4 w-4" />}
+          label={t("workflows.canvas.fitView")}
           onClick={fitView}
-          title={t("workflows.canvas.fitView")}
-          className="rounded-lg p-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:scale-95"
-        >
-          <Maximize2 className="h-4 w-4" />
-        </button>
+          className="rounded-lg"
+        />
         <span className="px-2 ui-type-code text-text-muted">
           {Math.round(view.k * 100)}%
         </span>

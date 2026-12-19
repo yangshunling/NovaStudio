@@ -265,7 +265,7 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
           type="button"
           onClick={copy}
           aria-label={copied ? t("shell.action.copied") : t("shell.action.copyCode")}
-          className="absolute right-2 top-2 rounded-md border border-border bg-surface/90 p-1.5 text-text-muted opacity-0 ui-depth transition-[opacity,color] hover:text-text focus-visible:opacity-100 group-hover/code:opacity-100"
+          className="ui-press absolute right-2 top-2 rounded-md border border-border bg-surface/90 p-1.5 text-text-muted opacity-0 ui-depth transition-[opacity,color] hover:text-text focus-visible:opacity-100 group-hover/code:opacity-100"
         >
           {copied ? (
             <Check className="h-3.5 w-3.5 text-success" />

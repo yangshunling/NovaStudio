@@ -25,7 +25,9 @@ import { useFileViewerStore } from "../../stores/fileViewer";
 import { useTerminalStore } from "../../stores/terminal";
 import { FileTypeIcon } from "../ui/FileTypeIcon";
 import { Tooltip } from "../ui/Tooltip";
-import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
+import { IconAction } from "../ui/IconAction";
+import { Input } from "../ui/Field";
+import { MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import { useContextMenu } from "../../hooks/useContextMenu";
 import { useT } from "../../i18n";
 import { confirmDialog } from "../../stores/confirm";
@@ -35,9 +37,6 @@ import {
   isFileTabDirty,
   subscribeFileDirty,
 } from "../../lib/file-dirty";
-
-/** 右键菜单高度：3 项 + 2 条分隔线，留一点余量用于视口收拢 */
-const TAB_MENU_HEIGHT = 224;
 
 export function CenterTabs() {
   const t = useT();
@@ -86,11 +85,9 @@ export function CenterTabs() {
 
   const {
     menu,
-    closing: menuClosing,
     openAt: showMenu,
     close: closeMenu,
-    ref: menuRef,
-  } = useContextMenu<string>(MENU_WIDTH, TAB_MENU_HEIGHT);
+  } = useContextMenu<string>();
 
   if (tabs.length === 0 && terminals.length === 0) return null;
 
@@ -191,21 +188,18 @@ export function CenterTabs() {
   });
 
   const chipClass = (active: boolean) =>
-    `flex h-7 shrink-0 items-center gap-1.5 rounded-sm px-2.5 ui-type-note transition-colors ${
+    `ui-press flex h-7 shrink-0 items-center gap-1.5 rounded-sm px-2.5 ui-type-note transition-colors ${
       active
         ? "bg-surface-active text-text"
         : "text-text-secondary hover:bg-surface-hover hover:text-text"
     }`;
 
   const tabClass = (active: boolean) =>
-    `group flex h-7 max-w-52 min-w-0 shrink-0 items-center rounded-sm transition-colors ${
+    `ui-press group flex h-7 max-w-52 min-w-0 shrink-0 items-center rounded-sm transition-colors ${
       active
         ? "bg-surface-active text-text"
         : "text-text-secondary hover:bg-surface-hover hover:text-text"
     }`;
-
-  const closeButtonClass =
-    "mr-1 rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-surface-hover hover:text-text group-hover:opacity-100 group-focus-within:opacity-100";
 
   const menuIndex = menu
     ? allTabs.findIndex((tab) => tab.id === menu.value)
@@ -250,16 +244,14 @@ export function CenterTabs() {
                   )}
                 </button>
               </Tooltip>
-              <Tooltip content={t("chat.tabs.closeTabNamed", { name: tab.name })}>
-                <button
-                  type="button"
-                  onClick={() => closeOne(tab.id)}
-                  aria-label={t("chat.tabs.closeTabNamed", { name: tab.name })}
-                  className={closeButtonClass}
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </Tooltip>
+              <IconAction
+                icon={<X className="h-3.5 w-3.5" />}
+                label={t("chat.tabs.closeTabNamed", { name: tab.name })}
+                tooltip={false}
+                size="xs"
+                onClick={() => closeOne(tab.id)}
+                className="mr-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+              />
             </div>
           );
         })}
@@ -275,7 +267,8 @@ export function CenterTabs() {
               {...tabHandlers(tab.id)}
             >
               {renaming ? (
-                <input
+                <Input
+                  size="xs"
                   autoFocus
                   value={renameValue}
                   onChange={(event) => setRenameValue(event.target.value)}
@@ -290,7 +283,7 @@ export function CenterTabs() {
                     }
                   }}
                   aria-label={t("chat.tabs.renameTerminal")}
-                  className="h-5 w-28 min-w-0 rounded-sm border border-border bg-input-bg px-1.5 ui-type-note text-text outline-none focus:border-accent/60"
+                  className="w-28 min-w-0"
                 />
               ) : (
                 <Tooltip content={`${tab.name} · ${tab.cwd}`}>
@@ -321,40 +314,31 @@ export function CenterTabs() {
                 </Tooltip>
               )}
               {!renaming && (
-                <Tooltip content={t("chat.tabs.closeTabNamed", { name: tab.name })}>
-                  <button
-                    type="button"
-                    onClick={() => closeOne(tab.id)}
-                    aria-label={t("chat.tabs.closeTabNamed", { name: tab.name })}
-                    className={closeButtonClass}
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </Tooltip>
+                <IconAction
+                  icon={<X className="h-3.5 w-3.5" />}
+                  label={t("chat.tabs.closeTabNamed", { name: tab.name })}
+                  tooltip={false}
+                  size="xs"
+                  onClick={() => closeOne(tab.id)}
+                  className="mr-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                />
               )}
             </div>
           );
         })}
         {terminals.length > 0 && (
-          <Tooltip content={t("chat.tabs.newTerminal")}>
-            <button
-              type="button"
-              onClick={newTerminal}
-              aria-label={t("chat.tabs.newTerminal")}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </button>
-          </Tooltip>
+          <IconAction
+            icon={<Plus className="h-3.5 w-3.5" />}
+            label={t("chat.tabs.newTerminal")}
+            onClick={newTerminal}
+          />
         )}
       </div>
 
       {menu && menuIndex >= 0 && (
-        <MenuPanel
+        <MenuPanel onClose={closeMenu}
           x={menu.x}
           y={menu.y}
-          menuRef={menuRef}
-          closing={menuClosing}
         >
           {allTabs[menuIndex]?.kind === "terminal" && (
             <>

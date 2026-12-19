@@ -49,13 +49,6 @@ export function KnowledgeTab({
       }}
       bindings={bases}
       onChange={onChange}
-      getAssetId={(asset) => asset.id}
-      getBindingAssetId={(binding) => binding.assetId}
-      makeBinding={(asset) => ({
-        assetId: asset.id,
-        name: asset.name,
-        enabled: true,
-      })}
       toggleLabel={t("assets.kbTab.toggle")}
       orphanHint={t("assets.kbTab.orphanHint")}
       renderAssetMeta={(asset) => (

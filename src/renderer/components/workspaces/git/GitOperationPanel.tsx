@@ -13,6 +13,7 @@ import {
   useState,
   type RefObject,
 } from "react";
+import { TextArea } from "../../ui/Field";
 import type {
   GitFileStatus,
   GitStatusDetail,
@@ -544,7 +545,8 @@ const CommitTextarea = memo(
     }, [value]);
 
     return (
-      <textarea
+      <TextArea
+        variant="bare"
         ref={textareaRef}
         value={value}
         onChange={(event) => update(event.target.value)}
@@ -556,7 +558,7 @@ const CommitTextarea = memo(
         }}
         placeholder={t("workspaces.git.commitPlaceholder")}
         rows={1}
-        className="max-h-48 min-h-[40px] w-full resize-none bg-transparent px-1.5 py-1 ui-type-item text-text placeholder-text-muted outline-none"
+        className="max-h-48 min-h-[40px] resize-none px-1.5 py-1 ui-type-item placeholder-text-muted"
       />
     );
   }),

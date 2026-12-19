@@ -1,5 +1,6 @@
 import { Check, PauseCircle, Pencil, X } from "lucide-react";
 import { Button } from "../../ui/Button";
+import { TextArea } from "../../ui/Field";
 import type { WorkflowNodeRun } from "@shared/types";
 import { useT } from "../../../i18n";
 
@@ -86,14 +87,14 @@ export function AwaitingApprovals({
                 </span>
               )}
             </div>
-            <textarea
+            <TextArea
               value={note}
               onChange={(event) =>
                 onNoteChange(awaitingNode.id, event.target.value)
               }
               rows={2}
               placeholder={t("workflows.runView.reviewNotePlaceholder")}
-              className="ui-ring mt-3 w-full resize-none rounded-lg bg-surface/60 px-3 py-2 ui-type-note text-text placeholder-text-muted outline-none"
+              className="mt-3 resize-none rounded-lg bg-surface/60 px-3 py-2 ui-type-note"
             />
             <div className="mt-3 flex items-center justify-end gap-2">
               <Button

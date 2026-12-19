@@ -26,6 +26,7 @@ import {
   CARD_META,
   CARD_SHELL,
   CARD_TITLE,
+  CARD_GRID_CLASS,
 } from "../ui/cardStyles";
 import { EmployeeAvatar } from "./EmployeeAvatar";
 import { EmployeeDrawer } from "./EmployeeDrawer";
@@ -85,33 +86,35 @@ export function EmployeesView() {
 
   return (
     <Page>
-      {/* 顶栏：标题 / 搜索 / 新建 */}
+      {/* 顶栏：标题 / 新建 */}
       <PageHeader
         title={tr("assets.empView.title")}
         count={employees.length}
         countSuffix={tr("assets.empView.countSuffix")}
         icon={<Users className="h-4 w-4" />}
         actions={
-          <>
-            <SearchInput
-              value={query}
-              onChange={setQuery}
-              placeholder={tr("assets.empView.searchPlaceholder")}
-            />
-
-            <Button
-              variant="primary"
-              onClick={openCreate}
-              icon={<Plus className="h-4 w-4" />}
-            >
-              {tr("assets.empView.create")}
-            </Button>
-          </>
+          <Button
+            variant="primary"
+            onClick={openCreate}
+            icon={<Plus className="h-4 w-4" />}
+          >
+            {tr("assets.empView.create")}
+          </Button>
         }
       />
 
       {/* 画廊 */}
       <PageBody>
+        {employees.length > 0 && (
+          <div className="mb-4 flex">
+            <SearchInput
+              widthClass="w-full max-w-sm"
+              value={query}
+              onChange={setQuery}
+              placeholder={tr("assets.empView.searchPlaceholder")}
+            />
+          </div>
+        )}
           {loading ? (
             <SkeletonCardGrid label={tr("assets.empView.loading")} />
           ) : error ? (
@@ -124,7 +127,7 @@ export function EmployeesView() {
               onClear={() => setQuery("")}
             />
           ) : (
-            <div className="ui-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            <div className={CARD_GRID_CLASS}>
               {filtered.map((employee) => (
                 <EmployeeCard
                   key={employee.id}

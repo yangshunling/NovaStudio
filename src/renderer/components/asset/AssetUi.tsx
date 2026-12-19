@@ -13,7 +13,7 @@ import { Tooltip } from "../ui/Tooltip";
 
 /** 静态卡片外壳：与 usage / settings / todos 共用同一套表面与内边距 */
 export const CARD_BASE =
-  "min-w-0 rounded-xl border border-border bg-surface-2 p-card";
+  "min-w-0 rounded-xl border border-border bg-surface-2 p-card shadow-[var(--c-raised-shadow,var(--c-shadow-sm))]";
 
 const TAG_TONE_CLASS = {
   neutral: "text-text-muted",

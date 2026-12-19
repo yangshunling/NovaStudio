@@ -42,6 +42,7 @@ import { subtitleFormatOf, srtToVtt } from "../../lib/subtitles";
 import { Button } from "../ui/Button";
 import { FileTypeIcon } from "../ui/FileTypeIcon";
 import { IconButton } from "../ui/IconButton";
+import { TextButton } from "../ui/TextButton";
 import { PageHeader } from "../ui/Page";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
 import type { FileTab } from "../../stores/fileViewer";
@@ -633,21 +634,19 @@ export function FilePreview({
                 ? t("workspaces.filePreview.externalModifiedSaveCancelled")
                 : t("workspaces.filePreview.externalModified")}
             </span>
-            <button
-              type="button"
+            <TextButton
               onClick={() => void reloadFromDisk()}
-              className="shrink-0 rounded-md border border-border bg-surface px-2 py-0.5 text-text transition-colors hover:bg-surface-hover"
+              className="shrink-0 rounded-md border border-border bg-surface px-2 py-0.5 text-text"
             >
               {t("workspaces.filePreview.reloadDiscard")}
-            </button>
-            <button
-              type="button"
+            </TextButton>
+            <TextButton
               onClick={() => void handleSave(true)}
               disabled={saving}
-              className="shrink-0 rounded-md border border-border bg-surface px-2 py-0.5 text-text transition-colors hover:bg-surface-hover disabled:opacity-40"
+              className="shrink-0 rounded-md border border-border bg-surface px-2 py-0.5 text-text"
             >
               {t("workspaces.filePreview.keepOverwrite")}
-            </button>
+            </TextButton>
           </div>
         </div>
       )}

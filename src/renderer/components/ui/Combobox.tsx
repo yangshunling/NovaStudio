@@ -1,18 +1,31 @@
 /**
- * 可输入的下拉选择器（Combobox）
+ * 可输入的下拉选择器（Radix Popover + cmdk Command）
  *
  * 与 Select 共用一套浮层样式与交互习惯，区别是触发器本身是输入框：
  * - 聚焦 / 点击箭头展开全部候选项；
  * - 输入时按关键字过滤，仍可保留自定义值（适配自定义网关的模型名）；
  * - Enter 选中高亮项，Esc 关闭，方向和 Tab 键可正常操作。
+ *
+ * 浮层定位 / 外部点击 / Esc 由 Radix Popover 负责；候选项的高亮移动、
+ * Enter 选择、键盘与 ARIA 由 cmdk Command 负责；这里只保留「输入框即触发器」
+ * 的业务状态（展开、过滤关键字、只读回显）。
+ *
+ * 输入框使用原生 <input> 而不是 Command.Input：
+ * Command.Input 会把 id / aria-labelledby / aria-expanded 写死为内部值，
+ * 导致 Field 注入的 id / aria-labelledby 失效、折叠时 aria-expanded 仍为 true。
  */
 
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
-import { createPortal } from "react-dom";
+import * as PopoverPrimitive from "@radix-ui/react-popover";
+import { Command, useCommandState } from "cmdk";
+import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
+import type {
+  KeyboardEvent as ReactKeyboardEvent,
+  RefObject,
+} from "react";
 import { Check, ChevronDown } from "lucide-react";
+import { cn } from "../../lib/cn";
 import { FORM_INPUT_CLASS } from "./Field";
-import { estimateMenuHeight, placePopup } from "../../lib/popup";
-import { useDismissableLayer } from "../../hooks/useDismissableLayer";
+import { IconAction } from "./IconAction";
 import { useT } from "../../i18n";
 
 export interface ComboboxOption {
@@ -48,6 +61,70 @@ interface ComboboxProps {
   "aria-describedby"?: string;
 }
 
+/** 输入框拆成独立组件，以便在 Command 上下文里读取当前高亮项 id */
+function ComboboxInput({
+  inputRef,
+  id,
+  open,
+  listboxId,
+  value,
+  placeholder,
+  style,
+  ariaLabel,
+  ariaLabelledBy,
+  ariaDescribedBy,
+  onChangeValue,
+  onFocus,
+  onClick,
+  onKeyDown,
+  className,
+}: {
+  inputRef: RefObject<HTMLInputElement>;
+  id?: string;
+  open: boolean;
+  listboxId?: string;
+  value: string;
+  placeholder?: string;
+  style?: CSSProperties;
+  ariaLabel?: string;
+  ariaLabelledBy?: string;
+  ariaDescribedBy?: string;
+  onChangeValue: (next: string) => void;
+  onFocus: () => void;
+  onClick: () => void;
+  onKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => void;
+  className: string;
+}) {
+  const activeOptionId = useCommandState(
+    (state) => state.selectedItemId as string | undefined,
+  );
+  return (
+    <input
+      ref={inputRef}
+      id={id}
+      value={value}
+      placeholder={placeholder}
+      style={style}
+      spellCheck={false}
+      autoComplete="off"
+      role="combobox"
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
+      aria-describedby={ariaDescribedBy}
+      aria-haspopup="listbox"
+      aria-expanded={open}
+      aria-controls={open ? listboxId : undefined}
+      aria-activedescendant={open ? activeOptionId : undefined}
+      aria-autocomplete="list"
+      onChange={(event) => onChangeValue(event.target.value)}
+      onFocus={onFocus}
+      onClick={onClick}
+      onKeyDown={onKeyDown}
+      className={className}
+    />
+  );
+}
+
 export function Combobox({
   value,
   onChange,
@@ -60,26 +137,21 @@ export function Combobox({
   optionStyle,
   inputStyle,
   "aria-label": ariaLabel,
-  id,
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
+  id,
 }: ComboboxProps) {
   const t = useT();
-  const listboxId = useId();
-  const optionId = (index: number) => `${listboxId}-option-${index}`;
   const [open, setOpen] = useState(false);
+  /** cmdk List 生成的 listbox id（用于 aria-controls） */
+  const [listboxId, setListboxId] = useState<string | undefined>(undefined);
+  const handleListRef = useCallback((node: HTMLDivElement | null) => {
+    if (node && node.id) setListboxId(node.id);
+  }, []);
   /** null = 未输入关键字，展示全部候选 */
   const [query, setQuery] = useState<string | null>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [position, setPosition] = useState<{
-    left: number;
-    top: number;
-    width: number;
-  } | null>(null);
-
-  const wrapperRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<HTMLDivElement>(null);
 
   const visibleOptions = useMemo(() => {
     if (query === null) return options;
@@ -104,17 +176,7 @@ export function Combobox({
     !freeText && open ? selectedLabel || placeholder : placeholder;
 
   const openMenu = (resetQuery = true) => {
-    const wrapper = wrapperRef.current;
-    if (!wrapper) return;
-
     if (resetQuery) setQuery(null);
-    setActiveIndex(0);
-    setPosition(
-      placePopup(wrapper.getBoundingClientRect(), {
-        minWidth: minMenuWidth,
-        estimatedHeight: estimateMenuHeight(options.length),
-      }),
-    );
     setOpen(true);
     onOpen?.();
   };
@@ -130,181 +192,162 @@ export function Combobox({
     inputRef.current?.focus();
   };
 
-  // 外部点击 / Esc / 滚动 / 窗口缩放时关闭
-  useDismissableLayer(open, close, [wrapperRef, menuRef], inputRef);
+  const handleValueChange = (next: string) => {
+    // 只读下拉：输入仅用于过滤，不把半截关键字写回设置
+    if (freeText) onChange(next);
+    setQuery(next);
+    // 输入后保持菜单展开，展示过滤结果
+    if (!open) openMenu(false);
+  };
 
-  // 候选列表变化时把高亮项收拢在范围内
-  useEffect(() => {
-    setActiveIndex((index) =>
-      visibleOptions.length === 0
-        ? 0
-        : Math.min(index, visibleOptions.length - 1),
-    );
-  }, [visibleOptions]);
-
-  // 高亮项滚动进可视区（长列表用方向键移动时不会跑出视野）
-  useEffect(() => {
-    if (!open) return;
-    const active = menuRef.current?.querySelector<HTMLElement>(
-      `[data-option-index="${activeIndex}"]`,
-    );
-    active?.scrollIntoView({ block: "nearest" });
-  }, [activeIndex, open]);
-
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    // 中文输入法选词期间的回车 / 方向键属于输入法，不要当成选择或关闭
+  const handleKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    // 中文输入法选词期间的回车 / 方向键属于输入法
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-    if (event.key === "Escape") {
-      event.preventDefault();
-      close();
-      return;
-    }
-    if (event.key === "Tab") {
-      close();
-      return;
-    }
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      if (!open) {
+    if (!open) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
         openMenu();
         return;
       }
-      if (visibleOptions.length === 0) return;
-      setActiveIndex((index) => {
-        const step = event.key === "ArrowDown" ? 1 : -1;
-        return (
-          (index + step + visibleOptions.length) % visibleOptions.length
-        );
-      });
+      // 菜单关闭时 cmdk 根节点仍会拦截 Home / End / Enter（导致输入框里
+      // 光标移动与回车失效），只在这些键上截停，其它按键照常冒泡
+      if (event.key === "Home" || event.key === "End" || event.key === "Enter") {
+        event.stopPropagation();
+      }
       return;
     }
-    if (event.key === "Enter") {
-      if (!open) return;
+    // 没有候选时回车关闭（有候选时交给 cmdk 选中当前高亮项）
+    if (event.key === "Enter" && visibleOptions.length === 0) {
       event.preventDefault();
-      const option = visibleOptions[activeIndex];
-      if (option) pick(option);
-      else close();
+      event.stopPropagation();
+      close();
     }
   };
 
-  return (
-    <div ref={wrapperRef} className={`relative ${className}`}>
-      <input
-        ref={inputRef}
-        id={id}
-        value={displayValue}
-        placeholder={inputPlaceholder}
-        style={inputStyle}
-        spellCheck={false}
-        autoComplete="off"
-        role="combobox"
-        aria-label={ariaLabel}
-        aria-labelledby={ariaLabelledBy}
-        aria-describedby={ariaDescribedBy}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={open ? listboxId : undefined}
-        aria-activedescendant={
-          open && visibleOptions[activeIndex]
-            ? optionId(activeIndex)
-            : undefined
-        }
-        aria-autocomplete="list"
-        onChange={(event) => {
-          const next = event.target.value;
-          // 只读下拉：输入仅用于过滤，不把半截关键字写回设置
-          if (freeText) onChange(next);
-          setQuery(next);
-          setActiveIndex(0);
-          // 输入后保持菜单展开，展示过滤结果
-          if (!open) openMenu(false);
-        }}
-        onFocus={() => {
-          // 只读下拉：聚焦即展开，输入框已清空，直接输入就是搜索关键字
-          if (freeText || open) return;
-          openMenu();
-        }}
-        onClick={() => {
-          if (open) return;
-          openMenu();
-        }}
-        onKeyDown={handleKeyDown}
-        className={`${FORM_INPUT_CLASS} pr-8`}
-      />
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label={t("shell.action.expandOptions")}
-        onClick={() => {
-          if (open) close();
-          else openMenu();
-          inputRef.current?.focus();
-        }}
-        className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
-      >
-        <ChevronDown
-          className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`}
-        />
-      </button>
+  const isAnchorTarget = (target: EventTarget | null) =>
+    target instanceof Node && Boolean(anchorRef.current?.contains(target));
 
-      {open &&
-        position &&
-        createPortal(
-          <div
-            ref={menuRef}
-            id={listboxId}
-            role="listbox"
-            tabIndex={-1}
-            data-nova-combobox-menu=""
-            style={{
-              left: position.left,
-              top: position.top,
-              width: position.width,
-              maxHeight: 320,
+  return (
+    <Command shouldFilter={false} loop className={cn("relative", className)}>
+      <PopoverPrimitive.Root
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) close();
+        }}
+      >
+        <PopoverPrimitive.Anchor asChild>
+          <div ref={anchorRef} className="relative">
+            <ComboboxInput
+              inputRef={inputRef}
+              id={id}
+              open={open}
+              listboxId={listboxId}
+              value={displayValue}
+              placeholder={inputPlaceholder}
+              style={inputStyle}
+              ariaLabel={ariaLabel}
+              ariaLabelledBy={ariaLabelledBy}
+              ariaDescribedBy={ariaDescribedBy}
+              onChangeValue={handleValueChange}
+              onFocus={() => {
+                // 只读下拉：聚焦即展开，输入框已清空，直接输入就是搜索关键字
+                if (freeText || open) return;
+                openMenu();
+              }}
+              onClick={() => {
+                if (open) return;
+                openMenu();
+              }}
+              onKeyDown={handleKeyDown}
+              className={cn(FORM_INPUT_CLASS, "pr-8")}
+            />
+            <IconAction
+              icon={
+                <ChevronDown
+                  className={cn(
+                    "h-3.5 w-3.5 transition-transform",
+                    open && "rotate-180",
+                  )}
+                />
+              }
+              label={t("shell.action.expandOptions")}
+              tabIndex={-1}
+              onClick={() => {
+                if (open) close();
+                else openMenu();
+                inputRef.current?.focus();
+              }}
+              className="absolute right-1 top-1/2 -translate-y-1/2"
+            />
+          </div>
+        </PopoverPrimitive.Anchor>
+
+        <PopoverPrimitive.Portal>
+          <PopoverPrimitive.Content
+            align="start"
+            side="bottom"
+            sideOffset={4}
+            collisionPadding={8}
+            data-slot="combobox-content"
+            role="presentation"
+            // 焦点始终留在输入框里，浮层不抢焦点
+            onOpenAutoFocus={(event) => event.preventDefault()}
+            // 输入框与箭头属于触发器本身：焦点在它们之间移动不算「离开浮层」
+            onFocusOutside={(event) => {
+              if (isAnchorTarget(event.target)) event.preventDefault();
             }}
-            className="ui-dropdown-in ui-glass-strong ui-ring ui-depth fixed z-[60] overflow-y-auto rounded-xl p-1.5"
+            onPointerDownOutside={(event) => {
+              if (isAnchorTarget(event.target)) event.preventDefault();
+            }}
+            style={{
+              width: `max(var(--radix-popover-trigger-width), ${minMenuWidth}px)`,
+            }}
+            className="ui-dropdown ui-glass-strong ui-ring ui-depth z-[60] overflow-hidden rounded-2xl p-1.5 outline-none"
           >
-            {visibleOptions.length === 0 ? (
-              <div className="px-2.5 py-2 ui-type-note text-text-muted">
-                {freeText ? t("shell.combobox.noMatchFreeText") : t("shell.combobox.noMatch")}
-              </div>
-            ) : (
-              visibleOptions.map((option, index) => {
-                const display = option.label ?? option.value;
-                const selected = option.value === value;
-                return (
-                  <button
-                    key={option.value}
-                    id={optionId(index)}
-                    type="button"
-                    role="option"
-                    tabIndex={-1}
-                    data-option-index={index}
-                    aria-selected={selected}
-                    onMouseEnter={() => setActiveIndex(index)}
-                    onClick={() => pick(option)}
-                    className={`flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left ui-type-note transition-colors ${
-                      selected
-                        ? "bg-accent-soft font-medium text-accent"
-                        : index === activeIndex
-                          ? "bg-surface-hover text-text"
-                          : "text-text-secondary hover:bg-surface-hover hover:text-text"
-                    }`}
-                  >
-                    <span
-                      className="min-w-0 flex-1 truncate"
-                      style={optionStyle?.(option)}
+            <Command.List
+              ref={handleListRef}
+              label={ariaLabel ?? placeholder ?? t("shell.action.expandOptions")}
+              className="max-h-80 overflow-y-auto"
+            >
+              {visibleOptions.length === 0 ? (
+                <div className="px-2.5 py-2 ui-type-note text-text-muted">
+                  {freeText
+                    ? t("shell.combobox.noMatchFreeText")
+                    : t("shell.combobox.noMatch")}
+                </div>
+              ) : (
+                visibleOptions.map((option) => {
+                  const display = option.label ?? option.value;
+                  const selected = option.value === value;
+                  return (
+                    <Command.Item
+                      key={option.value}
+                      value={option.value === "" ? "\u0000" : option.value}
+                      onSelect={() => pick(option)}
+                      className={cn(
+                        "ui-hover-surface flex w-full cursor-pointer select-none items-center gap-2 rounded-md px-2.5 py-2 text-left ui-type-note outline-none transition-colors",
+                        selected
+                          ? "bg-accent-soft font-medium text-accent"
+                          : "text-text-secondary hover:bg-surface-hover hover:text-text data-[selected=true]:bg-surface-hover data-[selected=true]:text-text",
+                      )}
                     >
-                      {display}
-                    </span>
-                    {selected && <Check className="h-3.5 w-3.5 shrink-0" />}
-                  </button>
-                );
-              })
-            )}
-          </div>,
-          document.body,
-        )}
-    </div>
+                      <span
+                        className="min-w-0 flex-1 truncate"
+                        style={optionStyle?.(option)}
+                      >
+                        {display}
+                      </span>
+                      {selected && (
+                        <Check className="h-3.5 w-3.5 shrink-0" />
+                      )}
+                    </Command.Item>
+                  );
+                })
+              )}
+            </Command.List>
+          </PopoverPrimitive.Content>
+        </PopoverPrimitive.Portal>
+      </PopoverPrimitive.Root>
+    </Command>
   );
 }

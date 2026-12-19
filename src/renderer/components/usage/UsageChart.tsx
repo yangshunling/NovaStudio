@@ -374,7 +374,7 @@ export function UsageChart({ buckets, granularity, onSelect }: UsageChartProps) 
 
       {tipBucket && (
         <div
-          className="ui-depth pointer-events-none absolute z-20 w-46 rounded-lg border border-border bg-surface p-2.5"
+          className="ui-glass-strong ui-ring ui-depth pointer-events-none absolute z-20 w-46 rounded-xl p-2.5"
           style={{ left: tipLeft, top: 8 }}
           role="status"
         >
@@ -477,7 +477,7 @@ export function UsageChartTable({
                     })
                   : undefined
               }
-              className={`hover:bg-surface-hover ${
+              className={`ui-hover-surface hover:bg-surface-hover ${
                 onSelect
                   ? "cursor-pointer outline-none focus-visible:bg-surface-hover"
                   : ""

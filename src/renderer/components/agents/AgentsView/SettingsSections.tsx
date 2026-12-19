@@ -19,7 +19,7 @@ import { IconButton } from "../../ui/IconButton";
 import { Tooltip } from "../../ui/Tooltip";
 import { Combobox } from "../../ui/Combobox";
 import type { ComboboxOption } from "../../ui/Combobox";
-import { Field, FORM_INPUT_CLASS } from "../../ui/Field";
+import { Field, FORM_INPUT_CLASS, TextInput } from "../../ui/Field";
 import { Select } from "../../ui/Select";
 import type { SelectOption } from "../../ui/Select";
 import { Spinner } from "../../ui/Spinner";
@@ -86,14 +86,13 @@ export function SettingsSections({
             label="Base URL"
             hint={t("agents.connection.baseUrlHint")}
           >
-            <input
+            <TextInput
               value={form.baseUrl}
               onChange={(event) =>
                 patchForm({ baseUrl: event.target.value })
               }
               placeholder="https://api.anthropic.com"
               spellCheck={false}
-              className={FORM_INPUT_CLASS}
             />
           </Field>
 
@@ -102,7 +101,7 @@ export function SettingsSections({
             hint={t("agents.connection.apiKeyHint")}
           >
             <div className="relative">
-              <input
+              <TextInput
                 type={showKey ? "text" : "password"}
                 value={form.apiKey}
                 onChange={(event) =>
@@ -115,7 +114,7 @@ export function SettingsSections({
                 }
                 spellCheck={false}
                 autoComplete="off"
-                className={`${FORM_INPUT_CLASS} pr-12`}
+                className="pr-12"
               />
               <IconButton
                 icon={

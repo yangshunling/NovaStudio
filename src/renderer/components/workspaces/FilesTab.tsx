@@ -22,7 +22,7 @@ import { toast } from "../../stores/toast";
 import { requestComposerReference } from "../../lib/chat-events";
 import { useElementVisible } from "../../hooks/useElementVisible";
 import { useContextMenu } from "../../hooks/useContextMenu";
-import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
+import { MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import { WorkspaceEmptyState } from "./workspaceUi";
 import { FileTypeIcon } from "../ui/FileTypeIcon";
 import { FolderTypeIcon } from "../ui/FolderTypeIcon";
@@ -31,6 +31,8 @@ import { displayStatus } from "./gitUi";
 import { LoadingState } from "../ui/EmptyState";
 import { SearchInput } from "../ui/SearchInput";
 import { IconButton } from "../ui/IconButton";
+import { IconAction } from "../ui/IconAction";
+import { TextButton } from "../ui/TextButton";
 import { useT } from "../../i18n";
 import {
   KEY_FILES_TREE_WIDTH,
@@ -346,7 +348,7 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
           className="flex shrink-0 flex-col"
           style={{ width: treeWidth }}
         >
-          <div className="flex shrink-0 items-center gap-1.5 border-b border-border px-2 py-1.5">
+          <div className="flex shrink-0 items-center gap-1.5 px-2 pb-1.5 pt-2">
             <SearchInput
               widthClass="min-w-0 flex-1"
               value={query}
@@ -404,7 +406,7 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
                             void openFile(entry.relativePath, entry.name);
                           }
                         }}
-                        className="flex h-control-sm w-full items-center gap-1.5 rounded-md px-2 text-left ui-type-body text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
+                        className="ui-clickable flex h-control-sm w-full items-center gap-1.5 rounded-md px-2 text-left ui-type-body text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
                       >
                         {entry.isDirectory ? (
                           <FolderTypeIcon />
@@ -543,11 +545,9 @@ function PreviewTabs({
 }) {
   const {
     menu,
-    closing: menuClosing,
     openAt: openMenu,
     close: closeMenu,
-    ref: menuRef,
-  } = useContextMenu<FileTab>(MENU_WIDTH, 200);
+  } = useContextMenu<FileTab>();
 
   // 订阅脏状态：标签上的未保存圆点随之更新
   useSyncExternalStore(subscribeFileDirty, getFileDirtyVersion);
@@ -596,34 +596,23 @@ function PreviewTabs({
                 />
               )}
             </button>
-            <button
-              type="button"
+            <IconAction
+              icon={<X className="h-3 w-3" />}
+              label={t("workspaces.files.closeTabAria", { name: tab.name })}
+              size="xs"
               onClick={() => onClose(tab.id)}
-              title={t("workspaces.files.close")}
-              aria-label={t("workspaces.files.closeTabAria", {
-                name: tab.name,
-              })}
-              className="shrink-0 rounded-sm p-0.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
-            >
-              <X className="h-3 w-3" />
-            </button>
+            />
           </span>
         );
       })}
-      <button
-        type="button"
-        onClick={onCloseAll}
-        className="ml-auto shrink-0 px-1.5 ui-type-sub text-text-muted hover:text-text"
-      >
+      <TextButton onClick={onCloseAll} className="ml-auto shrink-0">
         {t("workspaces.files.closeAll")}
-      </button>
+      </TextButton>
 
       {menu && menuIndex >= 0 && (
-        <MenuPanel
+        <MenuPanel onClose={closeMenu}
           x={menu.x}
           y={menu.y}
-          menuRef={menuRef}
-          closing={menuClosing}
         >
           <MenuItem
             icon={X}

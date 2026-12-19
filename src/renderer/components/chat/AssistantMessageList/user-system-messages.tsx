@@ -13,6 +13,7 @@ import { requestComposerFocus } from "../../../lib/chat-events";
 import { EmojiText } from "../../ui/Emoji";
 import { NovaAvatar } from "../../ui/MessageAvatar";
 import { UserBubble } from "../../ui/UserBubble";
+import { TextButton } from "../../ui/TextButton";
 import { ReferenceBlock } from "../ReferenceBlock";
 import { useT } from "../../../i18n";
 import {
@@ -81,16 +82,15 @@ export function UserMessage() {
         <div className="mt-2 flex w-full items-center justify-end gap-1">
           {text.trim() && (
             <div className={MESSAGE_ACTION_REVEAL}>
-              <button
-                type="button"
+              <TextButton
                 onClick={editInComposer}
                 title={t("chat.messages.editTitle")}
                 aria-label={t("chat.messages.editAria")}
+                icon={<Pencil className="h-3.5 w-3.5" />}
                 className={MESSAGE_ACTION_CLASS}
               >
-                <Pencil className="h-3.5 w-3.5" />
-                <span>{t("chat.messages.edit")}</span>
-              </button>
+                {t("chat.messages.edit")}
+              </TextButton>
             </div>
           )}
           <CopyMessageButton title={t("chat.messages.copyMessageTitle")} />

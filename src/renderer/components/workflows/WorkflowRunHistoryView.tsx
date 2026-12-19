@@ -18,7 +18,7 @@ import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
 import { Button } from "../ui/Button";
 import { EmptyState, ErrorState, LoadingState } from "../ui/EmptyState";
-import { Page } from "../ui/Page";
+import { Page, SubHeader } from "../ui/Page";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
 import { formatDateTime, formatDuration } from "@shared/time";
 import { ACTIVE_RUN_STATUSES, RUN_STATUS } from "../../lib/workflow/status";
@@ -239,7 +239,7 @@ export function WorkflowRunHistoryView({
 
   return (
     <Page>
-        <header className="ui-glass relative z-10 flex h-[var(--c-layout-header)] shrink-0 items-center gap-3 border-b border-border px-4">
+        <SubHeader>
           <Button
             variant="ghost"
             size="sm"
@@ -273,7 +273,7 @@ export function WorkflowRunHistoryView({
           >
             {t("workflows.history.refresh")}
           </Button>
-        </header>
+        </SubHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           {error ? (
@@ -363,7 +363,7 @@ export function WorkflowRunHistoryView({
                         onOpenRun(run.id, run.workflowId);
                       }
                     }}
-                    className="ui-cv-row ui-interactive flex w-full items-start gap-3 border-b border-border px-4 py-3 text-left last:border-b-0 hover:bg-surface-hover"
+                    className="ui-cv-row ui-clickable flex w-full items-start gap-3 border-b border-border px-4 py-3 text-left last:border-b-0 hover:bg-surface-hover"
                   >
                     <span
                       className={`flex w-24 shrink-0 items-center gap-1.5 pt-0.5 ui-type-label ${meta.className}`}

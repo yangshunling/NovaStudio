@@ -18,6 +18,7 @@ import {
   SCOPE_HUES,
   SCOPE_ICONS,
   SCOPE_TONES,
+  MEMORY_CONTENT_WIDTH_CLASS,
   kindLabelFor,
   kindsForScope,
   scopeTitleFor,
@@ -258,7 +259,7 @@ export function ScopeView({
         : t("memory.empty.action.employee");
 
   return (
-    <div className="mx-auto flex w-full max-w-[980px] flex-col gap-5">
+    <div className={`${MEMORY_CONTENT_WIDTH_CLASS} flex flex-col gap-5`}>
       {/* 总览卡片：放在最上面 */}
       <section className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl border border-border bg-surface-2 px-card py-3.5">
         <div className="flex min-w-0 items-center gap-3">

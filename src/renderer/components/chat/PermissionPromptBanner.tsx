@@ -12,6 +12,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { MessageCircleQuestion, ShieldAlert } from "lucide-react";
 import { Button } from "../ui/Button";
+import { Input } from "../ui/Field";
+import { Checkbox, Radio } from "../ui/Checkbox";
+import { TextButton } from "../ui/TextButton";
 import { useChatStore } from "../../stores/chat";
 import { usePermissionPromptStore } from "../../stores/permissionPrompt";
 import { useT, type TFunction } from "../../i18n";
@@ -197,7 +200,7 @@ function AskQuestionCard({
                 key={`${item.question}-${index}`}
                 type="button"
                 onClick={() => setStep(index)}
-                className="flex w-full items-baseline gap-2 rounded px-1.5 py-1 text-left ui-type-note transition-colors hover:bg-surface-hover"
+                className="ui-clickable flex w-full items-baseline gap-2 rounded px-1.5 py-1 text-left ui-type-note transition-colors hover:bg-surface-hover"
                 title={item.question}
               >
                 <span className="shrink-0 text-text-muted">
@@ -239,15 +242,24 @@ function AskQuestionCard({
                       : "border-border/70 bg-surface hover:bg-surface-hover"
                   }`}
                 >
-                  <input
-                    type={question.multiSelect ? "checkbox" : "radio"}
-                    name={`ask-${view.requestId}-${currentIndex}`}
-                    checked={checked}
-                    onChange={() =>
-                      toggleOption(currentIndex, option.label, question.multiSelect)
-                    }
-                    className="mt-0.5 accent-accent"
-                  />
+                  {question.multiSelect ? (
+                    <Checkbox
+                      className="mt-0.5"
+                      checked={checked}
+                      onChange={() =>
+                        toggleOption(currentIndex, option.label, question.multiSelect)
+                      }
+                    />
+                  ) : (
+                    <Radio
+                      className="mt-0.5"
+                      name={`ask-${view.requestId}-${currentIndex}`}
+                      checked={checked}
+                      onChange={() =>
+                        toggleOption(currentIndex, option.label, question.multiSelect)
+                      }
+                    />
+                  )}
                   <span className="min-w-0">
                     <span className="block ui-type-sub font-medium text-text">
                       {option.label}
@@ -261,15 +273,14 @@ function AskQuestionCard({
                 </label>
               );
             })}
-            <input
-              type="text"
+            <Input
               value={draft.custom}
               onChange={(event) => setCustom(currentIndex, event.target.value)}
               placeholder={`${t("chat.permissionPrompt.askCustom")} — ${t(
                 "chat.permissionPrompt.askCustomPlaceholder",
               )}`}
               aria-label={t("chat.permissionPrompt.askCustom")}
-              className="w-full rounded-md border border-border/70 bg-input-bg px-2 py-1.5 ui-type-sub text-text placeholder-text-muted outline-none focus:border-accent/60"
+              className="w-full"
             />
           </div>
         </fieldset>
@@ -422,16 +433,14 @@ export function PermissionPromptBanner() {
 
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
           {inputText && (
-            <button
-              type="button"
+            <TextButton
               onClick={() => setShowInput((value) => !value)}
               aria-expanded={showInput}
-              className="rounded px-1.5 py-0.5 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
             >
               {showInput
                 ? t("chat.permissionPrompt.hideInput")
                 : t("chat.permissionPrompt.showInput")}
-            </button>
+            </TextButton>
           )}
           <Button
             variant="dangerSoft"

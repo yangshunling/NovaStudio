@@ -45,34 +45,41 @@ function StateTile({
   children: ReactNode;
 }) {
   const compact = size === "compact";
-  const style =
+  const color =
     tone === "error"
-      ? {
-          background: "var(--c-error-bg)",
-          borderColor:
-            "color-mix(in srgb, var(--c-error) 32%, var(--c-border))",
-          color: "var(--c-error)",
-        }
-      : {
-          background: "var(--c-surface-2)",
-          borderColor: "var(--c-border)",
-          color:
-            tone === "loading"
-              ? "var(--c-accent)"
-              : hue
-                ? PAGE_HUE_VAR[hue]
-                : "var(--c-accent)",
-        };
+      ? "var(--c-error)"
+      : tone === "loading"
+        ? "var(--c-accent)"
+        : hue
+          ? PAGE_HUE_VAR[hue]
+          : "var(--c-accent)";
+  const baseBg = tone === "error" ? "var(--c-error-bg)" : "var(--c-surface-2)";
+  const style = {
+    background: `linear-gradient(135deg, color-mix(in srgb, ${color} 22%, ${baseBg}) 0%, ${baseBg} 72%)`,
+    borderColor:
+      tone === "error"
+        ? "color-mix(in srgb, var(--c-error) 32%, var(--c-border))"
+        : "var(--c-border)",
+    color,
+  };
 
   return (
-    <span
-      aria-hidden
-      className={`ui-tile grid shrink-0 place-items-center border ${
-        compact ? "h-8 w-8 rounded-md" : "h-9 w-9 rounded-lg"
-      }`}
-      style={style}
-    >
-      {children}
+    <span aria-hidden className="relative inline-flex shrink-0">
+      {/* 柔和色彩光晕：给状态图标一点「浮起来」的层次，而不是孤零零一个方块 */}
+      <span
+        className="pointer-events-none absolute -inset-2 rounded-full opacity-60 blur-lg"
+        style={{
+          background: `color-mix(in srgb, ${color} 26%, transparent)`,
+        }}
+      />
+      <span
+        className={`ui-tile relative grid place-items-center border ${
+          compact ? "h-8 w-8 rounded-md" : "h-9 w-9 rounded-lg"
+        }`}
+        style={style}
+      >
+        {children}
+      </span>
     </span>
   );
 }

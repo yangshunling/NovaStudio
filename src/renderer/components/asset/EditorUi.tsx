@@ -8,6 +8,7 @@
 import type { ReactNode } from "react";
 import { Save } from "lucide-react";
 import { Button } from "../ui/Button";
+import { TextArea } from "../ui/Field";
 import { useT } from "../../i18n";
 
 /** 编辑器文本域的默认最小高度 */
@@ -91,7 +92,7 @@ export function CodeTextarea({
   className?: string;
 }) {
   return (
-    <textarea
+    <TextArea
       value={value}
       onChange={onChange ? (event) => onChange(event.target.value) : undefined}
       readOnly={readOnly}
@@ -100,8 +101,8 @@ export function CodeTextarea({
       rows={rows}
       aria-label={ariaLabel}
       aria-invalid={ariaInvalid ? true : undefined}
-           className={`ui-ring w-full flex-1 resize-none rounded-lg border border-input-border bg-input-bg p-inset ui-type-code text-text outline-none ${minHeightClass} ${
-        readOnly ? "opacity-80" : "focus:border-input-border-focus"
+      className={`flex-1 resize-none rounded-lg p-inset ui-type-code ${minHeightClass} ${
+        readOnly ? "opacity-80" : ""
       } ${className}`.trim()}
     />
   );

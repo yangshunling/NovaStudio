@@ -13,7 +13,8 @@
  * 颜色全部取自现有 accent / agent-amber / error，换肤自动跟随。
  */
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import * as HoverCard from "@radix-ui/react-hover-card";
 import { useAgentSettings } from "../../stores/agentSettings";
 import { clamp } from "@shared/math";
 import { parseContextWindow, resolveModelContext } from "@shared/model-context";
@@ -72,8 +73,6 @@ export function ContextGauge({
    * 否则 1M 模型会被按默认 200k 计算，直接算出 122%。
    */
   const settings = useAgentSettings(agentId);
-  /** 点击 / 键盘展开的明细（hover 也能看；键盘用户不依赖 hover） */
-  const [open, setOpen] = useState(false);
   /**
    * 模型列表（/v1/models）里带的 context_window（例如 MiniMax 196000）。
    * ModelSelector 打开列表时写入；选中具体模型后用它补全上限。
@@ -152,35 +151,27 @@ export function ContextGauge({
     data.cacheReadInputTokens;
 
   return (
-    <div
-      className="group relative flex h-8 shrink-0 cursor-default items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-      role="meter"
-      tabIndex={0}
-      aria-valuemin={0}
-      aria-valuemax={contextMax}
-      aria-valuenow={data.contextUsed}
-      aria-valuetext={t("chat.context.ariaValue", {
-        percent,
-        used: full(data.contextUsed, locale),
-        max: full(contextMax, locale),
-      })}
-      aria-expanded={open}
-      aria-label={t("chat.context.ariaLabel")}
-      title={t("chat.context.title", {
-        used: full(data.contextUsed, locale),
-        max: full(contextMax, locale),
-        percent,
-      })}
-      onClick={() => setOpen((value) => !value)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          setOpen((value) => !value);
-        } else if (event.key === "Escape") {
-          setOpen(false);
-        }
-      }}
-    >
+    <HoverCard.Root openDelay={150} closeDelay={100}>
+      <HoverCard.Trigger asChild>
+        <div
+          className="relative flex h-8 shrink-0 cursor-default items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          role="meter"
+          tabIndex={0}
+          aria-valuemin={0}
+          aria-valuemax={contextMax}
+          aria-valuenow={data.contextUsed}
+          aria-valuetext={t("chat.context.ariaValue", {
+            percent,
+            used: full(data.contextUsed, locale),
+            max: full(contextMax, locale),
+          })}
+          aria-label={t("chat.context.ariaLabel")}
+          title={t("chat.context.title", {
+            used: full(data.contextUsed, locale),
+            max: full(contextMax, locale),
+            percent,
+          })}
+        >
       <svg
         width={ringSize}
         height={ringSize}
@@ -205,7 +196,7 @@ export function ContextGauge({
           strokeLinecap="round"
           strokeDasharray={`${ringCircumference} ${ringCircumference}`}
           strokeDashoffset={ringOffset}
-          className={`${strokeTone} transition-[stroke-dashoffset] duration-500 ease-out motion-reduce:transition-none`}
+          className={`${strokeTone} transition-[stroke-dashoffset] duration-[var(--c-motion-slow)] ease-enter motion-reduce:transition-none`}
         />
       </svg>
 
@@ -218,12 +209,17 @@ export function ContextGauge({
         </span>
       )}
 
-      {/* 明细：不占布局，向上展开；hover / 聚焦 / 点击均可查看 */}
-      <div
-        className={`pointer-events-none absolute bottom-full right-0 z-50 mb-2 w-72 rounded-lg border border-border/70 bg-surface p-3 shadow-[var(--c-shadow)] transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 ${
-          open ? "opacity-100" : "opacity-0"
-        }`}
-      >
+        </div>
+      </HoverCard.Trigger>
+      {/* 明细：悬停 / 键盘聚焦时展开（Radix HoverCard 负责定位、翻转与失焦收起） */}
+      <HoverCard.Portal>
+        <HoverCard.Content
+          side="top"
+          align="end"
+          sideOffset={8}
+          collisionPadding={8}
+          className="ui-dropdown ui-ring ui-glass-strong ui-depth z-[60] w-72 rounded-xl p-3 shadow-[var(--c-shadow)] outline-none"
+        >
         <div className="flex items-baseline justify-between gap-2">
           <span className="ui-type-sub text-text-muted">
             {t("chat.context.window")}
@@ -285,7 +281,8 @@ export function ContextGauge({
             </div>
           )}
         </div>
-      </div>
-    </div>
+        </HoverCard.Content>
+      </HoverCard.Portal>
+    </HoverCard.Root>
   );
 }

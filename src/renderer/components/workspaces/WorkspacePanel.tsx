@@ -577,7 +577,7 @@ export const WorkspacePanel = memo(function WorkspacePanel({
                           void handleOpenFile(entry, project);
                         }
                       }}
-                      className="flex h-control-sm w-full items-center gap-1.5 rounded-md px-2 text-left ui-type-body text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
+                      className="ui-clickable flex h-control-sm w-full items-center gap-1.5 rounded-md px-2 text-left ui-type-body text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
                     >
                       {entry.isDirectory ? (
                         <FolderTypeIcon />

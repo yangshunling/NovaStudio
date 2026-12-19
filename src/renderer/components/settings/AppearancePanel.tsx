@@ -64,7 +64,7 @@ function ThemeCard() {
                 type="button"
                 onClick={() => setTheme(skin.id)}
                 aria-pressed={active}
-                className={`rounded-xl border p-3 text-left transition-colors ${
+                className={`ui-press rounded-xl border p-3 text-left transition-colors ${
                   active
                     ? "border-accent bg-accent-soft"
                     : "border-border hover:border-border-strong hover:bg-surface-hover"

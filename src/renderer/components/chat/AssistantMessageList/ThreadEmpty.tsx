@@ -12,6 +12,7 @@ import {
 import { selectEffectiveAgentId, useChatStore } from "../../../stores/chat";
 import { getAgentName } from "../../../lib/utils";
 import { UserBubble } from "../../ui/UserBubble";
+import { Button } from "../../ui/Button";
 import { useT, type TFunction } from "../../../i18n";
 
 /**
@@ -107,17 +108,16 @@ export function ThreadEmpty({
           {t("chat.messages.historyLoadFailed")}
         </p>
         <p className="ui-type-note text-text-muted break-words">{historyError}</p>
-        <button
-          type="button"
+        <Button
+          size="sm"
+          icon={<RotateCcw className="h-3.5 w-3.5" />}
           onClick={() => {
             const id = useChatStore.getState().currentSessionId;
             if (id) void selectSession(id);
           }}
-          className="ui-btn ui-btn-sm"
         >
-          <RotateCcw className="h-3.5 w-3.5" />
           {t("common.retry")}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -200,7 +200,7 @@ export function ThreadEmpty({
                     key={labelKey}
                     type="button"
                     onClick={() => onSuggestion(t(promptKey))}
-                    className="group flex items-start gap-3 rounded-lg border border-border bg-surface-2/40 p-3 text-left transition-[translate,border-color,box-shadow] hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-shadow-sm)]"
+                    className="group flex items-start gap-3 rounded-lg border border-border bg-surface-2/40 p-3 text-left transition-[translate,border-color,box-shadow,scale] duration-[var(--c-motion-base)] ease-enter active:scale-[0.99] hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-shadow-sm)]"
                   >
                     <span
                       className={`grid h-8 w-8 shrink-0 place-items-center ${hue}`}

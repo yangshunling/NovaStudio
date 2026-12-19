@@ -26,7 +26,7 @@ export const NodeListItem = memo(function NodeListItem({
     <button
       type="button"
       onClick={() => onPick(node.id)}
-      className={`flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
+      className={`ui-clickable flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
         active
           ? "bg-surface-active text-text"
           : "text-text-secondary hover:bg-surface-hover hover:text-text"

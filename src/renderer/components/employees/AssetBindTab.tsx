@@ -82,9 +82,12 @@ interface AssetBindTabProps<TAsset, TBinding extends { enabled: boolean }> {
   /** 已绑定条目 */
   bindings: readonly TBinding[];
   onChange: (next: TBinding[]) => void;
-  getAssetId: (asset: TAsset) => string;
-  getBindingAssetId: (binding: TBinding) => string | null | undefined;
-  makeBinding: (asset: TAsset) => TBinding;
+  /** 默认取 asset.id；资产形状不同时再传入 */
+  getAssetId?: (asset: TAsset) => string;
+  /** 默认取 binding.assetId；绑定形状不同时再传入 */
+  getBindingAssetId?: (binding: TBinding) => string | null | undefined;
+  /** 默认创建 { assetId, name, enabled: true } 绑定；结构不同时再传入 */
+  makeBinding?: (asset: TAsset) => TBinding;
   toggleLabel: string;
   /** 孤儿条目区标题，例如「以下绑定已失效：」 */
   orphanHint: string;
@@ -96,9 +99,22 @@ interface AssetBindTabProps<TAsset, TBinding extends { enabled: boolean }> {
   renderOrphanActions?: (binding: TBinding, index: number) => ReactNode;
 }
 
-/** 绑定条目卡片：统一卡片表面，只有描边不加 hover上浮 */
 /** 绑定条目卡片：与全站卡片同一套表面，静态展示不加 hover 上浮 */
 const CARD_CLASS = "min-w-0 rounded-xl border border-border bg-surface-2 p-inset";
+
+/** 资产默认主键：绝大多数资产都是 asset.id */
+const defaultAssetId = <TAsset,>(asset: TAsset): string =>
+  (asset as { id: string }).id;
+/** 绑定默认主键：绝大多数绑定都是 binding.assetId */
+const defaultBindingAssetId = <TBinding,>(binding: TBinding) =>
+  (binding as { assetId?: string | null }).assetId;
+/** 默认绑定结构：{ assetId, name, enabled: true } */
+const defaultMakeBinding = <TAsset, TBinding>(asset: TAsset): TBinding =>
+  ({
+    assetId: defaultAssetId(asset),
+    name: (asset as { name: string }).name,
+    enabled: true,
+  }) as TBinding;
 
 export function AssetBindTab<TAsset, TBinding extends { enabled: boolean }>({
   intro,
@@ -109,9 +125,9 @@ export function AssetBindTab<TAsset, TBinding extends { enabled: boolean }>({
   empty,
   bindings,
   onChange,
-  getAssetId,
-  getBindingAssetId,
-  makeBinding,
+  getAssetId = defaultAssetId,
+  getBindingAssetId = defaultBindingAssetId,
+  makeBinding = defaultMakeBinding,
   toggleLabel,
   orphanHint,
   renderAssetMeta,
@@ -125,10 +141,7 @@ export function AssetBindTab<TAsset, TBinding extends { enabled: boolean }>({
     () => new Map(catalog.map((asset) => [getAssetId(asset), asset])),
     [catalog, getAssetId],
   );
-  const boundIds = useMemo(
-    () => new Set(bindings.map(getBindingAssetId).filter(Boolean)),
-    [bindings, getBindingAssetId],
-  );
+  const boundIds = new Set(bindings.map(getBindingAssetId).filter(Boolean));
 
   const orphanBindings = bindings
     .map((binding, index) => ({ binding, index }))
