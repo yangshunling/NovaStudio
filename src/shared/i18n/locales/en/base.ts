@@ -47,6 +47,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.bottom.settingsUpdate": "Settings, update available",
   "sidebar.toggle.expand": "Expand sidebar",
   "sidebar.toggle.collapse": "Collapse sidebar",
+  "sidebar.resize.label": "Drag to resize sidebar, drag narrow to collapse",
   "sidebar.hints.toolPermissions": "{{count}} tool permissions pending",
   "sidebar.hints.todosPending": "{{count}} to-dos pending",
   "sidebar.hints.awaitingReview": "{{count}} runs awaiting review",

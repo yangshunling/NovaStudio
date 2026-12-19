@@ -50,6 +50,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.bottom.settingsUpdate": "設定，有可用更新",
   "sidebar.toggle.expand": "展開側邊欄",
   "sidebar.toggle.collapse": "收合側邊欄",
+  "sidebar.resize.label": "拖曳調整側邊欄寬度，拖窄自動收合",
   "sidebar.hints.toolPermissions": "{{count}} 個工具授權等待處理",
   "sidebar.hints.todosPending": "{{count}} 件待辦未完成",
   "sidebar.hints.awaitingReview": "{{count}} 個執行個體等待審核",

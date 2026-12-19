@@ -47,6 +47,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.bottom.settingsUpdate": "Настройки, доступно обновление",
   "sidebar.toggle.expand": "Развернуть боковую панель",
   "sidebar.toggle.collapse": "Свернуть боковую панель",
+  "sidebar.resize.label": "Потяните, чтобы изменить ширину; при сужении панель свернётся",
   "sidebar.hints.toolPermissions": "Ожидают разрешения инструментов: {{count}}",
   "sidebar.hints.todosPending": "Невыполненных задач: {{count}}",
   "sidebar.hints.awaitingReview": "Запусков ожидают проверки: {{count}}",

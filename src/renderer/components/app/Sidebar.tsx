@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { useChatStore } from "../../stores/chat";
 import { ipc } from "../../lib/ipc";
 import {
@@ -53,6 +53,22 @@ import {
 const FONT_BODY = "ui-type-item";
 /** 收起状态持久化键 */
 const COLLAPSED_KEY = "nova-sidebar-collapsed";
+/** 侧栏宽度持久化键 */
+const WIDTH_KEY = "nova-sidebar-width";
+/** 默认宽度：与 --c-layout-sidebar 保持一致 */
+const DEFAULT_WIDTH = 208;
+/** 收起后的图标栏宽度（w-16） */
+const COLLAPSED_WIDTH = 64;
+/** 拖拽可调的展开宽度区间 */
+const MIN_WIDTH = 168;
+const MAX_WIDTH = 360;
+/** 展开态拖到该宽度以下直接收起；收起态拖过该宽度重新展开 */
+const COLLAPSE_WIDTH = 120;
+const EXPAND_WIDTH = 140;
+
+function clampSidebarWidth(width: number): number {
+  return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(width)));
+}
 
 /** 收起时文字 / 控件的过渡：统一属性与时长，避免多处漂移 */
 const COLLAPSE_TEXT =
@@ -221,6 +237,84 @@ export function Sidebar({
 
   const toggleCollapsed = () => setCollapsed((prev) => !prev);
 
+  /* 侧栏展开宽度：持久化，支持拖动右缘调整 */
+  const [width, setWidth] = usePersistentState(WIDTH_KEY, DEFAULT_WIDTH, {
+    parse: (raw) => {
+      const parsed = Number(raw);
+      return Number.isFinite(parsed) ? clampSidebarWidth(parsed) : DEFAULT_WIDTH;
+    },
+    serialize: (value) => String(clampSidebarWidth(value)),
+  });
+  const [resizing, setResizing] = useState(false);
+  const [dragWidth, setDragWidth] = useState<number | null>(null);
+  const asideRef = useRef<HTMLElement | null>(null);
+  const collapsedRef = useRef(collapsed);
+  collapsedRef.current = collapsed;
+  const dragWidthRef = useRef<number | null>(null);
+
+  const startResizing = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragWidthRef.current = null;
+    setResizing(true);
+  };
+
+  useEffect(() => {
+    if (!resizing) return;
+    const left = asideRef.current?.getBoundingClientRect().left ?? 0;
+    let isCollapsed = collapsedRef.current;
+    const prevCursor = document.body.style.cursor;
+    const prevSelect = document.body.style.userSelect;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    const onMove = (event: PointerEvent) => {
+      const raw = event.clientX - left;
+      if (isCollapsed) {
+        if (raw < EXPAND_WIDTH) return;
+        isCollapsed = false;
+        setCollapsed(false);
+        const next = clampSidebarWidth(raw);
+        dragWidthRef.current = next;
+        setDragWidth(next);
+        return;
+      }
+      if (raw < COLLAPSE_WIDTH) {
+        isCollapsed = true;
+        setCollapsed(true);
+        dragWidthRef.current = null;
+        setDragWidth(null);
+        return;
+      }
+      const next = clampSidebarWidth(raw);
+      dragWidthRef.current = next;
+      setDragWidth(next);
+    };
+
+    const finish = () => {
+      if (dragWidthRef.current !== null) {
+        setWidth(dragWidthRef.current);
+        dragWidthRef.current = null;
+      }
+      setDragWidth(null);
+      setResizing(false);
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", finish);
+    window.addEventListener("blur", finish);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
+      window.removeEventListener("blur", finish);
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevSelect;
+    };
+  }, [resizing, setCollapsed, setWidth]);
+
   /*
    * 全局活跃运行提示。
    * 工作流/触发器页面按需挂载，切走后就收不到运行事件；侧栏常驻，
@@ -333,10 +427,16 @@ export function Sidebar({
         ? tr("sidebar.hints.awaitingReview", { count: awaitingCount })
         : tr("sidebar.hints.running", { count: activeRuns.length });
 
+  const renderedWidth = collapsed
+    ? COLLAPSED_WIDTH
+    : (dragWidth ?? width);
+
   return (
     <aside
-      className={`ui-sidebar relative flex h-full shrink-0 flex-col border-r-0 transition-[width] duration-[var(--c-motion-base)] ${
-        collapsed ? "w-16" : "w-[var(--c-layout-sidebar)]"
+      ref={asideRef}
+      style={{ width: renderedWidth }}
+      className={`ui-sidebar relative flex h-full shrink-0 flex-col border-r-0 ${
+        resizing ? "" : "transition-[width] duration-[var(--c-motion-base)]"
       }`}
     >
       {/*
@@ -688,6 +788,22 @@ export function Sidebar({
           />
         )}
       </div>
+
+      {/* 右缘拖拽手柄：拖动调整宽度，拖窄到阈值以下自动收起；双击恢复默认宽度 */}
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={tr("sidebar.resize.label")}
+        aria-valuemin={COLLAPSED_WIDTH}
+        aria-valuemax={MAX_WIDTH}
+        aria-valuenow={renderedWidth}
+        className="ui-sidebar-resize-handle"
+        data-dragging={resizing ? "true" : undefined}
+        onPointerDown={startResizing}
+        onDoubleClick={() => {
+          if (!collapsed) setWidth(DEFAULT_WIDTH);
+        }}
+      />
     </aside>
   );
 }

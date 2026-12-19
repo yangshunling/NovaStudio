@@ -47,6 +47,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.bottom.settingsUpdate": "設定、更新があります",
   "sidebar.toggle.expand": "サイドバーを展開",
   "sidebar.toggle.collapse": "サイドバーを折りたたむ",
+  "sidebar.resize.label": "ドラッグで幅を調整、狭くすると折りたたみ",
   "sidebar.hints.toolPermissions": "{{count}} 件のツール承認が待機中",
   "sidebar.hints.todosPending": "{{count}} 件の ToDo が未完了",
   "sidebar.hints.awaitingReview": "{{count}} 件のインスタンスがレビュー待ち",

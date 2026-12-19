@@ -53,6 +53,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.bottom.settingsUpdate": "설정, 업데이트 있음",
   "sidebar.toggle.expand": "사이드바 펼치기",
   "sidebar.toggle.collapse": "사이드바 접기",
+  "sidebar.resize.label": "드래그하여 너비 조절, 좁게 접으면 접힘",
   "sidebar.hints.toolPermissions": "도구 승인 {{count}}건 대기 중",
   "sidebar.hints.todosPending": "완료되지 않은 할 일 {{count}}건",
   "sidebar.hints.awaitingReview": "검토 대기 중인 인스턴스 {{count}}개",

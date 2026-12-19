@@ -954,6 +954,33 @@ body {
   z-index: 1;
 }
 
+/* 侧栏右缘拖拽手柄：默认透明，悬停 / 拖拽时显示一道强调色发丝线 */
+.ui-sidebar-resize-handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+}
+.ui-sidebar-resize-handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 2px;
+  background: transparent;
+  transition: background-color var(--c-motion-fast) var(--c-ease-standard);
+}
+.ui-sidebar-resize-handle:hover::after,
+.ui-sidebar-resize-handle[data-dragging="true"]::after {
+  background: var(--c-accent);
+}
+
 /* ============================================================================
  * 内容页纸面（聊天主区 / 自动化看板的主体）
  *

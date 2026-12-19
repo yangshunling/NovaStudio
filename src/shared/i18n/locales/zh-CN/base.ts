@@ -53,6 +53,7 @@ export const base = {
   "sidebar.bottom.settingsUpdate": "设置，有可用更新",
   "sidebar.toggle.expand": "展开侧栏",
   "sidebar.toggle.collapse": "收起侧栏",
+  "sidebar.resize.label": "拖动调整侧栏宽度，拖窄自动收起",
   "sidebar.hints.toolPermissions": "{{count}} 个工具授权等待处理",
   "sidebar.hints.todosPending": "{{count}} 件待办未完成",
   "sidebar.hints.awaitingReview": "{{count}} 个实例等待审核",

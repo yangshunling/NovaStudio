@@ -47,6 +47,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.bottom.settingsUpdate": "Configuración, actualización disponible",
   "sidebar.toggle.expand": "Expandir barra lateral",
   "sidebar.toggle.collapse": "Contraer barra lateral",
+  "sidebar.resize.label": "Arrastra para cambiar el ancho; si se estrecha, se contrae",
   "sidebar.hints.toolPermissions": "{{count}} permisos de herramientas pendientes",
   "sidebar.hints.todosPending": "{{count}} tareas pendientes",
   "sidebar.hints.awaitingReview": "{{count}} ejecuciones pendientes de revisión",
