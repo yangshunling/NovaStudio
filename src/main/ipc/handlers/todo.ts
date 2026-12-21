@@ -6,7 +6,7 @@
  */
 
 import { getDbContext } from "../../db/default-context";
-import { clearCompletedTodos, countPendingTodos, createTodo, deleteTodo, listTodos, reorderTodos, setTodoDone, updateTodo } from "../../db/repositories/todos";
+import { countPendingTodos, createTodo, deleteTodo, listTodos, reorderTodos, setTodoDone, updateTodo } from "../../db/repositories/todos";
 import { handle } from "../register";
 import { push } from "../push";
 import type { TodoDraft, TodoPriority } from "../../../shared/types";
@@ -89,12 +89,6 @@ export function registerTodoHandlers(): void {
     const deleted = deleteTodo(getDbContext(), id);
     if (deleted) notifyCount();
     return deleted;
-  });
-
-  handle("todos:clearCompleted", () => {
-    const count = clearCompletedTodos(getDbContext());
-    if (count > 0) notifyCount();
-    return count;
   });
 
   // 排序不改变完成状态，无需推送角标

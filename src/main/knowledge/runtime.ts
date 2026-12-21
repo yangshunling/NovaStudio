@@ -8,7 +8,7 @@
  * 直接引用 ~/.novastudio/knowledge 下的绝对路径即可。
  */
 
-import { listKnowledgeBases, listKnowledgeFilesForAsset } from "./catalog";
+import { listKnowledgeBaseMeta, listKnowledgeFilesForAsset } from "./catalog";
 import { t } from "../i18n";
 import type { EmployeeKnowledge } from "../../shared/types";
 
@@ -71,7 +71,12 @@ export async function resolveEmployeeKnowledge(
     return { bases: [], promptSection: "", warnings: [] };
   }
 
-  const assets = await listKnowledgeBases();
+  /*
+   * 只查轻量元信息（.kb.json），不先全量扫描所有知识库；随后只为本次
+   * 实际启用的知识库列一次文件清单。原先 listKnowledgeBases 已递归扫过
+   * 一遍全部文件、listKnowledgeFilesForAsset 又扫一遍，重复 I/O 很重。
+   */
+  const assets = await listKnowledgeBaseMeta();
   const byId = new Map(assets.map((asset) => [asset.id, asset]));
   const bases: ResolvedKnowledgeBase[] = [];
   const warnings: string[] = [];
@@ -97,7 +102,7 @@ export async function resolveEmployeeKnowledge(
       name: asset.name,
       path: asset.path,
       files,
-      fileCount: asset.documentCount,
+      fileCount: files.length,
     });
   }
 

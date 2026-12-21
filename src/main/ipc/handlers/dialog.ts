@@ -54,30 +54,38 @@ export function registerDialogHandlers(): void {
       const target = await resolveInsideReal(cwd, subPath ?? "");
       if (!target) return [];
 
-      let names: string[];
+      let dirents;
       try {
-        names = await readdir(target);
+        // 用 Dirent 直接拿类型，普通文件 / 目录不再逐项 stat（大目录在 Windows 上开销明显）
+        dirents = await readdir(target, { withFileTypes: true });
       } catch {
         return [];
       }
 
       const entries: FileEntry[] = [];
-      for (const name of names) {
+      for (const dirent of dirents) {
+        const name = dirent.name;
         // .git / 依赖 / 构建目录 / 系统杂项文件都不进入文件树
         if (isIgnoredName(name)) continue;
 
-        const fullPath = resolve(target, name);
-        try {
-          const s = await stat(fullPath);
-          const rel = relative(cwd, fullPath).split(sep).join("/");
-          entries.push({
-            name,
-            relativePath: rel,
-            isDirectory: s.isDirectory(),
-          });
-        } catch {
-          // 软链接 / 权限问题等：跳过
+        let isDirectory = dirent.isDirectory();
+        if (dirent.isSymbolicLink()) {
+          // 符号链接 / 目录联接需要 stat 跟随目标判断类型
+          try {
+            isDirectory = (await stat(resolve(target, name))).isDirectory();
+          } catch {
+            // 失效链接：跳过
+            continue;
+          }
         }
+
+        const fullPath = resolve(target, name);
+        const rel = relative(cwd, fullPath).split(sep).join("/");
+        entries.push({
+          name,
+          relativePath: rel,
+          isDirectory,
+        });
         if (entries.length >= MAX_ENTRIES) break;
       }
 

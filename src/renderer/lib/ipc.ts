@@ -448,7 +448,6 @@ export const ipc = {
   toggleTodo: (id: string, done: boolean) =>
     call("todos:toggle", { id, done }),
   deleteTodo: (id: string) => call("todos:delete", { id }),
-  clearCompletedTodos: () => call("todos:clearCompleted"),
   reorderTodos: (ids: string[]) => call("todos:reorder", { ids }),
 
   // === 周报 ===
@@ -481,12 +480,6 @@ export const ipc = {
   deletePrompt: (id: string) => call("prompts:delete", { id }),
 
   // === 记忆管理（全局 / 项目 / 员工三类作用域） ===
-  listMemories: (args: {
-    scopeKind: MemoryScopeKind;
-    scopeId: string;
-    kind?: MemoryKind | "all";
-    query?: string;
-  }) => call("memory:list", args),
   createMemory: (args: {
     scopeKind: MemoryScopeKind;
     scopeId: string;
@@ -498,7 +491,6 @@ export const ipc = {
   setMemoryPinned: (id: string, pinned: boolean) =>
     call("memory:setPinned", { id, pinned }),
   refreshMemorySnapshots: () => call("memory:refreshSnapshots"),
-  getMemoryStats: () => call("memory:stats"),
   listAllMemories: (args: {
     scopeKind: MemoryScopeKind;
     scopeId?: string;

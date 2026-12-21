@@ -108,10 +108,6 @@ export function deleteTodo(ctx: DbContext, id: string): boolean {
   return ctx.prepare("DELETE FROM todos WHERE id = ?").run(id).changes > 0;
 }
 
-export function clearCompletedTodos(ctx: DbContext): number {
-  return ctx.prepare("DELETE FROM todos WHERE done = 1").run().changes;
-}
-
 /**
  * 按传入顺序重写 sort_order。
  * 调用方只传同一分组内的 id，组与组之间的排序值互不影响。

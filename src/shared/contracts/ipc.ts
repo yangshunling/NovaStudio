@@ -41,7 +41,6 @@ import type {
   MemoryItem,
   MemoryKind,
   MemoryScopeKind,
-  MemoryStats,
   OpenFileExternalResult,
   Project,
   PromptDraft,
@@ -818,7 +817,6 @@ interface IpcInvokeMap {
     result: TodoItem | null;
   };
   "todos:delete": { args: [{ id: string }]; result: boolean };
-  "todos:clearCompleted": { args: []; result: number };
   /** 按传入顺序重写 sort_order（同一分组内拖动） */
   "todos:reorder": { args: [{ ids: string[] }]; result: boolean };
 
@@ -862,19 +860,7 @@ interface IpcInvokeMap {
   /**
    * 记忆管理：按作用域传参（global / ''、project / <projects.id>、
    * employee / <employees.id>），所有通道共用同一套形状。
-   */
-  "memory:list": {
-    args: [
-      {
-        scopeKind: MemoryScopeKind;
-        scopeId: string;
-        kind?: MemoryKind | "all";
-        query?: string;
-      },
-    ];
-    result: MemoryItem[];
-  };
-  /**
+   *
    * 跨作用域聚合查询：按作用域类型列出全部记忆，可再按具体项目 / 员工、
    * 分类、关键字筛选（管理页的项目记忆 / 员工记忆视图用）。
    */
@@ -889,8 +875,6 @@ interface IpcInvokeMap {
     ];
     result: MemoryItem[];
   };
-  /** 记忆总览统计：全局与各项目 / 员工作用域的条数 / 置顶 / 自动抽取 */
-  "memory:stats": { args: []; result: MemoryStats };
   "memory:create": {
     args: [{ scopeKind: MemoryScopeKind; scopeId: string; draft: MemoryDraft }];
     result: MemoryItem;

@@ -67,16 +67,6 @@ interface ContentBlock {
 /** 本次运行内 tool_use id → 工具名，用于给不带工具名的 tool_result 补 name */
 export type CallNames = Map<string, string>;
 
-/** 从每一行都带的 session_id 字段提取会话 id（uuid，可直接用于 --resume） */
-export function extractSessionId(line: string): string | null {
-  try {
-    const obj = JSON.parse(line) as { session_id?: unknown };
-    return typeof obj.session_id === "string" ? obj.session_id : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * tool_result 的内容可能是字符串，也可能是 [{type:"text",text}]。
  * 统一取文本；取不到则返回空串。
