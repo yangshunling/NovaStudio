@@ -317,7 +317,7 @@ export function WeeklyReportPanel({ todos, onClose }: WeeklyReportPanelProps) {
     >
       <div className="flex shrink-0 items-center gap-2.5">
         <AccentIconTile
-          tone={ACCENT_TONES.amber}
+          tone={ACCENT_TONES.accent}
           icon={FileText}
           className="h-8 w-8 rounded-lg"
           iconClassName="h-4 w-4"
@@ -379,7 +379,6 @@ export function WeeklyReportPanel({ todos, onClose }: WeeklyReportPanelProps) {
       <OptionChips
         mode="single"
         variant="choice"
-        tone="warm"
         showCheck
         className="mt-2 gap-2"
         items={STYLE_OPTIONS.map((option) => ({
@@ -391,7 +390,7 @@ export function WeeklyReportPanel({ todos, onClose }: WeeklyReportPanelProps) {
       />
 
       <Button
-        variant="warm"
+        variant="primary"
         size="md"
         className="mt-4 w-full shrink-0"
         loading={running}

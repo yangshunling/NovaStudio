@@ -378,6 +378,33 @@ test("失败的 result 同时上报 error 与 usage", () => {
   assert.equal(events[1]?.type, "usage");
 });
 
+test("失败的 result 也收敛已累积的正文块", () => {
+  const decoder = parse.createDecoder();
+  // 累积一段正文（尚未收到 message_stop）
+  decoder(
+    assistant([{ type: "text", text: "部分正文" }], "m2"),
+  );
+  const events = decoder(
+    line({
+      type: "result",
+      subtype: "error_during_execution",
+      is_error: true,
+      usage: { input_tokens: 10, output_tokens: 20 },
+      errors: ["interrupted"],
+    }),
+  );
+  assert.ok(Array.isArray(events));
+  assert.equal(events[0]?.type, "message_end");
+  assert.deepEqual(
+    (events[0] as Extract<AgentEvent, { type: "message_end" }>).blocks.map(
+      (block) => (block.type === "text" ? block.content : block.type),
+    ),
+    ["部分正文"],
+  );
+  assert.equal(events[1]?.type, "error");
+  assert.equal(events[2]?.type, "usage");
+});
+
 test("缺少 usage 的 result 不产生用量事件", () => {
   const decoder = parse.createDecoder();
   const event = decoder(

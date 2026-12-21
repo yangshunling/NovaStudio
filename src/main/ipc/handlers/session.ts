@@ -32,6 +32,7 @@ import {
   transcriptFileName,
 } from "../../sessions/transcript";
 import { setSessionProject as applySessionProject } from "../../sessions/project-switch";
+import { isSessionPreparing } from "../../sessions/active-sends";
 import { saveTextFile } from "../nativeUi";
 import { handle } from "../register";
 import { getMainLocale, t } from "../../i18n";
@@ -289,6 +290,10 @@ export function registerSessionHandlers(service: AgentService): void {
 
     for (const id of unique) {
       try {
+        // 发送准备阶段（尚未进入 service.run）同样视为忙碌，避免删完又被重建
+        if (isSessionPreparing(id)) {
+          throw new Error(t("agents.error.sessionBusy"));
+        }
         const ctx = getDbContext();
         await service.releaseSession(id);
         // 记忆保留，但断开来源会话引用并清掉抽取水位线，避免悬挂数据

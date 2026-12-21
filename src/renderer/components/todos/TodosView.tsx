@@ -363,7 +363,7 @@ export function TodosView() {
           <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-6 py-3.5">
             <div className="flex min-w-[180px] flex-1 items-center gap-2.5">
               <AccentIconTile
-                tone={ACCENT_TONES.amber}
+                tone={ACCENT_TONES.accent}
                 icon={ListTodo}
                 className="h-9 w-9 rounded-lg"
                 iconClassName="h-4 w-4"

@@ -15,6 +15,7 @@ import { listWorkflows } from "../../db/repositories/workflows";
 import { t } from "../../i18n";
 import { handle } from "../register";
 import { removeEmployeeRuntime } from "../../employees/runtime";
+import { isEmployeePreparing } from "../../sessions/active-sends";
 import { sanitizeSkillKey } from "../../employees/assets";
 import type { DigitalEmployeeDraft } from "../../../shared/types";
 import type { AgentService } from "../../agents/agent-service";
@@ -89,7 +90,7 @@ export function registerEmployeeHandlers(
      * 聊天（含团队群聊）运行中也不能删：运行时目录里是它正在使用的配置与认证。
      * 群聊路由 / 指派允许中途换成员，这里按运行启动时的员工快照判断。
      */
-    if (service.isEmployeeInUse(id)) {
+    if (service.isEmployeeInUse(id) || isEmployeePreparing(id)) {
       throw new Error(t("assets.main.emp.inSession"));
     }
 

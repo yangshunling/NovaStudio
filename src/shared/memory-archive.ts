@@ -844,13 +844,18 @@ function projectReferenceTokens(project: { name: string; cwd?: string }): string
 
 /**
  * 宿主兜底：会话绑定了工作区时，内容里明确提到当前项目名 / 工作目录名的
- * 「全局」条目明显属于当前项目，改判为项目作用域（分类不在项目白名单时
+ * 「全局」新增条目明显属于当前项目，改判为项目作用域（分类不在项目白名单时
  * 归为 other，避免被宿主校验静默丢弃）。无需改判时返回 null。
+ *
+ * 只改判 add：update / merge 带着明确的全局 targetId，改判作用域后目标
+ * 与计划写入的作用域不一致，会被 planActions 当作失效目标静默跳过，
+ * 导致模型明确要做的更新丢失；这类操作保持全局作用域继续更新原记忆。
  */
 export function rerouteGlobalOpToProject(
   op: MemoryArchiveOp,
   project: { name: string; cwd?: string },
 ): MemoryArchiveOp | null {
+  if (op.op !== "add") return null;
   const content =
     typeof op.content === "string" ? op.content.toLowerCase() : "";
   if (!content) return null;

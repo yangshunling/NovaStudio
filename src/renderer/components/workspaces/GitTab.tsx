@@ -287,7 +287,7 @@ export function GitTab({
     : `${project.id}|` +
       (selected.kind === "commit"
         ? `commit:${selected.hash}:${selected.relativePath}:${selected.oldPath ?? ""}`
-        : `worktree:${selected.staged ? 1 : 0}:${selected.untracked ? 1 : 0}:${selected.relativePath}`);
+        : `worktree:${selected.staged ? 1 : 0}:${selected.untracked ? 1 : 0}:${selected.relativePath}:${selected.originalPath ?? ""}`);
   const lastSelectionKeyRef = useRef<string | null>(null);
 
   // 加载选中文件的 diff；未跟踪文件没有 diff，直接读内容做「全部新增」预览
@@ -361,7 +361,12 @@ export function GitTab({
               setDiffTruncated(Boolean(file.truncated));
             })
           : ipc
-              .getGitDiff(project.id, selected.relativePath, selected.staged)
+              .getGitDiff(
+                project.id,
+                selected.relativePath,
+                selected.staged,
+                selected.originalPath,
+              )
               .then((result) => {
                 if (cancelled) return;
                 if (!result.ok) {
@@ -410,12 +415,18 @@ export function GitTab({
     }
     const nextUntracked = entry.untracked;
     const nextStaged = nextUntracked ? false : entry.indexStatus !== null;
-    if (nextUntracked !== selected.untracked || nextStaged !== selected.staged) {
+    const nextOriginalPath = entry.originalPath;
+    if (
+      nextUntracked !== selected.untracked ||
+      nextStaged !== selected.staged ||
+      nextOriginalPath !== selected.originalPath
+    ) {
       setSelected({
         kind: "worktree",
         relativePath: selected.relativePath,
         staged: nextStaged,
         untracked: nextUntracked,
+        ...(nextOriginalPath ? { originalPath: nextOriginalPath } : {}),
       });
     }
   }, [status, selected, filesByPath]);

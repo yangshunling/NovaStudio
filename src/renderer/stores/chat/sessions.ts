@@ -73,8 +73,13 @@ export function createSessionActions(
         : get().currentProjectId;
 
       // 已有实时桶：直接切换，无需回放历史。
-      // 但如果用量还没建立（例如刚重启后第一次点开），从消息里补建一次。
-      if (get().messagesBySession[id]) {
+      // 但如果上次回放失败过（historyErrorBySession 有记录），桶里可能只有
+      // 本地追加的分隔提示等部分消息，此时必须重新回放，不能短路。
+      // 如果用量还没建立（例如刚重启后第一次点开），从消息里补建一次。
+      if (
+        get().messagesBySession[id] &&
+        !get().historyErrorBySession[id]
+      ) {
         if (!get().usageBySession[id]) {
           const usage = summarizeUsage(get().messagesBySession[id]);
           if (usage) {

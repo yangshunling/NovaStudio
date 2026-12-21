@@ -17,8 +17,11 @@ type DirListener = (dirs: string[]) => void;
 const sources = new Map<string, Map<string, Set<string>>>();
 /** projectId → 订阅者 */
 const listeners = new Map<string, Set<DirListener>>();
-/** 最近一次发给主进程的目录集合，避免重复 IPC */
+/** 最近一次「成功发给主进程」的目录集合，避免重复 IPC */
 const sent = new Map<string, string[]>();
+/** 等待发送的最新目录集合（in-flight 期间可能被更新） */
+const desired = new Map<string, string[]>();
+const inflight = new Set<string>();
 let subscribed = false;
 
 function ensureSubscribed(): void {
@@ -31,6 +34,35 @@ function ensureSubscribed(): void {
   });
 }
 
+function sameDirs(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((dir, index) => dir === b[index]);
+}
+
+/** 顺序发送目标目录集合；只在成功后更新 sent，失败后保留旧值等待下次重试 */
+async function flush(projectId: string): Promise<void> {
+  if (inflight.has(projectId)) return;
+  inflight.add(projectId);
+  try {
+    while (desired.has(projectId)) {
+      const next = desired.get(projectId)!;
+      desired.delete(projectId);
+      const previous = sent.get(projectId) ?? [];
+      if (sameDirs(next, previous)) continue;
+      try {
+        await ipc.watchWorkspace(projectId, next);
+        sent.set(projectId, next);
+      } catch {
+        // 主进程未就绪 / 项目已删除：不更新 sent，后续任何 sync 都会重发
+        break;
+      }
+    }
+  } finally {
+    inflight.delete(projectId);
+    // 失败期间又来了新的同步请求：再试一次（只跟随新请求，不自行死循环）
+    if (desired.has(projectId)) void flush(projectId);
+  }
+}
+
 /** 当前项目的目录并集发给主进程 */
 function sync(projectId: string): void {
   const union = new Set<string>();
@@ -39,16 +71,9 @@ function sync(projectId: string): void {
   }
   const next = [...union].sort();
   const previous = sent.get(projectId) ?? [];
-  if (
-    next.length === previous.length &&
-    next.every((dir, index) => dir === previous[index])
-  ) {
-    return;
-  }
-  sent.set(projectId, next);
-  void ipc.watchWorkspace(projectId, next).catch(() => {
-    // 主进程未就绪 / 项目已删除：下一条事件会重新同步，不打扰用户
-  });
+  if (sameDirs(next, previous) && !desired.has(projectId)) return;
+  desired.set(projectId, next);
+  void flush(projectId);
 }
 
 /** 登记某个视图要监听的目录（空数组表示该视图不看任何目录） */
@@ -78,8 +103,8 @@ export function clearWatchSource(projectId: string, source: string): void {
   }
 
   sources.delete(projectId);
-  sent.set(projectId, []);
-  void ipc.watchWorkspace(projectId, []).catch(() => {});
+  desired.set(projectId, []);
+  void flush(projectId);
 }
 
 /** 订阅某个项目的文件变更；返回取消订阅函数 */

@@ -837,13 +837,10 @@ select.ui-ring:focus,
     font-size: var(--c-font-size-caption);
     outline: none;
     color: var(--c-text-muted);
-    box-shadow: inset 0 1px 0 var(--c-bevel-highlight, transparent);
     transition:
       scale var(--c-motion-instant) var(--c-ease-out),
       background-color var(--c-motion-fast) var(--c-ease-standard),
-      color var(--c-motion-fast) var(--c-ease-standard),
-      border-color var(--c-motion-fast) var(--c-ease-standard),
-      box-shadow var(--c-motion-fast) var(--c-ease-standard);
+      color var(--c-motion-fast) var(--c-ease-standard);
   }
   .ui-toolbar-chip:hover:not(:disabled),
   .ui-toolbar-chip[data-state="open"] {

@@ -55,8 +55,8 @@ export function registerGitHandlers(): void {
   handle("git:commitFiles", ({ projectId, hash }) =>
     readCommitFiles(projectCwd(projectId), hash),
   );
-  handle("git:diff", ({ projectId, relativePath, staged }) =>
-    readDiff(projectCwd(projectId), relativePath, staged),
+  handle("git:diff", ({ projectId, relativePath, staged, originalPath }) =>
+    readDiff(projectCwd(projectId), relativePath, staged, originalPath),
   );
   handle("git:commitFileDiff", ({ projectId, hash, relativePath, oldPath }) =>
     readCommitFileDiff(projectCwd(projectId), hash, relativePath, oldPath),
@@ -64,8 +64,8 @@ export function registerGitHandlers(): void {
   handle("git:stage", ({ projectId, paths }) =>
     mutate(projectId, (cwd) => stagePaths(cwd, paths)),
   );
-  handle("git:unstage", ({ projectId, paths }) =>
-    mutate(projectId, (cwd) => unstagePaths(cwd, paths)),
+  handle("git:unstage", ({ projectId, paths, originalPaths }) =>
+    mutate(projectId, (cwd) => unstagePaths(cwd, paths, originalPaths)),
   );
   handle("git:commit", ({ projectId, message }) =>
     mutate(projectId, (cwd) => commitChanges(cwd, message)),

@@ -397,6 +397,35 @@ export function hasSessionMessages(ctx: DbContext, sessionId: string): boolean {
   );
 }
 
+/**
+ * 删除会话中某条消息之后的所有消息（按落库顺序 timestamp/rowid）。
+ * 用于「重试失败轮次」：渲染层已把内存截断到该用户消息，数据库需要同步
+ * 清掉旧的失败回复及后续内容，否则刷新后旧回复会重新出现。
+ * 返回被删除的行数。
+ */
+export function deleteMessagesAfter(
+  ctx: DbContext,
+  sessionId: string,
+  messageId: string,
+): number {
+  const anchor = ctx
+    .prepare(
+      "SELECT rowid AS row_id, timestamp FROM messages WHERE session_id = ? AND id = ? LIMIT 1",
+    )
+    .get(sessionId, messageId) as
+    | { row_id: number; timestamp: number }
+    | undefined;
+  if (!anchor) return 0;
+  const result = ctx
+    .prepare(
+      `DELETE FROM messages
+       WHERE session_id = ?
+         AND (timestamp > ? OR (timestamp = ? AND rowid > ?))`,
+    )
+    .run(sessionId, anchor.timestamp, anchor.timestamp, anchor.row_id);
+  return result.changes;
+}
+
 /** 批量导入历史消息（一次事务，避免逐条写入放大 IO） */
 export function importSessionMessages(ctx: DbContext,
   sessionId: string,

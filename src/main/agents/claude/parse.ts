@@ -1076,8 +1076,12 @@ function decodeObject(
       });
     // result 行是终态：error_* 表示本轮已失败，即使产出了部分正文
     const error: AgentEvent = { type: "error", message, fatal: true };
-    // 失败轮次也可能已经产生了 token 消耗，两者一并上报
-    return usage ? [error, usage] : error;
+    // 失败轮次也要带上已累积的权威正文块与 token 消耗，避免收敛丢失
+    const events: AgentEvent[] = [];
+    if (finalBlocks) events.push(finalBlocks);
+    events.push(error);
+    if (usage) events.push(usage);
+    return events.length === 1 ? events[0] : events;
   }
 
   // system 记录：只取 api_error / informational，其余无内容可展示

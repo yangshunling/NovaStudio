@@ -429,6 +429,24 @@ test("宿主兜底：全局条目提到当前项目名或目录名时改判为�
   assert.equal(kindMapped?.scope, "project");
   assert.equal(kindMapped?.kind, "other");
 
+  // update / merge 带有明确的全局目标 id：不能改判作用域，否则会被跳过
+  assert.equal(
+    rerouteGlobalOpToProject(
+      {
+        op: "update",
+        scope: "global",
+        targetId: "mem-global-1",
+        kind: "output",
+        content: "RemotionDesign 做宣传片时要用动画讲清功能",
+        importance: 3,
+        confidence: 0.9,
+        reason: "",
+      },
+      project,
+    ),
+    null,
+  );
+
   // 未提到当前项目时保持不变（返回 null）
   assert.equal(
     rerouteGlobalOpToProject(

@@ -8,6 +8,8 @@ export type WorktreeSelection = {
   relativePath: string;
   staged: boolean;
   untracked: boolean;
+  /** 重命名条目的旧路径：查看 staged diff 时需要一并限定 */
+  originalPath?: string;
 };
 
 /** 提交里的文件：查看该提交对这个文件所做的改动 */

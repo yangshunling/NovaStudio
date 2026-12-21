@@ -159,8 +159,18 @@ export const ipc = {
     call("git:log", { projectId, limit }),
   listGitCommitFiles: (projectId: string, hash: string) =>
     call("git:commitFiles", { projectId, hash }),
-  getGitDiff: (projectId: string, relativePath: string, staged: boolean) =>
-    call("git:diff", { projectId, relativePath, staged }),
+  getGitDiff: (
+    projectId: string,
+    relativePath: string,
+    staged: boolean,
+    originalPath?: string,
+  ) =>
+    call("git:diff", {
+      projectId,
+      relativePath,
+      staged,
+      ...(originalPath ? { originalPath } : {}),
+    }),
   getGitCommitFileDiff: (
     projectId: string,
     hash: string,
@@ -170,8 +180,12 @@ export const ipc = {
     call("git:commitFileDiff", { projectId, hash, relativePath, oldPath }),
   stageGitPaths: (projectId: string, paths: string[]) =>
     call("git:stage", { projectId, paths }),
-  unstageGitPaths: (projectId: string, paths: string[]) =>
-    call("git:unstage", { projectId, paths }),
+  unstageGitPaths: (projectId: string, paths: string[], originalPaths?: string[]) =>
+    call("git:unstage", {
+      projectId,
+      paths,
+      ...(originalPaths && originalPaths.length > 0 ? { originalPaths } : {}),
+    }),
   commitGit: (projectId: string, message: string) =>
     call("git:commit", { projectId, message }),
   generateGitCommitMessage: (projectId: string) =>

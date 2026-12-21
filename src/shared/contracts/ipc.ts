@@ -273,7 +273,15 @@ interface IpcInvokeMap {
     result: GitCommitFile[];
   };
   "git:diff": {
-    args: [{ projectId: string; relativePath: string; staged: boolean }];
+    args: [
+      {
+        projectId: string;
+        relativePath: string;
+        staged: boolean;
+        /** 重命名条目的旧路径：一起传给 git diff 才能得到 rename 信息 */
+        originalPath?: string;
+      },
+    ];
     result: GitDiffResult;
   };
   /** Git：某个提交内单个文件的 diff（最近提交展开后的文件预览） */
@@ -293,7 +301,14 @@ interface IpcInvokeMap {
     result: GitOperationResult;
   };
   "git:unstage": {
-    args: [{ projectId: string; paths: string[] }];
+    args: [
+      {
+        projectId: string;
+        paths: string[];
+        /** 重命名条目的旧路径：一并从索引恢复，避免残留旧路径的暂存删除 */
+        originalPaths?: string[];
+      },
+    ];
     result: GitOperationResult;
   };
   "git:commit": {
