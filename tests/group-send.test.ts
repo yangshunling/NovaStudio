@@ -271,7 +271,7 @@ dbTest("未 @ 消息：通用助手先分派，员工完成后通用助手自动
 
     // 第 1 轮：通用助手（协调者）承接用户消息，不直接开干
     assert.equal(h.runs[0].employeeId, null);
-    assert.equal(h.runs[0].contextPrompt, "@通用助手 帮我把登录页改成暗色");
+    assert.equal(h.runs[0].contextPrompt, "@Claude 帮我把登录页改成暗色");
     assert.equal(h.runs[0].recordUserMessage, true);
     assert.equal(h.runs[0].userMessageId, "u1");
     assert.deepEqual(h.runs[0].userMessageMeta, {
@@ -291,7 +291,7 @@ dbTest("未 @ 消息：通用助手先分派，员工完成后通用助手自动
     // 第 3 轮：员工交付后通用助手自动接手总结
     assert.equal(h.runs[2].employeeId, null);
     assert.equal(h.runs[2].recordUserMessage, false);
-    assert.match(String(h.runs[2].contextPrompt), /^@通用助手/);
+    assert.match(String(h.runs[2].contextPrompt), /^@Claude/);
     assert.ok(String(h.runs[2].contextPrompt).includes("协作交接"));
     assert.ok(String(h.runs[2].contextPrompt).includes("前端工程师"));
 
@@ -577,12 +577,12 @@ dbTest("一条消息 @ 多位成员：第一位先执行，其余交由协调者
       },
     });
     // 第一棒员工交付后：交接提示告诉协调者用户还 @ 了尚未安排的成员
-    assert.match(String(h.runs[1].contextPrompt), /^@通用助手/);
+    assert.match(String(h.runs[1].contextPrompt), /^@Claude/);
     assert.ok(String(h.runs[1].contextPrompt).includes("尚未安排"));
     assert.ok(String(h.runs[1].contextPrompt).includes("前端工程师"));
     assert.equal(h.runs[1].recordUserMessage, false);
     // 协调者 @ 下一位后由该成员执行；完成后协调者收到不再有待办的交接提示
-    assert.match(String(h.runs[3].contextPrompt), /^@通用助手/);
+    assert.match(String(h.runs[3].contextPrompt), /^@Claude/);
     assert.ok(String(h.runs[3].contextPrompt).includes("前端工程师"));
     assert.equal(String(h.runs[3].contextPrompt).includes("尚未安排"), false);
     assert.deepEqual(

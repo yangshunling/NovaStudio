@@ -213,6 +213,7 @@ export function GroupListPanel({
                     title={group.name}
                     subtitle={subtitle}
                     titleAttr={group.name}
+                    trailingAlign="title"
                     onClick={() => {
                       void selectGroup(group.id);
                       requestComposerFocus();

@@ -27,7 +27,7 @@ import {
   SESSION_TITLE_MAX_CHARS,
 } from "../../shared/session-title";
 import type { AgentService, RunOutcome } from "../agents/agent-service";
-import { BASE_CHAT_NAME } from "../agents/chat-identity";
+import { BASE_CHAT_NAME, GROUP_ASSISTANT_NAME } from "../agents/chat-identity";
 import type { DbContext } from "../db/context";
 import { getDigitalEmployee } from "../db/repositories/employees";
 import {
@@ -385,9 +385,13 @@ export function createChatSender({
      */
     let contextPrompt = prompt;
     if (isGroup) {
-      const speaker = employee?.name ?? BASE_CHAT_NAME;
+      const speaker = employee?.name ?? GROUP_ASSISTANT_NAME;
+      // 用户在正文手写岗位名 @通用助手 时也视作已标注回答者，避免重复加前缀
+      const prefixed =
+        prompt.startsWith(`@${speaker}`) ||
+        (!employee && prompt.startsWith(`@${BASE_CHAT_NAME}`));
       // 纯图片提问没有正文：只留发言者标记，避免尾部多余空格进入上下文
-      contextPrompt = prompt.startsWith(`@${speaker}`)
+      contextPrompt = prefixed
         ? prompt
         : prompt.trim()
           ? `@${speaker} ${prompt}`

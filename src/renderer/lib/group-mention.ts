@@ -2,7 +2,8 @@
  * 群聊输入框里的 @ 指派解析
  *
  * 在群聊中输入 `@某成员` 表示这条指令直接交给该成员处理；
- * `@通用助手` 表示强制由通用助手回答；没有 @ 则返回 undefined，交给自动路由。
+ * `@Claude`（或岗位名 `@通用助手`）表示强制由群聊固定成员回答；
+ * 没有 @ 则返回 undefined，交给自动路由。
  * 一条消息可以 @ 多位成员：按正文出现顺序去重返回，由宿主串行安排执行。
  */
 
@@ -24,7 +25,7 @@ interface MentionCandidate {
 export function resolveGroupMentions(
   text: string,
   members: Pick<GroupMemberSummary, "id" | "name" | "enabled">[],
-  assistantName: string,
+  assistantName: string | readonly string[],
 ): Array<string | null> | undefined {
   const body = text ?? "";
   if (!body.includes("@")) return undefined;
@@ -32,7 +33,14 @@ export function resolveGroupMentions(
   const candidates: MentionCandidate[] = members
     .filter((member) => member.enabled && member.name.trim())
     .map((member) => ({ id: member.id, name: member.name.trim() }));
-  candidates.push({ id: null, name: assistantName.trim() });
+  const assistantNames =
+    typeof assistantName === "string" ? [assistantName] : assistantName;
+  for (const name of assistantNames) {
+    const trimmed = name.trim();
+    if (trimmed && !candidates.some((candidate) => candidate.id === null && candidate.name === trimmed)) {
+      candidates.push({ id: null, name: trimmed });
+    }
+  }
   const sorted = candidates
     .filter((candidate) => candidate.name.length > 0)
     .sort((a, b) => b.name.length - a.name.length);

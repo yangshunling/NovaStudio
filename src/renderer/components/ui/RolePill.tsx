@@ -23,7 +23,7 @@ export function RolePill({
     <Pill
       toneClassName={ROLE_PILL_CLASS}
       maxWidth={maxWidth}
-      className={className}
+      className={`rounded-sm! ${className ?? ""}`.trim()}
     >
       {role}
     </Pill>

@@ -36,6 +36,24 @@ test("忽略停用成员、非成员与邮箱里的 @", () => {
   );
 });
 
+test("协调者支持显示名与岗位名多个别名", () => {
+  assert.deepEqual(
+    resolveGroupMentions("@Claude 汇总 @测试工程师 回归", members, [
+      "Claude",
+      "通用助手",
+    ]),
+    [null, "e-qa"],
+  );
+  assert.deepEqual(
+    resolveGroupMentions("@通用助手 汇总", members, ["Claude", "通用助手"]),
+    [null],
+  );
+  assert.deepEqual(
+    resolveGroupMentions("@Claude 汇总", members, ["Claude", "通用助手"]),
+    [null],
+  );
+});
+
 test("成员名互为前缀时优先匹配更长的姓名", () => {
   const overlap = [
     { id: "e-a", name: "产品", enabled: true },

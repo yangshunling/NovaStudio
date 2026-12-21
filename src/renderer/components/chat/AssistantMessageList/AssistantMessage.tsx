@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { MessagePrimitive, useAuiState } from "@assistant-ui/react";
 import type { GroupDelegationMeta, GroupMemberSnapshot } from "@shared/types";
 import { selectEffectiveAgentId, useChatStore } from "../../../stores/chat";
-import { DEFAULT_ASSISTANT } from "../../../lib/default-assistant";
+import { GROUP_ASSISTANT } from "../../../lib/default-assistant";
 import { useGroupMemberResolver } from "../../../hooks/useGroupMemberResolver";
 import { useGroupsStore } from "../../../stores/groups";
 import { RolePill } from "../../ui/RolePill";
@@ -107,10 +107,10 @@ export function AssistantMessage() {
       ? (s.groups.find((group) => group.id === currentGroupId)?.members ?? null)
       : null,
   );
-  /** 正文高亮 @成员 用的姓名清单（含通用助手，按姓名长度排序由插件处理） */
+  /** 正文高亮 @成员 用的姓名清单（含群聊固定成员 Claude，按姓名长度排序由插件处理） */
   const mentionNames = useMemo(() => {
     if (!isGroupChat) return undefined;
-    const names = new Set<string>([DEFAULT_ASSISTANT.name]);
+    const names = new Set<string>([GROUP_ASSISTANT.name]);
     for (const item of groupMembers ?? []) {
       const name = item.name.trim();
       if (name) names.add(name);
@@ -132,7 +132,13 @@ export function AssistantMessage() {
         ? t("chat.employee.loading")
         : member?.status === "missing"
           ? t("chat.employee.removed")
-          : DEFAULT_ASSISTANT.name;
+          : GROUP_ASSISTANT.name;
+  const responderRole =
+    member?.status === "resolved"
+      ? member.role
+      : member
+        ? undefined
+        : GROUP_ASSISTANT.role;
   /*
    * 群聊回复把「过程」与「正文」拆开：思考、工具调用、子代理统一收进
    * 默认折叠的「过程分析」，消息流里只露出最终正文，避免多人同时作答时
@@ -204,8 +210,8 @@ export function AssistantMessage() {
             <span className="ui-type-item font-semibold leading-tight text-text">
               {responderName}
             </span>
-            {employee?.role && (
-              <RolePill role={employee.role} maxWidth="max-w-48" />
+            {responderRole && (
+              <RolePill role={responderRole} maxWidth="max-w-48" />
             )}
           </div>
         )}

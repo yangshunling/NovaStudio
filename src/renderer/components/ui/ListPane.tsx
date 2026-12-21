@@ -92,6 +92,8 @@ interface ListItemProps {
   /** 副标题使用等宽字体（路径 / 目录） */
   monoSubtitle?: boolean;
   trailing?: ReactNode;
+  /** trailing 的垂直对齐：默认与整行居中；title 时与标题同一行（如时间） */
+  trailingAlign?: "center" | "title";
   active?: boolean;
   onClick?: () => void;
   onContextMenu?: (event: MouseEvent) => void;
@@ -115,6 +117,7 @@ export function ListItem({
   subtitle,
   monoSubtitle = false,
   trailing,
+  trailingAlign = "center",
   active = false,
   onClick,
   onContextMenu,
@@ -193,13 +196,26 @@ export function ListItem({
         )}
 
         <span className="min-w-0 flex-1">
-          <span
-            className={`block truncate ui-type-item ${
-              active ? "font-medium" : ""
-            }`}
-          >
-            {title}
-          </span>
+          {trailingAlign === "title" ? (
+            <span className="flex min-w-0 items-center gap-2">
+              <span
+                className={`min-w-0 flex-1 truncate ui-type-item ${
+                  active ? "font-medium" : ""
+                }`}
+              >
+                {title}
+              </span>
+              {trailing}
+            </span>
+          ) : (
+            <span
+              className={`block truncate ui-type-item ${
+                active ? "font-medium" : ""
+              }`}
+            >
+              {title}
+            </span>
+          )}
           {subtitle !== undefined && subtitle !== null && (
             <span
               className={`block truncate ${
@@ -211,7 +227,7 @@ export function ListItem({
           )}
         </span>
 
-        {trailing}
+        {trailingAlign === "center" && trailing}
       </button>
       </Tooltip>
     </div>

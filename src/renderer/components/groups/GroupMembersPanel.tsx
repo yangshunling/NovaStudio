@@ -15,7 +15,7 @@ import { toMessage } from "../../lib/utils";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { useGroupsStore } from "../../stores/groups";
 import { toast } from "../../stores/toast";
-import { DEFAULT_ASSISTANT } from "../../lib/default-assistant";
+import { GROUP_ASSISTANT } from "../../lib/default-assistant";
 import claudeAvatarUrl from "../../assets/claude.png";
 import { SearchInput } from "../ui/SearchInput";
 import { Spinner } from "../ui/Spinner";
@@ -96,8 +96,8 @@ export function GroupMembersPanel({ group }: { group: GroupSummary }) {
             {/* 固定成员：通用助手 */}
             <GroupMemberTile
               fixed
-              name={DEFAULT_ASSISTANT.name}
-              role={t("groups.members.fixedRole")}
+              name={GROUP_ASSISTANT.name}
+              role={GROUP_ASSISTANT.role}
               avatar={claudeAvatarUrl}
               avatarSize={TILE_AVATAR}
               title={t("groups.members.fixedBadge")}

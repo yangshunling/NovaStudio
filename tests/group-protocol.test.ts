@@ -68,7 +68,7 @@ test("协作交接提示词包含成员名、下一步规则与步数上限提�
     emptyOutput: false,
     hop: 1,
   });
-  assert.ok(prompt.includes("@通用助手"));
+  assert.ok(prompt.includes("@Claude"));
   assert.ok(prompt.includes("产品经理"));
   assert.ok(prompt.includes("@"));
   assert.ok(prompt.includes("不要出现 @ 符号"));

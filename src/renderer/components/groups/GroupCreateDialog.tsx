@@ -18,7 +18,7 @@ import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { useChatStore } from "../../stores/chat";
 import { useGroupsStore } from "../../stores/groups";
 import { toast } from "../../stores/toast";
-import { DEFAULT_ASSISTANT } from "../../lib/default-assistant";
+import { GROUP_ASSISTANT } from "../../lib/default-assistant";
 import claudeAvatarUrl from "../../assets/claude.png";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Button } from "../ui/Button";
@@ -199,7 +199,7 @@ export function GroupCreateDialog({
                 draggable={false}
                 className="h-5 w-5 rounded-md object-cover"
               />
-              <span className="max-w-28 truncate">{DEFAULT_ASSISTANT.name}</span>
+              <span className="max-w-28 truncate">{GROUP_ASSISTANT.name}</span>
               <span className="rounded-full bg-accent/15 px-1.5 py-px text-accent">
                 {t("groups.members.fixedBadge")}
               </span>
