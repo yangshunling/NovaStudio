@@ -16,7 +16,7 @@ export type EmojiCategoryId =
   | "activity"
   | "objects";
 
-export interface EmojiCategory {
+interface EmojiCategory {
   readonly id: EmojiCategoryId;
   /** 分类图标（取该分类里某个表情的 Unicode 字符） */
   readonly icon: string;

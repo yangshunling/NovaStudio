@@ -261,6 +261,5 @@ export const assets = {
   "assets.main.assets.skillBadDir": "技能「{{name}}」目录名不合法，已忽略。",
   "assets.emp.defaultAssistantName": "通用助手",
   "assets.emp.defaultAssistantDetail": "默认对话 · Agent 全局配置",
-  "assets.emp.switchDeferred": "已切换回答者，本轮运行结束后生效",
   "assets.main.kb.warnEntry": "{{name}}：{{error}}",
 } as const;

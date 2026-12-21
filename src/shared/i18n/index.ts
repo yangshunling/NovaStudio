@@ -9,7 +9,6 @@
 import {
   DEFAULT_LOCALE,
   DICTIONARIES,
-  LOCALE_META,
   LOCALE_OPTIONS,
   LOCALES,
   intlLocaleOf,
@@ -17,14 +16,7 @@ import {
 } from "./locales/registry.ts";
 import type { TranslationKey } from "./locales/zh-CN/index.ts";
 
-export {
-  DEFAULT_LOCALE,
-  LOCALE_META,
-  LOCALE_OPTIONS,
-  LOCALES,
-  intlLocaleOf,
-  type Locale,
-};
+export { DEFAULT_LOCALE, LOCALE_OPTIONS, intlLocaleOf, type Locale };
 
 export type TranslationParams = Record<string, string | number>;
 export type { TranslationKey };

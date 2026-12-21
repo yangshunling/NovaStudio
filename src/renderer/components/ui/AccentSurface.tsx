@@ -13,7 +13,7 @@
 
 import type { LucideIcon } from "lucide-react";
 
-export type AccentToneKey = "accent" | "teal" | "amber" | "rose" | "moss" | "sky";
+type AccentToneKey = "accent" | "teal" | "amber" | "rose" | "moss" | "sky";
 
 export interface AccentTone {
   icon: string;

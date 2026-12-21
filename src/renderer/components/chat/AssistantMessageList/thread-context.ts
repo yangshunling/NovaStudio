@@ -4,7 +4,7 @@
  */
 import { createContext, useContext } from "react";
 
-export interface ChatThreadInfo {
+interface ChatThreadInfo {
   isGroupChat: boolean;
   groupId: string | null;
   sessionTitle: string;

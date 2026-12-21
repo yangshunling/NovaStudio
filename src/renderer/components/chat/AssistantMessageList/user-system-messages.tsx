@@ -170,10 +170,10 @@ function SystemTextPart() {
 }
 
 /** system 消息只有纯文本，保持引用稳定以命中 assistant-ui 的 components 缓存 */
-export const SYSTEM_PART_COMPONENTS = { Text: SystemTextPart };
+const SYSTEM_PART_COMPONENTS = { Text: SystemTextPart };
 
 /** 用户消息的 part 表：正文 + 随消息发送的图片 */
-export const USER_PART_COMPONENTS = {
+const USER_PART_COMPONENTS = {
   Text: UserTextPart,
   Image: UserImagePart,
   data: {

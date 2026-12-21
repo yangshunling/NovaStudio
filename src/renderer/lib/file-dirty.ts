@@ -163,7 +163,7 @@ export function listDirtyFileEntries(): Array<{
 }
 
 /** 保存指定的脏文件标签；返回第一项失败原因 */
-export async function saveDirtyFileTabs(
+async function saveDirtyFileTabs(
   tabIds: readonly string[],
 ): Promise<{ ok: boolean; error: string | null }> {
   for (const tabId of tabIds) {

@@ -63,7 +63,7 @@ const PERMISSION_DESCRIPTION_KEYS: Record<string, TranslationKey> = {
 };
 
 /** 权限模式说明文案；未知模式返回空串 */
-export function permissionModeDescription(
+function permissionModeDescription(
   value: string,
   locale: Locale = "zh-CN",
 ): string {

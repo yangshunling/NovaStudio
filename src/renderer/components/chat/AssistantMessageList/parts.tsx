@@ -67,7 +67,7 @@ export const ASSISTANT_PART_COMPONENTS = {
  * 是否位于「过程分析」面板内：面板里的思考块、工具卡片一律折叠，
  * 由用户按需逐条点开，避免展开过程分析后内容一次性铺满屏幕。
  */
-export const ProcessPanelContext = createContext(false);
+const ProcessPanelContext = createContext(false);
 
 /**
  * 群聊成员姓名列表：正文里的 @姓名 据此渲染成强调样式的提及。

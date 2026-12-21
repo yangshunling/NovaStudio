@@ -82,7 +82,6 @@ export const workspaces = {
   // 主进程：文件 / 项目 / 终端 / 查看器
   // ---------------------------------------------------------------------------
   "workspaces.files.errors.notRegularFile": "目标不是普通文件",
-  "workspaces.files.errors.previewTooLarge": "文件过大，未生成预览",
   "workspaces.files.errors.missingPath": "缺少文件路径",
   "workspaces.files.errors.externallyModified":
     "文件已被外部修改，请重新读取后再决定是否覆盖",

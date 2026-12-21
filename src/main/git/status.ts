@@ -11,20 +11,13 @@ import type {
   GitStatusSummary,
 } from "../../shared/types";
 import type { GitFileStatus as GitFileDetail } from "../../shared/git";
-import { invalidateGitCaches, readStatusDetail } from "./detail";
+import { readStatusDetail } from "./detail";
 
 const EMPTY_STATUS: GitStatusSummary = {
   available: false,
   branch: null,
   files: [],
 };
-
-/**
- * 兼容旧导出：状态缓存已与 detail.ts 合并，统一由 `invalidateGitCaches` 清理。
- */
-export function invalidateGitStatusCache(cwd?: string): void {
-  invalidateGitCaches(cwd);
-}
 
 export async function readGitStatus(cwd: string): Promise<GitStatusSummary> {
   if (!cwd) return EMPTY_STATUS;

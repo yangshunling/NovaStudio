@@ -263,6 +263,5 @@ export const assets: Record<keyof typeof zh, string> = {
   "assets.main.assets.skillBadDir": "La skill “{{name}}” tiene un nombre de directorio no válido; se ignoró.",
   "assets.emp.defaultAssistantName": "Asistente general",
   "assets.emp.defaultAssistantDetail": "Chat predeterminado · Configuración global del Agente",
-  "assets.emp.switchDeferred": "Respondedor cambiado; surtirá efecto cuando termine esta ejecución",
   "assets.main.kb.warnEntry": "{{name}}: {{error}}",
 };

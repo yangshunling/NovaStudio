@@ -53,7 +53,7 @@ export interface QueuedMessage {
 export const EMPTY_QUEUE: readonly QueuedMessage[] = Object.freeze([]);
 
 /** 协调器需要读写的 store 切片（与 ChatState 结构兼容） */
-export interface ChatQueueState {
+interface ChatQueueState {
   draftsBySession: Record<string, string>;
   messagesBySession: Record<string, Message[]>;
   streamingBySession: Record<string, boolean>;
@@ -74,16 +74,16 @@ export interface ChatQueueState {
   loadSessions: () => Promise<void>;
 }
 
-export type QueueStateUpdate =
+type QueueStateUpdate =
   | Partial<ChatQueueState>
   | ((state: ChatQueueState) => Partial<ChatQueueState>);
 
-export interface QueueCoordinatorDeps {
+interface QueueCoordinatorDeps {
   getState: () => ChatQueueState;
   setState: (update: QueueStateUpdate) => void;
 }
 
-export interface DispatchPromptOptions {
+interface DispatchPromptOptions {
   reuseUserMessageId?: string;
   skipUserRecord?: boolean;
   /** 群聊：显式指派（@ 成员）时写在乐观用户消息上的结论 */

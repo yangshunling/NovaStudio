@@ -26,7 +26,7 @@ export interface WalkEntry {
   depth: number;
 }
 
-export interface WalkOptions {
+interface WalkOptions {
   /** 最大层级；root 直接子项为 0。默认 12 */
   maxDepth?: number;
   /** 最多访问多少个文件 */

@@ -22,16 +22,4 @@ export const MIGRATIONS: readonly Migration[] = [
   plainChatDefaultAnswererMigration,
 ];
 
-export { backfillSortOrder, ensureColumn } from "./helpers";
-export {
-  assertValidMigrations,
-  MIGRATIONS_TABLE,
-  runMigrations,
-} from "./runner";
-export type {
-  AppliedMigrationRow,
-  DbConnection,
-  Migration,
-  MigrationRunReport,
-  RunMigrationsOptions,
-} from "./types";
+export { runMigrations } from "./runner";

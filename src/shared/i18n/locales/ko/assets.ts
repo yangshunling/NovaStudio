@@ -263,6 +263,5 @@ export const assets: Record<keyof typeof zh, string> = {
   "assets.main.assets.skillBadDir": "스킬 「{{name}}」의 디렉터리 이름이 유효하지 않아 무시했습니다.",
   "assets.emp.defaultAssistantName": "범용 어시스턴트",
   "assets.emp.defaultAssistantDetail": "기본 대화 · Agent 전역 설정",
-  "assets.emp.switchDeferred": "답변자가 전환되었으며 이번 실행이 끝난 후 적용됩니다",
   "assets.main.kb.warnEntry": "{{name}}: {{error}}",
 };

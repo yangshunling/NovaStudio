@@ -27,7 +27,7 @@ import type {
   RunMigrationsOptions,
 } from "./types";
 
-export const MIGRATIONS_TABLE = "schema_migrations";
+const MIGRATIONS_TABLE = "schema_migrations";
 
 /** 引入迁移机制之前唯一发布过的 schema 版本（user_version = 1） */
 const LEGACY_BASELINE_VERSION = 1;
@@ -68,7 +68,7 @@ function schemaTooNew(version: number, supported: number): Error {
 }
 
 /** 迁移数组必须版本连续、从 1 开始、名称唯一 */
-export function assertValidMigrations(migrations: readonly Migration[]): void {
+function assertValidMigrations(migrations: readonly Migration[]): void {
   if (migrations.length === 0) {
     throw new Error("[db] 迁移列表为空");
   }

@@ -76,7 +76,7 @@ function memberSnapshotOf(employee: DigitalEmployee): GroupMemberSnapshot {
 }
 
 /** 可注入的宿主依赖（测试用假实现替换，生产默认走真实模块） */
-export interface ChatSenderDeps {
+interface ChatSenderDeps {
   prepareRun?: typeof defaultPrepareSessionChatRun;
   push?: Emit;
   flushEvents?: () => void;
@@ -84,7 +84,7 @@ export interface ChatSenderDeps {
 }
 
 /** agent:send 入参 */
-export interface ChatSendInput {
+interface ChatSendInput {
   sessionId: string;
   prompt: string;
   /** 聊天里展示的正文；缺省为 prompt */
@@ -104,7 +104,7 @@ export interface ChatSendInput {
   userMessageId?: string;
 }
 
-export interface ChatSender {
+interface ChatSender {
   /** 校验入参、占用会话发送位并执行本轮发送 */
   send(input: ChatSendInput): Promise<SendAgentResult>;
   /** 中断会话；准备阶段尚未启动时登记取消标记 */

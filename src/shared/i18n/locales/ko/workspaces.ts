@@ -81,8 +81,6 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.git.message.providerName": "커밋 메시지 자동 생성",
   "workspaces.git.message.changeFallback": "변경",
   "workspaces.files.errors.notRegularFile": "대상이 일반 파일이 아닙니다",
-  "workspaces.files.errors.previewTooLarge":
-    "파일이 너무 커서 미리보기를 생성하지 않았습니다",
   "workspaces.files.errors.missingPath": "파일 경로가 없습니다",
   "workspaces.files.errors.externallyModified":
     "파일이 외부에서 수정되었습니다. 다시 읽은 후 덮어쓸지 결정하세요",

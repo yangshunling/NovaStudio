@@ -19,16 +19,16 @@ import { newId } from "../../lib/utils";
 import type { AgentEvent, GroupMemberSnapshot, Message } from "@shared/types";
 import { applyUsage, type SessionUsage } from "./usage";
 
-export const TEXT_FLUSH_MS = 48;
+const TEXT_FLUSH_MS = 48;
 
 /** 批处理只关心 store 中与事件流相关的三个切片 */
-export interface EventBatcherState {
+interface EventBatcherState {
   messagesBySession: Record<string, Message[]>;
   streamingBySession: Record<string, boolean>;
   usageBySession: Record<string, SessionUsage>;
 }
 
-export interface EventBatcherDeps {
+interface EventBatcherDeps {
   getState: () => EventBatcherState;
   setState: (
     updater: (state: EventBatcherState) => Partial<EventBatcherState>,

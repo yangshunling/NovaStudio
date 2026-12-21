@@ -46,7 +46,7 @@ export interface GroupAssignmentMeta {
 }
 
 /** 群事件（成员加入 / 移出）：只用于界面展示，不送入 CLI */
-export interface GroupEventMeta {
+interface GroupEventMeta {
   type: "member_added" | "member_removed";
   employeeId: string;
 }

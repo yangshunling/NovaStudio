@@ -41,7 +41,7 @@ export interface StandaloneResultItem {
   ev: Extract<AgentEvent, { type: "tool_result" }>;
 }
 
-export interface PlainEventItem {
+interface PlainEventItem {
   kind: "event";
   ev: AgentEvent;
 }
@@ -51,7 +51,7 @@ export interface SubagentGroupItem {
   runs: SubagentRun[];
 }
 
-export type RenderItem =
+type RenderItem =
   | ToolGroupItem
   | StandaloneResultItem
   | PlainEventItem
@@ -65,7 +65,7 @@ export function isSubagentCall(
 }
 
 /** 异步委派回执自带的内部元数据文本：不应展示为执行结果 */
-export function isAsyncLaunchOutput(output: string): boolean {
+function isAsyncLaunchOutput(output: string): boolean {
   return /^Async agent launched successfully/i.test(output.trim());
 }
 

@@ -201,8 +201,6 @@ export const todos: Record<keyof typeof zh, string> = {
   // ---------------------------------------------------------------------------
   // Weekly report
   // ---------------------------------------------------------------------------
-  "todos.report.buttonTitle":
-    "Generate a weekly report from to-dos in the selected period",
   "todos.report.button": "Weekly report",
   "todos.report.period.thisWeek": "This week",
   "todos.report.period.lastWeek": "Last week",

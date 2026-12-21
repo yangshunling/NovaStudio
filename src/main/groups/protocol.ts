@@ -13,7 +13,7 @@ import type { GroupMemberSummary } from "../../shared/types";
 /** 一次用户请求内最多允许协调者连续派活的次数，防止死循环 */
 export const MAX_GROUP_DISPATCHES = 8;
 
-export interface CoordinatorDispatch {
+interface CoordinatorDispatch {
   employeeId: string;
   name: string;
 }
@@ -62,7 +62,7 @@ export function parseCoordinatorDispatch(
   return null;
 }
 
-export interface CoordinatorReviewInput {
+interface CoordinatorReviewInput {
   /** 刚完成工作的成员姓名 */
   memberName: string;
   /** 该成员本轮是否没有产出任何正文 */

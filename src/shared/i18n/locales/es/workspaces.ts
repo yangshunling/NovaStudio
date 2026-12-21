@@ -84,8 +84,6 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.git.message.changeFallback": "Cambiado",
 
   "workspaces.files.errors.notRegularFile": "El destino no es un archivo normal",
-  "workspaces.files.errors.previewTooLarge":
-    "El archivo es demasiado grande; no se generó la vista previa",
   "workspaces.files.errors.missingPath": "Falta la ruta del archivo",
   "workspaces.files.errors.externallyModified":
     "El archivo se modificó externamente. Léelo de nuevo antes de decidir si sobrescribirlo.",

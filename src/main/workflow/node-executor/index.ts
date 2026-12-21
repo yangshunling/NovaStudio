@@ -13,8 +13,4 @@
 
 export { effectiveMaxRetries, nodeRunOf } from "./attempt-helpers";
 export { createNodeExecutor } from "./executor";
-export type {
-  ActiveRun,
-  NodeExecutor,
-  NodeExecutorDeps,
-} from "./types";
+export type { ActiveRun, NodeExecutor } from "./types";

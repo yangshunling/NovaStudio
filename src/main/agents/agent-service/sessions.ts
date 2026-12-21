@@ -41,7 +41,7 @@ export function isEmployeeInUse(
  * run() 在写库完成后才从 running 表移除记录，因此这里是可靠的同步点。
  * 超时后仍继续清理：极端情况下宁可清理失败，也不能让删除操作永远挂起。
  */
-export async function waitForIdle(
+async function waitForIdle(
   context: AgentServiceContext,
   sessionId: string,
   timeoutMs = 5000,

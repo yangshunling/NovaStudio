@@ -9,7 +9,7 @@
  * - 扫描失败时立即丢弃缓存，下一次调用会真正重试，而不是继续拿到旧错误。
  */
 
-export interface CachedList<T> {
+interface CachedList<T> {
   /** 取列表；TTL 内直接复用上一次扫描 */
   get: () => Promise<T>;
   /** 写操作后调用：下一次 get 重新扫描 */

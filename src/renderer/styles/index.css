@@ -525,9 +525,6 @@ select.ui-ring:focus,
 /* 控件高度：与 tailwind spacing-control / control-sm 同名并存；这里补成
  * 真正的高度工具类（h-control / h-control-sm / h-control-lg）输入、按钮、
  * 下拉触发器统一使用，高度来自 --c-size-control-*。 */
-.ui-control {
-  height: var(--c-size-control);
-}
 .ui-control-sm {
   height: var(--c-size-control-sm);
 }

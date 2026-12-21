@@ -32,7 +32,7 @@ export function tabPointerHandlers({
   };
 }
 
-export interface TabMenuLabels {
+interface TabMenuLabels {
   close: string;
   closeOthers: string;
   closeLeft: string;

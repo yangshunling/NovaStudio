@@ -29,7 +29,7 @@ import type { MemoryKind } from "./types/memory.ts";
  * 使ってください、사용해줘」等）也不收录：它们在功能迭代对话里几乎每轮都会
  * 出现，命中后只会让模型白跑一趟、被诱导去记录功能细节。
  */
-export const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
+const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
   // ===== 简体中文 =====
   // 偏好 / 长期
   "以后",
@@ -211,7 +211,7 @@ export const MEMORY_TRIGGER_KEYWORDS: readonly string[] = [
  * 匹配触发词前剥离代码块 / 行内代码：
  * 代码里的 `default` / `must` / 注释字样不应被当作用户偏好信号。
  */
-export function stripCodeForTrigger(text: string): string {
+function stripCodeForTrigger(text: string): string {
   return text
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/`[^`\n]*`/g, " ");
@@ -228,7 +228,7 @@ export function matchMemoryTrigger(text: string): string | null {
   return null;
 }
 
-export interface MemoryArchivePromptInput {
+interface MemoryArchivePromptInput {
   currentUser: string;
   currentAssistant: string;
   previousUser?: string;
@@ -684,7 +684,7 @@ export const MEMORY_ARCHIVE_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-export type MemoryArchiveOpName = "add" | "update" | "merge" | "skip";
+type MemoryArchiveOpName = "add" | "update" | "merge" | "skip";
 
 export interface MemoryArchiveOp {
   op: MemoryArchiveOpName;
@@ -762,7 +762,7 @@ export function parseMemoryArchiveOps(raw: string): MemoryArchiveOp[] {
 }
 
 /** 归档时当前会话可用的作用域上下文 */
-export interface MemoryArchiveScopeContext {
+interface MemoryArchiveScopeContext {
   hasProject: boolean;
   hasEmployee: boolean;
 }

@@ -240,7 +240,7 @@ function pickNumber(
 }
 
 /** CLI 任务状态 → 宿主展示状态 */
-export function mapSubagentStatus(raw: unknown): SubagentStatus {
+function mapSubagentStatus(raw: unknown): SubagentStatus {
   const value = typeof raw === "string" ? raw.toLowerCase() : "";
   if (value === "completed" || value === "complete" || value === "success") {
     return "completed";
@@ -269,7 +269,7 @@ export function mapSubagentStatus(raw: unknown): SubagentStatus {
  * 解析 <task-notification> 文本（会话 JSONL 与部分 stream-json 的 user 消息形态）。
  * 不是通知文本时返回 null。
  */
-export function parseTaskNotification(text: string): {
+function parseTaskNotification(text: string): {
   taskId?: string;
   toolUseId?: string;
   status?: string;
@@ -297,7 +297,7 @@ export function parseTaskNotification(text: string): {
 }
 
 /** 从 user 消息的 content 里抽取所有 text 块拼成文本（用于识别通知） */
-export function userMessageText(content: unknown): string {
+function userMessageText(content: unknown): string {
   if (typeof content === "string") return content;
   return resultText(content);
 }
@@ -324,7 +324,7 @@ export function mapTaskNotificationText(content: unknown): AgentEvent | null {
  * Agent 工具异步启动的回执文本里带 agentId。
  * 只有 tool_use_result 缺失时才会用到这条兜底路径。
  */
-export function parseAsyncAgentLaunch(text: string): {
+function parseAsyncAgentLaunch(text: string): {
   agentId?: string;
   outputFile?: string;
 } | null {

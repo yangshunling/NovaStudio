@@ -26,7 +26,7 @@ import type { CommitTextareaHandle, SelectedFile } from "./types";
 
 type GitActionResult = { ok: boolean; error?: string; output?: string } | null;
 
-export interface UseGitActionsOptions {
+interface UseGitActionsOptions {
   project: Project;
   status: GitStatusDetail | null;
   staged: GitFileStatus[];

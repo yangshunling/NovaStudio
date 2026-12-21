@@ -136,7 +136,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.composer.shortcut.send": "メッセージを送信",
   "chat.composer.shortcut.newline": "改行",
   "chat.composer.shortcut.pasteImage": "画像を貼り付け",
-  "chat.composer.shortcut.pickEmployee": "デジタル社員を選択",
   "chat.composer.shortcut.reference": "ファイル / スキル / ナレッジベースを参照",
   "chat.composer.shortcut.dragFile": "ファイルをドロップ",
   "chat.composer.shortcut.addFileReference": "ファイル参照として追加",
@@ -156,7 +155,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.composer.queue.sendNextTitle": "一時保管の次のメッセージを今すぐ送信",
   "chat.composer.queue.resume": "送信を再開",
   "chat.composer.queue.remove": "一時保管から削除",
-  "chat.composer.removeReferenceTitle": "{{name}} を削除",
   "chat.composer.removeReferenceAria": "参照 {{name}} を削除",
   "chat.composer.pendingImageAlt": "送信待ちの画像",
   "chat.composer.removeImage": "画像を削除",
@@ -200,7 +198,6 @@ export const chat: Record<keyof typeof zh, string> = {
   // デジタル社員セレクター
   // ---------------------------------------------------------------------------
   "chat.employee.fallbackRole": "デジタル社員",
-  "chat.employee.invalid": "社員が無効になりました",
   "chat.employee.loading": "メンバー",
   "chat.employee.removed": "削除済みメンバー",
   "chat.selector.runningSwitchHint": "このターンは実行中です。切り替えは次のターンから反映されます",

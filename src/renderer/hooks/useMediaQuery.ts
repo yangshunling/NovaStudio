@@ -11,7 +11,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 
 /** 窄屏媒体查询：窗口宽度 800–1023px 命中 */
-export const NARROW_VIEWPORT_QUERY = "(max-width: 1023px)";
+const NARROW_VIEWPORT_QUERY = "(max-width: 1023px)";
 
 function getMatchMedia(query: string): MediaQueryList | null {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
@@ -20,7 +20,7 @@ function getMatchMedia(query: string): MediaQueryList | null {
   return window.matchMedia(query);
 }
 
-export function useMediaQuery(query: string): boolean {
+function useMediaQuery(query: string): boolean {
   const subscribe = useCallback(
     (onStoreChange: () => void) => {
       const mql = getMatchMedia(query);

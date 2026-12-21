@@ -10,7 +10,7 @@ import { create } from "zustand";
 import type { InputImage } from "@shared/types";
 import type { MentionReference } from "../components/chat/MentionPicker";
 
-export type ComposerDraftImage = InputImage & { id: string };
+type ComposerDraftImage = InputImage & { id: string };
 
 type Updater<T> = T[] | ((previous: T[]) => T[]);
 

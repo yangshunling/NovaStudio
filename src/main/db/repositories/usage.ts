@@ -24,7 +24,7 @@ const USAGE_FILTER_ALL = "all";
 export const USAGE_FILTER_NONE = "__none__";
 export const USAGE_FILTER_DEFAULT_MODEL = "__default__";
 
-export interface UsageFilter {
+interface UsageFilter {
   source?: UsageSource | string | null;
   employeeId?: string | null;
   model?: string | null;

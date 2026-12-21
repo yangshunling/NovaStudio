@@ -16,10 +16,10 @@
 
 import { toast as sonnerToast } from "sonner";
 
-export type ToastTone = "success" | "error" | "info";
+type ToastTone = "success" | "error" | "info";
 
 /** 提醒里的内联动作（例如「撤销」「重试」）：点击后执行并关闭这条提醒 */
-export interface ToastAction {
+interface ToastAction {
   label: string;
   onClick: () => void;
 }

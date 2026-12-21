@@ -64,7 +64,7 @@ function normalizeGroupName(raw: string): string {
 }
 
 /** 把群与会话组装成渲染层使用的摘要；会话缺失时返回 null */
-export function buildGroupSummary(
+function buildGroupSummary(
   ctx: DbContext,
   group: Group,
 ): GroupSummary | null {
@@ -125,11 +125,7 @@ export function listGroupSummaries(ctx: DbContext): GroupSummary[] {
     .sort((a, b) => b.session.updatedAt - a.session.updatedAt);
 }
 
-export function getGroupSummary(ctx: DbContext, groupId: string): GroupSummary {
-  return requireGroupSummary(ctx, groupId);
-}
-
-export interface CreateGroupInput {
+interface CreateGroupInput {
   name: string;
   /** 必选：团队必须绑定工作区，成员的产物写入该目录 */
   projectId: string;

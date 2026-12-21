@@ -25,7 +25,7 @@ import { t } from "../i18n";
 import { errorMessage } from "../../shared/error";
 import { isSessionPreparing } from "./active-sends";
 
-export interface SetSessionProjectInput {
+interface SetSessionProjectInput {
   ctx: DbContext;
   service: AgentService;
   sessionId: string;

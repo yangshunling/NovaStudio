@@ -14,14 +14,14 @@ import { useChatStore } from "../stores/chat";
 import { useGroupsStore } from "../stores/groups";
 import { useEmployeesStore } from "../stores/employees";
 
-export interface ResolvedGroupMember {
+interface ResolvedGroupMember {
   employeeId: string;
   name: string;
   role: string;
   avatar: string | null;
 }
 
-export type GroupMemberResolution =
+type GroupMemberResolution =
   | ({ status: "resolved" } & ResolvedGroupMember)
   | { status: "loading" }
   | { status: "missing" };

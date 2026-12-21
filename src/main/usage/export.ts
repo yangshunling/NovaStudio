@@ -2,12 +2,12 @@
  * 用量导出参数校验（与 Electron / 文件系统解耦，便于单测）
  */
 
-export interface UsageExportInput {
+interface UsageExportInput {
   fileName: string;
   data: Uint8Array;
 }
 
-export interface ValidatedUsageExport {
+interface ValidatedUsageExport {
   fileName: string;
   data: Uint8Array;
 }

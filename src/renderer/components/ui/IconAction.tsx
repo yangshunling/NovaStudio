@@ -19,8 +19,8 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { Tooltip } from "./Tooltip";
 
-export type IconActionSize = "xs" | "sm" | "md";
-export type IconActionTone = "muted" | "accent" | "error" | "success" | "plain";
+type IconActionSize = "xs" | "sm" | "md";
+type IconActionTone = "muted" | "accent" | "error" | "success" | "plain";
 
 const SIZE_CLASS: Record<IconActionSize, string> = {
   /** 20px：行内 / 角标 */
@@ -40,7 +40,7 @@ const TONE_CLASS: Record<IconActionTone, string> = {
   plain: "",
 };
 
-export interface IconActionProps
+interface IconActionProps
   extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
   icon: ReactNode;
   /** 无障碍名称，同时作为默认 Tooltip 文案 */

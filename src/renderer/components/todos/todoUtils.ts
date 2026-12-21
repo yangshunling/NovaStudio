@@ -34,7 +34,7 @@ const DUE_BUCKET_ORDER: DueBucket[] = [
   "none",
 ];
 
-export function dueBucketLabel(
+function dueBucketLabel(
   bucket: DueBucket,
   locale: Locale = "zh-CN",
 ): string {

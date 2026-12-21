@@ -16,7 +16,7 @@ import { ipc } from "../../lib/ipc";
 import { shortPath } from "../../lib/utils";
 import { translate, type Locale } from "@shared/i18n";
 
-export interface WorkspaceMenuItem {
+interface WorkspaceMenuItem {
   key: string;
   kind: "default" | "project" | "manage";
   /** 工作区 id；默认项 / 管理项为 null */

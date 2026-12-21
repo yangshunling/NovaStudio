@@ -24,19 +24,19 @@ import { isIgnoredName } from "./ignore";
 /** 同一目录事件的合并窗口 */
 const DEBOUNCE_MS = 250;
 
-export interface WorkspaceWatcherEvent {
+interface WorkspaceWatcherEvent {
   projectId: string;
   dirs: string[];
 }
 
-export interface WorkspaceWatcherDeps {
+interface WorkspaceWatcherDeps {
   /** 按项目 id 查询工作区根目录；项目不存在返回 null */
   getProjectCwd: (projectId: string) => string | null;
   /** 推送目录变化事件（由装配层接入 IPC 推送） */
   emit: (event: WorkspaceWatcherEvent) => void;
 }
 
-export interface WorkspaceWatcher {
+interface WorkspaceWatcher {
   setWatchDirs(projectId: string, dirs: string[]): Promise<void>;
   closeAllWorkspaceWatchers(): void;
 }

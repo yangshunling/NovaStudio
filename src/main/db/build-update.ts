@@ -7,7 +7,7 @@
  * 把「字段 → 列名」映射集中成一张表，避免每加一个字段就手写一组
  * if / push；未传的字段保持原值（undefined 表示不更新，null 表示写入 NULL）。
  */
-export interface UpdateStatement {
+interface UpdateStatement {
   /** `status = ?, error = ?` */
   set: string;
   values: unknown[];

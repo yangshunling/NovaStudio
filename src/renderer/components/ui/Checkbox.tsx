@@ -13,7 +13,7 @@ import type { InputHTMLAttributes } from "react";
 import { Check } from "lucide-react";
 import { cn } from "../../lib/cn";
 
-export interface CheckboxProps
+interface CheckboxProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "size"> {
   size?: "sm" | "md";
 }

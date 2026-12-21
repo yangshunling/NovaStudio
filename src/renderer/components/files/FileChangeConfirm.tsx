@@ -14,7 +14,7 @@ import { useT } from "../../i18n";
 
 export type FileChangeAction = "save" | "discard" | "cancel";
 
-export interface FileChangeDialogTab {
+interface FileChangeDialogTab {
   id: string;
   name: string;
   canSave: boolean;

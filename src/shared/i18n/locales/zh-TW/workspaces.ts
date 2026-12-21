@@ -74,7 +74,6 @@ export const workspaces: Record<keyof typeof zh, string> = {
   // ---------------------------------------------------------------------------
  // 主程序：檔案 / 專案 / 終端機 / 檢視器
   "workspaces.files.errors.notRegularFile": "目標不是一般檔案",
-  "workspaces.files.errors.previewTooLarge": "檔案過大，未產生預覽",
   "workspaces.files.errors.missingPath": "缺少檔案路徑",
   "workspaces.files.errors.externallyModified": "檔案已被外部修改，請重新讀取後再決定是否覆寫",
   "workspaces.files.errors.editTooLarge": "檔案超過 2MB，無法在 Nova 內完整編輯，請使用系統程式開啟",

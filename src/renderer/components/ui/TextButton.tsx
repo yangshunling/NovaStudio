@@ -14,8 +14,8 @@ import { forwardRef } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cn } from "../../lib/cn";
 
-export type TextButtonTone = "muted" | "accent" | "error" | "plain";
-export type TextButtonSize = "xs" | "sm";
+type TextButtonTone = "muted" | "accent" | "error" | "plain";
+type TextButtonSize = "xs" | "sm";
 
 const TONE_CLASS: Record<TextButtonTone, string> = {
   muted: "text-text-muted hover:bg-surface-hover hover:text-text",
@@ -32,7 +32,7 @@ const SIZE_CLASS: Record<TextButtonSize, string> = {
   sm: "gap-1 rounded-md px-2 py-1 ui-type-sub",
 };
 
-export interface TextButtonProps
+interface TextButtonProps
   extends ButtonHTMLAttributes<HTMLButtonElement> {
   tone?: TextButtonTone;
   size?: TextButtonSize;

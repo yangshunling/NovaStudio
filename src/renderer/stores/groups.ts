@@ -13,7 +13,7 @@ import { newId, toMessage } from "../lib/utils";
 import { purgeSessions, useChatStore } from "./chat";
 import { useFileViewerStore } from "./fileViewer";
 
-export interface CreateGroupPayload {
+interface CreateGroupPayload {
   name: string;
   projectId: string;
   agentId: string;

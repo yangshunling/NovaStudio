@@ -12,7 +12,7 @@ import { TextArea } from "../ui/Field";
 import { useT } from "../../i18n";
 
 /** 编辑器文本域的默认最小高度 */
-export const EDITOR_MIN_HEIGHT_CLASS = "min-h-[300px]";
+const EDITOR_MIN_HEIGHT_CLASS = "min-h-[300px]";
 /** 抽屉内文档编辑器的最小高度 */
 export const EDITOR_DRAWER_MIN_HEIGHT_CLASS = "min-h-[420px]";
 

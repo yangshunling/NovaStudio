@@ -144,7 +144,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.composer.shortcut.send": "Send message",
   "chat.composer.shortcut.newline": "New line",
   "chat.composer.shortcut.pasteImage": "Paste image",
-  "chat.composer.shortcut.pickEmployee": "Pick a digital employee",
   "chat.composer.shortcut.reference": "Reference a file / skill / knowledge base",
   "chat.composer.shortcut.dragFile": "Drop a file",
   "chat.composer.shortcut.addFileReference": "Add as a file reference",
@@ -164,7 +163,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.composer.queue.sendNextTitle": "Send the next queued message now",
   "chat.composer.queue.resume": "Resume sending",
   "chat.composer.queue.remove": "Remove from queue",
-  "chat.composer.removeReferenceTitle": "Remove {{name}}",
   "chat.composer.removeReferenceAria": "Remove reference {{name}}",
   "chat.composer.pendingImageAlt": "Image to send",
   "chat.composer.removeImage": "Remove image",
@@ -211,7 +209,6 @@ export const chat: Record<keyof typeof zh, string> = {
   // Digital employee selector
   // ---------------------------------------------------------------------------
   "chat.employee.fallbackRole": "Digital employee",
-  "chat.employee.invalid": "Employee unavailable",
   "chat.employee.loading": "Member",
   "chat.employee.removed": "Removed member",
   "chat.selector.runningSwitchHint":

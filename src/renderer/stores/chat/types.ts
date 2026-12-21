@@ -14,7 +14,7 @@ import type { QueueCoordinator, QueuedMessage } from "./queueCoordinator";
 import type { SessionUsage } from "./usage";
 
 /** 主视图标识：state 与 setter 共用，避免联合类型各写一份 */
-export type ViewMode =
+type ViewMode =
   | "chat"
   | "groups"
   | "todos"
@@ -225,7 +225,7 @@ export interface ChatActions {
 
 export interface ChatState extends ChatStateData, ChatActions {}
 
-export type ChatSet = (
+type ChatSet = (
   partial:
     | ChatState
     | Partial<ChatState>

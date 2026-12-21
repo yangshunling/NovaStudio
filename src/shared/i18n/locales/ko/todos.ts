@@ -139,7 +139,6 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.stats.dayTooltip": "{{day}}, {{count}}개 완료",
   "todos.error.titleEmpty": "할 일 내용은 비워 둘 수 없습니다",
   "todos.error.titleTooLong": "할 일 내용은 {{max}}자를 초과할 수 없습니다",
-  "todos.report.buttonTitle": "선택한 기간의 할 일로 주간 보고서 생성",
   "todos.report.button": "주간 보고서 생성",
   "todos.report.period.thisWeek": "이번 주",
   "todos.report.period.lastWeek": "지난주",

@@ -283,7 +283,6 @@ export const workflows: Record<keyof typeof zh, string> = {
   "workflows.editor.back": "Back",
   "workflows.editor.unsavedTitle": "Changes not saved; press Ctrl/Cmd + S to save",
   "workflows.editor.unsavedBadge": "Unsaved",
-  "workflows.editor.workspaceSelectTitle": "The workspace determines the artifact directory; changes take effect after saving",
   "workflows.editor.workspaceUnassignedSelect": "Unassigned · choose a workspace…",
   "workflows.editor.workspaceUnassignedNoWorkspace": "Unassigned · create a workspace first",
   "workflows.editor.undoTitle": "Undo (Ctrl/Cmd + Z)",

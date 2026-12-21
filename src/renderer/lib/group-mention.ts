@@ -8,7 +8,7 @@
 
 import type { GroupMemberSummary } from "@shared/types";
 
-export interface MentionCandidate {
+interface MentionCandidate {
   id: string | null;
   name: string;
 }

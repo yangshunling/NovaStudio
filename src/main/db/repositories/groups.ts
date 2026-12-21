@@ -53,7 +53,7 @@ export function renameGroupRow(ctx: DbContext, id: string, name: string): void {
   });
 }
 
-export function touchGroupRow(ctx: DbContext, id: string): void {
+function touchGroupRow(ctx: DbContext, id: string): void {
   ctx.prepare("UPDATE groups SET updated_at = ? WHERE id = ?").run(Date.now(), id);
 }
 

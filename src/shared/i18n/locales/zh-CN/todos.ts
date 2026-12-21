@@ -190,7 +190,6 @@ export const todos = {
   // ---------------------------------------------------------------------------
   // 周报
   // ---------------------------------------------------------------------------
-  "todos.report.buttonTitle": "根据选定周期的待办生成周报",
   "todos.report.button": "生成周报",
   "todos.report.period.thisWeek": "本周",
   "todos.report.period.lastWeek": "上周",

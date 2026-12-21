@@ -12,14 +12,14 @@
 import { useCallback, useState } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 
-export interface ContextMenuSpot<T> {
+interface ContextMenuSpot<T> {
   /** 菜单附带的业务对象；无对象的菜单传 null */
   value: T;
   x: number;
   y: number;
 }
 
-export interface ContextMenuController<T> {
+interface ContextMenuController<T> {
   /** 打开中的菜单；null 表示关闭 */
   menu: ContextMenuSpot<T> | null;
   /** 在视口坐标打开 */

@@ -64,7 +64,7 @@ function readStoredWidth(): number | null {
 }
 
 /** 文件预览标签的最小结构：删除文件 / 目录时用于清理指向它的标签 */
-export interface WorkspacePanelFileTab {
+interface WorkspacePanelFileTab {
   id: string;
   projectId: string;
   relativePath: string;

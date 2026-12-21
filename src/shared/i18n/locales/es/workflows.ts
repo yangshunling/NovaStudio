@@ -283,7 +283,6 @@ export const workflows: Record<keyof typeof zh, string> = {
   "workflows.editor.back": "Volver",
   "workflows.editor.unsavedTitle": "Cambios sin guardar; pulsa Ctrl/Cmd + S para guardar",
   "workflows.editor.unsavedBadge": "Sin guardar",
-  "workflows.editor.workspaceSelectTitle": "El espacio de trabajo determina el directorio de artefactos; los cambios surten efecto al guardar",
   "workflows.editor.workspaceUnassignedSelect": "Sin asignar · elige un espacio de trabajo…",
   "workflows.editor.workspaceUnassignedNoWorkspace": "Sin asignar · crea primero un espacio de trabajo",
   "workflows.editor.undoTitle": "Deshacer (Ctrl/Cmd + Z)",

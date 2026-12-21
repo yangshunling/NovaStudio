@@ -10,7 +10,7 @@ import { useChatStore } from "../../stores/chat";
 import { useFileViewerStore } from "../../stores/fileViewer";
 import { WorkspacePanel, type WorkspacePanelProps } from "./WorkspacePanel";
 
-export type WorkspacePanelContainerProps = Omit<
+type WorkspacePanelContainerProps = Omit<
   WorkspacePanelProps,
   | "chatProjectId"
   | "onShowWorkspaceChange"

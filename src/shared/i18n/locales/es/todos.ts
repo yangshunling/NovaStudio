@@ -201,8 +201,6 @@ export const todos: Record<keyof typeof zh, string> = {
   // ---------------------------------------------------------------------------
   // Weekly report
   // ---------------------------------------------------------------------------
-  "todos.report.buttonTitle":
-    "Generar un informe semanal a partir de las tareas pendientes del período seleccionado",
   "todos.report.button": "Informe semanal",
   "todos.report.period.thisWeek": "Esta semana",
   "todos.report.period.lastWeek": "Semana pasada",

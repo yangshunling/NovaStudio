@@ -73,7 +73,6 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.git.message.changeFallback": "変更",
 
   "workspaces.files.errors.notRegularFile": "対象は通常のファイルではありません",
-  "workspaces.files.errors.previewTooLarge": "ファイルが大きすぎるため、プレビューを生成しませんでした",
   "workspaces.files.errors.missingPath": "ファイルパスが指定されていません",
   "workspaces.files.errors.externallyModified":
     "ファイルが外部で変更されました。読み込み直してから上書きするか判断してください",
