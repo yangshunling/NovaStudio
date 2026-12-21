@@ -109,3 +109,17 @@ export function NovaAvatar({ className = "" }: { className?: string }) {
     </Tooltip>
   );
 }
+
+/** 通用助手品牌小图标（下拉选项 / 表单里使用，尺寸由调用方指定） */
+export function AssistantIcon({ size = 20 }: { size?: number }) {
+  return (
+    <img
+      src={claudeAvatarUrl}
+      alt=""
+      width={size}
+      height={size}
+      draggable={false}
+      className="rounded-full object-cover"
+    />
+  );
+}

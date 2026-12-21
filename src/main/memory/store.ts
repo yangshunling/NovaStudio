@@ -10,11 +10,11 @@
  * 只由主进程写入；Agent 不允许直接编辑。文件失败不影响数据库写入。
  */
 
-import { existsSync } from "fs";
-import { mkdir, rename, rm, writeFile } from "fs/promises";
+import { mkdir, rm } from "fs/promises";
 import { dirname, join } from "path";
 import { DATA_DIR } from "../utils/paths";
 import { createSerialQueue } from "../utils/serial-queue";
+import { writeFileAtomic } from "../utils/fs";
 import type { DbContext } from "../db/context";
 import { listActiveMemories } from "../db/repositories/memories";
 import { getProject } from "../db/repositories/projects";
@@ -26,7 +26,7 @@ import type {
 } from "../../shared/types";
 
 /** 文件里的分类标题（prompt 与物化文件共用同一套中文标题） */
-export const MEMORY_KIND_TITLES: Record<MemoryKind, string> = {
+const MEMORY_KIND_TITLES: Record<MemoryKind, string> = {
   identity: "身份与背景",
   communication: "沟通与表达",
   collaboration: "协作方式",
@@ -43,7 +43,7 @@ export const MEMORY_KIND_TITLES: Record<MemoryKind, string> = {
 };
 
 /** 项目记忆分类标题 */
-export const PROJECT_MEMORY_KIND_TITLES: Partial<
+const PROJECT_MEMORY_KIND_TITLES: Partial<
   Record<MemoryKind, string>
 > = {
   convention: "项目约定",
@@ -55,7 +55,7 @@ export const PROJECT_MEMORY_KIND_TITLES: Partial<
 };
 
 /** 提示词中的分类展示顺序：纠偏、协作优先（全局记忆） */
-export const MEMORY_PROMPT_KIND_ORDER: readonly MemoryKind[] = [
+const MEMORY_PROMPT_KIND_ORDER: readonly MemoryKind[] = [
   "feedback",
   "collaboration",
   "communication",
@@ -66,7 +66,7 @@ export const MEMORY_PROMPT_KIND_ORDER: readonly MemoryKind[] = [
 ];
 
 /** 项目记忆分类展示顺序：约定与决策优先 */
-export const PROJECT_MEMORY_PROMPT_KIND_ORDER: readonly MemoryKind[] = [
+const PROJECT_MEMORY_PROMPT_KIND_ORDER: readonly MemoryKind[] = [
   "convention",
   "decision",
   "pitfall",
@@ -95,7 +95,7 @@ export function memoryKindTitleFor(
   return MEMORY_KIND_TITLES[kind];
 }
 
-export function memoryRootDir(): string {
+function memoryRootDir(): string {
   return join(DATA_DIR, "memory");
 }
 
@@ -115,7 +115,7 @@ export function globalMemoryFilePath(): string {
 }
 
 /** 按分类分组渲染全量 active 记忆的 Markdown */
-export function renderMemoryMarkdown(
+function renderMemoryMarkdown(
   items: readonly MemoryItem[],
   scope: MemoryScope = GLOBAL_SCOPE,
   projectName?: string,
@@ -173,18 +173,6 @@ export function renderMemoryMarkdown(
   return lines.join("\n");
 }
 
-async function writeFileAtomic(path: string, content: string): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  const temp = `${path}.${process.pid}.${Date.now()}.tmp`;
-  try {
-    await writeFile(temp, content, "utf8");
-    await rename(temp, path);
-  } catch (err) {
-    await rm(temp, { force: true }).catch(() => {});
-    throw err;
-  }
-}
-
 /**
  * 物化写入队列：按文件路径串行。
  *
@@ -214,24 +202,13 @@ export async function materializeScopeMemory(
       }
       const items = listActiveMemories(ctx, scope);
       const content = renderMemoryMarkdown(items, scope, projectName);
-      await writeFileAtomic(memoryFilePath(scope), content);
+      const file = memoryFilePath(scope);
+      await mkdir(dirname(file), { recursive: true });
+      await writeFileAtomic(file, content);
     } catch (err) {
       console.warn(`[memory] 重建 ${scope.kind} 记忆文件失败：`, err);
     }
   });
-}
-
-export async function removeGlobalMemoryFile(): Promise<void> {
-  await rm(globalMemoryFilePath(), { force: true }).catch(() => {});
-}
-
-export function globalMemoryFileExists(): boolean {
-  return existsSync(globalMemoryFilePath());
-}
-
-/** 判断任意作用域的物化文件是否存在 */
-export function scopeMemoryFileExists(scope: MemoryScope): boolean {
-  return existsSync(memoryFilePath(scope));
 }
 
 /** 删除某作用域的物化文件（如工作区删除时） */

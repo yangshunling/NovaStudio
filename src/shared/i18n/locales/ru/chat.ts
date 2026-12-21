@@ -144,7 +144,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.composer.shortcut.send": "Отправить сообщение",
   "chat.composer.shortcut.newline": "Новая строка",
   "chat.composer.shortcut.pasteImage": "Вставить изображение",
-  "chat.composer.shortcut.pickEmployee": "Выбрать цифрового сотрудника",
   "chat.composer.shortcut.reference": "Сослаться на файл / навык / базу знаний",
   "chat.composer.shortcut.dragFile": "Перетащить файл",
   "chat.composer.shortcut.addFileReference": "Добавить как ссылку на файл",
@@ -164,7 +163,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.composer.queue.sendNextTitle": "Отправить следующее сообщение из очереди сейчас",
   "chat.composer.queue.resume": "Возобновить отправку",
   "chat.composer.queue.remove": "Удалить из очереди",
-  "chat.composer.removeReferenceTitle": "Удалить {{name}}",
   "chat.composer.removeReferenceAria": "Удалить ссылку {{name}}",
   "chat.composer.pendingImageAlt": "Изображение к отправке",
   "chat.composer.removeImage": "Удалить изображение",
@@ -211,7 +209,6 @@ export const chat: Record<keyof typeof zh, string> = {
   // Digital employee selector
   // ---------------------------------------------------------------------------
   "chat.employee.fallbackRole": "Цифровой сотрудник",
-  "chat.employee.invalid": "Сотрудник недоступен",
   "chat.employee.loading": "Участник",
   "chat.employee.removed": "Участник удалён",
   "chat.selector.runningSwitchHint":
@@ -522,6 +519,8 @@ export const chat: Record<keyof typeof zh, string> = {
     "В сеансе автоматизации нельзя изменить модель",
   "chat.session.error.cannotSwitchWorkspace":
     "В сеансах рабочих процессов / автоматизации нельзя сменить рабочую область",
+  "chat.session.error.importHistoryFailed":
+    "Не удалось импортировать историю предыдущего сеанса перед сменой рабочей области: {{error}}",
   "chat.session.error.runningCannotSwitchWorkspace":
     "Сеанс выполняется. Остановите его перед сменой рабочей области",
   "chat.session.marker.switchedWorkspace":

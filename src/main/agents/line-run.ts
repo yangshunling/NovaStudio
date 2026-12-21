@@ -62,10 +62,10 @@ interface LineRunConfig {
   keepStdinOpen?: boolean;
   /** 控制通道消息（权限询问 / 取消）；不是聊天事件，由上层处理 */
   onControlMessage?: (control: AgentControlMessage) => void;
-  /** 从一行输出中提取会话 id；返回 null 表示该行不含会话信息 */
-  extractSessionId(line: string): string | null;
-  /** 把一行输出解码为事件（可返回多个） */
-  decode(line: string): AgentEvent | AgentEvent[] | null;
+  /** 从一行输出中提取会话 id；返回 null 表示该行不含会话信息。提供 decodeLine 时可选 */
+  extractSessionId?(line: string): string | null;
+  /** 把一行输出解码为事件（可返回多个）。提供 decodeLine 时可选 */
+  decode?(line: string): AgentEvent | AgentEvent[] | null;
   /**
    * 中断前写入 stdin 的控制行（例如 CLI 的 stop_task / interrupt）。
    * 返回空数组或未提供时直接强杀进程树。
@@ -200,6 +200,7 @@ export function startLineRun(
       return;
     }
 
+    if (!config.extractSessionId || !config.decode) return;
     const sid = config.extractSessionId(line);
     if (sid) handlers.onSessionId(sid);
     const decoded = config.decode(line);

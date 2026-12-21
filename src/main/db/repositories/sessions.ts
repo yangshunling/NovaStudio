@@ -294,33 +294,44 @@ export function readSessionMessagesPage(ctx: DbContext,
   },
 ): SessionMessagePage | null {
   const limit = Math.max(1, Math.min(500, Math.round(input.limit)));
-  // 锚点必须限定在当前会话内：跨会话的消息 id 不能参与本会话的分页定位
-  const anchor = input.beforeMessageId
-    ? (ctx.prepare(
-        "SELECT timestamp, rowid FROM messages WHERE id = ? AND session_id = ?",
-      ).get(
-        input.beforeMessageId,
-        sessionId,
-      ) as { timestamp: number; rowid: number } | undefined)
-    : undefined;
-
-  const rows = anchor
-    ? (ctx.prepare(
+  let rows: any[];
+  if (input.beforeMessageId) {
+    // 锚点必须限定在当前会话内：跨会话的消息 id 不能参与本会话的分页定位
+    const anchor = ctx.prepare(
+      "SELECT timestamp, rowid FROM messages WHERE id = ? AND session_id = ?",
+    ).get(
+      input.beforeMessageId,
+      sessionId,
+    ) as { timestamp: number; rowid: number } | undefined;
+    if (anchor) {
+      rows = ctx.prepare(
         `SELECT * FROM messages
          WHERE session_id = ? AND (timestamp < ? OR (timestamp = ? AND rowid < ?))
          ORDER BY timestamp DESC, rowid DESC LIMIT ?`,
-      ).all(sessionId, anchor.timestamp, anchor.timestamp, anchor.rowid, limit + 1) as any[])
-    : input.beforeTimestamp !== undefined
-      ? (ctx.prepare(
-          `SELECT * FROM messages
-           WHERE session_id = ? AND timestamp < ?
-           ORDER BY timestamp DESC, rowid DESC LIMIT ?`,
-        ).all(sessionId, input.beforeTimestamp, limit + 1) as any[])
-      : (ctx.prepare(
-          `SELECT * FROM messages
-           WHERE session_id = ?
-           ORDER BY timestamp DESC, rowid DESC LIMIT ?`,
-        ).all(sessionId, limit + 1) as any[]);
+      ).all(sessionId, anchor.timestamp, anchor.timestamp, anchor.rowid, limit + 1) as any[];
+    } else if (input.beforeTimestamp !== undefined) {
+      rows = ctx.prepare(
+        `SELECT * FROM messages
+         WHERE session_id = ? AND timestamp < ?
+         ORDER BY timestamp DESC, rowid DESC LIMIT ?`,
+      ).all(sessionId, input.beforeTimestamp, limit + 1) as any[];
+    } else {
+      // 游标失效（消息被删 / 跨会话）：返回空页，避免回落到最新页造成重复加载
+      return { messages: [], hasMore: false };
+    }
+  } else if (input.beforeTimestamp !== undefined) {
+    rows = ctx.prepare(
+      `SELECT * FROM messages
+       WHERE session_id = ? AND timestamp < ?
+       ORDER BY timestamp DESC, rowid DESC LIMIT ?`,
+    ).all(sessionId, input.beforeTimestamp, limit + 1) as any[];
+  } else {
+    rows = ctx.prepare(
+      `SELECT * FROM messages
+       WHERE session_id = ?
+       ORDER BY timestamp DESC, rowid DESC LIMIT ?`,
+    ).all(sessionId, limit + 1) as any[];
+  }
 
   if (rows.length === 0) return null;
   const hasMore = rows.length > limit;
@@ -377,23 +388,40 @@ export function markSessionHistoryComplete(ctx: DbContext, sessionId: string): v
 }
 
 /**
- * 刷新会话索引：更新时间戳、消息计数增量；首条消息时一并写标题。
+ * 按 messages 表实际行数重算会话消息数（只统计 user / assistant，
+ * system 分隔提示不计入）。消息落库后调用，避免调用方各自加减 delta 漂移。
+ */
+export function recountSessionMessages(ctx: DbContext, sessionId: string): void {
+  const now = Date.now();
+  ctx.prepare(
+    `UPDATE sessions
+     SET message_count = (
+           SELECT COUNT(*) FROM messages
+           WHERE session_id = ? AND role IN ('user', 'assistant')
+         ),
+         updated_at = ?
+     WHERE id = ?`,
+  ).run(sessionId, now, sessionId);
+}
+
+/**
+ * 刷新会话索引：更新时间戳，首条消息时一并写标题。
+ * 消息计数统一由 recountSessionMessages 按实际落库行数维护。
  * 对话正文不入库（由对应 Agent 的 provider 回放）。
  */
 export function touchSession(ctx: DbContext,
   sessionId: string,
-  opts?: { title?: string; countDelta?: number },
+  opts?: { title?: string },
 ): void {
   const now = Date.now();
-  const delta = opts?.countDelta ?? 0;
   if (opts?.title) {
     ctx.prepare(
-      "UPDATE sessions SET title = ?, updated_at = ?, message_count = message_count + ? WHERE id = ?",
-    ).run(opts.title, now, delta, sessionId);
+      "UPDATE sessions SET title = ?, updated_at = ? WHERE id = ?",
+    ).run(opts.title, now, sessionId);
   } else {
     ctx.prepare(
-      "UPDATE sessions SET updated_at = ?, message_count = message_count + ? WHERE id = ?",
-    ).run(now, delta, sessionId);
+      "UPDATE sessions SET updated_at = ? WHERE id = ?",
+    ).run(now, sessionId);
   }
 }
 
@@ -480,6 +508,20 @@ export function getSessionByGroupId(ctx: DbContext, groupId: string): Session | 
   return row ? rowToSession(row) : null;
 }
 
+/** 从消息 content_json 提取最多 80 字正文摘要；没有正文返回 null */
+function previewFromContentJson(contentJson: string): string | null {
+  const content = parseJsonSafe<Message["content"] | null>(contentJson, null);
+  if (!Array.isArray(content)) return null;
+  const text = content
+    .filter((event): event is Extract<typeof event, { type: "text" }> => event.type === "text")
+    .map((event) => event.content)
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!text) return null;
+  return text.length > 80 ? `${text.slice(0, 80)}…` : text;
+}
+
 /**
  * 取会话最后一条非 system 消息的正文摘要（群列表的「最后一条消息」）。
  * 无消息时返回 null。
@@ -491,16 +533,60 @@ export function getLastMessagePreview(ctx: DbContext, sessionId: string): string
     )
     .all(sessionId) as Array<{ content_json: string }>;
   for (const row of rows) {
-    const content = parseJsonSafe<Message["content"] | null>(row.content_json, null);
-    if (!Array.isArray(content)) continue;
-    const text = content
-      .filter((event): event is Extract<typeof event, { type: "text" }> => event.type === "text")
-      .map((event) => event.content)
-      .join(" ")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (text) return text.length > 80 ? `${text.slice(0, 80)}…` : text;
+    const preview = previewFromContentJson(row.content_json);
+    if (preview) return preview;
   }
   return null;
+}
+
+/**
+ * 批量取多个会话的最后一条消息摘要（群列表用）。
+ * 用窗口函数在每个会话内只取最近 5 条，一次查询代替逐会话查询。
+ */
+export function getLastMessagePreviews(
+  ctx: DbContext,
+  sessionIds: readonly string[],
+): Map<string, string | null> {
+  const result = new Map<string, string | null>();
+  for (const id of sessionIds) result.set(id, null);
+  if (sessionIds.length === 0) return result;
+  const placeholders = sessionIds.map(() => "?").join(",");
+  const rows = ctx
+    .prepare(
+      `SELECT session_id, content_json FROM (
+         SELECT session_id, content_json,
+                ROW_NUMBER() OVER (
+                  PARTITION BY session_id ORDER BY timestamp DESC, rowid DESC
+                ) AS rn
+         FROM messages
+         WHERE role != 'system' AND session_id IN (${placeholders})
+       ) WHERE rn <= 5
+       ORDER BY session_id ASC, rn ASC`,
+    )
+    .all(...sessionIds) as Array<{ session_id: string; content_json: string }>;
+  for (const row of rows) {
+    if (result.get(row.session_id)) continue;
+    const preview = previewFromContentJson(row.content_json);
+    if (preview) result.set(row.session_id, preview);
+  }
+  return result;
+}
+
+/** 批量取所有群对应的会话（group_id → Session） */
+export function listGroupSessions(ctx: DbContext): Map<string, Session> {
+  const rows = ctx
+    .prepare(
+      "SELECT * FROM sessions WHERE group_id IS NOT NULL ORDER BY updated_at DESC",
+    )
+    .all() as any[];
+  const result = new Map<string, Session>();
+  for (const row of rows) {
+    const session = rowToSession(row);
+    // 同一群理论只有一条会话；若存在历史重复，取最近更新的一条
+    if (session.groupId && !result.has(session.groupId)) {
+      result.set(session.groupId, session);
+    }
+  }
+  return result;
 }
 

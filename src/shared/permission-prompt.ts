@@ -17,7 +17,7 @@
 export const ASK_USER_QUESTION_TOOL = "AskUserQuestion";
 
 /** AskUserQuestion 的单个选项 */
-export interface AskUserQuestionOption {
+interface AskUserQuestionOption {
   label: string;
   description: string;
   preview?: string;

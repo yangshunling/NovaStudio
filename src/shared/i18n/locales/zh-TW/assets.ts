@@ -263,6 +263,5 @@ export const assets: Record<keyof typeof zh, string> = {
   "assets.main.assets.skillBadDir": "技能「{{name}}」目錄名稱不合法，已忽略。",
   "assets.emp.defaultAssistantName": "通用助手",
   "assets.emp.defaultAssistantDetail": "預設對話 · Agent 全域設定",
-  "assets.emp.switchDeferred": "已切換回答者，本輪執行結束後生效",
   "assets.main.kb.warnEntry": "{{name}}：{{error}}",
 };

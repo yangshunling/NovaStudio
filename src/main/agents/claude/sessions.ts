@@ -20,13 +20,14 @@
 import { cp, mkdir, readFile, readdir, rm, rmdir, stat } from "fs/promises";
 import { basename, dirname, join } from "path";
 import type { AgentEvent, Message } from "../../../shared/types";
-import { t } from "../../i18n";
 import {
+  assistantErrorText,
   mapAssistantBlocks,
   mapSubagentToolResult,
   mapSystemRecord,
   mapTaskNotificationText,
   mapToolResultBlocks,
+  resultText,
   type CallNames,
 } from "./parse";
 import { claudeConfigDir } from "./config";
@@ -205,27 +206,29 @@ interface ClaudeSessionEntry {
   origin?: { kind?: string };
 }
 
-/**
- * 回放会话 JSONL 为 UI 消息列表。
- * 仅 user / assistant 记录参与渲染；工具回执追加到上一条 assistant 消息
- * （与流式时 tool_result 紧跟 tool_call 的呈现一致）。
- * 文件缺失或解析失败返回空数组。
- */
-export async function readHistory(
-  ref: string,
-  cwd: string,
-  configDir?: string | null,
-): Promise<Message[]> {
-  const file = await locateSessionFile(cwd, ref, configDir);
-  if (!file) return [];
+/** JSONL 回放选项：主历史与子代理转录的差异全部收在这里 */
+interface ReplayOptions {
+  /** 跳过 isSidechain 的子代理记录（主会话视图） */
+  skipSidechain?: boolean;
+  /** system 记录允许没有 message.content（主历史兼容） */
+  allowSystemWithoutContent?: boolean;
+  /** 跳过第一条 user 文本（子代理首条是任务提示词） */
+  skipFirstUserText?: boolean;
+  /** 同一 message.id 拆出的多条 assistant 记录合并为一条 */
+  mergeAssistantById?: boolean;
+  /** 用子代理委派发起时间推算通知里的耗时 */
+  trackSubagentTiming?: boolean;
+}
 
-  let raw: string;
-  try {
-    raw = await readFile(file, "utf8");
-  } catch {
-    return [];
-  }
-
+/** 把 Claude 会话 JSONL 记录回放为 UI 消息列表 */
+function replaySessionLines(raw: string, options: ReplayOptions): Message[] {
+  const {
+    skipSidechain = false,
+    allowSystemWithoutContent = false,
+    skipFirstUserText = false,
+    mergeAssistantById = false,
+    trackSubagentTiming = false,
+  } = options;
   const names: CallNames = new Map();
   const messages: Message[] = [];
   let lastAssistant: Message | null = null;
@@ -233,16 +236,22 @@ export async function readHistory(
   let lastAssistantMessageId: string | null = null;
   /** 子代理委派调用 id → 发起时间，用于从通知时间推算耗时 */
   const subagentCallStarted = new Map<string, number>();
+  let skippedPrompt = false;
 
   for (const line of raw.split("\n")) {
     if (!line.trim()) continue;
 
     const entry = parseJsonSafe<ClaudeSessionEntry | null>(line, null);
     if (!entry) continue;
-    if (entry.isSidechain) continue; // 子代理对话不进主视图
+    if (skipSidechain && entry.isSidechain) continue; // 子代理对话不进主视图
     const content = entry.message?.content;
     // system 记录的正文在顶层 content，不在 message 里
-    if (content === undefined && entry.type !== "system") continue;
+    if (
+      content === undefined &&
+      !(entry.type === "system" && allowSystemWithoutContent)
+    ) {
+      continue;
+    }
     const timestamp = entry.timestamp ? Date.parse(entry.timestamp) : Date.now();
 
     if (entry.type === "user") {
@@ -260,6 +269,7 @@ export async function readHistory(
         const notification = mapTaskNotificationText(content);
         if (notification) {
           if (
+            trackSubagentTiming &&
             notification.type === "subagent_status" &&
             notification.callId &&
             notification.durationMs === undefined
@@ -276,6 +286,11 @@ export async function readHistory(
       }
 
       if (typeof content === "string") {
+        // 子代理的第一条 user 文本是任务提示词，卡片已单独展示，详情不再重复
+        if (skipFirstUserText && !skippedPrompt) {
+          skippedPrompt = true;
+          continue;
+        }
         messages.push({
           id: entry.uuid ?? "",
           role: "user",
@@ -286,7 +301,6 @@ export async function readHistory(
       } else if (Array.isArray(content)) {
         // 数组内容里既可能是工具回执，也可能是真实用户输入：
         // 带图提问的正文 / 图片、以及「Request interrupted by user」这类中断标记都放在这里。
-        // 之前只取 tool_result，导致这些记录整段丢失。
         const blocks = userContentBlocks(content);
         if (blocks.length > 0) {
           messages.push({
@@ -314,7 +328,7 @@ export async function readHistory(
     } else if (entry.type === "assistant") {
       // API 错误记录：正文是错误信息，显示成普通助手发言会被误读成模型输出
       if (entry.isApiErrorMessage || typeof entry.error === "string") {
-        const errorText = assistantErrorText(entry);
+        const errorText = assistantErrorText(entry.message?.content, entry.error);
         if (errorText) {
           messages.push({
             id: entry.uuid ?? "",
@@ -329,15 +343,17 @@ export async function readHistory(
       }
 
       const blocks: AgentEvent[] = mapAssistantBlocks(content, names);
-      // 记录子代理委派发起时间
-      for (const block of blocks) {
-        if (
-          block.type === "tool_call" &&
-          (block.kind === "subagent" || /^(agent|task)$/i.test(block.name)) &&
-          block.callId &&
-          !subagentCallStarted.has(block.callId)
-        ) {
-          subagentCallStarted.set(block.callId, timestamp);
+      if (trackSubagentTiming) {
+        // 记录子代理委派发起时间
+        for (const block of blocks) {
+          if (
+            block.type === "tool_call" &&
+            (block.kind === "subagent" || /^(agent|task)$/i.test(block.name)) &&
+            block.callId &&
+            !subagentCallStarted.has(block.callId)
+          ) {
+            subagentCallStarted.set(block.callId, timestamp);
+          }
         }
       }
       // 整条只剩不展示的工具（Bash 等）时，块为空；与流式时不发事件保持一致，
@@ -349,7 +365,10 @@ export async function readHistory(
        * message.id 会拆出多条记录、且中间夹着 tool_result。合并到同一条
        * 消息里，渲染层才能把并行委派聚成一组（与流式时的形态一致）。
        */
-      const messageId = typeof entry.message?.id === "string" ? entry.message.id : null;
+      const messageId =
+        mergeAssistantById && typeof entry.message?.id === "string"
+          ? entry.message.id
+          : null;
       if (messageId && lastAssistant && lastAssistantMessageId === messageId) {
         lastAssistant.content.push(...blocks);
         continue;
@@ -382,6 +401,36 @@ export async function readHistory(
     }
     // attachment / queue-operation / atis-latch 等系统记录跳过
   }
+  return messages;
+}
+
+/**
+ * 回放会话 JSONL 为 UI 消息列表。
+ * 仅 user / assistant 记录参与渲染；工具回执追加到上一条 assistant 消息
+ * （与流式时 tool_result 紧跟 tool_call 的呈现一致）。
+ * 文件缺失或解析失败返回空数组。
+ */
+export async function readHistory(
+  ref: string,
+  cwd: string,
+  configDir?: string | null,
+): Promise<Message[]> {
+  const file = await locateSessionFile(cwd, ref, configDir);
+  if (!file) return [];
+
+  let raw: string;
+  try {
+    raw = await readFile(file, "utf8");
+  } catch {
+    return [];
+  }
+
+  const messages = replaySessionLines(raw, {
+    skipSidechain: true,
+    allowSystemWithoutContent: true,
+    mergeAssistantById: true,
+    trackSubagentTiming: true,
+  });
 
   // 历史会话的 subagents/ 目录里有每个子代理的元数据（模型、描述、结束状态）；
   // tool_use_result 只带部分信息，这里补齐，并让旧会话也能显示状态与模型。
@@ -450,7 +499,7 @@ function mapSubagentStatuses(
     const callId =
       typeof block.tool_use_id === "string" ? block.tool_use_id : undefined;
     const toolName = callId ? names.get(callId) : undefined;
-    const output = toolResultText(block.content);
+    const output = resultText(block.content);
     const status = mapSubagentToolResult(
       toolUseResult,
       callId,
@@ -460,19 +509,6 @@ function mapSubagentStatuses(
     if (status) out.push(status);
   }
   return out;
-}
-
-function toolResultText(content: unknown): string {
-  if (typeof content === "string") return content;
-  if (!Array.isArray(content)) return "";
-  const parts: string[] = [];
-  for (const block of content) {
-    if (block && typeof block === "object") {
-      const text = (block as { text?: unknown }).text;
-      if (typeof text === "string") parts.push(text);
-    }
-  }
-  return parts.join("");
 }
 
 /**
@@ -619,33 +655,6 @@ function userContentBlocks(content: unknown[]): AgentEvent[] {
   return blocks;
 }
 
-/** user 数组 content 里的 text 块：带图提问的正文、中断标记等真实用户输入 */
-function userTextBlocks(content: unknown[]): string {
-  const parts: string[] = [];
-  for (const block of content) {
-    if (block && typeof block === "object") {
-      const record = block as { type?: unknown; text?: unknown };
-      if (record.type === "text" && typeof record.text === "string" && record.text) {
-        parts.push(record.text);
-      }
-    }
-  }
-  return parts.join("\n").trim();
-}
-
-/** API 错误 assistant 记录的错误文案：优先取 content 里的 text 块，其次取 error 字段 */
-function assistantErrorText(entry: ClaudeSessionEntry): string {
-  const content = entry.message?.content;
-  if (typeof content === "string") return content.trim();
-  if (Array.isArray(content)) {
-    const text = userTextBlocks(content);
-    if (text) return text;
-  }
-  return typeof entry.error === "string" && entry.error
-    ? t("agents.error.apiError", { error: entry.error })
-    : "";
-}
-
 /**
  * 把「改动在文件中的起始行号」补到已渲染的 tool_call 事件上。
  *
@@ -761,101 +770,7 @@ export async function readSubagentTranscript(
   } catch {
     return null;
   }
-
-  const names: CallNames = new Map();
-  const messages: Message[] = [];
-  let lastAssistant: Message | null = null;
-  let skippedPrompt = false;
-
-  for (const line of raw.split("\n")) {
-    if (!line.trim()) continue;
-    const entry = parseJsonSafe<ClaudeSessionEntry | null>(line, null);
-    if (!entry) continue;
-    const content = entry.message?.content;
-    if (content === undefined) continue;
-    const timestamp = entry.timestamp ? Date.parse(entry.timestamp) : Date.now();
-
-    if (entry.type === "user") {
-      if (entry.isMeta || entry.isCompactSummary) continue;
-      if (
-        entry.origin?.kind === "task-notification" ||
-        (typeof content === "string" && content.includes("<task-notification>"))
-      ) {
-        const notification = mapTaskNotificationText(content);
-        if (notification) appendSubagentEvent(messages, lastAssistant, notification, timestamp);
-        continue;
-      }
-      if (typeof content === "string") {
-        // 第一条 user 文本是传给子代理的任务提示词，卡片里已单独展示，详情不再重复
-        if (!skippedPrompt) {
-          skippedPrompt = true;
-          continue;
-        }
-        messages.push({
-          id: entry.uuid ?? "",
-          role: "user",
-          content: [{ type: "text", content }],
-          timestamp,
-        });
-        lastAssistant = null;
-      } else if (Array.isArray(content)) {
-        const blocks = userContentBlocks(content);
-        if (blocks.length > 0) {
-          messages.push({
-            id: entry.uuid ?? "",
-            role: "user",
-            content: blocks,
-            timestamp,
-          });
-        }
-        if (lastAssistant) {
-          lastAssistant.content.push(...mapToolResultBlocks(content, names));
-          lastAssistant.content.push(
-            ...mapSubagentStatuses(content, names, entry.toolUseResult),
-          );
-          attachLineStarts(messages, content, entry.toolUseResult);
-        }
-        if (blocks.length > 0) lastAssistant = null;
-      }
-    } else if (entry.type === "assistant") {
-      if (entry.isApiErrorMessage || typeof entry.error === "string") {
-        const errorText = assistantErrorText(entry);
-        if (errorText) {
-          messages.push({
-            id: entry.uuid ?? "",
-            role: "assistant",
-            content: [{ type: "error", message: errorText }],
-            timestamp,
-          });
-        }
-        lastAssistant = null;
-        continue;
-      }
-      const blocks = mapAssistantBlocks(content, names);
-      if (blocks.length === 0) continue;
-      const message: Message = {
-        id: entry.uuid ?? "",
-        role: "assistant",
-        content: blocks,
-        timestamp,
-      };
-      messages.push(message);
-      lastAssistant = message;
-    } else if (entry.type === "system") {
-      const event = mapSystemRecord(entry);
-      if (!event) continue;
-      if (lastAssistant) lastAssistant.content.push(event);
-      else {
-        messages.push({
-          id: entry.uuid ?? "",
-          role: "assistant",
-          content: [event],
-          timestamp,
-        });
-      }
-    }
-  }
-  return messages;
+  return replaySessionLines(raw, { skipFirstUserText: true });
 }
 
 /**

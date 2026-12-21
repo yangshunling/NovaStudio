@@ -150,7 +150,6 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.error.titleEmpty": "ToDo の内容は空にできません",
   "todos.error.titleTooLong": "ToDo の内容は {{max}} 文字を超えられません",
 
-  "todos.report.buttonTitle": "選択した期間の ToDo から週報を生成",
   "todos.report.button": "週報を生成",
   "todos.report.period.thisWeek": "今週",
   "todos.report.period.lastWeek": "先週",

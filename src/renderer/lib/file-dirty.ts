@@ -86,12 +86,12 @@ export function registerFileTabSaver(
 
 /** 标签已关闭 / 修改已放弃：同时丢掉草稿、保存回调与未保存标记 */
 export function forgetFileTab(tabId: string): void {
-  const had =
-    dirtyTabs.delete(tabId) ||
-    savers.delete(tabId) ||
-    readFileDraft(tabId) !== undefined;
+  // 三项都要执行：短路会让标签为脏时漏删 saver 回调
+  const hadDirty = dirtyTabs.delete(tabId);
+  const hadSaver = savers.delete(tabId);
+  const hadDraft = readFileDraft(tabId) !== undefined;
   clearFileDraft(tabId);
-  if (had) notifyDirtyChange();
+  if (hadDirty || hadSaver || hadDraft) notifyDirtyChange();
 }
 
 /** 某个路径（或其下任意子路径）是否有未保存的文件草稿；返回命中的文件名 */
@@ -163,7 +163,7 @@ export function listDirtyFileEntries(): Array<{
 }
 
 /** 保存指定的脏文件标签；返回第一项失败原因 */
-export async function saveDirtyFileTabs(
+async function saveDirtyFileTabs(
   tabIds: readonly string[],
 ): Promise<{ ok: boolean; error: string | null }> {
   for (const tabId of tabIds) {
@@ -267,14 +267,3 @@ export async function resolveFileChanges(
   return true;
 }
 
-/**
- * 关闭 / 切换标签前确认是否可以继续（三态：保存 / 不保存 / 取消）。
- *
- * 传入的 id 里可能混有终端标签；终端标签从未登记，按「无改动」处理。
- * 保留旧函数名避免调用点全部改动；内部升级为三态确认。
- */
-export async function confirmDiscardFileChanges(
-  tabIds: readonly string[],
-): Promise<boolean> {
-  return resolveFileChanges(tabIds);
-}

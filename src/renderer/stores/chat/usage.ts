@@ -7,7 +7,7 @@
 import type { AgentEvent, Message } from "@shared/types";
 
 /** 一次 usage 事件（整轮汇总或单次调用的上下文快照） */
-export type UsageEvent = Extract<AgentEvent, { type: "usage" }>;
+type UsageEvent = Extract<AgentEvent, { type: "usage" }>;
 
 /**
  * 单个会话的用量汇总。

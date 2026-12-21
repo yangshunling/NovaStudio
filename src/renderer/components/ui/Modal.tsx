@@ -1,22 +1,19 @@
 /**
- * 通用模态框骨架
+ * 通用模态框骨架（Radix Dialog）
  *
- * 统一处理：遮罩层 → 居中容器 → Esc 关闭 → 点击遮罩关闭 → 焦点进入/归还。
+ * 统一处理：遮罩层 → 居中容器 → Esc 关闭 → 点击遮罩关闭 → 焦点进入/归还/
+ * 焦点陷阱 / 背景 inert。全部由 Radix Dialog 负责，不再手写浮层栈与焦点锁。
  * 可选 size 控制尺寸（默认自适应内容）。
  *
  * 这是底层容器：只负责遮罩、面板、Esc、焦点。标准「标题 + 内容 + 操作」
  * 结构请用上层 <Dialog>；左菜单 + 右内容这类自定义布局才直接用 Modal。
- * ModalHeader 的标题会自动登记为 role="dialog" 的可读名称。
  */
 
-import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
-import type { ReactNode } from "react";
-import { useOverlayLayer } from "./useOverlayLayer";
-import { usePresence } from "../../hooks/usePresence";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import type { CSSProperties, ReactNode } from "react";
+import { useDialogFocusRestore } from "../../hooks/useDialogFocusRestore";
+import { cn } from "../../lib/cn";
 import { CloseButton } from "./CloseButton";
-
-/** ModalHeader 把标题 id 登记给最近的 Modal，供 aria-labelledby 使用 */
-const ModalTitleContext = createContext<((id: string) => void) | null>(null);
 
 interface ModalProps {
   /** 是否显示 */
@@ -25,7 +22,7 @@ interface ModalProps {
   /** 容器宽度（Tailwind 类名），默认 w-[480px] */
   widthClass?: string;
   /** 容器自定义样式（可选） */
-  size?: React.CSSProperties;
+  size?: CSSProperties;
   /** 额外容器类名 */
   className?: string;
   /** 没有 ModalHeader 时用的可读名称（可选） */
@@ -54,50 +51,49 @@ export function Modal({
   overlayClassName = "z-50",
   children,
 }: ModalProps) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  const [titleId, setTitleId] = useState<string | null>(null);
   const handleRequestClose = requestClose ?? onClose;
-  // open=false 后保留 140ms 播退场，避免弹窗「啪」地消失
-  const keptMounted = usePresence(open, 140);
-  const mounted = open || keptMounted;
-  const closing = !open && keptMounted;
-
-  // 入栈 / 出栈、Esc 关闭、初始聚焦与归还、焦点陷阱
-  useOverlayLayer(panelRef, open, handleRequestClose);
-
-  if (!mounted) return null;
+  const { contentRef, onOpenAutoFocus, onCloseAutoFocus } =
+    useDialogFocusRestore();
 
   return (
-    <div
-      className={`fixed inset-0 ${overlayClassName} flex items-center justify-center ${
-        closing ? "pointer-events-none" : ""
-      }`}
-      onClick={handleRequestClose}
-      aria-hidden={closing || undefined}
+    <DialogPrimitive.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) handleRequestClose();
+      }}
     >
-      <div
-        className={`${
-          closing ? "ui-overlay-out" : "ui-overlay-in"
-        } absolute inset-0 bg-bg/70`}
-      />
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={ariaLabel}
-        aria-labelledby={ariaLabel ? undefined : titleId ?? undefined}
-        tabIndex={-1}
-        className={`${
-          closing ? "ui-modal-out" : "ui-modal-in"
-        } ui-panel-material ui-ring relative flex max-h-[calc(100vh-48px)] flex-col overflow-y-auto rounded-2xl outline-none ${widthClass} ${className}`}
-        style={size}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <ModalTitleContext.Provider value={setTitleId}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay
+          data-slot="modal-overlay"
+          className={cn(
+            "ui-overlay fixed inset-0 bg-scrim backdrop-blur-[2px]",
+            overlayClassName,
+          )}
+        />
+        <DialogPrimitive.Content
+          ref={contentRef}
+          tabIndex={-1}
+          data-slot="modal-content"
+          aria-label={ariaLabel}
+          onOpenAutoFocus={onOpenAutoFocus}
+          onCloseAutoFocus={onCloseAutoFocus}
+          className={cn(
+            "ui-modal-panel ui-panel-material ui-ring fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100vh-48px)] flex-col overflow-y-auto rounded-2xl outline-none",
+            widthClass,
+            overlayClassName,
+            className,
+          )}
+          style={size}
+        >
+          {ariaLabel && (
+            <DialogPrimitive.Title className="sr-only">
+              {ariaLabel}
+            </DialogPrimitive.Title>
+          )}
           {children}
-        </ModalTitleContext.Provider>
-      </div>
-    </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }
 
@@ -108,22 +104,16 @@ interface ModalHeaderProps {
 }
 
 /** 模态框标题栏：左侧标题 + 右侧关闭按钮 */
-export function ModalHeader({ title, onClose, className = "mb-4" }: ModalHeaderProps) {
-  const titleId = useId();
-  const registerTitle = useContext(ModalTitleContext);
-
-  useEffect(() => {
-    registerTitle?.(titleId);
-  }, [registerTitle, titleId]);
-
+export function ModalHeader({
+  title,
+  onClose,
+  className = "mb-4",
+}: ModalHeaderProps) {
   return (
-    <div className={`flex items-center justify-between ${className}`}>
-      <h2
-        id={titleId}
-        className="ui-type-title text-text"
-      >
-        {title}
-      </h2>
+    <div className={cn("flex items-center justify-between", className)}>
+      <DialogPrimitive.Title asChild>
+        <h2 className="ui-type-title text-text">{title}</h2>
+      </DialogPrimitive.Title>
       <CloseButton onClose={onClose} />
     </div>
   );

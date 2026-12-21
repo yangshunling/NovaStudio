@@ -9,7 +9,7 @@ import { ArrowDown, ArrowUp, ArrowUpToLine } from "lucide-react";
 import { MenuItem } from "./Menu";
 import { useT } from "../../i18n";
 
-export type SortTarget = "top" | "up" | "down";
+type SortTarget = "top" | "up" | "down";
 
 export function SortMenuItems({
   index,

@@ -11,7 +11,7 @@
  *   覆盖层抽屉临时展开，不占常驻宽度，也不写入宽屏的持久化偏好。
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CenterPane } from "./CenterPane";
 import { SessionListPanel } from "./SessionListPanel";
 import { SessionRail } from "./SessionRail";
@@ -21,10 +21,15 @@ import { useChatStore } from "../../stores/chat";
 import { useGroupsStore } from "../../stores/groups";
 import { useIsNarrowViewport } from "../../hooks/useMediaQuery";
 import { useT } from "../../i18n";
-import { isTopOverlay, popOverlay, pushOverlay } from "../ui/overlayStack";
-import { useFocusTrap } from "../ui/useFocusTrap";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { useDialogFocusRestore } from "../../hooks/useDialogFocusRestore";
 
-/** 窄屏下临时展开的完整会话列表：覆盖层抽屉，Esc / 点遮罩 / 选中会话后收起 */
+/**
+ * 窄屏下临时展开的完整会话列表：覆盖层抽屉（Radix Dialog）。
+ *
+ * 不用 Portal：抽屉只覆盖会话页主体，不盖住侧栏 / 标题栏；
+ * 遮罩、Esc、焦点陷阱与焦点归还由 Radix Dialog 负责。
+ */
 function NarrowSessionDrawer({
   ariaLabel,
   onClose,
@@ -34,60 +39,38 @@ function NarrowSessionDrawer({
   onClose: () => void;
   groups?: boolean;
 }) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  const layerRef = useRef({});
-
-  useEffect(() => {
-    const layer = layerRef.current;
-    const previous =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    pushOverlay(layer);
-    const frame = requestAnimationFrame(() => {
-      const panel = panelRef.current;
-      if (panel && !panel.contains(document.activeElement)) panel.focus();
-    });
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (isTopOverlay(layer)) onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      cancelAnimationFrame(frame);
-      document.removeEventListener("keydown", onKey);
-      popOverlay(layer);
-      previous?.focus({ preventScroll: true });
-    };
-  }, [onClose]);
-
-  useFocusTrap(panelRef, layerRef.current, true);
+  const { contentRef, onOpenAutoFocus, onCloseAutoFocus } =
+    useDialogFocusRestore();
 
   return (
-    <div
-      className="absolute inset-0 z-50 flex"
-      role="presentation"
+    <DialogPrimitive.Root
+      open
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
     >
-      <div
-        aria-hidden
-        className="ui-overlay-in absolute inset-0 bg-bg/70"
-        onClick={onClose}
+      <DialogPrimitive.Overlay
+        data-slot="narrow-drawer-overlay"
+        className="ui-overlay absolute inset-0 z-50 bg-scrim backdrop-blur-[2px]"
       />
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={ariaLabel}
+      <DialogPrimitive.Content
+        ref={contentRef}
         tabIndex={-1}
-        className="ui-drawer-left-in relative flex h-full flex-col shadow-[var(--c-shadow)] outline-none"
+        data-slot="narrow-drawer-content"
+        onOpenAutoFocus={onOpenAutoFocus}
+        onCloseAutoFocus={onCloseAutoFocus}
+        className="ui-drawer-left absolute inset-y-0 left-0 z-50 flex flex-col shadow-[var(--c-shadow)] outline-none"
       >
+        <DialogPrimitive.Title className="sr-only">
+          {ariaLabel}
+        </DialogPrimitive.Title>
         {groups ? (
           <GroupListPanel onRequestClose={onClose} />
         ) : (
           <SessionListPanel onRequestClose={onClose} />
         )}
-      </div>
-    </div>
+      </DialogPrimitive.Content>
+    </DialogPrimitive.Root>
   );
 }
 
@@ -121,7 +104,7 @@ export function SessionsView() {
     <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
       <div className="ui-page ui-page-enter relative z-10 flex min-h-0 flex-1 overflow-hidden rounded-xl">
         {isNarrow ? (
-          <SessionRail onExpandList={openList} />
+          <SessionRail onExpandList={openList} groups={isGroups} />
         ) : isGroups ? (
           <GroupListPanel />
         ) : (

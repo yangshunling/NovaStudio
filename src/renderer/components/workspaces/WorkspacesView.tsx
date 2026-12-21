@@ -10,8 +10,8 @@ import {
   Folder,
   FolderKanban,
   FolderOpen,
-  FolderPlus,
   GripVertical,
+  Plus,
   SquareTerminal,
   Trash2,
 } from "lucide-react";
@@ -21,7 +21,7 @@ import { toMessage } from "../../lib/utils";
 import { useContextMenu } from "../../hooks/useContextMenu";
 import { moveKey, useListReorder } from "../../hooks/useListReorder";
 import { useFilteredList } from "../../hooks/useFilteredList";
-import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
+import { MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import { SortMenuItems } from "../ui/SortMenuItems";
 import { useChatStore } from "../../stores/chat";
 import { useFileViewerStore } from "../../stores/fileViewer";
@@ -54,9 +54,6 @@ function samePath(a: string, b: string): boolean {
   return normalize(a) === normalize(b);
 }
 
-/** 工作区右键菜单尺寸：打开终端 / 打开工作区 / 排序三项 / 删除工作区 */
-const WORKSPACE_MENU_HEIGHT = 240;
-
 export function WorkspacesView() {
   const t = useT();
   const projects = useChatStore((s) => s.projects);
@@ -85,11 +82,9 @@ export function WorkspacesView() {
   /** 工作区右键菜单：同一时间只开一个 */
   const {
     menu: contextMenu,
-    closing: contextMenuClosing,
     openAt: openContextMenu,
     close: closeContextMenu,
-    ref: contextMenuRef,
-  } = useContextMenu<Project>(MENU_WIDTH, WORKSPACE_MENU_HEIGHT);
+  } = useContextMenu<Project>();
 
   useEffect(() => {
     if (projectsLoaded) return;
@@ -285,11 +280,11 @@ export function WorkspacesView() {
                 creating ? (
                   <Spinner className="h-4 w-4" />
                 ) : (
-                  <FolderPlus className="h-4 w-4" />
+                  <Plus className="h-4 w-4" />
                 )
               }
               label={t("workspaces.list.new")}
-              tone="muted"
+              tone="accent"
               disabled={creating}
               onClick={() => void createWorkspace()}
             />
@@ -372,11 +367,9 @@ export function WorkspacesView() {
 
       {/* 工作区右键菜单：与会话列表同一套样式 */}
       {contextMenu && (
-        <MenuPanel
+        <MenuPanel onClose={closeContextMenu}
           x={contextMenu.x}
           y={contextMenu.y}
-          menuRef={contextMenuRef}
-          closing={contextMenuClosing}
         >
           <MenuItem
             icon={SquareTerminal}
@@ -448,7 +441,7 @@ function EmptyWorkspaces({
           onClick={onCreate}
           disabled={creating}
           loading={creating}
-          icon={<FolderPlus className="h-4 w-4" />}
+          icon={<Plus className="h-4 w-4" />}
         >
           {t("workspaces.list.emptyAction")}
         </Button>

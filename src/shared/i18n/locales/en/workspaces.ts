@@ -84,8 +84,6 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.git.message.changeFallback": "Changed",
 
   "workspaces.files.errors.notRegularFile": "Target is not a regular file",
-  "workspaces.files.errors.previewTooLarge":
-    "File is too large, preview was not generated",
   "workspaces.files.errors.missingPath": "Missing file path",
   "workspaces.files.errors.externallyModified":
     "The file was modified externally. Read it again before deciding whether to overwrite.",

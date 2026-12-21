@@ -66,6 +66,8 @@ interface PageHeaderProps {
   actions?: ReactNode;
   /** 标题栏额外类名 */
   className?: string;
+  /** 标题文字的字号角色覆盖（如群聊标题需要更醒目的大字号） */
+  titleClassName?: string;
   /**
    * 停靠面板的紧凑页头：高度收到 44px，去掉分区色底边。
    * 页面级页头仍使用 56px，分区的 2px 底边只属于页面。
@@ -85,6 +87,7 @@ export function PageHeader({
   actions,
   className = "",
   compact = false,
+  titleClassName,
 }: PageHeaderProps) {
   const hueColor = hue ? PAGE_HUE_VAR[hue] : undefined;
   const iconStyle = hueColor
@@ -99,7 +102,7 @@ export function PageHeader({
       className={`ui-glass ui-header-bar relative z-10 flex shrink-0 items-center justify-between gap-3 border-b border-border ${
         compact
           ? "ui-header-bar-compact"
-          : "h-[var(--c-layout-header)] px-card"
+          : "h-[var(--c-layout-header)] px-page"
       } ${className}`.trim()}
       style={
         hueColor && !compact
@@ -121,7 +124,9 @@ export function PageHeader({
           <div className="flex min-w-0 items-center gap-2">
             <span
               className={`${
-                compact ? "ui-type-item font-medium" : "ui-type-title"
+                compact
+                  ? "ui-type-item font-medium"
+                  : (titleClassName ?? "ui-type-title")
               } truncate text-text`}
             >
               {title}
@@ -150,6 +155,23 @@ export function PageHeader({
   );
 }
 
+/** 二级页头：工作流编辑器 / 运行历史 / 运行详情等全屏子页面共用的玻璃头栏 */
+export function SubHeader({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <header
+      className={`ui-glass relative z-10 flex h-[var(--c-layout-header)] shrink-0 items-center gap-3 border-b border-border px-4 ${className}`.trim()}
+    >
+      {children}
+    </header>
+  );
+}
+
 /** 顶栏下方的次级工具条（筛选 chips / 说明），统一底分隔线 */
 export function PageToolbar({
   children,
@@ -160,7 +182,7 @@ export function PageToolbar({
 }) {
   return (
     <div
-      className={`flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border px-card py-2 ${className}`.trim()}
+      className={`flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border px-page py-row ${className}`.trim()}
     >
       {children}
     </div>
@@ -186,7 +208,7 @@ export function PageBody({
 }) {
   return (
     <div
-      className={`min-h-0 flex-1 ${noPadding ? "" : "p-section"} ${
+      className={`min-h-0 flex-1 ${noPadding ? "" : "p-page"} ${
         scroll ? "overflow-y-auto" : "flex flex-col overflow-hidden"
       } ${className}`.trim()}
     >

@@ -281,7 +281,6 @@ export const workflows = {
   "workflows.editor.back": "返回",
   "workflows.editor.unsavedTitle": "改动尚未保存，按 Ctrl/Cmd + S 保存",
   "workflows.editor.unsavedBadge": "未保存",
-  "workflows.editor.workspaceSelectTitle": "工作区决定产物目录；切换后保存即生效",
   "workflows.editor.workspaceUnassignedSelect": "未归属 · 选择工作区…",
   "workflows.editor.workspaceUnassignedNoWorkspace": "未归属 · 请先创建工作区",
   "workflows.editor.undoTitle": "撤销（Ctrl/Cmd + Z）",

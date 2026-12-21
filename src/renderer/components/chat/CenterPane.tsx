@@ -81,6 +81,7 @@ export function CenterPane() {
             <Suspense fallback={<TabFallback />}>
               <TerminalView
                 tab={tab}
+                active={activeTabId === tab.id}
                 showWorkspace={showWorkspace}
                 onToggleWorkspace={() => setShowWorkspace(!showWorkspace)}
               />

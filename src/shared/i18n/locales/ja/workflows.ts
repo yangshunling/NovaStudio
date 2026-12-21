@@ -283,7 +283,6 @@ export const workflows: Record<keyof typeof zh, string> = {
   "workflows.editor.back": "戻る",
   "workflows.editor.unsavedTitle": "変更は未保存です。Ctrl/Cmd + S で保存",
   "workflows.editor.unsavedBadge": "未保存",
-  "workflows.editor.workspaceSelectTitle": "ワークスペースが成果物の保存先を決定します。切り替えて保存すると有効になります",
   "workflows.editor.workspaceUnassignedSelect": "未所属 · ワークスペースを選択…",
   "workflows.editor.workspaceUnassignedNoWorkspace": "未所属 · 先にワークスペースを作成してください",
   "workflows.editor.undoTitle": "元に戻す（Ctrl/Cmd + Z）",

@@ -26,7 +26,7 @@ import type { CommitTextareaHandle, SelectedFile } from "./types";
 
 type GitActionResult = { ok: boolean; error?: string; output?: string } | null;
 
-export interface UseGitActionsOptions {
+interface UseGitActionsOptions {
   project: Project;
   status: GitStatusDetail | null;
   staged: GitFileStatus[];
@@ -328,7 +328,7 @@ export function useGitActions({
       () => ipc.discardGitPaths(project.id, uniquePaths),
       () => {
         setSelected(null);
-        clearCommitText();
+        // 放弃单个文件改动不应清掉正在编写的提交说明
         setCommitError(null);
         setCommitOutput(null);
         setStagePicks(new Set());

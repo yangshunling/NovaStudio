@@ -6,7 +6,6 @@ export const groups: Record<keyof typeof zh, string> = {
   "shell.commandPalette.nav.groups.label": "デジタルチーム",
   "shell.commandPalette.nav.groups.hint": "デジタルチームを組み、@ メンバーと協力します",
   "app.views.groups": "デジタルチーム",
-  "groups.routing.purpose": "チーム指示の担当振り分け",
   "groups.routing.pending": "分析中…",
   "groups.delegation.processing": "処理中…",
   "groups.delegation.takeOver": "この件をお願いします。",
@@ -20,7 +19,6 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.event.memberRemoved": "@{{name}} をチームから外しました",
   "groups.error.nameEmpty": "チーム名を入力してください",
   "groups.error.nameTooLong": "チーム名は 60 文字以内にしてください",
-  "groups.error.invalidModel": "無効なモデル名です",
   "groups.error.notFound": "チームが存在しないか削除されています",
   "groups.error.projectNotFound": "選択したワークスペースが存在しません",
   "groups.error.projectRequired": "チームにはワークスペースが必要です",
@@ -42,19 +40,16 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.create.nameLabel": "チーム名",
   "groups.create.namePlaceholder": "例：フロントエンド特攻隊",
   "groups.create.workspaceLabel": "ワークスペース",
-  "groups.create.noWorkspace": "ワークスペースを使わない",
   "groups.create.workspacePlaceholder": "ワークスペースを選択",
-  "groups.create.workspacePlaceholderDetail": "必須。チームの成果物はこのディレクトリに保存されます",
   "groups.create.workspaceRequiredHint": "チームにはワークスペースの紐づけが必須です。メンバーの成果物はこのディレクトリに保存されます",
   "groups.create.noWorkspaceProjects": "ワークスペースがまだありません。「ワークスペース」ページで先に作成してください。",
   "groups.create.membersLabel": "メンバー",
   "groups.create.membersHint": "デジタル社員 {{count}} 人を選択、汎用アシスタントは常に参加",
   "groups.create.noEmployees": "有効なデジタル社員がいません。先に「デジタル社員」ページで作成してください。",
   "groups.create.noAgent": "利用可能な Agent がありません。設定でローカル CLI を検出してください",
+  "groups.create.unnamed": "名称未設定のチーム",
   "groups.create.submit": "チームを作成",
   "groups.members.title": "チームメンバー",
-  "groups.members.manage": "メンバーの表示と管理",
-  "groups.members.addTitle": "メンバーを追加",
   "groups.members.current": "現在のメンバー（{{count}}）",
   "groups.members.fixedRole": "固定メンバー · コーディネーター",
   "groups.members.disabled": "停止中",
@@ -62,8 +57,13 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.members.addSection": "メンバーを追加",
   "groups.members.loading": "デジタル社員を読み込み中…",
   "groups.members.noCandidates": "追加できるメンバーがいません",
+  "groups.members.searchPlaceholder": "名前や役職で検索",
+  "groups.members.noMatches": "該当する社員がいません",
+  "groups.members.clearSelection": "選択をクリア",
+  "groups.members.fixedBadge": "固定",
   "groups.members.add": "{{name}} を追加",
   "groups.settings.title": "チーム設定",
+  "groups.settings.danger": "危険な操作",
   "groups.settings.renamed": "チーム名を変更しました",
   "groups.settings.workspaceHint": "ワークスペースを切り替えるとチームの会話コンテキストがリセットされます",
   "groups.delete.title": "チームを削除",
@@ -79,4 +79,27 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.clear.confirm": "クリア",
   "groups.clear.success": "チャット履歴をクリアしました",
   "groups.clear.running": "チームが実行中です。現在のタスクを停止してから履歴をクリアしてください",
+  "groups.empty.title": "チームにタスクを任せる",
+  "groups.empty.subtitle":
+    "「{{name}}」で目標をチームに伝えましょう。汎用アシスタントが適切なメンバーに自動で割り当てます。@ で直接指名することもできます。",
+  "groups.empty.suggestion.breakdown.label": "要件を分解して分担",
+  "groups.empty.suggestion.breakdown.description":
+    "実行可能なタスクに分け、得意分野で割り当て",
+  "groups.empty.suggestion.breakdown.prompt":
+    "要件があります。実行可能なタスクに分解し、メンバーの得意分野に応じて割り当てて進めてください。",
+  "groups.empty.suggestion.research.label": "多角的に方案を調査",
+  "groups.empty.suggestion.research.description":
+    "メンバーが分担調査し、最後に比較",
+  "groups.empty.suggestion.research.prompt":
+    "チームメンバーにこの問題の実現可能な案を分担調査させ、比較して提案をまとめてください。",
+  "groups.empty.suggestion.troubleshoot.label": "協力して問題を調査",
+  "groups.empty.suggestion.troubleshoot.description":
+    "原因を特定し、修正案をまとめる",
+  "groups.empty.suggestion.troubleshoot.prompt":
+    "チームでこの問題を調査しましょう。まずログとエラーから原因を特定し、修正案を出してください。",
+  "groups.empty.suggestion.report.label": "チーム週報をまとめる",
+  "groups.empty.suggestion.report.description":
+    "チームの進捗を集めて週報に",
+  "groups.empty.suggestion.report.prompt":
+    "チームメンバーの今週の進捗をまとめて、週報を作成してください。",
 };

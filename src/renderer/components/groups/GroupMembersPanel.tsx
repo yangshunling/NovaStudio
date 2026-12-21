@@ -1,13 +1,14 @@
 /**
- * 团队成员编辑区：查看 / 移出当前成员，添加新成员（嵌在群设置弹窗里）
+ * 团队成员管理：当前成员（可移出）+ 添加成员（可搜索的候选墙）
  *
  * 通用助手固定在场不可移出；新成员加入后下一轮立即共享全部群聊上下文。
- * 当前成员采用钉钉式头像墙（头像 + 姓名平铺换行，悬停出现移出按钮），
- * 人数较多时可以滚动，不再用逐行列表占满弹窗。
+ * 四类卡片（固定助手 / 当前成员 / 候选成员 / 新建可选）统一走 GroupMemberTile：
+ * - 当前成员：头像右上角常驻「移出」按钮（悬停变红）；
+ * - 添加成员：头像右上角常驻「+」角标，整卡可点，悬停显出强调色。
  */
 
-import { useMemo, useState } from "react";
-import { UserMinus, UserPlus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Lock, Plus, Users, X } from "lucide-react";
 import type { GroupSummary } from "@shared/types";
 import { useT } from "../../i18n";
 import { toMessage } from "../../lib/utils";
@@ -16,14 +17,15 @@ import { useGroupsStore } from "../../stores/groups";
 import { toast } from "../../stores/toast";
 import { DEFAULT_ASSISTANT } from "../../lib/default-assistant";
 import claudeAvatarUrl from "../../assets/claude.png";
-import { IconButton } from "../ui/IconButton";
+import { SearchInput } from "../ui/SearchInput";
 import { Spinner } from "../ui/Spinner";
-import { EmployeeAvatar } from "../employees/EmployeeAvatar";
+import { GroupMemberTile } from "./GroupMemberTile";
+import { IconAction } from "../ui/IconAction";
 
-const TILE_CLASS =
-  "group/member relative flex min-w-0 flex-col items-center gap-0.5 rounded-lg px-0.5 pb-1 pt-1.5 transition-colors hover:bg-surface-hover/60";
+const TILE_AVATAR = 40;
 
-const TILE_AVATAR = 36;
+const WALL_CLASS =
+  "grid max-h-52 grid-cols-[repeat(auto-fill,minmax(78px,1fr))] gap-1 overflow-y-auto p-1.5";
 
 export function GroupMembersPanel({ group }: { group: GroupSummary }) {
   const t = useT();
@@ -31,6 +33,11 @@ export function GroupMembersPanel({ group }: { group: GroupSummary }) {
   const addMembers = useGroupsStore((s) => s.addMembers);
   const removeMember = useGroupsStore((s) => s.removeMember);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    setQuery("");
+  }, [group.id]);
 
   const memberIds = useMemo(
     () => new Set(group.members.map((member) => member.id)),
@@ -43,6 +50,15 @@ export function GroupMembersPanel({ group }: { group: GroupSummary }) {
       ),
     [employees, memberIds],
   );
+  const filteredCandidates = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+    if (!keyword) return candidates;
+    return candidates.filter(
+      (employee) =>
+        employee.name.toLowerCase().includes(keyword) ||
+        (employee.role ?? "").toLowerCase().includes(keyword),
+    );
+  }, [candidates, query]);
 
   const handleAdd = async (employeeId: string) => {
     setBusyId(employeeId);
@@ -66,122 +82,139 @@ export function GroupMembersPanel({ group }: { group: GroupSummary }) {
     }
   };
 
+  const memberCount = group.members.length + 1;
+
   return (
-    <div className="space-y-4">
-      {/* 固定成员：通用助手 + 当前成员（钉钉式头像墙） */}
-      <div className="space-y-1.5">
+    <div className="space-y-5">
+      {/* 当前成员：通用助手（固定）+ 已加入的数字员工 */}
+      <section className="space-y-2">
         <p className="ui-type-label text-text-muted">
-          {t("groups.members.current", { count: group.members.length + 1 })}
+          {t("groups.members.current", { count: memberCount })}
         </p>
-        <div className="max-h-48 overflow-y-auto rounded-lg border border-border/60 p-1">
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(68px,1fr))] gap-0.5">
-            <div className={TILE_CLASS}>
-              <img
-                src={claudeAvatarUrl}
-                alt={DEFAULT_ASSISTANT.name}
-                style={{ width: TILE_AVATAR, height: TILE_AVATAR }}
-                className="shrink-0 rounded-lg object-cover ring-1 ring-border"
-              />
-              <span className="max-w-full truncate ui-type-sub leading-tight text-text">
-                {DEFAULT_ASSISTANT.name}
-              </span>
-              <span className="max-w-full truncate ui-type-sub leading-tight text-text-muted">
-                {t("groups.members.fixedRole")}
-              </span>
-            </div>
-            {group.members.map((member) => (
-              <div key={member.id} className={TILE_CLASS}>
-                <div className="relative">
-                  <EmployeeAvatar
-                    employee={{ name: member.name, avatar: member.avatar }}
-                    size={TILE_AVATAR}
-                  />
-                  <span
-                    className={`absolute -right-1 -top-1 transition-opacity ${
-                      busyId === member.id
-                        ? "opacity-100"
-                        : "opacity-0 group-hover/member:opacity-100 focus-within:opacity-100"
-                    }`}
-                  >
-                    <IconButton
+        <div className="rounded-xl border border-border/60 bg-surface-2/30">
+          <div className={WALL_CLASS}>
+            {/* 固定成员：通用助手 */}
+            <GroupMemberTile
+              fixed
+              name={DEFAULT_ASSISTANT.name}
+              role={t("groups.members.fixedRole")}
+              avatar={claudeAvatarUrl}
+              avatarSize={TILE_AVATAR}
+              title={t("groups.members.fixedBadge")}
+              badge={
+                <span
+                  title={t("groups.members.fixedBadge")}
+                  className="grid h-5 w-5 place-items-center rounded-full border border-accent/25 bg-surface text-accent shadow-[var(--c-shadow-sm)]"
+                >
+                  <Lock className="h-2.5 w-2.5" strokeWidth={2.5} />
+                </span>
+              }
+            />
+
+            {group.members.map((member) => {
+              const busy = busyId === member.id;
+              return (
+                <GroupMemberTile
+                  key={member.id}
+                  muted={!member.enabled}
+                  name={member.name}
+                  role={
+                    !member.enabled
+                      ? t("groups.members.disabled")
+                      : member.role || t("chat.employee.fallbackRole")
+                  }
+                  avatar={member.avatar}
+                  avatarSize={TILE_AVATAR}
+                  badge={
+                    <IconAction
                       icon={
-                        busyId === member.id ? (
+                        busy ? (
                           <Spinner className="h-3 w-3" />
                         ) : (
-                          <UserMinus className="h-3 w-3" />
+                          <X className="h-3 w-3" strokeWidth={2.5} />
                         )
                       }
                       label={t("groups.members.remove", { name: member.name })}
-                      tone="danger"
+                      tooltip={false}
+                      title={t("groups.members.remove", { name: member.name })}
+                      tone="plain"
                       size="xs"
-                      className="border border-border bg-surface shadow-[var(--c-shadow-sm)]"
                       disabled={busyId !== null}
                       onClick={() => void handleRemove(member.id)}
+                      className="rounded-full border border-border bg-surface text-text-muted shadow-[var(--c-shadow-sm)] hover:border-error/50 hover:bg-error-bg hover:text-error disabled:cursor-not-allowed"
                     />
-                  </span>
-                </div>
-                <span className="max-w-full truncate ui-type-sub leading-tight text-text">
-                  {member.name}
-                </span>
-                <span className="max-w-full truncate ui-type-sub leading-tight text-text-muted">
-                  {!member.enabled
-                    ? t("groups.members.disabled")
-                    : member.role || t("chat.employee.fallbackRole")}
-                </span>
-              </div>
-            ))}
+                  }
+                />
+              );
+            })}
           </div>
         </div>
-      </div>
+      </section>
 
       {/* 添加成员：已启用且不在群里的员工 */}
-      <div className="space-y-1.5">
+      <section className="space-y-2">
         <p className="ui-type-label text-text-muted">
           {t("groups.members.addSection")}
         </p>
+        {candidates.length > 0 && (
+          <SearchInput
+            widthClass="w-full"
+            value={query}
+            onChange={setQuery}
+            placeholder={t("groups.members.searchPlaceholder")}
+          />
+        )}
         {loading && candidates.length === 0 ? (
           <div className="flex items-center gap-2 px-1 py-2 ui-type-note text-text-muted">
             <Spinner className="h-3.5 w-3.5" />
             {t("groups.members.loading")}
           </div>
         ) : candidates.length === 0 ? (
-          <p className="px-1 py-2 ui-type-note text-text-muted">
+          <p className="rounded-xl border border-dashed border-border/70 px-3 py-4 text-center ui-type-note text-text-muted">
             {t("groups.members.noCandidates")}
           </p>
+        ) : filteredCandidates.length === 0 ? (
+          <div className="flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-border/70 px-3 py-5 text-center">
+            <Users className="h-4 w-4 text-text-muted" />
+            <p className="ui-type-note text-text-muted">
+              {t("groups.members.noMatches")}
+            </p>
+          </div>
         ) : (
-          <div className="max-h-48 overflow-y-auto rounded-lg border border-border/60 p-1">
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(68px,1fr))] gap-0.5">
-              {candidates.map((employee) => (
-                <button
-                  key={employee.id}
-                  type="button"
-                  aria-label={t("groups.members.add", { name: employee.name })}
-                  disabled={busyId !== null}
-                  onClick={() => void handleAdd(employee.id)}
-                  className={`${TILE_CLASS} text-center disabled:cursor-not-allowed disabled:opacity-60`}
-                >
-                  <span className="relative">
-                    <EmployeeAvatar employee={employee} size={TILE_AVATAR} />
-                    <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-accent/30 bg-surface text-accent opacity-0 transition-opacity group-hover/member:opacity-100 group-focus-visible/member:opacity-100">
-                      {busyId === employee.id ? (
-                        <Spinner className="h-3 w-3" />
-                      ) : (
-                        <UserPlus className="h-3 w-3" />
-                      )}
-                    </span>
-                  </span>
-                  <span className="max-w-full truncate ui-type-sub leading-tight text-text">
-                    {employee.name}
-                  </span>
-                  <span className="max-w-full truncate ui-type-sub leading-tight text-text-muted">
-                    {employee.role || t("chat.employee.fallbackRole")}
-                  </span>
-                </button>
-              ))}
+          <div className="rounded-xl border border-border/60 bg-surface-2/30">
+            <div className={WALL_CLASS}>
+              {filteredCandidates.map((employee) => {
+                const busy = busyId === employee.id;
+                return (
+                  <GroupMemberTile
+                    key={employee.id}
+                    variant="add"
+                    name={employee.name}
+                    role={employee.role || t("chat.employee.fallbackRole")}
+                    avatar={employee.avatar}
+                    avatarSize={TILE_AVATAR}
+                    disabled={busyId !== null}
+                    ariaLabel={t("groups.members.add", { name: employee.name })}
+                    onClick={() => void handleAdd(employee.id)}
+                    badge={
+                      <span
+                        aria-hidden
+                        className="grid h-5 w-5 place-items-center rounded-full border border-accent/30 bg-surface text-accent shadow-[var(--c-shadow-sm)] transition-colors group-hover/tile:border-accent group-hover/tile:bg-accent group-hover/tile:text-accent-foreground"
+                      >
+                        {busy ? (
+                          <Spinner className="h-3 w-3" />
+                        ) : (
+                          <Plus className="h-3 w-3" strokeWidth={2.5} />
+                        )}
+                      </span>
+                    }
+                  />
+                );
+              })}
             </div>
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }

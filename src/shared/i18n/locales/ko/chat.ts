@@ -136,7 +136,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.composer.shortcut.send": "메시지 전송",
   "chat.composer.shortcut.newline": "줄바꿈",
   "chat.composer.shortcut.pasteImage": "이미지 붙여넣기",
-  "chat.composer.shortcut.pickEmployee": "디지털 직원 선택",
   "chat.composer.shortcut.reference": "파일 / 스킬 / 지식 베이스 참조",
   "chat.composer.shortcut.dragFile": "파일 드래그",
   "chat.composer.shortcut.addFileReference": "파일 참조로 추가",
@@ -156,7 +155,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.composer.queue.sendNextTitle": "대기열의 다음 메시지 지금 전송",
   "chat.composer.queue.resume": "전송 재개",
   "chat.composer.queue.remove": "대기열에서 제거",
-  "chat.composer.removeReferenceTitle": "{{name}} 제거",
   "chat.composer.removeReferenceAria": "참조 {{name}} 제거",
   "chat.composer.pendingImageAlt": "전송 대기 이미지",
   "chat.composer.removeImage": "이미지 제거",
@@ -200,7 +198,6 @@ export const chat: Record<keyof typeof zh, string> = {
   // 디지털 직원 선택기
   // ---------------------------------------------------------------------------
   "chat.employee.fallbackRole": "디지털 직원",
-  "chat.employee.invalid": "직원 사용 불가",
   "chat.employee.loading": "멤버",
   "chat.employee.removed": "제거된 멤버",
   "chat.selector.runningSwitchHint": "이번 턴이 실행 중입니다. 변경 사항은 다음 턴부터 적용됩니다",
@@ -471,6 +468,8 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.error.cannotSetModel": "워크플로 / 자동화 세션에서는 모델을 수정할 수 없습니다",
   "chat.session.error.automationCannotSetModel": "자동화 작업 세션에서는 모델을 수정할 수 없습니다",
   "chat.session.error.cannotSwitchWorkspace": "워크플로 / 자동화 세션에서는 워크스페이스를 전환할 수 없습니다",
+  "chat.session.error.importHistoryFailed":
+    "워크스페이스를 전환하기 전에 이전 세션 기록을 가져오지 못했습니다: {{error}}",
   "chat.session.error.runningCannotSwitchWorkspace":
     "세션이 실행 중입니다. 먼저 중지한 후 워크스페이스를 전환하세요",
   "chat.session.marker.switchedWorkspace":

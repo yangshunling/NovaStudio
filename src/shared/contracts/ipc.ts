@@ -187,11 +187,12 @@ interface IpcInvokeMap {
          */
         references?: DisplayReference[];
         /**
-         * 本轮回答者：仅团队群聊使用。
-         * 不传 = 自动路由；null = 通用助手；员工 id = @ 指定成员。
+         * 群聊本轮 @ 指派目标（按出现顺序）：仅团队群聊使用。
+         * 不传或空数组 = 自动路由；数组元素 null = 通用助手，员工 id = @ 指定成员。
+         * 多位成员按顺序串行：第一位直接执行，其余交由通用助手在交接时安排。
          * 普通会话忽略该字段，固定由默认回答者回复。
          */
-        employeeId?: string | null;
+        employeeIds?: Array<string | null>;
         /**
          * 重试已有轮次时不重复记录用户消息（也不增加消息计数）。
          * 原用户消息已在上一轮落库，重试只产生新的助手回复。
@@ -551,6 +552,14 @@ interface IpcInvokeMap {
   "window:close": { args: []; result: boolean };
   /** 初始窗口状态：渲染层挂载时用来画对最大化按钮图标 */
   "window:state": { args: []; result: { maximized: boolean } };
+  /**
+   * 对当前聚焦的输入框执行原生编辑命令（自定义横排右键菜单用）。
+   * 走 WebContents 而非渲染层手工改值，粘贴事件 / 图片粘贴 / 撤销栈保持一致。
+   */
+  "window:editCommand": {
+    args: [{ command: "paste" | "copy" | "cut" | "selectAll" }];
+    result: boolean;
+  };
 
   /** 应用与运行环境信息（关于页） */
   "app:info": { args: []; result: AppInfo };

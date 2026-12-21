@@ -23,6 +23,7 @@ import { copyText } from "../../lib/clipboard";
 import { toast } from "../../stores/toast";
 import { ToolDiffView } from "./ToolDiffView";
 import { Collapsible } from "../ui/Collapsible";
+import { TextButton } from "../ui/TextButton";
 import { Spinner } from "../ui/Spinner";
 import { useT } from "../../i18n";
 
@@ -49,27 +50,24 @@ function ExpandablePre({
       {(clipped || text.length > 0) && (
         <div className="mt-1 flex items-center gap-1">
           {clipped && (
-            <button
-              type="button"
+            <TextButton
+              tone="accent"
               onClick={() => setExpanded((value) => !value)}
-              className="rounded px-1.5 py-0.5 ui-type-sub text-accent transition-colors hover:bg-surface-hover"
             >
               {expanded ? t("chat.tool.collapse") : t("chat.tool.expandAll")}
-            </button>
+            </TextButton>
           )}
-          <button
-            type="button"
+          <TextButton
+            icon={<Copy className="h-3 w-3" />}
             onClick={() => {
               void copyText(text).then((ok) => {
                 if (ok) toast.success(t("chat.tool.copiedFull"));
                 else toast.error(t("chat.messages.copyFailedManual"));
               });
             }}
-            className="flex items-center gap-1 rounded px-1.5 py-0.5 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
           >
-            <Copy className="h-3 w-3" />
             {t("chat.tool.copyFull")}
-          </button>
+          </TextButton>
         </div>
       )}
     </div>
@@ -205,7 +203,7 @@ export const ToolCallCard = memo(function ToolCallCard({
           setCollapsed((value) => !value);
         }}
         aria-expanded={!collapsed}
-        className="flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-surface-hover/60"
+        className="ui-hover-surface flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-surface-hover/60"
       >
         <Icon className={`h-4 w-4 shrink-0 ${iconTone}`} />
 

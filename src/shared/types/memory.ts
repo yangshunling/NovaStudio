@@ -27,7 +27,7 @@ export type ProjectMemoryKind =
   | "other";
 
 /** 员工记忆分类 */
-export type EmployeeMemoryKind =
+type EmployeeMemoryKind =
   | "preference"
   | "convention"
   | "pitfall"
@@ -39,7 +39,7 @@ export type MemoryKind =
   | ProjectMemoryKind
   | EmployeeMemoryKind;
 
-export type MemoryStatus = "active" | "archived";
+type MemoryStatus = "active" | "archived";
 
 export type MemorySource = "manual" | "extract" | "consolidate";
 

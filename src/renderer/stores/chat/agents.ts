@@ -21,9 +21,13 @@ export function createAgentActions(
       const installed = agents.filter((a) => a.status.installed);
       if (installed.length === 0) return;
 
-      // 从设置恢复上次选择的 Agent；未指定或已卸载则回退到第一个已安装的
-      const settings = await ipc.getSettings();
-      const saved = settings.defaultAgent;
+      // 从设置恢复上次选择的 Agent；设置读取失败不影响检测结果，直接回退默认
+      let saved: string | undefined;
+      try {
+        saved = (await ipc.getSettings()).defaultAgent;
+      } catch {
+        saved = undefined;
+      }
       if (saved && installed.some((a) => a.id === saved)) {
         set({ selectedAgentId: saved });
       } else if (!installed.some((a) => a.id === get().selectedAgentId)) {

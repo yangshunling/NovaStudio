@@ -9,9 +9,9 @@ import type { WorkflowRunSource } from "../../../shared/types";
 import { t } from "../../i18n";
 
 /** 单次运行输入的落库上限：防止把整篇文档塞进运行记录 */
-export const RUN_INPUT_LIMIT = 20_000;
+const RUN_INPUT_LIMIT = 20_000;
 /** 运行实例标识上限 */
-export const RUN_LABEL_LIMIT = 120;
+const RUN_LABEL_LIMIT = 120;
 
 /** 同一工作流内并行执行的节点数上限。每个节点都是一个独立的 Agent 进程。 */
 export const MAX_PARALLEL_NODES = 3;

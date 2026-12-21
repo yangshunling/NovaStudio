@@ -114,7 +114,7 @@ const MAX_HIGHLIGHT_CHARS = 120_000;
 const MAX_HIGHLIGHT_LINES = 4_000;
 
 /** 是否值得交给 Shiki 高亮（过大时返回 false，调用方保持纯文本） */
-export function canHighlight(code: string): boolean {
+function canHighlight(code: string): boolean {
   if (code.length > MAX_HIGHLIGHT_CHARS) return false;
   if (code.length <= MAX_HIGHLIGHT_LINES) return true;
   let lines = 1;
@@ -249,7 +249,7 @@ export function highlightCodeScheduled(
 }
 
 /** 获取 Shiki 高亮器（单例）。首次调用会异步初始化，后续直接返回缓存 */
-export function getHighlighter(): Promise<HighlighterCore> {
+function getHighlighter(): Promise<HighlighterCore> {
   if (highlighter) return Promise.resolve(highlighter);
   if (initPromise) return initPromise;
 
@@ -257,10 +257,16 @@ export function getHighlighter(): Promise<HighlighterCore> {
     themes: [...new Set(Object.values(THEMES))],
     langs: LANGS,
     engine: createOnigurumaEngine(() => import("shiki/wasm")),
-  }).then((h) => {
-    highlighter = h;
-    return h;
-  });
+  })
+    .then((h) => {
+      highlighter = h;
+      return h;
+    })
+    .catch((err) => {
+      // 初始化失败后清空缓存，下次调用还能重试，避免永久禁用高亮
+      initPromise = null;
+      throw err;
+    });
 
   return initPromise;
 }
@@ -271,7 +277,7 @@ export function getHighlighter(): Promise<HighlighterCore> {
  *
  * @param codeTheme 高亮主题名，直接来自当前皮肤的 codeTheme
  */
-export function highlightCodeSync(
+function highlightCodeSync(
   code: string,
   lang: string,
   codeTheme: string,

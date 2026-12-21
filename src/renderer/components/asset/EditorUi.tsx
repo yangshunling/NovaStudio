@@ -8,10 +8,11 @@
 import type { ReactNode } from "react";
 import { Save } from "lucide-react";
 import { Button } from "../ui/Button";
+import { TextArea } from "../ui/Field";
 import { useT } from "../../i18n";
 
 /** 编辑器文本域的默认最小高度 */
-export const EDITOR_MIN_HEIGHT_CLASS = "min-h-[300px]";
+const EDITOR_MIN_HEIGHT_CLASS = "min-h-[300px]";
 /** 抽屉内文档编辑器的最小高度 */
 export const EDITOR_DRAWER_MIN_HEIGHT_CLASS = "min-h-[420px]";
 
@@ -72,6 +73,7 @@ export function CodeTextarea({
   value,
   onChange,
   readOnly = false,
+  autoFocus = false,
   placeholder,
   minHeightClass = EDITOR_MIN_HEIGHT_CLASS,
   rows,
@@ -82,6 +84,7 @@ export function CodeTextarea({
   value: string;
   onChange?: (value: string) => void;
   readOnly?: boolean;
+  autoFocus?: boolean;
   placeholder?: string;
   minHeightClass?: string;
   rows?: number;
@@ -91,17 +94,18 @@ export function CodeTextarea({
   className?: string;
 }) {
   return (
-    <textarea
+    <TextArea
       value={value}
       onChange={onChange ? (event) => onChange(event.target.value) : undefined}
       readOnly={readOnly}
+      autoFocus={autoFocus}
       spellCheck={false}
       placeholder={placeholder}
       rows={rows}
       aria-label={ariaLabel}
       aria-invalid={ariaInvalid ? true : undefined}
-           className={`ui-ring w-full flex-1 resize-none rounded-lg border border-input-border bg-input-bg p-inset ui-type-code text-text outline-none ${minHeightClass} ${
-        readOnly ? "opacity-80" : "focus:border-input-border-focus"
+      className={`flex-1 resize-none rounded-lg p-inset ui-type-code ${minHeightClass} ${
+        readOnly ? "opacity-80" : ""
       } ${className}`.trim()}
     />
   );

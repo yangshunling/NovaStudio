@@ -263,6 +263,5 @@ export const assets: Record<keyof typeof zh, string> = {
   "assets.main.assets.skillBadDir": "Skill “{{name}}” has an invalid directory name; ignored.",
   "assets.emp.defaultAssistantName": "General assistant",
   "assets.emp.defaultAssistantDetail": "Default chat · Global Agent configuration",
-  "assets.emp.switchDeferred": "Responder switched; takes effect after this run ends",
   "assets.main.kb.warnEntry": "{{name}}: {{error}}",
 };

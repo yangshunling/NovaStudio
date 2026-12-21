@@ -35,7 +35,7 @@ export async function readTextFile(path: string | null): Promise<string> {
 }
 
 /** 列出节点产物目录（一层子目录），跳过含环境变量的 mcp.json */
-export async function listArtifactFiles(
+async function listArtifactFiles(
   dir: string,
 ): Promise<WorkflowArtifactFile[]> {
   const files: WorkflowArtifactFile[] = [];
@@ -68,7 +68,7 @@ export async function listArtifactFiles(
   return files.sort((a, b) => a.relativePath.localeCompare(b.relativePath));
 }
 
-export interface WorkflowNodeDetailInput {
+interface WorkflowNodeDetailInput {
   ctx: DbContext;
   runner: WorkflowRunner;
   runId: string;

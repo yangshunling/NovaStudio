@@ -6,7 +6,6 @@ export const groups: Record<keyof typeof zh, string> = {
   "shell.commandPalette.nav.groups.label": "디지털 팀",
   "shell.commandPalette.nav.groups.hint": "디지털 팀을 구성하고 @ 멤버와 협업합니다",
   "app.views.groups": "디지털 팀",
-  "groups.routing.purpose": "팀 지시 배분 판단",
   "groups.routing.pending": "분석 중…",
   "groups.delegation.processing": "처리 중…",
   "groups.delegation.takeOver": "이 작업을 맡아 주세요.",
@@ -20,7 +19,6 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.event.memberRemoved": "@{{name}} 님을 팀에서 내보냈습니다",
   "groups.error.nameEmpty": "팀 이름을 입력하세요",
   "groups.error.nameTooLong": "팀 이름은 60자를 넘을 수 없습니다",
-  "groups.error.invalidModel": "잘못된 모델 이름",
   "groups.error.notFound": "팀이 없거나 삭제되었습니다",
   "groups.error.projectNotFound": "선택한 작업 공간이 없습니다",
   "groups.error.projectRequired": "팀에는 작업 공간이 필요합니다",
@@ -42,19 +40,16 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.create.nameLabel": "팀 이름",
   "groups.create.namePlaceholder": "예: 프론트엔드 팀",
   "groups.create.workspaceLabel": "작업 공간",
-  "groups.create.noWorkspace": "작업 공간 사용 안 함",
   "groups.create.workspacePlaceholder": "작업 공간 선택",
-  "groups.create.workspacePlaceholderDetail": "필수. 팀 산출물이 이 디렉터리에 저장됩니다",
   "groups.create.workspaceRequiredHint": "팀에는 작업 공간을 연결해야 합니다. 멤버의 산출물이 이 디렉터리에 저장됩니다",
   "groups.create.noWorkspaceProjects": "아직 작업 공간이 없습니다. 먼저 「작업 공간」 페이지에서 생성하세요.",
   "groups.create.membersLabel": "멤버",
   "groups.create.membersHint": "디지털 직원 {{count}}명 선택됨, 공통 어시스턴트는 항상 포함",
   "groups.create.noEmployees": "활성화된 디지털 직원이 없습니다. 먼저 「디지털 직원」 페이지에서 만드세요.",
   "groups.create.noAgent": "사용 가능한 Agent가 없습니다. 먼저 설정에서 로컬 CLI를 감지하세요",
+  "groups.create.unnamed": "이름 없는 팀",
   "groups.create.submit": "팀 만들기",
   "groups.members.title": "팀 멤버",
-  "groups.members.manage": "멤버 보기 및 관리",
-  "groups.members.addTitle": "멤버 추가",
   "groups.members.current": "현재 멤버 ({{count}})",
   "groups.members.fixedRole": "고정 멤버 · 조정자",
   "groups.members.disabled": "비활성화됨",
@@ -62,8 +57,13 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.members.addSection": "멤버 추가",
   "groups.members.loading": "디지털 직원 불러오는 중…",
   "groups.members.noCandidates": "추가할 수 있는 멤버가 없습니다",
+  "groups.members.searchPlaceholder": "이름 또는 직책으로 검색",
+  "groups.members.noMatches": "일치하는 직원이 없습니다",
+  "groups.members.clearSelection": "선택 비우기",
+  "groups.members.fixedBadge": "고정",
   "groups.members.add": "{{name}} 추가",
   "groups.settings.title": "팀 설정",
+  "groups.settings.danger": "위험 작업",
   "groups.settings.renamed": "팀 이름이 변경되었습니다",
   "groups.settings.workspaceHint": "작업 공간을 바꾸면 팀 대화 컨텍스트가 초기화됩니다",
   "groups.delete.title": "팀 삭제",
@@ -79,4 +79,27 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.clear.confirm": "지우기",
   "groups.clear.success": "채팅 기록이 지워졌습니다",
   "groups.clear.running": "팀이 실행 중입니다. 현재 작업을 먼저 중지한 후 채팅 기록을 지우세요",
+  "groups.empty.title": "팀에게 작업을 맡기세요",
+  "groups.empty.subtitle":
+    "「{{name}}」에서 목표를 팀에 맡기세요. 범용 어시스턴트가 적합한 멤버에게 자동으로 분배하며, @로 직접 지명할 수도 있습니다.",
+  "groups.empty.suggestion.breakdown.label": "요구사항 분해 및 분담",
+  "groups.empty.suggestion.breakdown.description":
+    "실행 가능한 작업으로 나눠 전문성에 맞게 분배",
+  "groups.empty.suggestion.breakdown.prompt":
+    "요구사항이 있습니다. 실행 가능한 작업으로 나누고 멤버의 전문성에 맞게 분배해 진행해 주세요.",
+  "groups.empty.suggestion.research.label": "다각도로 방안 조사",
+  "groups.empty.suggestion.research.description":
+    "멤버가 나눠 조사한 뒤 비교",
+  "groups.empty.suggestion.research.prompt":
+    "팀원들이 이 문제의 실행 가능한 방안을 나눠 조사한 뒤 비교하고 제안을 정리해 주세요.",
+  "groups.empty.suggestion.troubleshoot.label": "함께 문제 해결",
+  "groups.empty.suggestion.troubleshoot.description":
+    "원인을 찾고 수정 방안을 제시",
+  "groups.empty.suggestion.troubleshoot.prompt":
+    "팀이 함께 이 문제를 조사합시다. 먼저 로그와 오류에서 원인을 찾고 수정 방안을 제시해 주세요.",
+  "groups.empty.suggestion.report.label": "팀 주간 보고서",
+  "groups.empty.suggestion.report.description":
+    "팀 진행 상황을 모아 보고서로",
+  "groups.empty.suggestion.report.prompt":
+    "팀원들의 이번 주 진행 상황을 모아 주간 보고서를 작성해 주세요.",
 };

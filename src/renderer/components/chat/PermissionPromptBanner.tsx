@@ -9,11 +9,15 @@
  * 答题卡片：选项 / 多选 / 自定义输入，提交时把 answers 一并回传。
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { MessageCircleQuestion, ShieldAlert } from "lucide-react";
 import { Button } from "../ui/Button";
+import { Input } from "../ui/Field";
+import { Checkbox, Radio } from "../ui/Checkbox";
+import { TextButton } from "../ui/TextButton";
 import { useChatStore } from "../../stores/chat";
 import { usePermissionPromptStore } from "../../stores/permissionPrompt";
+import { requestComposerFocus } from "../../lib/chat-events";
 import { useT, type TFunction } from "../../i18n";
 import type {
   AskUserQuestionItem,
@@ -197,7 +201,7 @@ function AskQuestionCard({
                 key={`${item.question}-${index}`}
                 type="button"
                 onClick={() => setStep(index)}
-                className="flex w-full items-baseline gap-2 rounded px-1.5 py-1 text-left ui-type-note transition-colors hover:bg-surface-hover"
+                className="ui-clickable flex w-full items-baseline gap-2 rounded px-1.5 py-1 text-left ui-type-note transition-colors hover:bg-surface-hover"
                 title={item.question}
               >
                 <span className="shrink-0 text-text-muted">
@@ -239,15 +243,24 @@ function AskQuestionCard({
                       : "border-border/70 bg-surface hover:bg-surface-hover"
                   }`}
                 >
-                  <input
-                    type={question.multiSelect ? "checkbox" : "radio"}
-                    name={`ask-${view.requestId}-${currentIndex}`}
-                    checked={checked}
-                    onChange={() =>
-                      toggleOption(currentIndex, option.label, question.multiSelect)
-                    }
-                    className="mt-0.5 accent-accent"
-                  />
+                  {question.multiSelect ? (
+                    <Checkbox
+                      className="mt-0.5"
+                      checked={checked}
+                      onChange={() =>
+                        toggleOption(currentIndex, option.label, question.multiSelect)
+                      }
+                    />
+                  ) : (
+                    <Radio
+                      className="mt-0.5"
+                      name={`ask-${view.requestId}-${currentIndex}`}
+                      checked={checked}
+                      onChange={() =>
+                        toggleOption(currentIndex, option.label, question.multiSelect)
+                      }
+                    />
+                  )}
                   <span className="min-w-0">
                     <span className="block ui-type-sub font-medium text-text">
                       {option.label}
@@ -261,15 +274,32 @@ function AskQuestionCard({
                 </label>
               );
             })}
-            <input
-              type="text"
+            <Input
               value={draft.custom}
               onChange={(event) => setCustom(currentIndex, event.target.value)}
+              onKeyDown={(event) => {
+                // 中文输入法选词的回车不能当提交；非最后一题回车进入下一题
+                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                if (event.key !== "Enter") return;
+                event.preventDefault();
+                if (isLast) {
+                  if (
+                    !submitting &&
+                    currentAnswered &&
+                    allPreviousAnswered &&
+                    answeredCount > 0
+                  ) {
+                    onSubmit(answers);
+                  }
+                } else if (currentAnswered) {
+                  setStep((value) => value + 1);
+                }
+              }}
               placeholder={`${t("chat.permissionPrompt.askCustom")} — ${t(
                 "chat.permissionPrompt.askCustomPlaceholder",
               )}`}
               aria-label={t("chat.permissionPrompt.askCustom")}
-              className="w-full rounded-md border border-border/70 bg-input-bg px-2 py-1.5 ui-type-sub text-text placeholder-text-muted outline-none focus:border-accent/60"
+              className="w-full"
             />
           </div>
         </fieldset>
@@ -348,8 +378,25 @@ export function PermissionPromptBanner() {
   useEffect(() => {
     setShowInput(false);
   }, [requestId]);
+  /** 授权条根节点：用于判断会话区当前是否可见（切到别的页面时它是隐藏的） */
+  const bannerRef = useRef<HTMLDivElement>(null);
 
   const isQuestion = !!view?.questions && view.questions.length > 0;
+
+  /** 回答后把焦点交还输入框：授权条会随即消失，焦点不应掉到 body */
+  const answerAndRefocus = (
+    behavior: "allow" | "deny",
+    answers?: Record<string, string>,
+  ) => {
+    if (!view) return;
+    const requestId = view.requestId;
+    void answer(requestId, behavior, answers).finally(() => {
+      // 仅当请求确实已被处理（授权条消失）才把焦点交还输入框；失败时留在原地重试
+      if (!usePermissionPromptStore.getState().byId[requestId]) {
+        requestComposerFocus();
+      }
+    });
+  };
 
   /*
    * 键盘快捷回答：Ctrl/Cmd+Enter 允许、Ctrl/Cmd+Backspace 拒绝。
@@ -363,11 +410,27 @@ export function PermissionPromptBanner() {
       if (event.altKey || event.shiftKey) return;
       if (event.key !== "Enter" && event.key !== "Backspace") return;
       if (document.querySelector('[role="dialog"]')) return;
+      // 会话区被隐藏（切到别的页面）时不抢按键
+      if (!bannerRef.current || bannerRef.current.offsetParent === null) return;
       const target = event.target as HTMLElement | null;
-      if (target?.isContentEditable) return;
+      // 输入控件里的按键属于编辑操作：Ctrl+Backspace 是删词，不能当拒绝；
+      // Ctrl+Enter 只保留给会话输入框（快捷键说明里的一处入口）
+      if (
+        target &&
+        (target.tagName === "TEXTAREA" ||
+          target.tagName === "INPUT" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        if (event.key === "Backspace") return;
+        const isComposer =
+          target instanceof HTMLTextAreaElement &&
+          target.classList.contains("ui-composer-input");
+        if (!isComposer) return;
+      }
       event.preventDefault();
       if (submitting) return;
-      void answer(requestId, event.key === "Enter" ? "allow" : "deny");
+      answerAndRefocus(event.key === "Enter" ? "allow" : "deny");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -382,8 +445,8 @@ export function PermissionPromptBanner() {
         pendingForSession={pendingForSession}
         submitting={submitting}
         error={error}
-        onSubmit={(answers) => void answer(view.requestId, "allow", answers)}
-        onSkip={() => void answer(view.requestId, "allow", {})}
+        onSubmit={(answers) => answerAndRefocus("allow", answers)}
+        onSkip={() => answerAndRefocus("allow", {})}
       />
     );
   }
@@ -392,6 +455,7 @@ export function PermissionPromptBanner() {
 
   return (
     <div
+      ref={bannerRef}
       role="region"
       aria-label={t("chat.permissionPrompt.title")}
       className="mb-2 rounded-md border border-error/30 bg-error-bg/25 px-2.5 py-2"
@@ -422,21 +486,19 @@ export function PermissionPromptBanner() {
 
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
           {inputText && (
-            <button
-              type="button"
+            <TextButton
               onClick={() => setShowInput((value) => !value)}
               aria-expanded={showInput}
-              className="rounded px-1.5 py-0.5 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
             >
               {showInput
                 ? t("chat.permissionPrompt.hideInput")
                 : t("chat.permissionPrompt.showInput")}
-            </button>
+            </TextButton>
           )}
           <Button
             variant="dangerSoft"
             size="xs"
-            onClick={() => void answer(view.requestId, "deny")}
+            onClick={() => answerAndRefocus("deny")}
             loading={submitting}
             title={t("chat.permissionPrompt.denyTitle")}
           >
@@ -445,7 +507,7 @@ export function PermissionPromptBanner() {
           <Button
             variant="primary"
             size="xs"
-            onClick={() => void answer(view.requestId, "allow")}
+            onClick={() => answerAndRefocus("allow")}
             disabled={submitting}
             title={t("chat.permissionPrompt.allowTitle")}
           >

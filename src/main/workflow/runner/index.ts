@@ -16,6 +16,6 @@
  * 互斥与容量控制见 ./locker.ts，单节点执行链路见 ./node-executor.ts。
  */
 
-export type { WorkflowRunner, WorkflowRunnerDeps } from "./types";
+export type { WorkflowRunner } from "./types";
 export { createWorkflowRunner } from "./create-runner";
 export { RunCapacityError, WorkflowBusyError } from "../locker";

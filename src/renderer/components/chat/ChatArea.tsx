@@ -24,6 +24,7 @@ import {
   useChatStore,
   selectCurrentStreaming,
   selectEffectiveAgentId,
+  selectHasAnyDraft,
 } from "../../stores/chat";
 import {
   Send,
@@ -56,7 +57,7 @@ import { AssistantMessageList } from "./AssistantMessageList";
 import { EmojiPicker } from "./EmojiPicker";
 import { ContextGauge } from "./ContextGauge";
 import { useInputHistory } from "../../hooks/useInputHistory";
-import { useDismissableLayer } from "../../hooks/useDismissableLayer";
+import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { useComposerSubmit, usePasteNormalizer } from "./useComposer";
 import { fileToInputImage } from "../../lib/image-attachment";
 import { warmEmojiAssets } from "../../lib/emoji-assets";
@@ -64,17 +65,22 @@ import { useComposerDraftsStore } from "../../stores/composerDrafts";
 import { useGroupsStore } from "../../stores/groups";
 import { GroupHeaderActions } from "../groups/GroupHeaderActions";
 import { DEFAULT_ASSISTANT } from "../../lib/default-assistant";
-import { resolveGroupMention } from "../../lib/group-mention";
+import { resolveGroupMentions } from "../../lib/group-mention";
 import { useUnsavedGuard } from "../../lib/unsaved-guard";
 import { newId } from "../../lib/utils";
+import { useInputContextMenu } from "../ui/InputContextMenu";
 import type { InputImage } from "@shared/types";
 import { QuestionNav } from "./QuestionNav";
 import { ChatScrollOverlay } from "./ChatScrollOverlay";
+import { Button } from "../ui/Button";
 import { Collapsible } from "../ui/Collapsible";
 import { FileTypeIcon } from "../ui/FileTypeIcon";
 import { FolderTypeIcon } from "../ui/FolderTypeIcon";
 import { PageHeader } from "../ui/Page";
+import { TextArea } from "../ui/Field";
 import { IconButton } from "../ui/IconButton";
+import { IconAction } from "../ui/IconAction";
+import { TextButton } from "../ui/TextButton";
 import { Tooltip } from "../ui/Tooltip";
 import { toast } from "../../stores/toast";
 import { useT } from "../../i18n";
@@ -210,6 +216,10 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
     [draftKey, setDraft],
   );
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const {
+    onContextMenu: handleComposerContextMenu,
+    contextMenu: composerContextMenu,
+  } = useInputContextMenu(textareaRef);
 
   /**
    * 待发送图片：按草稿（会话）存放在 composerDrafts store 里。
@@ -229,9 +239,8 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
     [draftKey],
   );
   const [imagesBusy, setImagesBusy] = useState(false);
-  /** 群聊表情面板：开关状态与承载点击外部关闭的容器（按钮 + 面板） */
+  /** 群聊表情面板：开关状态（定位 / 外部点击关闭由 Radix Popover 负责） */
   const [emojiOpen, setEmojiOpen] = useState(false);
-  const emojiRef = useRef<HTMLDivElement>(null);
   /**
    * 文件拖入输入区的高亮。
    * dragenter / dragleave 会随子元素冒泡反复触发，用计数判断「真正离开」，
@@ -580,9 +589,6 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
 
   /** 输入快捷键帮助：完整说明放在弹层里，避免窄窗口下占位文本被截断 */
   const [helpOpen, setHelpOpen] = useState(false);
-  const helpRef = useRef<HTMLDivElement>(null);
-  useDismissableLayer(helpOpen, () => setHelpOpen(false), [helpRef]);
-  useDismissableLayer(emojiOpen, () => setEmojiOpen(false), [emojiRef]);
   const shortcutRows: Array<[string, string]> = [
     ["Enter", t("chat.composer.shortcut.send")],
     ["Shift + Enter", t("chat.composer.shortcut.newline")],
@@ -602,9 +608,9 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
     ? t("groups.composer.placeholder")
     : t("chat.composer.placeholder");
 
-  /** 群聊：从正文里的 @成员 解析本轮直接指派目标；没有 @ 走自动路由 */
-  const groupTarget = isGroupChat && currentGroup
-    ? resolveGroupMention(input, currentGroup.members, DEFAULT_ASSISTANT.name)
+  /** 群聊：从正文里的 @成员 解析本轮全部 @ 目标（按顺序）；没有 @ 走自动路由 */
+  const groupTargets = isGroupChat && currentGroup
+    ? resolveGroupMentions(input, currentGroup.members, DEFAULT_ASSISTANT.name)
     : undefined;
 
   const handleSend = useComposerSubmit({
@@ -616,23 +622,35 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
     clearImages,
     restoreImages,
     setInput,
+    getCurrentInput: () =>
+      useChatStore.getState().draftsBySession[draftKey] ?? "",
+    hasPendingAttachments: () => {
+      const drafts = useComposerDraftsStore.getState();
+      return (
+        (drafts.imagesByKey[draftKey]?.length ?? 0) > 0 ||
+        (drafts.referencesByKey[draftKey]?.length ?? 0) > 0
+      );
+    },
     pushHistory: history.push,
     sendMessage,
-    groupTarget,
+    groupTargets,
   });
 
   /*
-   * 输入草稿的关窗保护：正文、待发送图片与引用按会话保留，
-   * 关窗时若还有未发送内容先确认，避免退出后草稿丢失。
+   * 输入草稿的关窗保护：任意会话的正文、待发送图片与引用都算未保存内容。
+   * 其它会话的草稿虽然当前看不见，关窗后同样会丢失，不能只检查当前会话。
    * 侧栏切页不会卸载会话页，因此不拦截站内导航。
    */
+  const hasAnyDraft = useChatStore(selectHasAnyDraft);
+  const hasAnyAttachments = useComposerDraftsStore(
+    (s) =>
+      Object.keys(s.imagesByKey).length > 0 ||
+      Object.keys(s.referencesByKey).length > 0,
+  );
   useUnsavedGuard({
     id: "chat-composer",
     label: t("chat.composer.unsavedDraftLabel"),
-    dirty:
-      input.trim().length > 0 ||
-      pendingImages.length > 0 ||
-      mention.references.length > 0,
+    dirty: hasAnyDraft || hasAnyAttachments,
     blocksNavigation: false,
   });
 
@@ -689,6 +707,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
               ? currentGroup.name
               : (currentSession?.title ?? t("chat.session.defaultTitle"))
           }
+          titleClassName={isGroupChat ? "ui-type-display" : undefined}
           hue="blue"
           icon={
             isGroupChat ? (
@@ -730,6 +749,8 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
           <div className="relative min-h-0 min-w-0 flex-1">
             <AssistantMessageList
               isGroupChat={isGroupChat}
+              groupId={currentSession?.groupId ?? null}
+              sessionTitle={currentSession?.title ?? ""}
               onSuggestion={(text) => {
                 // 示例只填入输入框，发不发送由用户决定
                 setInput(text);
@@ -817,14 +838,14 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                       </span>
                     </span>
                     {!isBusy && (
-                      <button
-                        type="button"
+                      <TextButton
+                        tone="accent"
                         onClick={() => resumeQueue()}
                         title={t("chat.composer.queue.sendNextTitle")}
-                        className="ml-auto shrink-0 rounded-sm px-1.5 py-0.5 ui-type-sub font-medium text-accent transition-colors hover:bg-surface-hover"
+                        className="ml-auto shrink-0 font-medium"
                       >
                         {t("chat.composer.queue.resume")}
-                      </button>
+                      </TextButton>
                     )}
                   </div>
                   <ul className="max-h-28 overflow-y-auto px-1.5 py-1">
@@ -849,15 +870,13 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                           >
                             {label}
                           </span>
-                          <button
-                            type="button"
+                          <IconAction
+                            icon={<X className="h-3 w-3" />}
+                            label={t("chat.composer.queue.remove")}
+                            size="xs"
                             onClick={() => removeQueuedMessage(item.id)}
-                            title={t("chat.composer.queue.remove")}
-                            aria-label={t("chat.composer.queue.remove")}
-                            className="mt-0.5 shrink-0 rounded-sm p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-surface-hover hover:text-text group-hover:opacity-100 focus-visible:opacity-100"
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
+                            className="mt-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                          />
                         </li>
                       );
                     })}
@@ -875,19 +894,14 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                     >
                       <ReferenceIcon reference={reference} />
                       <span className="truncate">{reference.name}</span>
-                      <button
-                        type="button"
+                      <IconAction
+                        icon={<X className="h-3 w-3" />}
+                        label={t("chat.composer.removeReferenceAria", {
+                          name: reference.name,
+                        })}
+                        size="xs"
                         onClick={() => mention.removeReference(reference.key)}
-                        title={t("chat.composer.removeReferenceTitle", {
-                          name: reference.name,
-                        })}
-                        aria-label={t("chat.composer.removeReferenceAria", {
-                          name: reference.name,
-                        })}
-                        className="rounded-sm p-0.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
+                      />
                     </span>
                   ))}
                 </div>
@@ -906,15 +920,16 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                         alt={t("chat.composer.pendingImageAlt")}
                         className="h-16 w-16 object-cover"
                       />
-                      <button
-                        type="button"
-                        onClick={() => removeImage(image.id)}
+                      <IconAction
+                        icon={<X className="h-3 w-3" />}
+                        label={t("chat.composer.removeImage")}
+                        size="xs"
+                        tone="plain"
+                        tooltip={false}
                         title={t("chat.composer.removeImage")}
-                        aria-label={t("chat.composer.removeImage")}
-                        className="absolute right-0.5 top-0.5 rounded-sm bg-scrim p-0.5 text-on-scrim opacity-0 transition-opacity hover:bg-scrim/80 group-hover:opacity-100 focus-visible:opacity-100"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
+                        onClick={() => removeImage(image.id)}
+                        className="absolute right-0.5 top-0.5 bg-scrim text-on-scrim opacity-0 transition-opacity hover:bg-scrim/80 group-hover:opacity-100 focus-visible:opacity-100"
+                      />
                     </div>
                   ))}
                   {imagesBusy && (
@@ -925,9 +940,17 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                 </div>
               )}
 
-              {/* 正文：独占整行 */}
+              {/* 正文：独占整行（@ 提及弹层由 Radix Popover 锚定在此容器上） */}
+              <PopoverPrimitive.Root
+                open={mention.active}
+                onOpenChange={(next) => {
+                  if (!next) mention.closeMention();
+                }}
+              >
+              <PopoverPrimitive.Anchor asChild>
               <div className="relative">
-                <textarea
+                <TextArea
+                  variant="bare"
                   ref={textareaRef}
                   aria-label={t("chat.composer.inputAria")}
                   role="combobox"
@@ -944,6 +967,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                     mention.handleChange(e);
                   }}
                   onPaste={handlePaste}
+                  onContextMenu={handleComposerContextMenu}
                   onKeyDown={(e) => {
                     // 中文输入法选词时的回车 / 方向键不能当发送、翻历史或
                     // 弹窗确认：否则会把还没上屏的拼音当成完整消息发出去。
@@ -976,14 +1000,20 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                     // 弹窗开着时方向键属于弹窗（哪怕列表为空），不接管
                     if (mention.active) return;
                     if (history.handleKeyDown(e)) return;
-                    if (e.key === "Enter" && !e.shiftKey) {
+                    if (
+                      e.key === "Enter" &&
+                      !e.shiftKey &&
+                      !e.ctrlKey &&
+                      !e.metaKey &&
+                      !e.altKey
+                    ) {
                       e.preventDefault();
                       submit();
                     }
                   }}
                   placeholder=""
                   rows={1}
-                  className="ui-composer-input max-h-48 min-h-[40px] w-full resize-none bg-transparent px-1 py-1.5 ui-type-item text-text placeholder-text-muted outline-none"
+                  className="ui-composer-input max-h-48 min-h-[40px] resize-none px-1 py-1.5 ui-type-item placeholder-text-muted"
                 />
                 {input.length === 0 && (
                   <span
@@ -993,23 +1023,52 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                     {placeholder}
                   </span>
                 )}
-                {mention.active ? (
-                  <MentionPopup
-                    kind={mention.kind}
-                    entries={mention.entries}
-                    hoverIdx={mention.hoverIdx}
-                    loading={mention.loading}
-                    emptyHint={mention.emptyHint}
-                    headerLabel={mention.headerLabel}
-                    canBack={mention.canBack}
-                    onBack={mention.goBack}
-                    onHover={mention.setHoverIdx}
-                    onSelect={mention.selectEntry}
-                    popupRef={mention.popupRef}
-                    itemRefs={mention.itemRefs}
-                  />
-                ) : null}
               </div>
+              </PopoverPrimitive.Anchor>
+              <PopoverPrimitive.Portal>
+                <PopoverPrimitive.Content
+                  side="top"
+                  align="start"
+                  sideOffset={8}
+                  collisionPadding={8}
+                  onOpenAutoFocus={(event) => event.preventDefault()}
+                  // 输入组合框的焦点始终留在 textarea：工具栏按钮插入 @ / # 后
+                  // 会把焦点交还输入框，不能把这次 focus 当成「离开浮层」而关闭弹层
+                  onFocusOutside={(event) => event.preventDefault()}
+                  onPointerDownOutside={(event) => {
+                    const target = event.target;
+                    // 输入框本体与 @/# 触发按钮不算「浮层外部」：
+                    // 点它们时不应该把刚打开 / 正在使用的提及弹层关掉
+                    if (
+                      (target instanceof Node &&
+                        textareaRef.current?.contains(target)) ||
+                      (target instanceof Element &&
+                        target.closest("[data-mention-trigger]"))
+                    ) {
+                      event.preventDefault();
+                    }
+                  }}
+                  role="presentation"
+                  className="ui-dropdown z-[50] outline-none"
+                >
+                  {mention.active ? (
+                    <MentionPopup
+                      kind={mention.kind}
+                      entries={mention.entries}
+                      hoverIdx={mention.hoverIdx}
+                      loading={mention.loading}
+                      emptyHint={mention.emptyHint}
+                      headerLabel={mention.headerLabel}
+                      canBack={mention.canBack}
+                      onBack={mention.goBack}
+                      onHover={mention.setHoverIdx}
+                      onSelect={mention.selectEntry}
+                      itemRefs={mention.itemRefs}
+                    />
+                  ) : null}
+                </PopoverPrimitive.Content>
+              </PopoverPrimitive.Portal>
+              </PopoverPrimitive.Root>
 
               {/* 操作栏：左边是上下文，右边是仪表与发送。
                   分隔线用淡一档的描边，与正文留出呼吸感；窄窗口下左侧
@@ -1020,63 +1079,65 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                     输入框下方不显示上下文选择器，只在左下角保留表情入口；
                     仪表与发送按钮统一靠右 */}
                 {isGroupChat && (
+                  <PopoverPrimitive.Root
+                    open={emojiOpen}
+                    onOpenChange={(next) => {
+                      if (next) mention.closeMention();
+                      setEmojiOpen(next);
+                    }}
+                  >
                   <div
                     className="relative flex min-w-0 items-center gap-0.5"
-                    ref={emojiRef}
                   >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        mention.closeMention();
-                        setEmojiOpen((open) => !open);
-                      }}
+                    <PopoverPrimitive.Trigger asChild>
+                    <IconAction
+                      icon={<Smile className="h-4 w-4" />}
+                      label={t("chat.emoji.button")}
+                      tooltip={false}
+                      title={t("chat.emoji.button")}
                       onPointerEnter={warmEmojiAssets}
                       onFocus={warmEmojiAssets}
-                      title={t("chat.emoji.button")}
-                      aria-label={t("chat.emoji.button")}
-                      aria-expanded={emojiOpen}
-                      aria-haspopup="dialog"
-                      className={`rounded-md p-1.5 transition-colors hover:bg-surface-hover hover:text-text ${
-                        emojiOpen
-                          ? "bg-surface-hover text-accent"
-                          : "text-text-muted"
-                      }`}
-                    >
-                      <Smile className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
+                      className={
+                        emojiOpen ? "bg-surface-hover text-accent" : undefined
+                      }
+                    />
+                    </PopoverPrimitive.Trigger>
+                    <IconAction
+                      icon={<AtSign className="h-4 w-4" />}
+                      label={t("chat.mention.button")}
+                      data-mention-trigger=""
                       onClick={() => insertTrigger("@")}
-                      title={t("chat.mention.button")}
-                      aria-label={t("chat.mention.button")}
-                      className={`rounded-md p-1.5 transition-colors hover:bg-surface-hover hover:text-text ${
+                      className={
                         mention.active && mention.trigger === "@"
                           ? "bg-surface-hover text-accent"
-                          : "text-text-muted"
-                      }`}
-                    >
-                      <AtSign className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
+                          : undefined
+                      }
+                    />
+                    <IconAction
+                      icon={<Hash className="h-4 w-4" />}
+                      label={t("chat.mention.referenceButton")}
+                      data-mention-trigger=""
                       onClick={() => insertTrigger("#")}
-                      title={t("chat.mention.referenceButton")}
-                      aria-label={t("chat.mention.referenceButton")}
-                      className={`rounded-md p-1.5 transition-colors hover:bg-surface-hover hover:text-text ${
+                      className={
                         mention.active && mention.trigger === "#"
                           ? "bg-surface-hover text-accent"
-                          : "text-text-muted"
-                      }`}
-                    >
-                      <Hash className="h-4 w-4" />
-                    </button>
-                    {emojiOpen && (
-                      <EmojiPicker
-                        onPick={insertEmoji}
-                        className="absolute bottom-full left-0 z-50 mb-2"
-                      />
-                    )}
+                          : undefined
+                      }
+                    />
+                    <PopoverPrimitive.Portal>
+                      <PopoverPrimitive.Content
+                        side="top"
+                        align="start"
+                        sideOffset={8}
+                        collisionPadding={8}
+                        aria-label={t("chat.emoji.title")}
+                        className="ui-dropdown z-[60] outline-none"
+                      >
+                        <EmojiPicker onPick={insertEmoji} />
+                      </PopoverPrimitive.Content>
+                    </PopoverPrimitive.Portal>
                   </div>
+                  </PopoverPrimitive.Root>
                 )}
                 {!isGroupChat && (
                 <div className="flex min-w-0 flex-wrap items-center gap-x-0.5 gap-y-1">
@@ -1097,23 +1158,28 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                       onSelect={selectAgent}
                     />
                   )}
-                  <div className="relative" ref={helpRef}>
+                  <PopoverPrimitive.Root open={helpOpen} onOpenChange={setHelpOpen}>
                     {/* 帮助面板从按钮上方展开，打开时收起提示，避免两者重叠 */}
                     <Tooltip content={t("chat.composer.shortcutsTitle")} disabled={helpOpen}>
-                      <button
-                        type="button"
-                        onClick={() => setHelpOpen((value) => !value)}
-                        aria-label={t("chat.composer.shortcutsTitle")}
-                        aria-expanded={helpOpen}
-                        className={`rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text ${
-                          helpOpen ? "bg-surface-hover text-text" : ""
-                        }`}
-                      >
-                        <Keyboard className="h-3.5 w-3.5" />
-                      </button>
+                      <PopoverPrimitive.Trigger asChild>
+                        <IconAction
+                          icon={<Keyboard className="h-3.5 w-3.5" />}
+                          label={t("chat.composer.shortcutsTitle")}
+                          tooltip={false}
+                          className={
+                            helpOpen ? "bg-surface-hover text-text" : undefined
+                          }
+                        />
+                      </PopoverPrimitive.Trigger>
                     </Tooltip>
-                    {helpOpen && (
-                      <div className="absolute bottom-full left-0 z-50 mb-2 w-72 rounded-xl border border-border bg-surface p-3 shadow-[var(--c-shadow)]">
+                    <PopoverPrimitive.Portal>
+                      <PopoverPrimitive.Content
+                        side="top"
+                        align="start"
+                        sideOffset={8}
+                        collisionPadding={8}
+                        className="ui-dropdown ui-glass-strong ui-ring z-[60] w-72 rounded-xl p-3 shadow-[var(--c-shadow)] outline-none"
+                      >
                         <p className="mb-2 ui-type-sub font-medium text-text-secondary">
                           {t("chat.composer.shortcutsHeading")}
                         </p>
@@ -1130,17 +1196,20 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                             </div>
                           ))}
                         </dl>
-                      </div>
-                    )}
-                  </div>
+                      </PopoverPrimitive.Content>
+                    </PopoverPrimitive.Portal>
+                  </PopoverPrimitive.Root>
                 </div>
                 )}
 
                 <div className="ml-auto flex shrink-0 items-center gap-3">
                   {contextGauge}
-                  <button
+                  <Button
+                    size="sm"
+                    variant={canSubmit ? "primary" : "ghost"}
                     onClick={submit}
                     disabled={!canSubmit}
+                    icon={<Send className="h-3.5 w-3.5" />}
                     title={
                       imagesBusy
                         ? t("chat.composer.send.imagesProcessing")
@@ -1155,17 +1224,15 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                         ? t("chat.composer.send.queueAria")
                         : t("chat.composer.send.sendAria")
                     }
-                    className={`ui-btn ui-btn-sm shrink-0 disabled:cursor-not-allowed disabled:opacity-50 ${
-                      canSubmit ? "ui-btn-primary" : "ui-btn-ghost"
-                    }`}
                   >
-                    <Send className="h-3.5 w-3.5" />
                     {isBusy
                       ? t("chat.composer.send.queue")
                       : t("chat.composer.send.send")}
-                  </button>
+                  </Button>
                   {(isStreaming || isStopping) && (
-                    <button
+                    <Button
+                      size="sm"
+                      variant="dangerSoft"
                       onClick={() => {
                         void abort()
                           .catch((err) => {
@@ -1174,19 +1241,18 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                           .finally(refocusComposer);
                       }}
                       disabled={isStopping}
+                      icon={<Square className="h-3.5 w-3.5" />}
                       title={
                         isStopping
                           ? t("chat.composer.stop.waitingPrevious")
                           : t("chat.composer.stop.title")
                       }
                       aria-label={t("chat.composer.stop.aria")}
-                      className="ui-btn ui-btn-sm ui-btn-danger-soft shrink-0 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      <Square className="h-3.5 w-3.5" />
                       {isStopping
                         ? t("chat.composer.stop.stopping")
                         : t("chat.composer.stop.stop")}
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
@@ -1194,6 +1260,8 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
           </div>
         </div>
       </div>
+
+      {composerContextMenu}
     </main>
   );
 }

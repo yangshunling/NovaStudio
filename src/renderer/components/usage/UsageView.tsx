@@ -118,7 +118,7 @@ function sameUsageQuery(a: UsageQuery, b: UsageQuery): boolean {
 
 /** 工具条筛选框：和卡片同一套表面 + 发丝线，选中 / 展开时提亮 */
 const FILTER_TRIGGER =
-  "h-control-sm min-w-28 max-w-44 rounded-lg border border-border bg-surface-2 px-2.5 ui-type-note text-text-secondary transition-colors hover:border-border-strong hover:text-text aria-expanded:border-accent/60 aria-expanded:text-text";
+  "ui-press h-control-sm min-w-28 max-w-44 rounded-lg border border-border bg-surface-2 px-2.5 ui-type-note text-text-secondary transition-colors hover:border-border-strong hover:text-text aria-expanded:border-accent/60 aria-expanded:text-text";
 /** 页面主体最大宽度：数据看板用宽内容 token，而非聊天 / 预览的阅读宽度 */
 const CONTENT_WIDTH_CLASS =
   "mx-auto flex w-full max-w-[var(--c-layout-wide)] flex-col gap-4";
@@ -128,11 +128,15 @@ const TOKEN_COLUMN_MIN_WIDTH_CLASS = "min-w-14";
 const BREAKDOWN_COLUMNS =
   "grid grid-cols-[10px_minmax(0,1fr)_auto_44px] items-center gap-2";
 
-/** 热力图单格底色：无用量时中性浅底，有用量按比例取强调色浓度 */
+/**
+ * 热力图单格底色：无用量时中性浅底，有用量按比例取主题强调色浓度。
+ * 起点 12% 保证低用量格可见；指数 1.8 让中低用量保持浅色、
+ * 高用量快速拉满到纯强调色，各档位之间的色差更明显。
+ */
 function heatmapCellBackground(value: number, ratio: number): string {
   return value > 0
     ? `color-mix(in srgb, var(--c-accent) ${Math.round(
-        8 + 92 * Math.pow(ratio, 1.4),
+        12 + 88 * Math.pow(ratio, 1.8),
       )}%, transparent)`
     : "color-mix(in srgb, var(--c-text-muted) 8%, transparent)";
 }

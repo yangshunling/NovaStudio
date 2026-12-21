@@ -10,7 +10,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
+import { MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import {
   ChevronRight, Copy, Folder, FolderKanban, GripVertical, History, PenLine, Play, Plus, SquarePen, Trash2, Workflow as WorkflowIcon, Zap } from "lucide-react";
 import { ipc } from "../../lib/ipc";
@@ -36,6 +36,7 @@ import {
 } from "../ui/EmptyState";
 import { Page, PageHeader } from "../ui/Page";
 import { SearchInput } from "../ui/SearchInput";
+import { Checkbox } from "../ui/Checkbox";
 import { ListItem, ListPane } from "../ui/ListPane";
 import { SortMenuItems } from "../ui/SortMenuItems";
 import {
@@ -44,6 +45,7 @@ import {
   CARD_SHELL,
   CARD_TITLE,
   cardIconTile,
+  CARD_GRID_CLASS,
 } from "../ui/cardStyles";
 import { NoWorkspaceState } from "../ui/NoWorkspaceState";
 import { WorkflowEditor } from "./WorkflowEditor";
@@ -109,12 +111,6 @@ function collectGraphIssues(
     return [errorMessage(err)];
   }
 }
-
-/** 右键菜单尺寸：用于贴近视口边缘时收拢位置 */
-const WORKFLOW_MENU_HEIGHT = 340;
-
-/** 左侧工作区右键菜单尺寸：置顶 / 上移 / 下移（与「工作区」页的排序项一致） */
-const WORKSPACE_MENU_HEIGHT = 120;
 
 /** 工作流页右键菜单对象：工作流卡片或左侧工作区 */
 type WorkflowPageMenu =
@@ -220,7 +216,10 @@ export function WorkflowsView() {
   const [allTriggers, setAllTriggers] = useState<WorkflowTrigger[]>([]);
   const [selectedTriggerIds, setSelectedTriggerIds] = useState<string[]>([]);
   const [triggerDialogLoading, setTriggerDialogLoading] = useState(false);
+  const [triggerDialogError, setTriggerDialogError] = useState<string | null>(null);
   const [triggerSaving, setTriggerSaving] = useState(false);
+  /** 触发器弹窗请求序号：后打开的弹窗覆盖前一个请求的结果 */
+  const triggerRequestRef = useRef(0);
 
   /** 当前工作区的运行记录：卡片用它展示运行中 / 最近一次结果 */
   const [runs, setRuns] = useState<WorkflowRun[]>([]);
@@ -242,11 +241,9 @@ export function WorkflowsView() {
   /** 右键菜单：工作流卡片与左侧工作区共用，同一时间只开一个 */
   const {
     menu: contextMenu,
-    closing: contextMenuClosing,
     openAt: openContextMenu,
     close: closeContextMenu,
-    ref: contextMenuRef,
-  } = useContextMenu<WorkflowPageMenu>(MENU_WIDTH, WORKFLOW_MENU_HEIGHT);
+  } = useContextMenu<WorkflowPageMenu>();
 
   const openWorkflowMenu = (workflow: Workflow, event: React.MouseEvent) => {
     openContextMenu({ kind: "workflow", workflow }, event);
@@ -470,11 +467,7 @@ export function WorkflowsView() {
 
   const openWorkspaceMenu = (workspace: Project, event: React.MouseEvent) => {
     selectWorkspace(workspace.id);
-    openContextMenu(
-      { kind: "workspace", workspace },
-      event,
-      WORKSPACE_MENU_HEIGHT,
-    );
+    openContextMenu({ kind: "workspace", workspace }, event);
   };
 
   /** 工作区的新增 / 删除统一在「工作区」页面完成 */
@@ -595,22 +588,36 @@ export function WorkflowsView() {
     }
   };
 
+  const closeTriggerDialog = () => {
+    triggerRequestRef.current += 1;
+    setTriggerTarget(null);
+    setTriggerDialogLoading(false);
+    setTriggerDialogError(null);
+  };
+
   /** 卡片操作：选择该工作流由哪些触发器定时启动 */
   const openTriggerDialog = async (workflow: Workflow) => {
+    const requestId = triggerRequestRef.current + 1;
+    triggerRequestRef.current = requestId;
     setTriggerTarget(workflow);
     setTriggerDialogLoading(true);
+    setTriggerDialogError(null);
+    setAllTriggers([]);
     setSelectedTriggerIds([]);
     try {
       const [list, ids] = await Promise.all([
         ipc.listTriggers(),
         ipc.listWorkflowTriggerIds(workflow.id),
       ]);
+      if (triggerRequestRef.current !== requestId) return;
       setAllTriggers(list);
       setSelectedTriggerIds(ids);
     } catch (err) {
-      toast.error(toMessage(err), 5000);
+      if (triggerRequestRef.current !== requestId) return;
+      // 失败信息留在弹窗内，给出重试入口，不能伪装成「没有触发器」
+      setTriggerDialogError(toMessage(err));
     } finally {
-      setTriggerDialogLoading(false);
+      if (triggerRequestRef.current === requestId) setTriggerDialogLoading(false);
     }
   };
 
@@ -635,7 +642,7 @@ export function WorkflowsView() {
             })
           : t("workflows.list.triggersCleared"),
       );
-      setTriggerTarget(null);
+      closeTriggerDialog();
     } catch (err) {
       toast.error(toMessage(err), 5000);
     } finally {
@@ -674,13 +681,15 @@ export function WorkflowsView() {
         description: renameDescription.trim(),
         graph: renameTarget.graph,
       });
-      if (updated) {
-        setWorkflows((current) =>
-          current.map((item) => (item.id === updated.id ? updated : item)),
-        );
-        setRenameTarget(null);
-        toast.success(t("workflows.list.updated"));
+      if (!updated) {
+        toast.error(t("common.recordGone"));
+        return;
       }
+      setWorkflows((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      setRenameTarget(null);
+      toast.success(t("workflows.list.updated"));
     } catch (err) {
       toast.error(toMessage(err));
     } finally {
@@ -881,12 +890,6 @@ export function WorkflowsView() {
                       {t("workflows.list.history")}
                     </Button>
 
-                    <SearchInput
-                      value={query}
-                      onChange={setQuery}
-                      placeholder={t("workflows.list.searchPlaceholder")}
-                    />
-
                     <Button
                       variant="primary"
                       onClick={openCreateWorkflow}
@@ -902,6 +905,17 @@ export function WorkflowsView() {
               />
 
               <div className="min-h-0 flex-1 overflow-y-auto p-section">
+                {selectedWorkspace?.id !== ORPHAN_ID &&
+                  selectedWorkflows.length > 0 && (
+                    <div className="mb-4 flex">
+                      <SearchInput
+                        widthClass="w-full max-w-sm"
+                        value={query}
+                        onChange={setQuery}
+                        placeholder={t("workflows.list.searchPlaceholder")}
+                      />
+                    </div>
+                  )}
                 {selectedWorkspace?.id === ORPHAN_ID ? (
                   <EmptyState
                     hue="blue"
@@ -927,7 +941,7 @@ export function WorkflowsView() {
                     onClear={() => setQuery("")}
                   />
                 ) : (
-                  <div className="ui-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                  <div className={CARD_GRID_CLASS}>
                     {filtered.map((workflow) => (
                       <WorkflowCard
                         key={workflow.id}
@@ -1043,7 +1057,7 @@ export function WorkflowsView() {
       {/* 工作流 → 绑定触发器 */}
       <Dialog
         open={triggerTarget !== null}
-        onClose={() => setTriggerTarget(null)}
+        onClose={closeTriggerDialog}
         title={
           triggerTarget
             ? t("workflows.list.triggerDialogTitleWithName", {
@@ -1059,6 +1073,18 @@ export function WorkflowsView() {
               <Spinner className="h-4 w-4" />
               {t("workflows.list.triggersLoading")}
             </div>
+          ) : triggerDialogError ? (
+            <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
+              <p className="ui-type-note text-error">{triggerDialogError}</p>
+              <Button
+                size="sm"
+                onClick={() => {
+                  if (triggerTarget) void openTriggerDialog(triggerTarget);
+                }}
+              >
+                {t("common.retry")}
+              </Button>
+            </div>
           ) : allTriggers.length === 0 ? (
             <EmptyBlock
               icon={<Zap />}
@@ -1070,7 +1096,7 @@ export function WorkflowsView() {
                   variant="primary"
                   icon={<Plus className="h-3.5 w-3.5" />}
                   onClick={() => {
-                    setTriggerTarget(null);
+                    closeTriggerDialog();
                     useChatStore.getState().setViewMode("triggers");
                   }}
                 >
@@ -1091,12 +1117,11 @@ export function WorkflowsView() {
                         : "border-border bg-surface-2/40 hover:bg-surface-hover"
                     }`}
                   >
-                    <input
-                      type="checkbox"
+                    <Checkbox
+                      size="md"
                       checked={selected}
                       onChange={() => toggleTriggerSelection(trigger.id)}
-                      className="mt-0.5 h-4 w-4 shrink-0"
-                      style={{ accentColor: "var(--c-accent)" }}
+                      className="mt-0.5"
                     />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
@@ -1121,13 +1146,16 @@ export function WorkflowsView() {
           )}
 
           <DialogActions>
-            <Button onClick={() => setTriggerTarget(null)}>
+            <Button
+              onClick={closeTriggerDialog}
+              disabled={triggerSaving}
+            >
               {t("common.cancel")}
             </Button>
             <Button
               variant="primary"
               onClick={() => void saveWorkflowTriggers()}
-              disabled={triggerDialogLoading}
+              disabled={triggerDialogLoading || triggerDialogError !== null}
               loading={triggerSaving}
             >
               {t("common.save")}
@@ -1271,11 +1299,9 @@ export function WorkflowsView() {
 
       {/* 右键菜单：工作流卡片操作 / 左侧工作区排序（与「工作区」页一致） */}
       {contextMenu && (
-        <MenuPanel
+        <MenuPanel onClose={closeContextMenu}
           x={contextMenu.x}
           y={contextMenu.y}
-          menuRef={contextMenuRef}
-          closing={contextMenuClosing}
         >
           {menuWorkflow ? (
             <>

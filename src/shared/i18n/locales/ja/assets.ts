@@ -310,6 +310,5 @@ export const assets: Record<keyof typeof zh, string> = {
     "スキル「{{name}}」のディレクトリ名が不正なため無視しました。",
   "assets.emp.defaultAssistantName": "汎用アシスタント",
   "assets.emp.defaultAssistantDetail": "デフォルト会話 · Agent グローバル設定",
-  "assets.emp.switchDeferred": "回答者を切り替えました。今回の実行終了後に反映されます",
   "assets.main.kb.warnEntry": "{{name}}：{{error}}",
 };

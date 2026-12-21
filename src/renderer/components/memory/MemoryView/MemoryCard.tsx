@@ -175,9 +175,7 @@ export const MemoryCard = memo(function MemoryCard({
             }
             size="xs"
             tone={item.pinned ? "accent" : "muted"}
-            className={
-              item.pinned ? "border border-accent/30 bg-accent-soft" : ""
-            }
+            className={item.pinned ? "bg-accent-soft" : ""}
             onClick={() => onPin(item)}
           />
           <IconButton

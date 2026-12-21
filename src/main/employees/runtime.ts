@@ -57,6 +57,8 @@ import {
 const LEGACY_ASSET_ROOT = join(DATA_DIR, "employee");
 /** 更早版本的运行时目录：~/.novastudio/employee-runtime/<employeeId>/ */
 const LEGACY_RUNTIME_ROOT = join(DATA_DIR, "employee-runtime");
+/** 已完成旧布局迁移的员工：同一进程内无需每次发送都重新探测 / 删旧目录 */
+const migratedLegacyEmployees = new Set<string>();
 
 /** 员工运行时根目录：~/.novastudio/runtime/<employeeId>/ */
 function employeeRuntimeDir(employeeId: string): string {
@@ -79,6 +81,7 @@ function employeeRuntimeDir(employeeId: string): string {
  * 旧目录里的 skills / mcp.json 不再迁移：它们由数据库重新生成。
  */
 async function migrateLegacyRuntime(employeeId: string): Promise<void> {
+  if (migratedLegacyEmployees.has(employeeId)) return;
   const runtimeDir = employeeRuntimeDir(employeeId);
   const runtimeHome = join(runtimeDir, "claude-home");
 
@@ -116,6 +119,7 @@ async function migrateLegacyRuntime(employeeId: string): Promise<void> {
   }).catch(() => {});
   await rmdir(LEGACY_ASSET_ROOT).catch(() => {});
   await rmdir(LEGACY_RUNTIME_ROOT).catch(() => {});
+  migratedLegacyEmployees.add(employeeId);
 }
 
 // ============================================================================
@@ -485,26 +489,30 @@ function hasClaudeAuth(): boolean {
 
 /** 删除员工的运行时目录；凭证副本必须随员工一起清除 */
 export async function removeEmployeeRuntime(employeeId: string): Promise<void> {
-  const dirs = [
-    employeeRuntimeDir(employeeId),
-    // 已废弃的资产目录 / 更早的运行时目录，一并清掉
-    join(LEGACY_ASSET_ROOT, employeeId),
-    join(LEGACY_RUNTIME_ROOT, employeeId),
-  ];
-  for (const dir of dirs) {
-    await rm(dir, {
-      recursive: true,
-      force: true,
-      maxRetries: 3,
-      retryDelay: 100,
-    }).catch(() => {
-      // 删除失败不影响员工记录本身；下次同步会覆盖残留
-    });
-  }
-  // 最后一个员工删除后顺手收掉空目录；还有其它员工时 rmdir 会失败
-  await rmdir(RUNTIME_ROOT).catch(() => {});
-  await rmdir(LEGACY_ASSET_ROOT).catch(() => {});
-  await rmdir(LEGACY_RUNTIME_ROOT).catch(() => {});
+  // 与同步 / 投影共用同一条员工队列，避免删除后并发投影又把目录建回来
+  await enqueue(employeeId, async () => {
+    const dirs = [
+      employeeRuntimeDir(employeeId),
+      // 已废弃的资产目录 / 更早的运行时目录，一并清掉
+      join(LEGACY_ASSET_ROOT, employeeId),
+      join(LEGACY_RUNTIME_ROOT, employeeId),
+    ];
+    for (const dir of dirs) {
+      await rm(dir, {
+        recursive: true,
+        force: true,
+        maxRetries: 3,
+        retryDelay: 100,
+      }).catch(() => {
+        // 删除失败不影响员工记录本身；下次同步会覆盖残留
+      });
+    }
+    // 最后一个员工删除后顺手收掉空目录；还有其它员工时 rmdir 会失败
+    await rmdir(RUNTIME_ROOT).catch(() => {});
+    await rmdir(LEGACY_ASSET_ROOT).catch(() => {});
+    await rmdir(LEGACY_RUNTIME_ROOT).catch(() => {});
+    migratedLegacyEmployees.delete(employeeId);
+  });
 }
 
 // ============================================================================

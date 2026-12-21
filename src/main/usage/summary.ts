@@ -58,7 +58,7 @@ interface CacheEntry<T> {
 const summaryCache = new Map<string, CacheEntry<UsageSummary>>();
 const facetsCache = new Map<string, CacheEntry<UsageFacets>>();
 
-export interface UsageSummaryOptions {
+interface UsageSummaryOptions {
   locale?: Locale;
   now?: number;
   /** 测试可关闭缓存 */

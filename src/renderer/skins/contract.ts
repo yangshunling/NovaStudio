@@ -137,10 +137,15 @@ export const REQUIRED_TOKENS: readonly string[] = [
   // 用量图表高度与聊天单列最大宽度（与组件布局保持一致）
   "--c-layout-chart",
   "--c-layout-chat-column",
+  "--c-layout-form",
   // 间距（皮肤可变层）
   "--c-space-inset",
+  "--c-space-row",
   "--c-space-card",
+  "--c-space-stack",
   "--c-space-section",
+  "--c-space-page",
+  "--c-space-sidebar",
   // 控件尺寸
   "--c-size-avatar",
   "--c-size-icon-btn",
@@ -159,10 +164,15 @@ export const REQUIRED_TOKENS: readonly string[] = [
   "--c-size-dropdown-wide",
   "--c-size-side-panel",
   // 动效
+  "--c-motion-instant",
   "--c-motion-fast",
   "--c-motion-base",
+  "--c-motion-slow",
   "--c-motion-loop",
   "--c-ease-standard",
+  "--c-ease-out",
+  "--c-ease-in",
+  "--c-ease-spring",
   // 按钮
   "--c-btn-primary-bg",
   "--c-btn-primary-border",
@@ -248,6 +258,8 @@ export const OPTIONAL_TOKENS: readonly string[] = [
   "--c-terminal-bg",
   // 焦点光晕：保留给品牌时刻/输入区柔光环使用
   "--c-glow",
+  // 卡片悬浮时的抬升阴影（未声明时退回 --c-raised-shadow）
+  "--c-hover-shadow",
   // 分区色：页面身份用的低饱和色相，只落在页头图标 / 卡片图标 / 关键读数上
   "--c-hue-teal",
   "--c-hue-amber",

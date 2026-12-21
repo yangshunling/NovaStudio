@@ -10,9 +10,13 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { selectEffectiveAgentId, useChatStore } from "../../../stores/chat";
+import { useGroupsStore } from "../../../stores/groups";
 import { getAgentName } from "../../../lib/utils";
 import { UserBubble } from "../../ui/UserBubble";
+import { Button } from "../../ui/Button";
 import { useT, type TFunction } from "../../../i18n";
+import { GroupThreadEmpty } from "./GroupThreadEmpty";
+import { useChatThread } from "./thread-context";
 
 /**
  * 空会话的起手式：点击后填入输入框，由用户决定是否发送。
@@ -81,6 +85,12 @@ export function ThreadEmpty({
   const selectedModel = useChatStore((s) => s.selectedModel);
   const agentName = getAgentName(agents, agentId);
   const modelLabel = selectedModel ?? t("chat.messages.followDefaultModel");
+  const { groupId, sessionTitle } = useChatThread();
+  const group = useGroupsStore((s) =>
+    groupId
+      ? (s.groups.find((item) => item.id === groupId) ?? null)
+      : null,
+  );
 
   if (loadingHistory) {
     return (
@@ -107,17 +117,16 @@ export function ThreadEmpty({
           {t("chat.messages.historyLoadFailed")}
         </p>
         <p className="ui-type-note text-text-muted break-words">{historyError}</p>
-        <button
-          type="button"
+        <Button
+          size="sm"
+          icon={<RotateCcw className="h-3.5 w-3.5" />}
           onClick={() => {
             const id = useChatStore.getState().currentSessionId;
             if (id) void selectSession(id);
           }}
-          className="ui-btn ui-btn-sm"
         >
-          <RotateCcw className="h-3.5 w-3.5" />
           {t("common.retry")}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -148,6 +157,18 @@ export function ThreadEmpty({
           {t("chat.messages.creatingSession")}
         </div>
       </div>
+    );
+  }
+
+  /* 群聊空态讲的是「团队协作」：团队名片 + 派活方式 + 协作起手式 */
+  if (isGroupChat) {
+    return (
+      <GroupThreadEmpty
+        group={group}
+        fallbackTitle={sessionTitle}
+        workspaceName={project?.name ?? null}
+        onSuggestion={onSuggestion}
+      />
     );
   }
 
@@ -200,7 +221,7 @@ export function ThreadEmpty({
                     key={labelKey}
                     type="button"
                     onClick={() => onSuggestion(t(promptKey))}
-                    className="group flex items-start gap-3 rounded-lg border border-border bg-surface-2/40 p-3 text-left transition-[translate,border-color,box-shadow] hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-shadow-sm)]"
+                    className="group flex items-start gap-3 rounded-lg border border-border bg-surface-2/40 p-3 text-left transition-[translate,border-color,box-shadow,scale] duration-[var(--c-motion-base)] ease-enter active:scale-[0.99] hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-shadow-sm)]"
                   >
                     <span
                       className={`grid h-8 w-8 shrink-0 place-items-center ${hue}`}

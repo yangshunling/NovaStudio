@@ -18,7 +18,7 @@ test("关键词门禁：命中偏好 / 禁止 / 要求词", () => {
 test("关键词门禁：新增自然表达命中", () => {
   assert.equal(matchMemoryTrigger("我希望你说话口语一点"), "我希望");
   assert.equal(matchMemoryTrigger("后续都按这个格式来"), "后续");
-  assert.equal(matchMemoryTrigger("改成用中文回答"), "改成");
+  assert.equal(matchMemoryTrigger("改成用中文回答"), "用中文");
   assert.equal(matchMemoryTrigger("Please use Chinese from now on"), "from now on");
 });
 
@@ -300,7 +300,7 @@ test("作用域 prompt 的规则编号严格从 1 递增且不重复", () => {
     project: { name: "NovaStudio", cwd: "E:\\NovaStudio", existing: [] },
     employee: { name: "测试工程师", role: "测试", existing: [] },
   });
-  assert.deepEqual(numbersOf(both), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.deepEqual(numbersOf(both), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
 
   const projectOnly = buildMemoryArchivePrompt({
     currentUser: "以后这个项目的迁移文件不要改已发布的",
@@ -308,7 +308,7 @@ test("作用域 prompt 的规则编号严格从 1 递增且不重复", () => {
     existing: [],
     project: { name: "NovaStudio", cwd: "E:\\NovaStudio", existing: [] },
   });
-  assert.deepEqual(numbersOf(projectOnly), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(numbersOf(projectOnly), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 
   const employeeOnly = buildMemoryArchivePrompt({
     currentUser: "以后缺陷报告必须附复现步骤",
@@ -317,5 +317,50 @@ test("作用域 prompt 的规则编号严格从 1 递增且不重复", () => {
     existing: [],
     employee: { name: "测试工程师", role: "测试", existing: [] },
   });
-  assert.deepEqual(numbersOf(employeeOnly), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(numbersOf(employeeOnly), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+});
+
+test("关键词门禁：功能迭代里的变更 / 请求句式不误触发", () => {
+  assert.equal(matchMemoryTrigger("把群头像改成钉钉式头像墙"), null);
+  assert.equal(matchMemoryTrigger("改用头像墙展示成员"), null);
+  assert.equal(matchMemoryTrigger("优先处理这个列表的渲染"), null);
+  assert.equal(matchMemoryTrigger("I want you to fix this bug"), null);
+  assert.equal(matchMemoryTrigger("このコンポーネントを使ってください"), null);
+  assert.equal(matchMemoryTrigger("이 함수를 사용해줘"), null);
+});
+
+test("归纳 prompt：强调可复用判定与只从用户消息提取", () => {
+  const prompt = buildMemoryArchivePrompt({
+    currentUser: "这个项目的迁移文件不要改已发布的",
+    currentAssistant: "好的，我会注意。",
+    existing: [],
+    project: { name: "NovaStudio", cwd: "E:\\NovaStudio", existing: [] },
+  });
+  assert.match(prompt, /可复用判定/);
+  assert.match(prompt, /不记（功能描述/);
+  assert.match(prompt, /本次改动的实现方案/);
+  assert.match(prompt, /助手回复仅用于理解上下文，不作为记忆来源/);
+  assert.match(prompt, /核心依据：用户消息/);
+});
+
+test("归纳 prompt：项目 decision 分类排除单次功能设计结论", () => {
+  const prompt = buildMemoryArchivePrompt({
+    currentUser: "以后这个项目的迁移文件不要改已发布的",
+    currentAssistant: "好的。",
+    existing: [],
+    project: { name: "NovaStudio", existing: [] },
+  });
+  assert.match(prompt, /不记单次功能的设计结论/);
+});
+
+test("共享分类 other 在项目与员工同时存在时要求显式 scope", () => {
+  const both = { hasProject: true, hasEmployee: true };
+  const projectOnly = { hasProject: true, hasEmployee: false };
+  const employeeOnly = { hasProject: false, hasEmployee: true };
+  const none = { hasProject: false, hasEmployee: false };
+  const op = { kind: "other" };
+  assert.equal(resolveMemoryArchiveScope(op, both), null);
+  assert.equal(resolveMemoryArchiveScope(op, projectOnly), "project");
+  assert.equal(resolveMemoryArchiveScope(op, employeeOnly), "employee");
+  assert.equal(resolveMemoryArchiveScope(op, none), "global");
 });

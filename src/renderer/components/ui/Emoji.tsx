@@ -9,7 +9,7 @@ import { Fragment, memo } from "react";
 import { splitEmoji, type EmojiEntry } from "../../lib/emoji";
 import { emojiAssetUrl } from "../../lib/emoji-assets";
 
-export function EmojiIcon({
+function EmojiIcon({
   entry,
   className = "",
 }: {

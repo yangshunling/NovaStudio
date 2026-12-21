@@ -77,7 +77,7 @@ function rowToMemory(row: any): MemoryItem {
 // 查询
 // ============================================================================
 
-export interface MemoryListFilter {
+interface MemoryListFilter {
   kind?: MemoryKind | "all";
   query?: string;
 }
@@ -115,7 +115,7 @@ export function listMemories(
   return rows.map(rowToMemory);
 }
 
-export interface MemoryAcrossScopesFilter {
+interface MemoryAcrossScopesFilter {
   /** 限定某个项目 / 员工；不传或空串表示该作用域下的全部 */
   scopeId?: string;
   kind?: MemoryKind | "all";
@@ -156,7 +156,7 @@ export function listMemoriesAcrossScopes(
   return rows.map(rowToMemory);
 }
 
-export interface MemoryScopeCountRow {
+interface MemoryScopeCountRow {
   scopeKind: MemoryScopeKind;
   scopeId: string;
   total: number;
@@ -232,7 +232,7 @@ export function listActiveMemories(
 // 写入
 // ============================================================================
 
-export interface CreateMemoryInput {
+interface CreateMemoryInput {
   scope: MemoryScope;
   draft: MemoryDraft;
   contentHash: string;
@@ -324,15 +324,6 @@ export function deleteMemory(ctx: DbContext, id: string): boolean {
 // 作用域清理（为员工 / 项目删除与清空全部预留）
 // ============================================================================
 
-export function deleteMemoriesByScope(
-  ctx: DbContext,
-  scope: MemoryScope,
-): number {
-  return ctx
-    .prepare("DELETE FROM memories WHERE scope_kind = ? AND scope_id = ?")
-    .run(scope.kind, scope.id).changes;
-}
-
 /** 删除某作用域的全部记忆数据（memories / memory_jobs / memory_ingestions） */
 export function deleteMemoryScopeData(
   ctx: DbContext,
@@ -350,15 +341,6 @@ export function deleteMemoryScopeData(
         "DELETE FROM memory_ingestions WHERE scope_kind = ? AND scope_id = ?",
       )
       .run(scope.kind, scope.id);
-  });
-}
-
-/** 清空全部记忆数据（三张表），供「清空全部记忆」使用 */
-export function clearAllMemoryData(ctx: DbContext): void {
-  ctx.transaction(() => {
-    ctx.prepare("DELETE FROM memories").run();
-    ctx.prepare("DELETE FROM memory_ingestions").run();
-    ctx.prepare("DELETE FROM memory_jobs").run();
   });
 }
 
@@ -388,7 +370,7 @@ export function detachSessionSource(
 // 任务日志（memory_jobs）
 // ============================================================================
 
-export interface CreateMemoryJobInput {
+interface CreateMemoryJobInput {
   kind: "extract" | "consolidate";
   scope: MemoryScope;
   status: "running" | "succeeded" | "failed";

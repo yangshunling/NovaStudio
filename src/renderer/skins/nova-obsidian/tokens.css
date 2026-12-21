@@ -34,11 +34,11 @@
   --c-surface-active: rgba(255, 255, 255, 0.14);
 
   /* === 玻璃：实色，不做模糊。顶栏 / 标签栏与纸面同为纯黑 === */
-  --c-glass-bg: #000000;
-  --c-glass-filter: none;
+  --c-glass-bg: rgba(0, 0, 0, 0.78);
+  --c-glass-filter: blur(18px) saturate(130%);
   /* 浮动弹层仍抬一阶，避免浮层和底下的黑色粘在一起 */
-  --c-glass-strong-bg: #121212;
-  --c-glass-strong-filter: none;
+  --c-glass-strong-bg: rgba(18, 18, 18, 0.88);
+  --c-glass-strong-filter: blur(22px) saturate(140%);
 
   /* === 边框：中性灰发丝线，纯黑上也能分出结构 === */
   --c-border: #282828;
@@ -57,7 +57,7 @@
   /* === 强调色：蓝色（唯一品牌色） === */
   --c-accent: #5b8def;
   --c-accent-hover: #86b1f6;
-  --c-accent-foreground: #04101c;
+  --c-accent-foreground: #ffffff;
   --c-accent-soft: rgba(91, 141, 239, 0.16);
   /* 选中底色比光晕更实：纯黑上也能一眼看到当前位置 */
   --c-selection-bg: rgba(91, 141, 239, 0.24);
@@ -70,7 +70,7 @@
   --c-warning-bg: rgba(226, 184, 79, 0.15);
   --c-scrim: rgba(0, 0, 0, 0.55);
   --c-on-scrim: #ffffff;
-  --c-btn-danger-text: #0b0e14;
+  --c-btn-danger-text: #ffffff;
   --c-diff-add: #7fe3a8;
   --c-diff-add-bg: rgba(46, 160, 67, 0.32);
   --c-diff-del: #ff9b94;
@@ -101,53 +101,60 @@
   --c-scrollbar-hover: #5b8def;
 
   /* === 阴影：纯黑画布上只做极轻浮起 === */
-  --c-shadow: 0 20px 48px rgba(0, 0, 0, 0.85),
-    0 4px 12px rgba(0, 0, 0, 0.6);
-  --c-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.7);
+  --c-shadow: 0 24px 56px rgba(0, 0, 0, 0.9),
+    0 6px 16px rgba(0, 0, 0, 0.65);
+  --c-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.75), 0 1px 0 rgba(255, 255, 255, 0.025);
 
-  /* === 材质：无倒角高光 / 玻璃感 === */
-  --c-bevel-highlight: transparent;
-  --c-bevel-shadow: transparent;
-  --c-raised-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
-  --c-inset-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.75);
+  /* === 材质：纯黑上的冷灰顶缘高光 === */
+  --c-bevel-highlight: rgba(255, 255, 255, 0.07);
+  --c-bevel-shadow: rgba(0, 0, 0, 0.5);
+  --c-raised-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 1px 2px rgba(0, 0, 0, 0.65), 0 10px 26px rgba(0, 0, 0, 0.5);
+  --c-inset-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.025);
 
-  /* === 板材：实色表面，不做渐变 ===
-   * 导航 / 列表 / 纸面统一为纯黑；只有卡片抬到 #121212。 */
-  --c-card-gradient: #121212;
-  --c-panel-gradient: #000000;
-  --c-sidebar-glow: none;
+  /* === 板材：卡片以极轻的石墨渐变从纯黑里浮出 === */
+  --c-card-gradient: linear-gradient(180deg, #171717 0%, #101010 100%);
+  --c-panel-gradient: linear-gradient(180deg, #070707 0%, #000000 100%);
+  --c-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 2px 4px rgba(0, 0, 0, 0.65), 0 16px 34px rgba(0, 0, 0, 0.62);
+  --c-sidebar-glow: radial-gradient(120% 60% at 50% 0%, rgba(91, 141, 239, 0.09), transparent 62%);
 
   /* === 选中态：一层蓝色底色，不加渐变 === */
   --c-sel-top: rgba(91, 141, 239, 0.24);
   --c-sel-bottom: rgba(91, 141, 239, 0.24);
 
   /* === 主体纸面：与导航 / 列表同为纯黑 === */
-  --c-page-bg: #000000;
-  --c-page-shadow: inset 0 0 0 1px #1f1f1f, 0 16px 44px rgba(0, 0, 0, 0.7);
+  --c-page-bg: radial-gradient(110% 70% at 50% 0%, rgba(91, 141, 239, 0.07) 0%, transparent 60%),
+    linear-gradient(180deg, #050607 0%, #000000 100%);
+  --c-page-shadow: inset 0 0 0 1px #232323,
+    inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 18px 46px rgba(0, 0, 0, 0.75);
   --c-page-inset: 8px;
 
   /* === 字体：入口标题略收紧字距 === */
   --c-display-tracking: -0.01em;
 
-  /* === 主按钮：蓝色实色，深字 === */
-  --c-btn-primary-bg: #5b8def;
+  /* === 主按钮：蓝色实色，白字 === */
+  --c-btn-primary-bg: linear-gradient(180deg, #7aa5f4 0%, #5b8def 55%, #4a7ee0 100%);
   --c-btn-primary-border: #5b8def;
-  --c-btn-primary-text: #04101c;
-  --c-btn-primary-shadow: none;
+  --c-btn-primary-text: #ffffff;
+  --c-btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 1px 2px rgba(0, 0, 0, 0.55), 0 6px 18px rgba(91, 141, 239, 0.28);
 
   /* === 次级按钮 === */
   --c-btn-ghost-border: #303030;
-  --c-btn-ghost-text: #a3a3a3;
-  --c-btn-ghost-hover-text: #f2f2f2;
+  --c-btn-ghost-text: #ffffff;
+  --c-btn-ghost-hover-text: #ffffff;
   --c-btn-ghost-hover-border: #525252;
   --c-btn-ghost-hover-bg: rgba(255, 255, 255, 0.06);
 
   /* === 圆形图标按钮 === */
-  --c-btn-round-bg: #101010;
-  --c-btn-round-border: #262626;
-  --c-btn-round-text: #a3a3a3;
-  --c-btn-round-shadow: none;
-  --c-btn-round-hover-text: #f2f2f2;
+  --c-btn-round-bg: linear-gradient(180deg, #181818 0%, #0d0d0d 100%);
+  --c-btn-round-border: #2a2a2a;
+  --c-btn-round-text: #ffffff;
+  --c-btn-round-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 1px 2px rgba(0, 0, 0, 0.7);
+  --c-btn-round-hover-text: #ffffff;
   --c-btn-round-hover-border: #525252;
 
   /* === 描边芯片 === */

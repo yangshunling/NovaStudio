@@ -14,7 +14,7 @@ import type { GroupMemberSummary, Session } from "../../shared/types";
 import { getDbContext } from "../db/default-context";
 import { getGroup, listGroupMembers } from "../db/repositories/groups";
 
-export type GroupPromptRole = "coordinator" | "member";
+type GroupPromptRole = "coordinator" | "member";
 
 /** 每个成员在提示词里的展示行：姓名（职位）[状态]：简介 */
 function memberLine(member: GroupMemberSummary): string {
@@ -32,7 +32,7 @@ function rosterOf(members: GroupMemberSummary[], includeCoordinator: boolean): s
 }
 
 /** 通用助手（协调者）的系统提示段：调度中枢规则与 @分派协议 */
-export function composeCoordinatorSection(
+function composeCoordinatorSection(
   groupName: string,
   members: GroupMemberSummary[],
 ): string {
@@ -61,7 +61,7 @@ export function composeCoordinatorSection(
 }
 
 /** 数字员工（成员）的系统提示段：只做指派的工作并清晰交付 */
-export function composeMemberSection(
+function composeMemberSection(
   groupName: string,
   members: GroupMemberSummary[],
   employeeName: string,
@@ -86,7 +86,7 @@ export function composeMemberSection(
 }
 
 /** 兼容旧调用：按角色组装对应的系统提示段 */
-export function composeGroupSection(
+function composeGroupSection(
   groupName: string,
   members: GroupMemberSummary[],
   role: GroupPromptRole = "coordinator",

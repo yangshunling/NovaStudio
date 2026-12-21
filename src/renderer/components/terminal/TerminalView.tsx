@@ -27,7 +27,7 @@ import { copyText, readText } from "../../lib/clipboard";
 import { newId } from "../../lib/utils";
 import { useSkin } from "../../hooks/useTheme";
 import { useContextMenu } from "../../hooks/useContextMenu";
-import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
+import { MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import { Button } from "../ui/Button";
 import { PageHeader } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
@@ -69,10 +69,13 @@ function clampFontSize(size: number): number {
 
 export function TerminalView({
   tab,
+  active = true,
   showWorkspace,
   onToggleWorkspace,
 }: {
   tab: TerminalSession;
+  /** 是否是当前激活的中心标签；切回终端时把键盘焦点还给 xterm */
+  active?: boolean;
   /**
    * 右侧工作区文件面板是否展开。与对话页一致，由终端顶栏按钮切换；
    * 不传 onToggleWorkspace 时不渲染切换按钮。
@@ -104,11 +107,9 @@ export function TerminalView({
 
   const {
     menu,
-    closing: menuClosing,
     openAt: openMenu,
     close: closeMenu,
-    ref: menuRef,
-  } = useContextMenu<null>(MENU_WIDTH, 200);
+  } = useContextMenu<null>();
 
   const changeFontSize = (next: number) => {
     const clamped = clampFontSize(next);
@@ -333,6 +334,23 @@ export function TerminalView({
     };
   }, [tab.id, tab.cwd, tab.generation, setStoreExited]);
 
+  /*
+   * 终端与其他标签一样常驻挂载、仅切换显隐：隐藏期间不会收到焦点，
+   * 切回该标签时把焦点交还 xterm，否则键盘输入不会生效。
+   */
+  useEffect(() => {
+    if (!active) return;
+    const frame = requestAnimationFrame(() => {
+      try {
+        fitRef.current?.fit();
+      } catch {
+        // 容器暂时无尺寸
+      }
+      terminalRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [active, runtime?.id]);
+
   // 皮肤切换：只更新终端配色，不重建 PTY
   useEffect(() => {
     const term = terminalRef.current;
@@ -438,11 +456,9 @@ export function TerminalView({
       />
 
       {menu && (
-        <MenuPanel
+        <MenuPanel onClose={closeMenu}
           x={menu.x}
           y={menu.y}
-          menuRef={menuRef}
-          closing={menuClosing}
         >
           <MenuItem
             icon={Copy}

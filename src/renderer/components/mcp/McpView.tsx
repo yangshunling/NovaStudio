@@ -29,6 +29,7 @@ import { useAssetCatalog, useMcpServersStore } from "../../stores/assets";
 import { useFilteredList } from "../../hooks/useFilteredList";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
+import { confirmDiscardChanges } from "../../hooks/useDiscardGuard";
 import { useUnsavedGuard } from "../../lib/unsaved-guard";
 import { countUsage } from "../../stores/employees";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
@@ -52,6 +53,7 @@ import {
   CARD_SHELL,
   CARD_TITLE,
   cardIconTile,
+  CARD_GRID_CLASS,
 } from "../ui/cardStyles";
 import {
   Drawer,
@@ -140,11 +142,14 @@ export function McpView() {
         icon={<Server className="h-4 w-4" />}
         actions={
           <>
-            <SearchInput
-              value={query}
-              onChange={setQuery}
-              placeholder={t("mcp.searchPlaceholder")}
-            />
+            {servers.length > 0 && (
+              <SearchInput
+                widthClass="w-56"
+                value={query}
+                onChange={setQuery}
+                placeholder={t("mcp.searchPlaceholder")}
+              />
+            )}
 
             <RefreshButton
               loading={loading}
@@ -187,7 +192,7 @@ export function McpView() {
               onClear={() => setQuery("")}
             />
           ) : (
-            <div className="ui-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            <div className={CARD_GRID_CLASS}>
               {filtered.map((server) => (
                 <McpCard
                   key={server.id}
@@ -419,7 +424,7 @@ function McpDrawer({
   };
 
   const handleDelete = async () => {
-    if (!server) return;
+    if (!server || saving) return;
     const confirmed = await confirmDialog({
       title: t("mcp.deleteTitle", { name: server.name }),
       message:
@@ -450,18 +455,13 @@ function McpDrawer({
     : server?.name ?? t("mcp.serviceTitle");
 
   /** 有未保存的定义 / 服务名时，丢弃前必须确认 */
-  const confirmDiscard = async (): Promise<boolean> => {
-    if (!dirty) return true;
-    return confirmDialog({
-      title: t("common.discardTitle"),
-      message: t("mcp.discardMessage"),
-      confirmLabel: t("common.discardConfirm"),
-      tone: "danger",
-    });
-  };
+  const confirmDiscard = (): Promise<boolean> =>
+    confirmDiscardChanges(dirty, t("mcp.discardMessage"), t);
 
   /** 遮罩 / Esc / 关闭按钮 */
   const requestClose = async () => {
+    // 保存请求在途时不允许关闭：否则失败提示会随抽屉卸载而丢失
+    if (saving) return;
     if (await confirmDiscard()) onClose();
   };
 
@@ -571,6 +571,7 @@ function McpDrawer({
                 }
               >
                 <TextInput
+                  autoFocus={creating}
                   value={name}
                   aria-invalid={nameError ? true : undefined}
                   onChange={(event) => setName(event.target.value)}
@@ -606,6 +607,7 @@ function McpDrawer({
               size="sm"
               variant="dangerLink"
               onClick={handleDelete}
+              disabled={saving}
               icon={<Trash2 className="h-4 w-4" />}
             >
               {t("mcp.deleteFromLibrary")}
@@ -644,7 +646,7 @@ function ImportMcpModal({
 }) {
   const t = useT();
   const [json, setJson] = useState("");
-  const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState<"paste" | "file" | null>(null);
 
   /** 粘贴内容的本地 JSON 校验：语法错误即时提示，不用等到提交后才报错 */
   const jsonError = useMemo(() => {
@@ -675,25 +677,37 @@ function ImportMcpModal({
 
   const handlePaste = async () => {
     if (!json.trim() || importing) return;
-    setImporting(true);
+    setImporting("paste");
     try {
       await applyResult(await ipc.importMcpServers(json));
     } catch (err) {
       toast.error(toMessage(err));
     } finally {
-      setImporting(false);
+      setImporting(null);
     }
   };
 
   const handleFile = async () => {
     if (importing) return;
-    setImporting(true);
+    setImporting("file");
     try {
       await applyResult(await ipc.importMcpFile());
     } catch (err) {
       toast.error(toMessage(err));
     } finally {
-      setImporting(false);
+      setImporting(null);
+    }
+  };
+
+  /** 遮罩 / Esc / 关闭：已粘贴内容或正在导入时先处理，避免误触丢失 */
+  const requestClose = async () => {
+    if (importing) return;
+    if (!json.trim()) {
+      onClose();
+      return;
+    }
+    if (await confirmDiscardChanges(true, t("mcp.discardMessage"), t)) {
+      onClose();
     }
   };
 
@@ -701,6 +715,7 @@ function ImportMcpModal({
     <Dialog
       open={open}
       onClose={onClose}
+      requestClose={requestClose}
       title={t("mcp.importTitle")}
       width="lg"
       description={t("mcp.importDescription")}
@@ -717,6 +732,7 @@ function ImportMcpModal({
           value={json}
           onChange={setJson}
           ariaInvalid={Boolean(jsonError)}
+          autoFocus
           rows={10}
           minHeightClass="min-h-[200px]"
           className="resize-y"
@@ -727,7 +743,8 @@ function ImportMcpModal({
       <DialogActions className="justify-between">
         <Button
           onClick={handleFile}
-          disabled={importing}
+          disabled={importing !== null}
+          loading={importing === "file"}
           icon={<FolderOpen className="h-4 w-4" />}
         >
           {t("mcp.importFromFile")}
@@ -735,8 +752,10 @@ function ImportMcpModal({
         <Button
           variant="primary"
           onClick={handlePaste}
-          disabled={!json.trim() || Boolean(jsonError)}
-          loading={importing}
+          disabled={
+            !json.trim() || Boolean(jsonError) || importing !== null
+          }
+          loading={importing === "paste"}
           icon={<Upload className="h-4 w-4" />}
         >
           {t("mcp.importPasted")}

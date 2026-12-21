@@ -410,7 +410,7 @@ dbTest("@ 直接指派跳过分析；完成后仍由通用助手接手总结；�
       sessionId: h.session.id,
       prompt: "@测试工程师 回归一下登录流程",
       display: "@测试工程师 回归一下登录流程",
-      employeeId: "e-qa",
+      employeeIds: ["e-qa"],
       userMessageId: "u4",
     });
     assert.equal(direct.ok, true);
@@ -454,7 +454,7 @@ dbTest("@ 直接指派跳过分析；完成后仍由通用助手接手总结；�
       sessionId: h.session.id,
       prompt: "@通用助手 帮我总结一下",
       display: "@通用助手 帮我总结一下",
-      employeeId: null,
+      employeeIds: [null],
       userMessageId: "u5",
     });
     assert.equal(base.ok, true);
@@ -468,7 +468,7 @@ dbTest("@ 直接指派跳过分析；完成后仍由通用助手接手总结；�
     const outsider = await h.sender.send({
       sessionId: h.session.id,
       prompt: "@外援 帮个忙",
-      employeeId: "e-out",
+      employeeIds: ["e-out"],
       userMessageId: "u6",
     });
     assert.equal(outsider.ok, false);
@@ -492,7 +492,7 @@ dbTest("轮次之间点停止：员工交付后不再自动唤醒通用助手", 
     const result = await h.sender.send({
       sessionId: h.session.id,
       prompt: "@测试工程师 回归一下",
-      employeeId: "e-qa",
+      employeeIds: ["e-qa"],
       userMessageId: "u7",
     });
     assert.equal(result.ok, true);
@@ -532,6 +532,91 @@ dbTest("达到派活步数上限后忽略继续分派，强制收束", async () 
       h.pushes.filter((item) => item.channel === "agent:done").length,
       1,
     );
+  } finally {
+    h.ctx.close();
+  }
+});
+
+dbTest("一条消息 @ 多位成员：第一位先执行，其余交由协调者依次安排并汇总", async () => {
+  const h = makeHarness();
+  try {
+    let call = 0;
+    h.setRun(async (params) => {
+      call += 1;
+      if (call === 1) return okOutcome(params, "需求清单已整理完成。");
+      if (call === 2) {
+        return okOutcome(params, "@前端工程师 请按需求清单完成页面实现。");
+      }
+      if (call === 3) return okOutcome(params, "页面实现完成并通过自测。");
+      return okOutcome(params, "总结：需求梳理与页面实现均已完成。");
+    });
+    const result = await h.sender.send({
+      sessionId: h.session.id,
+      prompt: "@产品经理 梳理需求 @前端工程师 实现页面",
+      display: "@产品经理 梳理需求 @前端工程师 实现页面",
+      employeeIds: ["e-pm", "e-front"],
+      userMessageId: "u9",
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(
+      h.runs.map((run) => run.employeeId),
+      ["e-pm", null, "e-front", null],
+    );
+    assert.equal(h.runs[0].contextPrompt, "@产品经理 梳理需求 @前端工程师 实现页面");
+    assert.equal(h.runs[0].recordUserMessage, true);
+    assert.deepEqual(h.runs[0].userMessageMeta, {
+      groupAssignment: {
+        targetEmployeeId: "e-pm",
+        targetSnapshot: {
+          employeeId: "e-pm",
+          name: "产品经理",
+          role: "产品",
+        },
+        targetEmployeeIds: ["e-pm", "e-front"],
+        routedBy: "mention",
+      },
+    });
+    // 第一棒员工交付后：交接提示告诉协调者用户还 @ 了尚未安排的成员
+    assert.match(String(h.runs[1].contextPrompt), /^@通用助手/);
+    assert.ok(String(h.runs[1].contextPrompt).includes("尚未安排"));
+    assert.ok(String(h.runs[1].contextPrompt).includes("前端工程师"));
+    assert.equal(h.runs[1].recordUserMessage, false);
+    // 协调者 @ 下一位后由该成员执行；完成后协调者收到不再有待办的交接提示
+    assert.match(String(h.runs[3].contextPrompt), /^@通用助手/);
+    assert.ok(String(h.runs[3].contextPrompt).includes("前端工程师"));
+    assert.equal(String(h.runs[3].contextPrompt).includes("尚未安排"), false);
+    assert.deepEqual(
+      h.runs.map((run) => run.userMessageMeta),
+      [h.runs[0].userMessageMeta, undefined, undefined, undefined],
+    );
+    const turns = h.pushes
+      .filter((item) => item.channel === "group:turn")
+      .map((item) => (item.payload as { employeeId: string | null }).employeeId);
+    assert.deepEqual(turns, ["e-pm", null, "e-front", null]);
+    assert.equal(
+      h.pushes.filter((item) => item.channel === "group:routing").length,
+      0,
+    );
+    assert.equal(
+      h.pushes.filter((item) => item.channel === "agent:done").length,
+      1,
+    );
+  } finally {
+    h.ctx.close();
+  }
+});
+
+dbTest("多 @ 中任一成员不在群里时整体拒绝，不启动任何运行", async () => {
+  const h = makeHarness();
+  try {
+    const result = await h.sender.send({
+      sessionId: h.session.id,
+      prompt: "@产品经理 梳理需求 @外援 帮个忙",
+      employeeIds: ["e-pm", "e-out"],
+      userMessageId: "u10",
+    });
+    assert.equal(result.ok, false);
+    assert.equal(h.runs.length, 0);
   } finally {
     h.ctx.close();
   }

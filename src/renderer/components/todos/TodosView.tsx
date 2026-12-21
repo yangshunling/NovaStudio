@@ -51,6 +51,7 @@ import {
   formatDateLabel,
   groupTodos,
   isOverdue,
+  orderVisibleTodos,
   sortOptions,
   sortTodos,
   type DueBucket,
@@ -212,51 +213,17 @@ export function TodosView() {
     });
   }, [todos, filter, query, activeTags, selectedDate]);
 
-  const pendingGroups = useMemo(() => {
-    if (filter === "done" || selectedDate !== null) return [];
-    if (filter === "all") {
-      // 「全部」里已完成条目沉到各分组末尾，避免和未完成条目交错
-      const pendingItems = sortTodos(
-        visible.filter((item) => !item.done),
-        sort,
-      );
-      const doneItems = visible
-        .filter((item) => item.done)
-        .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
-      return groupTodos([...pendingItems, ...doneItems], Date.now(), locale);
-    }
-    return groupTodos(sortTodos(visible, sort), Date.now(), locale);
-  }, [visible, filter, sort, selectedDate, locale]);
+  const { pendingForGroups, dayList, doneList } = useMemo(
+    () => orderVisibleTodos(visible, filter, sort, selectedDate),
+    [visible, filter, sort, selectedDate],
+  );
 
-  /** 选中某天时，左侧只渲染这一天的条目 */
-  const dayList = useMemo(() => {
-    if (selectedDate === null) return [];
-    if (filter === "done") {
-      return [...visible].sort(
-        (a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0),
-      );
-    }
-    if (filter === "all") {
-      const pendingItems = sortTodos(
-        visible.filter((item) => !item.done),
-        sort,
-      );
-      const doneItems = visible
-        .filter((item) => item.done)
-        .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
-      return [...pendingItems, ...doneItems];
-    }
-    return sortTodos(visible, sort);
-  }, [selectedDate, visible, filter, sort]);
-
-  const doneList = useMemo(
+  const pendingGroups = useMemo(
     () =>
-      filter === "done"
-        ? [...visible].sort(
-            (a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0),
-          )
-        : [],
-    [visible, filter],
+      filter === "done" || selectedDate !== null
+        ? []
+        : groupTodos(pendingForGroups, Date.now(), locale),
+    [pendingForGroups, filter, selectedDate, locale],
   );
 
   const patchTodo = (updated: TodoItem) => {
@@ -313,10 +280,12 @@ export function TodosView() {
       toast.success(t("todos.toast.created"));
     } else if (editing) {
       const updated = await ipc.updateTodo(editing.id, draft);
-      if (updated) {
-        patchTodo(updated);
-        toast.success(t("todos.toast.saved"));
+      if (!updated) {
+        // 让 TodoEditorDialog 捕获并提示，保持弹窗打开，避免编辑内容静默丢失
+        throw new Error(t("common.recordGone"));
       }
+      patchTodo(updated);
+      toast.success(t("todos.toast.saved"));
     }
     setEditing(null);
   };
@@ -359,8 +328,12 @@ export function TodosView() {
     );
   };
 
-  const handleDrop = async (targetId: string, position: DragPosition) => {
-    const draggedId = draggingId;
+  const handleDrop = async (
+    targetId: string,
+    position: DragPosition,
+    explicitDraggedId?: string,
+  ) => {
+    const draggedId = explicitDraggedId ?? draggingId;
     resetDrag();
     if (!draggedId || draggedId === targetId || sort !== "manual") return;
 
@@ -416,11 +389,13 @@ export function TodosView() {
     if (index < 0) return;
     const target = siblings[direction === "up" ? index - 1 : index + 1];
     if (!target) return;
-    // 借用拖拽落点：上移放到前一项之前，下移放到后一项之后
+    // 借用拖拽落点：上移放到前一项之前，下移放到后一项之后（显式传入被移动项，
+    // 不能依赖 setDraggingId 后的旧闭包）
     setDraggingId(id);
     void handleDrop(
       target.id,
       direction === "up" ? "before" : "after",
+      id,
     );
   };
 
@@ -492,11 +467,6 @@ export function TodosView() {
         countSuffix={t("todos.countSuffix")}
         actions={
           <>
-            <SearchInput
-              value={query}
-              onChange={setQuery}
-              placeholder={t("todos.searchPlaceholder")}
-            />
             <Button
               variant="ghost"
               size="sm"
@@ -520,6 +490,16 @@ export function TodosView() {
 
       <PageBody>
         <div className={CONTENT_WIDTH_CLASS}>
+          {todos.length > 0 && (
+            <div className="mb-4 flex">
+              <SearchInput
+                widthClass="w-full max-w-sm"
+                value={query}
+                onChange={setQuery}
+                placeholder={t("todos.searchPlaceholder")}
+              />
+            </div>
+          )}
           <div className={TWO_COLUMN_GRID_CLASS}>
             <div className="min-w-0">
               {/* 概览：日期主视觉 + 摘要 + 进度 */}
@@ -605,7 +585,7 @@ export function TodosView() {
                         value={sort}
                         onChange={(value) => setSort(value as TodoSort)}
                         options={sortOptions(locale)}
-                        className="ui-type-note text-text-secondary"
+                        className="h-control-sm ui-type-note text-text-secondary"
                         minMenuWidth={160}
                         aria-label={t("todos.sortAria")}
                       />

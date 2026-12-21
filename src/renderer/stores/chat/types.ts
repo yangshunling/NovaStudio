@@ -14,7 +14,7 @@ import type { QueueCoordinator, QueuedMessage } from "./queueCoordinator";
 import type { SessionUsage } from "./usage";
 
 /** 主视图标识：state 与 setter 共用，避免联合类型各写一份 */
-export type ViewMode =
+type ViewMode =
   | "chat"
   | "groups"
   | "todos"
@@ -171,8 +171,8 @@ export interface ChatActions {
     display?: string,
     images?: InputImage[],
     references?: DisplayReference[],
-    /** 群聊本轮指派目标：undefined = 自动路由；null = 通用助手；string = 指定员工 */
-    groupTarget?: string | null,
+    /** 群聊本轮 @ 目标（按顺序）：undefined = 自动路由；null = 通用助手；string = 指定员工 */
+    groupTargets?: Array<string | null>,
   ) => Promise<void>;
   /**
    * 重试某条失败助手回复所属的轮次：
@@ -225,7 +225,7 @@ export interface ChatActions {
 
 export interface ChatState extends ChatStateData, ChatActions {}
 
-export type ChatSet = (
+type ChatSet = (
   partial:
     | ChatState
     | Partial<ChatState>

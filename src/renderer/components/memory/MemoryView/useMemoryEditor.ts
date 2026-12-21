@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import type {
   DigitalEmployee,
@@ -58,6 +58,12 @@ export function useMemoryEditor({
   const [targetKind, setTargetKind] = useState<MemoryScopeKind>("global");
   const [targetScopeId, setTargetScopeId] = useState("");
   const [saving, setSaving] = useState(false);
+  /** 打开弹窗时的初始快照：用于判断是否有未保存修改 */
+  const initialRef = useRef<{
+    draft: MemoryDraft;
+    targetKind: MemoryScopeKind;
+    targetScopeId: string;
+  } | null>(null);
 
   // ---- 弹窗 ----
   const openCreate = () => {
@@ -72,23 +78,47 @@ export function useMemoryEditor({
       scopeId =
         employeeScope !== "all" ? employeeScope : (employees[0]?.id ?? "");
     }
-    setTargetKind(kind);
-    setTargetScopeId(scopeId);
-    setDraft({
+    const initialDraft: MemoryDraft = {
       kind: defaultKindFor(kind),
       content: "",
       importance: 3,
       pinned: false,
-    });
+    };
+    setTargetKind(kind);
+    setTargetScopeId(scopeId);
+    setDraft(initialDraft);
+    initialRef.current = {
+      draft: initialDraft,
+      targetKind: kind,
+      targetScopeId: kind === "global" ? "" : scopeId,
+    };
     setEditing({ mode: "create" });
   };
 
   const openEdit = useCallback((item: MemoryItem) => {
+    const initialDraft = draftFromItem(item);
     setTargetKind(item.scopeKind);
     setTargetScopeId(item.scopeId);
-    setDraft(draftFromItem(item));
+    setDraft(initialDraft);
+    initialRef.current = {
+      draft: initialDraft,
+      targetKind: item.scopeKind,
+      targetScopeId: item.scopeKind === "global" ? "" : item.scopeId,
+    };
     setEditing({ mode: "edit", item });
   }, []);
+
+  /** 弹窗内是否有尚未保存的修改（正文、分类、重要度、置顶或保存目标） */
+  const dirty = (() => {
+    const initial = initialRef.current;
+    if (!editing || !initial) return false;
+    if (JSON.stringify(draft) !== JSON.stringify(initial.draft)) return true;
+    if (editing.mode === "edit") return false;
+    return (
+      targetKind !== initial.targetKind ||
+      (targetKind === "global" ? "" : targetScopeId) !== initial.targetScopeId
+    );
+  })();
 
   const closeDialog = () => {
     if (saving) return;
@@ -180,6 +210,7 @@ export function useMemoryEditor({
     setTargetScopeId,
     saving,
     targetMissing,
+    dirty,
     openCreate,
     openEdit,
     closeDialog,

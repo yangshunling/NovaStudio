@@ -30,7 +30,7 @@ import { EditorDialog } from "./EditorDialog";
 import { MemoryRail } from "./Rail";
 import { useMemoryData } from "./useMemoryData";
 import { useMemoryEditor } from "./useMemoryEditor";
-import type { MemoryViewKey } from "./shared";
+import { MEMORY_CONTENT_WIDTH_CLASS, type MemoryViewKey } from "./shared";
 
 // ============================================================================
 // 主视图
@@ -98,6 +98,7 @@ export function MemoryView() {
     setTargetScopeId,
     saving,
     targetMissing,
+    dirty,
     openCreate,
     openEdit,
     closeDialog,
@@ -255,7 +256,7 @@ export function MemoryView() {
 
   /** 快照生效说明 + 刷新入口：让记忆改动能立即作用于已开始的会话 */
   const renderSnapshotHint = () => (
-    <div className="mx-auto mb-4 flex w-full max-w-[980px] flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-border bg-surface-2/60 px-3 py-2">
+    <div className={`${MEMORY_CONTENT_WIDTH_CLASS} mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-border bg-surface-2/60 px-3 py-2`}>
       <span className="flex min-w-0 items-start gap-2 ui-type-note text-text-muted">
         <Info
           className="mt-0.5 h-3.5 w-3.5 shrink-0 text-text-faint"
@@ -301,7 +302,6 @@ export function MemoryView() {
               onClick={() => void refresh()}
               size="sm"
               tone="muted"
-              iconClassName="h-3.5 w-3.5"
             />
             <Button
               variant="primary"
@@ -407,6 +407,7 @@ export function MemoryView() {
         projects={projects}
         employees={employees}
         targetMissing={targetMissing}
+        dirty={dirty}
         onChangeTargetKind={changeTargetKind}
         onClose={closeDialog}
         onSave={() => void save()}

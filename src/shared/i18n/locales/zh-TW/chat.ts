@@ -135,7 +135,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.composer.shortcut.send": "傳送訊息",
   "chat.composer.shortcut.newline": "換行",
   "chat.composer.shortcut.pasteImage": "貼上圖片",
-  "chat.composer.shortcut.pickEmployee": "選擇數位員工",
   "chat.composer.shortcut.reference": "引用檔案 / 技能 / 知識庫",
   "chat.composer.shortcut.dragFile": "拖入檔案",
   "chat.composer.shortcut.addFileReference": "新增為檔案引用",
@@ -155,7 +154,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.composer.queue.sendNextTitle": "立即傳送暫存區中的下一則",
   "chat.composer.queue.resume": "繼續傳送",
   "chat.composer.queue.remove": "從暫存區移除",
-  "chat.composer.removeReferenceTitle": "移除 {{name}}",
   "chat.composer.removeReferenceAria": "移除引用 {{name}}",
   "chat.composer.pendingImageAlt": "待傳送圖片",
   "chat.composer.removeImage": "移除圖片",
@@ -199,7 +197,6 @@ export const chat: Record<keyof typeof zh, string> = {
   // 數位員工選擇器
   // ---------------------------------------------------------------------------
   "chat.employee.fallbackRole": "數位員工",
-  "chat.employee.invalid": "員工已失效",
   "chat.employee.loading": "成員",
   "chat.employee.removed": "已移除成員",
   "chat.selector.runningSwitchHint": "本輪執行中，切換從下一輪生效",
@@ -473,6 +470,8 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.error.cannotSetModel": "工作流程 / 自動化工作階段不能修改模型",
   "chat.session.error.automationCannotSetModel": "自動化任務的工作階段不能修改模型",
   "chat.session.error.cannotSwitchWorkspace": "工作流程 / 自動化工作階段不能切換工作區",
+  "chat.session.error.importHistoryFailed":
+    "切換工作區前匯入舊工作階段歷史失敗：{{error}}",
   "chat.session.error.runningCannotSwitchWorkspace":
     "工作階段正在執行，請先停止再切換工作區",
   "chat.session.marker.switchedWorkspace":

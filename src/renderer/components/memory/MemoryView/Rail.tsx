@@ -41,7 +41,7 @@ function RailItem({
       type="button"
       aria-current={active ? "page" : undefined}
       onClick={onClick}
-      className={`relative flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left transition-colors ${
+      className={`ui-clickable relative flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left transition-colors ${
         active
           ? "border-accent/30 bg-accent-soft"
           : "border-transparent text-text-secondary hover:bg-surface-hover hover:text-text"

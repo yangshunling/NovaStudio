@@ -144,7 +144,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.composer.shortcut.send": "Enviar mensaje",
   "chat.composer.shortcut.newline": "Nueva línea",
   "chat.composer.shortcut.pasteImage": "Pegar imagen",
-  "chat.composer.shortcut.pickEmployee": "Elegir un empleado digital",
   "chat.composer.shortcut.reference": "Referenciar un archivo / skill / base de conocimiento",
   "chat.composer.shortcut.dragFile": "Soltar un archivo",
   "chat.composer.shortcut.addFileReference": "Añadir como referencia de archivo",
@@ -164,7 +163,6 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.composer.queue.sendNextTitle": "Enviar ahora el siguiente mensaje en cola",
   "chat.composer.queue.resume": "Reanudar envío",
   "chat.composer.queue.remove": "Quitar de la cola",
-  "chat.composer.removeReferenceTitle": "Quitar {{name}}",
   "chat.composer.removeReferenceAria": "Quitar referencia {{name}}",
   "chat.composer.pendingImageAlt": "Imagen para enviar",
   "chat.composer.removeImage": "Quitar imagen",
@@ -211,7 +209,6 @@ export const chat: Record<keyof typeof zh, string> = {
   // Digital employee selector
   // ---------------------------------------------------------------------------
   "chat.employee.fallbackRole": "Empleado digital",
-  "chat.employee.invalid": "Empleado no disponible",
   "chat.employee.loading": "Miembro",
   "chat.employee.removed": "Miembro eliminado",
   "chat.selector.runningSwitchHint":
@@ -522,6 +519,8 @@ export const chat: Record<keyof typeof zh, string> = {
     "La sesión de automatización no puede cambiar el modelo",
   "chat.session.error.cannotSwitchWorkspace":
     "Las sesiones de flujo de trabajo / automatización no pueden cambiar de espacio de trabajo",
+  "chat.session.error.importHistoryFailed":
+    "No se pudo importar el historial de la sesión anterior antes de cambiar de espacio de trabajo: {{error}}",
   "chat.session.error.runningCannotSwitchWorkspace":
     "La sesión está en ejecución. Detenla antes de cambiar de espacio de trabajo",
   "chat.session.marker.switchedWorkspace":

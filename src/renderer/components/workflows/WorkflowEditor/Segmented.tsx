@@ -29,7 +29,7 @@ function Segmented<T extends string>({
             type="button"
             onClick={() => onChange(option.value)}
             aria-pressed={active}
-            className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-2 ui-type-body font-medium transition-colors ${
+            className={`ui-press flex items-center justify-center gap-1.5 rounded-md px-2 py-2 ui-type-body font-medium transition-colors ${
               active
                 ? "bg-surface text-text"
                 : "text-text-muted hover:bg-surface/60 hover:text-text"

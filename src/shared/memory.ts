@@ -15,7 +15,7 @@ import type {
   ProjectMemoryKind,
 } from "./types/memory.ts";
 
-export const MEMORY_SCOPE_KINDS: readonly MemoryScopeKind[] = [
+const MEMORY_SCOPE_KINDS: readonly MemoryScopeKind[] = [
   "global",
   "employee",
   "project",
@@ -27,10 +27,6 @@ export interface MemoryScope {
 }
 
 export const GLOBAL_SCOPE: MemoryScope = { kind: "global", id: "" };
-
-export function projectScope(projectId: string): MemoryScope {
-  return { kind: "project", id: projectId };
-}
 
 export const GLOBAL_MEMORY_KINDS: readonly GlobalMemoryKind[] = [
   "identity",
@@ -58,15 +54,6 @@ export const EMPLOYEE_MEMORY_KINDS: readonly MemoryKind[] = [
   "fact",
   "other",
 ];
-
-/** 全部合法分类（跨作用域并集，用于通用校验） */
-export const ALL_MEMORY_KINDS: readonly MemoryKind[] = Array.from(
-  new Set<MemoryKind>([
-    ...GLOBAL_MEMORY_KINDS,
-    ...PROJECT_MEMORY_KINDS,
-    "preference",
-  ]),
-);
 
 /** 各作用域允许的分类 */
 export const MEMORY_KINDS_BY_SCOPE: Record<
@@ -100,14 +87,6 @@ export function isMemoryScopeKind(value: unknown): value is MemoryScopeKind {
   );
 }
 
-/** 是否为任意作用域下合法的分类 */
-export function isMemoryKind(value: unknown): value is MemoryKind {
-  return (
-    typeof value === "string" &&
-    (ALL_MEMORY_KINDS as readonly string[]).includes(value)
-  );
-}
-
 /** 是否为指定作用域允许的分类 */
 export function isMemoryKindForScope(
   scopeKind: MemoryScopeKind,
@@ -117,8 +96,4 @@ export function isMemoryKindForScope(
     typeof value === "string" &&
     (MEMORY_KINDS_BY_SCOPE[scopeKind] as readonly string[]).includes(value)
   );
-}
-
-export function scopeKey(kind: MemoryScopeKind, id: string): string {
-  return `${kind}:${id}`;
 }

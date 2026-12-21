@@ -23,22 +23,23 @@ import { useT, type TFunction } from "../i18n";
  */
 export async function startNewSession(t: TFunction): Promise<boolean> {
   const state = useChatStore.getState();
-  // 已在「新会话」草稿态：清空后不可恢复，有未发送内容时先确认
-  if (state.currentSessionId === null) {
-    const composer = useComposerDraftsStore.getState();
-    const hasDraft =
-      Boolean(state.draftsBySession[NEW_SESSION_DRAFT_KEY]?.trim()) ||
-      (composer.imagesByKey[NEW_SESSION_DRAFT_KEY]?.length ?? 0) > 0 ||
-      (composer.referencesByKey[NEW_SESSION_DRAFT_KEY]?.length ?? 0) > 0;
-    if (hasDraft) {
-      const confirmed = await confirmDialog({
-        title: t("chat.session.discardDraftTitle"),
-        message: t("chat.session.discardDraftMessage"),
-        confirmLabel: t("chat.session.discardDraftConfirm"),
-        tone: "danger",
-      });
-      if (!confirmed) return false;
-    }
+  /*
+   * 新建会清空「新会话」草稿桶（正文 / 图片 / 引用），清空后不可恢复。
+   * 即使当前停在历史会话，桶里也可能留着之前没发的新会话草稿，同样先确认。
+   */
+  const composer = useComposerDraftsStore.getState();
+  const hasDraft =
+    Boolean(state.draftsBySession[NEW_SESSION_DRAFT_KEY]?.trim()) ||
+    (composer.imagesByKey[NEW_SESSION_DRAFT_KEY]?.length ?? 0) > 0 ||
+    (composer.referencesByKey[NEW_SESSION_DRAFT_KEY]?.length ?? 0) > 0;
+  if (hasDraft) {
+    const confirmed = await confirmDialog({
+      title: t("chat.session.discardDraftTitle"),
+      message: t("chat.session.discardDraftMessage"),
+      confirmLabel: t("chat.session.discardDraftConfirm"),
+      tone: "danger",
+    });
+    if (!confirmed) return false;
   }
   useComposerDraftsStore.getState().clearDraft(NEW_SESSION_DRAFT_KEY);
   useChatStore.getState().newSession();

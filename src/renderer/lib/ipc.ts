@@ -108,7 +108,7 @@ export const ipc = {
   sendAgent: (
     sessionId: string,
     prompt: string,
-    employeeId?: string | null,
+    employeeIds?: Array<string | null>,
     images?: InputImage[],
     display?: string,
     references?: DisplayReference[],
@@ -121,8 +121,8 @@ export const ipc = {
       display,
       images,
       references,
-      // undefined = 群聊自动路由（不传该字段）；null = 明确由通用助手回答
-      ...(employeeId !== undefined ? { employeeId } : {}),
+      // undefined = 群聊自动路由（不传该字段）；数组 = 按顺序 @ 的成员（null 为通用助手）
+      ...(employeeIds && employeeIds.length > 0 ? { employeeIds } : {}),
       ...(skipUserRecord ? { skipUserRecord: true } : {}),
       ...(userMessageId ? { userMessageId } : {}),
     }),
@@ -294,6 +294,9 @@ export const ipc = {
   toggleMaximizeWindow: () => call("window:toggleMaximize"),
   closeWindow: () => call("window:close"),
   getWindowState: () => call("window:state"),
+  /** 对当前聚焦的输入框执行原生编辑命令（自定义右键菜单） */
+  editCommand: (command: "paste" | "copy" | "cut" | "selectAll") =>
+    call("window:editCommand", { command }),
   /** 最大化状态推送：双击拖拽区 / Win+↑ / 贴边分屏都会触发 */
   onWindowMaximized: (callback: (payload: { maximized: boolean }) => void) =>
     on("window:maximized", callback),

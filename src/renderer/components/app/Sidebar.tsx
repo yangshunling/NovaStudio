@@ -9,9 +9,11 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { useChatStore } from "../../stores/chat";
+import { useFileViewerStore } from "../../stores/fileViewer";
 import { ipc } from "../../lib/ipc";
+import { requestComposerFocus } from "../../lib/chat-events";
 import {
   refreshWorkflowRuns,
   registerWorkflowRunLoader,
@@ -53,6 +55,22 @@ import {
 const FONT_BODY = "ui-type-item";
 /** 收起状态持久化键 */
 const COLLAPSED_KEY = "nova-sidebar-collapsed";
+/** 侧栏宽度持久化键 */
+const WIDTH_KEY = "nova-sidebar-width";
+/** 默认宽度：与 --c-layout-sidebar 保持一致 */
+const DEFAULT_WIDTH = 208;
+/** 收起后的图标栏宽度（w-16） */
+const COLLAPSED_WIDTH = 64;
+/** 拖拽可调的展开宽度区间 */
+const MIN_WIDTH = 168;
+const MAX_WIDTH = 360;
+/** 展开态拖到该宽度以下直接收起；收起态拖过该宽度重新展开 */
+const COLLAPSE_WIDTH = 120;
+const EXPAND_WIDTH = 140;
+
+function clampSidebarWidth(width: number): number {
+  return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(width)));
+}
 
 /** 收起时文字 / 控件的过渡：统一属性与时长，避免多处漂移 */
 const COLLAPSE_TEXT =
@@ -79,6 +97,8 @@ interface SidebarItemProps {
   dot?: "accent" | "muted" | "error";
   /** 收起时 title / aria-label 里补充的说明 */
   hint?: string;
+  /** 有任务正在运行时显示跳动的运行指示（展开为三柱脉冲，收起为呼吸圆点） */
+  running?: boolean;
 }
 
 function SidebarItem({
@@ -90,6 +110,7 @@ function SidebarItem({
   trailing,
   dot,
   hint,
+  running = false,
 }: SidebarItemProps) {
   const tr = useT();
   const accessibleLabel = hint ? tr("sidebar.accessibleLabel", { label, hint }) : label;
@@ -129,15 +150,27 @@ function SidebarItem({
             {trailing}
           </span>
         )}
-        {collapsed && dot && (
+        {running && !collapsed && (
           <span
             aria-hidden
-            className={`absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full ${
-              dot === "accent"
-                ? "bg-accent"
-                : dot === "error"
-                  ? "bg-error"
-                  : "bg-text-muted"
+            className="ui-running-pulse ml-auto flex h-2.5 shrink-0 items-end gap-[2px]"
+          >
+            <i />
+            <i />
+            <i />
+          </span>
+        )}
+        {collapsed && (running || dot) && (
+          <span
+            aria-hidden
+            className={`absolute right-2 top-1.5 rounded-full ${
+              running
+                ? "ui-breathe h-2 w-2 bg-accent"
+                : dot === "accent"
+                  ? "h-1.5 w-1.5 bg-accent"
+                  : dot === "error"
+                    ? "h-1.5 w-1.5 bg-error"
+                    : "h-1.5 w-1.5 bg-text-muted"
             }`}
           />
         )}
@@ -209,6 +242,16 @@ export function Sidebar({
   const pendingPermissions = usePermissionPromptStore((s) =>
     Object.values(s.countBySession).reduce((sum, count) => sum + count, 0),
   );
+  /** 正在工作的群组数量：群聊切到别的页面仍在后台运行，菜单上也要有运行指示 */
+  const runningGroupCount = useChatStore((s) => {
+    let count = 0;
+    for (const session of s.sessions) {
+      if (session.source === "group" && s.streamingBySession[session.id]) {
+        count += 1;
+      }
+    }
+    return count;
+  });
 
   const [collapsed, setCollapsed] = usePersistentState(
     COLLAPSED_KEY,
@@ -220,6 +263,84 @@ export function Sidebar({
   );
 
   const toggleCollapsed = () => setCollapsed((prev) => !prev);
+
+  /* 侧栏展开宽度：持久化，支持拖动右缘调整 */
+  const [width, setWidth] = usePersistentState(WIDTH_KEY, DEFAULT_WIDTH, {
+    parse: (raw) => {
+      const parsed = Number(raw);
+      return Number.isFinite(parsed) ? clampSidebarWidth(parsed) : DEFAULT_WIDTH;
+    },
+    serialize: (value) => String(clampSidebarWidth(value)),
+  });
+  const [resizing, setResizing] = useState(false);
+  const [dragWidth, setDragWidth] = useState<number | null>(null);
+  const asideRef = useRef<HTMLElement | null>(null);
+  const collapsedRef = useRef(collapsed);
+  collapsedRef.current = collapsed;
+  const dragWidthRef = useRef<number | null>(null);
+
+  const startResizing = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragWidthRef.current = null;
+    setResizing(true);
+  };
+
+  useEffect(() => {
+    if (!resizing) return;
+    const left = asideRef.current?.getBoundingClientRect().left ?? 0;
+    let isCollapsed = collapsedRef.current;
+    const prevCursor = document.body.style.cursor;
+    const prevSelect = document.body.style.userSelect;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    const onMove = (event: PointerEvent) => {
+      const raw = event.clientX - left;
+      if (isCollapsed) {
+        if (raw < EXPAND_WIDTH) return;
+        isCollapsed = false;
+        setCollapsed(false);
+        const next = clampSidebarWidth(raw);
+        dragWidthRef.current = next;
+        setDragWidth(next);
+        return;
+      }
+      if (raw < COLLAPSE_WIDTH) {
+        isCollapsed = true;
+        setCollapsed(true);
+        dragWidthRef.current = null;
+        setDragWidth(null);
+        return;
+      }
+      const next = clampSidebarWidth(raw);
+      dragWidthRef.current = next;
+      setDragWidth(next);
+    };
+
+    const finish = () => {
+      if (dragWidthRef.current !== null) {
+        setWidth(dragWidthRef.current);
+        dragWidthRef.current = null;
+      }
+      setDragWidth(null);
+      setResizing(false);
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", finish);
+    window.addEventListener("blur", finish);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
+      window.removeEventListener("blur", finish);
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevSelect;
+    };
+  }, [resizing, setCollapsed, setWidth]);
 
   /*
    * 全局活跃运行提示。
@@ -333,10 +454,16 @@ export function Sidebar({
         ? tr("sidebar.hints.awaitingReview", { count: awaitingCount })
         : tr("sidebar.hints.running", { count: activeRuns.length });
 
+  const renderedWidth = collapsed
+    ? COLLAPSED_WIDTH
+    : (dragWidth ?? width);
+
   return (
     <aside
-      className={`ui-sidebar relative flex h-full shrink-0 flex-col border-r-0 transition-[width] duration-[var(--c-motion-base)] ${
-        collapsed ? "w-16" : "w-[var(--c-layout-sidebar)]"
+      ref={asideRef}
+      style={{ width: renderedWidth }}
+      className={`ui-sidebar relative flex h-full shrink-0 flex-col border-r-0 ${
+        resizing ? "" : "transition-[width] duration-[var(--c-motion-base)]"
       }`}
     >
       {/*
@@ -398,7 +525,17 @@ export function Sidebar({
             label={tr("sidebar.items.sessions")}
             collapsed={collapsed}
             active={viewMode === "chat"}
-            onClick={() => setViewMode("chat")}
+            onClick={() => {
+              // 点「会话管理」就是为了输入：切回会话页后把焦点交给输入框
+              void (async () => {
+                await setViewMode("chat");
+                // 切页可能因未保存确认被取消，只有确实停在会话页才聚焦
+                if (useChatStore.getState().viewMode !== "chat") return;
+                // 如果中心区正停在文件 / 终端标签，先切回「对话」标签
+                useFileViewerStore.getState().activateTab(null);
+                requestComposerFocus();
+              })();
+            }}
             dot={pendingPermissions > 0 ? "error" : undefined}
             hint={
               pendingPermissions > 0
@@ -420,7 +557,23 @@ export function Sidebar({
             label={tr("sidebar.items.groups")}
             collapsed={collapsed}
             active={viewMode === "groups"}
-            onClick={() => setViewMode("groups")}
+            onClick={() => {
+              // 与「会话管理」一致：切回群聊后直接落到输入框
+              void (async () => {
+                await setViewMode("groups");
+                if (useChatStore.getState().viewMode !== "groups") return;
+                useFileViewerStore.getState().activateTab(null);
+                requestComposerFocus();
+              })();
+            }}
+            running={runningGroupCount > 0}
+            hint={
+              runningGroupCount > 0
+                ? tr("sidebar.hints.groupsRunning", {
+                    count: runningGroupCount,
+                  })
+                : undefined
+            }
           />
           <SidebarItem
             icon={<FolderKanban className="h-4 w-4 shrink-0" />}
@@ -561,13 +714,6 @@ export function Sidebar({
           className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
         >
           <SidebarItem
-            icon={<Bot className="h-4 w-4 shrink-0" />}
-            label={tr("sidebar.items.agents")}
-            collapsed={collapsed}
-            active={viewMode === "agents"}
-            onClick={() => setViewMode("agents")}
-          />
-          <SidebarItem
             icon={
               memoryBuilding ? (
                 <Spinner className="h-4 w-4 shrink-0 text-accent" />
@@ -596,6 +742,13 @@ export function Sidebar({
             collapsed={collapsed}
             active={viewMode === "usage"}
             onClick={() => setViewMode("usage")}
+          />
+          <SidebarItem
+            icon={<Bot className="h-4 w-4 shrink-0" />}
+            label={tr("sidebar.items.agents")}
+            collapsed={collapsed}
+            active={viewMode === "agents"}
+            onClick={() => setViewMode("agents")}
           />
         </div>
       </div>
@@ -688,6 +841,22 @@ export function Sidebar({
           />
         )}
       </div>
+
+      {/* 右缘拖拽手柄：拖动调整宽度，拖窄到阈值以下自动收起；双击恢复默认宽度 */}
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={tr("sidebar.resize.label")}
+        aria-valuemin={COLLAPSED_WIDTH}
+        aria-valuemax={MAX_WIDTH}
+        aria-valuenow={renderedWidth}
+        className="ui-sidebar-resize-handle"
+        data-dragging={resizing ? "true" : undefined}
+        onPointerDown={startResizing}
+        onDoubleClick={() => {
+          if (!collapsed) setWidth(DEFAULT_WIDTH);
+        }}
+      />
     </aside>
   );
 }

@@ -82,3 +82,23 @@ test("协作交接提示词包含成员名、下一步规则与步数上限提�
   assert.ok(limited.includes("没有产出有效回复"));
   assert.ok(limited.includes("步数上限"));
 });
+
+test("交接提示词在有多位待安排成员时列出姓名并提示尚未安排", () => {
+  const prompt = buildCoordinatorReviewPrompt({
+    memberName: "产品经理",
+    emptyOutput: false,
+    hop: 1,
+    pendingMembers: ["前端工程师", "测试工程师"],
+  });
+  assert.ok(prompt.includes("尚未安排"));
+  assert.ok(prompt.includes("前端工程师"));
+  assert.ok(prompt.includes("测试工程师"));
+
+  const none = buildCoordinatorReviewPrompt({
+    memberName: "产品经理",
+    emptyOutput: false,
+    hop: 1,
+    pendingMembers: [],
+  });
+  assert.equal(none.includes("尚未安排"), false);
+});

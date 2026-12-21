@@ -1,18 +1,17 @@
 /**
- * 自定义下拉选择器
+ * 下拉选择器（Radix Select）
  *
- * 原生 <select> 的列表由操作系统渲染，无法跟随皮肤，深浅主题下都很突兀。
- * 这里用和右键菜单相同的一套浮层样式（ui-glass-strong + ui-dropdown-in），
- * 同时保留键盘操作：Enter / Space / ArrowDown 展开，方向键切换，Esc 关闭。
- *
- * 菜单挂到 body，避免被 Modal / Drawer 的 overflow 裁切。
+ * 原生 <select> 的列表由操作系统渲染，无法跟随皮肤；Radix Select 提供
+ * 完全受控的浮层：定位翻转、碰撞收拢、Portal、键盘（方向键 / Enter / Esc /
+ * 首字母跳转）、焦点归还、ARIA combobox/listbox 均由 Radix 负责，
+ * 样式全部由 --c-* token 工具类接管。
  */
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { Check, ChevronDown } from "lucide-react";
-import { estimateMenuHeight, placePopup } from "../../lib/popup";
-import { useDismissableLayer } from "../../hooks/useDismissableLayer";
+import * as SelectPrimitive from "@radix-ui/react-select";
+import type { ReactNode } from "react";
+import { Check } from "lucide-react";
+import { SelectorChevron } from "./SelectorMenu";
+import { cn } from "../../lib/cn";
 import { useT } from "../../i18n";
 
 export interface SelectOption {
@@ -22,6 +21,8 @@ export interface SelectOption {
   icon?: ReactNode;
   /** 与名称同一行的补充说明（如工作区路径）；不传则只显示名称 */
   description?: string;
+  /** 悬浮时显示的完整说明（例如工作区绝对路径） */
+  title?: string;
   disabled?: boolean;
 }
 
@@ -35,6 +36,12 @@ interface SelectProps {
   className?: string;
   /** 浮层最小宽度；默认 180，长选项可单独调大 */
   minMenuWidth?: number;
+  /** 浮层顶部的分组标题（如「工作区」） */
+  header?: ReactNode;
+  /** 无选项时的提示文案；缺省用通用空态文案 */
+  emptyText?: ReactNode;
+  /** 触发器内同时展示选项的 description（如名称 + 路径同行） */
+  showDescriptionInTrigger?: boolean;
   "aria-label"?: string;
   /** Field cloneElement 注入：把外层 label / 说明关联到触发按钮 */
   id?: string;
@@ -42,185 +49,115 @@ interface SelectProps {
   "aria-describedby"?: string;
 }
 
+/** Radix Select 不允许空字符串作为选项值；统一加前缀编码，解码后还原业务值 */
+const encodeValue = (value: string) => `v:${value}`;
+const decodeValue = (value: string) => value.slice(2);
+
 export function Select({
   value,
   onChange,
   options,
   placeholder,
   disabled = false,
-  className = "",
+  className,
   minMenuWidth = 180,
+  header,
+  emptyText,
+  showDescriptionInTrigger = false,
   "aria-label": ariaLabel,
   id,
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
 }: SelectProps) {
   const t = useT();
-  const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState<{
-    left: number;
-    top: number;
-    width: number;
-  } | null>(null);
-
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-
   const selected = options.find((option) => option.value === value);
-  const label = selected?.label ?? placeholder ?? t("shell.select.placeholder");
-
-  const openMenu = () => {
-    if (disabled) return;
-    const trigger = triggerRef.current;
-    if (!trigger) return;
-
-    const rect = trigger.getBoundingClientRect();
-    setPosition(
-      placePopup(rect, {
-        minWidth: minMenuWidth,
-        estimatedHeight: estimateMenuHeight(options.length),
-      }),
-    );
-    setOpen(true);
-  };
-
-  // 外部点击 / Esc / 滚动 / 窗口缩放时关闭
-  useDismissableLayer(open, () => setOpen(false), [menuRef, triggerRef], triggerRef);
-
-  // 展开后把焦点放到当前选项，方便直接用方向键切换
-  useEffect(() => {
-    if (!open || !menuRef.current) return;
-    const active =
-      menuRef.current.querySelector<HTMLButtonElement>('[aria-selected="true"]') ??
-      menuRef.current.querySelector<HTMLButtonElement>(
-        '[role="option"]:not(:disabled)',
-      );
-    active?.focus();
-  }, [open]);
-
-  const handleMenuKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === "Tab") {
-      // 焦点当前在会被卸载的 option 上；先把焦点还给触发器，避免落到 body
-      event.preventDefault();
-      setOpen(false);
-      requestAnimationFrame(() => triggerRef.current?.focus());
-      return;
-    }
-    if (
-      event.key !== "ArrowDown" &&
-      event.key !== "ArrowUp" &&
-      event.key !== "Home" &&
-      event.key !== "End"
-    ) {
-      return;
-    }
-    event.preventDefault();
-
-    const items = Array.from(
-      menuRef.current?.querySelectorAll<HTMLButtonElement>(
-        '[role="option"]:not(:disabled)',
-      ) ?? [],
-    );
-    if (items.length === 0) return;
-
-    const current = items.indexOf(document.activeElement as HTMLButtonElement);
-    const next =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? items.length - 1
-          : event.key === "ArrowDown"
-            ? (current + 1) % items.length
-            : (current - 1 + items.length) % items.length;
-    items[next]?.focus();
-  };
-
-  const pick = (option: SelectOption) => {
-    if (option.disabled) return;
-    onChange(option.value);
-    setOpen(false);
-    triggerRef.current?.focus();
-  };
+  const placeholderText =
+    placeholder ?? t("shell.select.placeholder");
 
   return (
-    <>
-      <button
-        ref={triggerRef}
+    <SelectPrimitive.Root
+      value={selected ? encodeValue(value) : undefined}
+      onValueChange={(next) => onChange(decodeValue(next))}
+      disabled={disabled}
+    >
+      <SelectPrimitive.Trigger
         id={id}
-        type="button"
         disabled={disabled}
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => (open ? setOpen(false) : openMenu())}
-        onKeyDown={(event) => {
-          if (
-            event.key === "Enter" ||
-            event.key === " " ||
-            event.key === "ArrowDown"
-          ) {
-            event.preventDefault();
-            if (!open) openMenu();
-          }
-        }}
-        className={`flex items-center justify-between gap-2 text-left outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
-      >
-        {selected?.icon && (
-          <span className="flex shrink-0 items-center">{selected.icon}</span>
+        data-slot="select-trigger"
+        className={cn(
+          "group flex h-control-lg items-center justify-between gap-2 text-left outline-none transition-colors",
+          "disabled:cursor-not-allowed disabled:opacity-50",
+          "data-[placeholder]:text-text-muted",
+          className,
         )}
-        <span
-          className={`min-w-0 flex-1 truncate ${
-            selected ? "" : "text-text-muted"
-          }`}
+      >
+        <SelectPrimitive.Value
+          placeholder={placeholderText}
+          className="flex min-w-0 flex-1 items-center gap-2 truncate"
         >
-          {label}
-        </span>
-        <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 text-text-muted transition-transform ${
-            open ? "rotate-180" : ""
-          }`}
-        />
-      </button>
+          {selected?.icon && (
+            <span className="flex shrink-0 items-center">{selected.icon}</span>
+          )}
+          {showDescriptionInTrigger && selected?.description ? (
+            <>
+              <span className="max-w-[45%] shrink-0 truncate ui-type-item font-medium">
+                {selected.label}
+              </span>
+              <span className="min-w-0 flex-1 truncate ui-type-code-sm text-text-muted">
+                {selected.description}
+              </span>
+            </>
+          ) : (
+            <span className="min-w-0 flex-1 truncate">{selected?.label}</span>
+          )}
+        </SelectPrimitive.Value>
+        <SelectPrimitive.Icon asChild>
+          <SelectorChevron className="group-data-[state=open]:rotate-180" />
+        </SelectPrimitive.Icon>
+      </SelectPrimitive.Trigger>
 
-      {open &&
-        position &&
-        createPortal(
-          <div
-            ref={menuRef}
-            role="listbox"
-            tabIndex={-1}
-            data-nova-select-menu=""
-            onKeyDown={handleMenuKeyDown}
-            style={{
-              left: position.left,
-              top: position.top,
-              width: position.width,
-              maxHeight: 320,
-            }}
-            className="ui-dropdown-in ui-glass-strong ui-ring ui-depth fixed z-[60] overflow-y-auto rounded-xl p-1.5"
-          >
+      <SelectPrimitive.Portal>
+        <SelectPrimitive.Content
+          position="popper"
+          sideOffset={4}
+          collisionPadding={8}
+          data-slot="select-content"
+          style={{
+            width: `max(var(--radix-select-trigger-width), ${minMenuWidth}px)`,
+          }}
+          className="ui-dropdown ui-glass-strong ui-ring ui-depth z-[60] overflow-hidden rounded-2xl p-1.5"
+        >
+          <SelectPrimitive.Viewport className="max-h-80 overflow-y-auto">
+            {header && (
+              <div className="px-2.5 pb-1 pt-1.5 ui-type-sub text-text-muted">
+                {header}
+              </div>
+            )}
             {options.length === 0 ? (
               <div className="px-2.5 py-2 ui-type-note text-text-muted">
-                {t("shell.select.empty")}
+                {emptyText ?? t("shell.select.empty")}
               </div>
             ) : (
               options.map((option) => {
                 const active = option.value === value;
                 return (
-                  <button
+                  <SelectPrimitive.Item
                     key={option.value}
-                    type="button"
-                    role="option"
-                    aria-selected={active}
+                    value={encodeValue(option.value)}
                     disabled={option.disabled}
-                    onClick={() => pick(option)}
-                    className={`flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left ui-type-note transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                    textValue={option.label}
+                    title={option.title}
+                    className={cn(
+                      "relative flex w-full select-none items-center gap-2 rounded-md px-2.5 py-2 text-left ui-type-note outline-none transition-colors",
+                      "data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
+                      "data-[highlighted]:bg-surface-hover data-[highlighted]:text-text",
                       active
-                        ? "bg-accent-soft font-medium text-accent"
-                        : "text-text-secondary hover:bg-surface-hover hover:text-text"
-                    }`}
+                        ? "text-accent data-[state=checked]:bg-accent-soft data-[state=checked]:font-medium data-[state=checked]:text-accent"
+                        : "text-text-secondary",
+                    )}
                   >
                     {option.icon && (
                       <span className="flex shrink-0 items-center">
@@ -228,26 +165,30 @@ export function Select({
                       </span>
                     )}
                     <span className="min-w-0 flex-1 truncate">
-                      {option.label}
+                      <SelectPrimitive.ItemText>
+                        {option.label}
+                      </SelectPrimitive.ItemText>
                       {option.description && (
                         <span
-                          className={`ml-2 ${
-                            active ? "text-accent/75" : "text-text-muted"
-                          }`}
+                          className={cn(
+                            "ml-2 ui-type-code-sm",
+                            active ? "text-accent/75" : "text-text-muted",
+                          )}
                         >
                           {option.description}
                         </span>
                       )}
                     </span>
-                    {active && <Check className="h-3.5 w-3.5 shrink-0" />}
-                  </button>
+                    <SelectPrimitive.ItemIndicator className="shrink-0">
+                      <Check className="h-3.5 w-3.5" />
+                    </SelectPrimitive.ItemIndicator>
+                  </SelectPrimitive.Item>
                 );
               })
             )}
-          </div>,
-          document.body,
-        )}
-    </>
+          </SelectPrimitive.Viewport>
+        </SelectPrimitive.Content>
+      </SelectPrimitive.Portal>
+    </SelectPrimitive.Root>
   );
 }
-

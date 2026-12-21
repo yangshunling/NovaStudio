@@ -9,6 +9,7 @@ import { RolePill } from "../../ui/RolePill";
 import { AgentAvatar, EmployeeChatAvatar } from "../../ui/MessageAvatar";
 import { useT } from "../../../i18n";
 import { useFreshMessage } from "./user-system-messages";
+import { useChatThread } from "./thread-context";
 import {
   ASSISTANT_PART_COMPONENTS,
   GroupMentionNamesContext,
@@ -59,9 +60,7 @@ function DelegationBody({ delegation }: { delegation: GroupDelegationMeta }) {
   const body = delegation.reason?.trim() || t("groups.delegation.takeOver");
   return (
     <div className="w-full break-words ui-type-prose text-text">
-      <span className="mr-1 rounded-md bg-accent/10 px-1 py-0.5 font-medium text-accent">
-        @{name}
-      </span>
+      <span className="nova-md-mention mr-1">@{name}</span>
       {body}
     </div>
   );
@@ -102,16 +101,7 @@ export function AssistantMessage() {
     return value && typeof value === "object" ? value : undefined;
   });
   /** 群聊里给每条回复标出发言者姓名（IM 式身份标识） */
-  const isGroupChat = useChatStore(
-    (s) =>
-      s.sessions.find((item) => item.id === s.currentSessionId)?.source ===
-      "group",
-  );
-  const currentGroupId = useChatStore(
-    (s) =>
-      s.sessions.find((item) => item.id === s.currentSessionId)?.groupId ??
-      null,
-  );
+  const { isGroupChat, groupId: currentGroupId } = useChatThread();
   const groupMembers = useGroupsStore((s) =>
     currentGroupId
       ? (s.groups.find((group) => group.id === currentGroupId)?.members ?? null)

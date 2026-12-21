@@ -283,7 +283,6 @@ export const workflows: Record<keyof typeof zh, string> = {
   "workflows.editor.back": "返回",
   "workflows.editor.unsavedTitle": "變更尚未儲存，按 Ctrl/Cmd + S 儲存",
   "workflows.editor.unsavedBadge": "未儲存",
-  "workflows.editor.workspaceSelectTitle": "工作區決定產出目錄；切換後儲存即生效",
   "workflows.editor.workspaceUnassignedSelect": "未歸屬 · 選擇工作區…",
   "workflows.editor.workspaceUnassignedNoWorkspace": "未歸屬 · 請先建立工作區",
   "workflows.editor.undoTitle": "復原（Ctrl/Cmd + Z）",

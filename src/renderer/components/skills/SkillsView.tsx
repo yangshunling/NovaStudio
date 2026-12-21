@@ -47,6 +47,7 @@ import {
   CARD_SHELL,
   CARD_TITLE,
   cardIconTile,
+  CARD_GRID_CLASS,
 } from "../ui/cardStyles";
 import { formatAssetTime, Meta, Tag } from "../asset/AssetUi";
 import { CodeTextarea, EditorBar } from "../asset/EditorUi";
@@ -118,11 +119,14 @@ export function SkillsView() {
         icon={<Sparkles className="h-4 w-4" />}
         actions={
           <>
-            <SearchInput
-              value={query}
-              onChange={setQuery}
-              placeholder={t("skills.searchPlaceholder")}
-            />
+            {skills.length > 0 && (
+              <SearchInput
+                widthClass="w-56"
+                value={query}
+                onChange={setQuery}
+                placeholder={t("skills.searchPlaceholder")}
+              />
+            )}
 
             <RefreshButton
               loading={loading}
@@ -165,7 +169,7 @@ export function SkillsView() {
               onClear={query ? () => setQuery("") : undefined}
             />
           ) : (
-            <div className="ui-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            <div className={CARD_GRID_CLASS}>
               {filtered.map((skill) => (
                 <SkillCard
                   key={skill.id}
@@ -851,7 +855,7 @@ function SkillFileTree({
                   ? onToggle(node.relativePath)
                   : onSelect(node.relativePath)
               }
-              className={`flex min-h-7 w-full items-center gap-1 rounded-md pr-2 text-left ui-type-body transition-colors ${
+              className={`ui-clickable flex min-h-7 w-full items-center gap-1 rounded-md pr-2 text-left ui-type-body transition-colors ${
                 active
                   ? "bg-surface-active text-text"
                   : "text-text-secondary hover:bg-surface-hover hover:text-text"

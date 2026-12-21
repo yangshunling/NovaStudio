@@ -9,7 +9,7 @@
  * 避免把原图整张塞进数据库。
  */
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Eraser,
   Library,
@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { confirmDialog } from "../../stores/confirm";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import {
   Drawer,
   DrawerBody,
@@ -122,19 +123,12 @@ export function EmployeeDrawer({
    * 遮罩 / Esc / 右上角关闭：有未保存修改时先确认。
    * 保存或删除成功走 onClose，不经过这里。
    */
-  const requestClose = useCallback(async () => {
-    if (!dirty) {
-      onClose();
-      return;
-    }
-    const confirmed = await confirmDialog({
-      title: t("common.discardTitle"),
-      message: t("assets.emp.unsavedMsg"),
-      confirmLabel: t("common.discardConfirm"),
-      tone: "danger",
-    });
-    if (confirmed) onClose();
-  }, [dirty, onClose]);
+  const requestClose = useDiscardGuard({
+    busy: saving,
+    dirty,
+    message: t("assets.emp.unsavedMsg"),
+    onClose,
+  });
 
   const handleAvatarFile = async (file: File) => {
     if (!file.type.startsWith("image/")) {
@@ -162,8 +156,16 @@ export function EmployeeDrawer({
     try {
       const payload = { ...draft, name };
       // 保存只落库；员工目录在下次运行前按最新定义物化
-      if (employee) await ipc.updateEmployee(employee.id, payload);
-      else await ipc.createEmployee(payload);
+      if (employee) {
+        const updated = await ipc.updateEmployee(employee.id, payload);
+        if (!updated) {
+          setError(t("common.recordGone"));
+          setSaving(false);
+          return;
+        }
+      } else {
+        await ipc.createEmployee(payload);
+      }
       await onSaved();
       onClose();
     } catch (err) {
@@ -173,7 +175,7 @@ export function EmployeeDrawer({
   };
 
   const handleDelete = async () => {
-    if (!employee) return;
+    if (!employee || saving) return;
     const confirmed = await confirmDialog({
       title: t("assets.emp.deleteTitle", { name: employee.name }),
       message: t("assets.emp.deleteIrreversible"),
@@ -183,7 +185,11 @@ export function EmployeeDrawer({
     if (!confirmed) return;
 
     try {
-      await ipc.deleteEmployee(employee.id);
+      const removed = await ipc.deleteEmployee(employee.id);
+      if (!removed) {
+        setError(t("common.recordGone"));
+        return;
+      }
       await onSaved();
       onClose();
     } catch (err) {
@@ -286,6 +292,7 @@ export function EmployeeDrawer({
                 size="sm"
                 variant="dangerLink"
                 onClick={handleDelete}
+                disabled={saving}
                 icon={<Trash2 className="h-4 w-4" />}
               >
                 {t("assets.emp.deleteEmployee")}
@@ -305,7 +312,7 @@ export function EmployeeDrawer({
                 </span>
               </Tooltip>
             )}
-            <Button onClick={() => void requestClose()}>
+            <Button onClick={() => void requestClose()} disabled={saving}>
               {t("common.cancel")}
             </Button>
             <Button

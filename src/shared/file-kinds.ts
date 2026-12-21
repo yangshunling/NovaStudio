@@ -53,6 +53,14 @@ const TEXT_EXTENSIONS = new Set([
   "env",
   "lock",
   "license",
+  // 常见无扩展名 / 点文件配置
+  "gitignore",
+  "dockerignore",
+  "npmrc",
+  "editorconfig",
+  "prettierrc",
+  "eslintrc",
+  "babelrc",
   // 标记 / 样式
   "xml",
   "html",
@@ -117,10 +125,10 @@ const TEXT_EXTENSIONS = new Set([
   "patch",
 ]);
 
-/** 取小写扩展名；没有扩展名或只有前导点时返回空串 */
+/** 取小写扩展名；`.env` 这类点文件按去掉前导点后的名字取扩展名 */
 function extensionOf(fileName: string): string {
   const index = fileName.lastIndexOf(".");
-  if (index <= 0 || index === fileName.length - 1) return "";
+  if (index < 0 || index === fileName.length - 1) return "";
   return fileName.slice(index + 1).toLowerCase();
 }
 

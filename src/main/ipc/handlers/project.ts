@@ -13,6 +13,7 @@ import type { WorkflowRunner } from "../../workflow/runner";
 import { handle } from "../register";
 import { revealPath } from "../nativeUi";
 import { t } from "../../i18n";
+import { normalizePathForCompare } from "../../utils/paths";
 
 export function registerProjectHandlers(
   service: AgentService,
@@ -27,10 +28,10 @@ export function registerProjectHandlers(
       throw new Error(t("workspaces.errors.projectDirInvalid"));
     }
 
-    const normalize = (value: string) =>
-      value.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
-    const duplicate = listProjects(getDbContext())
-      .find((project) => normalize(project.cwd) === normalize(cwd));
+    const duplicate = listProjects(getDbContext()).find(
+      (project) =>
+        normalizePathForCompare(project.cwd) === normalizePathForCompare(cwd),
+    );
     if (duplicate) {
       throw new Error(
         t("workspaces.errors.projectDuplicateDir", { name: duplicate.name }),

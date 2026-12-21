@@ -2,6 +2,55 @@
 
 本文件记录 Nova Studio 各版本的功能变更。版本号遵循 `MAJOR.MINOR.PATCH`。
 
+## v1.3.1 — 2026-12-21
+
+### 新增功能
+
+**数字团队**
+
+- 群聊多成员 `@`：`resolveGroupMentions` 按正文出现顺序去重解析全部 `@` 目标，`sendAgent` / `QueueCoordinator` 改为接收 `employeeIds`；首位目标直接开始执行，其余成员进入 `pendingMentions`，随每次「协作交接」提示词（`buildPendingMentionsHint`）交给通用助手决定是否继续安排，被安排的成员从待办中划除；发送前全量校验所有被 @ 成员（不在群 / 已停用 / 不存在则整体拒绝）；用户消息 `meta.groupAssignment` 额外记录 `targetEmployeeIds`。
+- 群聊空态 `GroupThreadEmpty`：标题、群上下文（工作区 / 群名 / 成员数）与四条团队协作起手式（拆解需求并分工 / 多角度调研方案 / 汇总团队周报 / 协作排查问题），点击只填入输入框，不自动发送。
+- 团队头像：`GroupAvatarGrid` 按成员总数生成 1 / 2×2 / 3×3 宫格，超过 9 人显示前 8 位 + `+N`，用于群列表与新建团队预览；`GroupMemberTile` 统一头像墙卡片，新建团队支持搜索已启用员工、已选成员标签与逐个移除，群设置成员管理同步改为头像墙。
+- 群聊侧栏运行指示：群会话流式运行期间「数字团队」入口展开态显示三柱脉冲、收起态显示呼吸圆点，并附带运行数量提示。
+- 群事件顺延：流式输出期间到达的成员加入 / 移出事件暂存到 `pendingGroupEventsBySession`，在本轮 `agent:done` / `agent:aborted` 后补到消息流末尾，不再打断当前助手消息。
+- 侧栏宽度：支持拖动右缘调整（168–360px）并持久化；展开态拖到 120px 以下自动收起，收起态拖过 140px 重新展开，双击恢复默认 208px。
+- 输入框右键菜单：新增 `useInputContextMenu` / `InputContextMenu`，统一会话输入框与 Git 提交信息等可编辑区域，横排「复制 / 剪切 / 粘贴 / 全选」，经 `ipc.editCommand` 执行原生编辑命令。
+- 数字员工页新增刷新按钮，可强制重新加载员工列表。
+
+### 变更与优化
+
+**UI 基础层**
+
+- 弹层与菜单统一迁移至 Radix 原语：Dialog / DropdownMenu / Popover / Select / Tooltip / HoverCard / Collapsible / Tabs / ToggleGroup / Switch；全局提示迁移至 Sonner，命令面板与模型 / 项目选择等迁移至 cmdk；新增 cva + clsx + tailwind-merge 的 `lib/cn.ts`。
+- 删除 `overlayStack`、`useOverlayLayer`、`useFocusTrap`、`useDismissableLayer`、`useMenuState`、`usePresence`、`lib/popup.ts`；新增 `useDialogFocusRestore`、`Checkbox`、`IconAction`、`SelectorMenu`、`TextButton`、`ToolbarChip` 等基础组件。
+- 更新四套皮肤 token 与 `styles/index.css` 动效 / 浮层样式，新增 `verify:motion` / `verify:motion:strict` 校验脚本。
+
+**性能**
+
+- `session:list` 批量查询自动化会话集合，按 Agent 缓存默认权限模式，避免逐会话读取配置。
+- 群列表 `listGroupSummaries` 改为会话 / 成员 / 最后消息预览各一次批量查询（窗口函数取每会话最近 5 条）。
+- `App` 抽出 `WorkspaceDock` 独立订阅标签与终端状态；`ChatArea` 草稿判断改用 `selectHasAnyDraft` 按引用缓存；`AssistantMessageList` 通过 `ChatThreadContext` 向消息分发线程信息，避免每条消息各自扫描会话列表；`QuestionNav` 的 DOM 变更测量改为 120ms 节流。
+- 会话删除的内存清理收敛为 `purgeSessionsFromState` / `purgeSessionSideEffects`，单删、批量删、删项目、删群共用。
+- 代码清理：移除未使用的导出、函数与多语言文案键（133 个文件）。
+
+### 修复
+
+- 会话计数：新增 `recountSessionMessages` 按 `messages` 实际行数重算 `message_count`，`touchSession` 不再维护 `countDelta`；多轮协作 / 中断 / 失败后计数不再漂移。
+- 发送流程：`service.run` 与 `handleRunCompletion` 异常统一转为失败结果；`prepareRunMessages` 失败走统一失败返回；新增 `active-sends` 准备态标记，切换工作区时一并拦截运行中与准备中的会话。
+- 切换工作区：旧会话历史导入失败时抛出错误并保留 `agentSessionId`，不再静默丢失历史。
+- 会话分页：`beforeMessageId` 游标失效时返回空页，不再回落到最新页造成重复加载。
+- 消息传输：超过 `MAX_LINE_CHARS` 的完整超长行直接丢弃并告警，不再整行解码。
+- 路径与文件：项目查重统一使用 `normalizePathForCompare`（仅 Windows 忽略大小写）；viewer 静态服务增加真实路径越界校验与流错误处理；附件写入改为临时文件 + 原子 rename。
+- 监听与缓存：Git 状态详情缓存增加失效版本号；文件监听 `setWatchDirs` 增加调用序号；员工删除与同步 / 投影共用串行队列；工作流节点准备阶段异常按失败尝试处理并走重试 / 跳过策略。
+- 共享逻辑：MCP `hasLiteralSecrets` 仅对名称像密钥的字段告警；`splitArgs` 支持引号内空格、转义与 `--flag="a b"`；报告周区间改用日历日 `addDays` 避免 DST 偏移；记忆归档 `other` 分类纳入项目 / 员工歧义判断；权限模式描述按当前语言生成；触发器间隔 `null` / 空串回退默认 60 分钟；日期 / 小时 key 校验非法日期；`.env`、`.gitignore` 等点文件按文本类型识别。
+- 界面：流式 Markdown 最后一屏传入真实 `streaming` 状态；待办 Alt+↑/↓ 排序显式传入被移动项；发送失败回填前检查用户是否已输入新内容；`loadEarlier` 返回后校验当前会话；`forgetFileTab` 三项清理不再短路；记忆页补齐窗口标题；外部选文件结果按草稿 key 校验；SVG 预览重载时重置错误态；工作流触发器弹窗增加请求序号与错误重试；工作流保存增加同步防重入；员工 / 待办 / 触发器 / 工作流保存删除校验返回值；记忆数据加载丢弃过期响应；Agent 检测不受设置读取失败影响；未保存守卫重新登记 `save` 是否可用；`useElementVisible` 兼容延迟挂载节点；主题设置写入失败回滚并提示；Shiki 初始化失败后允许重试；新建分支回车增加 IME 保护。
+
+### 升级说明
+
+- 直接覆盖安装即可，无数据库迁移，历史会话、工作区、知识库、记忆与设置保持可用。
+- 新增 Radix、cmdk、sonner、clsx、tailwind-merge、class-variance-authority 运行时依赖（已写入 `package-lock.json`，安装包内置）。
+- 新增 `tests/cn.test.ts`、`tests/group-mention.test.ts`；`npm test` 共 279 项全部通过。
+
 ## v1.3.0 — 2026-12-18
 
 ### 新增功能

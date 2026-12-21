@@ -25,7 +25,7 @@ function controlRequest(
 }
 
 /** stop_task：结束一个后台子代理任务 */
-export function encodeStopTaskRequest(
+function encodeStopTaskRequest(
   taskId: string,
   requestId: string = randomUUID(),
 ): string {
@@ -33,7 +33,7 @@ export function encodeStopTaskRequest(
 }
 
 /** interrupt：中断当前回合（含其子代理） */
-export function encodeInterruptRequest(
+function encodeInterruptRequest(
   requestId: string = randomUUID(),
 ): string {
   return controlRequest(requestId, { subtype: "interrupt" });

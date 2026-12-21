@@ -42,6 +42,7 @@ import { subtitleFormatOf, srtToVtt } from "../../lib/subtitles";
 import { Button } from "../ui/Button";
 import { FileTypeIcon } from "../ui/FileTypeIcon";
 import { IconButton } from "../ui/IconButton";
+import { TextButton } from "../ui/TextButton";
 import { PageHeader } from "../ui/Page";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
 import type { FileTab } from "../../stores/fileViewer";
@@ -75,6 +76,48 @@ const EDITABLE_KINDS = new Set<FilePreviewData["kind"]>([
   "subtitle",
 ]);
 
+/** 编辑态共用的「工具栏 + 代码文本域」：单栏与分屏左右两侧使用同一份结构 */
+function FileEditorPane({
+  saving,
+  disabled,
+  saveError,
+  onSave,
+  draft,
+  onChange,
+}: {
+  saving: boolean;
+  disabled: boolean;
+  saveError: string | null;
+  onSave: () => void;
+  draft: string;
+  onChange: (value: string) => void;
+}) {
+  const t = useT();
+  return (
+    <>
+      <EditorBar
+        label={
+          <>
+            {t("workspaces.filePreview.editContent")}
+            <span className="ui-type-note font-normal text-text-muted">
+              {t("workspaces.filePreview.ctrlSSave")}
+            </span>
+          </>
+        }
+        saving={saving}
+        disabled={disabled}
+        error={saveError}
+        onSave={onSave}
+      />
+      <CodeTextarea
+        value={draft}
+        onChange={onChange}
+        minHeightClass="min-h-[240px]"
+      />
+    </>
+  );
+}
+
 export function FilePreview({
   tab,
   onClose,
@@ -84,6 +127,8 @@ export function FilePreview({
   onClose?: () => void;
 }) {
   const t = useT();
+  /** 根节点：判断当前预览是否可见（切到别的标签 / 页面时只是隐藏） */
+  const rootRef = useRef<HTMLElement>(null);
   const [file, setFile] = useState<FilePreviewData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -478,6 +523,8 @@ export function FilePreview({
       if (event.key.toLowerCase() !== "s") return;
       if (event.altKey || event.shiftKey) return;
       if (document.querySelector('[role="dialog"]')) return;
+      // 文件预览标签切走后只是隐藏，不能在别的页面里继续抢 Ctrl+S
+      if (!rootRef.current || rootRef.current.offsetParent === null) return;
       event.preventDefault();
       event.stopPropagation();
       void saveRef.current();
@@ -492,7 +539,10 @@ export function FilePreview({
   };
 
   return (
-    <main className="relative flex h-full min-h-0 flex-col overflow-hidden">
+    <main
+      ref={rootRef}
+      className="relative flex h-full min-h-0 flex-col overflow-hidden"
+    >
       <PageHeader
         icon={<FileTypeIcon name={tab.name} size={17} />}
         title={tab.name}
@@ -633,21 +683,19 @@ export function FilePreview({
                 ? t("workspaces.filePreview.externalModifiedSaveCancelled")
                 : t("workspaces.filePreview.externalModified")}
             </span>
-            <button
-              type="button"
+            <TextButton
               onClick={() => void reloadFromDisk()}
-              className="shrink-0 rounded-md border border-border bg-surface px-2 py-0.5 text-text transition-colors hover:bg-surface-hover"
+              className="shrink-0 rounded-md border border-border bg-surface px-2 py-0.5 text-text"
             >
               {t("workspaces.filePreview.reloadDiscard")}
-            </button>
-            <button
-              type="button"
+            </TextButton>
+            <TextButton
               onClick={() => void handleSave(true)}
               disabled={saving}
-              className="shrink-0 rounded-md border border-border bg-surface px-2 py-0.5 text-text transition-colors hover:bg-surface-hover disabled:opacity-40"
+              className="shrink-0 rounded-md border border-border bg-surface px-2 py-0.5 text-text"
             >
               {t("workspaces.filePreview.keepOverwrite")}
-            </button>
+            </TextButton>
           </div>
         </div>
       )}
@@ -685,24 +733,13 @@ export function FilePreview({
               {documentKind && documentMode === "split" ? (
                 <div className="flex min-h-0 flex-1 gap-3">
                   <div className="flex min-w-0 flex-1 flex-col">
-                    <EditorBar
-                      label={
-                        <>
-                          {t("workspaces.filePreview.editContent")}
-                          <span className="ui-type-note font-normal text-text-muted">
-                            {t("workspaces.filePreview.ctrlSSave")}
-                          </span>
-                        </>
-                      }
+                    <FileEditorPane
                       saving={saving}
                       disabled={!dirty || saving}
-                      error={saveError}
+                      saveError={saveError}
                       onSave={handleSave}
-                    />
-                    <CodeTextarea
-                      value={draft}
+                      draft={draft}
                       onChange={setDraft}
-                      minHeightClass="min-h-[240px]"
                     />
                   </div>
                   <div className="min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-border">
@@ -717,27 +754,14 @@ export function FilePreview({
                   </div>
                 </div>
               ) : (
-                <>
-                  <EditorBar
-                    label={
-                      <>
-                        {t("workspaces.filePreview.editContent")}
-                        <span className="ui-type-note font-normal text-text-muted">
-                          {t("workspaces.filePreview.ctrlSSave")}
-                        </span>
-                      </>
-                    }
-                    saving={saving}
-                    disabled={!dirty || saving}
-                    error={saveError}
-                    onSave={handleSave}
-                  />
-                  <CodeTextarea
-                    value={draft}
-                    onChange={setDraft}
-                    minHeightClass="min-h-[240px]"
-                  />
-                </>
+                <FileEditorPane
+                  saving={saving}
+                  disabled={!dirty || saving}
+                  saveError={saveError}
+                  onSave={handleSave}
+                  draft={draft}
+                  onChange={setDraft}
+                />
               )}
             </div>
           )
@@ -962,6 +986,11 @@ function DocumentPreview({
 }) {
   const t = useT();
   const [imageError, setImageError] = useState(false);
+
+  // 重新读取 / 内容变化时清掉上一次的渲染失败状态，允许重试
+  useEffect(() => {
+    setImageError(false);
+  }, [reloadKey, content, live]);
 
   if (kind === "markdown") {
     return (

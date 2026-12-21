@@ -16,12 +16,12 @@ import {
 } from "../../shared/memory";
 import type { MemoryDraft, MemoryKind } from "../../shared/types";
 
-export type MemoryValidationError =
+type MemoryValidationError =
   | "contentEmpty"
   | "contentTooLong"
   | "sensitive";
 
-export type MemoryDraftResult =
+type MemoryDraftResult =
   | { ok: true; draft: MemoryDraft; contentHash: string }
   | { ok: false; reason: MemoryValidationError; max?: number };
 
@@ -34,16 +34,16 @@ const SENSITIVE_PATTERNS: readonly RegExp[] = [
   /(?:密码|密钥|令牌|口令)\s*(?:是|为|[:：])\s*\S{4,}/,
 ];
 
-export function containsSensitiveInfo(content: string): boolean {
+function containsSensitiveInfo(content: string): boolean {
   return SENSITIVE_PATTERNS.some((pattern) => pattern.test(content));
 }
 
 /** 按 Unicode 码点计数，避免 emoji 等被算成两个字符 */
-export function memoryContentLength(content: string): number {
+function memoryContentLength(content: string): number {
   return Array.from(content).length;
 }
 
-export function normalizeMemoryContent(raw: string): string {
+function normalizeMemoryContent(raw: string): string {
   return (raw ?? "").replace(/\r\n/g, "\n").trim();
 }
 
@@ -51,7 +51,7 @@ export function normalizeMemoryContent(raw: string): string {
  * 归一化内容哈希：去空白、转小写、去首尾标点后取 SHA-256。
  * 纯宿主规则，不依赖模型。
  */
-export function hashMemoryContent(content: string): string {
+function hashMemoryContent(content: string): string {
   const normalized = content
     .trim()
     .toLowerCase()

@@ -6,7 +6,6 @@ export const groups: Record<keyof typeof zh, string> = {
   "shell.commandPalette.nav.groups.label": "Цифровые команды",
   "shell.commandPalette.nav.groups.hint": "Соберите цифровую команду и @ участников для работы",
   "app.views.groups": "Цифровые команды",
-  "groups.routing.purpose": "Определить исполнителя командной задачи",
   "groups.routing.pending": "Анализ…",
   "groups.delegation.processing": "Обрабатываю…",
   "groups.delegation.takeOver": "Возьми, пожалуйста, это на себя.",
@@ -20,7 +19,6 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.event.memberRemoved": "@{{name}} исключён из команды",
   "groups.error.nameEmpty": "Укажите название команды",
   "groups.error.nameTooLong": "Название команды не должно превышать 60 символов",
-  "groups.error.invalidModel": "Недопустимое имя модели",
   "groups.error.notFound": "Команда не найдена или удалена",
   "groups.error.projectNotFound": "Выбранное рабочее пространство не существует",
   "groups.error.projectRequired": "Для команды необходимо выбрать рабочую область",
@@ -42,19 +40,16 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.create.nameLabel": "Название команды",
   "groups.create.namePlaceholder": "Например: Фронтенд-отряд",
   "groups.create.workspaceLabel": "Рабочее пространство",
-  "groups.create.noWorkspace": "Без рабочего пространства",
   "groups.create.workspacePlaceholder": "Выберите рабочую область",
-  "groups.create.workspacePlaceholderDetail": "Обязательно; результаты команды сохраняются здесь",
   "groups.create.workspaceRequiredHint": "Команду необходимо привязать к рабочей области; результаты участников сохраняются в ней",
   "groups.create.noWorkspaceProjects": "Рабочих областей ещё нет. Сначала создайте одну на странице «Рабочие области».",
   "groups.create.membersLabel": "Участники",
   "groups.create.membersHint": "Выбрано цифровых сотрудников: {{count}}; общий помощник добавляется всегда",
   "groups.create.noEmployees": "Нет включённых цифровых сотрудников. Сначала создайте их на странице «Цифровые сотрудники».",
   "groups.create.noAgent": "Нет доступного Agent. Сначала проверьте локальный CLI в настройках.",
+  "groups.create.unnamed": "Команда без названия",
   "groups.create.submit": "Создать команду",
   "groups.members.title": "Участники команды",
-  "groups.members.manage": "Просмотр и управление участниками",
-  "groups.members.addTitle": "Добавить участников",
   "groups.members.current": "Текущие участники ({{count}})",
   "groups.members.fixedRole": "Постоянный участник · Координатор",
   "groups.members.disabled": "Отключён",
@@ -62,8 +57,13 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.members.addSection": "Добавить участников",
   "groups.members.loading": "Загрузка цифровых сотрудников…",
   "groups.members.noCandidates": "Нет доступных для добавления участников",
+  "groups.members.searchPlaceholder": "Поиск по имени или должности",
+  "groups.members.noMatches": "Нет подходящих сотрудников",
+  "groups.members.clearSelection": "Очистить выбор",
+  "groups.members.fixedBadge": "Закреплён",
   "groups.members.add": "Добавить {{name}}",
   "groups.settings.title": "Настройки команды",
+  "groups.settings.danger": "Опасная зона",
   "groups.settings.renamed": "Команда переименована",
   "groups.settings.workspaceHint": "Смена рабочего пространства сбросит контекст беседы команды",
   "groups.delete.title": "Удалить команду",
@@ -79,4 +79,27 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.clear.confirm": "Очистить",
   "groups.clear.success": "История чата очищена",
   "groups.clear.running": "Команда выполняется; сначала остановите текущую задачу, затем очищайте историю",
+  "groups.empty.title": "Отдайте задачу команде",
+  "groups.empty.subtitle":
+    "В «{{name}}» передайте цель команде: универсальный помощник сам назначит подходящего сотрудника, или укажите его через @.",
+  "groups.empty.suggestion.breakdown.label": "Разбить и распределить",
+  "groups.empty.suggestion.breakdown.description":
+    "Разделить на задачи по специализации",
+  "groups.empty.suggestion.breakdown.prompt":
+    "У меня есть требование. Разбей его на выполнимые задачи и распредели между сотрудниками по их специализации.",
+  "groups.empty.suggestion.research.label": "Исследовать варианты",
+  "groups.empty.suggestion.research.description":
+    "Сотрудники изучают параллельно, затем сравнивают",
+  "groups.empty.suggestion.research.prompt":
+    "Попроси участников команды отдельно исследовать возможные варианты решения этой задачи, а затем свести и сравнить их.",
+  "groups.empty.suggestion.troubleshoot.label": "Совместно найти причину",
+  "groups.empty.suggestion.troubleshoot.description":
+    "Найти причину и предложить исправление",
+  "groups.empty.suggestion.troubleshoot.prompt":
+    "Давайте разберём эту проблему вместе: сначала найдите причину по логам и ошибкам, затем предложите исправление.",
+  "groups.empty.suggestion.report.label": "Недельный отчёт команды",
+  "groups.empty.suggestion.report.description":
+    "Собрать прогресс команды в отчёт",
+  "groups.empty.suggestion.report.prompt":
+    "Собери прогресс участников команды за эту неделю и оформи недельный отчёт.",
 };

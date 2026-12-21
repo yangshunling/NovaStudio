@@ -74,7 +74,8 @@ export function RunFilePane({
               <FilePreview
                 tab={{
                   kind: "file",
-                  id: `${workspaceProject.id}:${previewFile.relativePath}`,
+                  // 加 run-preview 前缀：避免与中心会话区的同名文件标签共用草稿 / 脏状态
+                  id: `run-preview:${workspaceProject.id}:${previewFile.relativePath}`,
                   projectId: workspaceProject.id,
                   relativePath: previewFile.relativePath,
                   name: previewFile.name,

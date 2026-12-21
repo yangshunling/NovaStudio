@@ -283,7 +283,6 @@ export const workflows: Record<keyof typeof zh, string> = {
   "workflows.editor.back": "Назад",
   "workflows.editor.unsavedTitle": "Изменения не сохранены; нажмите Ctrl/Cmd + S для сохранения",
   "workflows.editor.unsavedBadge": "Не сохранено",
-  "workflows.editor.workspaceSelectTitle": "Рабочая область определяет каталог артефактов; изменения вступят в силу после сохранения",
   "workflows.editor.workspaceUnassignedSelect": "Не назначено · выберите рабочую область…",
   "workflows.editor.workspaceUnassignedNoWorkspace": "Не назначено · сначала создайте рабочую область",
   "workflows.editor.undoTitle": "Отменить (Ctrl/Cmd + Z)",

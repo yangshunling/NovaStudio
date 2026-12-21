@@ -4,12 +4,11 @@
 
 import type { GitStatusKind } from "@shared/types";
 import type { GitFileStatus, GitStatusDetail } from "@shared/git";
-import { GIT_STATUS_LABELS, GIT_STATUS_TEXT } from "@shared/git";
+import { GIT_STATUS_LABELS } from "@shared/git";
 import type { TranslationKey } from "@shared/i18n";
 
 interface GitStatusMeta {
   label: string;
-  text: string;
   /** 本地化状态名对应的词典 key */
   textKey: TranslationKey;
   badge: string;
@@ -21,7 +20,6 @@ interface GitStatusMeta {
 export const GIT_STATUS_META: Record<GitStatusKind, GitStatusMeta> = {
   untracked: {
     label: GIT_STATUS_LABELS.untracked,
-    text: GIT_STATUS_TEXT.untracked,
     textKey: "workspaces.git.status.untracked",
     badge: "bg-git-added/10 text-git-added",
     dot: "bg-git-added",
@@ -29,7 +27,6 @@ export const GIT_STATUS_META: Record<GitStatusKind, GitStatusMeta> = {
   },
   added: {
     label: GIT_STATUS_LABELS.added,
-    text: GIT_STATUS_TEXT.added,
     textKey: "workspaces.git.status.added",
     badge: "bg-git-added/10 text-git-added",
     dot: "bg-git-added",
@@ -37,7 +34,6 @@ export const GIT_STATUS_META: Record<GitStatusKind, GitStatusMeta> = {
   },
   modified: {
     label: GIT_STATUS_LABELS.modified,
-    text: GIT_STATUS_TEXT.modified,
     textKey: "workspaces.git.status.modified",
     badge: "bg-git-modified/10 text-git-modified",
     dot: "bg-git-modified",
@@ -45,7 +41,6 @@ export const GIT_STATUS_META: Record<GitStatusKind, GitStatusMeta> = {
   },
   deleted: {
     label: GIT_STATUS_LABELS.deleted,
-    text: GIT_STATUS_TEXT.deleted,
     textKey: "workspaces.git.status.deleted",
     badge: "bg-git-deleted/10 text-git-deleted",
     dot: "bg-git-deleted",
@@ -53,7 +48,6 @@ export const GIT_STATUS_META: Record<GitStatusKind, GitStatusMeta> = {
   },
   renamed: {
     label: GIT_STATUS_LABELS.renamed,
-    text: GIT_STATUS_TEXT.renamed,
     textKey: "workspaces.git.status.renamed",
     badge: "bg-git-renamed/10 text-git-renamed",
     dot: "bg-git-renamed",
@@ -61,7 +55,6 @@ export const GIT_STATUS_META: Record<GitStatusKind, GitStatusMeta> = {
   },
   copied: {
     label: GIT_STATUS_LABELS.copied,
-    text: GIT_STATUS_TEXT.copied,
     textKey: "workspaces.git.status.copied",
     badge: "bg-git-copied/10 text-git-copied",
     dot: "bg-git-copied",
@@ -69,7 +62,6 @@ export const GIT_STATUS_META: Record<GitStatusKind, GitStatusMeta> = {
   },
   conflicted: {
     label: GIT_STATUS_LABELS.conflicted,
-    text: GIT_STATUS_TEXT.conflicted,
     textKey: "workspaces.git.status.conflicted",
     badge: "bg-git-conflicted/10 text-git-conflicted",
     dot: "bg-git-conflicted",
@@ -77,7 +69,6 @@ export const GIT_STATUS_META: Record<GitStatusKind, GitStatusMeta> = {
   },
   changed: {
     label: GIT_STATUS_LABELS.changed,
-    text: GIT_STATUS_TEXT.changed,
     textKey: "workspaces.git.status.changed",
     badge: "bg-surface-hover text-text-muted",
     dot: "bg-text-muted",

@@ -20,18 +20,18 @@ import { toast } from "../../../stores/toast";
 import { useT } from "../../../i18n";
 
 /** 删除操作所属工作区（Project 的最小结构） */
-export interface FileDeletionOwner {
+interface FileDeletionOwner {
   id: string;
 }
 
 /** 预览标签的最小结构：用于定位指向被删文件 / 目录的标签 */
-export interface FileDeletionTab {
+interface FileDeletionTab {
   id: string;
   projectId: string;
   relativePath: string;
 }
 
-export interface UseFileDeletionOptions {
+interface UseFileDeletionOptions {
   /** 删除成功后从目录树缓存中摘除节点 */
   removeEntryFromTree: (entry: FileEntry) => void;
   /** 未保存草稿提示文案：工作区页与侧栏使用不同措辞 */

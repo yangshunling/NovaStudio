@@ -192,7 +192,6 @@ export const todos: Record<keyof typeof zh, string> = {
   // ---------------------------------------------------------------------------
   // 週報
   // ---------------------------------------------------------------------------
-  "todos.report.buttonTitle": "根據選定週期的待辦產生週報",
   "todos.report.button": "產生週報",
   "todos.report.period.thisWeek": "本週",
   "todos.report.period.lastWeek": "上週",

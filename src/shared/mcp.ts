@@ -5,14 +5,45 @@
  * 避免「UI 预览」和「运行时注入」对同一份 args/env 得出不同结果。
  */
 
-/** 参数拆分：支持单双引号，其余按空白切分 */
+/**
+ * 参数拆分：支持单双引号、引号内空格、反斜杠转义以及 `--flag="a b"` 这类
+ * 引号嵌在单词中间的形式；其余按空白切分。
+ */
 export function splitArgs(raw: string): string[] {
   const result: string[] = [];
-  const pattern = /"([^"]*)"|'([^']*)'|(\S+)/g;
-  let match: RegExpExecArray | null;
-  while ((match = pattern.exec(raw)) !== null) {
-    result.push(match[1] ?? match[2] ?? match[3]);
+  let current = "";
+  let quote: '"' | "'" | null = null;
+  let hasToken = false;
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i];
+    if (quote) {
+      if (ch === "\\" && i + 1 < raw.length) {
+        current += raw[++i];
+      } else if (ch === quote) {
+        quote = null;
+      } else {
+        current += ch;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      hasToken = true;
+    } else if (/\s/.test(ch)) {
+      if (hasToken) {
+        result.push(current);
+        current = "";
+        hasToken = false;
+      }
+    } else if (ch === "\\" && i + 1 < raw.length) {
+      current += raw[++i];
+      hasToken = true;
+    } else {
+      current += ch;
+      hasToken = true;
+    }
   }
+  if (hasToken) result.push(current);
   return result;
 }
 

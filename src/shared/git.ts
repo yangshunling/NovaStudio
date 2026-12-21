@@ -160,14 +160,3 @@ export function gitStatusText(
   return translate(locale, GIT_STATUS_TEXT_KEYS[status]);
 }
 
-/** 状态 → 中文名（兼容旧调用方；新代码请用 gitStatusText） */
-export const GIT_STATUS_TEXT: Record<GitStatusKind, string> = {
-  untracked: gitStatusText("untracked"),
-  added: gitStatusText("added"),
-  modified: gitStatusText("modified"),
-  deleted: gitStatusText("deleted"),
-  renamed: gitStatusText("renamed"),
-  copied: gitStatusText("copied"),
-  conflicted: gitStatusText("conflicted"),
-  changed: gitStatusText("changed"),
-};

@@ -1,15 +1,22 @@
 import { updateWorkflowNodeRun } from "../../db/repositories/workflow-runs";
 import type { WorkflowNode } from "../../../shared/types";
 import { t } from "../../i18n";
+import { errorMessage } from "../../../shared/error";
 import { runChain } from "./chain-runner";
 import {
   CanceledError,
   delay,
   effectiveMaxRetries,
+  failedAttempt,
   nodeRunOf,
   updateStatus,
 } from "./attempt-helpers";
-import { RETRY_BASE_MS, type ActiveRun, type NodeExecutorDeps } from "./types";
+import {
+  RETRY_BASE_MS,
+  type ActiveRun,
+  type AttemptOutcome,
+  type NodeExecutorDeps,
+} from "./types";
 
 export async function executeNode(
   deps: NodeExecutorDeps,
@@ -76,7 +83,23 @@ export async function executeNode(
 
       // 一次「执行尝试」包含初次执行与后续的人工要求修改；
       // 执行失败重试才会开新的 attempt / 新会话。
-      const outcome = await runChain(deps, active, node, employee, attempt);
+      let outcome: AttemptOutcome;
+      try {
+        outcome = await runChain(deps, active, node, employee, attempt);
+      } catch (err) {
+        if (err instanceof CanceledError) throw err;
+        // 建目录 / 快照准备等异常同样走节点失败流程，触发重试 / 跳过策略
+        const current = nodeRunOf(ctx, active, node.id);
+        outcome = await failedAttempt(
+          errorMessage(err),
+          false,
+          current.sessionId ?? null,
+          current.artifactDir ?? "",
+          current.inputPath ?? "",
+          current.outputPath ?? "",
+          current.round || 1,
+        );
+      }
 
       if (outcome.ok) {
         updateStatus(ctx, initial.id, "succeeded", {

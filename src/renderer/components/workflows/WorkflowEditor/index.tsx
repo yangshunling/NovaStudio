@@ -22,6 +22,7 @@ import { ipc } from "../../../lib/ipc";
 import { newId } from "../../../lib/utils";
 import { toast } from "../../../stores/toast";
 import { confirmDialog } from "../../../stores/confirm";
+import { useChatStore } from "../../../stores/chat";
 import { useUnsavedGuard } from "../../../lib/unsaved-guard";
 import { Page } from "../../ui/Page";
 import { defaultNodeConfig } from "../defaults";
@@ -103,6 +104,8 @@ export function WorkflowEditor({
     setEdges,
   );
   const [saving, setSaving] = useState(false);
+  /** 同步防重入：双击保存 / 保存中按 Ctrl+S 不再并发写库 */
+  const savingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [fitRequest, setFitRequest] = useState(0);
 
@@ -243,6 +246,8 @@ export function WorkflowEditor({
 
   /** 写库但不决定是否退出编辑器；保存按钮与运行前自动保存共用 */
   const persist = useCallback(async (): Promise<Workflow | null> => {
+    if (savingRef.current) return null;
+    savingRef.current = true;
     setSaving(true);
     setError(null);
     try {
@@ -267,6 +272,7 @@ export function WorkflowEditor({
       setError(errorMessage(err));
       return null;
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }, [workflow.id, workspaceId, workflow.description, name, nodes, edges]);
@@ -327,6 +333,9 @@ export function WorkflowEditor({
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey)) return;
+      // 工作流页常驻挂载、切页只隐藏：隐藏时不能抢其它页面的 Ctrl+S / Ctrl+Z
+      if (useChatStore.getState().viewMode !== "workflow") return;
+      if (document.querySelector('[role="dialog"]')) return;
       const key = event.key.toLowerCase();
       if (key === "s") {
         event.preventDefault();

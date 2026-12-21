@@ -1,24 +1,27 @@
 /**
- * 表单字段：标签 + 控件 + 说明
+ * 表单字段与输入控件（shadcn/ui 风格）
  *
- * 头像、MCP、员工等表单共用，避免各页面各写一份同样的小组件。
+ * 标签 + 控件 + 说明的组合由 Field 统一；输入框只是一层语义 token 类，
+ * 所有颜色 / 高度 / 圆角 / 焦点描边来自 --c-* 映射出的工具类。
+ *
+ * 为兼容现有调用方（Select 触发器等非 input 节点），保留 inputClass /
+ * FORM_INPUT_CLASS 两个导出；原生输入统一走 <Input> / <TextInput> / <TextArea>。
  */
 
-import { cloneElement, isValidElement, useId } from "react";
+import { cloneElement, forwardRef, isValidElement, useId } from "react";
 import type {
   InputHTMLAttributes,
   ReactElement,
   ReactNode,
   TextareaHTMLAttributes,
 } from "react";
+import { cn } from "../../lib/cn";
 
 /**
  * 输入框外观：按「宽度」与「密度」组合。
  *
  * - form：页面表单，12px + 设计 token 内边距；
  * - compact：工作流编辑器等紧凑面板，14px + 固定内边距。
- *
- * 宽度单独控制，避免再出现「先拼 w-full 再用正则删掉」的写法。
  */
 export function inputClass({
   width = "full",
@@ -27,55 +30,97 @@ export function inputClass({
   width?: "full" | "auto";
   density?: "form" | "compact";
 } = {}): string {
-  const widthClass = width === "full" ? "w-full" : "";
-  const densityClass =
+  return cn(
+    "ui-ring bg-input-bg text-text placeholder-text-muted outline-none transition-colors focus:border-input-border-focus",
+    width === "full" ? "w-full" : "",
     density === "form"
-      ? "ui-control px-inset ui-type-body"
-      : "ui-control-sm px-3 ui-type-note";
-  return `ui-ring rounded-lg bg-input-bg text-text placeholder-text-muted outline-none transition-colors focus:border-input-border-focus ${widthClass} ${densityClass}`.trim();
+      ? "h-control-lg rounded-input px-inset ui-type-body"
+      : "ui-control-sm rounded-lg px-3 ui-type-note",
+  );
 }
 
 /** 页面表单的默认输入框（撑满宽度） */
 export const FORM_INPUT_CLASS = inputClass();
 
-/** 列表行内联重命名输入框（与完整表单的 36px 输入框区分） */
-export const INLINE_INPUT_CLASS =
-  "ui-ring min-w-0 flex-1 rounded-md border border-input-border bg-input-bg px-2 py-1 ui-type-body text-text outline-none transition-colors focus:border-input-border-focus";
+const INPUT_FRAMED_BASE =
+  "ui-ring bg-input-bg text-text placeholder-text-muted outline-none transition-colors focus:border-input-border-focus";
+/** 无边框形态：作为自定义外壳（输入区 / 设置控件 / 文档标题）内部的裸输入 */
+const INPUT_BARE_BASE =
+  "min-w-0 bg-transparent p-0 text-text outline-none placeholder:text-placeholder";
 
 /** 标准输入框：不带 Field 外壳的裸输入（搜索 / 下拉触发器 / 菜单内筛选） */
-export function Input({
-  className = "",
-  size = "md",
-  ...props
-}: Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & {
-  size?: "md" | "sm";
-}) {
-  const height = size === "md" ? "ui-control" : "ui-control-sm";
+const INPUT_SIZE_CLASS = {
+  /** 40px：页面表单 / 搜索 / 普通输入 */
+  md: "h-control-lg rounded-input px-3",
+  /** 32px：紧凑面板 / 下拉内搜索 */
+  sm: "ui-control-sm rounded-input px-3",
+  /** 28px：标签内重命名等行内极小输入 */
+  xs: "h-7 rounded-md px-2 ui-type-note",
+} as const;
+
+export const Input = forwardRef<
+  HTMLInputElement,
+  Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & {
+    size?: keyof typeof INPUT_SIZE_CLASS;
+    /** framed=自带描边；bare=无边框，由外层容器提供外壳 */
+    variant?: "framed" | "bare";
+  }
+>(function Input({ className, size = "md", variant = "framed", ...props }, ref) {
   return (
     <input
-      className={`ui-ring rounded-input bg-input-bg px-3 text-text placeholder-text-muted outline-none transition-colors focus:border-input-border-focus ${height} ${className}`.trim()}
+      ref={ref}
+      data-slot="input"
+      className={cn(
+        variant === "bare"
+          ? INPUT_BARE_BASE
+          : cn(INPUT_FRAMED_BASE, INPUT_SIZE_CLASS[size]),
+        className,
+      )}
       {...props}
     />
   );
-}
+});
 
 /** 单行输入框：外观固定，宽度默认撑满（固定宽度用外层 div 控制） */
-export function TextInput({
-  className = "",
-  ...props
-}: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={`${FORM_INPUT_CLASS} ${className}`.trim()} {...props} />;
-}
-
-/** 多行输入框 */
-export function TextArea({
-  className = "",
-  ...props
-}: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export const TextInput = forwardRef<
+  HTMLInputElement,
+  InputHTMLAttributes<HTMLInputElement>
+>(function TextInput({ className, ...props }, ref) {
   return (
-    <textarea className={`${FORM_INPUT_CLASS} ${className}`.trim()} {...props} />
+    <input
+      ref={ref}
+      data-slot="input"
+      className={cn(FORM_INPUT_CLASS, className)}
+      {...props}
+    />
   );
-}
+});
+
+/** 多行输入框：与单行输入同一套描边 / 底色 / 聚焦反馈，但不锁死高度（由 rows 与调用方 className 决定） */
+const TEXTAREA_FRAMED_BASE =
+  "ui-ring block min-h-[calc(var(--c-size-control-lg)*1.2)] w-full rounded-input bg-input-bg px-inset py-2 ui-type-body text-text placeholder-text-muted outline-none transition-colors focus:border-input-border-focus";
+const TEXTAREA_BARE_BASE =
+  "block w-full bg-transparent p-0 text-text outline-none placeholder:text-placeholder";
+
+export const TextArea = forwardRef<
+  HTMLTextAreaElement,
+  TextareaHTMLAttributes<HTMLTextAreaElement> & {
+    /** framed=自带描边；bare=无边框，由外层容器提供外壳 */
+    variant?: "framed" | "bare";
+  }
+>(function TextArea({ className, variant = "framed", ...props }, ref) {
+  return (
+    <textarea
+      ref={ref}
+      data-slot="textarea"
+      className={cn(
+        variant === "bare" ? TEXTAREA_BARE_BASE : TEXTAREA_FRAMED_BASE,
+        className,
+      )}
+      {...props}
+    />
+  );
+});
 
 export function Field({
   label,
@@ -111,6 +156,7 @@ export function Field({
     <div
       role="group"
       aria-labelledby={labelId}
+      data-slot="field"
       className={className.trim()}
     >
       <div className="mb-1.5 flex shrink-0 items-center gap-1 ui-type-label text-text-secondary">

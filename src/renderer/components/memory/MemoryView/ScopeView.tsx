@@ -18,6 +18,7 @@ import {
   SCOPE_HUES,
   SCOPE_ICONS,
   SCOPE_TONES,
+  MEMORY_CONTENT_WIDTH_CLASS,
   kindLabelFor,
   kindsForScope,
   scopeTitleFor,
@@ -126,7 +127,7 @@ export function ScopeView({
   ];
 
   const selectClass =
-    "ui-ring ui-control w-52 shrink-0 rounded-input bg-input-bg px-3 ui-type-note text-text";
+    "ui-ring h-control-lg w-52 shrink-0 rounded-input bg-input-bg px-3 ui-type-note text-text";
 
   let filterBar: ReactNode = null;
   if (view === "global") {
@@ -258,7 +259,7 @@ export function ScopeView({
         : t("memory.empty.action.employee");
 
   return (
-    <div className="mx-auto flex w-full max-w-[980px] flex-col gap-5">
+    <div className={`${MEMORY_CONTENT_WIDTH_CLASS} flex flex-col gap-5`}>
       {/* 总览卡片：放在最上面 */}
       <section className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl border border-border bg-surface-2 px-card py-3.5">
         <div className="flex min-w-0 items-center gap-3">

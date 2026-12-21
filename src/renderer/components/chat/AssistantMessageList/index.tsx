@@ -24,7 +24,11 @@ import { clamp } from "@shared/math";
 import { selectCurrentMessages, useChatStore } from "../../../stores/chat";
 import { useEmployeesCatalog } from "../../../hooks/useEmployeesCatalog";
 import { REVEAL_MESSAGE_EVENT } from "../../../lib/chat-events";
-import { CHAT_VIEWPORT_ID, scrollToMessage } from "../../../lib/chat-scroll";
+import {
+  CHAT_VIEWPORT_ID,
+  scrollChatToBottom,
+  scrollToMessage,
+} from "../../../lib/chat-scroll";
 import { useT } from "../../../i18n";
 import { earlierStartFor, windowStartFor } from "./message-window";
 import {
@@ -34,6 +38,7 @@ import {
 } from "./message-conversion";
 import { ThreadEmpty } from "./ThreadEmpty";
 import { SystemMessage, UserMessage } from "./user-system-messages";
+import { ChatThreadContext } from "./thread-context";
 import { AssistantMessage } from "./AssistantMessage";
 
 /**
@@ -50,11 +55,21 @@ const THREAD_MESSAGE_COMPONENTS = {
 export function AssistantMessageList({
   onSuggestion,
   isGroupChat = false,
+  groupId = null,
+  sessionTitle = "",
 }: {
   onSuggestion?: (text: string) => void;
   isGroupChat?: boolean;
+  /** 当前群聊的群 id（仅群聊） */
+  groupId?: string | null;
+  /** 当前会话标题（空态展示用） */
+  sessionTitle?: string;
 } = {}) {
   const t = useT();
+  const threadInfo = useMemo(
+    () => ({ isGroupChat, groupId, sessionTitle }),
+    [isGroupChat, groupId, sessionTitle],
+  );
   const currentSessionId = useChatStore((s) => s.currentSessionId);
   const messages = useChatStore(selectCurrentMessages);
   const streaming = useChatStore(
@@ -265,6 +280,25 @@ export function AssistantMessageList({
     return () => cancelAnimationFrame(frame);
   }, [start]);
 
+  /*
+   * 切换会话后回到最新消息：滚动容器被所有会话复用，
+   * 上一个会话停在半途的位置如果不复位，新会话会打开在任意偏移处。
+   */
+  useEffect(() => {
+    // 切会话时作废上一会话的前插滚动补偿
+    prependHeightRef.current = null;
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => {
+        scrollChatToBottom("instant");
+      });
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+    };
+  }, [currentSessionId]);
+
   // 前插更早消息后抵消高度差，保持用户当前阅读位置
   useLayoutEffect(() => {
     const previousHeight = prependHeightRef.current;
@@ -293,6 +327,11 @@ export function AssistantMessageList({
     // 本地窗口已经到底：向主进程取更早的一页
     void loadEarlierMessages(currentSessionId)
       .then((added) => {
+        // 等待期间可能已切走会话：旧会话的结果不能污染当前窗口 / 滚动补偿
+        if (useChatStore.getState().currentSessionId !== currentSessionId) {
+          prependHeightRef.current = null;
+          return;
+        }
         if (added > 0) {
           setMessageWindow({ sessionId: currentSessionId, start: 0 });
           setPrependVersion((value) => value + 1);
@@ -337,6 +376,7 @@ export function AssistantMessageList({
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
+      <ChatThreadContext.Provider value={threadInfo}>
       <ThreadPrimitive.Root className="relative h-full">
         <ThreadPrimitive.Viewport
           id={CHAT_VIEWPORT_ID}
@@ -348,7 +388,7 @@ export function AssistantMessageList({
                 type="button"
                 onClick={loadEarlier}
                 disabled={loadingEarlier}
-                className="rounded-lg border border-border bg-transparent px-3 py-1.5 ui-type-note text-text-secondary transition-colors hover:bg-surface-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-50"
+                className="ui-press rounded-lg border border-border bg-transparent px-3 py-1.5 ui-type-note text-text-secondary transition-colors hover:bg-surface-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loadingEarlier
                   ? t("chat.messages.loadingEarlier")
@@ -369,6 +409,7 @@ export function AssistantMessageList({
           <ThreadPrimitive.Messages components={THREAD_MESSAGE_COMPONENTS} />
         </ThreadPrimitive.Viewport>
       </ThreadPrimitive.Root>
+      </ChatThreadContext.Provider>
     </AssistantRuntimeProvider>
   );
 }

@@ -4,7 +4,6 @@ export const groups = {
   "shell.commandPalette.nav.groups.label": "数字团队",
   "shell.commandPalette.nav.groups.hint": "组建数字团队，@ 成员协同处理任务",
   "app.views.groups": "数字团队",
-  "groups.routing.purpose": "判断团队指令由谁处理",
   "groups.routing.pending": "正在分析…",
   "groups.delegation.processing": "正在处理…",
   "groups.delegation.takeOver": "交给你来处理。",
@@ -18,7 +17,6 @@ export const groups = {
   "groups.event.memberRemoved": "已将 @{{name}} 移出团队",
   "groups.error.nameEmpty": "团队名称不能为空",
   "groups.error.nameTooLong": "团队名称不能超过 60 个字符",
-  "groups.error.invalidModel": "模型名称无效",
   "groups.error.notFound": "团队不存在或已被删除",
   "groups.error.projectNotFound": "所选工作区不存在",
   "groups.error.projectRequired": "数字团队必须选择工作区",
@@ -40,19 +38,16 @@ export const groups = {
   "groups.create.nameLabel": "团队名称",
   "groups.create.namePlaceholder": "例如：前端攻坚组",
   "groups.create.workspaceLabel": "工作区",
-  "groups.create.noWorkspace": "不使用工作区",
   "groups.create.workspacePlaceholder": "请选择工作区",
-  "groups.create.workspacePlaceholderDetail": "必选，团队产物将写入该目录",
   "groups.create.workspaceRequiredHint": "数字团队必须绑定工作区，成员的产物将写入该目录",
   "groups.create.noWorkspaceProjects": "还没有工作区，请先到「工作区」页面创建工作区",
   "groups.create.membersLabel": "成员",
   "groups.create.membersHint": "已选 {{count}} 位数字员工，通用助手固定加入",
   "groups.create.noEmployees": "还没有已启用的数字员工，可先到「数字员工」页面创建。",
   "groups.create.noAgent": "没有可用的 Agent，请先在设置中检测本机 CLI",
+  "groups.create.unnamed": "未命名团队",
   "groups.create.submit": "创建团队",
   "groups.members.title": "团队成员",
-  "groups.members.manage": "查看与管理成员",
-  "groups.members.addTitle": "添加成员",
   "groups.members.current": "当前成员（{{count}}）",
   "groups.members.fixedRole": "固定成员 · 协调者",
   "groups.members.disabled": "已停用",
@@ -60,8 +55,13 @@ export const groups = {
   "groups.members.addSection": "添加成员",
   "groups.members.loading": "正在加载数字员工…",
   "groups.members.noCandidates": "没有可添加的成员",
+  "groups.members.searchPlaceholder": "搜索员工姓名或职位",
+  "groups.members.noMatches": "没有匹配的员工",
+  "groups.members.clearSelection": "清空已选",
+  "groups.members.fixedBadge": "固定",
   "groups.members.add": "添加 {{name}}",
   "groups.settings.title": "团队设置",
+  "groups.settings.danger": "危险操作",
   "groups.settings.renamed": "团队已重命名",
   "groups.settings.workspaceHint": "切换工作区会重置团队对话上下文",
   "groups.delete.title": "删除团队",
@@ -77,4 +77,27 @@ export const groups = {
   "groups.clear.confirm": "清空",
   "groups.clear.success": "聊天历史已清空",
   "groups.clear.running": "团队正在运行，请先停止当前任务后再清空聊天历史",
+  "groups.empty.title": "把任务交给团队",
+  "groups.empty.subtitle":
+    "在「{{name}}」里把目标交给团队：通用助手会自动分派给合适的成员，也可以用 @ 直接指定。",
+  "groups.empty.suggestion.breakdown.label": "拆解需求并分工",
+  "groups.empty.suggestion.breakdown.description":
+    "拆成可执行任务，按专长分派",
+  "groups.empty.suggestion.breakdown.prompt":
+    "我有个需求，请帮我拆解成可执行的任务，并按成员专长分派推进。",
+  "groups.empty.suggestion.research.label": "多角度调研方案",
+  "groups.empty.suggestion.research.description":
+    "成员分头调研，再汇总对比",
+  "groups.empty.suggestion.research.prompt":
+    "请组织团队成员分头调研这个问题的可行方案，再汇总对比给出建议。",
+  "groups.empty.suggestion.troubleshoot.label": "协作排查问题",
+  "groups.empty.suggestion.troubleshoot.description":
+    "定位原因，协作给出修复方案",
+  "groups.empty.suggestion.troubleshoot.prompt":
+    "团队一起排查这个问题：先从日志与报错定位原因，再给出修复方案。",
+  "groups.empty.suggestion.report.label": "汇总团队周报",
+  "groups.empty.suggestion.report.description":
+    "收集团队进展，整理成周报",
+  "groups.empty.suggestion.report.prompt":
+    "请汇总团队成员本周的工作进展，整理成一份周报。",
 } as const;

@@ -25,6 +25,8 @@ import { useChatStore } from "../../../stores/chat";
 import { StreamingMarkdown } from "../../ui/MarkdownRenderer";
 import { Collapsible } from "../../ui/Collapsible";
 import { Spinner } from "../../ui/Spinner";
+import { Button } from "../../ui/Button";
+import { IconAction } from "../../ui/IconAction";
 import { extractFileChanges } from "../../../lib/tool-diff";
 import { markdownInterval, useThrottledValue } from "../../../hooks/useThrottledValue";
 import { ToolCallCard } from "../ToolCallCard";
@@ -65,7 +67,7 @@ export const ASSISTANT_PART_COMPONENTS = {
  * 是否位于「过程分析」面板内：面板里的思考块、工具卡片一律折叠，
  * 由用户按需逐条点开，避免展开过程分析后内容一次性铺满屏幕。
  */
-export const ProcessPanelContext = createContext(false);
+const ProcessPanelContext = createContext(false);
 
 /**
  * 群聊成员姓名列表：正文里的 @姓名 据此渲染成强调样式的提及。
@@ -120,15 +122,11 @@ function AnswerPart() {
           className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-bg to-transparent"
         />
         <div className="flex justify-center pt-2">
-          <button
-            type="button"
-            onClick={() => setExpanded(true)}
-            className="rounded-lg border border-border bg-surface px-3 py-1.5 ui-type-sub text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
-          >
+          <Button size="xs" onClick={() => setExpanded(true)}>
             {t("chat.messages.expandAnswer", {
               count: text.length.toLocaleString(locale),
             })}
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -139,13 +137,9 @@ function AnswerPart() {
       <StreamingMarkdown content={text} streaming={running} renderEmoji mentionNames={mentionNames} />
       {isLong && expanded && (
         <div className="flex justify-center pt-2">
-          <button
-            type="button"
-            onClick={() => setExpanded(false)}
-            className="rounded-lg border border-border bg-surface px-3 py-1.5 ui-type-sub text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
-          >
+          <Button size="xs" onClick={() => setExpanded(false)}>
             {t("chat.messages.collapseAnswer")}
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -181,7 +175,7 @@ export function ProcessAnalysisCard({
         type="button"
         onClick={() => setCollapsed((value) => !value)}
         aria-expanded={!collapsed}
-        className="flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-surface-hover/60"
+        className="ui-hover-surface flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-surface-hover/60"
       >
         <ListTree
           className={`h-4 w-4 shrink-0 ${
@@ -331,25 +325,21 @@ function ErrorPart(props: DataMessagePartProps<{ message: string }>) {
         {props.data.message}
       </span>
       <span className="flex shrink-0 items-center gap-0.5">
-        <button
-          type="button"
-          onClick={retry}
+        <IconAction
+          icon={<RotateCcw className="h-3.5 w-3.5" />}
+          label={t("chat.messages.retryTurn")}
+          tone="error"
+          size="xs"
           disabled={retrying}
-          title={t("chat.messages.retryTurn")}
-          aria-label={t("chat.messages.retryTurn")}
-          className="rounded-sm p-1 text-error/80 transition-colors hover:bg-error/10 hover:text-error disabled:opacity-40"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
+          onClick={retry}
+        />
+        <IconAction
+          icon={<Copy className="h-3.5 w-3.5" />}
+          label={t("chat.messages.copyError")}
+          tone="error"
+          size="xs"
           onClick={copy}
-          title={t("chat.messages.copyError")}
-          aria-label={t("chat.messages.copyError")}
-          className="rounded-sm p-1 text-error/80 transition-colors hover:bg-error/10 hover:text-error"
-        >
-          <Copy className="h-3.5 w-3.5" />
-        </button>
+        />
       </span>
     </div>
   );

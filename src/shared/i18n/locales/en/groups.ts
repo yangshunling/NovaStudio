@@ -6,7 +6,6 @@ export const groups: Record<keyof typeof zh, string> = {
   "shell.commandPalette.nav.groups.label": "Digital Teams",
   "shell.commandPalette.nav.groups.hint": "Build a digital team and @ members to collaborate",
   "app.views.groups": "Digital Teams",
-  "groups.routing.purpose": "Route a team instruction",
   "groups.routing.pending": "Analyzing…",
   "groups.delegation.processing": "Working on it…",
   "groups.delegation.takeOver": "Please take care of this.",
@@ -20,7 +19,6 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.event.memberRemoved": "@{{name}} was removed from the team",
   "groups.error.nameEmpty": "Team name is required",
   "groups.error.nameTooLong": "Team name must be at most 60 characters",
-  "groups.error.invalidModel": "Invalid model name",
   "groups.error.notFound": "Team not found or already deleted",
   "groups.error.projectNotFound": "Selected workspace does not exist",
   "groups.error.projectRequired": "A team must use a workspace",
@@ -42,19 +40,16 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.create.nameLabel": "Team name",
   "groups.create.namePlaceholder": "e.g. Frontend Squad",
   "groups.create.workspaceLabel": "Workspace",
-  "groups.create.noWorkspace": "No workspace",
   "groups.create.workspacePlaceholder": "Select a workspace",
-  "groups.create.workspacePlaceholderDetail": "Required; team output is written here",
   "groups.create.workspaceRequiredHint": "A team must be bound to a workspace; members' output is written there",
   "groups.create.noWorkspaceProjects": "No workspaces yet. Create one on the Workspaces page first.",
   "groups.create.membersLabel": "Members",
   "groups.create.membersHint": "{{count}} digital employees selected; the general assistant is always included",
   "groups.create.noEmployees": "No enabled digital employees yet. Create one on the Digital Employees page first.",
   "groups.create.noAgent": "No Agent available. Detect your local CLI in Settings first.",
+  "groups.create.unnamed": "Untitled team",
   "groups.create.submit": "Create team",
   "groups.members.title": "Team members",
-  "groups.members.manage": "View and manage members",
-  "groups.members.addTitle": "Add members",
   "groups.members.current": "Current members ({{count}})",
   "groups.members.fixedRole": "Fixed member · Coordinator",
   "groups.members.disabled": "Disabled",
@@ -62,8 +57,13 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.members.addSection": "Add members",
   "groups.members.loading": "Loading digital employees…",
   "groups.members.noCandidates": "No members available to add",
+  "groups.members.searchPlaceholder": "Search by name or role",
+  "groups.members.noMatches": "No matching employees",
+  "groups.members.clearSelection": "Clear selection",
+  "groups.members.fixedBadge": "Fixed",
   "groups.members.add": "Add {{name}}",
   "groups.settings.title": "Team settings",
+  "groups.settings.danger": "Danger zone",
   "groups.settings.renamed": "Team renamed",
   "groups.settings.workspaceHint": "Switching workspace resets the team conversation context",
   "groups.delete.title": "Delete team",
@@ -79,4 +79,27 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.clear.confirm": "Clear",
   "groups.clear.success": "Chat history cleared",
   "groups.clear.running": "The team is running; stop the current task before clearing chat history",
+  "groups.empty.title": "Hand the task to your team",
+  "groups.empty.subtitle":
+    "Give the goal to your team in “{{name}}”: the general assistant will assign it to the right member, or use @ to name one directly.",
+  "groups.empty.suggestion.breakdown.label": "Break down and assign",
+  "groups.empty.suggestion.breakdown.description":
+    "Split into executable tasks by member expertise",
+  "groups.empty.suggestion.breakdown.prompt":
+    "I have a requirement. Break it into executable tasks and assign them to members based on their expertise.",
+  "groups.empty.suggestion.research.label": "Research from all angles",
+  "groups.empty.suggestion.research.description":
+    "Members research in parallel, then compare",
+  "groups.empty.suggestion.research.prompt":
+    "Have the team research viable options for this problem separately, then summarize and compare them.",
+  "groups.empty.suggestion.troubleshoot.label": "Troubleshoot together",
+  "groups.empty.suggestion.troubleshoot.description":
+    "Find the cause and agree on a fix",
+  "groups.empty.suggestion.troubleshoot.prompt":
+    "Let's troubleshoot this issue as a team: find the cause from logs and errors first, then propose a fix.",
+  "groups.empty.suggestion.report.label": "Team weekly report",
+  "groups.empty.suggestion.report.description":
+    "Collect team progress into a report",
+  "groups.empty.suggestion.report.prompt":
+    "Summarize the team members' progress this week into a weekly report.",
 };

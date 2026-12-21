@@ -7,7 +7,6 @@
  */
 
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { Bot, ChevronRight } from "lucide-react";
 import type { AgentEvent } from "@shared/types";
 import { ipc } from "../../lib/ipc";
@@ -95,14 +94,12 @@ export function SubagentDetailDrawer({
   const streaming = run.status === "running";
 
   /*
-   * 挂到 document.body 上：
-   * 消息列表位于 z-10 的层叠上下文里，若抽屉留在消息 DOM 内，
-   * 它的 fixed 遮罩 / 面板会被同级的输入区盖住（输入框浮在抽屉上面），
-   * 且 .ui-msg-in 的 transform 动画期间还会把 fixed 的包含块变成消息本身。
+   * Drawer 内部由 Radix Dialog 自动 Portal 到 document.body，
+   * 不会受消息列表层叠上下文 / transform 动画影响。
    */
   const tone = SUBAGENT_STATUS_TONE[run.status];
 
-  return createPortal(
+  return (
     <Drawer
       onClose={onClose}
       ariaLabel={t("chat.subagent.detailTitle")}
@@ -175,7 +172,7 @@ export function SubagentDetailDrawer({
               type="button"
               onClick={() => setPromptOpen((value) => !value)}
               aria-expanded={promptOpen}
-              className="flex w-full items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-surface-hover/60"
+              className="ui-clickable flex w-full items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-surface-hover/60"
             >
               <ChevronRight
                 className={`h-3.5 w-3.5 shrink-0 text-text-muted transition-transform ${
@@ -220,7 +217,6 @@ export function SubagentDetailDrawer({
           )}
         </section>
       </DrawerBody>
-    </Drawer>,
-    document.body,
+    </Drawer>
   );
 }

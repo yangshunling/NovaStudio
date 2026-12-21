@@ -8,6 +8,7 @@ import {
   clearAgentSessionId,
   getSession,
   markSessionHistoryComplete,
+  recountSessionMessages,
   saveSessionMessageAsync,
   updateAgentSessionId,
 } from "../../db/repositories/sessions";
@@ -121,6 +122,7 @@ export async function handleRunCompletion(
         ? { meta: params.assistantMessageMeta }
         : {}),
     });
+    recountSessionMessages(ctx, sessionId);
   }
 
   // 会话引用规范化 + 落库：语义由 provider 决定，宿主只负责存取。

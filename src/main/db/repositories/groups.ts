@@ -53,7 +53,7 @@ export function renameGroupRow(ctx: DbContext, id: string, name: string): void {
   });
 }
 
-export function touchGroupRow(ctx: DbContext, id: string): void {
+function touchGroupRow(ctx: DbContext, id: string): void {
   ctx.prepare("UPDATE groups SET updated_at = ? WHERE id = ?").run(Date.now(), id);
 }
 
@@ -143,6 +143,39 @@ export function listGroupMembers(
     avatar: row.avatar ?? null,
     enabled: Boolean(row.enabled),
   }));
+}
+
+/** 批量取多个群的成员（群列表一次查询，避免逐群 N+1） */
+export function listGroupMembersByGroupIds(
+  ctx: DbContext,
+  groupIds: readonly string[],
+): Map<string, GroupMemberSummary[]> {
+  const result = new Map<string, GroupMemberSummary[]>();
+  if (groupIds.length === 0) return result;
+  const placeholders = groupIds.map(() => "?").join(",");
+  const rows = ctx
+    .prepare(
+      `SELECT m.group_id AS group_id, e.id AS id, e.name AS name, e.role AS role,
+              e.description AS description, e.avatar AS avatar, e.enabled AS enabled
+       FROM group_members m
+       JOIN digital_employees e ON e.id = m.employee_id
+       WHERE m.group_id IN (${placeholders})
+       ORDER BY m.group_id ASC, m.added_at ASC, m.rowid ASC`,
+    )
+    .all(...groupIds) as any[];
+  for (const row of rows) {
+    const list = result.get(row.group_id) ?? [];
+    list.push({
+      id: row.id,
+      name: row.name,
+      role: row.role ?? "",
+      description: row.description ?? "",
+      avatar: row.avatar ?? null,
+      enabled: Boolean(row.enabled),
+    });
+    result.set(row.group_id, list);
+  }
+  return result;
 }
 
 /** 员工被删除时，把它从所有群里移除 */

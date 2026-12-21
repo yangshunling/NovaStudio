@@ -11,9 +11,9 @@ import type { DragEvent } from "react";
 import type { DropPosition } from "../components/ui/ListPane";
 
 /** 横向卡片网格用 horizontal，竖向列表用 vertical */
-export type ReorderAxis = "vertical" | "horizontal";
+type ReorderAxis = "vertical" | "horizontal";
 
-export interface ReorderDragProps {
+interface ReorderDragProps {
   draggable: boolean;
   onDragStart: (event: DragEvent<HTMLElement>) => void;
   onDragOver: (event: DragEvent<HTMLElement>) => void;
@@ -21,7 +21,7 @@ export interface ReorderDragProps {
   onDragEnd: () => void;
 }
 
-export interface ReorderDropTarget {
+interface ReorderDropTarget {
   key: string;
   position: DropPosition;
 }

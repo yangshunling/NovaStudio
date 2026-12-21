@@ -14,6 +14,7 @@ import { EmptyState, ErrorState, FilterEmpty } from "../ui/EmptyState";
 import { SkeletonCardGrid } from "../ui/Skeleton";
 import { Page, PageBody, PageHeader } from "../ui/Page";
 import { Button } from "../ui/Button";
+import { RefreshButton } from "../ui/RefreshButton";
 import { SearchInput } from "../ui/SearchInput";
 import { Toggle } from "../ui/Toggle";
 import { Tooltip } from "../ui/Tooltip";
@@ -26,6 +27,7 @@ import {
   CARD_META,
   CARD_SHELL,
   CARD_TITLE,
+  CARD_GRID_CLASS,
 } from "../ui/cardStyles";
 import { EmployeeAvatar } from "./EmployeeAvatar";
 import { EmployeeDrawer } from "./EmployeeDrawer";
@@ -85,7 +87,7 @@ export function EmployeesView() {
 
   return (
     <Page>
-      {/* 顶栏：标题 / 搜索 / 新建 */}
+      {/* 顶栏：标题 / 新建 */}
       <PageHeader
         title={tr("assets.empView.title")}
         count={employees.length}
@@ -93,12 +95,19 @@ export function EmployeesView() {
         icon={<Users className="h-4 w-4" />}
         actions={
           <>
-            <SearchInput
-              value={query}
-              onChange={setQuery}
-              placeholder={tr("assets.empView.searchPlaceholder")}
+            {employees.length > 0 && (
+              <SearchInput
+                widthClass="w-56"
+                value={query}
+                onChange={setQuery}
+                placeholder={tr("assets.empView.searchPlaceholder")}
+              />
+            )}
+            {/* 列表只在首次进入时加载，外部（直接改库）新增的员工靠这里强制重读 */}
+            <RefreshButton
+              loading={loading}
+              onClick={() => void load(true)}
             />
-
             <Button
               variant="primary"
               onClick={openCreate}
@@ -112,7 +121,7 @@ export function EmployeesView() {
 
       {/* 画廊 */}
       <PageBody>
-          {loading ? (
+          {loading && employees.length === 0 ? (
             <SkeletonCardGrid label={tr("assets.empView.loading")} />
           ) : error ? (
             <ErrorState message={error} onRetry={() => void load(true)} />
@@ -124,7 +133,7 @@ export function EmployeesView() {
               onClear={() => setQuery("")}
             />
           ) : (
-            <div className="ui-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            <div className={CARD_GRID_CLASS}>
               {filtered.map((employee) => (
                 <EmployeeCard
                   key={employee.id}

@@ -28,28 +28,18 @@ import {
   isSubtitleFile,
   isTextFile,
 } from "../../shared/file-kinds";
+import {
+  AUDIO_MIME_TYPES,
+  FONT_MIME_TYPES,
+  IMAGE_MIME_TYPES,
+  VIDEO_MIME_TYPES,
+  WEB_MIME_TYPES,
+} from "../utils/mime";
 
 const MAX_TEXT_BYTES = 2 * 1024 * 1024;
 const MAX_EMBED_BYTES = 25 * 1024 * 1024;
 /** 编辑器内容上限：读取限制是 2MB，留出追加内容的空间 */
 const MAX_WRITE_BYTES = 10 * 1024 * 1024;
-
-const IMAGE_MIME_TYPES: Record<string, string> = {
-  png: "image/png",
-  apng: "image/apng",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  jfif: "image/jpeg",
-  pjpeg: "image/jpeg",
-  gif: "image/gif",
-  webp: "image/webp",
-  bmp: "image/bmp",
-  ico: "image/x-icon",
-  avif: "image/avif",
-  tiff: "image/tiff",
-  tif: "image/tiff",
-  svg: "image/svg+xml",
-};
 
 /**
  * Office 文档交给独立的 file-viewer 查看器渲染。
@@ -97,64 +87,6 @@ function officeKindOf(extension: string): OfficePreviewKind | null {
   if (OFFICE_SLIDE_EXTENSIONS.has(extension)) return "presentation";
   return null;
 }
-
-/**
- * 音视频只收录 Chromium 内核能直接解码的容器。
- *
- * mkv / avi 等容器 Chromium 不支持，继续走 binary 兜底，由用户选择
- * 系统程序打开，避免预览区出现无法播放的黑框。
- */
-const AUDIO_MIME_TYPES: Record<string, string> = {
-  mp3: "audio/mpeg",
-  wav: "audio/wav",
-  ogg: "audio/ogg",
-  oga: "audio/ogg",
-  m4a: "audio/mp4",
-  aac: "audio/aac",
-  flac: "audio/flac",
-  opus: "audio/ogg",
-  weba: "audio/webm",
-};
-
-const VIDEO_MIME_TYPES: Record<string, string> = {
-  mp4: "video/mp4",
-  m4v: "video/mp4",
-  webm: "video/webm",
-  ogv: "video/ogg",
-  mov: "video/quicktime",
-};
-
-/**
- * 字体：浏览器原生通过 FontFace 加载，不需要额外解析。
- * .eot 早已被 Chromium 移除，不收录。
- */
-const FONT_MIME_TYPES: Record<string, string> = {
-  ttf: "font/ttf",
-  otf: "font/otf",
-  woff: "font/woff",
-  woff2: "font/woff2",
-};
-
-/**
- * 预览 HTML 页面时，相对引用的样式 / 脚本 / 字体也要按正确 MIME 返回，
- * 否则 Chromium 会以 MIME 不匹配拒绝应用样式表或模块脚本。
- */
-const WEB_MIME_TYPES: Record<string, string> = {
-  html: "text/html; charset=utf-8",
-  htm: "text/html; charset=utf-8",
-  xhtml: "application/xhtml+xml; charset=utf-8",
-  css: "text/css; charset=utf-8",
-  js: "text/javascript; charset=utf-8",
-  mjs: "text/javascript; charset=utf-8",
-  cjs: "text/javascript; charset=utf-8",
-  json: "application/json; charset=utf-8",
-  map: "application/json; charset=utf-8",
-  woff: "font/woff",
-  woff2: "font/woff2",
-  ttf: "font/ttf",
-  otf: "font/otf",
-  eot: "application/vnd.ms-fontobject",
-};
 
 const CODE_LANGUAGES: Record<string, string> = {
   js: "javascript",

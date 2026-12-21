@@ -31,6 +31,9 @@ import { ACCENT_TONES, type AccentTone } from "../../ui/AccentSurface";
 import type { PageHue } from "../../ui/Page";
 import type { TFunction } from "../../../i18n";
 
+/** 记忆页面主体列宽（总览 / 范围页 / 顶部统计条共用） */
+export const MEMORY_CONTENT_WIDTH_CLASS = "mx-auto w-full max-w-[980px]";
+
 export type MemoryViewKey = "overview" | "global" | "projects" | "employees";
 
 export type MemoryEditing =

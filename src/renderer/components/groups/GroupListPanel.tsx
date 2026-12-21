@@ -12,6 +12,7 @@ import type { GroupSummary } from "@shared/types";
 import { formatHm } from "@shared/time";
 import { useT } from "../../i18n";
 import { toMessage } from "../../lib/utils";
+import { requestComposerFocus } from "../../lib/chat-events";
 import { useChatStore } from "../../stores/chat";
 import { useGroupsStore } from "../../stores/groups";
 import { confirmDialog } from "../../stores/confirm";
@@ -22,14 +23,12 @@ import { SearchInput } from "../ui/SearchInput";
 import { EmptyState } from "../ui/EmptyState";
 import { IconButton } from "../ui/IconButton";
 import { Spinner } from "../ui/Spinner";
-import { MENU_WIDTH, MenuItem, MenuPanel } from "../ui/Menu";
+import { MenuItem, MenuPanel } from "../ui/Menu";
 import { Button } from "../ui/Button";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Field, TextInput } from "../ui/Field";
-import { GroupAvatarStack } from "./GroupAvatarStack";
+import { GroupAvatarGrid } from "./GroupAvatarGrid";
 import { GroupCreateDialog } from "./GroupCreateDialog";
-
-const MENU_HEIGHT = 96;
 
 export function GroupListPanel({
   onRequestClose,
@@ -54,8 +53,8 @@ export function GroupListPanel({
   const [renameValue, setRenameValue] = useState("");
   const [renaming, setRenaming] = useState(false);
 
-  const { menu, closing, openAt, close, ref: menuRef } =
-    useContextMenu<GroupSummary>(MENU_WIDTH, MENU_HEIGHT);
+  const { menu, openAt, close } =
+    useContextMenu<GroupSummary>();
 
   /*
    * 列表兜底自加载：不依赖外层同步 hook 一定触发（例如开发期 HMR 重建了
@@ -83,7 +82,7 @@ export function GroupListPanel({
   };
 
   const submitRename = async () => {
-    if (!renameTarget) return;
+    if (!renameTarget || renaming) return;
     const next = renameValue.trim();
     if (!next) return;
     setRenaming(true);
@@ -135,6 +134,16 @@ export function GroupListPanel({
           )}
         </div>
       }
+      toolbar={
+        groups.length > 0 ? (
+          <SearchInput
+            widthClass="w-full"
+            value={query}
+            onChange={setQuery}
+            placeholder={t("groups.list.searchPlaceholder")}
+          />
+        ) : undefined
+      }
     >
       {groups.length === 0 && !loaded ? (
         <div className="flex justify-center py-6 text-text-muted">
@@ -171,14 +180,6 @@ export function GroupListPanel({
         />
       ) : (
         <>
-          <div className="px-1 pb-2">
-            <SearchInput
-              widthClass="w-full"
-              value={query}
-              onChange={setQuery}
-              placeholder={t("groups.list.searchPlaceholder")}
-            />
-          </div>
           {filtered.length === 0 ? (
             <EmptyState
               size="compact"
@@ -207,19 +208,14 @@ export function GroupListPanel({
                     key={group.id}
                     active={currentSessionId === group.session.id}
                     leading={
-                      <span className="grid h-9 w-9 shrink-0 place-items-center">
-                        <GroupAvatarStack
-                          members={group.members}
-                          size={18}
-                          max={2}
-                        />
-                      </span>
+                      <GroupAvatarGrid members={group.members} size={36} />
                     }
                     title={group.name}
                     subtitle={subtitle}
                     titleAttr={group.name}
                     onClick={() => {
                       void selectGroup(group.id);
+                      requestComposerFocus();
                       onRequestClose?.();
                     }}
                     onContextMenu={(event) => openAt(group, event)}
@@ -250,7 +246,7 @@ export function GroupListPanel({
       )}
 
       {menu && (
-        <MenuPanel x={menu.x} y={menu.y} menuRef={menuRef} closing={closing}>
+        <MenuPanel onClose={close} x={menu.x} y={menu.y}>
           <MenuItem
             icon={PenLine}
             label={t("groups.action.rename")}
@@ -288,14 +284,19 @@ export function GroupListPanel({
             autoFocus
             onChange={(event) => setRenameValue(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+              if (event.key === "Enter") {
+                event.preventDefault();
                 void submitRename();
               }
             }}
           />
         </Field>
         <DialogActions>
-          <Button onClick={() => setRenameTarget(null)}>
+          <Button
+            onClick={() => setRenameTarget(null)}
+            disabled={renaming}
+          >
             {t("groups.action.cancel")}
           </Button>
           <Button

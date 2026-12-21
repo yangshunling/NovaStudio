@@ -37,6 +37,13 @@ export function startOfWeek(ts: number): number {
   return date.getTime();
 }
 
+/** 按日历加减天数（跨夏令时仍保持同一本地时刻） */
+export function addDays(ts: number, days: number): number {
+  const date = new Date(ts);
+  date.setDate(date.getDate() + days);
+  return date.getTime();
+}
+
 /** 两个时间戳是否落在同一个本地日期 */
 export function isSameDay(a: number, b: number): boolean {
   return startOfDay(a) === startOfDay(b);

@@ -6,7 +6,6 @@ export const groups: Record<keyof typeof zh, string> = {
   "shell.commandPalette.nav.groups.label": "Equipos digitales",
   "shell.commandPalette.nav.groups.hint": "Crea un equipo digital y @ miembros para colaborar",
   "app.views.groups": "Equipos digitales",
-  "groups.routing.purpose": "Decidir quién atiende una instrucción del equipo",
   "groups.routing.pending": "Analizando…",
   "groups.delegation.processing": "Procesando…",
   "groups.delegation.takeOver": "Encárgate de esto, por favor.",
@@ -20,7 +19,6 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.event.memberRemoved": "@{{name}} fue eliminado del equipo",
   "groups.error.nameEmpty": "El nombre del equipo es obligatorio",
   "groups.error.nameTooLong": "El nombre del equipo no puede superar 60 caracteres",
-  "groups.error.invalidModel": "Nombre de modelo no válido",
   "groups.error.notFound": "El equipo no existe o fue eliminado",
   "groups.error.projectNotFound": "El espacio de trabajo seleccionado no existe",
   "groups.error.projectRequired": "Un equipo debe usar un espacio de trabajo",
@@ -42,19 +40,16 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.create.nameLabel": "Nombre del equipo",
   "groups.create.namePlaceholder": "p. ej.: Escuadrón Frontend",
   "groups.create.workspaceLabel": "Espacio de trabajo",
-  "groups.create.noWorkspace": "Sin espacio de trabajo",
   "groups.create.workspacePlaceholder": "Selecciona un espacio de trabajo",
-  "groups.create.workspacePlaceholderDetail": "Obligatorio; los archivos del equipo se guardan aquí",
   "groups.create.workspaceRequiredHint": "Un equipo debe estar vinculado a un espacio de trabajo; los archivos de los miembros se guardan allí",
   "groups.create.noWorkspaceProjects": "Aún no hay espacios de trabajo. Crea uno primero en la página Espacios de trabajo.",
   "groups.create.membersLabel": "Miembros",
   "groups.create.membersHint": "{{count}} empleados digitales seleccionados; el asistente general siempre se incluye",
   "groups.create.noEmployees": "Aún no hay empleados digitales activos. Créalos primero en la página de Empleados digitales.",
   "groups.create.noAgent": "No hay ningún Agent disponible. Detecta primero tu CLI local en Ajustes.",
+  "groups.create.unnamed": "Equipo sin nombre",
   "groups.create.submit": "Crear equipo",
   "groups.members.title": "Miembros del equipo",
-  "groups.members.manage": "Ver y gestionar miembros",
-  "groups.members.addTitle": "Añadir miembros",
   "groups.members.current": "Miembros actuales ({{count}})",
   "groups.members.fixedRole": "Miembro fijo · Coordinador",
   "groups.members.disabled": "Desactivado",
@@ -62,8 +57,13 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.members.addSection": "Añadir miembros",
   "groups.members.loading": "Cargando empleados digitales…",
   "groups.members.noCandidates": "No hay miembros disponibles para añadir",
+  "groups.members.searchPlaceholder": "Buscar por nombre o puesto",
+  "groups.members.noMatches": "No hay empleados coincidentes",
+  "groups.members.clearSelection": "Limpiar selección",
+  "groups.members.fixedBadge": "Fijo",
   "groups.members.add": "Añadir a {{name}}",
   "groups.settings.title": "Ajustes del equipo",
+  "groups.settings.danger": "Zona de peligro",
   "groups.settings.renamed": "Equipo renombrado",
   "groups.settings.workspaceHint": "Cambiar de espacio de trabajo reinicia el contexto de la conversación del equipo",
   "groups.delete.title": "Eliminar equipo",
@@ -79,4 +79,27 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.clear.confirm": "Borrar",
   "groups.clear.success": "Historial de chat borrado",
   "groups.clear.running": "El equipo está en ejecución; detén la tarea actual antes de borrar el historial",
+  "groups.empty.title": "Entrega la tarea al equipo",
+  "groups.empty.subtitle":
+    "En «{{name}}», entrega el objetivo al equipo: el asistente general lo asignará al miembro adecuado, o usa @ para nombrarlo directamente.",
+  "groups.empty.suggestion.breakdown.label": "Desglosar y repartir",
+  "groups.empty.suggestion.breakdown.description":
+    "Dividir en tareas según la especialidad",
+  "groups.empty.suggestion.breakdown.prompt":
+    "Tengo un requisito. Divide en tareas ejecutables y asígnalas a los miembros según su especialidad.",
+  "groups.empty.suggestion.research.label": "Investigar desde varios ángulos",
+  "groups.empty.suggestion.research.description":
+    "Los miembros investigan y luego comparan",
+  "groups.empty.suggestion.research.prompt":
+    "Pide al equipo que investigue por separado las opciones viables para este problema y luego resume y compara.",
+  "groups.empty.suggestion.troubleshoot.label": "Resolver en equipo",
+  "groups.empty.suggestion.troubleshoot.description":
+    "Encontrar la causa y proponer una solución",
+  "groups.empty.suggestion.troubleshoot.prompt":
+    "Investiguemos este problema en equipo: primero encuentra la causa en los registros y errores, luego propone una solución.",
+  "groups.empty.suggestion.report.label": "Informe semanal del equipo",
+  "groups.empty.suggestion.report.description":
+    "Reunir el avance del equipo en un informe",
+  "groups.empty.suggestion.report.prompt":
+    "Resume el avance de los miembros del equipo esta semana en un informe semanal.",
 };

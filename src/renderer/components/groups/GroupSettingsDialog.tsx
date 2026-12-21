@@ -11,6 +11,7 @@ import { switchWorkspace } from "../../lib/workspace-switch";
 import { useChatStore } from "../../stores/chat";
 import { useGroupsStore } from "../../stores/groups";
 import { confirmDialog } from "../../stores/confirm";
+import { confirmDiscardChanges } from "../../hooks/useDiscardGuard";
 import { toast } from "../../stores/toast";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Button } from "../ui/Button";
@@ -59,6 +60,7 @@ export function GroupSettingsDialog({
   };
 
   const handleRename = async () => {
+    if (savingName) return;
     const next = name.trim();
     if (!next || next === group.name) {
       onClose();
@@ -115,87 +117,120 @@ export function GroupSettingsDialog({
     }
   };
 
+  /** 遮罩 / Esc / 关闭：群名有未保存修改或操作在途时先处理 */
+  const requestClose = async () => {
+    if (savingName || clearing || deleting) return;
+    if (
+      await confirmDiscardChanges(
+        name.trim() !== group.name,
+        t("agents.confirm.discardMessage"),
+        t,
+      )
+    ) {
+      onClose();
+    }
+  };
+
   return (
     <Dialog
       open={open}
       onClose={onClose}
+      requestClose={requestClose}
       title={t("groups.settings.title")}
       width="lg"
     >
       <div className="space-y-5">
-        <Field label={t("groups.create.nameLabel")} required>
-          <TextInput
-            value={name}
-            maxLength={60}
-            onChange={(event) => setName(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") void handleRename();
-            }}
-            placeholder={t("groups.create.namePlaceholder")}
-          />
-        </Field>
+        {/* 基本信息 */}
+        <div className="space-y-4 rounded-2xl border border-border/70 bg-surface-2/30 p-4">
+          <Field label={t("groups.create.nameLabel")} required>
+            <TextInput
+              value={name}
+              maxLength={60}
+              onChange={(event) => setName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void handleRename();
+                }
+              }}
+              placeholder={t("groups.create.namePlaceholder")}
+            />
+          </Field>
 
-        <Field
-          label={t("groups.create.workspaceLabel")}
-          hint={t("groups.settings.workspaceHint")}
-          required
-        >
-          <WorkspacePicker
-            value={sessionProjectId}
-            onChange={(value) => void handleWorkspace(value)}
-            aria-label={t("groups.create.workspaceLabel")}
-          />
-        </Field>
+          <Field
+            label={t("groups.create.workspaceLabel")}
+            hint={t("groups.settings.workspaceHint")}
+            required
+          >
+            <WorkspacePicker
+              value={sessionProjectId}
+              onChange={(value) => void handleWorkspace(value)}
+              aria-label={t("groups.create.workspaceLabel")}
+            />
+          </Field>
+        </div>
 
-        <div>
-          <p className="mb-2 ui-type-label text-text-muted">
+        {/* 成员管理 */}
+        <section className="space-y-2">
+          <p className="ui-type-label text-text-muted">
             {t("groups.members.title")}
           </p>
           <GroupMembersPanel group={group} />
-        </div>
+        </section>
 
-        <div className="rounded-lg border border-border/70 p-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="ui-type-item text-text">{t("groups.clear.title")}</p>
-              <p className="ui-type-sub text-text-muted">
-                {t("groups.clear.hint")}
-              </p>
+        {/* 危险操作 */}
+        <section className="space-y-2">
+          <p className="ui-type-label text-text-muted">
+            {t("groups.settings.danger")}
+          </p>
+          <div className="rounded-xl border border-border/70 p-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="ui-type-item text-text">{t("groups.clear.title")}</p>
+                <p className="mt-0.5 ui-type-sub leading-snug text-text-muted">
+                  {t("groups.clear.hint")}
+                </p>
+              </div>
+              <Button
+                variant="dangerSoft"
+                size="sm"
+                loading={clearing}
+                icon={<Eraser className="h-3.5 w-3.5" />}
+                onClick={() => void handleClearHistory()}
+              >
+                {t("groups.clear.action")}
+              </Button>
             </div>
-            <Button
-              variant="dangerSoft"
-              size="sm"
-              loading={clearing}
-              icon={<Eraser className="h-3.5 w-3.5" />}
-              onClick={() => void handleClearHistory()}
-            >
-              {t("groups.clear.action")}
-            </Button>
           </div>
-        </div>
-
-        <div className="rounded-lg border border-border/70 p-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="ui-type-item text-text">{t("groups.delete.title")}</p>
-              <p className="ui-type-sub text-text-muted">
-                {t("groups.delete.hint")}
-              </p>
+          <div className="rounded-xl border border-border/70 p-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="ui-type-item text-text">{t("groups.delete.title")}</p>
+                <p className="mt-0.5 ui-type-sub leading-snug text-text-muted">
+                  {t("groups.delete.hint")}
+                </p>
+              </div>
+              <Button
+                variant="dangerSoft"
+                size="sm"
+                loading={deleting}
+                icon={<Trash2 className="h-3.5 w-3.5" />}
+                onClick={() => void handleDelete()}
+              >
+                {t("groups.delete.action")}
+              </Button>
             </div>
-            <Button
-              variant="dangerSoft"
-              size="sm"
-              loading={deleting}
-              icon={<Trash2 className="h-3.5 w-3.5" />}
-              onClick={() => void handleDelete()}
-            >
-              {t("groups.delete.action")}
-            </Button>
           </div>
-        </div>
+        </section>
       </div>
       <DialogActions>
-        <Button onClick={onClose}>{t("groups.action.cancel")}</Button>
+        <Button
+          onClick={() => void requestClose()}
+          disabled={savingName || clearing || deleting}
+        >
+          {t("groups.action.cancel")}
+        </Button>
         <Button
           variant="primary"
           loading={savingName}

@@ -66,14 +66,14 @@ const ARCHIVE_COOLDOWN_MS = 60_000;
 /** 冷却记录上限；超出时清理过期项，避免长期运行内存增长 */
 const LAST_ARCHIVE_MAX_ENTRIES = 200;
 
-export interface MemoryArchiveStats {
+interface MemoryArchiveStats {
   added: number;
   updated: number;
   merged: number;
   skipped: number;
 }
 
-export type MemoryArchiveOutcome =
+type MemoryArchiveOutcome =
   | {
       status: "skipped";
       reason: "disabled" | "not-chat" | "no-content" | "no-trigger" | "cooldown";
@@ -102,7 +102,7 @@ export type MemoryArchiveOutcome =
       matchedKeyword: string;
     };
 
-export interface MemoryArchiveDeps {
+interface MemoryArchiveDeps {
   /** 一次性模型调用（测试可注入替身；缺省走 provider.complete） */
   complete?: (prompt: string, cwd: string) => Promise<string>;
   /** 提交成功且记忆有变化后回调（装配层用来推送 memory:changed） */
@@ -451,7 +451,7 @@ function recordFailedJobs(
  * 会话绑定工作区 / 当前回答者是数字员工时，一次模型调用同时产出
  * 全局、项目、员工记忆，按作用域分别校验、分别落库、分别重建物化文件。
  */
-export async function archiveChatTurn(
+async function archiveChatTurn(
   ctx: DbContext,
   sessionId: string,
   deps: MemoryArchiveDeps = {},
@@ -826,7 +826,7 @@ export async function archiveChatTurn(
   }
 }
 
-export interface MemoryArchiveHooks {
+interface MemoryArchiveHooks {
   onChanged?: () => void;
   onStatusChange?: (building: boolean, activeSessions: number) => void;
 }

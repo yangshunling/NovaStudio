@@ -10,10 +10,10 @@ import type { GroupSummary, Message } from "@shared/types";
 import { t } from "../i18n";
 import { ipc } from "../lib/ipc";
 import { newId, toMessage } from "../lib/utils";
-import { useChatStore } from "./chat";
+import { purgeSessions, useChatStore } from "./chat";
 import { useFileViewerStore } from "./fileViewer";
 
-export interface CreateGroupPayload {
+interface CreateGroupPayload {
   name: string;
   projectId: string;
   agentId: string;
@@ -295,33 +295,7 @@ export const useGroupsStore = create<GroupsState>((set, get) => {
       set({ groups: remaining });
 
       if (target) {
-        const removedSessionId = target.session.id;
-        useChatStore.setState((s) => {
-          const drop = <T,>(map: Record<string, T>) => {
-            const next = { ...map };
-            delete next[removedSessionId];
-            return next;
-          };
-          return {
-            sessions: s.sessions.filter((item) => item.id !== removedSessionId),
-            messagesBySession: drop(s.messagesBySession),
-            streamingBySession: drop(s.streamingBySession),
-            stoppingBySession: drop(s.stoppingBySession),
-            routingMessageBySession: drop(s.routingMessageBySession),
-            pendingGroupEventsBySession: drop(s.pendingGroupEventsBySession),
-            usageBySession: drop(s.usageBySession),
-            hasMoreBySession: drop(s.hasMoreBySession),
-            loadingEarlierBySession: drop(s.loadingEarlierBySession),
-            draftsBySession: drop(s.draftsBySession),
-            queuedBySession: drop(s.queuedBySession),
-            currentSessionId:
-              s.currentSessionId === removedSessionId ? null : s.currentSessionId,
-            currentProjectId:
-              s.currentSessionId === removedSessionId ? null : s.currentProjectId,
-            loadingHistoryFor:
-              s.loadingHistoryFor === removedSessionId ? null : s.loadingHistoryFor,
-          };
-        });
+        purgeSessions([target.session.id]);
       }
 
       if (wasCurrent) {

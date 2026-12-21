@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { Button } from "../../ui/Button";
 import { Elapsed } from "../../ui/Elapsed";
+import { SubHeader } from "../../ui/Page";
 import {
   ACTIVE_RUN_STATUSES,
   RUN_STATUS,
@@ -49,7 +50,7 @@ export function RunHeader({
 
   return (
     <>
-        <header className="ui-glass relative z-10 flex h-[var(--c-layout-header)] shrink-0 items-center gap-3 border-b border-border px-4">
+        <SubHeader>
           <Button
             variant="ghost"
             size="sm"
@@ -146,7 +147,7 @@ export function RunHeader({
                 {t("workflows.runView.resume")}
               </Button>
             )}
-        </header>
+        </SubHeader>
 
         {run.input && (
           <div className="flex items-start gap-2 border-b border-border bg-surface-hover/40 px-4 py-2 ui-type-note text-text-secondary">

@@ -18,7 +18,7 @@
   flex: none;
   align-items: center;
   gap: 10px;
-  padding: 8px var(--c-space-section);
+  padding: var(--c-space-row) var(--c-space-section);
   border-bottom: 1px solid var(--c-border);
   background: color-mix(in srgb, var(--c-warning) 8%, var(--c-surface));
 }
@@ -74,10 +74,15 @@
   font-size: var(--c-font-size-caption);
   font-weight: 500;
   color: var(--c-text-secondary);
-  transition: color var(--c-motion-fast) var(--c-ease-standard),
+  transition:
+    scale var(--c-motion-instant) var(--c-ease-out), color var(--c-motion-fast) var(--c-ease-standard),
     border-color var(--c-motion-fast) var(--c-ease-standard),
     background-color var(--c-motion-fast) var(--c-ease-standard);
 }
+.ws-op-button:active:not(:disabled) {
+  scale: 0.97;
+}
+
 
 .ws-op-button:hover:not(:disabled) {
   border-color: var(--c-accent);
@@ -110,7 +115,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 8px var(--c-space-section);
+  padding: var(--c-space-row) var(--c-space-section);
   border-bottom: 1px solid var(--c-border);
   background: var(--c-surface);
 }
@@ -138,9 +143,14 @@
   font-size: var(--c-font-size-caption);
   font-weight: 500;
   color: var(--c-text-secondary);
-  transition: color var(--c-motion-fast) var(--c-ease-standard),
+  transition:
+    scale var(--c-motion-instant) var(--c-ease-out), color var(--c-motion-fast) var(--c-ease-standard),
     background-color var(--c-motion-fast) var(--c-ease-standard);
 }
+.ws-tool:active:not(:disabled) {
+  scale: 0.97;
+}
+
 
 .ws-tool:hover:not(:disabled) {
   background: var(--c-surface-hover);
@@ -199,9 +209,14 @@
   color: var(--c-text-secondary);
   font-family: var(--c-font-mono);
   font-size: var(--c-font-size-caption);
-  transition: border-color var(--c-motion-fast) var(--c-ease-standard),
+  transition:
+    scale var(--c-motion-instant) var(--c-ease-out), border-color var(--c-motion-fast) var(--c-ease-standard),
     color var(--c-motion-fast) var(--c-ease-standard);
 }
+.ws-branch:active:not(:disabled) {
+  scale: 0.98;
+}
+
 
 .ws-branch:hover {
   border-color: color-mix(in srgb, var(--c-accent) 40%, var(--c-border));
@@ -820,8 +835,6 @@
  * 只有浮层允许投影，与全站约定一致。
  * ========================================================================== */
 .ws-commit-card {
-  position: fixed;
-  z-index: 70;
   width: 380px;
   padding: 12px 14px 13px;
   border: 1px solid var(--c-border);

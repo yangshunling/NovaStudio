@@ -133,7 +133,6 @@ export const chat = {
   "chat.composer.shortcut.send": "发送消息",
   "chat.composer.shortcut.newline": "换行",
   "chat.composer.shortcut.pasteImage": "粘贴图片",
-  "chat.composer.shortcut.pickEmployee": "选择数字员工",
   "chat.composer.shortcut.reference": "引用文件 / 技能 / 知识库",
   "chat.composer.shortcut.dragFile": "拖入文件",
   "chat.composer.shortcut.addFileReference": "添加为文件引用",
@@ -153,7 +152,6 @@ export const chat = {
   "chat.composer.queue.sendNextTitle": "立即发送暂存区中的下一条",
   "chat.composer.queue.resume": "继续发送",
   "chat.composer.queue.remove": "从暂存区移除",
-  "chat.composer.removeReferenceTitle": "移除 {{name}}",
   "chat.composer.removeReferenceAria": "移除引用 {{name}}",
   "chat.composer.pendingImageAlt": "待发送图片",
   "chat.composer.removeImage": "移除图片",
@@ -197,7 +195,6 @@ export const chat = {
   // 数字员工选择器
   // ---------------------------------------------------------------------------
   "chat.employee.fallbackRole": "数字员工",
-  "chat.employee.invalid": "员工已失效",
   "chat.employee.loading": "成员",
   "chat.employee.removed": "已移除成员",
   "chat.selector.runningSwitchHint": "本轮运行中，切换从下一轮生效",
@@ -471,6 +468,8 @@ export const chat = {
   "chat.session.error.cannotSetModel": "工作流 / 自动化会话不能修改模型",
   "chat.session.error.automationCannotSetModel": "自动化任务的会话不能修改模型",
   "chat.session.error.cannotSwitchWorkspace": "工作流 / 自动化会话不能切换工作区",
+  "chat.session.error.importHistoryFailed":
+    "切换工作区前导入旧会话历史失败：{{error}}",
   "chat.session.error.runningCannotSwitchWorkspace":
     "会话正在运行，请先停止再切换工作区",
   "chat.session.marker.switchedWorkspace":

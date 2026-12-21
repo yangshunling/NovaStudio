@@ -21,8 +21,8 @@ import {
 import { useT } from "../../i18n";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import { toast } from "../../stores/toast";
-import { confirmDialog } from "../../stores/confirm";
 import { useUnsavedGuard } from "../../lib/unsaved-guard";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { toMessage } from "../../lib/utils";
 
 interface TodoEditorDialogProps {
@@ -91,20 +91,12 @@ export function TodoEditorDialog({
   });
 
   /** 遮罩 / Esc / 取消按钮：有未保存修改时先确认，避免误触丢内容 */
-  const requestClose = async () => {
-    if (busy) return;
-    if (!dirty) {
-      onClose();
-      return;
-    }
-    const confirmed = await confirmDialog({
-      title: t("common.discardTitle"),
-      message: t("todos.editor.discardMessage"),
-      confirmLabel: t("common.discardConfirm"),
-      tone: "danger",
-    });
-    if (confirmed) onClose();
-  };
+  const requestClose = useDiscardGuard({
+    busy,
+    dirty,
+    message: t("todos.editor.discardMessage"),
+    onClose,
+  });
 
   const submit = async () => {
     const value = title.trim();
@@ -220,7 +212,7 @@ export function TodoEditorDialog({
       </div>
 
       <DialogActions>
-        <Button onClick={() => void requestClose()}>
+        <Button onClick={() => void requestClose()} disabled={busy}>
           {t("common.cancel")}
         </Button>
         <Button

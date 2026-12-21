@@ -29,7 +29,7 @@ import { toast } from "../../stores/toast";
 import { Button } from "../ui/Button";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { EmptyState, ErrorState } from "../ui/EmptyState";
-import { Field, TextInput } from "../ui/Field";
+import { Field, TextInput, FORM_INPUT_CLASS } from "../ui/Field";
 import { CARD_BASE } from "../asset/AssetUi";
 import { MarkdownRenderer } from "../ui/MarkdownRenderer";
 import { OptionChips } from "../ui/OptionChips";
@@ -366,6 +366,7 @@ export function WeeklyReportDialog({
             <Select
               value={period}
               onChange={(value) => setPeriod(value as ReportPeriod)}
+              className={FORM_INPUT_CLASS}
               options={PERIOD_OPTIONS.map((option) => ({
                 value: option.value,
                 label: t(option.labelKey),

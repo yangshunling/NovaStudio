@@ -59,7 +59,7 @@ export function TaskCard({
   return (
     <div
       aria-busy={pending ? true : undefined}
-      className="group relative rounded-xl border border-border bg-surface-2/40 p-card transition-[translate,border-color,box-shadow] hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-shadow-sm)]"
+      className="group relative rounded-xl border border-border bg-surface-2/40 p-card transition-[translate,border-color,box-shadow] duration-[var(--c-motion-base)] ease-enter active:scale-[0.99] hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-hover-shadow,var(--c-shadow-sm))]"
     >
       {/* 状态点 + Prompt — 右侧留出操作按钮空间。
           查看详情放在独立的按钮里，避免在 role="button" 卡片内嵌套其它按钮。 */}

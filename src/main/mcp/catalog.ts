@@ -28,6 +28,7 @@ import type {
 import { getDbContext } from "../db/default-context";
 import { listDigitalEmployees, updateEmployeeBindings } from "../db/repositories/employees";
 import { createCachedList } from "../utils/cached-list";
+import { stripAssetOrigin } from "../employees/assets";
 import {
   claudeUserConfigPath,
   readClaudeMcpServers,
@@ -83,17 +84,24 @@ function normalizeTransport(value: unknown, url: string): McpTransport {
   return url.trim() ? "http" : "stdio";
 }
 
+/** 只有名称像密钥的字段才需要按「含字面量密钥」提醒（NODE_ENV 等普通配置不算） */
+const SECRET_NAME_PATTERN =
+  /(api[-_]?key|token|secret|pass(word|wd)?|credential|cookie|authorization|private[-_]?key|(^|[-_])auth([-_]|$))/i;
+
 /**
  * 是否包含字面量密钥。
- * 只要值里用到了 ${VAR} 占位符就视为由环境注入（例如 `Bearer ${TOKEN}`），
- * 不标「含密钥」；完全字面量的值才提示用户。
+ * 字段名像密钥，且值里没有 ${VAR} 占位符（例如 `Bearer ${TOKEN}`）时才提示；
+ * 完全字面量的值才标「含密钥」。
  */
 function hasLiteralSecrets(
   env: Record<string, string>,
   headers: Record<string, string>,
 ): boolean {
-  return [...Object.values(env), ...Object.values(headers)].some(
-    (value) => value.trim() !== "" && !/\$\{[^}]+\}/.test(value),
+  return [...Object.entries(env), ...Object.entries(headers)].some(
+    ([key, value]) =>
+      SECRET_NAME_PATTERN.test(key) &&
+      value.trim() !== "" &&
+      !/\$\{[^}]+\}/.test(value),
   );
 }
 
@@ -418,9 +426,7 @@ function remapEmployeeMcpRefs(oldName: string, newName: string): void {
   for (const employee of listDigitalEmployees(getDbContext())) {
     let changed = false;
     const next = employee.mcpServers.map((ref) => {
-      const key = ref.assetId.includes(":")
-        ? ref.assetId.slice(ref.assetId.indexOf(":") + 1)
-        : ref.assetId || ref.name;
+      const key = stripAssetOrigin(ref.assetId || ref.name);
       if (key !== oldName) return ref;
       changed = true;
       return { ...ref, assetId: `${SOURCE}:${newName}`, name: newName };
@@ -502,9 +508,7 @@ export async function saveMcpDefinition(
 function dropEmployeeMcpRefs(name: string): void {
   for (const employee of listDigitalEmployees(getDbContext())) {
     const next = employee.mcpServers.filter((ref) => {
-      const key = ref.assetId.includes(":")
-        ? ref.assetId.slice(ref.assetId.indexOf(":") + 1)
-        : ref.assetId || ref.name;
+      const key = stripAssetOrigin(ref.assetId || ref.name);
       return key !== name;
     });
     if (next.length === employee.mcpServers.length) continue;

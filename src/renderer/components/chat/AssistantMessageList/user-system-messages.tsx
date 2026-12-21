@@ -9,10 +9,13 @@ import {
 import { Pencil } from "lucide-react";
 import type { ReferenceKind } from "@shared/types";
 import { useChatStore } from "../../../stores/chat";
+import { useComposerDraftsStore } from "../../../stores/composerDrafts";
+import { confirmDialog } from "../../../stores/confirm";
 import { requestComposerFocus } from "../../../lib/chat-events";
 import { EmojiText } from "../../ui/Emoji";
 import { NovaAvatar } from "../../ui/MessageAvatar";
 import { UserBubble } from "../../ui/UserBubble";
+import { TextButton } from "../../ui/TextButton";
 import { ReferenceBlock } from "../ReferenceBlock";
 import { useT } from "../../../i18n";
 import {
@@ -20,6 +23,7 @@ import {
   MESSAGE_ACTION_CLASS,
   MESSAGE_ACTION_REVEAL,
 } from "./message-actions";
+import { useChatThread } from "./thread-context";
 
 /** 新消息入场的判定窗口 */
 const FRESH_MESSAGE_MS = 1500;
@@ -42,24 +46,35 @@ export function UserMessage() {
   const t = useT();
   const fresh = useFreshMessage();
   /** 团队群聊里用户消息不提供编辑 / 复制操作，保持消息流简洁 */
-  const isGroupChat = useChatStore(
-    (s) =>
-      s.sessions.find((item) => item.id === s.currentSessionId)?.source ===
-      "group",
-  );
+  const { isGroupChat } = useChatThread();
   const text = useAuiState((s) =>
     s.message.content
       .map((part) => (part.type === "text" ? part.text : ""))
       .filter(Boolean)
       .join("\n\n"),
   );
-  const editInComposer = () => {
+  const editInComposer = async () => {
     if (!text.trim()) return;
     const state = useChatStore.getState();
-    state.setDraft(
-      state.currentSessionId ?? "__new__",
-      text,
-    );
+    const key = state.currentSessionId ?? "__new__";
+    const existing = state.draftsBySession[key] ?? "";
+    const attachments = useComposerDraftsStore.getState();
+    const hasAttachments =
+      (attachments.imagesByKey[key]?.length ?? 0) > 0 ||
+      (attachments.referencesByKey[key]?.length ?? 0) > 0;
+    // 当前输入框里已有未发送内容时先确认，避免直接覆盖用户正在写的内容
+    if ((existing.trim() && existing !== text) || hasAttachments) {
+      const confirmed = await confirmDialog({
+        title: t("chat.session.discardDraftTitle"),
+        message: t("chat.session.discardDraftMessage"),
+        confirmLabel: t("chat.session.discardDraftConfirm"),
+        tone: "danger",
+      });
+      if (!confirmed) return;
+    }
+    // 清掉当前草稿的附件，避免旧图片 / 引用被带进这次编辑
+    attachments.clearDraft(key);
+    state.setDraft(key, text);
     requestComposerFocus();
   };
 
@@ -81,16 +96,15 @@ export function UserMessage() {
         <div className="mt-2 flex w-full items-center justify-end gap-1">
           {text.trim() && (
             <div className={MESSAGE_ACTION_REVEAL}>
-              <button
-                type="button"
-                onClick={editInComposer}
+              <TextButton
+                onClick={() => void editInComposer()}
                 title={t("chat.messages.editTitle")}
                 aria-label={t("chat.messages.editAria")}
+                icon={<Pencil className="h-3.5 w-3.5" />}
                 className={MESSAGE_ACTION_CLASS}
               >
-                <Pencil className="h-3.5 w-3.5" />
-                <span>{t("chat.messages.edit")}</span>
-              </button>
+                {t("chat.messages.edit")}
+              </TextButton>
             </div>
           )}
           <CopyMessageButton title={t("chat.messages.copyMessageTitle")} />
@@ -156,10 +170,10 @@ function SystemTextPart() {
 }
 
 /** system 消息只有纯文本，保持引用稳定以命中 assistant-ui 的 components 缓存 */
-export const SYSTEM_PART_COMPONENTS = { Text: SystemTextPart };
+const SYSTEM_PART_COMPONENTS = { Text: SystemTextPart };
 
 /** 用户消息的 part 表：正文 + 随消息发送的图片 */
-export const USER_PART_COMPONENTS = {
+const USER_PART_COMPONENTS = {
   Text: UserTextPart,
   Image: UserImagePart,
   data: {

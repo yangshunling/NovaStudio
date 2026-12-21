@@ -9,6 +9,8 @@
 import { ipc } from "../../lib/ipc";
 import { newId } from "../../lib/utils";
 import { t } from "../../i18n";
+import { NEW_SESSION_DRAFT_KEY } from "./constants";
+import { useComposerDraftsStore } from "../composerDrafts";
 import type { AgentInfo } from "@shared/contracts/agent";
 import type {
   AgentEvent,
@@ -38,11 +40,11 @@ export interface QueuedMessage {
   references?: DisplayReference[];
   createdAt: number;
   /**
-   * 入队时选定的回答者，出队时按这个值发送（仅团队群聊使用）。
-   * undefined = 自动路由；null = 通用助手；string = 指定成员。
-   * 普通会话恒为 null。
+   * 入队时选定的 @ 目标列表，出队时按这个值发送（仅团队群聊使用）。
+   * undefined = 自动路由；元素 null = 通用助手；string = 指定成员。
+   * 普通会话恒为 undefined。
    */
-  employeeId: string | null | undefined;
+  employeeIds?: Array<string | null>;
   /** 群聊直接指派时随用户消息展示的乐观指派结论 */
   groupAssignment?: GroupAssignmentMeta;
 }
@@ -51,7 +53,8 @@ export interface QueuedMessage {
 export const EMPTY_QUEUE: readonly QueuedMessage[] = Object.freeze([]);
 
 /** 协调器需要读写的 store 切片（与 ChatState 结构兼容） */
-export interface ChatQueueState {
+interface ChatQueueState {
+  draftsBySession: Record<string, string>;
   messagesBySession: Record<string, Message[]>;
   streamingBySession: Record<string, boolean>;
   stoppingBySession: Record<string, boolean>;
@@ -71,16 +74,16 @@ export interface ChatQueueState {
   loadSessions: () => Promise<void>;
 }
 
-export type QueueStateUpdate =
+type QueueStateUpdate =
   | Partial<ChatQueueState>
   | ((state: ChatQueueState) => Partial<ChatQueueState>);
 
-export interface QueueCoordinatorDeps {
+interface QueueCoordinatorDeps {
   getState: () => ChatQueueState;
   setState: (update: QueueStateUpdate) => void;
 }
 
-export interface DispatchPromptOptions {
+interface DispatchPromptOptions {
   reuseUserMessageId?: string;
   skipUserRecord?: boolean;
   /** 群聊：显式指派（@ 成员）时写在乐观用户消息上的结论 */
@@ -197,7 +200,7 @@ export class QueueCoordinator {
   async dispatchPrompt(
     sessionId: string,
     prompt: string,
-    employeeId: string | null | undefined,
+    employeeIds: Array<string | null> | undefined,
     images?: InputImage[],
     display?: string,
     references?: DisplayReference[],
@@ -248,16 +251,16 @@ export class QueueCoordinator {
     // 本轮回答者：事件流回来时据此给新建的 assistant 消息打归属
     this.setActiveEmployee(
       sessionId,
-      employeeId ?? null,
+      employeeIds?.[0] ?? null,
       options?.optimisticAssignment?.targetSnapshot ?? null,
     );
 
     try {
-      // 回答者随消息一起传入：队列里的消息始终用入队时选定的员工
+      // @ 目标列表随消息一起传入：队列里的消息始终用入队时选定的目标
       const result = await ipc.sendAgent(
         sessionId,
         prompt,
-        employeeId,
+        employeeIds,
         images,
         display,
         references,
@@ -304,7 +307,7 @@ export class QueueCoordinator {
               role: "assistant",
               content: [{ type: "error", message: String(err) }],
               timestamp: Date.now(),
-              employeeId: employeeId ?? null,
+              employeeId: employeeIds?.[0] ?? null,
             },
           ],
         },
@@ -337,7 +340,7 @@ export class QueueCoordinator {
     void this.dispatchPrompt(
       sessionId,
       head.prompt,
-      head.employeeId,
+      head.employeeIds,
       head.images,
       head.display,
       head.references,
@@ -356,7 +359,7 @@ export class QueueCoordinator {
    */
   deliverToSession(
     sessionId: string,
-    employeeId: string | null | undefined,
+    employeeIds: Array<string | null> | undefined,
     prompt: string,
     images?: InputImage[],
     display?: string,
@@ -392,7 +395,7 @@ export class QueueCoordinator {
               // 展示正文允许为空（只有引用块）；暂存区自行做兜底文案
               display: display ?? prompt,
               createdAt: Date.now(),
-              employeeId,
+              employeeIds,
               ...(groupAssignment ? { groupAssignment } : {}),
             },
           ],
@@ -406,7 +409,7 @@ export class QueueCoordinator {
     return this.dispatchPrompt(
       sessionId,
       prompt,
-      employeeId,
+      employeeIds,
       images,
       display,
       references,
@@ -432,7 +435,7 @@ export class QueueCoordinator {
     display?: string,
     images?: InputImage[],
     references?: DisplayReference[],
-    groupTarget?: string | null,
+    groupTargets?: Array<string | null>,
   ): Promise<void> {
     const state = this.getState();
     const currentId = state.currentSessionId;
@@ -442,18 +445,27 @@ export class QueueCoordinator {
       const isGroup = session?.source === "group";
       /*
        * 普通会话固定由默认回答者回复（不绑定数字员工）。
-       * 群聊：groupTarget 为 undefined 表示自动路由（通用助手先判断），
-       * null 表示 @通用助手，string 表示 @ 指定成员。
+       * 群聊：groupTargets 为 undefined 表示自动路由（通用助手先判断），
+       * 数组按顺序列出全部 @ 目标（null 表示通用助手）。
        */
-      const employeeId = isGroup ? groupTarget : null;
+      const employeeIds =
+        isGroup && groupTargets && groupTargets.length > 0
+          ? groupTargets
+          : undefined;
       const groupAssignment: GroupAssignmentMeta | undefined =
-        isGroup && groupTarget !== undefined
-          ? { targetEmployeeId: groupTarget, routedBy: "mention" }
+        isGroup && employeeIds
+          ? {
+              targetEmployeeId: employeeIds[0] ?? null,
+              ...(employeeIds.length > 1
+                ? { targetEmployeeIds: employeeIds }
+                : {}),
+              routedBy: "mention",
+            }
           : undefined;
 
       await this.deliverToSession(
         currentId,
-        employeeId,
+        employeeIds,
         prompt,
         images,
         display,
@@ -496,21 +508,45 @@ export class QueueCoordinator {
         )
         .then((session) => {
           const sessionId = session.id;
-          this.setState((s) => ({
-            /*
-             * 仅在用户还没选中别的会话时才把视图切到新会话：
-             * 创建请求期间用户可能已经点开了另一条历史会话，
-             * 无条件覆盖 currentSessionId 会把界面强行拽走。
-             */
-            ...(s.currentSessionId === null
-              ? {
-                  currentSessionId: sessionId,
-                  currentProjectId: session.projectId,
-                }
-              : {}),
-            messagesBySession: { ...s.messagesBySession, [sessionId]: [] },
-            streamingBySession: { ...s.streamingBySession, [sessionId]: false },
-          }));
+          // 创建期间用户可能已在新会话输入框里继续写字 / 贴图：切到新会话时带上
+          const willSwitch = this.getState().currentSessionId === null;
+          this.setState((s) => {
+            const draftsBySession = { ...s.draftsBySession };
+            if (willSwitch && NEW_SESSION_DRAFT_KEY in draftsBySession) {
+              draftsBySession[sessionId] = draftsBySession[NEW_SESSION_DRAFT_KEY];
+              delete draftsBySession[NEW_SESSION_DRAFT_KEY];
+            }
+            return {
+              /*
+               * 仅在用户还没选中别的会话时才把视图切到新会话：
+               * 创建请求期间用户可能已经点开了另一条历史会话，
+               * 无条件覆盖 currentSessionId 会把界面强行拽走。
+               */
+              ...(s.currentSessionId === null
+                ? {
+                    currentSessionId: sessionId,
+                    currentProjectId: session.projectId,
+                  }
+                : {}),
+              draftsBySession,
+              messagesBySession: { ...s.messagesBySession, [sessionId]: [] },
+              streamingBySession: { ...s.streamingBySession, [sessionId]: false },
+            };
+          });
+          if (willSwitch) {
+            const composer = useComposerDraftsStore.getState();
+            const leftoverImages = composer.imagesByKey[NEW_SESSION_DRAFT_KEY];
+            const leftoverRefs = composer.referencesByKey[NEW_SESSION_DRAFT_KEY];
+            if (leftoverImages?.length) {
+              useComposerDraftsStore.getState().setImages(sessionId, leftoverImages);
+            }
+            if (leftoverRefs?.length) {
+              useComposerDraftsStore.getState().setReferences(sessionId, leftoverRefs);
+            }
+            if (leftoverImages?.length || leftoverRefs?.length) {
+              useComposerDraftsStore.getState().clearDraft(NEW_SESSION_DRAFT_KEY);
+            }
+          }
           // 立即刷新会话列表，让新会话出现（不等跑完）
           void this.getState()
             .loadSessions()
@@ -536,7 +572,7 @@ export class QueueCoordinator {
     // 并发首条消息可能撞上第一条已经开始的运行：统一投递逻辑会把它排进暂存区。
     await this.deliverToSession(
       sessionId,
-      null,
+      undefined,
       prompt,
       images,
       display,

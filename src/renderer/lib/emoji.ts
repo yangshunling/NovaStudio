@@ -12,7 +12,7 @@ import {
   type EmojiEntry,
 } from "./emoji-catalog.ts";
 
-export type { EmojiCategoryId, EmojiEntry } from "./emoji-catalog.ts";
+export type { EmojiEntry } from "./emoji-catalog.ts";
 
 const EMOJI_BY_KEY = new Map<string, EmojiEntry>();
 for (const entry of EMOJI_ENTRIES) {
@@ -54,7 +54,7 @@ export function findEmoji(sequence: string): EmojiEntry | undefined {
   return undefined;
 }
 
-export type EmojiSegment =
+type EmojiSegment =
   | { readonly type: "text"; readonly text: string }
   | { readonly type: "emoji"; readonly text: string; readonly entry: EmojiEntry };
 

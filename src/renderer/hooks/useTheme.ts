@@ -11,12 +11,15 @@
 
 import { create } from "zustand";
 import { ipc } from "../lib/ipc";
-import { DEFAULT_SETTINGS } from "@shared/types";
+import { DEFAULT_SETTINGS, type AppSettings } from "@shared/types";
 import type { SkinVariant } from "@shared/contracts/skin";
 import { SKIN_ID_ALIASES } from "@shared/skin-default";
 import { defaultSkinId, getSkin, hasSkin, skins } from "../skins/registry";
-import { fontFamilyCss } from "../skins/typography";
+import { fontFamilyCss, isSystemFontFamily } from "../skins/typography";
 import { KEY_SKIN, readJson, writeJson } from "../storage";
+import { errorMessage } from "@shared/error";
+import { t } from "../i18n";
+import { toast } from "../stores/toast";
 
 /** 启动缓存键（只缓存皮肤与字号，真值仍在主进程设置里） */
 const CACHE_KEY = KEY_SKIN;
@@ -94,7 +97,7 @@ function applyChatFontSize(px: number): void {
  */
 function applyFontFamily(value: string): void {
   const root = document.documentElement;
-  if (!value || value === "system") {
+  if (isSystemFontFamily(value)) {
     root.style.removeProperty("--c-font-sans");
     return;
   }
@@ -172,7 +175,50 @@ function readCache(): {
 
 const cached = readCache();
 
-const useThemeStore = create<SkinState>((set, get) => ({
+const useThemeStore = create<SkinState>((set, get) => {
+  const visualState = () => ({
+    currentTheme: get().currentTheme,
+    fontSize: get().fontSize,
+    chatFontSize: get().chatFontSize,
+    fontFamily: get().fontFamily,
+  });
+  const applyVisual = (value: ReturnType<typeof visualState>) => {
+    applyTheme(getSkin(value.currentTheme));
+    applyFontSize(value.fontSize);
+    applyChatFontSize(value.chatFontSize);
+    applyFontFamily(value.fontFamily);
+    writeCache(
+      value.currentTheme,
+      value.fontSize,
+      value.chatFontSize,
+      value.fontFamily,
+    );
+  };
+  /**
+   * 乐观应用视觉设置并持久化；写主进程失败时回滚界面与缓存并提示。
+   * 避免只吞掉 IPC 错误导致界面与设置库不一致。
+   */
+  const persistVisual = async (
+    patch: Partial<
+      Pick<AppSettings, "theme" | "fontSize" | "chatFontSize" | "fontFamily">
+    >,
+    next: Partial<
+      Pick<SkinState, "currentTheme" | "fontSize" | "chatFontSize" | "fontFamily">
+    >,
+  ) => {
+    const previous = visualState();
+    set(next);
+    applyVisual(visualState());
+    try {
+      await ipc.setSettings(patch);
+    } catch (err) {
+      set(previous);
+      applyVisual(previous);
+      toast.error(errorMessage(err) || t("chat.settings.saveFailed"));
+    }
+  };
+
+  return {
   currentTheme: cached.currentTheme,
   fontSize: cached.fontSize,
   chatFontSize: cached.chatFontSize,
@@ -188,7 +234,7 @@ const useThemeStore = create<SkinState>((set, get) => ({
      */
     const theme = resolveSkinId(settings.theme);
     if (settings.theme && settings.theme !== theme) {
-      void ipc.setSettings({ theme });
+      void ipc.setSettings({ theme }).catch(() => {});
     }
     const fontSize =
       settings.fontSize && settings.fontSize > 0
@@ -219,40 +265,24 @@ const useThemeStore = create<SkinState>((set, get) => ({
 
   setTheme: (id) => {
     if (!hasSkin(id)) return;
-    set({ currentTheme: id });
-    applyTheme(getSkin(id));
-    writeCache(id, get().fontSize, get().chatFontSize, get().fontFamily);
-    void ipc.setSettings({ theme: id });
+    void persistVisual({ theme: id }, { currentTheme: id });
   },
 
   setFontSize: (px) => {
     if (!(px > 0)) return;
-    set({ fontSize: px });
-    applyFontSize(px);
-    writeCache(get().currentTheme, px, get().chatFontSize, get().fontFamily);
-    void ipc.setSettings({ fontSize: px });
+    void persistVisual({ fontSize: px }, { fontSize: px });
   },
 
   setChatFontSize: (px) => {
     if (!(px > 0)) return;
-    set({ chatFontSize: px });
-    applyChatFontSize(px);
-    writeCache(get().currentTheme, get().fontSize, px, get().fontFamily);
-    void ipc.setSettings({ chatFontSize: px });
+    void persistVisual({ chatFontSize: px }, { chatFontSize: px });
   },
 
   setFontFamily: (id) => {
-    set({ fontFamily: id });
-    applyFontFamily(id);
-    writeCache(
-      get().currentTheme,
-      get().fontSize,
-      get().chatFontSize,
-      id,
-    );
-    void ipc.setSettings({ fontFamily: id });
+    void persistVisual({ fontFamily: id }, { fontFamily: id });
   },
-}));
+  };
+});
 
 // 首次渲染前应用缓存值，避免无主题变量的 FOUC
 applyTheme(getSkin(useThemeStore.getState().currentTheme));

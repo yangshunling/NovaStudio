@@ -13,7 +13,7 @@
 
 import type { LucideIcon } from "lucide-react";
 
-export type AccentToneKey = "accent" | "teal" | "amber" | "rose" | "moss" | "sky";
+type AccentToneKey = "accent" | "teal" | "amber" | "rose" | "moss" | "sky";
 
 export interface AccentTone {
   icon: string;
@@ -129,11 +129,11 @@ export function AccentCardDecor({
       />
       <span
         aria-hidden
-        className={`pointer-events-none absolute -right-12 -top-14 h-36 w-36 rounded-full opacity-40 blur-3xl transition-opacity duration-300 group-hover:opacity-70 ${tone.glow}`}
+        className={`pointer-events-none absolute -right-12 -top-14 h-36 w-36 rounded-full opacity-40 blur-3xl transition-opacity duration-[var(--c-motion-slow)] group-hover:opacity-70 ${tone.glow}`}
       />
       <Icon
         aria-hidden
-        className={`pointer-events-none absolute -bottom-5 -right-3 h-24 w-24 opacity-[0.06] transition-opacity duration-300 group-hover:opacity-[0.1] ${tone.text}`}
+        className={`pointer-events-none absolute -bottom-5 -right-3 h-24 w-24 opacity-[0.06] transition-opacity duration-[var(--c-motion-slow)] group-hover:opacity-[0.1] ${tone.text}`}
       />
     </>
   );

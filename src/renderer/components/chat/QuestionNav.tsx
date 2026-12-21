@@ -23,11 +23,11 @@ import {
 } from "../../lib/chat-scroll";
 
 /**
- * 置顶 / 到底部箭头：浅色圆片 + 细描边，hover 只提升一档表面，
+ * 置顶 / 到底部箭头：裸图标 + 悬停浅表面，不套外圈，
  * 到达边缘时褪成透明（disabled:pointer-events-none 保证不挡消息点击）。
  */
 const ARROW_CLASS =
-  "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border bg-surface/85 text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:scale-95 disabled:pointer-events-none disabled:border-transparent disabled:bg-transparent disabled:text-text-muted/25";
+  "ui-press flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-hover hover:text-text disabled:pointer-events-none disabled:bg-transparent disabled:text-text-muted/25";
 
 export function QuestionNav() {
   const t = useT();
@@ -174,15 +174,24 @@ export function QuestionNav() {
     viewport.addEventListener("scroll", onScroll, { passive: true });
     /*
      * 历史回放 / 流式追加会让消息节点晚于本次 effect 出现，观察到变化再算一次。
-     * 流式 Markdown 重渲染会产生大量 mutation，必须像滚动一样按帧合并，
-     * 否则每次 DOM 变更都同步执行一轮全量 getBoundingClientRect 测量。
+     * 流式 Markdown 重渲染会产生大量 mutation，若按帧触发等于持续强制同步布局；
+     * 这里用 120ms 节流，既保证新消息出现后导航及时更新，又不和流式渲染抢主线程。
      */
-    const observer = new MutationObserver(onScroll);
+    let mutationTimer: number | null = null;
+    const onMutation = () => {
+      if (mutationTimer !== null) return;
+      mutationTimer = window.setTimeout(() => {
+        mutationTimer = null;
+        update();
+      }, 120);
+    };
+    const observer = new MutationObserver(onMutation);
     observer.observe(viewport, { childList: true, subtree: true });
 
     return () => {
       viewport.removeEventListener("scroll", onScroll);
       cancelAnimationFrame(frame);
+      if (mutationTimer !== null) window.clearTimeout(mutationTimer);
       observer.disconnect();
     };
   }, [sessionId, idsKey]);
@@ -237,7 +246,7 @@ export function QuestionNav() {
         onClick={jumpToTop}
         className={ARROW_CLASS}
       >
-        <ChevronsUp className="h-3.5 w-3.5" />
+        <ChevronsUp className="h-4 w-4" />
       </button>
 
       {/* 提问很多时只让中间索引滚动，上下箭头始终固定 */}
@@ -284,7 +293,7 @@ export function QuestionNav() {
         onClick={jumpToBottom}
         className={ARROW_CLASS}
       >
-        <ChevronsDown className="h-3.5 w-3.5" />
+        <ChevronsDown className="h-4 w-4" />
       </button>
     </div>
   );

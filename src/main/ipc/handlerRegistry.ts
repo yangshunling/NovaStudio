@@ -93,6 +93,7 @@ export const HANDLER_REGISTRY = {
   "window:toggleMaximize": "window",
   "window:close": "window",
   "window:state": "window",
+  "window:editCommand": "window",
   "app:info": "app",
   "app:unsaved:answer": "unsaved",
   "app:unsaved:saveResult": "unsaved",

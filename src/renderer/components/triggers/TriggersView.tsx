@@ -27,6 +27,8 @@ import { useT } from "../../i18n";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import type { TranslationKey } from "@shared/i18n";
 import { useIpcSubscription } from "../../hooks/useIpcSubscription";
+import { usePendingActions } from "../../hooks/usePendingActions";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { EmptyBlock, EmptyState, ErrorState, FilterEmpty } from "../ui/EmptyState";
 import { SkeletonCardGrid } from "../ui/Skeleton";
 import { Page, PageBody, PageHeader } from "../ui/Page";
@@ -48,12 +50,13 @@ import { IconButton } from "../ui/IconButton";
 import { Field, TextArea, TextInput } from "../ui/Field";
 import { Toggle } from "../ui/Toggle";
 import { SearchInput } from "../ui/SearchInput";
+import { Checkbox } from "../ui/Checkbox";
 import {
   describeTriggerSchedule,
   sortWeekdays,
   TRIGGER_INTERVAL_MAX,
   TRIGGER_INTERVAL_MIN,
-  TRIGGER_WEEKDAYS,
+  TRIGGER_WEEKDAY_VALUES,
 } from "@shared/trigger-schedule";
 import type {
   Workflow,
@@ -126,8 +129,11 @@ export function TriggersView() {
   const [bindingSaving, setBindingSaving] = useState(false);
   const [bindingQuery, setBindingQuery] = useState("");
   /** 正在切换启停状态的触发器 id：请求期间禁用开关，防止连点竞态 */
-  const togglingRef = useRef<Set<string>>(new Set());
-  const [togglingIds, setTogglingIds] = useState<Record<string, boolean>>({});
+  const {
+    pending: togglingIds,
+    begin: beginToggle,
+    end: endToggle,
+  } = usePendingActions<"toggle">();
 
   // 调度器触发后会推送新的 lastFiredAt / nextFireAt，直接就地更新卡片
   useIpcSubscription("triggers:updated", (updated) => {
@@ -160,22 +166,25 @@ export function TriggersView() {
       const created = await ipc.createTrigger(draft);
       setTriggers((current) => [created, ...current]);
       toast.success(t("triggers.created"));
-    } else if (editing) {
-      const updated = await ipc.updateTrigger(editing.id, draft);
-      if (updated) {
-        setTriggers((current) =>
-          current.map((item) => (item.id === updated.id ? updated : item)),
-        );
-        toast.success(t("triggers.saved"));
-      }
+      setEditing(null);
+      return;
     }
-    setEditing(null);
+    if (editing) {
+      const updated = await ipc.updateTrigger(editing.id, draft);
+      if (!updated) {
+        // 抛给 TriggerDialog 统一提示，保留弹窗与已填内容，避免静默丢失
+        throw new Error(t("common.recordGone"));
+      }
+      setTriggers((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      toast.success(t("triggers.saved"));
+      setEditing(null);
+    }
   };
 
   const toggleTrigger = async (trigger: WorkflowTrigger, enabled: boolean) => {
-    if (togglingRef.current.has(trigger.id)) return;
-    togglingRef.current.add(trigger.id);
-    setTogglingIds((current) => ({ ...current, [trigger.id]: true }));
+    if (!beginToggle(trigger.id, "toggle")) return;
     try {
       const updated = await ipc.updateTrigger(trigger.id, {
         title: trigger.title,
@@ -199,12 +208,7 @@ export function TriggersView() {
       // 保持原状态（未乐观更新），只需提示失败原因
       toast.error(toMessage(err), 5000);
     } finally {
-      togglingRef.current.delete(trigger.id);
-      setTogglingIds((current) => {
-        const next = { ...current };
-        delete next[trigger.id];
-        return next;
-      });
+      endToggle(trigger.id);
     }
   };
 
@@ -235,14 +239,38 @@ export function TriggersView() {
     }
   };
 
+  const bindingInitialRef = useRef<string[]>([]);
   const openBindings = (trigger: WorkflowTrigger) => {
+    const initialIds = bindings
+      .filter((binding) => binding.triggerId === trigger.id)
+      .map((binding) => binding.workflowId);
+    bindingInitialRef.current = initialIds;
     setBindingTarget(trigger);
     setBindingQuery("");
-    setBindingWorkflowIds(
-      bindings
-        .filter((binding) => binding.triggerId === trigger.id)
-        .map((binding) => binding.workflowId),
-    );
+    setBindingWorkflowIds(initialIds);
+  };
+
+  const bindingDirty =
+    bindingTarget !== null &&
+    (bindingWorkflowIds.length !== bindingInitialRef.current.length ||
+      bindingWorkflowIds.some(
+        (id) => !bindingInitialRef.current.includes(id),
+      ));
+
+  /** 绑定弹窗关闭前确认：改过勾选但未保存时不能静默丢弃 */
+  const requestBindingClose = async () => {
+    if (bindingSaving) return;
+    if (!bindingDirty) {
+      setBindingTarget(null);
+      return;
+    }
+    const confirmed = await confirmDialog({
+      title: t("common.discardTitle"),
+      message: t("triggers.discardMessage"),
+      confirmLabel: t("common.discardConfirm"),
+      tone: "danger",
+    });
+    if (confirmed) setBindingTarget(null);
   };
 
   const toggleBinding = (workflowId: string) => {
@@ -359,6 +387,7 @@ export function TriggersView() {
       <Dialog
         open={bindingTarget !== null}
         onClose={() => setBindingTarget(null)}
+        requestClose={requestBindingClose}
         title={
           bindingTarget
             ? t("triggers.bindTitleWithName", { title: bindingTarget.title })
@@ -376,6 +405,7 @@ export function TriggersView() {
         ) : (
           <>
             <SearchInput
+              autoFocus
               value={bindingQuery}
               onChange={setBindingQuery}
               placeholder={t("triggers.bindSearchPlaceholder")}
@@ -387,6 +417,7 @@ export function TriggersView() {
                 title={t("triggers.bindFilterEmpty", {
                   query: bindingQuery.trim(),
                 })}
+                onClear={() => setBindingQuery("")}
               />
             ) : (
               <div className={`${BIND_LIST_MAX_HEIGHT_CLASS} space-y-1.5 overflow-y-auto pr-0.5`}>
@@ -395,17 +426,16 @@ export function TriggersView() {
                   return (
                     <label
                       key={workflow.id}
-                      className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 transition-colors ${
+                      className={`ui-press flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 transition-colors ${
                         selected
                           ? "border-accent/50 bg-selected"
                           : "border-border bg-surface-2/40 hover:bg-surface-hover"
                       }`}
                     >
-                      <input
-                        type="checkbox"
+                      <Checkbox
+                        size="md"
                         checked={selected}
                         onChange={() => toggleBinding(workflow.id)}
-                        className={CHECKBOX_CLASS}
                       />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate ui-type-body font-medium text-text">
@@ -426,7 +456,10 @@ export function TriggersView() {
         )}
 
         <DialogActions>
-          <Button onClick={() => setBindingTarget(null)}>
+          <Button
+            onClick={() => void requestBindingClose()}
+            disabled={bindingSaving}
+          >
             {t("common.cancel")}
           </Button>
           <Button
@@ -445,8 +478,6 @@ export function TriggersView() {
 
 /** 绑定列表滚动区高度上限 */
 const BIND_LIST_MAX_HEIGHT_CLASS = "max-h-80";
-/** 原生 checkbox 统一尺寸与强调色 */
-const CHECKBOX_CLASS = "h-4 w-4 shrink-0 accent-accent";
 
 // ============================================================================
 // 卡片
@@ -788,20 +819,12 @@ function TriggerDialog({
   };
 
   /** 遮罩 / Esc / 取消：有未保存修改时先确认 */
-  const requestClose = async () => {
-    if (busy) return;
-    if (!dirty) {
-      onClose();
-      return;
-    }
-    const confirmed = await confirmDialog({
-      title: t("common.discardTitle"),
-      message: t("triggers.discardMessage"),
-      confirmLabel: t("common.discardConfirm"),
-      tone: "danger",
-    });
-    if (confirmed) onClose();
-  };
+  const requestClose = useDiscardGuard({
+    busy,
+    dirty,
+    message: t("triggers.discardMessage"),
+    onClose,
+  });
 
   const kindHint =
     KIND_OPTIONS.find((item) => item.kind === kind)?.hintKey ?? null;
@@ -934,11 +957,9 @@ function TriggerDialog({
                   <OptionChips
                     mode="multi"
                     size="md"
-                    items={TRIGGER_WEEKDAYS.map((day) => ({
-                      id: day.value,
-                      label: t(
-                        `trigger.weekday.${day.value}` as TranslationKey,
-                      ),
+                    items={TRIGGER_WEEKDAY_VALUES.map((day) => ({
+                      id: day,
+                      label: t(`trigger.weekday.${day}` as TranslationKey),
                     }))}
                     selected={weekdays}
                     onToggle={(id) => toggleWeekday(Number(id))}

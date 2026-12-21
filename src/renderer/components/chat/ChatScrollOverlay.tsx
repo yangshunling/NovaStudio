@@ -62,7 +62,7 @@ export function ChatScrollOverlay({ sessionId }: { sessionId: string | null }) {
           onClick={() => scrollChatToBottom()}
           tabIndex={awayFromBottom ? 0 : -1}
           aria-hidden={!awayFromBottom}
-          className={`ui-glass-strong ui-ring ui-depth flex items-center gap-1.5 rounded-full px-3 py-1.5 ui-type-sub text-text-secondary transition-[opacity,translate] duration-200 hover:text-text ${
+          className={`ui-press ui-glass-strong ui-ring ui-depth flex items-center gap-1.5 rounded-full px-3 py-1.5 ui-type-sub text-text-secondary transition-[opacity,translate] duration-[var(--c-motion-fast)] ease-[var(--c-ease-standard)] hover:text-text ${
             awayFromBottom
               ? "pointer-events-auto translate-y-0 opacity-100"
               : "pointer-events-none translate-y-1 opacity-0"

@@ -15,15 +15,15 @@ export const GIT_DEFAULT_TIMEOUT_MS = 20_000;
 /** 推送 / 拉取 / 获取要等网络，超时放宽 */
 export const GIT_REMOTE_TIMEOUT_MS = 120_000;
 /** 大仓库 status / diff / show 输出可能很大 */
-export const GIT_MAX_BUFFER = 64 * 1024 * 1024;
+const GIT_MAX_BUFFER = 64 * 1024 * 1024;
 
-export interface GitRunOptions {
+interface GitRunOptions {
   timeoutMs?: number;
   maxBuffer?: number;
   extraEnv?: NodeJS.ProcessEnv;
 }
 
-export interface GitRunResult {
+interface GitRunResult {
   ok: boolean;
   code: number;
   stdout: string;
@@ -79,7 +79,7 @@ export function runGit(
   });
 }
 
-export interface WorkspaceRoot {
+interface WorkspaceRoot {
   /** 解析真实路径后的仓库根目录 */
   realRoot: string;
   /** 工作区相对仓库根目录的 POSIX 前缀；工作区就是仓库根时为空字符串 */

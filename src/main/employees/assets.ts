@@ -21,7 +21,7 @@ import { claudeSkillsDir, readClaudeMcpServers } from "../agents/claude/config";
 import { isInside } from "../utils/paths";
 
 /** `claude-global:<key>` / `library:<key>` → `<key>` */
-function stripAssetOrigin(value: string): string {
+export function stripAssetOrigin(value: string): string {
   const index = value.indexOf(":");
   return index >= 0 ? value.slice(index + 1) : value;
 }

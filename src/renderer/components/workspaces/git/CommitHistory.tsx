@@ -2,8 +2,8 @@
  * Git 面板左侧的最近提交历史：提交图、悬浮信息卡与提交文件清单。
  */
 
-import { memo, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
-import { createPortal } from "react-dom";
+import * as HoverCard from "@radix-ui/react-hover-card";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -131,14 +131,6 @@ const GRAPH_TONE: Record<
   },
 };
 
-/** 提交行的悬浮信息卡：定位用视口坐标，经 portal 渲染，避免被列表裁切 */
-interface CommitHoverState {
-  commit: GitCommitSummary;
-  tone: GraphTone;
-  top: number;
-  left: number;
-}
-
 /** 提交文件清单：按哈希懒加载，展开过的提交会缓存结果 */
 type CommitFilesEntry =
   | { state: "loading" }
@@ -169,9 +161,6 @@ function CommitGraph({
   const outgoing = clamp(ahead, 0, commits.length);
   const showOutgoing = outgoing > 0 && Boolean(branch);
   const rowCount = commits.length + (showOutgoing ? 1 : 0);
-
-  const [hovered, setHovered] = useState<CommitHoverState | null>(null);
-  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   /** 展开的提交（哈希）与各自的文件清单缓存 */
   const [expandedHashes, setExpandedHashes] = useState<Set<string>>(
@@ -216,7 +205,6 @@ function CommitGraph({
 
   /** 点提交行展开 / 收起文件清单；首次展开时再请求 */
   const toggleCommit = (hash: string) => {
-    setHovered(null);
     if (!expandedHashes.has(hash) && !commitFiles[hash]) {
       loadCommitFiles(hash);
     }
@@ -226,60 +214,6 @@ function CommitGraph({
       else next.add(hash);
       return next;
     });
-  };
-
-  const cancelHide = () => {
-    if (hideTimer.current !== null) {
-      clearTimeout(hideTimer.current);
-      hideTimer.current = null;
-    }
-  };
-
-  /** 留一点延迟：鼠标从提交行移进卡片时不会被立刻收起 */
-  const scheduleHide = () => {
-    cancelHide();
-    hideTimer.current = setTimeout(() => setHovered(null), 140);
-  };
-
-  useEffect(() => {
-    if (!hovered) return;
-    const dismiss = () => setHovered(null);
-    // 列表滚动 / 窗口缩放后固定定位会脱节，直接收起
-    window.addEventListener("scroll", dismiss, true);
-    window.addEventListener("resize", dismiss);
-    return () => {
-      window.removeEventListener("scroll", dismiss, true);
-      window.removeEventListener("resize", dismiss);
-    };
-  }, [hovered]);
-
-  useEffect(
-    () => () => {
-      if (hideTimer.current !== null) clearTimeout(hideTimer.current);
-    },
-    [],
-  );
-
-  const showCard = (
-    event: MouseEvent<HTMLDivElement>,
-    commit: GitCommitSummary,
-    tone: GraphTone,
-  ) => {
-    cancelHide();
-    const rect = event.currentTarget.getBoundingClientRect();
-    const width = 380;
-    const height = 240;
-    const gap = 12;
-    let left = rect.right + gap;
-    // 右侧放不下时翻到左边；顶部 / 底部都留出边距
-    if (left + width > window.innerWidth - 12) {
-      left = Math.max(12, rect.left - width - gap);
-    }
-    const top = Math.max(
-      12,
-      Math.min(rect.top - 8, window.innerHeight - height - 12),
-    );
-    setHovered({ commit, tone, top, left });
   };
 
   return (
@@ -311,6 +245,8 @@ function CommitGraph({
 
         return (
           <div key={commit.hash}>
+            <HoverCard.Root openDelay={300} closeDelay={140}>
+            <HoverCard.Trigger asChild>
             <div
               className="ws-commit-item ui-cv-row"
               data-head={isHead}
@@ -325,8 +261,6 @@ function CommitGraph({
                   toggleCommit(commit.hash);
                 }
               }}
-              onMouseEnter={(event) => showCard(event, commit, tone)}
-              onMouseLeave={scheduleHide}
             >
               <GraphRail
                 tone={tone}
@@ -350,6 +284,51 @@ function CommitGraph({
                 }`}
               />
             </div>
+            </HoverCard.Trigger>
+            <HoverCard.Portal>
+              <HoverCard.Content
+                side="right"
+                align="start"
+                sideOffset={12}
+                collisionPadding={12}
+                className="ws-commit-card ui-dropdown z-[70]"
+              >
+                <div className="ws-commit-card-head">
+                  <span className="ws-commit-card-kicker" data-tone={tone}>
+                    <span className="ws-commit-card-dot" />
+                    {tone === "outgoing"
+                      ? t("workspaces.git.unpushed")
+                      : t("workspaces.git.pushedBadge")}
+                  </span>
+                </div>
+                <p className="ws-commit-card-subject">{commit.subject}</p>
+                <div className="ws-commit-card-rows">
+                  <span className="ws-commit-card-label">
+                    {t("workspaces.git.authorLabel")}
+                  </span>
+                  <span className="ws-commit-card-value">
+                    {commit.author || "—"}
+                  </span>
+                  <span className="ws-commit-card-label">
+                    {t("workspaces.git.timeLabel")}
+                  </span>
+                  <span className="ws-commit-card-value">
+                    {timeAgo(commit.date)}
+                    <span className="ws-commit-card-abs">
+                      {" · "}
+                      {formatDateTime(commit.date)}
+                    </span>
+                  </span>
+                  <span className="ws-commit-card-label">
+                    {t("workspaces.git.hashLabel")}
+                  </span>
+                  <span className="ws-commit-card-value ws-commit-card-hash-value">
+                    {commit.hash}
+                  </span>
+                </div>
+              </HoverCard.Content>
+            </HoverCard.Portal>
+            </HoverCard.Root>
 
             {expanded && (
               <CommitFileList
@@ -370,51 +349,6 @@ function CommitGraph({
         );
       })}
 
-      {hovered &&
-        createPortal(
-          <div
-            className="ws-commit-card ui-dropdown-in"
-            role="tooltip"
-            style={{ top: hovered.top, left: hovered.left }}
-            onMouseEnter={cancelHide}
-            onMouseLeave={scheduleHide}
-          >
-            <div className="ws-commit-card-head">
-              <span className="ws-commit-card-kicker" data-tone={hovered.tone}>
-                <span className="ws-commit-card-dot" />
-                {hovered.tone === "outgoing"
-                  ? t("workspaces.git.unpushed")
-                  : t("workspaces.git.pushedBadge")}
-              </span>
-            </div>
-            <p className="ws-commit-card-subject">{hovered.commit.subject}</p>
-            <div className="ws-commit-card-rows">
-              <span className="ws-commit-card-label">
-                {t("workspaces.git.authorLabel")}
-              </span>
-              <span className="ws-commit-card-value">
-                {hovered.commit.author || "—"}
-              </span>
-              <span className="ws-commit-card-label">
-                {t("workspaces.git.timeLabel")}
-              </span>
-              <span className="ws-commit-card-value">
-                {timeAgo(hovered.commit.date)}
-                <span className="ws-commit-card-abs">
-                  {" · "}
-                  {formatDateTime(hovered.commit.date)}
-                </span>
-              </span>
-              <span className="ws-commit-card-label">
-                {t("workspaces.git.hashLabel")}
-              </span>
-              <span className="ws-commit-card-value ws-commit-card-hash-value">
-                {hovered.commit.hash}
-              </span>
-            </div>
-          </div>,
-          document.body,
-        )}
     </div>
   );
 }

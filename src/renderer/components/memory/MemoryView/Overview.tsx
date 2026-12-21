@@ -29,6 +29,7 @@ import {
   SCOPE_TONES,
   kindLabelFor,
   sourceLabel,
+  MEMORY_CONTENT_WIDTH_CLASS,
   type MemoryViewKey,
   type RecentEntry,
 } from "./shared";
@@ -141,7 +142,7 @@ export function OverviewPanel({
               key={card.viewKey}
               type="button"
               onClick={() => onSelectView(card.viewKey)}
-              className={`${ACCENT_CARD_BASE} flex flex-col p-card text-left text-text transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:shadow-lg ${tone.hoverBorder}`}
+              className={`${ACCENT_CARD_BASE} ui-press flex flex-col p-card text-left text-text transition-[translate,box-shadow,border-color] duration-[var(--c-motion-base)] ease-enter hover:-translate-y-0.5 hover:shadow-[var(--c-hover-shadow,var(--c-raised-shadow))] ${tone.hoverBorder}`}
             >
               <AccentCardDecor tone={tone} icon={Icon} />
 
@@ -199,7 +200,7 @@ export function OverviewPanel({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[980px] flex-col gap-5">
+    <div className={`${MEMORY_CONTENT_WIDTH_CLASS} flex flex-col gap-5`}>
       <div className="flex flex-col gap-1 px-0.5">
         <h2 className="ui-type-heading font-semibold text-text">
           {t("memory.overview.title")}

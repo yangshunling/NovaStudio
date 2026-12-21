@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   DigitalEmployee,
   MemoryItem,
@@ -64,7 +64,12 @@ export function useMemoryData(t: TFunction, view: MemoryViewKey) {
     [employees],
   );
 
+  /** 请求序号：并发刷新时只接受最新一次请求的响应 */
+  const loadSeqRef = useRef(0);
+
   const loadAll = useCallback(async (initial: boolean): Promise<void> => {
+    const seq = loadSeqRef.current + 1;
+    loadSeqRef.current = seq;
     try {
       const [nextProjects, nextEmployees, nextGlobal, nextProjectsMem, nextEmployeeMem] =
         await Promise.all([
@@ -74,6 +79,8 @@ export function useMemoryData(t: TFunction, view: MemoryViewKey) {
           ipc.listAllMemories({ scopeKind: "project" }),
           ipc.listAllMemories({ scopeKind: "employee" }),
         ]);
+      // 旧响应晚到：丢弃，避免覆盖更新的数据
+      if (seq !== loadSeqRef.current) return;
       setProjects(nextProjects);
       setEmployees(nextEmployees);
       setGlobalItems(nextGlobal);
@@ -81,11 +88,12 @@ export function useMemoryData(t: TFunction, view: MemoryViewKey) {
       setEmployeeItems(nextEmployeeMem);
       setError(null);
     } catch (err) {
+      if (seq !== loadSeqRef.current) return;
       const message = toMessage(err);
       if (initial) setError(message);
       else toast.error(message);
     } finally {
-      if (initial) setLoading(false);
+      if (initial && seq === loadSeqRef.current) setLoading(false);
     }
   }, []);
 

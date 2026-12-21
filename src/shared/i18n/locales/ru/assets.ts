@@ -263,6 +263,5 @@ export const assets: Record<keyof typeof zh, string> = {
   "assets.main.assets.skillBadDir": "Skill «{{name}}» имеет недопустимое имя каталога; проигнорирован.",
   "assets.emp.defaultAssistantName": "Общий ассистент",
   "assets.emp.defaultAssistantDetail": "Чат по умолчанию · Глобальная конфигурация Агента",
-  "assets.emp.switchDeferred": "Отвечающий переключён; изменения вступят в силу после завершения этого запуска",
   "assets.main.kb.warnEntry": "{{name}}: {{error}}",
 };

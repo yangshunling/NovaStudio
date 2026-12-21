@@ -9,7 +9,7 @@
  */
 
 import type { TodoItem } from "./types";
-import { DAY_MS, startOfDay, startOfWeek } from "./time.ts";
+import { addDays, startOfDay, startOfWeek } from "./time.ts";
 import {
   translate,
   type Locale,
@@ -98,21 +98,23 @@ export function resolveReportRange(
   const monday = startOfWeek(now);
   switch (period) {
     case "last-week":
-      return { start: monday - 7 * DAY_MS, end: monday };
+      return { start: addDays(monday, -7), end: monday };
     case "last-7": {
       const today = startOfDay(now);
-      return { start: today - 6 * DAY_MS, end: today + DAY_MS };
+      return { start: addDays(today, -6), end: addDays(today, 1) };
     }
     case "custom": {
       const start = startOfDay(customStart ?? monday);
       // 只改了起始日时保持 7 天窗口；起止都未填时默认整周
       const end =
-        customEnd === null ? start + 7 * DAY_MS : startOfDay(customEnd) + DAY_MS;
+        customEnd === null
+          ? addDays(start, 7)
+          : addDays(startOfDay(customEnd), 1);
       // 起止顺序填反时以「起始日一天」兜底，不让空区间进入后续流程
-      return end > start ? { start, end } : { start, end: start + DAY_MS };
+      return end > start ? { start, end } : { start, end: addDays(start, 1) };
     }
     default:
-      return { start: monday, end: monday + 7 * DAY_MS };
+      return { start: monday, end: addDays(monday, 7) };
   }
 }
 

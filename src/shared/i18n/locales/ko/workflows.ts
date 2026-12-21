@@ -356,8 +356,6 @@ export const workflows: Record<keyof typeof zh, string> = {
   "workflows.editor.unsavedTitle":
     "변경 사항이 저장되지 않았습니다. Ctrl/Cmd + S로 저장하세요",
   "workflows.editor.unsavedBadge": "저장 안 됨",
-  "workflows.editor.workspaceSelectTitle":
-    "워크스페이스가 산출물 디렉터리를 결정하며, 전환 후 저장하면 적용됩니다",
   "workflows.editor.workspaceUnassignedSelect": "미지정 · 워크스페이스 선택…",
   "workflows.editor.workspaceUnassignedNoWorkspace":
     "미지정 · 먼저 워크스페이스를 만드세요",

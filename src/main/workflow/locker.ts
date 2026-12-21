@@ -42,12 +42,12 @@ export class RunCapacityError extends Error {
 }
 
 /** RunLocker 只需要活跃运行的这几个字段 */
-export interface LockableRun {
+interface LockableRun {
   workspaceId: string;
   workflow: { id: string; graph: Workflow["graph"] };
 }
 
-export interface MaintenanceLock {
+interface MaintenanceLock {
   workspaceId?: string;
   workflowId?: string;
   runId?: string;

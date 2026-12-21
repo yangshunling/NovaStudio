@@ -18,8 +18,6 @@ import { interruptStaleWorkflowRuns } from "./repositories/workflow-runs";
 import { repairSessionMessageCounts } from "./repair";
 import { MIGRATIONS, runMigrations } from "./migrations";
 
-export { backfillSortOrder, ensureColumn } from "./migrations";
-
 /**
  * 发版前的旧库没有版本号（user_version = 0），结构可能与本版本的建表语句不一致，
  * 而 CREATE TABLE IF NOT EXISTS 会静默跳过已有表，导致后续查询缺列。

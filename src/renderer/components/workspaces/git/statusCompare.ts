@@ -24,7 +24,7 @@ function sameOperation(
   );
 }
 
-function sameFile(a: GitFileStatus, b: GitFileStatus): boolean {
+export function sameFile(a: GitFileStatus, b: GitFileStatus): boolean {
   return (
     a.relativePath === b.relativePath &&
     a.originalPath === b.originalPath &&

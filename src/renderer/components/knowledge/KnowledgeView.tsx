@@ -11,11 +11,10 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, } from "react";
-import {
-  MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator, } from "../ui/Menu";
+import { MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import { SortMenuItems } from "../ui/SortMenuItems";
 import {
-  ChevronRight, ExternalLink, FileText, Folder, FolderOpen, FolderPlus, FolderUp, GripVertical, Library, Pencil, Trash2, Upload, Users } from "lucide-react";
+  ChevronRight, ExternalLink, FileText, Folder, FolderOpen, FolderUp, GripVertical, Library, Pencil, Plus, Trash2, Upload, Users } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { formatBytes, isSameText, normalizeNewlines, toMessage } from "../../lib/utils";
 import { useContextMenu } from "../../hooks/useContextMenu";
@@ -27,6 +26,7 @@ import {
 } from "../../stores/assets";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { useUnsavedGuard } from "../../lib/unsaved-guard";
 import { countUsage } from "../../stores/employees";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
@@ -37,6 +37,7 @@ import { Page, PageBody, PageHeader } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
 import { RefreshButton } from "../ui/RefreshButton";
 import { SearchInput } from "../ui/SearchInput";
+import { Checkbox } from "../ui/Checkbox";
 import { Tooltip } from "../ui/Tooltip";
 import { Pill } from "../ui/Pill";
 import { EDITOR_DRAWER_MIN_HEIGHT_CLASS } from "../asset/EditorUi";
@@ -77,16 +78,12 @@ import { useAppSettingsStore } from "../../hooks/useAppSettings";
 // 工具
 // ============================================================================
 
-/** 右键菜单尺寸：打开目录 / 重命名 / 排序三项 / 删除 */
-const KB_MENU_HEIGHT = 240;
-
 /** 文档表列模板：表头与行必须共用同一份，避免错位 */
 const DOC_GRID_CLASS =
   "grid grid-cols-[28px_minmax(0,1fr)_90px_130px_36px] items-center gap-3";
 /** 文档表统一水平内边距 */
 const DOC_ROW_PAD_CLASS = "px-3";
 /** 原生 checkbox 统一尺寸与强调色 */
-const CHECKBOX_CLASS = "h-3.5 w-3.5 accent-accent";
 
 type UploadKind = "files" | "folders";
 
@@ -147,11 +144,9 @@ export function KnowledgeView() {
   /** 知识库右键菜单：同一时间只开一个 */
   const {
     menu: contextMenu,
-    closing: contextMenuClosing,
     openAt: openContextMenu,
     close: closeContextMenu,
-    ref: contextMenuRef,
-  } = useContextMenu<KnowledgeBaseAsset>(MENU_WIDTH, KB_MENU_HEIGHT);
+  } = useContextMenu<KnowledgeBaseAsset>();
 
   // 列表变化后校正选中项：被删则回退到第一个；新建后通过 setSelectedId 选中
   useEffect(() => {
@@ -176,6 +171,8 @@ export function KnowledgeView() {
     }
 
     let cancelled = false;
+    // 切换知识库 / 目录的瞬间就清空勾选：旧路径属于上一个位置，不能带过去
+    setSelectedPaths(new Set());
     setDocsLoading(true);
     setDocsError(null);
     ipc
@@ -264,6 +261,7 @@ export function KnowledgeView() {
   }, [reload]);
 
   const selectBase = (id: string) => {
+    setSelectedPaths(new Set());
     setSelectedId(id);
     setSubPath("");
   };
@@ -390,7 +388,7 @@ export function KnowledgeView() {
             </ListPane>
             <div className="flex min-w-0 flex-1 flex-col">
               <SkeletonHeader />
-              <div className="min-h-0 flex-1 p-section">
+              <div className="min-h-0 flex-1 p-page">
                 <Skeleton className="h-full min-h-40 w-full rounded-xl" />
               </div>
             </div>
@@ -407,9 +405,9 @@ export function KnowledgeView() {
               count={bases.length}
               action={
                 <IconButton
-                  icon={<FolderPlus className="h-4 w-4" />}
+                  icon={<Plus className="h-4 w-4" />}
                   label={t("assets.kb.new")}
-                  tone="muted"
+                  tone="accent"
                   onClick={() => setCreateOpen(true)}
                 />
               }
@@ -489,7 +487,7 @@ export function KnowledgeView() {
                     <Button
                       onClick={() => setFolderOpen(true)}
                       disabled={!selected}
-                      icon={<FolderPlus className="h-4 w-4" />}
+                      icon={<Plus className="h-4 w-4" />}
                     >
                       {t("assets.kb.newFolder")}
                     </Button>
@@ -548,8 +546,7 @@ export function KnowledgeView() {
                 ) : (
                   <div className="overflow-hidden rounded-xl border border-border bg-surface-2">
                     <div className={`sticky top-0 z-10 ${DOC_GRID_CLASS} border-b border-border bg-surface-2 ${DOC_ROW_PAD_CLASS} py-2 ui-type-sub font-medium text-text-muted`}>
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={allSelected}
                         aria-label={t("assets.kb.selectAll")}
                         onChange={() =>
@@ -561,7 +558,6 @@ export function KnowledgeView() {
                                 ),
                           )
                         }
-                        className={CHECKBOX_CLASS}
                       />
                       <span>{t("assets.kb.colName")}</span>
                       <span className="text-right">{t("assets.kb.colSize")}</span>
@@ -576,12 +572,11 @@ export function KnowledgeView() {
                       return (
                         <div
                           key={document.relativePath}
-                          className={`ui-cv-row group ${DOC_GRID_CLASS} border-b border-border/40 ${DOC_ROW_PAD_CLASS} py-2.5 transition-colors last:border-b-0 ${
+                          className={`ui-cv-row ui-hover-surface group ${DOC_GRID_CLASS} border-b border-border/40 ${DOC_ROW_PAD_CLASS} py-2.5 transition-colors last:border-b-0 ${
                             checked ? "bg-selected" : "hover:bg-surface-hover"
                           }`}
                         >
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={checked}
                             onChange={() =>
                               setSelectedPaths((current) => {
@@ -595,13 +590,13 @@ export function KnowledgeView() {
                               })
                             }
                             aria-label={`${t("assets.kb.select")} ${document.name}`}
-                            className={CHECKBOX_CLASS}
                           />
 
                           <button
                             type="button"
                             onClick={() => {
                               if (document.isDirectory) {
+                                setSelectedPaths(new Set());
                                 setSubPath(document.relativePath);
                               } else if (selectedId) {
                                 void openPreview({
@@ -664,8 +659,8 @@ export function KnowledgeView() {
                 )}
               </PageBody>
 
-              {/* 批量操作条 */}
-              {selectedPaths.size > 0 && (
+              {/* 批量操作条：加载中 / 加载失败时隐藏，避免对旧勾选误操作 */}
+              {selectedPaths.size > 0 && !docsLoading && !docsError && (
                 <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-surface-2 px-card py-2">
                   <span className="ui-type-note text-text-secondary">
                     {t("assets.kb.selectedCount", {
@@ -697,11 +692,9 @@ export function KnowledgeView() {
 
       {/* 知识库右键菜单：与工作流的工作区菜单同一套交互 */}
       {contextMenu && (
-        <MenuPanel
+        <MenuPanel onClose={closeContextMenu}
           x={contextMenu.x}
           y={contextMenu.y}
-          menuRef={contextMenuRef}
-          closing={contextMenuClosing}
         >
           <MenuItem
             icon={FolderOpen}
@@ -1055,31 +1048,23 @@ function KnowledgeFormModal({
   });
 
   /** 遮罩 / Esc / 取消：有未保存修改时先确认 */
-  const requestClose = async () => {
-    if (busy) return;
-    if (!dirty) {
-      onClose();
-      return;
-    }
-    const confirmed = await confirmDialog({
-      title: t("common.discardTitle"),
-      message: t("assets.kb.formDiscardMsg"),
-      confirmLabel: t("common.discardConfirm"),
-      tone: "danger",
-    });
-    if (confirmed) onClose();
-  };
+  const requestClose = useDiscardGuard({
+    busy,
+    dirty,
+    message: t("assets.kb.formDiscardMsg"),
+    onClose,
+  });
 
   const handleSubmit = async () => {
-    if (busy) return;
+    if (busy || !name.trim()) return;
     setBusy(true);
     setError(null);
     try {
       const result =
         mode === "create"
-          ? await ipc.createKnowledgeBase(name, description)
+          ? await ipc.createKnowledgeBase(name.trim(), description)
           : asset
-            ? await ipc.updateKnowledgeBase(asset.id, name, description)
+            ? await ipc.updateKnowledgeBase(asset.id, name.trim(), description)
             : { ok: false as const, error: t("assets.kb.notExist") };
 
       if (!result.ok) {
@@ -1122,7 +1107,12 @@ function KnowledgeFormModal({
             value={name}
             onChange={(event) => setName(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") void handleSubmit();
+              // 中文输入法选词的回车不能当提交
+              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+              if (event.key === "Enter") {
+                event.preventDefault();
+                void handleSubmit();
+              }
             }}
             placeholder={t("assets.kb.namePlaceholder")}
           />
@@ -1149,7 +1139,7 @@ function KnowledgeFormModal({
       )}
 
       <DialogActions>
-        <Button onClick={() => void requestClose()}>
+        <Button onClick={() => void requestClose()} disabled={busy}>
           {t("common.cancel")}
         </Button>
         <Button
@@ -1194,6 +1184,16 @@ function FolderFormModal({
     }
   }, [open]);
 
+  const dirty = open && name.trim().length > 0;
+
+  /** 遮罩 / Esc / 取消：已输入文件夹名时先确认，保存中不允许关闭 */
+  const requestClose = useDiscardGuard({
+    busy,
+    dirty,
+    message: t("assets.kb.formDiscardMsg"),
+    onClose,
+  });
+
   const handleCreate = async () => {
     if (busy || !name.trim()) return;
     setBusy(true);
@@ -1216,6 +1216,7 @@ function FolderFormModal({
     <Dialog
       open={open}
       onClose={onClose}
+      requestClose={requestClose}
       title={t("assets.kb.newFolder")}
       width="sm"
       description={t("assets.kb.folderParent", {
@@ -1236,14 +1237,21 @@ function FolderFormModal({
             if (error) setError(null);
           }}
           onKeyDown={(event) => {
-            if (event.key === "Enter") void handleCreate();
+            // 中文输入法选词的回车不能当提交
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+            if (event.key === "Enter") {
+              event.preventDefault();
+              void handleCreate();
+            }
           }}
           placeholder={t("assets.kb.folderPlaceholder")}
         />
       </Field>
 
       <DialogActions>
-        <Button onClick={onClose}>{t("common.cancel")}</Button>
+        <Button onClick={() => void requestClose()} disabled={busy}>
+          {t("common.cancel")}
+        </Button>
         <Button
           variant="primary"
           onClick={() => void handleCreate()}
@@ -1272,7 +1280,7 @@ function EmptyKnowledge({ onCreate }: { onCreate: () => void }) {
         <Button
           variant="primary"
           onClick={onCreate}
-          icon={<FolderPlus className="h-4 w-4" />}
+          icon={<Plus className="h-4 w-4" />}
         >
           {t("assets.kb.new")}
         </Button>

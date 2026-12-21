@@ -30,7 +30,7 @@ import { useT } from "../../i18n";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import { useFilteredList } from "../../hooks/useFilteredList";
 import { moveKey, useListReorder } from "../../hooks/useListReorder";
-import { MENU_WIDTH, MenuPanel } from "../ui/Menu";
+import { MenuPanel } from "../ui/Menu";
 import { SortMenuItems } from "../ui/SortMenuItems";
 import { ListItem, ListPane } from "../ui/ListPane";
 import { Page, PageBody } from "../ui/Page";
@@ -43,6 +43,7 @@ import {
   LoadingState,
 } from "../ui/EmptyState";
 import { SearchInput } from "../ui/SearchInput";
+import { Input, TextArea } from "../ui/Field";
 import { formatAssetTime } from "../asset/AssetUi";
 import type { PromptDraft, PromptItem } from "@shared/types";
 
@@ -52,9 +53,6 @@ const EMPTY_DRAFT: PromptDraft = {
   content: "",
   favorite: false,
 };
-
-/** 提示词右键菜单尺寸：置顶 / 上移 / 下移 */
-const PROMPT_MENU_HEIGHT = 120;
 
 /** 数据库条目 → 可编辑草稿 */
 function toDraft(item: PromptItem): PromptDraft {
@@ -99,11 +97,9 @@ export function PromptsView() {
   /** 提示词右键菜单：拖动之外提供键盘 / 点击排序入口 */
   const {
     menu: contextMenu,
-    closing: contextMenuClosing,
     openAt: openContextMenu,
     close: closeContextMenu,
-    ref: contextMenuRef,
-  } = useContextMenu<PromptItem>(MENU_WIDTH, PROMPT_MENU_HEIGHT);
+  } = useContextMenu<PromptItem>();
 
   useEffect(() => {
     let alive = true;
@@ -355,17 +351,19 @@ export function PromptsView() {
               <IconButton
                 icon={<Plus className="h-4 w-4" />}
                 label={t("prompts.new")}
-                tone="muted"
+                tone="accent"
                 onClick={startCreate}
               />
             }
             toolbar={
-              <SearchInput
-                value={query}
-                onChange={setQuery}
-                placeholder={t("prompts.searchPlaceholder")}
-                widthClass="w-full"
-              />
+              items.length > 0 ? (
+                <SearchInput
+                  widthClass="w-full"
+                  value={query}
+                  onChange={setQuery}
+                  placeholder={t("prompts.searchPlaceholder")}
+                />
+              ) : undefined
             }
           >
             {items.length === 0 ? (
@@ -373,13 +371,15 @@ export function PromptsView() {
                 size="compact"
                 title={t("prompts.emptyTitle")}
               />
-            ) : filtered.length === 0 ? (
-              <FilterEmpty
-                title={t("prompts.filterEmpty", { query: query.trim() })}
-                onClear={() => setQuery("")}
-              />
             ) : (
-              filtered.map((item) => (
+              <>
+                {filtered.length === 0 ? (
+                  <FilterEmpty
+                    title={t("prompts.filterEmpty", { query: query.trim() })}
+                    onClear={() => setQuery("")}
+                  />
+                ) : (
+                  filtered.map((item) => (
                 <ListItem
                   key={item.id}
                   active={!creating && item.id === selectedId}
@@ -401,6 +401,8 @@ export function PromptsView() {
                   }
                 />
               ))
+                )}
+              </>
             )}
           </ListPane>
 
@@ -480,7 +482,9 @@ export function PromptsView() {
                 */}
                 <PageBody scroll={false}>
                   <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col pb-2 pt-4">
-                    <input
+                    <Input
+                      variant="bare"
+                      autoFocus={creating}
                       value={form.title}
                       maxLength={120}
                       aria-label={t("prompts.titleAria")}
@@ -491,7 +495,7 @@ export function PromptsView() {
                           title: event.target.value,
                         }))
                       }
-                      className="w-full shrink-0 border-0 bg-transparent p-0 ui-type-display text-text outline-none placeholder:text-placeholder"
+                      className="w-full shrink-0 ui-type-display"
                     />
 
                     <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 ui-type-sub text-text-muted">
@@ -521,7 +525,8 @@ export function PromptsView() {
 
                     <div aria-hidden className="mt-4 h-px shrink-0 bg-border" />
 
-                    <textarea
+                    <TextArea
+                      variant="bare"
                       value={form.content}
                       aria-label={t("prompts.contentAria")}
                       onChange={(event) =>
@@ -532,7 +537,7 @@ export function PromptsView() {
                       }
                       spellCheck={false}
                       placeholder={t("prompts.contentPlaceholder")}
-                      className="mt-4 min-h-0 w-full flex-1 resize-none border-0 bg-transparent p-0 ui-type-prose text-text outline-none placeholder:text-placeholder"
+                      className="mt-4 min-h-0 flex-1 resize-none ui-type-prose"
                     />
                   </div>
                 </PageBody>
@@ -545,11 +550,9 @@ export function PromptsView() {
       )}
 
       {contextMenu && (
-        <MenuPanel
+        <MenuPanel onClose={closeContextMenu}
           x={contextMenu.x}
           y={contextMenu.y}
-          menuRef={contextMenuRef}
-          closing={contextMenuClosing}
         >
           <SortMenuItems
             index={contextMenuIndex}

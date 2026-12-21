@@ -24,6 +24,17 @@ test("interval 分钟数被夹到 1..1440", () => {
   );
 });
 
+test("interval 空值 / 空串按缺省 60 分钟处理", () => {
+  assert.deepEqual(
+    normalizeTriggerSchedule({ kind: "interval", minutes: null }),
+    { kind: "interval", minutes: 60 },
+  );
+  assert.deepEqual(
+    normalizeTriggerSchedule({ kind: "interval", minutes: "" }),
+    { kind: "interval", minutes: 60 },
+  );
+});
+
 test("weekly 无有效星期时回退到工作日", () => {
   const schedule = normalizeTriggerSchedule({
     kind: "weekly",

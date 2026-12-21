@@ -63,7 +63,7 @@ function tempPath(path: string): string {
 }
 
 /** 原子写文本文件：临时文件 + rename，进程崩溃不会留下半截内容 */
-export function writeFileAtomicSync(path: string, content: string): void {
+function writeFileAtomicSync(path: string, content: string): void {
   const temp = tempPath(path);
   try {
     writeFileSync(temp, content, "utf8");

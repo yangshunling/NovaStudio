@@ -13,6 +13,8 @@ import {
   useState,
   type RefObject,
 } from "react";
+import { TextArea } from "../../ui/Field";
+import { useInputContextMenu } from "../../ui/InputContextMenu";
 import type {
   GitFileStatus,
   GitStatusDetail,
@@ -342,7 +344,6 @@ export function GitOperationToolbar({
         label={t("workspaces.git.refreshStatus")}
         size="xs"
         tone="muted"
-        iconClassName="h-3.5 w-3.5"
         disabled={loading}
         onClick={onRefresh}
       />
@@ -500,6 +501,7 @@ const CommitTextarea = memo(
     const t = useT();
     const [value, setValue] = useState(() => readString(storageKey));
     const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const { onContextMenu, contextMenu } = useInputContextMenu(textareaRef);
     const nonEmptyRef = useRef(false);
 
     const update = (next: string) => {
@@ -544,20 +546,25 @@ const CommitTextarea = memo(
     }, [value]);
 
     return (
-      <textarea
-        ref={textareaRef}
-        value={value}
-        onChange={(event) => update(event.target.value)}
-        onKeyDown={(event) => {
-          if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
-            event.preventDefault();
-            onSubmit();
-          }
-        }}
-        placeholder={t("workspaces.git.commitPlaceholder")}
-        rows={1}
-        className="max-h-48 min-h-[40px] w-full resize-none bg-transparent px-1.5 py-1 ui-type-item text-text placeholder-text-muted outline-none"
-      />
+      <>
+        <TextArea
+          variant="bare"
+          ref={textareaRef}
+          value={value}
+          onChange={(event) => update(event.target.value)}
+          onContextMenu={onContextMenu}
+          onKeyDown={(event) => {
+            if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+              event.preventDefault();
+              onSubmit();
+            }
+          }}
+          placeholder={t("workspaces.git.commitPlaceholder")}
+          rows={1}
+          className="max-h-48 min-h-[40px] resize-none px-1.5 py-1 ui-type-item placeholder-text-muted"
+        />
+        {contextMenu}
+      </>
     );
   }),
 );

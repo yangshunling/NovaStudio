@@ -6,7 +6,6 @@ export const groups: Record<keyof typeof zh, string> = {
   "shell.commandPalette.nav.groups.label": "數位團隊",
   "shell.commandPalette.nav.groups.hint": "組建數位團隊，@ 成員協同處理任務",
   "app.views.groups": "數位團隊",
-  "groups.routing.purpose": "判斷團隊指令由誰處理",
   "groups.routing.pending": "正在分析…",
   "groups.delegation.processing": "正在處理…",
   "groups.delegation.takeOver": "交給你來處理。",
@@ -20,7 +19,6 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.event.memberRemoved": "已將 @{{name}} 移出團隊",
   "groups.error.nameEmpty": "團隊名稱不能為空",
   "groups.error.nameTooLong": "團隊名稱不能超過 60 個字元",
-  "groups.error.invalidModel": "模型名稱無效",
   "groups.error.notFound": "團隊不存在或已被刪除",
   "groups.error.projectNotFound": "所選工作區不存在",
   "groups.error.projectRequired": "數字團隊必須選擇工作區",
@@ -42,19 +40,16 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.create.nameLabel": "團隊名稱",
   "groups.create.namePlaceholder": "例如：前端攻堅組",
   "groups.create.workspaceLabel": "工作區",
-  "groups.create.noWorkspace": "不使用工作區",
   "groups.create.workspacePlaceholder": "請選擇工作區",
-  "groups.create.workspacePlaceholderDetail": "必選，團隊產物將寫入該目錄",
   "groups.create.workspaceRequiredHint": "數字團隊必須綁定工作區，成員的產物將寫入該目錄",
   "groups.create.noWorkspaceProjects": "還沒有工作區，請先到「工作區」頁面建立工作區",
   "groups.create.membersLabel": "成員",
   "groups.create.membersHint": "已選 {{count}} 位數位員工，通用助手固定加入",
   "groups.create.noEmployees": "還沒有已啟用的數位員工，可先到「數位員工」頁面建立。",
   "groups.create.noAgent": "沒有可用的 Agent，請先在設定中偵測本機 CLI",
+  "groups.create.unnamed": "未命名團隊",
   "groups.create.submit": "建立團隊",
   "groups.members.title": "團隊成員",
-  "groups.members.manage": "檢視與管理成員",
-  "groups.members.addTitle": "新增成員",
   "groups.members.current": "目前成員（{{count}}）",
   "groups.members.fixedRole": "固定成員 · 協調者",
   "groups.members.disabled": "已停用",
@@ -62,8 +57,13 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.members.addSection": "新增成員",
   "groups.members.loading": "正在載入數位員工…",
   "groups.members.noCandidates": "沒有可新增的成員",
+  "groups.members.searchPlaceholder": "搜尋員工姓名或職位",
+  "groups.members.noMatches": "沒有符合的員工",
+  "groups.members.clearSelection": "清空已選",
+  "groups.members.fixedBadge": "固定",
   "groups.members.add": "新增 {{name}}",
   "groups.settings.title": "團隊設定",
+  "groups.settings.danger": "危險操作",
   "groups.settings.renamed": "團隊已重新命名",
   "groups.settings.workspaceHint": "切換工作區會重置團隊對話上下文",
   "groups.delete.title": "刪除團隊",
@@ -79,4 +79,27 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.clear.confirm": "清空",
   "groups.clear.success": "聊天記錄已清空",
   "groups.clear.running": "團隊正在執行，請先停止目前任務後再清空聊天記錄",
+  "groups.empty.title": "把任務交給團隊",
+  "groups.empty.subtitle":
+    "在「{{name}}」裡把目標交給團隊：通用助手會自動分派給合適的成員，也可以用 @ 直接指定。",
+  "groups.empty.suggestion.breakdown.label": "拆解需求並分工",
+  "groups.empty.suggestion.breakdown.description":
+    "拆成可執行任務，依專長分派",
+  "groups.empty.suggestion.breakdown.prompt":
+    "我有個需求，請幫我拆解成可執行的任務，並依成員專長分派推進。",
+  "groups.empty.suggestion.research.label": "多角度調研方案",
+  "groups.empty.suggestion.research.description":
+    "成員分頭調研，再彙總對比",
+  "groups.empty.suggestion.research.prompt":
+    "請組織團隊成員分頭調研這個問題的可行方案，再彙總對比給出建議。",
+  "groups.empty.suggestion.troubleshoot.label": "協作排查問題",
+  "groups.empty.suggestion.troubleshoot.description":
+    "定位原因，協作給出修復方案",
+  "groups.empty.suggestion.troubleshoot.prompt":
+    "團隊一起排查這個問題：先從日誌與報錯定位原因，再給出修復方案。",
+  "groups.empty.suggestion.report.label": "彙總團隊週報",
+  "groups.empty.suggestion.report.description":
+    "收集團隊進展，整理成週報",
+  "groups.empty.suggestion.report.prompt":
+    "請彙總團隊成員本週的工作進展，整理成一份週報。",
 };
