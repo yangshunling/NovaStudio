@@ -6,8 +6,10 @@ export const todos: Record<keyof typeof zh, string> = {
   // To-do page common
   // ---------------------------------------------------------------------------
   "todos.title": "To-dos",
+  "todos.header.subtitle": "{{weekday}} · {{pending}} open · {{done}} done",
   "todos.countSuffix": " to-dos",
   "todos.new": "New",
+  "todos.newTodo": "New to-do",
   "todos.loading": "Loading to-dos",
   "todos.searchPlaceholder": "Search to-dos",
   "todos.backToAll": "Back to all",
@@ -17,6 +19,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.clearCompleted": "Clear completed",
   "todos.completedCount": "{{done}} / {{total}} completed",
   "todos.sortAria": "Sort by",
+  "todos.note": "To-dos live independently of workspaces and projects; supports priority, due date, custom tags, calendar filtering and manual drag sorting.",
 
   // ---------------------------------------------------------------------------
   // Dates / weekdays
@@ -60,6 +63,8 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.filter.pending": "Open",
   "todos.filter.all": "All",
   "todos.filter.done": "Completed",
+  "todos.filter.today": "Today",
+  "todos.filter.week": "This week",
 
   // ---------------------------------------------------------------------------
   // Overview summary
@@ -95,6 +100,7 @@ export const todos: Record<keyof typeof zh, string> = {
     "Add a task below and press Enter to schedule it for this day.",
   "todos.empty.listHint":
     "Write your next task above and press Enter to save it.",
+  "todos.empty.createHint": "Click “New to-do” to write down your next task.",
 
   // ---------------------------------------------------------------------------
   // Toasts / confirmations
@@ -107,6 +113,8 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.clearConfirm.message":
     "This cannot be undone, and completion stats will decrease accordingly.",
   "todos.clearConfirm.confirm": "Clear",
+  "todos.deleteConfirm.title": "Delete this to-do?",
+  "todos.deleteConfirm.message": "This cannot be undone.",
 
   // ---------------------------------------------------------------------------
   // Calendar
@@ -117,6 +125,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.calendar.dayAriaWithTasks": "{{date}}, {{count}} tasks",
   "todos.calendar.legend":
     "A dot marks a day with due tasks; click a date to show only that day.",
+  "todos.calendar.view": "Calendar view",
 
   // ---------------------------------------------------------------------------
   // Quick add
@@ -149,6 +158,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.editor.priorityLabel": "Priority",
   "todos.editor.dueLabel": "Due date",
   "todos.editor.dueHint": "Leave empty for no due date.",
+  "todos.editor.timeAria": "Due time (optional)",
   "todos.editor.tagsLabel": "Tags",
   "todos.editor.createdAt": "Created {{date}}",
 
@@ -164,6 +174,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.row.overdueTitle": "Overdue, was due {{date}}",
   "todos.row.dueTitle": "Due: {{date}}",
   "todos.row.filterTagTitle": "Filter by tag #{{tag}}",
+  "todos.row.menuAria": "More actions",
 
   // ---------------------------------------------------------------------------
   // Tag input
@@ -224,6 +235,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.title": "Generate weekly report",
   "todos.report.description":
     "Automatically draft a weekly report from to-dos in the selected period, then copy or export it.",
+  "todos.report.subtitle": "One-off generation · no session, no chat history",
   "todos.report.periodLabel": "Period",
   "todos.report.periodAria": "Report period",
   "todos.report.startDateAria": "Start date",
@@ -237,6 +249,9 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.include.pending": "Open",
   "todos.report.include.undated": "No date",
   "todos.report.preview": "Preview",
+  "todos.report.statusGenerating": "Generating",
+  "todos.report.statusReady": "Ready",
+  "todos.report.statusExported": "Exported",
   "todos.report.stop": "Stop",
   "todos.report.closeWarnsCancel":
     "Closing the dialog will cancel this generation",
@@ -244,7 +259,9 @@ export const todos: Record<keyof typeof zh, string> = {
     "Generated content is a draft; please review it before publishing",
   "todos.report.copy": "Copy",
   "todos.report.export": "Export",
+  "todos.report.exportMarkdown": "Export Markdown",
   "todos.report.regenerate": "Regenerate",
+  "todos.report.regenerateFull": "Regenerate report",
   "todos.report.generate": "Generate",
   "todos.report.monthDay": "{{month}}/{{day}}",
   "todos.report.otherSection": "Other",

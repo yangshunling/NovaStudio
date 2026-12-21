@@ -1379,32 +1379,6 @@ select.ui-ring {
   }
 }
 
-/* ============================================================================
- * 待办统计：最近 7 天柱状图
- *
- * 进入时从底部生长一次（每根柱子由内联 animation-delay 错开）；
- * 系统开启 reduced-motion 时直接呈现最终高度。
- * ============================================================================ */
-.todo-bar {
-  transform-origin: bottom;
-  animation: todo-bar-grow var(--c-motion-slow) var(--c-ease-out) both;
-}
-
-@keyframes todo-bar-grow {
-  from {
-    transform: scaleY(0);
-  }
-  to {
-    transform: scaleY(1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .todo-bar {
-    animation: none;
-  }
-}
-
 /* 用量统计柱体：入场时从基线生长一次，减少动效时直接显示终态 */
 .usage-bar-col {
   transform-box: fill-box;

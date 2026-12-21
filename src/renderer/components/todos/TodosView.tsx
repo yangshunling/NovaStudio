@@ -1,28 +1,33 @@
 /**
  * 待办事项页
  *
- * 版面是「工作台」而不是表格：
- * - 顶部一张概览卡：日期主视觉 + 一句话摘要 + 一条完成进度
- * - 中部按截止时间分组，每组是一张带表头的卡片，条目之间用细线分隔
- * - 右侧日历与统计各自独立成卡，与主列表形成主次关系
+ * 两栏工作台：
+ * - 左侧是待办清单：日期主视觉 + 搜索 / 新建，筛选胶囊与日历视图，
+ *   主体按截止日分组展示条目卡片；
+ * - 右侧是可收起的周报侧栏：时间范围与文风配置、生成按钮、预览与导出。
  *
- * 交互规则保持不变：
- * - 未完成按截止日期分组；已完成单独一栏，按完成时间倒序
- * - 手动排序时可同组拖动；跨组拖动会改变分组语义，因此不允许
+ * 交互规则：
+ * - 未完成按截止日分组，同组内可手动拖动排序；跨组拖动会改变分组语义，因此不允许
+ * - 已完成视图按完成日倒序分组
+ * - 日历选中某天后只展示该日事项，筛选自动切回「全部」
  */
 
 import { useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import * as PopoverPrimitive from "@radix-ui/react-popover";
 import {
-  ArrowUpDown,
+  CalendarDays,
   Inbox,
   ListTodo,
+  Pencil,
+  Pin,
   Plus,
   Sparkles,
   Tag,
   Trash2,
+  X,
 } from "lucide-react";
 import type { TodoDraft, TodoItem } from "@shared/types";
+import { startOfDay, weekdayShort } from "@shared/time";
 import type { TranslationKey } from "@shared/i18n";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
@@ -30,54 +35,48 @@ import { useLoad } from "../../hooks/useLoad";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
-import { Page, PageBody, PageHeader } from "../ui/Page";
+import { Page } from "../ui/Page";
 import { Button } from "../ui/Button";
 import { SearchInput } from "../ui/SearchInput";
-import { Select } from "../ui/Select";
-import { SegmentedTabs } from "../ui/SegmentedTabs";
 import { OptionChips } from "../ui/OptionChips";
+import { IconAction } from "../ui/IconAction";
+import { MenuItem, MenuPanel, MENU_WIDTH } from "../ui/Menu";
+import { TextButton } from "../ui/TextButton";
+import { AccentIconTile, ACCENT_TONES } from "../ui/AccentSurface";
 import { EmptyBlock, ErrorState, LoadingState } from "../ui/EmptyState";
-import { CARD_BASE } from "../asset/AssetUi";
-import { ProgressBar } from "../asset/ProgressBar";
-import { TodoComposer } from "./TodoComposer";
 import { TodoCalendar } from "./TodoCalendar";
-import { WeeklyReportDialog } from "./WeeklyReportDialog";
+import { WeeklyReportPanel } from "./WeeklyReportPanel";
 import { TodoEditorDialog } from "./TodoEditorDialog";
 import { TodoRow, type DragPosition } from "./TodoRow";
-import { TodoStats } from "./TodoStats";
 import {
   collectTags,
-  dueBucket,
+  filterTodos,
   formatDateLabel,
   groupTodos,
-  isOverdue,
-  orderVisibleTodos,
-  sortOptions,
-  sortTodos,
-  type DueBucket,
+  sortManual,
   type TodoFilter,
-  type TodoSort,
 } from "./todoUtils";
-import { startOfDay, weekdayShort } from "@shared/time";
 import { useT } from "../../i18n";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
 
-const VIEW_TAB_IDS: TodoFilter[] = ["pending", "all", "done"];
+const FILTER_IDS: TodoFilter[] = ["all", "today", "week", "done"];
 
-/** 页面内容与双栏布局的固定尺寸 */
-const CONTENT_WIDTH_CLASS = "mx-auto w-full max-w-[1120px]";
-const TWO_COLUMN_GRID_CLASS =
-  "grid grid-cols-1 gap-6 min-[1080px]:grid-cols-[minmax(0,1fr)_300px]";
-const METER_WIDTH_CLASS = "hidden w-44 shrink-0 sm:block";
+/** 两个条目是否属于同一个截止日分组（无日期同属一组） */
+function sameDueDay(a: TodoItem, b: TodoItem): boolean {
+  if (a.dueAt === null && b.dueAt === null) return true;
+  if (a.dueAt === null || b.dueAt === null) return false;
+  return startOfDay(a.dueAt) === startOfDay(b.dueAt);
+}
 
-/** 分组表头左侧的状态点：逾期红、今天蓝，其余随文本层级递减 */
-const GROUP_TONE: Record<DueBucket, string> = {
-  overdue: "bg-error",
-  today: "bg-accent",
-  week: "bg-text-secondary",
-  later: "bg-text-muted/60",
-  none: "bg-text-muted/30",
-};
+function isValidFilter(value: string): value is TodoFilter {
+  return FILTER_IDS.includes(value as TodoFilter);
+}
+
+interface RowMenuState {
+  todo: TodoItem;
+  x: number;
+  y: number;
+}
 
 export function TodosView() {
   const t = useT();
@@ -92,36 +91,32 @@ export function TodosView() {
 
   const [filter, setFilter] = usePersistentState<TodoFilter>(
     "nova-todo-filter",
-    "pending",
+    "today",
     {
-      parse: (raw) =>
-        raw === "all" || raw === "done" ? raw : "pending",
+      parse: (raw) => (isValidFilter(raw) ? raw : "today"),
       serialize: (value) => value,
     },
   );
-  const [sort, setSort] = useState<TodoSort>("manual");
+  const [reportOpen, setReportOpen] = usePersistentState(
+    "nova-todo-report-open",
+    true,
+    {
+      parse: (raw) => raw !== "false",
+      serialize: (value) => (value ? "true" : "false"),
+    },
+  );
   const [query, setQuery] = useState("");
-  const [activeTags, setActiveTags] = useState<string[]>([]);
+  const [activeTag, setActiveTag] = useState<string | null>(null);
   /** 日历选中的日期（本地 0 点）；null 表示不按日期筛选 */
   const [selectedDate, setSelectedDate] = useState<number | null>(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [editing, setEditing] = useState<TodoItem | "new" | null>(null);
-  const [reportOpen, setReportOpen] = useState(false);
+  const [menu, setMenu] = useState<RowMenuState | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{
     id: string;
     position: DragPosition;
   } | null>(null);
-
-  const pendingCount = todos.reduce(
-    (count, item) => count + (item.done ? 0 : 1),
-    0,
-  );
-  const doneCount = todos.length - pendingCount;
-  const overdueCount = todos.filter((item) => isOverdue(item)).length;
-  const todayDueCount = todos.filter(
-    (item) => !item.done && dueBucket(item.dueAt) === "today",
-  ).length;
-  const allTags = useMemo(() => collectTags(todos), [todos]);
 
   const now = Date.now();
   const todayStart = startOfDay(now);
@@ -129,101 +124,39 @@ export function TodosView() {
   const dateLabel = formatDateLabel(anchor, now, locale);
   const weekdayLabel = weekdayShort(anchor, locale);
 
-  const dayTodos = useMemo(
+  const countScope = useMemo(
     () =>
       selectedDate === null
-        ? []
+        ? todos
         : todos.filter(
             (item) =>
               item.dueAt !== null && startOfDay(item.dueAt) === selectedDate,
           ),
     [todos, selectedDate],
   );
-  const dayPending = dayTodos.filter((item) => !item.done).length;
-  const dayDone = dayTodos.length - dayPending;
+  const pendingCount = countScope.reduce(
+    (count, item) => count + (item.done ? 0 : 1),
+    0,
+  );
+  const doneCount = countScope.length - pendingCount;
 
-  const meterDone = selectedDate !== null ? dayDone : doneCount;
-  const meterTotal = selectedDate !== null ? dayTodos.length : todos.length;
-  const progress =
-    meterTotal === 0 ? 0 : Math.round((meterDone / meterTotal) * 100);
- const meterLabel =
-    selectedDate !== null
-      ? t("todos.meter.dayProgress")
-      : t("todos.meter.totalProgress");
+  const allTags = useMemo(() => collectTags(todos), [todos]);
 
-  const summary = (() => {
-    if (selectedDate !== null) {
-      return dayTodos.length === 0
-        ? t("todos.summary.dayEmpty")
-        : t("todos.summary.dayCounts", {
-            pending: dayPending,
-            done: dayDone,
-          });
-    }
-    if (filter === "done") {
-      return doneCount > 0
-        ? t("todos.summary.doneCount", { count: doneCount })
-        : t("todos.summary.doneEmpty");
-    }
-    if (pendingCount === 0) {
-      return todos.length === 0
-        ? t("todos.summary.emptyList")
-        : t("todos.summary.allDone");
-    }
-    if (overdueCount > 0) {
-      return t("todos.summary.overdue", {
-        pending: pendingCount,
-        overdue: overdueCount,
-      });
-    }
-    if (todayDueCount > 0) {
-      return t("todos.summary.todayDue", {
-        pending: pendingCount,
-        today: todayDueCount,
-      });
-    }
-    return t("todos.summary.pending", { pending: pendingCount });
-  })();
-
-  const visible = useMemo(() => {
-    const keyword = query.trim().toLowerCase();
-    return todos.filter((item) => {
-      if (filter === "pending" && item.done) return false;
-      if (filter === "done" && !item.done) return false;
-
-      if (
-        selectedDate !== null &&
-        (item.dueAt === null || startOfDay(item.dueAt) !== selectedDate)
-      ) {
-        return false;
-      }
-
-      if (activeTags.length > 0) {
-        const keys = item.tags.map((tag) => tag.toLowerCase());
-        if (!activeTags.some((tag) => keys.includes(tag.toLowerCase()))) {
-          return false;
-        }
-      }
-
-      if (!keyword) return true;
-      return [item.title, item.note, ...item.tags]
-        .join("\n")
-        .toLowerCase()
-        .includes(keyword);
-    });
-  }, [todos, filter, query, activeTags, selectedDate]);
-
-  const { pendingForGroups, dayList, doneList } = useMemo(
-    () => orderVisibleTodos(visible, filter, sort, selectedDate),
-    [visible, filter, sort, selectedDate],
+  const visible = useMemo(
+    () =>
+      filterTodos(todos, {
+        filter,
+        query,
+        activeTag,
+        selectedDate,
+        now: Date.now(),
+      }),
+    [todos, filter, query, activeTag, selectedDate],
   );
 
-  const pendingGroups = useMemo(
-    () =>
-      filter === "done" || selectedDate !== null
-        ? []
-        : groupTodos(pendingForGroups, Date.now(), locale),
-    [pendingForGroups, filter, selectedDate, locale],
+  const groups = useMemo(
+    () => groupTodos(visible, filter, Date.now(), locale),
+    [visible, filter, locale],
   );
 
   const patchTodo = (updated: TodoItem) => {
@@ -242,35 +175,20 @@ export function TodosView() {
   };
 
   const removeTodo = async (todo: TodoItem) => {
-    try {
-      await ipc.deleteTodo(todo.id);
-      setData((prev) => prev.filter((item) => item.id !== todo.id));
-           toast.success(t("todos.toast.deleted"));
-    } catch (err) {
-      toast.error(toMessage(err), 5000);
-    }
-  };
-
-  const clearCompleted = async () => {
     const confirmed = await confirmDialog({
-      title: t("todos.clearConfirm.title", { count: doneCount }),
-      message: t("todos.clearConfirm.message"),
-      confirmLabel: t("todos.clearConfirm.confirm"),
+      title: t("todos.deleteConfirm.title"),
+      message: t("todos.deleteConfirm.message"),
+      confirmLabel: t("common.delete"),
       tone: "danger",
     });
     if (!confirmed) return;
     try {
-      const count = await ipc.clearCompletedTodos();
-      setData((prev) => prev.filter((item) => !item.done));
-           toast.success(t("todos.toast.cleared", { count }));
+      await ipc.deleteTodo(todo.id);
+      setData((prev) => prev.filter((item) => item.id !== todo.id));
+      toast.success(t("todos.toast.deleted"));
     } catch (err) {
       toast.error(toMessage(err), 5000);
     }
-  };
-
-  const createFromComposer = async (draft: TodoDraft) => {
-    const created = await ipc.createTodo(draft);
-    setData((prev) => [created, ...prev]);
   };
 
   const submitEditing = async (draft: TodoDraft) => {
@@ -291,11 +209,30 @@ export function TodosView() {
   };
 
   const toggleTagFilter = (tag: string) => {
-    setActiveTags((prev) =>
-      prev.includes(tag)
-        ? prev.filter((item) => item !== tag)
-        : [...prev, tag],
+    setActiveTag((prev) =>
+      prev !== null && prev.toLowerCase() === tag.toLowerCase() ? null : tag,
     );
+  };
+
+  const handleFilterChange = (id: string | number) => {
+    if (!isValidFilter(String(id))) return;
+    setFilter(String(id) as TodoFilter);
+    setSelectedDate(null);
+  };
+
+  const handleSelectDate = (date: number | null) => {
+    setSelectedDate(date);
+    if (date !== null) setFilter("all");
+    setCalendarOpen(false);
+  };
+
+  const openRowMenu = (todo: TodoItem, anchorEl: HTMLElement) => {
+    const rect = anchorEl.getBoundingClientRect();
+    setMenu({
+      todo,
+      x: Math.max(8, rect.right - MENU_WIDTH),
+      y: rect.bottom + 4,
+    });
   };
 
   const resetDrag = () => {
@@ -303,21 +240,13 @@ export function TodosView() {
     setDropTarget(null);
   };
 
-  /** 同组：日视图按具体日期，普通视图按截止时间分组 */
-  const isSameGroup = (a: TodoItem, b: TodoItem) =>
-    selectedDate !== null
-      ? a.dueAt !== null &&
-        b.dueAt !== null &&
-        startOfDay(a.dueAt) === startOfDay(b.dueAt)
-      : dueBucket(a.dueAt) === dueBucket(b.dueAt);
-
   const handleDragOver = (targetId: string, position: DragPosition) => {
     if (!draggingId || targetId === draggingId) return;
     const dragged = todos.find((item) => item.id === draggingId);
     const target = todos.find((item) => item.id === targetId);
     if (!dragged || !target || dragged.done || target.done) return;
     // 跨组拖动会改变分组语义，直接不显示落点
-    if (!isSameGroup(dragged, target)) {
+    if (!sameDueDay(dragged, target)) {
       setDropTarget(null);
       return;
     }
@@ -335,18 +264,16 @@ export function TodosView() {
   ) => {
     const draggedId = explicitDraggedId ?? draggingId;
     resetDrag();
-    if (!draggedId || draggedId === targetId || sort !== "manual") return;
+    if (!draggedId || draggedId === targetId) return;
 
     const dragged = todos.find((item) => item.id === draggedId);
     const target = todos.find((item) => item.id === targetId);
     if (!dragged || !target || dragged.done || target.done) return;
-
-    if (!isSameGroup(dragged, target)) return;
+    if (!sameDueDay(dragged, target)) return;
 
     // 只重排同组内的 id；组与组之间的 sort_order 互不干扰
-    const ids = sortTodos(
-      todos.filter((item) => !item.done && isSameGroup(item, target)),
-      "manual",
+    const ids = sortManual(
+      todos.filter((item) => !item.done && sameDueDay(item, target)),
     ).map((item) => item.id);
 
     const from = ids.indexOf(draggedId);
@@ -374,29 +301,18 @@ export function TodosView() {
   };
 
   /** 键盘替代拖拽：Alt+↑/↓ 在当前分组内移动一格（复用拖拽落点逻辑） */
-  const moveTodoByKeyboard = (
-    id: string,
-    direction: "up" | "down",
-  ) => {
-    if (sort !== "manual") return;
+  const moveTodoByKeyboard = (id: string, direction: "up" | "down") => {
     const todo = todos.find((item) => item.id === id);
     if (!todo || todo.done) return;
-    const siblings = sortTodos(
-      todos.filter((item) => !item.done && isSameGroup(item, todo)),
-      "manual",
+    const siblings = sortManual(
+      todos.filter((item) => !item.done && sameDueDay(item, todo)),
     );
     const index = siblings.findIndex((item) => item.id === id);
     if (index < 0) return;
     const target = siblings[direction === "up" ? index - 1 : index + 1];
     if (!target) return;
-    // 借用拖拽落点：上移放到前一项之前，下移放到后一项之后（显式传入被移动项，
-    // 不能依赖 setDraggingId 后的旧闭包）
     setDraggingId(id);
-    void handleDrop(
-      target.id,
-      direction === "up" ? "before" : "after",
-      id,
-    );
+    void handleDrop(target.id, direction === "up" ? "before" : "after", id);
   };
 
   const renderRow = (todo: TodoItem, manualSort: boolean) => (
@@ -407,10 +323,8 @@ export function TodosView() {
       dragActive={manualSort && draggingId !== null}
       dragging={draggingId === todo.id}
       dropPosition={dropTarget?.id === todo.id ? dropTarget.position : null}
-      hideDue={selectedDate !== null}
       onToggle={(item) => void toggleTodo(item)}
-      onEdit={(item) => setEditing(item)}
-      onDelete={(item) => void removeTodo(item)}
+      onOpenMenu={openRowMenu}
       onTagClick={toggleTagFilter}
       onDragStart={(id) => {
         setDraggingId(id);
@@ -423,96 +337,182 @@ export function TodosView() {
     />
   );
 
-  const tabCount = (id: TodoFilter) => {
-    if (selectedDate !== null) {
-      if (id === "pending") return dayPending;
-      if (id === "done") return dayDone;
-      return dayTodos.length;
-    }
-    return id === "pending"
-      ? pendingCount
-      : id === "done"
-        ? doneCount
-        : todos.length;
-  };
-
+  const hasClearableFilters = query.trim() !== "" || activeTag !== null;
   const emptyTitle = query.trim()
     ? t("todos.empty.searchTitle", { query: query.trim() })
-    : activeTags.length > 0
+    : activeTag !== null
       ? t("todos.empty.filteredTitle")
       : filter === "done"
-        ? selectedDate !== null
-          ? t("todos.empty.dayDoneTitle")
-          : t("todos.empty.doneTitle")
+        ? t("todos.empty.doneTitle")
         : selectedDate !== null
           ? t("todos.empty.dayTitle")
-          : t("todos.empty.listTitle");
-  const emptyHint =
-    query.trim() || activeTags.length > 0
-      ? t("todos.empty.filteredHint")
-      : filter === "done"
-        ? selectedDate !== null
-          ? t("todos.empty.dayDoneHint")
-          : t("todos.empty.doneHint")
-        : selectedDate !== null
-          ? t("todos.empty.dayHint")
-          : t("todos.empty.listHint");
+          : todos.length === 0
+            ? t("todos.empty.listTitle")
+            : t("todos.empty.filteredTitle");
+  const emptyHint = hasClearableFilters
+    ? t("todos.empty.filteredHint")
+    : filter === "done"
+      ? t("todos.empty.doneHint")
+      : t("todos.empty.createHint");
 
   return (
     <Page>
-      <PageHeader
-        title={t("todos.title")}
-        icon={<ListTodo className="h-4 w-4" />}
-        count={pendingCount}
-        countSuffix={t("todos.countSuffix")}
-        actions={
-          <>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<Sparkles className="h-4 w-4" />}
-              disabled={loading || todos.length === 0}
-              onClick={() => setReportOpen(true)}
-            >
-              {t("todos.report.button")}
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              icon={<Plus className="h-4 w-4" />}
-              onClick={() => setEditing("new")}
-            >
-                            {t("todos.new")}
-            </Button>
-          </>
-        }
-      />
-
-      <PageBody>
-        <div className={CONTENT_WIDTH_CLASS}>
-          {todos.length > 0 && (
-            <div className="mb-4 flex">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        {/* ========== 左：待办清单 ========== */}
+        <section className="flex min-w-0 flex-1 flex-col">
+          <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-6 py-3.5">
+            <div className="flex min-w-[180px] flex-1 items-center gap-2.5">
+              <AccentIconTile
+                tone={ACCENT_TONES.amber}
+                icon={ListTodo}
+                className="h-9 w-9 rounded-lg"
+                iconClassName="h-4 w-4"
+              />
+              <span className="shrink-0 ui-type-hero text-text">
+                {dateLabel}
+              </span>
+              <span className="min-w-0 truncate ui-type-body text-text-muted">
+                {t("todos.header.subtitle", {
+                  weekday: weekdayLabel,
+                  pending: pendingCount,
+                  done: doneCount,
+                })}
+              </span>
+            </div>
+            <div className="ml-auto flex shrink-0 items-center gap-2">
               <SearchInput
-                widthClass="w-full max-w-sm"
+                widthClass="w-36 2xl:w-48"
                 value={query}
                 onChange={setQuery}
                 placeholder={t("todos.searchPlaceholder")}
               />
+              {!reportOpen && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={<Sparkles className="h-4 w-4" />}
+                  disabled={loading || todos.length === 0}
+                  onClick={() => setReportOpen(true)}
+                >
+                  {t("todos.report.button")}
+                </Button>
+              )}
+              <Button
+                variant="primary"
+                size="sm"
+                icon={<Plus className="h-4 w-4" />}
+                onClick={() => setEditing("new")}
+              >
+                {t("todos.newTodo")}
+              </Button>
             </div>
-          )}
-          <div className={TWO_COLUMN_GRID_CLASS}>
-            <div className="min-w-0">
-              {/* 概览：日期主视觉 + 摘要 + 进度 */}
-              <section className={`relative overflow-hidden ${CARD_BASE}`}>
-                <div className="relative flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                      <h2 className="ui-type-hero font-medium text-accent">
-                        {dateLabel}
-                      </h2>
-                      <span className="ui-type-sub text-text-muted">
-                        {weekdayLabel}
-                      </span>
+          </header>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-6 py-2.5">
+            <OptionChips
+              mode="single"
+              variant="filter"
+              className="gap-2"
+              items={FILTER_IDS.map((id) => ({
+                id,
+                label: t(`todos.filter.${id}` as TranslationKey),
+              }))}
+              selected={filter}
+              onSelect={handleFilterChange}
+            />
+
+            {activeTag !== null && (
+              <span className="inline-flex h-7 items-center gap-0.5 rounded-full border border-accent/40 bg-accent-soft pl-3 pr-0.5 ui-type-note text-accent">
+                <Tag className="mr-1 h-3 w-3 shrink-0" />
+                #{activeTag}
+                <IconAction
+                  icon={<X className="h-3 w-3" />}
+                  label={t("todos.clear")}
+                  size="xs"
+                  tone="plain"
+                  onClick={() => setActiveTag(null)}
+                  className="text-accent hover:bg-accent/15"
+                />
+              </span>
+            )}
+
+            {selectedDate !== null && (
+              <span className="inline-flex h-7 items-center gap-0.5 rounded-full border border-accent/40 bg-accent-soft pl-3 pr-0.5 ui-type-note text-accent">
+                <CalendarDays className="mr-1 h-3 w-3 shrink-0" />
+                {formatDateLabel(selectedDate, now, locale)}
+                <IconAction
+                  icon={<X className="h-3 w-3" />}
+                  label={t("todos.backToAll")}
+                  size="xs"
+                  tone="plain"
+                  onClick={() => setSelectedDate(null)}
+                  className="text-accent hover:bg-accent/15"
+                />
+              </span>
+            )}
+
+            <span className="ml-auto" />
+
+            <PopoverPrimitive.Root
+              open={calendarOpen}
+              onOpenChange={setCalendarOpen}
+            >
+              <PopoverPrimitive.Trigger asChild>
+                <TextButton
+                  size="sm"
+                  icon={<CalendarDays className="h-3.5 w-3.5" />}
+                  className={
+                    selectedDate !== null
+                      ? "text-accent"
+                      : undefined
+                  }
+                >
+                  {t("todos.calendar.view")}
+                </TextButton>
+              </PopoverPrimitive.Trigger>
+              <PopoverPrimitive.Portal>
+                <PopoverPrimitive.Content
+                  align="end"
+                  sideOffset={8}
+                  collisionPadding={8}
+                  className="ui-dropdown ui-glass-strong ui-ring z-[60] rounded-2xl p-4 shadow-[var(--c-shadow)] outline-none"
+                >
+                  <TodoCalendar
+                    todos={todos}
+                    selectedDate={selectedDate}
+                    onSelectDate={handleSelectDate}
+                  />
+                </PopoverPrimitive.Content>
+              </PopoverPrimitive.Portal>
+            </PopoverPrimitive.Root>
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4 pt-3">
+            {loading ? (
+              <LoadingState text={t("todos.loading")} />
+            ) : error ? (
+              <ErrorState message={error} onRetry={reload} />
+            ) : visible.length === 0 ? (
+              <EmptyBlock
+                className="mt-2"
+                icon={<Inbox />}
+                title={emptyTitle}
+                description={emptyHint}
+                action={
+                  hasClearableFilters || selectedDate !== null ? (
+                    <div className="flex items-center justify-center gap-2">
+                      {hasClearableFilters && (
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          onClick={() => {
+                            setQuery("");
+                            setActiveTag(null);
+                          }}
+                        >
+                          {t("todos.clearFilters")}
+                        </Button>
+                      )}
                       {selectedDate !== null && (
                         <Button
                           variant="ghost"
@@ -523,272 +523,90 @@ export function TodosView() {
                         </Button>
                       )}
                     </div>
-                    <p className="mt-2 max-w-md ui-type-body text-text-secondary">
-                      {summary}
-                    </p>
-                  </div>
-
-                  {meterTotal > 0 && (
-                    <div className={METER_WIDTH_CLASS}>
-                      <div className="flex items-baseline justify-between">
-                        <span className="ui-type-sub text-text-muted">
-                          {meterLabel}
-                        </span>
-                        <span className="ui-type-note font-medium tabular-nums text-text">
-                          {progress}%
-                        </span>
-                      </div>
-                      <ProgressBar
-                        value={progress}
-                        ariaLabel={meterLabel}
-                        className="mt-2"
-                      />
-                      <div className="mt-1.5 ui-type-sub tabular-nums text-text-muted">
- {t("todos.completedCount", {
-                          done: meterDone,
-                          total: meterTotal,
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </section>
-
-              {/* 视图切换与排序 */}
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                               <SegmentedTabs
-                  options={VIEW_TAB_IDS.map((id) => ({
-                    id,
-                    label: t(`todos.filter.${id}` as TranslationKey),
-                    count: tabCount(id),
-                  }))}
-                  value={filter}
-                  onChange={setFilter}
-                />
-
-                <div className="flex items-center gap-2">
-                  {filter === "done" ? (
-                    doneCount > 0 && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        icon={<Trash2 className="h-3.5 w-3.5" />}
-                        onClick={() => void clearCompleted()}
-                      >
-                        {t("todos.clearCompleted")}
-                      </Button>
-                    )
-                  ) : (
-                    <div className="ui-ring flex h-control-sm items-center gap-1.5 rounded-input bg-input-bg px-3">
-                      <ArrowUpDown className="h-3.5 w-3.5 shrink-0 text-text-muted" />
-                      <Select
-                        value={sort}
-                        onChange={(value) => setSort(value as TodoSort)}
-                        options={sortOptions(locale)}
-                        className="h-control-sm ui-type-note text-text-secondary"
-                        minMenuWidth={160}
-                        aria-label={t("todos.sortAria")}
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {loading ? (
-                               <LoadingState text={t("todos.loading")} />
-              ) : error ? (
-                <ErrorState message={error} onRetry={reload} />
-              ) : (
-                <>
-                  {/* 添加行 */}
-                  {filter !== "done" && (
-                    <div className="mt-4">
-                      <TodoComposer
-                        suggestions={allTags}
-                        defaultDueAt={selectedDate}
-                        onCreate={createFromComposer}
-                      />
-                    </div>
-                  )}
-
-                  {/* 标签筛选 */}
-                  {allTags.length > 0 && (
-                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                      <span className="mr-1 inline-flex items-center gap-1 ui-type-sub text-text-muted">
-                        <Tag className="h-3 w-3" />
-                        {t("todos.tagsLabel")}
-                      </span>
-                      <OptionChips
-                        mode="multi"
-                        items={allTags.map((tag) => ({
-                          id: tag,
-                          label: `#${tag}`,
-                        }))}
-                        selected={activeTags}
-                        onToggle={(id) => toggleTagFilter(String(id))}
-                      />
-                      {activeTags.length > 0 && (
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          onClick={() => setActiveTags([])}
-                        >
-                          {t("todos.clear")}
-                        </Button>
+                  ) : todos.length === 0 ? (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      icon={<Plus className="h-4 w-4" />}
+                      onClick={() => setEditing("new")}
+                    >
+                      {t("todos.newTodo")}
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <>
+                {groups.map((group, index) => (
+                  <section key={group.key}>
+                    <h2
+                      className={`ui-type-note font-semibold text-text-secondary ${
+                        index === 0 ? "mb-2" : "mb-2 mt-4"
+                      }`}
+                    >
+                      {group.label}
+                    </h2>
+                    <ul className="flex flex-col gap-1.5">
+                      {group.items.map((todo) =>
+                        renderRow(todo, filter !== "done"),
                       )}
-                    </div>
-                  )}
-
-                  {visible.length === 0 ? (
-                    <EmptyBlock
-                      className="mt-4"
-                      icon={<Inbox />}
-                      title={emptyTitle}
-                      description={emptyHint}
-                      action={
-                        (query.trim() ||
-                          activeTags.length > 0 ||
-                          selectedDate !== null) && (
-                          <div className="flex items-center justify-center gap-2">
-                            {(query.trim() || activeTags.length > 0) && (
-                              <Button
-                                variant="ghost"
-                                size="xs"
-                                onClick={() => {
-                                  setQuery("");
-                                  setActiveTags([]);
-                                }}
-                              >
-                                {t("todos.clearFilters")}
-                              </Button>
-                            )}
-                            {selectedDate !== null && (
-                              <Button
-                                variant="ghost"
-                                size="xs"
-                                onClick={() => setSelectedDate(null)}
-                              >
-                                {t("todos.backToAll")}
-                              </Button>
-                            )}
-                          </div>
-                        )
-                      }
-                    />
-                  ) : selectedDate !== null ? (
-                    <div className="mt-4">
-                      <TodoGroupCard
-                        label={
- selectedDate === todayStart
-                            ? t("todos.date.today")
-                            : weekdayLabel
-                        }
-                        tone="today"
-                        count={dayList.length}
-                      >
-                        {dayList.map((todo) =>
-                          renderRow(todo, sort === "manual"),
-                        )}
-                      </TodoGroupCard>
-                    </div>
-                  ) : filter === "done" ? (
-                    <div className="mt-4">
-                      <TodoGroupCard
-                        label={t("todos.filter.done")}
-                        tone="done"
-                        count={doneCount}
-                      >
-                        {doneList.map((todo) => renderRow(todo, false))}
-                      </TodoGroupCard>
-                    </div>
-                  ) : (
-                    <div className="mt-4 space-y-3">
-                      {pendingGroups.map((group) => (
-                        <TodoGroupCard
-                          key={group.bucket}
-                          label={group.label}
-                          tone={group.bucket}
-                          count={group.items.length}
-                        >
-                          {group.items.map((todo) =>
-                            renderRow(todo, sort === "manual"),
-                          )}
-                        </TodoGroupCard>
-                      ))}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-
-            <aside className="min-w-0 space-y-4">
-              {!loading && !error && (
-                <>
-                  <TodoCalendar
-                    todos={todos}
-                    selectedDate={selectedDate}
-                    onSelectDate={setSelectedDate}
-                  />
-                  <TodoStats todos={todos} />
-                </>
-              )}
-            </aside>
+                    </ul>
+                  </section>
+                ))}
+                <p className="mt-4 flex items-start gap-2 px-1 ui-type-note text-text-muted">
+                  <Pin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>{t("todos.note")}</span>
+                </p>
+              </>
+            )}
           </div>
-        </div>
-      </PageBody>
+        </section>
+
+        {/* ========== 右：周报侧栏 ========== */}
+        {reportOpen && (
+          <WeeklyReportPanel
+            todos={todos}
+            onClose={() => setReportOpen(false)}
+          />
+        )}
+      </div>
 
       <TodoEditorDialog
         open={editing !== null}
         todo={editing === "new" ? null : editing}
         suggestions={allTags}
-        defaultDueAt={selectedDate}
+        defaultDueAt={selectedDate ?? todayStart}
         onClose={() => setEditing(null)}
         onSubmit={submitEditing}
       />
 
-      <WeeklyReportDialog
-        open={reportOpen}
-        todos={todos}
-        onClose={() => setReportOpen(false)}
-      />
+      {menu && (
+        <MenuPanel
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+        >
+          <MenuItem
+            icon={Pencil}
+            label={t("common.edit")}
+            onClick={() => {
+              const target = menu.todo;
+              setMenu(null);
+              setEditing(target);
+            }}
+          />
+          <MenuItem
+            icon={Trash2}
+            label={t("common.delete")}
+            danger
+            onClick={() => {
+              const target = menu.todo;
+              setMenu(null);
+              void removeTodo(target);
+            }}
+          />
+        </MenuPanel>
+      )}
     </Page>
-  );
-}
-
-/**
- * 分组卡片：表头（状态点 / 名称 / 计数）+ 条目列表。
- * 条目之间由 ul 的 divide 画细线，最后一条不再多一条边。
- */
-function TodoGroupCard({
-  label,
-  tone,
-  count,
-  children,
-}: {
-  label: string;
-  tone: DueBucket | "done";
-  count: number;
-  children: ReactNode;
-}) {
-  const dot =
-    tone === "done" ? "bg-success" : GROUP_TONE[tone as DueBucket];
-  const labelTone =
-    tone === "overdue"
-      ? "text-error"
-      : tone === "done"
-        ? "text-success"
-        : "text-text-secondary";
-
-  return (
-    <section className="overflow-hidden rounded-xl border border-border bg-surface-2">
-      <header className="flex items-center gap-2 border-b border-border bg-surface-hover px-4 py-2.5">
-        <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${dot}`} />
-        <h3 className={`ui-type-note font-medium ${labelTone}`}>{label}</h3>
-        <span className="ui-type-sub tabular-nums text-text-muted">
-          {count}
-        </span>
-      </header>
-      <ul className="divide-y divide-border/50">{children}</ul>
-    </section>
   );
 }

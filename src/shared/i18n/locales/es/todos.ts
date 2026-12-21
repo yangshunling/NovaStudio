@@ -6,8 +6,10 @@ export const todos: Record<keyof typeof zh, string> = {
   // To-do page common
   // ---------------------------------------------------------------------------
   "todos.title": "Tareas pendientes",
+  "todos.header.subtitle": "{{weekday}} · {{pending}} abiertas · {{done}} completadas",
   "todos.countSuffix": " tareas pendientes",
   "todos.new": "Nueva",
+  "todos.newTodo": "Nueva tarea",
   "todos.loading": "Cargando tareas pendientes",
   "todos.searchPlaceholder": "Buscar tareas pendientes",
   "todos.backToAll": "Volver a todas",
@@ -17,6 +19,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.clearCompleted": "Limpiar completadas",
   "todos.completedCount": "{{done}} / {{total}} completadas",
   "todos.sortAria": "Ordenar por",
+  "todos.note": "Las tareas son independientes de los espacios de trabajo y proyectos; admiten prioridad, fecha de vencimiento, etiquetas personalizadas, filtro por calendario y orden manual.",
 
   // ---------------------------------------------------------------------------
   // Dates / weekdays
@@ -60,6 +63,8 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.filter.pending": "Abiertas",
   "todos.filter.all": "Todas",
   "todos.filter.done": "Completadas",
+  "todos.filter.today": "Hoy",
+  "todos.filter.week": "Esta semana",
 
   // ---------------------------------------------------------------------------
   // Overview summary
@@ -95,6 +100,7 @@ export const todos: Record<keyof typeof zh, string> = {
     "Añade una tarea abajo y pulsa Enter para programarla para este día.",
   "todos.empty.listHint":
     "Escribe tu próxima tarea arriba y pulsa Enter para guardarla.",
+  "todos.empty.createHint": "Haz clic en «Nueva tarea» para anotar algo que hacer.",
 
   // ---------------------------------------------------------------------------
   // Toasts / confirmations
@@ -107,6 +113,8 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.clearConfirm.message":
     "No se puede deshacer y las estadísticas de finalización disminuirán en consecuencia.",
   "todos.clearConfirm.confirm": "Limpiar",
+  "todos.deleteConfirm.title": "¿Eliminar esta tarea?",
+  "todos.deleteConfirm.message": "Esta acción no se puede deshacer.",
 
   // ---------------------------------------------------------------------------
   // Calendar
@@ -117,6 +125,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.calendar.dayAriaWithTasks": "{{date}}, {{count}} tareas",
   "todos.calendar.legend":
     "Un punto marca un día con tareas con vencimiento; haz clic en una fecha para mostrar solo ese día.",
+  "todos.calendar.view": "Vista de calendario",
 
   // ---------------------------------------------------------------------------
   // Quick add
@@ -149,6 +158,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.editor.priorityLabel": "Prioridad",
   "todos.editor.dueLabel": "Fecha de vencimiento",
   "todos.editor.dueHint": "Déjalo vacío si no hay fecha de vencimiento.",
+  "todos.editor.timeAria": "Hora de vencimiento (opcional)",
   "todos.editor.tagsLabel": "Etiquetas",
   "todos.editor.createdAt": "Creada el {{date}}",
 
@@ -164,6 +174,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.row.overdueTitle": "Vencida, vencía el {{date}}",
   "todos.row.dueTitle": "Vencimiento: {{date}}",
   "todos.row.filterTagTitle": "Filtrar por etiqueta #{{tag}}",
+  "todos.row.menuAria": "Más acciones",
 
   // ---------------------------------------------------------------------------
   // Tag input
@@ -224,6 +235,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.title": "Generar informe semanal",
   "todos.report.description":
     "Redacta automáticamente un borrador de informe semanal a partir de las tareas pendientes del período seleccionado; luego cópialo o expórtalo.",
+  "todos.report.subtitle": "Generación puntual · sin sesión ni historial de chat",
   "todos.report.periodLabel": "Período",
   "todos.report.periodAria": "Período del informe",
   "todos.report.startDateAria": "Fecha de inicio",
@@ -237,6 +249,9 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.include.pending": "Abiertas",
   "todos.report.include.undated": "Sin fecha",
   "todos.report.preview": "Vista previa",
+  "todos.report.statusGenerating": "Generando",
+  "todos.report.statusReady": "Listo",
+  "todos.report.statusExported": "Exportado",
   "todos.report.stop": "Detener",
   "todos.report.closeWarnsCancel":
     "Cerrar el diálogo cancelará esta generación",
@@ -244,7 +259,9 @@ export const todos: Record<keyof typeof zh, string> = {
     "El contenido generado es un borrador; revísalo antes de publicarlo",
   "todos.report.copy": "Copiar",
   "todos.report.export": "Exportar",
+  "todos.report.exportMarkdown": "Exportar Markdown",
   "todos.report.regenerate": "Regenerar",
+  "todos.report.regenerateFull": "Regenerar informe",
   "todos.report.generate": "Generar",
   "todos.report.monthDay": "{{day}}/{{month}}",
   "todos.report.otherSection": "Otros",

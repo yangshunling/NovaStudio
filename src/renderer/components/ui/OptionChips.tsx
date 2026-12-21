@@ -25,6 +25,7 @@
  */
 
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
+import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
 
@@ -44,7 +45,17 @@ interface BaseProps {
   className?: string;
   /** 紧跟在 chips 后的说明，通常右对齐（如「只读来源可引用」） */
   trailing?: ReactNode;
-  variant?: "pill" | "rect";
+  /**
+   * pill   ：紧凑胶囊（默认）
+   * rect   ：表单内等宽方块
+   * choice ：待办周报等面板里的选项按钮（圆角按钮，选中提亮）
+   * filter ：筛选条里的胶囊页签
+   */
+  variant?: "pill" | "rect" | "choice" | "filter";
+  /** 选中态语义色：accent=默认强调色，warm=琥珀暖色（仅 choice 生效） */
+  tone?: "accent" | "warm";
+  /** 选中项前显示对勾（仅 choice 生效） */
+  showCheck?: boolean;
   /** pill 变体的内边距：sm（默认，筛选条）/ md（表单内选项） */
   size?: "sm" | "md";
   /** Field cloneElement 注入：让外层 label 关联到选项组 */
@@ -74,15 +85,54 @@ const decodeId = (value: string): ChipId => {
   return value.startsWith("n:") ? Number(raw) : raw;
 };
 
+const CHIP_MOTION =
+  "outline-none transition-[color,background-color,border-color,box-shadow,scale] duration-[var(--c-motion-fast)] ease-[var(--c-ease-standard)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-55";
+
 const CHIP_BASE = [
-  "outline-none transition-[color,background-color,border-color,box-shadow,scale] duration-[var(--c-motion-fast)] ease-[var(--c-ease-standard)] active:scale-[0.97]",
+  CHIP_MOTION,
   "data-[state=on]:border-accent/30 data-[state=on]:bg-accent-soft data-[state=on]:text-accent data-[state=on]:shadow-[var(--c-shadow-sm)]",
   "data-[state=off]:border-border data-[state=off]:bg-transparent data-[state=off]:text-text-secondary",
   "data-[state=off]:hover:bg-surface-hover data-[state=off]:hover:text-text",
-  "disabled:cursor-not-allowed disabled:opacity-55",
 ];
 
-function chipClass(variant: "pill" | "rect", size: "sm" | "md") {
+const CHOICE_OFF =
+  "data-[state=off]:border-border data-[state=off]:bg-transparent data-[state=off]:text-text-secondary data-[state=off]:hover:border-border-strong data-[state=off]:hover:text-text";
+
+const CHOICE_ACCENT = [
+  CHIP_MOTION,
+  CHOICE_OFF,
+  "data-[state=on]:border-accent data-[state=on]:bg-selected data-[state=on]:font-semibold data-[state=on]:text-text",
+];
+
+const CHOICE_WARM = [
+  CHIP_MOTION,
+  CHOICE_OFF,
+  "data-[state=on]:border-hue-amber data-[state=on]:bg-hue-amber/15 data-[state=on]:font-semibold data-[state=on]:text-hue-amber",
+];
+
+const FILTER_CHIP = [
+  CHIP_MOTION,
+  CHOICE_OFF,
+  "data-[state=on]:border-accent/50 data-[state=on]:bg-selected data-[state=on]:font-semibold data-[state=on]:text-text",
+];
+
+function chipClass(
+  variant: "pill" | "rect" | "choice" | "filter",
+  size: "sm" | "md",
+  tone: "accent" | "warm",
+) {
+  if (variant === "choice") {
+    return cn(
+      "inline-flex h-8 items-center gap-1.5 rounded-lg border px-3.5 ui-type-note",
+      tone === "warm" ? CHOICE_WARM : CHOICE_ACCENT,
+    );
+  }
+  if (variant === "filter") {
+    return cn(
+      "inline-flex h-7 items-center rounded-full border px-3.5 ui-type-note",
+      FILTER_CHIP,
+    );
+  }
   if (variant === "pill") {
     return cn(
       "rounded-md border ui-type-note",
@@ -97,9 +147,20 @@ function chipClass(variant: "pill" | "rect", size: "sm" | "md") {
   );
 }
 
-function ChipContent({ item }: { item: ChipItem }) {
+function ChipContent({
+  item,
+  selected,
+  showCheck,
+}: {
+  item: ChipItem;
+  selected: boolean;
+  showCheck: boolean;
+}) {
   return (
     <>
+      {showCheck && selected && (
+        <Check aria-hidden className="h-3 w-3 shrink-0" strokeWidth={2.8} />
+      )}
       {item.label}
       {item.count !== undefined && (
         <span className="ml-1 tabular-nums opacity-70">{item.count}</span>
@@ -109,7 +170,15 @@ function ChipContent({ item }: { item: ChipItem }) {
 }
 
 export function OptionChips(props: OptionChipsProps) {
-  const { items, className = "", trailing, variant = "pill", size = "sm" } = props;
+  const {
+    items,
+    className = "",
+    trailing,
+    variant = "pill",
+    tone = "accent",
+    showCheck = false,
+    size = "sm",
+  } = props;
 
   const isSelected = (id: ChipId) =>
     props.mode === "single"
@@ -118,7 +187,10 @@ export function OptionChips(props: OptionChipsProps) {
         ? props.selected.has(id)
         : props.selected.includes(id);
 
-  const itemClass = chipClass(variant, size);
+  const itemClass = cn(
+    variant === "choice" || variant === "filter" ? "inline-flex items-center" : "",
+    chipClass(variant, size, tone),
+  );
   const groupProps = {
     id: props.id,
     "aria-labelledby": props["aria-labelledby"],
@@ -148,7 +220,11 @@ export function OptionChips(props: OptionChipsProps) {
               disabled={item.disabled}
               className={itemClass}
             >
-              <ChipContent item={item} />
+              <ChipContent
+                item={item}
+                selected={props.selected === item.id}
+                showCheck={variant === "choice" && showCheck}
+              />
             </ToggleGroup.Item>
           ))}
           {trailingNode}
@@ -173,7 +249,11 @@ export function OptionChips(props: OptionChipsProps) {
               disabled={item.disabled}
               className={itemClass}
             >
-              <ChipContent item={item} />
+              <ChipContent
+                item={item}
+                selected={isSelected(item.id)}
+                showCheck={variant === "choice" && showCheck}
+              />
             </ToggleGroup.Item>
           ))}
           {trailingNode}

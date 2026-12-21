@@ -12,7 +12,10 @@ export interface TodoItem {
   /** 备注，可为空；列表里只展示一行摘要 */
   note: string;
   priority: TodoPriority;
-  /** 截止日期（本地时间当天 0 点）；无截止日期为 null */
+  /**
+   * 截止时间（本地时间）：只选日期时为当天 0 点；选了具体时间时包含时分。
+   * 无截止日期为 null。
+   */
   dueAt: number | null;
   /** 自定义标签，去重后保存 */
   tags: string[];

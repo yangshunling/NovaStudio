@@ -64,6 +64,12 @@ const buttonVariants = cva(
           "focus-visible:outline-error!",
           "hover:bg-error-bg active:brightness-[0.96]",
         ],
+        /** 暖色强调操作（待办页生成周报等，与琥珀色分区呼应） */
+        warm: [
+          "border-hue-amber/50 bg-hue-amber/20 text-hue-amber",
+          "hover:border-hue-amber hover:bg-hue-amber/25",
+          "active:scale-[0.97]",
+        ],
       },
       size: {
         /** md=36px/body */

@@ -6,8 +6,10 @@ export const todos: Record<keyof typeof zh, string> = {
   // To-do page common
   // ---------------------------------------------------------------------------
   "todos.title": "Задачи",
+  "todos.header.subtitle": "{{weekday}} · открыто {{pending}} · выполнено {{done}}",
   "todos.countSuffix": " задач",
   "todos.new": "Новая",
+  "todos.newTodo": "Новая задача",
   "todos.loading": "Загрузка задач",
   "todos.searchPlaceholder": "Поиск задач",
   "todos.backToAll": "Ко всем",
@@ -17,6 +19,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.clearCompleted": "Очистить выполненные",
   "todos.completedCount": "Выполнено {{done}} / {{total}}",
   "todos.sortAria": "Сортировка",
+  "todos.note": "Задачи не зависят от рабочих пространств и проектов; поддерживают приоритет, срок, свои метки, фильтр по календарю и ручную сортировку перетаскиванием.",
 
   // ---------------------------------------------------------------------------
   // Dates / weekdays
@@ -60,6 +63,8 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.filter.pending": "Открытые",
   "todos.filter.all": "Все",
   "todos.filter.done": "Выполненные",
+  "todos.filter.today": "Сегодня",
+  "todos.filter.week": "Эта неделя",
 
   // ---------------------------------------------------------------------------
   // Overview summary
@@ -95,6 +100,7 @@ export const todos: Record<keyof typeof zh, string> = {
     "Добавьте задачу ниже и нажмите Enter, чтобы запланировать её на этот день.",
   "todos.empty.listHint":
     "Напишите следующую задачу выше и нажмите Enter, чтобы сохранить её.",
+  "todos.empty.createHint": "Нажмите «Новая задача», чтобы записать ближайшее дело.",
 
   // ---------------------------------------------------------------------------
   // Toasts / confirmations
@@ -107,6 +113,8 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.clearConfirm.message":
     "Это действие нельзя отменить, а статистика выполнения соответственно уменьшится.",
   "todos.clearConfirm.confirm": "Очистить",
+  "todos.deleteConfirm.title": "Удалить эту задачу?",
+  "todos.deleteConfirm.message": "Это действие нельзя отменить.",
 
   // ---------------------------------------------------------------------------
   // Calendar
@@ -117,6 +125,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.calendar.dayAriaWithTasks": "{{date}}, задач: {{count}}",
   "todos.calendar.legend":
     "Точка обозначает день с задачами по сроку; нажмите на дату, чтобы показать только этот день.",
+  "todos.calendar.view": "Календарь",
 
   // ---------------------------------------------------------------------------
   // Quick add
@@ -149,6 +158,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.editor.priorityLabel": "Приоритет",
   "todos.editor.dueLabel": "Срок",
   "todos.editor.dueHint": "Оставьте пустым, чтобы не задавать срок.",
+  "todos.editor.timeAria": "Время срока (необязательно)",
   "todos.editor.tagsLabel": "Теги",
   "todos.editor.createdAt": "Создано {{date}}",
 
@@ -164,6 +174,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.row.overdueTitle": "Просрочено, срок был {{date}}",
   "todos.row.dueTitle": "Срок: {{date}}",
   "todos.row.filterTagTitle": "Фильтр по тегу #{{tag}}",
+  "todos.row.menuAria": "Другие действия",
 
   // ---------------------------------------------------------------------------
   // Tag input
@@ -224,6 +235,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.title": "Сгенерировать еженедельный отчёт",
   "todos.report.description":
     "Автоматически подготовьте черновик еженедельного отчёта по задачам за выбранный период, затем скопируйте или экспортируйте его.",
+  "todos.report.subtitle": "Разовая генерация · без сессии и истории чата",
   "todos.report.periodLabel": "Период",
   "todos.report.periodAria": "Период отчёта",
   "todos.report.startDateAria": "Дата начала",
@@ -237,6 +249,9 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.include.pending": "Открытые",
   "todos.report.include.undated": "Без даты",
   "todos.report.preview": "Предпросмотр",
+  "todos.report.statusGenerating": "Генерация",
+  "todos.report.statusReady": "Готово",
+  "todos.report.statusExported": "Экспортировано",
   "todos.report.stop": "Остановить",
   "todos.report.closeWarnsCancel":
     "Закрытие диалога отменит эту генерацию",
@@ -244,7 +259,9 @@ export const todos: Record<keyof typeof zh, string> = {
     "Сгенерированное содержимое является черновиком; проверьте его перед публикацией",
   "todos.report.copy": "Копировать",
   "todos.report.export": "Экспортировать",
+  "todos.report.exportMarkdown": "Экспортировать Markdown",
   "todos.report.regenerate": "Сгенерировать заново",
+  "todos.report.regenerateFull": "Сгенерировать отчёт заново",
   "todos.report.generate": "Сгенерировать",
   "todos.report.monthDay": "{{day}}.{{month}}",
   "todos.report.otherSection": "Другое",

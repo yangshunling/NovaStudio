@@ -6,8 +6,10 @@ export const todos: Record<keyof typeof zh, string> = {
   // 待辦頁通用
   // ---------------------------------------------------------------------------
   "todos.title": "待辦事項",
+  "todos.header.subtitle": "{{weekday}} · 待辦 {{pending}} · 已完成 {{done}}",
   "todos.countSuffix": " 件待辦",
   "todos.new": "新增",
+  "todos.newTodo": "新增待辦",
   "todos.loading": "正在載入待辦",
   "todos.searchPlaceholder": "搜尋待辦",
   "todos.backToAll": "回到全部",
@@ -17,6 +19,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.clearCompleted": "清除已完成",
   "todos.completedCount": "{{done}} / {{total}} 件已完成",
   "todos.sortAria": "排序方式",
+  "todos.note": "待辦獨立於工作區與專案；支援優先級、截止日期、自訂標籤、日曆篩選與手動拖曳排序",
 
   // ---------------------------------------------------------------------------
   // 日期 / 星期
@@ -60,6 +63,8 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.filter.pending": "未完成",
   "todos.filter.all": "全部",
   "todos.filter.done": "已完成",
+  "todos.filter.today": "今天",
+  "todos.filter.week": "本週",
 
   // ---------------------------------------------------------------------------
   // 概覽摘要
@@ -90,6 +95,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.empty.doneHint": "完成一件待辦後，它會出現在這裡。",
   "todos.empty.dayHint": "在下面記一件事，按 Enter 即可加到這一天。",
   "todos.empty.listHint": "在上面寫下一件要做的事，按 Enter 即可儲存。",
+  "todos.empty.createHint": "點擊「新增待辦」記下一件要做的事。",
 
   // ---------------------------------------------------------------------------
   // 提示 / 確認
@@ -101,6 +107,8 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.clearConfirm.title": "清除 {{count}} 件已完成待辦？",
   "todos.clearConfirm.message": "清除後不可復原，完成情況統計也會隨之減少。",
   "todos.clearConfirm.confirm": "清除",
+  "todos.deleteConfirm.title": "刪除這條待辦？",
+  "todos.deleteConfirm.message": "刪除後不可恢復。",
 
   // ---------------------------------------------------------------------------
   // 行事曆
@@ -110,6 +118,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.calendar.nextMonth": "下個月",
   "todos.calendar.dayAriaWithTasks": "{{date}}，{{count}} 件任務",
   "todos.calendar.legend": "圓點表示當天有截止任務；點日期可只看當天。",
+  "todos.calendar.view": "日曆檢視",
 
   // ---------------------------------------------------------------------------
   // 快速新增
@@ -142,6 +151,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.editor.priorityLabel": "優先級",
   "todos.editor.dueLabel": "截止日期",
   "todos.editor.dueHint": "留空表示沒有截止日期。",
+  "todos.editor.timeAria": "截止時間（選填）",
   "todos.editor.tagsLabel": "標籤",
   "todos.editor.createdAt": "建立於 {{date}}",
 
@@ -156,6 +166,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.row.overdueTitle": "已逾期，原定 {{date}}",
   "todos.row.dueTitle": "截止：{{date}}",
   "todos.row.filterTagTitle": "依標籤 #{{tag}} 篩選",
+  "todos.row.menuAria": "更多操作",
 
   // ---------------------------------------------------------------------------
   // 標籤輸入
@@ -212,24 +223,30 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.notGeneratedDesc": "將整理 {{range}} 內的 {{count}} 條記錄，點擊「產生」開始。",
   "todos.report.title": "產生週報",
   "todos.report.description": "從目前週期的待辦自動整理成週報草稿，產生後可複製或匯出。",
-  "todos.report.periodLabel": "週期",
+  "todos.report.subtitle": "一次性產生 · 不建立對話、不寫聊天紀錄",
+  "todos.report.periodLabel": "時間範圍",
   "todos.report.periodAria": "週報週期",
   "todos.report.startDateAria": "起始日期",
   "todos.report.endDateAria": "結束日期",
   "todos.report.rangeSep": "至",
   "todos.report.rangeSummary": "{{range}} · 已完成 {{done}}，未完成 {{pending}}",
-  "todos.report.styleLabel": "口徑",
+  "todos.report.styleLabel": "文風",
   "todos.report.includeLabel": "包含",
   "todos.report.include.done": "已完成",
   "todos.report.include.pending": "未完成",
   "todos.report.include.undated": "無日期",
   "todos.report.preview": "預覽",
+  "todos.report.statusGenerating": "產生中",
+  "todos.report.statusReady": "已產生",
+  "todos.report.statusExported": "已匯出",
   "todos.report.stop": "停止",
   "todos.report.closeWarnsCancel": "關閉對話方塊會取消本次產生",
   "todos.report.draftNotice": "產生內容僅供草稿，發佈前請自行核對",
   "todos.report.copy": "複製",
   "todos.report.export": "匯出",
+  "todos.report.exportMarkdown": "匯出 Markdown",
   "todos.report.regenerate": "重新產生",
+  "todos.report.regenerateFull": "重新產生週報",
   "todos.report.generate": "產生",
   "todos.report.monthDay": "{{month}}月{{day}}日",
   "todos.report.otherSection": "其他",

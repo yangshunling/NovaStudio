@@ -3,8 +3,10 @@ import type { todos as zh } from "../zh-CN/todos.ts";
 /** todos namespace dictionary (Japanese) */
 export const todos: Record<keyof typeof zh, string> = {
   "todos.title": "ToDo",
+  "todos.header.subtitle": "{{weekday}} · 未完了 {{pending}} · 完了 {{done}}",
   "todos.countSuffix": " 件の ToDo",
   "todos.new": "新規",
+  "todos.newTodo": "新規 ToDo",
   "todos.loading": "ToDo を読み込み中",
   "todos.searchPlaceholder": "ToDo を検索",
   "todos.backToAll": "すべてに戻る",
@@ -14,6 +16,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.clearCompleted": "完了済みをクリア",
   "todos.completedCount": "{{done}} / {{total}} 件完了",
   "todos.sortAria": "並び順",
+  "todos.note": "ToDo はワークスペースやプロジェクトから独立しています。優先度、期限、カスタムタグ、カレンダー絞り込み、ドラッグ並び替えに対応しています。",
 
   "todos.weekday.narrow.0": "日",
   "todos.weekday.narrow.1": "月",
@@ -51,6 +54,8 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.filter.pending": "未完了",
   "todos.filter.all": "すべて",
   "todos.filter.done": "完了済み",
+  "todos.filter.today": "今日",
+  "todos.filter.week": "今週",
 
   "todos.meter.dayProgress": "当日の進捗",
   "todos.meter.totalProgress": "完了の進捗",
@@ -75,6 +80,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.empty.doneHint": "ToDo を完了すると、ここに表示されます。",
   "todos.empty.dayHint": "下にやることを記録して Enter を押すと、この日に追加できます。",
   "todos.empty.listHint": "上に次のやることを書いて Enter を押すと保存できます。",
+  "todos.empty.createHint": "「新規 ToDo」をクリックして、やることを記録しましょう。",
 
   "todos.toast.deleted": "ToDo を削除しました",
   "todos.toast.created": "ToDo を作成しました",
@@ -83,12 +89,15 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.clearConfirm.title": "{{count}} 件の完了済み ToDo をクリアしますか？",
   "todos.clearConfirm.message": "クリアすると元に戻せず、完了状況の集計もあわせて減少します。",
   "todos.clearConfirm.confirm": "クリア",
+  "todos.deleteConfirm.title": "この ToDo を削除しますか？",
+  "todos.deleteConfirm.message": "削除すると元に戻せません。",
 
   "todos.calendar.monthLabel": "{{year}}年{{month}}月",
   "todos.calendar.prevMonth": "前の月",
   "todos.calendar.nextMonth": "次の月",
   "todos.calendar.dayAriaWithTasks": "{{date}}、{{count}} 件のタスク",
   "todos.calendar.legend": "ドットはその日に期限付きのタスクがあることを示します。日付をクリックするとその日だけを表示できます。",
+  "todos.calendar.view": "カレンダー表示",
 
   "todos.composer.placeholderDay": "この日にやることを記録",
   "todos.composer.placeholder": "やることを記録",
@@ -115,6 +124,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.editor.priorityLabel": "優先度",
   "todos.editor.dueLabel": "期限日",
   "todos.editor.dueHint": "空欄の場合は期限なしになります。",
+  "todos.editor.timeAria": "期限時刻（任意）",
   "todos.editor.tagsLabel": "タグ",
   "todos.editor.createdAt": "{{date}} に作成",
 
@@ -126,6 +136,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.row.overdueTitle": "期限切れ、元の期限は {{date}}",
   "todos.row.dueTitle": "期限：{{date}}",
   "todos.row.filterTagTitle": "タグ #{{tag}} で絞り込み",
+  "todos.row.menuAria": "その他の操作",
 
   "todos.tags.placeholder": "タグを追加",
   "todos.tags.remove": "タグ {{tag}} を削除",
@@ -171,6 +182,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.notGeneratedDesc": "{{range}} 内の {{count}} 件の記録を整理します。「生成」をクリックして開始してください。",
   "todos.report.title": "週報を生成",
   "todos.report.description": "現在の期間の ToDo から週報の下書きを自動で整理し、生成後にコピーまたはエクスポートできます。",
+  "todos.report.subtitle": "1 回限りの生成 · セッションやチャット履歴は作成しません",
   "todos.report.periodLabel": "期間",
   "todos.report.periodAria": "週報の期間",
   "todos.report.startDateAria": "開始日",
@@ -183,12 +195,17 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.include.pending": "未完了",
   "todos.report.include.undated": "日付なし",
   "todos.report.preview": "プレビュー",
+  "todos.report.statusGenerating": "生成中",
+  "todos.report.statusReady": "生成済み",
+  "todos.report.statusExported": "エクスポート済み",
   "todos.report.stop": "停止",
   "todos.report.closeWarnsCancel": "ダイアログを閉じると今回の生成はキャンセルされます",
   "todos.report.draftNotice": "生成内容は下書きのみです。公開前にご自身で確認してください",
   "todos.report.copy": "コピー",
   "todos.report.export": "エクスポート",
+  "todos.report.exportMarkdown": "Markdown をエクスポート",
   "todos.report.regenerate": "再生成",
+  "todos.report.regenerateFull": "週報を再生成",
   "todos.report.generate": "生成",
   "todos.report.monthDay": "{{month}}月{{day}}日",
   "todos.report.otherSection": "その他",

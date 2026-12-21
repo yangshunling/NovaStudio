@@ -13,10 +13,11 @@ import { Field, TextArea, TextInput } from "../ui/Field";
 import { OptionChips } from "../ui/OptionChips";
 import { TagInput } from "./TagInput";
 import {
+  composeDueAt,
   formatDateLabel,
-  fromDateInputValue,
   priorityOptions,
   toDateInputValue,
+  toTimeInputValue,
 } from "./todoUtils";
 import { useT } from "../../i18n";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
@@ -51,6 +52,7 @@ export function TodoEditorDialog({
   const [note, setNote] = useState("");
   const [priority, setPriority] = useState<TodoPriority>("normal");
   const [dueDate, setDueDate] = useState("");
+  const [dueTime, setDueTime] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [titleError, setTitleError] = useState<string | null>(null);
@@ -60,18 +62,21 @@ export function TodoEditorDialog({
   // 每次打开时用当前条目重置表单，避免残留上一条的内容
   useEffect(() => {
     if (!open) return;
+    const dueAt = todo ? todo.dueAt : defaultDueAt;
     const initial = {
       title: todo?.title ?? "",
       note: todo?.note ?? "",
       priority: todo?.priority ?? "normal",
       // 编辑时严格使用条目自身的日期；新建时才采用日历选中的日期
-      dueDate: toDateInputValue(todo ? todo.dueAt : defaultDueAt),
+      dueDate: toDateInputValue(dueAt),
+      dueTime: toTimeInputValue(dueAt),
       tags: todo?.tags ?? [],
     };
     setTitle(initial.title);
     setNote(initial.note);
     setPriority(initial.priority);
     setDueDate(initial.dueDate);
+    setDueTime(initial.dueTime);
     setTags(initial.tags);
     setBusy(false);
     setTitleError(null);
@@ -80,9 +85,16 @@ export function TodoEditorDialog({
 
   const dirty = useMemo(() => {
     if (!open) return false;
-    const current = JSON.stringify({ title, note, priority, dueDate, tags });
+    const current = JSON.stringify({
+      title,
+      note,
+      priority,
+      dueDate,
+      dueTime,
+      tags,
+    });
     return current !== initialRef.current;
-  }, [open, title, note, priority, dueDate, tags]);
+  }, [open, title, note, priority, dueDate, dueTime, tags]);
 
   useUnsavedGuard({
     id: "todo-editor",
@@ -111,7 +123,7 @@ export function TodoEditorDialog({
         title: value,
         note: note.trim(),
         priority,
-        dueAt: fromDateInputValue(dueDate),
+        dueAt: composeDueAt(dueDate, dueTime),
         tags,
       });
     } catch (err) {
@@ -186,11 +198,26 @@ export function TodoEditorDialog({
             label={t("todos.editor.dueLabel")}
             hint={t("todos.editor.dueHint")}
           >
-            <TextInput
-              type="date"
-              value={dueDate}
-              onChange={(event) => setDueDate(event.target.value)}
-            />
+            <div className="flex items-center gap-2">
+              <TextInput
+                type="date"
+                value={dueDate}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setDueDate(next);
+                  if (!next) setDueTime("");
+                }}
+                className="min-w-0 flex-1"
+              />
+              <TextInput
+                type="time"
+                value={dueTime}
+                aria-label={t("todos.editor.timeAria")}
+                disabled={!dueDate}
+                onChange={(event) => setDueTime(event.target.value)}
+                className="w-28 shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
+              />
+            </div>
           </Field>
         </div>
 
