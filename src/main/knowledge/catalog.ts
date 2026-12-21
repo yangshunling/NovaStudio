@@ -63,7 +63,7 @@ interface KnowledgeMeta {
 }
 
 /** 轻量列表条目：只来自根目录与 .kb.json，不含递归统计的文档数与总大小 */
-interface KnowledgeBaseMetaAsset {
+export interface KnowledgeBaseMetaAsset {
   id: string;
   slug: string;
   name: string;
@@ -299,9 +299,37 @@ const LIST_CACHE_MS = 1000;
 const listCache = createCachedList(LIST_CACHE_MS, scanKnowledgeBases);
 const metaListCache = createCachedList(LIST_CACHE_MS, scanKnowledgeBaseMeta);
 
+/**
+ * 文档相对路径缓存：scanKnowledgeBases 本身已经遍历出每个知识库的文件清单，
+ * 运行时解析 / 列表页紧接着取文件清单时直接复用，不必再递归扫一遍磁盘。
+ */
+const documentFilesCache = new Map<
+  string,
+  { at: number; files: string[] }
+>();
+const DOCUMENT_FILES_CACHE_MAX = 64;
+
+function documentFilesCacheKey(id: string, path: string): string {
+  return `${id}\u0000${path}`;
+}
+
+function rememberDocumentFiles(id: string, path: string, files: string[]): void {
+  documentFilesCache.delete(documentFilesCacheKey(id, path));
+  documentFilesCache.set(documentFilesCacheKey(id, path), {
+    at: Date.now(),
+    files,
+  });
+  while (documentFilesCache.size > DOCUMENT_FILES_CACHE_MAX) {
+    const oldest = documentFilesCache.keys().next().value;
+    if (oldest === undefined) break;
+    documentFilesCache.delete(oldest);
+  }
+}
+
 function invalidateKnowledgeBaseCache(): void {
   listCache.invalidate();
   metaListCache.invalidate();
+  documentFilesCache.clear();
 }
 
 /** 手动排序优先；未记录顺序的条目排在已排序条目之后，按名称兜底 */
@@ -342,7 +370,13 @@ async function scanKnowledgeBases(): Promise<KnowledgeBaseAsset[]> {
         const info = await stat(dir);
         const meta = await readMeta(dir, entry.name, info.mtimeMs);
         const scan = await scanDocuments(dir);
-        return toAsset(entry.name, dir, meta, scan);
+        const asset = toAsset(entry.name, dir, meta, scan);
+        rememberDocumentFiles(
+          asset.id,
+          asset.path,
+          scan.documents.map((document) => document.relativePath),
+        );
+        return asset;
       } catch {
         // 单个知识库损坏不影响其它条目
         return null;
@@ -390,11 +424,12 @@ async function scanKnowledgeBaseMeta(): Promise<KnowledgeBaseMetaAsset[]> {
   return sortByOrder(result);
 }
 
-function listKnowledgeBaseMeta(): Promise<KnowledgeBaseMetaAsset[]> {
+export function listKnowledgeBaseMeta(): Promise<KnowledgeBaseMetaAsset[]> {
   return metaListCache.get();
 }
 
-async function getKnowledgeBaseMeta(
+/** 按 id 取轻量元信息（只读 .kb.json，不做文档递归扫描） */
+export async function getKnowledgeBaseMeta(
   id: string,
 ): Promise<KnowledgeBaseMetaAsset | null> {
   return (
@@ -437,10 +472,20 @@ export async function getKnowledgeBase(
 
 /** 运行时使用：递归列出某个知识库的全部文件相对路径 */
 export async function listKnowledgeFilesForAsset(
-  asset: KnowledgeBaseAsset,
+  asset: Pick<KnowledgeBaseAsset, "id" | "path">,
 ): Promise<string[]> {
+  const key = documentFilesCacheKey(asset.id, asset.path);
+  const cached = documentFilesCache.get(key);
+  if (cached && Date.now() - cached.at < LIST_CACHE_MS) {
+    // LRU：命中后移到队尾
+    documentFilesCache.delete(key);
+    documentFilesCache.set(key, cached);
+    return cached.files;
+  }
   const scan = await scanDocuments(asset.path);
-  return scan.documents.map((document) => document.relativePath);
+  const files = scan.documents.map((document) => document.relativePath);
+  rememberDocumentFiles(asset.id, asset.path, files);
+  return files;
 }
 
 

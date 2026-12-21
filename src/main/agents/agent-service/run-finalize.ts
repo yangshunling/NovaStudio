@@ -50,10 +50,24 @@ export async function handleRunCompletion(
   state.runDurationMs = result.duration;
 
   /*
+   * CLI 可能在 result 行报告 error_*（is_error）却仍以 0 退出。
+   * 这种情况下解析层已经发出了 fatal 错误事件，但退出码看不出来；
+   * 只看 exitCode 会把失败轮次误判为成功（误弹完成通知、触发记忆归档、
+   * 不补子代理终态），因此这里与工作流执行器保持同一口径。
+   */
+  const fatalError = state.assistantContent.find(
+    (event): event is Extract<AgentEvent, { type: "error" }> =>
+      event.type === "error" && event.fatal === true,
+  )?.message;
+  // 用户主动中断不算失败：仍按 aborted 终态返回，由调用方推 agent:aborted
+  const failed =
+    !runSession.aborted && (result.exitCode !== 0 || Boolean(fatalError));
+
+  /*
    * 中断 / 超时 / 异常退出时 CLI 可能来不及发子代理结束通知；
    * 这里统一把仍在 running 的子代理补成 stopped，界面与落库状态才对得上。
    */
-  if (runSession.aborted || result.exitCode !== 0) {
+  if (runSession.aborted || failed) {
     for (const event of markRunningSubagentsStopped(state.assistantContent)) {
       state.assistantContent = appendEvent(state.assistantContent, event);
       if (session.source !== "workflow") {
@@ -145,7 +159,7 @@ export async function handleRunCompletion(
    * 工作流节点由运行器按整条运行汇报，这里跳过避免逐节点刷屏。
    */
   const source = session.source ?? "chat";
-  if (!runSession.aborted && result.exitCode === 0 && source !== "workflow") {
+  if (!runSession.aborted && !failed && source !== "workflow") {
     try {
       options.onRunSucceeded?.({
         sessionId,
@@ -159,10 +173,11 @@ export async function handleRunCompletion(
   }
 
   return {
-    ok: true,
+    ok: !failed,
     exitCode: result.exitCode,
     duration: result.duration,
     aborted: runSession.aborted,
+    ...(failed ? { error: fatalError ?? result.error ?? t("agents.error.runFailed") } : {}),
     userMessageId,
     userMessagePersisted,
     assistantMessageId: assistantMessageId ?? undefined,

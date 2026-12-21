@@ -9,7 +9,7 @@
 import { nativeTheme } from "electron";
 import type { AppSettings } from "../../../shared/types";
 import { clamp } from "../../../shared/math";
-import { isLocale, normalizeLocale } from "../../../shared/i18n";
+import { ensureLocaleLoaded, isLocale, normalizeLocale } from "../../../shared/i18n";
 import { setMainLocale, t } from "../../i18n";
 import { getDbContext } from "../../db/default-context";
 import { getSetting, setSetting } from "../../db/repositories/settings";
@@ -103,7 +103,7 @@ export function registerSettingsHandlers(): void {
     return settings;
   });
 
-  handle("settings:set", (patch) => {
+  handle("settings:set", async (patch) => {
     /**
      * 先全量校验再统一落库：某个键非法时直接报错，而不是把它悄悄丢掉后
      * 仍返回成功 —— 那样用户会以为设置生效了，重启才发现没变。
@@ -126,9 +126,14 @@ export function registerSettingsHandlers(): void {
     }
 
     for (const entry of entries) setSetting(getDbContext(), entry.key, entry.value);
-    // 主进程原生 UI（对话框 / 通知 / 菜单）立即跟随新语言
+    // 主进程原生 UI（对话框 / 通知 / 菜单）立即跟随新语言；
+    // 先确保词典已按需加载，失败时保持现有语言词典可用
     for (const entry of entries) {
-      if (entry.key === "language") setMainLocale(normalizeLocale(entry.value));
+      if (entry.key === "language") {
+        const locale = normalizeLocale(entry.value);
+        await ensureLocaleLoaded(locale).catch(() => {});
+        setMainLocale(locale);
+      }
     }
     return true;
   });

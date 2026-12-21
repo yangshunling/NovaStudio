@@ -400,6 +400,7 @@ const FileRow = memo(
               relativePath: file.relativePath,
               staged: stagedFlag,
               untracked: untrackedFlag,
+              ...(file.originalPath ? { originalPath: file.originalPath } : {}),
             })
           }
           title={file.relativePath}

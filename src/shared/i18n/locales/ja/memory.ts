@@ -86,7 +86,7 @@ export const memory: Record<keyof typeof zh, string> = {
   "memory.kindDesc.communication": "言語、トーン、長さ、書式の好み",
   "memory.kindDesc.collaboration": "すぐ実行するか、先に確認するか",
   "memory.kindDesc.feedback": "ユーザーが訂正したやり方や明確な禁止事項",
-  "memory.kindDesc.output": "ドキュメント・レポート・コードの既定のスタイル",
+  "memory.kindDesc.output": "ドキュメント・レポート・コード・動画などの既定のスタイルと見せ方",
   "memory.kindDesc.environment": "OS、シェル、よく使うツールの既定値",
   "memory.kindDesc.other": "どの分類にも当てはまらない安定した好み",
   "memory.kindDesc.convention": "このリポジトリのディレクトリ構成・命名・テスト習慣",

@@ -55,6 +55,14 @@ export function registerFileHandlers(): void {
       }
       throw err;
     }
+    /*
+     * 仅拒绝空串不足以拦住根目录：`.`、`./`、`sub/..` 以及指向根目录的
+     * 符号链接都会解析到项目根目录本身，必须按 realpath 严格比较后再放行。
+     */
+    const rootPath = await resolveProjectFile(projectId, ".");
+    if (fullPath === rootPath) {
+      throw new Error(t("workspaces.errors.deleteRootForbidden"));
+    }
     // realpath 已确认路径存在；stat 只用于区分「文件 / 目录」写提示文案
     const fileStat = await stat(fullPath);
     const target = fileStat.isDirectory()

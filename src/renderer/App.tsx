@@ -29,6 +29,13 @@ import { loadAppSettings, useAppSettingsStore } from "./hooks/useAppSettings";
 import { t, useT } from "./i18n";
 import type { TranslationKey } from "@shared/i18n";
 import { Sidebar } from "./components/app/Sidebar";
+/*
+ * 设置弹窗不做懒加载：它本身只有十几 KB，依赖（Modal / Radix / 设置面板）
+ * 都已在首屏包里；做成 lazy 反而在首次打开时 suspend，若 Suspense 边界
+ * 落在主布局里，fallback 会瞬间挤进 flex 布局把页面撑乱。静态引入后
+ * 首次点击只做一次普通渲染，不再有占位闪现。
+ */
+import { SettingsModal } from "./components/app/SettingsModal";
 import { WindowTitleBar } from "./components/app/WindowTitleBar";
 import { SessionsView } from "./components/chat/SessionsView";
 import { WorkspacePanelContainer } from "./components/workspaces/WorkspacePanelContainer";
@@ -110,11 +117,6 @@ const TriggersView = lazy(() =>
 const TodosView = lazy(() =>
   import("./components/todos/TodosView").then((m) => ({
     default: m.TodosView,
-  })),
-);
-const SettingsModal = lazy(() =>
-  import("./components/app/SettingsModal").then((m) => ({
-    default: m.SettingsModal,
   })),
 );
 
@@ -407,11 +409,7 @@ export default function App() {
             </div>
           )}
 
-          {settingsMounted && (
-            <Suspense fallback={<ViewFallback />}>
-              <SettingsModal open={showSettings} />
-            </Suspense>
-          )}
+          {settingsMounted && <SettingsModal open={showSettings} />}
           {/* 全局命令面板：Ctrl/Cmd+K 跨页跳转与高频动作 */}
           <CommandPalette
             open={paletteOpen}

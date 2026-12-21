@@ -243,7 +243,10 @@ export async function readProjectFile(
      */
     if (extension === "svg") {
       const truncated = fileStat.size > MAX_TEXT_BYTES;
-      const buffer = await readPrefix(fullPath, MAX_TEXT_BYTES);
+      const buffer = await readPrefix(
+        fullPath,
+        Math.min(fileStat.size, MAX_TEXT_BYTES),
+      );
       return {
         ok: true,
         file: {
@@ -287,7 +290,11 @@ export async function readProjectFile(
     }
 
     const truncated = fileStat.size > MAX_TEXT_BYTES;
-    const buffer = await readPrefix(fullPath, MAX_TEXT_BYTES);
+    // 按实际大小分配缓冲区，避免每次预览小文件都分配 2MB
+    const buffer = await readPrefix(
+      fullPath,
+      Math.min(fileStat.size, MAX_TEXT_BYTES),
+    );
 
     if (!knownText && looksBinary(buffer)) {
       return {

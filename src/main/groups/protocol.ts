@@ -9,6 +9,7 @@
  */
 
 import type { GroupMemberSummary } from "../../shared/types";
+import { GROUP_ASSISTANT_NAME } from "../agents/chat-identity.ts";
 
 /** 一次用户请求内最多允许协调者连续派活的次数，防止死循环 */
 export const MAX_GROUP_DISPATCHES = 8;
@@ -92,7 +93,7 @@ export function buildPendingMentionsHint(names: string[]): string {
 export function buildCoordinatorReviewPrompt(input: CoordinatorReviewInput): string {
   const max = input.maxDispatches ?? MAX_GROUP_DISPATCHES;
   const lines = [
-    `@通用助手 【协作交接】成员「${input.memberName}」${
+    `@${GROUP_ASSISTANT_NAME} 【协作交接】成员「${input.memberName}」${
       input.emptyOutput
         ? "本轮没有产出有效回复，请判断是重新 @ 该成员、改派其他成员，还是向用户说明情况。"
         : "已完成你上一轮分派的任务，回复见上一条消息。"

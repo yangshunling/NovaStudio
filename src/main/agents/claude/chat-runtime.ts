@@ -28,7 +28,7 @@ import { existsSync } from "fs";
 import { cp, mkdir } from "fs/promises";
 import { join } from "path";
 import type { DigitalEmployee, Session } from "../../../shared/types";
-import { BASE_CHAT_NAME } from "../chat-identity";
+import { BASE_CHAT_NAME, GROUP_ASSISTANT_NAME } from "../chat-identity";
 import { t } from "../../i18n";
 import type { ChatRuntimeInput, ChatRuntimePaths, PreparedChatRun } from "../types";
 import { claudeConfigDir, readClaudeMcpServers } from "./config";
@@ -198,14 +198,20 @@ async function ensureEmployeeHome(
 }
 
 /**
- * 通用助手的系统提示词（普通会话与团队群聊通用）。
+ * 通用助手的系统提示词（普通会话）。
  *
- * 群聊的多成员协作约定（共享上下文、@回答者 前缀等）由 `resolveGroupSection`
- * 追加，普通会话不注入这部分。
+ * 团队群聊里默认回答者以成员身份在场：名称 Claude，岗位通用助手，
+ * 使用下方 GROUP_COORDINATOR_PROMPT；多成员协作约定由 `resolveGroupSection` 追加。
  */
 const BASE_CHAT_PROMPT = [
   `你是「${BASE_CHAT_NAME}」，使用本机 Claude Code 的全局配置回答。`,
   `当用户问「你是谁」时，以「${BASE_CHAT_NAME}」自称；只有被明确询问底层模型或运行平台时，才说明由 Claude Code 驱动。`,
+].join("");
+
+/** 团队群聊协调者的系统提示词 */
+const GROUP_COORDINATOR_PROMPT = [
+  `你是「${GROUP_ASSISTANT_NAME}」，在团队群聊中担任通用助手（协调者），使用本机 Claude Code 的全局配置回答。`,
+  `当用户问「你是谁」时，以「${GROUP_ASSISTANT_NAME}」自称，岗位是通用助手；只有被明确询问底层模型或运行平台时，才说明由 Claude Code 驱动。`,
 ].join("");
 
 /** 一次聊天运行：准备会话 home 与 CLI 参数 */
@@ -243,7 +249,11 @@ export async function prepareClaudeChatRun(
         "--system-prompt-snapshot",
         "off",
       ],
-      systemPrompt: [BASE_CHAT_PROMPT, groupSection, memorySection]
+      systemPrompt: [
+        groupSection ? GROUP_COORDINATOR_PROMPT : BASE_CHAT_PROMPT,
+        groupSection,
+        memorySection,
+      ]
         .filter((part) => part && part.trim())
         .join("\n\n"),
       warnings,

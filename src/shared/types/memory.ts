@@ -17,9 +17,10 @@ export type GlobalMemoryKind =
   | "environment"
   | "other";
 
-/** 项目记忆分类 */
+/** 项目记忆分类（含项目专属的产出规范） */
 export type ProjectMemoryKind =
   | "convention"
+  | "output"
   | "decision"
   | "pitfall"
   | "fact"
@@ -70,13 +71,6 @@ export interface MemoryScopeStat {
   pinned: number;
   /** 自动抽取（source = extract / consolidate）条数 */
   auto: number;
-}
-
-/** 记忆管理页总览统计：全局 + 各项目 / 员工作用域 */
-export interface MemoryStats {
-  global: MemoryScopeStat;
-  projects: Record<string, MemoryScopeStat>;
-  employees: Record<string, MemoryScopeStat>;
 }
 
 /** 手动新建记忆时提交的草稿 */

@@ -1,25 +1,30 @@
 /**
- * 待办列表行 — 卡片内的条目
+ * 待办列表行 — 按天分组里的单条卡片
  *
- * 三层层级：标题（带优先级色点）、备注摘要、标签 / 完成时间。
- * 截止日期收成右侧的小胶囊，用软色底表达紧迫程度；
- * 静止时几乎没有装饰，hover 才出现拖拽手柄与操作按钮。
+ * 单行结构：完成勾选 + 标题（可带一行备注） + 优先级 / 标签 / 截止时间胶囊 + 更多菜单。
+ * 拖拽手柄只在悬停该行时浮现在左侧留白里，静止时与原型保持一致的行高与对齐。
  */
 
 import { useState } from "react";
-import { Check, Clock, GripVertical, Pencil } from "lucide-react";
-import type { TodoItem, TodoPriority } from "@shared/types";
-import { ConfirmDeleteButton } from "../ui/ConfirmDeleteButton";
-import { IconButton } from "../ui/IconButton";
-import { Tooltip } from "../ui/Tooltip";
-import { TextButton } from "../ui/TextButton";
-import { IconAction } from "../ui/IconAction";
 import {
-  dueBucket,
+  CalendarDays,
+  Check,
+  GripVertical,
+  MoreHorizontal,
+  Tag,
+} from "lucide-react";
+import type { TodoItem, TodoPriority } from "@shared/types";
+import { Checkbox } from "../ui/Checkbox";
+import { IconAction } from "../ui/IconAction";
+import { TextButton } from "../ui/TextButton";
+import { Tooltip } from "../ui/Tooltip";
+import {
   formatCompletedAt,
   formatDueLabel,
   isOverdue,
   priorityLabel,
+  tagTone,
+  type TagTone,
 } from "./todoUtils";
 import { useT } from "../../i18n";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
@@ -28,17 +33,14 @@ export type DragPosition = "before" | "after";
 
 interface TodoRowProps {
   todo: TodoItem;
-  /** 当前排序是否为手动排序；只有手动排序时才能拖动 */
+  /** 当前视图是否允许手动拖动排序（已完成视图不允许） */
   manualSort: boolean;
   /** 是否有行正在被拖动（用于让其它行接受 dragover） */
   dragActive: boolean;
   dragging: boolean;
   dropPosition: DragPosition | null;
-  /** 日视图里所有条目共享同一天，隐藏右侧重复的截止日期 */
-  hideDue?: boolean;
   onToggle: (todo: TodoItem) => void;
-  onEdit: (todo: TodoItem) => void;
-  onDelete: (todo: TodoItem) => void;
+  onOpenMenu: (todo: TodoItem, anchor: HTMLElement) => void;
   onTagClick?: (tag: string) => void;
   onDragStart: (id: string) => void;
   onDragOver: (id: string, position: DragPosition) => void;
@@ -48,17 +50,32 @@ interface TodoRowProps {
   onMove?: (id: string, direction: "up" | "down") => void;
 }
 
-/** 拖拽手柄槽位宽度：固定占位，避免 hover 时内容跳动 */
-const DRAG_SLOT_CLASS = "mt-0.5 flex w-4 shrink-0 justify-center";
-/** 行尾操作区固定宽度：两个 32px 操作位，避免 hover 时挤动正文 */
-const ACTION_COLUMN_CLASS =
-  "pointer-events-none -my-1 flex w-[4.5rem] shrink-0 items-center justify-end gap-0.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100";
-
-const PRIORITY_DOT: Record<TodoPriority, string> = {
-  high: "bg-error",
-  normal: "bg-text-muted",
-  low: "bg-text-faint",
+const PRIORITY_PILL: Record<TodoPriority, { pill: string; dot: string }> = {
+  high: { pill: "border-error/30 bg-error/10 text-error", dot: "bg-error" },
+  normal: {
+    pill: "border-accent/30 bg-accent/10 text-accent",
+    dot: "bg-accent",
+  },
+  low: {
+    pill: "border-border-strong/60 bg-text-muted/10 text-text-secondary",
+    dot: "bg-text-muted",
+  },
 };
+
+const TAG_TONE_CLASS: Record<TagTone, string> = {
+  violet: "border-agent-violet/25 bg-agent-violet/10 text-agent-violet",
+  sky: "border-hue-sky/25 bg-hue-sky/10 text-hue-sky",
+  amber: "border-hue-amber/25 bg-hue-amber/10 text-hue-amber",
+  moss: "border-hue-moss/25 bg-hue-moss/10 text-hue-moss",
+  rose: "border-hue-rose/25 bg-hue-rose/10 text-hue-rose",
+};
+
+/** 行内胶囊基座：优先级 / 标签 / 截止时间共用同一高度、圆角与字重 */
+const PILL_BASE =
+  "inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2 ui-type-sub font-semibold leading-none";
+
+/** 最多展示的标签胶囊数，多余标签收成 +N */
+const MAX_VISIBLE_TAGS = 2;
 
 export function TodoRow({
   todo,
@@ -66,10 +83,8 @@ export function TodoRow({
   dragActive,
   dragging,
   dropPosition,
-  hideDue = false,
   onToggle,
-  onEdit,
-  onDelete,
+  onOpenMenu,
   onTagClick,
   onDragStart,
   onDragOver,
@@ -79,17 +94,15 @@ export function TodoRow({
 }: TodoRowProps) {
   const t = useT();
   const locale = useAppSettingsStore((s) => s.language);
-  const dueText = (ts: number) => formatDueLabel(ts, Date.now(), locale);
   // 只在按住手柄后把行设为 draggable，避免整行都能拖走
   const [armed, setArmed] = useState(false);
 
   const overdue = isOverdue(todo);
-  const bucket = dueBucket(todo.dueAt);
-  const dueChip = overdue
-    ? "border-error/30 text-error"
-    : bucket === "today"
-      ? "border-accent/30 text-accent"
-      : "border-border text-text-muted";
+  const dueText =
+    todo.dueAt !== null ? formatDueLabel(todo.dueAt, Date.now(), locale) : "";
+  const priority = PRIORITY_PILL[todo.priority];
+  const visibleTags = todo.tags.slice(0, MAX_VISIBLE_TAGS);
+  const hiddenTags = todo.tags.slice(MAX_VISIBLE_TAGS);
 
   const dropLine = (position: DragPosition) =>
     dropPosition === position ? (
@@ -133,15 +146,19 @@ export function TodoRow({
         );
         setArmed(false);
       }}
-      className={`ui-cv-row group relative flex items-start gap-2 px-3 py-3 transition-colors ${
-        dragging ? "opacity-40" : "hover:bg-surface-hover"
+      className={`group relative flex min-h-14 items-center gap-3 rounded-xl border px-3.5 py-2 transition-[background-color,border-color,opacity] duration-[var(--c-motion-fast)] ease-[var(--c-ease-standard)] ${
+        dragging ? "opacity-40" : ""
+      } ${
+        todo.done
+          ? "border-border/70 bg-surface-2 opacity-60"
+          : "border-border bg-surface-2 hover:border-border-strong hover:bg-surface-3"
       }`}
     >
       {dropLine("before")}
 
-      {/* 拖拽手柄槽位固定占位，避免 hover 时整行内容跳动 */}
-      <span className={DRAG_SLOT_CLASS}>
-        {manualSort && !todo.done && (
+      {/* 拖拽手柄浮在行的左侧留白里，不占正文宽度，静止时隐藏 */}
+      {manualSort && !todo.done && (
+        <span className="absolute -left-5 top-1/2 -translate-y-1/2 opacity-0 transition-opacity duration-[var(--c-motion-fast)] ease-[var(--c-ease-standard)] group-hover:opacity-100 group-focus-within:opacity-100">
           <Tooltip content={t("todos.row.dragTitle")}>
             <IconAction
               icon={<GripVertical className="h-3.5 w-3.5" />}
@@ -162,112 +179,117 @@ export function TodoRow({
                 event.preventDefault();
                 onMove(todo.id, event.key === "ArrowUp" ? "up" : "down");
               }}
-              className="pointer-events-none cursor-grab opacity-0 active:cursor-grabbing group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
+              className="pointer-events-none cursor-grab active:cursor-grabbing group-hover:pointer-events-auto focus-visible:pointer-events-auto"
             />
           </Tooltip>
-        )}
-      </span>
+        </span>
+      )}
 
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={todo.done}
+      <Checkbox
+        size="lg"
+        tone="success"
+        checked={todo.done}
         aria-label={
- todo.done
+          todo.done
             ? t("todos.row.markPendingAria", { title: todo.title })
             : t("todos.row.markDoneAria", { title: todo.title })
         }
-        onClick={() => onToggle(todo)}
-        className={`ui-press mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-sm border transition-colors ${
-          todo.done
-            ? "border-accent bg-accent text-accent-foreground"
-            : "border-border-strong text-transparent hover:border-accent"
-        }`}
-      >
-        <Check className="h-3 w-3" strokeWidth={2.4} />
-      </button>
+        onChange={() => onToggle(todo)}
+      />
 
       <div className="min-w-0 flex-1">
-        <div className="flex items-start gap-2.5">
-          <div className="flex min-w-0 flex-1 items-start gap-2">
-            {!todo.done && (
-              <span
-                role="img"
-                aria-label={t("todos.row.priorityTitle", {
-                  priority: priorityLabel(todo.priority, locale),
-                })}
-                className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${PRIORITY_DOT[todo.priority]}`}
-              />
-            )}
-            <span
-              className={`min-w-0 break-words ui-type-item ${
-                todo.done
-                  ? "text-text-muted line-through decoration-text-muted/50"
-                  : "font-medium text-text"
-              }`}
-            >
-              {todo.title}
-            </span>
-          </div>
-
-          {!todo.done && !hideDue && todo.dueAt !== null && (
-            <Tooltip
-              content={
-                overdue
-                  ? t("todos.row.overdueTitle", { date: dueText(todo.dueAt) })
-                  : t("todos.row.dueTitle", { date: dueText(todo.dueAt) })
-              }
-            >
-              <span
-                tabIndex={0}
-                className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 ui-type-sub leading-4 ${dueChip}`}
-              >
-                <Clock className="h-3 w-3" />
-                {dueText(todo.dueAt)}
-              </span>
-            </Tooltip>
-          )}
+        <div
+          title={todo.title}
+          className={`truncate ui-type-item font-medium ${
+            todo.done
+              ? "text-text-muted line-through decoration-text-muted/60"
+              : "text-text"
+          }`}
+        >
+          {todo.title}
         </div>
-
         {todo.note && (
-          <p className="mt-1 line-clamp-1 ui-type-note text-text-muted">
+          <p className="mt-0.5 line-clamp-1 ui-type-sub text-text-muted">
             {todo.note}
           </p>
         )}
-
-        {(todo.tags.length > 0 || todo.done) && (
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            {todo.tags.map((tag) => (
-              <Tooltip key={tag} content={t("todos.row.filterTagTitle", { tag })}>
-                <TextButton
-                  onClick={() => onTagClick?.(tag)}
-                  aria-label={t("todos.row.filterTagTitle", { tag })}
-                  className="rounded-md border border-border"
-                >
-                  #{tag}
-                </TextButton>
-              </Tooltip>
-            ))}
-            {todo.done && todo.completedAt !== null && (
-              <span className="inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5 ui-type-sub text-text-muted">
-                <Check className="h-3 w-3" />
- {formatCompletedAt(todo.completedAt, Date.now(), locale)}
-              </span>
-            )}
-          </div>
+        {todo.done && todo.completedAt !== null && (
+          <p className="mt-0.5 inline-flex items-center gap-1 ui-type-sub text-text-muted">
+            <Check className="h-3 w-3" />
+            {formatCompletedAt(todo.completedAt, Date.now(), locale)}
+          </p>
         )}
       </div>
 
-      {/* 操作区固定占位，hover 时淡入，不挤动正文 */}
-      <div className={ACTION_COLUMN_CLASS}>
-        <IconButton
-          icon={<Pencil className="h-3.5 w-3.5" />}
-          label={t("common.edit")}
+      <div className="flex shrink-0 items-center gap-2">
+        <span
+          role="img"
+          title={t("todos.row.priorityTitle", {
+            priority: priorityLabel(todo.priority, locale),
+          })}
+          aria-label={t("todos.row.priorityTitle", {
+            priority: priorityLabel(todo.priority, locale),
+          })}
+          className={`${PILL_BASE} gap-1.5 ${priority.pill}`}
+        >
+          <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${priority.dot}`} />
+          {priorityLabel(todo.priority, locale)}
+        </span>
+
+        {visibleTags.map((tag) => (
+          <Tooltip key={tag} content={t("todos.row.filterTagTitle", { tag })}>
+            <TextButton
+              type="button"
+              tone="plain"
+              size="xs"
+              onClick={() => onTagClick?.(tag)}
+              aria-label={t("todos.row.filterTagTitle", { tag })}
+              className={`${PILL_BASE} ${TAG_TONE_CLASS[tagTone(tag)]} hover:brightness-110`}
+            >
+              <Tag className="h-3 w-3" />
+              {tag}
+            </TextButton>
+          </Tooltip>
+        ))}
+        {hiddenTags.length > 0 && (
+          <span
+            title={hiddenTags.join("、")}
+            className={`${PILL_BASE} border-border text-text-muted`}
+          >
+            +{hiddenTags.length}
+          </span>
+        )}
+
+        {todo.dueAt !== null && (
+          <Tooltip
+            content={
+              overdue
+                ? t("todos.row.overdueTitle", { date: dueText })
+                : t("todos.row.dueTitle", { date: dueText })
+            }
+          >
+            <span
+              tabIndex={0}
+              className={`${PILL_BASE} min-w-[84px] justify-center font-medium ${
+                overdue
+                  ? "border-error/30 bg-error/10 text-error"
+                  : "border-hue-sky/25 bg-hue-sky/10 text-hue-sky"
+              }`}
+            >
+              <CalendarDays className="h-3 w-3" />
+              {dueText}
+            </span>
+          </Tooltip>
+        )}
+
+        <IconAction
+          icon={<MoreHorizontal className="h-4 w-4" />}
+          label={t("todos.row.menuAria")}
           size="sm"
           tone="muted"
-          onClick={() => onEdit(todo)}
+          aria-haspopup="menu"
+          onClick={(event) => onOpenMenu(todo, event.currentTarget)}
         />
-        <ConfirmDeleteButton onConfirm={() => onDelete(todo)} iconSize={14} />
       </div>
 
       {dropLine("after")}

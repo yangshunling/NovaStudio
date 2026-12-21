@@ -15,8 +15,12 @@ import { DB_PATH, ensureDataDirs } from "../utils/paths";
 import { createDbContext, type DbContext } from "./context";
 import { setDefaultDbContext } from "./default-context";
 import { interruptStaleWorkflowRuns } from "./repositories/workflow-runs";
+import { getSetting, setSetting } from "./repositories/settings";
 import { repairSessionMessageCounts } from "./repair";
 import { MIGRATIONS, runMigrations } from "./migrations";
+
+/** 历史 message_count 校正标记：修复只面向旧版本遗留数据，成功后不再每次启动扫描全库 */
+const MESSAGE_COUNT_REPAIR_KEY = "repairedSessionMessageCountsV1";
 
 /**
  * 发版前的旧库没有版本号（user_version = 0），结构可能与本版本的建表语句不一致，
@@ -55,13 +59,17 @@ export function initDatabase(): void {
   // 上次进程遗留的运行不可能还活着：统一标记为中断
   interruptStaleWorkflowRuns(ctx);
 
-  // 历史数据校正：旧版本的失败回滚 / 重试路径可能让 message_count 与真实消息数漂移
-  try {
-    const repaired = repairSessionMessageCounts(ctx);
-    if (repaired > 0) {
-      console.warn(`[db] 已校正 ${repaired} 个会话的 message_count`);
+  // 历史数据校正：旧版本的失败回滚 / 重试路径可能让 message_count 与真实消息数漂移。
+  // 只用执行一次，避免每次启动都扫描全部消息；失败时不写标记，下次启动重试。
+  if (!getSetting(ctx, MESSAGE_COUNT_REPAIR_KEY)) {
+    try {
+      const repaired = repairSessionMessageCounts(ctx);
+      setSetting(ctx, MESSAGE_COUNT_REPAIR_KEY, "1");
+      if (repaired > 0) {
+        console.warn(`[db] 已校正 ${repaired} 个会话的 message_count`);
+      }
+    } catch (err) {
+      console.warn("[db] 校正 message_count 失败：", err);
     }
-  } catch (err) {
-    console.warn("[db] 校正 message_count 失败：", err);
   }
 }

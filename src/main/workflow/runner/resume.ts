@@ -102,34 +102,33 @@ export async function resume(
     for (const edge of run.graph.edges) {
       outgoing.get(edge.source)?.push(edge.target);
     }
-    const descendants = new Set<string>();
-    const stack = [target.nodeId];
-    while (stack.length > 0) {
-      const id = stack.pop()!;
-      if (descendants.has(id)) continue;
-      descendants.add(id);
-      for (const next of outgoing.get(id) ?? []) stack.push(next);
-    }
+    const executionIds = new Set<string>();
+    const addWithDescendants = (startId: string): void => {
+      const stack = [startId];
+      while (stack.length > 0) {
+        const id = stack.pop()!;
+        if (executionIds.has(id)) continue;
+        executionIds.add(id);
+        for (const next of outgoing.get(id) ?? []) stack.push(next);
+      }
+    };
+    addWithDescendants(target.nodeId);
 
     /*
-     * 除了目标节点及其下游，还要把「没有成功完成的上游」补进执行集合。
-     * 例如并行分支 A/B 汇合到 C，A 失败导致 B 被取消；从 A 续跑时，
-     * B 也必须重跑，否则 C 会拿到一个 canceled 的上游。
+     * 任何没有成功完成（succeeded / skipped 以外）的执行节点都必须重跑，
+     * 且要连同它的下游一起重跑。只沿 predecessors 向上补不够：并行分支
+     * 直接连到结束节点时，predecessors 只包含员工节点，兄弟分支会被漏掉
+     * 并进入 seededDone，最终导致运行虚假成功。
      */
-    const executionIds = new Set(descendants);
-    const queue = [...descendants];
     const statusByNode = new Map(
       nodeRuns.map((item) => [item.nodeId, item.status] as const),
     );
-    while (queue.length > 0) {
-      const id = queue.shift()!;
-      for (const predecessorId of validated.predecessors.get(id) ?? []) {
-        if (executionIds.has(predecessorId)) continue;
-        const status = statusByNode.get(predecessorId);
-        if (status === "succeeded" || status === "skipped") continue;
-        executionIds.add(predecessorId);
-        queue.push(predecessorId);
-      }
+    for (const node of validated.order) {
+      // 只有员工节点参与执行；start / end 等由执行器自动完成
+      if (!validated.predecessors.has(node.id)) continue;
+      const status = statusByNode.get(node.id);
+      if (status === "succeeded" || status === "skipped") continue;
+      addWithDescendants(node.id);
     }
 
     const executionOrder = validated.order.filter((node) =>

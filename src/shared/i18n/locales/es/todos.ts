@@ -5,18 +5,14 @@ export const todos: Record<keyof typeof zh, string> = {
   // ---------------------------------------------------------------------------
   // To-do page common
   // ---------------------------------------------------------------------------
-  "todos.title": "Tareas pendientes",
-  "todos.countSuffix": " tareas pendientes",
-  "todos.new": "Nueva",
+  "todos.header.subtitle": "{{weekday}} · {{pending}} abiertas · {{done}} completadas",
+  "todos.newTodo": "Nueva tarea",
   "todos.loading": "Cargando tareas pendientes",
   "todos.searchPlaceholder": "Buscar tareas pendientes",
   "todos.backToAll": "Volver a todas",
-  "todos.tagsLabel": "Etiquetas",
   "todos.clear": "Limpiar",
   "todos.clearFilters": "Limpiar filtros",
-  "todos.clearCompleted": "Limpiar completadas",
-  "todos.completedCount": "{{done}} / {{total}} completadas",
-  "todos.sortAria": "Ordenar por",
+  "todos.note": "Las tareas son independientes de los espacios de trabajo y proyectos; admiten prioridad, fecha de vencimiento, etiquetas personalizadas, filtro por calendario y orden manual.",
 
   // ---------------------------------------------------------------------------
   // Dates / weekdays
@@ -48,53 +44,25 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.priority.high": "Alta",
   "todos.priority.normal": "Normal",
   "todos.priority.low": "Baja",
-  "todos.sort.manual": "Orden personalizado",
-  "todos.sort.due": "Por fecha de vencimiento",
-  "todos.sort.priority": "Por prioridad",
-  "todos.sort.created": "Por fecha de creación",
-  "todos.bucket.overdue": "Vencidas",
-  "todos.bucket.today": "Hoy",
-  "todos.bucket.week": "Esta semana",
-  "todos.bucket.later": "Más adelante",
   "todos.bucket.none": "Sin fecha",
   "todos.filter.pending": "Abiertas",
   "todos.filter.all": "Todas",
   "todos.filter.done": "Completadas",
-
-  // ---------------------------------------------------------------------------
-  // Overview summary
-  // ---------------------------------------------------------------------------
-  "todos.meter.dayProgress": "Progreso del día",
-  "todos.meter.totalProgress": "Progreso",
-  "todos.summary.dayEmpty": "No hay nada programado para este día.",
-  "todos.summary.dayCounts":
-    "{{pending}} abiertas y {{done}} completadas en este día.",
-  "todos.summary.doneCount": "{{count}} completadas.",
-  "todos.summary.doneEmpty": "Aún no hay nada completado.",
-  "todos.summary.emptyList": "Tu lista está vacía. Añade algo por hacer.",
-  "todos.summary.allDone": "Todo está hecho.",
-  "todos.summary.overdue": "{{pending}} abiertas, {{overdue}} vencidas.",
-  "todos.summary.todayDue": "{{pending}} abiertas, {{today}} vencen hoy.",
-  "todos.summary.pending": "{{pending}} abiertas.",
+  "todos.filter.today": "Hoy",
+  "todos.filter.week": "Esta semana",
 
   // ---------------------------------------------------------------------------
   // Empty states
   // ---------------------------------------------------------------------------
   "todos.empty.searchTitle": "No hay resultados para “{{query}}”",
   "todos.empty.filteredTitle": "No hay tareas pendientes que coincidan",
-  "todos.empty.dayDoneTitle": "Nada completado en este día",
   "todos.empty.doneTitle": "Aún no hay nada completado",
   "todos.empty.dayTitle": "No hay tareas para este día",
   "todos.empty.listTitle": "Tu lista está vacía",
   "todos.empty.filteredHint":
     "Prueba con otra palabra clave o limpia los filtros e inténtalo de nuevo.",
-  "todos.empty.dayDoneHint":
-    "Las tareas pendientes completadas de este día aparecerán aquí.",
   "todos.empty.doneHint": "Las tareas pendientes completadas aparecerán aquí.",
-  "todos.empty.dayHint":
-    "Añade una tarea abajo y pulsa Enter para programarla para este día.",
-  "todos.empty.listHint":
-    "Escribe tu próxima tarea arriba y pulsa Enter para guardarla.",
+  "todos.empty.createHint": "Haz clic en «Nueva tarea» para anotar algo que hacer.",
 
   // ---------------------------------------------------------------------------
   // Toasts / confirmations
@@ -102,11 +70,8 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.toast.deleted": "Tarea pendiente eliminada",
   "todos.toast.created": "Tarea pendiente creada",
   "todos.toast.saved": "Tarea pendiente guardada",
-  "todos.toast.cleared": "Se limpiaron {{count}} tareas pendientes",
-  "todos.clearConfirm.title": "¿Limpiar {{count}} tareas pendientes completadas?",
-  "todos.clearConfirm.message":
-    "No se puede deshacer y las estadísticas de finalización disminuirán en consecuencia.",
-  "todos.clearConfirm.confirm": "Limpiar",
+  "todos.deleteConfirm.title": "¿Eliminar esta tarea?",
+  "todos.deleteConfirm.message": "Esta acción no se puede deshacer.",
 
   // ---------------------------------------------------------------------------
   // Calendar
@@ -117,22 +82,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.calendar.dayAriaWithTasks": "{{date}}, {{count}} tareas",
   "todos.calendar.legend":
     "Un punto marca un día con tareas con vencimiento; haz clic en una fecha para mostrar solo ese día.",
-
-  // ---------------------------------------------------------------------------
-  // Quick add
-  // ---------------------------------------------------------------------------
-  "todos.composer.placeholderDay": "Añadir una tarea para este día",
-  "todos.composer.placeholder": "Añadir una tarea",
-  "todos.composer.dueChip": "Vence {{date}}",
-  "todos.composer.collapseInfo": "Ocultar detalles",
-  "todos.composer.expandInfo": "Añadir nota / prioridad / fecha de vencimiento / etiquetas",
-  "todos.composer.collapse": "Menos",
-  "todos.composer.expand": "Detalles",
-  "todos.composer.notePlaceholder": "Añadir detalles (opcional)",
-  "todos.composer.priority": "Prioridad",
-  "todos.composer.due": "Vencimiento",
-  "todos.composer.add": "Añadir",
-  "todos.composer.tags": "Etiquetas",
+  "todos.calendar.view": "Vista de calendario",
 
   // ---------------------------------------------------------------------------
   // Editor dialog
@@ -149,6 +99,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.editor.priorityLabel": "Prioridad",
   "todos.editor.dueLabel": "Fecha de vencimiento",
   "todos.editor.dueHint": "Déjalo vacío si no hay fecha de vencimiento.",
+  "todos.editor.timeAria": "Hora de vencimiento (opcional)",
   "todos.editor.tagsLabel": "Etiquetas",
   "todos.editor.createdAt": "Creada el {{date}}",
 
@@ -164,6 +115,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.row.overdueTitle": "Vencida, vencía el {{date}}",
   "todos.row.dueTitle": "Vencimiento: {{date}}",
   "todos.row.filterTagTitle": "Filtrar por etiqueta #{{tag}}",
+  "todos.row.menuAria": "Más acciones",
 
   // ---------------------------------------------------------------------------
   // Tag input
@@ -172,24 +124,6 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.tags.remove": "Quitar etiqueta {{tag}}",
   "todos.tags.max": "Hasta {{max}} etiquetas",
   "todos.tags.existing": "Existentes",
-
-  // ---------------------------------------------------------------------------
-  // Stats
-  // ---------------------------------------------------------------------------
-  "todos.stats.title": "Finalización",
-  "todos.stats.total": "{{count}} en total",
-  "todos.stats.rate": "Tasa de finalización",
-  "todos.stats.doneTotal": "Completadas",
-  "todos.stats.unit": "elementos",
-  "todos.stats.remaining": "{{pending}} restantes",
-  "todos.stats.pending": "Pendientes",
-  "todos.stats.overdue": "Vencidas",
-  "todos.stats.todayDone": "Completadas hoy",
-  "todos.stats.streak": "Racha",
-  "todos.stats.streakSuffix": "días",
-  "todos.stats.recent7": "Últimos 7 días",
-  "todos.stats.weekDone": "{{count}} completadas",
-  "todos.stats.dayTooltip": "{{day}}, {{count}} completadas",
 
   // ---------------------------------------------------------------------------
   // Main process / IPC errors
@@ -222,30 +156,19 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.notGeneratedDesc":
     "Se incluirán {{count}} registros de {{range}}. Haz clic en “Generar” para empezar.",
   "todos.report.title": "Generar informe semanal",
-  "todos.report.description":
-    "Redacta automáticamente un borrador de informe semanal a partir de las tareas pendientes del período seleccionado; luego cópialo o expórtalo.",
+  "todos.report.subtitle": "Generación puntual · sin sesión ni historial de chat",
   "todos.report.periodLabel": "Período",
-  "todos.report.periodAria": "Período del informe",
   "todos.report.startDateAria": "Fecha de inicio",
   "todos.report.endDateAria": "Fecha de fin",
   "todos.report.rangeSep": "a",
-  "todos.report.rangeSummary":
-    "{{range}} · {{done}} completadas, {{pending}} abiertas",
   "todos.report.styleLabel": "Estilo",
-  "todos.report.includeLabel": "Incluir",
-  "todos.report.include.done": "Completadas",
-  "todos.report.include.pending": "Abiertas",
-  "todos.report.include.undated": "Sin fecha",
-  "todos.report.preview": "Vista previa",
+  "todos.report.statusGenerating": "Generando",
+  "todos.report.statusReady": "Listo",
+  "todos.report.statusExported": "Exportado",
   "todos.report.stop": "Detener",
-  "todos.report.closeWarnsCancel":
-    "Cerrar el diálogo cancelará esta generación",
-  "todos.report.draftNotice":
-    "El contenido generado es un borrador; revísalo antes de publicarlo",
   "todos.report.copy": "Copiar",
-  "todos.report.export": "Exportar",
-  "todos.report.regenerate": "Regenerar",
-  "todos.report.generate": "Generar",
+  "todos.report.exportMarkdown": "Exportar Markdown",
+  "todos.report.regenerateFull": "Regenerar informe",
   "todos.report.monthDay": "{{day}}/{{month}}",
   "todos.report.otherSection": "Otros",
 
@@ -303,9 +226,6 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.errorAborted": "Generación cancelada",
   "todos.report.errorNoExportContent": "No hay nada que exportar",
 
-  // ---------------------------------------------------------------------------
-  // Automation tasks
-  // ---------------------------------------------------------------------------
   // ---------------------------------------------------------------------------
   // Board
   // ---------------------------------------------------------------------------

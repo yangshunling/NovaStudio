@@ -247,6 +247,9 @@ export function useGitActions({
             relativePath: selected.relativePath,
             staged: true,
             untracked: false,
+            ...(selected.originalPath
+              ? { originalPath: selected.originalPath }
+              : {}),
           });
         }
         onRefresh();
@@ -260,9 +263,19 @@ export function useGitActions({
 
   const unstage = async (paths: string[]) => {
     if (paths.length === 0 || hasActiveAction()) return;
+    // 已暂存重命名同时涉及新路径与原路径，原路径要一起复位
+    const originalPaths = paths
+      .map(
+        (path) =>
+          status?.available
+            ? status.files.find((file) => file.relativePath === path)
+                ?.originalPath
+            : undefined,
+      )
+      .filter((path): path is string => Boolean(path));
     await runGitAction(
       "unstage",
-      () => ipc.unstageGitPaths(project.id, paths),
+      () => ipc.unstageGitPaths(project.id, paths, originalPaths),
       () => {
         setUnstagePicks((prev) => dropPaths(prev, paths));
         if (

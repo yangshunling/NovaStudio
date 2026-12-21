@@ -837,13 +837,10 @@ select.ui-ring:focus,
     font-size: var(--c-font-size-caption);
     outline: none;
     color: var(--c-text-muted);
-    box-shadow: inset 0 1px 0 var(--c-bevel-highlight, transparent);
     transition:
       scale var(--c-motion-instant) var(--c-ease-out),
       background-color var(--c-motion-fast) var(--c-ease-standard),
-      color var(--c-motion-fast) var(--c-ease-standard),
-      border-color var(--c-motion-fast) var(--c-ease-standard),
-      box-shadow var(--c-motion-fast) var(--c-ease-standard);
+      color var(--c-motion-fast) var(--c-ease-standard);
   }
   .ui-toolbar-chip:hover:not(:disabled),
   .ui-toolbar-chip[data-state="open"] {
@@ -1376,32 +1373,6 @@ select.ui-ring {
   100% {
     stroke-dasharray: 90 150;
     stroke-dashoffset: -124;
-  }
-}
-
-/* ============================================================================
- * 待办统计：最近 7 天柱状图
- *
- * 进入时从底部生长一次（每根柱子由内联 animation-delay 错开）；
- * 系统开启 reduced-motion 时直接呈现最终高度。
- * ============================================================================ */
-.todo-bar {
-  transform-origin: bottom;
-  animation: todo-bar-grow var(--c-motion-slow) var(--c-ease-out) both;
-}
-
-@keyframes todo-bar-grow {
-  from {
-    transform: scaleY(0);
-  }
-  to {
-    transform: scaleY(1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .todo-bar {
-    animation: none;
   }
 }
 

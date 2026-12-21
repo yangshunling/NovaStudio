@@ -5,18 +5,14 @@ export const todos: Record<keyof typeof zh, string> = {
   // ---------------------------------------------------------------------------
   // To-do page common
   // ---------------------------------------------------------------------------
-  "todos.title": "To-dos",
-  "todos.countSuffix": " to-dos",
-  "todos.new": "New",
+  "todos.header.subtitle": "{{weekday}} · {{pending}} open · {{done}} done",
+  "todos.newTodo": "New to-do",
   "todos.loading": "Loading to-dos",
   "todos.searchPlaceholder": "Search to-dos",
   "todos.backToAll": "Back to all",
-  "todos.tagsLabel": "Tags",
   "todos.clear": "Clear",
   "todos.clearFilters": "Clear filters",
-  "todos.clearCompleted": "Clear completed",
-  "todos.completedCount": "{{done}} / {{total}} completed",
-  "todos.sortAria": "Sort by",
+  "todos.note": "To-dos live independently of workspaces and projects; supports priority, due date, custom tags, calendar filtering and manual drag sorting.",
 
   // ---------------------------------------------------------------------------
   // Dates / weekdays
@@ -48,53 +44,25 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.priority.high": "High",
   "todos.priority.normal": "Normal",
   "todos.priority.low": "Low",
-  "todos.sort.manual": "Custom order",
-  "todos.sort.due": "By due date",
-  "todos.sort.priority": "By priority",
-  "todos.sort.created": "By created date",
-  "todos.bucket.overdue": "Overdue",
-  "todos.bucket.today": "Today",
-  "todos.bucket.week": "This week",
-  "todos.bucket.later": "Later",
   "todos.bucket.none": "No date",
   "todos.filter.pending": "Open",
   "todos.filter.all": "All",
   "todos.filter.done": "Completed",
-
-  // ---------------------------------------------------------------------------
-  // Overview summary
-  // ---------------------------------------------------------------------------
-  "todos.meter.dayProgress": "Day progress",
-  "todos.meter.totalProgress": "Progress",
-  "todos.summary.dayEmpty": "Nothing scheduled for this day.",
-  "todos.summary.dayCounts":
-    "{{pending}} open and {{done}} completed on this day.",
-  "todos.summary.doneCount": "{{count}} completed.",
-  "todos.summary.doneEmpty": "Nothing completed yet.",
-  "todos.summary.emptyList": "Your list is empty. Add something to do.",
-  "todos.summary.allDone": "Everything is done.",
-  "todos.summary.overdue": "{{pending}} open, {{overdue}} overdue.",
-  "todos.summary.todayDue": "{{pending}} open, {{today}} due today.",
-  "todos.summary.pending": "{{pending}} open.",
+  "todos.filter.today": "Today",
+  "todos.filter.week": "This week",
 
   // ---------------------------------------------------------------------------
   // Empty states
   // ---------------------------------------------------------------------------
   "todos.empty.searchTitle": "No results for “{{query}}”",
   "todos.empty.filteredTitle": "No matching to-dos",
-  "todos.empty.dayDoneTitle": "Nothing completed on this day",
   "todos.empty.doneTitle": "Nothing completed yet",
   "todos.empty.dayTitle": "No tasks for this day",
   "todos.empty.listTitle": "Your list is empty",
   "todos.empty.filteredHint":
     "Try another keyword or clear the filters and try again.",
-  "todos.empty.dayDoneHint":
-    "Completed to-dos for this day will appear here.",
   "todos.empty.doneHint": "Completed to-dos will appear here.",
-  "todos.empty.dayHint":
-    "Add a task below and press Enter to schedule it for this day.",
-  "todos.empty.listHint":
-    "Write your next task above and press Enter to save it.",
+  "todos.empty.createHint": "Click “New to-do” to write down your next task.",
 
   // ---------------------------------------------------------------------------
   // Toasts / confirmations
@@ -102,11 +70,8 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.toast.deleted": "To-do deleted",
   "todos.toast.created": "To-do created",
   "todos.toast.saved": "To-do saved",
-  "todos.toast.cleared": "Cleared {{count}} to-dos",
-  "todos.clearConfirm.title": "Clear {{count}} completed to-dos?",
-  "todos.clearConfirm.message":
-    "This cannot be undone, and completion stats will decrease accordingly.",
-  "todos.clearConfirm.confirm": "Clear",
+  "todos.deleteConfirm.title": "Delete this to-do?",
+  "todos.deleteConfirm.message": "This cannot be undone.",
 
   // ---------------------------------------------------------------------------
   // Calendar
@@ -117,22 +82,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.calendar.dayAriaWithTasks": "{{date}}, {{count}} tasks",
   "todos.calendar.legend":
     "A dot marks a day with due tasks; click a date to show only that day.",
-
-  // ---------------------------------------------------------------------------
-  // Quick add
-  // ---------------------------------------------------------------------------
-  "todos.composer.placeholderDay": "Add a task for this day",
-  "todos.composer.placeholder": "Add a task",
-  "todos.composer.dueChip": "Due {{date}}",
-  "todos.composer.collapseInfo": "Hide details",
-  "todos.composer.expandInfo": "Add note / priority / due date / tags",
-  "todos.composer.collapse": "Less",
-  "todos.composer.expand": "Details",
-  "todos.composer.notePlaceholder": "Add details (optional)",
-  "todos.composer.priority": "Priority",
-  "todos.composer.due": "Due",
-  "todos.composer.add": "Add",
-  "todos.composer.tags": "Tags",
+  "todos.calendar.view": "Calendar view",
 
   // ---------------------------------------------------------------------------
   // Editor dialog
@@ -149,6 +99,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.editor.priorityLabel": "Priority",
   "todos.editor.dueLabel": "Due date",
   "todos.editor.dueHint": "Leave empty for no due date.",
+  "todos.editor.timeAria": "Due time (optional)",
   "todos.editor.tagsLabel": "Tags",
   "todos.editor.createdAt": "Created {{date}}",
 
@@ -164,6 +115,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.row.overdueTitle": "Overdue, was due {{date}}",
   "todos.row.dueTitle": "Due: {{date}}",
   "todos.row.filterTagTitle": "Filter by tag #{{tag}}",
+  "todos.row.menuAria": "More actions",
 
   // ---------------------------------------------------------------------------
   // Tag input
@@ -172,24 +124,6 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.tags.remove": "Remove tag {{tag}}",
   "todos.tags.max": "Up to {{max}} tags",
   "todos.tags.existing": "Existing",
-
-  // ---------------------------------------------------------------------------
-  // Stats
-  // ---------------------------------------------------------------------------
-  "todos.stats.title": "Completion",
-  "todos.stats.total": "{{count}} total",
-  "todos.stats.rate": "Completion rate",
-  "todos.stats.doneTotal": "Completed",
-  "todos.stats.unit": "items",
-  "todos.stats.remaining": "{{pending}} left",
-  "todos.stats.pending": "Pending",
-  "todos.stats.overdue": "Overdue",
-  "todos.stats.todayDone": "Done today",
-  "todos.stats.streak": "Streak",
-  "todos.stats.streakSuffix": "days",
-  "todos.stats.recent7": "Last 7 days",
-  "todos.stats.weekDone": "{{count}} completed",
-  "todos.stats.dayTooltip": "{{day}}, {{count}} completed",
 
   // ---------------------------------------------------------------------------
   // Main process / IPC errors
@@ -222,30 +156,19 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.notGeneratedDesc":
     "{{count}} records from {{range}} will be included. Click “Generate” to start.",
   "todos.report.title": "Generate weekly report",
-  "todos.report.description":
-    "Automatically draft a weekly report from to-dos in the selected period, then copy or export it.",
+  "todos.report.subtitle": "One-off generation · no session, no chat history",
   "todos.report.periodLabel": "Period",
-  "todos.report.periodAria": "Report period",
   "todos.report.startDateAria": "Start date",
   "todos.report.endDateAria": "End date",
   "todos.report.rangeSep": "to",
-  "todos.report.rangeSummary":
-    "{{range}} · {{done}} completed, {{pending}} open",
   "todos.report.styleLabel": "Style",
-  "todos.report.includeLabel": "Include",
-  "todos.report.include.done": "Completed",
-  "todos.report.include.pending": "Open",
-  "todos.report.include.undated": "No date",
-  "todos.report.preview": "Preview",
+  "todos.report.statusGenerating": "Generating",
+  "todos.report.statusReady": "Ready",
+  "todos.report.statusExported": "Exported",
   "todos.report.stop": "Stop",
-  "todos.report.closeWarnsCancel":
-    "Closing the dialog will cancel this generation",
-  "todos.report.draftNotice":
-    "Generated content is a draft; please review it before publishing",
   "todos.report.copy": "Copy",
-  "todos.report.export": "Export",
-  "todos.report.regenerate": "Regenerate",
-  "todos.report.generate": "Generate",
+  "todos.report.exportMarkdown": "Export Markdown",
+  "todos.report.regenerateFull": "Regenerate report",
   "todos.report.monthDay": "{{month}}/{{day}}",
   "todos.report.otherSection": "Other",
 
@@ -303,9 +226,6 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.errorAborted": "Generation cancelled",
   "todos.report.errorNoExportContent": "Nothing to export",
 
-  // ---------------------------------------------------------------------------
-  // Automation tasks
-  // ---------------------------------------------------------------------------
   // ---------------------------------------------------------------------------
   // Board
   // ---------------------------------------------------------------------------

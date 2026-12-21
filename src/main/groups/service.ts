@@ -52,6 +52,7 @@ import {
   ensureSessionBaseRuntime,
   removeSessionRuntime,
 } from "../sessions/runtime";
+import { isSessionPreparing } from "../sessions/active-sends";
 import { t } from "../i18n";
 
 const MAX_GROUP_NAME = 60;
@@ -311,6 +312,10 @@ export async function clearGroupHistory(
   if (service.isRunning(session.id)) {
     throw new Error(t("groups.clear.running"));
   }
+  // 发送准备阶段（尚未进入 service.run）也不能清空：否则进程随后仍会把新消息写回
+  if (isSessionPreparing(session.id)) {
+    throw new Error(t("agents.error.sessionBusy"));
+  }
   await service.releaseSession(session.id);
   ctx.transaction(() => {
     clearSessionHistory(ctx, session.id);
@@ -330,6 +335,9 @@ export async function deleteGroupWorkspace(
   if (!group) return true;
   const session = getSessionByGroupId(ctx, groupId);
   if (session) {
+    if (isSessionPreparing(session.id)) {
+      throw new Error(t("agents.error.sessionBusy"));
+    }
     await service.releaseSession(session.id);
     const sessionId = session.id;
     ctx.transaction(() => {

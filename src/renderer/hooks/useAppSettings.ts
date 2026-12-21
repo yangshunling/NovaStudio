@@ -13,7 +13,7 @@ import { create } from "zustand";
 import { ipc } from "../lib/ipc";
 import { toast } from "../stores/toast";
 import { DEFAULT_SETTINGS, type AppSettings } from "@shared/types";
-import { normalizeLocale } from "@shared/i18n";
+import { ensureLocaleLoaded, normalizeLocale } from "@shared/i18n";
 import { t } from "../i18n";
 
 /** 本 store 负责的设置项；视觉类设置不在此列 */
@@ -51,6 +51,9 @@ export const useAppSettingsStore = create<AppSettingsState>((set, get) => ({
   load: async () => {
     try {
       const settings = await ipc.getSettings();
+      const language = normalizeLocale(settings.language ?? DEFAULTS.language);
+      // 语言词典按需加载完成后再切换，避免首屏出现「语言已切、文案仍是源语言」
+      await ensureLocaleLoaded(language).catch(() => {});
       set({
         defaultCwd: settings.defaultCwd ?? DEFAULTS.defaultCwd,
         automationConcurrency:
@@ -68,7 +71,7 @@ export const useAppSettingsStore = create<AppSettingsState>((set, get) => ({
             : DEFAULTS.agentTimeoutMinutes,
         desktopNotifications:
           settings.desktopNotifications ?? DEFAULTS.desktopNotifications,
-        language: normalizeLocale(settings.language ?? DEFAULTS.language),
+        language,
         loaded: true,
       });
     } catch {
@@ -78,6 +81,10 @@ export const useAppSettingsStore = create<AppSettingsState>((set, get) => ({
   },
 
   update: async (patch) => {
+    if (patch.language) {
+      // 先加载目标语言词典再更新 store，避免界面短暂回退到源语言
+      await ensureLocaleLoaded(normalizeLocale(patch.language)).catch(() => {});
+    }
     set(patch);
     try {
       await ipc.setSettings(patch);

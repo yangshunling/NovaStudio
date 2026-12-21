@@ -45,7 +45,7 @@ import {
 import { useChatStore } from "../../stores/chat";
 import { useGroupsStore } from "../../stores/groups";
 import { useComposerDraftsStore } from "../../stores/composerDrafts";
-import { DEFAULT_ASSISTANT } from "../../lib/default-assistant";
+import { GROUP_ASSISTANT } from "../../lib/default-assistant";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
@@ -517,7 +517,8 @@ export function useMention({
           }));
         if (
           hit(
-            DEFAULT_ASSISTANT.name,
+            GROUP_ASSISTANT.name,
+            GROUP_ASSISTANT.role,
             t("chat.mention.defaultAliasAssistant"),
             t("chat.mention.defaultAliasDefault"),
             "default",
@@ -526,8 +527,8 @@ export function useMention({
           members.push({
             key: "member:default",
             category: "groupMember",
-            name: DEFAULT_ASSISTANT.name,
-            detail: DEFAULT_ASSISTANT.detail,
+            name: GROUP_ASSISTANT.name,
+            detail: GROUP_ASSISTANT.role,
             employeeId: null,
           });
         }
@@ -1120,7 +1121,7 @@ function EntryIcon({ entry }: { entry: MentionEntry }) {
       return (
         <img
           src={claudeAvatarUrl}
-          alt={DEFAULT_ASSISTANT.name}
+          alt={entry.name}
           width={16}
           height={16}
           draggable={false}

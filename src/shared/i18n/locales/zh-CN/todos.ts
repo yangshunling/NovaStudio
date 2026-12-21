@@ -3,18 +3,14 @@ export const todos = {
   // ---------------------------------------------------------------------------
   // 待办页通用
   // ---------------------------------------------------------------------------
-  "todos.title": "待办事项",
-  "todos.countSuffix": " 件待办",
-  "todos.new": "新建",
+  "todos.header.subtitle": "{{weekday}} · 待办 {{pending}} · 已完成 {{done}}",
+  "todos.newTodo": "新建待办",
   "todos.loading": "正在加载待办",
   "todos.searchPlaceholder": "搜索待办",
   "todos.backToAll": "回到全部",
-  "todos.tagsLabel": "标签",
   "todos.clear": "清除",
   "todos.clearFilters": "清除筛选",
-  "todos.clearCompleted": "清除已完成",
-  "todos.completedCount": "{{done}} / {{total}} 件已完成",
-  "todos.sortAria": "排序方式",
+  "todos.note": "待办独立于工作区与项目；支持优先级、截止日期、自定义标签、日历筛选与手动拖拽排序",
 
   // ---------------------------------------------------------------------------
   // 日期 / 星期
@@ -46,48 +42,24 @@ export const todos = {
   "todos.priority.high": "高",
   "todos.priority.normal": "普通",
   "todos.priority.low": "低",
-  "todos.sort.manual": "自定义顺序",
-  "todos.sort.due": "按截止时间",
-  "todos.sort.priority": "按优先级",
-  "todos.sort.created": "按创建时间",
-  "todos.bucket.overdue": "已逾期",
-  "todos.bucket.today": "今天",
-  "todos.bucket.week": "本周",
-  "todos.bucket.later": "以后",
   "todos.bucket.none": "无日期",
   "todos.filter.pending": "未完成",
   "todos.filter.all": "全部",
   "todos.filter.done": "已完成",
-
-  // ---------------------------------------------------------------------------
-  // 概览摘要
-  // ---------------------------------------------------------------------------
-  "todos.meter.dayProgress": "当日进度",
-  "todos.meter.totalProgress": "完成进度",
-  "todos.summary.dayEmpty": "这一天还没有安排。",
-  "todos.summary.dayCounts": "这一天有 {{pending}} 件待办，{{done}} 件已完成。",
-  "todos.summary.doneCount": "已完成 {{count}} 件。",
-  "todos.summary.doneEmpty": "还没有完成的事项。",
-  "todos.summary.emptyList": "清单是空的，写下一件要做的事。",
-  "todos.summary.allDone": "所有事情都处理完了。",
-  "todos.summary.overdue": "{{pending}} 件待处理，{{overdue}} 件已逾期。",
-  "todos.summary.todayDue": "{{pending}} 件待处理，{{today}} 件安排在今天。",
-  "todos.summary.pending": "{{pending}} 件待处理。",
+  "todos.filter.today": "今天",
+  "todos.filter.week": "本周",
 
   // ---------------------------------------------------------------------------
   // 空状态
   // ---------------------------------------------------------------------------
   "todos.empty.searchTitle": "没有找到「{{query}}」",
   "todos.empty.filteredTitle": "没有匹配的待办",
-  "todos.empty.dayDoneTitle": "这一天还没有完成的事项",
   "todos.empty.doneTitle": "还没有完成的事项",
   "todos.empty.dayTitle": "这一天还没有任务",
   "todos.empty.listTitle": "清单是空的",
   "todos.empty.filteredHint": "换个关键词，或清除筛选后再试。",
-  "todos.empty.dayDoneHint": "完成这一天的一条待办后，它会出现在这里。",
   "todos.empty.doneHint": "完成一条待办后，它会出现在这里。",
-  "todos.empty.dayHint": "在下面记一件事，回车即可加到这一天。",
-  "todos.empty.listHint": "在上面写下一件要做的事，回车即可保存。",
+  "todos.empty.createHint": "点击「新建待办」记下一件要做的事。",
 
   // ---------------------------------------------------------------------------
   // 提示 / 确认
@@ -95,10 +67,8 @@ export const todos = {
   "todos.toast.deleted": "待办已删除",
   "todos.toast.created": "待办已创建",
   "todos.toast.saved": "待办已保存",
-  "todos.toast.cleared": "已清除 {{count}} 条待办",
-  "todos.clearConfirm.title": "清除 {{count}} 条已完成待办？",
-  "todos.clearConfirm.message": "清除后不可恢复，完成情况统计也会随之减少。",
-  "todos.clearConfirm.confirm": "清除",
+  "todos.deleteConfirm.title": "删除这条待办？",
+  "todos.deleteConfirm.message": "删除后不可恢复。",
 
   // ---------------------------------------------------------------------------
   // 日历
@@ -108,22 +78,7 @@ export const todos = {
   "todos.calendar.nextMonth": "下个月",
   "todos.calendar.dayAriaWithTasks": "{{date}}，{{count}} 件任务",
   "todos.calendar.legend": "圆点表示当天有截止任务；点日期可只看当天。",
-
-  // ---------------------------------------------------------------------------
-  // 快速添加
-  // ---------------------------------------------------------------------------
-  "todos.composer.placeholderDay": "在这天记一件事",
-  "todos.composer.placeholder": "记一件事",
-  "todos.composer.dueChip": "截止 {{date}}",
-  "todos.composer.collapseInfo": "收起详细信息",
-  "todos.composer.expandInfo": "填写备注 / 优先级 / 截止日期 / 标签",
-  "todos.composer.collapse": "收起",
-  "todos.composer.expand": "详细",
-  "todos.composer.notePlaceholder": "补充说明（可选）",
-  "todos.composer.priority": "优先级",
-  "todos.composer.due": "截止",
-  "todos.composer.add": "添加",
-  "todos.composer.tags": "标签",
+  "todos.calendar.view": "日历视图",
 
   // ---------------------------------------------------------------------------
   // 编辑弹窗
@@ -140,6 +95,7 @@ export const todos = {
   "todos.editor.priorityLabel": "优先级",
   "todos.editor.dueLabel": "截止日期",
   "todos.editor.dueHint": "留空表示没有截止日期。",
+  "todos.editor.timeAria": "截止时间（可选）",
   "todos.editor.tagsLabel": "标签",
   "todos.editor.createdAt": "创建于 {{date}}",
 
@@ -154,6 +110,7 @@ export const todos = {
   "todos.row.overdueTitle": "已逾期，原定 {{date}}",
   "todos.row.dueTitle": "截止：{{date}}",
   "todos.row.filterTagTitle": "按标签 #{{tag}} 筛选",
+  "todos.row.menuAria": "更多操作",
 
   // ---------------------------------------------------------------------------
   // 标签输入
@@ -162,24 +119,6 @@ export const todos = {
   "todos.tags.remove": "移除标签 {{tag}}",
   "todos.tags.max": "最多 {{max}} 个标签",
   "todos.tags.existing": "已有",
-
-  // ---------------------------------------------------------------------------
-  // 统计
-  // ---------------------------------------------------------------------------
-  "todos.stats.title": "完成情况",
-  "todos.stats.total": "共 {{count}} 件",
-  "todos.stats.rate": "完成率",
-  "todos.stats.doneTotal": "累计完成",
-  "todos.stats.unit": "件",
-  "todos.stats.remaining": "还剩 {{pending}} 件",
-  "todos.stats.pending": "待处理",
-  "todos.stats.overdue": "已逾期",
-  "todos.stats.todayDone": "今日完成",
-  "todos.stats.streak": "连续处理",
-  "todos.stats.streakSuffix": "天",
-  "todos.stats.recent7": "最近 7 天",
-  "todos.stats.weekDone": "完成 {{count}} 件",
-  "todos.stats.dayTooltip": "{{day}}，完成 {{count}} 件",
 
   // ---------------------------------------------------------------------------
   // 主进程 / IPC 错误
@@ -211,27 +150,19 @@ export const todos = {
   "todos.report.notGeneratedDesc":
     "将整理 {{range}} 内的 {{count}} 条记录，点击「生成」开始。",
   "todos.report.title": "生成周报",
-  "todos.report.description":
-    "从当前周期的待办自动整理成周报草稿，生成后可复制或导出。",
-  "todos.report.periodLabel": "周期",
-  "todos.report.periodAria": "周报周期",
+  "todos.report.subtitle": "一次性生成 · 不创建会话、不写聊天历史",
+  "todos.report.periodLabel": "时间范围",
   "todos.report.startDateAria": "起始日期",
   "todos.report.endDateAria": "结束日期",
   "todos.report.rangeSep": "至",
-  "todos.report.rangeSummary": "{{range}} · 已完成 {{done}}，未完成 {{pending}}",
-  "todos.report.styleLabel": "口径",
-  "todos.report.includeLabel": "包含",
-  "todos.report.include.done": "已完成",
-  "todos.report.include.pending": "未完成",
-  "todos.report.include.undated": "无日期",
-  "todos.report.preview": "预览",
+  "todos.report.styleLabel": "文风",
+  "todos.report.statusGenerating": "生成中",
+  "todos.report.statusReady": "已生成",
+  "todos.report.statusExported": "已导出",
   "todos.report.stop": "停止",
-  "todos.report.closeWarnsCancel": "关闭弹窗会取消本次生成",
-  "todos.report.draftNotice": "生成内容仅供草稿，发布前请自行核对",
   "todos.report.copy": "复制",
-  "todos.report.export": "导出",
-  "todos.report.regenerate": "重新生成",
-  "todos.report.generate": "生成",
+  "todos.report.exportMarkdown": "导出 Markdown",
+  "todos.report.regenerateFull": "重新生成周报",
   "todos.report.monthDay": "{{month}}月{{day}}日",
   "todos.report.otherSection": "其他",
 
@@ -283,10 +214,6 @@ export const todos = {
   "todos.report.errorInvalidRange": "周报周期无效",
   "todos.report.errorAborted": "已取消生成",
   "todos.report.errorNoExportContent": "没有可导出的内容",
-
-  // ---------------------------------------------------------------------------
-  // Automation tasks
-  // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
   // 看板

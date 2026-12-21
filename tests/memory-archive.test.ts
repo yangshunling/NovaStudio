@@ -5,6 +5,7 @@ import {
   MEMORY_ARCHIVE_SCHEMA,
   matchMemoryTrigger,
   parseMemoryArchiveOps,
+  rerouteGlobalOpToProject,
   resolveMemoryArchiveScope,
 } from "../src/shared/memory-archive.ts";
 
@@ -351,6 +352,118 @@ test("归纳 prompt：项目 decision 分类排除单次功能设计结论", () 
     project: { name: "NovaStudio", existing: [] },
   });
   assert.match(prompt, /不记单次功能的设计结论/);
+});
+
+test("项目产出规范：output 与项目作用域共享，缺省 scope 且有项目时要求显式指定", () => {
+  const both = { hasProject: true, hasEmployee: true };
+  const projectOnly = { hasProject: true, hasEmployee: false };
+  const employeeOnly = { hasProject: false, hasEmployee: true };
+  const none = { hasProject: false, hasEmployee: false };
+  const op = { kind: "output" };
+  assert.equal(resolveMemoryArchiveScope(op, both), null);
+  assert.equal(resolveMemoryArchiveScope(op, projectOnly), null);
+  assert.equal(resolveMemoryArchiveScope(op, employeeOnly), "global");
+  assert.equal(resolveMemoryArchiveScope(op, none), "global");
+  assert.equal(
+    resolveMemoryArchiveScope({ scope: "project", kind: "output" }, both),
+    "project",
+  );
+});
+
+test("归纳 prompt：项目分类包含产出规范，并排除场景限定的全局误判", () => {
+  const prompt = buildMemoryArchivePrompt({
+    currentUser: "做宣传片时一定要通过动画讲清每个功能，不要堆截图",
+    currentAssistant: "好的。",
+    existing: [],
+    project: { name: "RemotionDesign", cwd: "E:\\RemotionDesign", existing: [] },
+  });
+  assert.match(prompt, /output：产出规范/);
+  assert.match(prompt, /项目记忆分类（scope=project 时 kind 必须从以下 7 个值中选择）/);
+  assert.match(prompt, /任务场景限定/);
+  assert.match(prompt, /不要因为「别的项目也可能做同类任务」就判为 global/);
+  assert.match(prompt, /单次任务要求/);
+});
+
+test("归纳 prompt：无工作区时场景限定的偏好不从全局硬记", () => {
+  const prompt = buildMemoryArchivePrompt({
+    currentUser: "做宣传片时一定要通过动画讲清每个功能，不要堆截图",
+    currentAssistant: "好的。",
+    existing: [],
+  });
+  assert.match(prompt, /没有绑定对应工作区/);
+  assert.match(prompt, /所有任务类型/);
+});
+
+test("宿主兜底：全局条目提到当前项目名或目录名时改判为项目作用域", () => {
+  const project = { name: "RemotionDesign", cwd: "E:\\Project\\RemotionDesign" };
+  const matched = rerouteGlobalOpToProject(
+    {
+      op: "add",
+      scope: "global",
+      targetId: null,
+      kind: "output",
+      content: "RemotionDesign 做宣传片时要用动画讲清功能",
+      importance: 3,
+      confidence: 0.9,
+      reason: "",
+    },
+    project,
+  );
+  assert.equal(matched?.scope, "project");
+  assert.equal(matched?.kind, "output");
+
+  // 项目不支持的分类归为 other，避免被宿主校验丢弃
+  const kindMapped = rerouteGlobalOpToProject(
+    {
+      op: "add",
+      scope: "global",
+      targetId: null,
+      kind: "feedback",
+      content: "remotiondesign 里的改动必须先跑类型检查",
+      importance: 3,
+      confidence: 0.9,
+      reason: "",
+    },
+    project,
+  );
+  assert.equal(kindMapped?.scope, "project");
+  assert.equal(kindMapped?.kind, "other");
+
+  // update / merge 带有明确的全局目标 id：不能改判作用域，否则会被跳过
+  assert.equal(
+    rerouteGlobalOpToProject(
+      {
+        op: "update",
+        scope: "global",
+        targetId: "mem-global-1",
+        kind: "output",
+        content: "RemotionDesign 做宣传片时要用动画讲清功能",
+        importance: 3,
+        confidence: 0.9,
+        reason: "",
+      },
+      project,
+    ),
+    null,
+  );
+
+  // 未提到当前项目时保持不变（返回 null）
+  assert.equal(
+    rerouteGlobalOpToProject(
+      {
+        op: "add",
+        scope: "global",
+        targetId: null,
+        kind: "output",
+        content: "文档、README 的文字尽量精简",
+        importance: 3,
+        confidence: 0.9,
+        reason: "",
+      },
+      project,
+    ),
+    null,
+  );
 });
 
 test("共享分类 other 在项目与员工同时存在时要求显式 scope", () => {

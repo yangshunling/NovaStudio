@@ -21,7 +21,11 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import type { DbContext } from "../db/context";
 import { getSetting } from "../db/repositories/settings";
-import { getSession, readSessionMessages } from "../db/repositories/sessions";
+import {
+  getSession,
+  readLastUserMessage,
+  readRecentSessionMessages,
+} from "../db/repositories/sessions";
 import {
   createMemory,
   findActiveByHash,
@@ -43,6 +47,7 @@ import {
   matchMemoryTrigger,
   MEMORY_ARCHIVE_SCHEMA,
   parseMemoryArchiveOps,
+  rerouteGlobalOpToProject,
   resolveMemoryArchiveScope,
   type MemoryArchiveOp,
 } from "../../shared/memory-archive";
@@ -467,12 +472,14 @@ async function archiveChatTurn(
       return { status: "skipped", reason: "not-chat" };
     }
 
-    const messages = readSessionMessages(ctx, sessionId) ?? [];
-    const turns = collectTurns(messages);
-    const current = turns[turns.length - 1];
-    if (!current) return { status: "skipped", reason: "no-content" };
+    /*
+     * 关键词门禁只看最后一条用户消息：未命中就返回，不能先读取并解析
+     * 整段会话历史（长会话里 assistant 的工具输出可能有数 MB）。
+     */
+    const lastUserMessage = readLastUserMessage(ctx, sessionId);
+    if (!lastUserMessage) return { status: "skipped", reason: "no-content" };
 
-    const currentUser = userTextOf(current.user);
+    const currentUser = userTextOf(lastUserMessage);
     if (!currentUser) return { status: "skipped", reason: "no-content" };
 
     // 关键词门禁：未命中直接返回，不读记忆、不调模型、不写库
@@ -487,6 +494,12 @@ async function archiveChatTurn(
       return { status: "skipped", reason: "cooldown" };
     }
     markArchiveStarted(sessionId, archiveStartedAt);
+
+    // 命中后才取本轮与上一轮消息（锚定倒数第二条用户消息，只解析最近两轮）
+    const messages = readRecentSessionMessages(ctx, sessionId, 2) ?? [];
+    const turns = collectTurns(messages);
+    const current = turns[turns.length - 1];
+    if (!current) return { status: "skipped", reason: "no-content" };
 
     // 只有命中关键词、真正开始构建时才提示用户
     markedBuilding = true;
@@ -623,6 +636,14 @@ async function archiveChatTurn(
     let droppedOps = 0;
     for (const op of ops) {
       const resolved = resolveMemoryArchiveScope(op, scopeContext);
+      // 宿主兜底：绑定项目时，明确提到当前项目名 / 目录名的「全局」条目属于项目
+      if (resolved === "global" && project && op.op !== "skip") {
+        const rerouted = rerouteGlobalOpToProject(op, project);
+        if (rerouted) {
+          projectOps.push(rerouted);
+          continue;
+        }
+      }
       if (resolved === "project") projectOps.push(op);
       else if (resolved === "employee") employeeOps.push(op);
       else if (resolved === "global") globalOps.push(op);

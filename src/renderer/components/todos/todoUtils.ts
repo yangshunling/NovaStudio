@@ -1,19 +1,19 @@
 /**
- * 待办页的纯函数：日期分桶 / 排序 / 标签汇总 / 日期输入转换。
+ * 待办页的纯函数：筛选 / 按日期分组 / 标签汇总 / 截止时间文案 / 日期输入转换。
  *
- * 与 DOM、React 无关，页面只负责组合。日期粒度到「天」，
+ * 与 DOM、React 无关，页面只负责组合。分组粒度到「天」，
  * 所有比较都基于本地时区的当天 0 点，避免时区换算带来的跨天误差。
+ * 截止时间允许携带时分：当天 0 点表示「只选了日期」，其余时间表示具体时刻。
  */
 
 import type { TodoItem, TodoPriority } from "@shared/types";
 import {
   DAY_MS,
+  addDays,
   formatHm,
-  isSameDay,
   pad2,
   startOfDay,
   startOfWeek,
-  weekdayNarrow,
   weekdayShort,
 } from "@shared/time";
 import {
@@ -22,23 +22,14 @@ import {
   type TranslationKey,
 } from "@shared/i18n";
 
-export type TodoFilter = "all" | "pending" | "done";
-export type TodoSort = "manual" | "due" | "priority" | "created";
-export type DueBucket = "overdue" | "today" | "week" | "later" | "none";
+export type TodoFilter = "all" | "today" | "week" | "done";
 
-const DUE_BUCKET_ORDER: DueBucket[] = [
-  "overdue",
-  "today",
-  "week",
-  "later",
-  "none",
-];
-
-function dueBucketLabel(
-  bucket: DueBucket,
-  locale: Locale = "zh-CN",
-): string {
-  return translate(locale, `todos.bucket.${bucket}` as TranslationKey);
+/** 一个按天聚合的分组 */
+export interface TodoGroup {
+  /** 分组键：本地 0 点时间戳；无日期为 "none"；已完成按完成日分组 */
+  key: string;
+  label: string;
+  items: TodoItem[];
 }
 
 export function priorityLabel(
@@ -62,104 +53,20 @@ export function priorityOptions(
   return PRIORITY_IDS.map((id) => ({ id, label: priorityLabel(id, locale) }));
 }
 
-const SORT_IDS: TodoSort[] = ["manual", "due", "priority", "created"];
-
-export function sortOptions(
-  locale: Locale = "zh-CN",
-): { value: TodoSort; label: string }[] {
-  return SORT_IDS.map((value) => ({
-    value,
-    label: translate(locale, `todos.sort.${value}` as TranslationKey),
-  }));
-}
-
-/** 本周结束 = 下一个周一 0 点 */
-function endOfWeek(now: number): number {
-  return startOfWeek(now) + 7 * DAY_MS;
-}
-
-/**
- * 连续处理天数。
- * 今天还没有完成时从昨天开始算，避免白天就显示为断档。
- */
-export function completionStreak(todos: TodoItem[], now = Date.now()): number {
-  const days = new Set(
-    todos
-      .filter((item) => item.done && item.completedAt !== null)
-      .map((item) => startOfDay(item.completedAt!)),
-  );
-  let cursor = startOfDay(now);
-  if (!days.has(cursor)) cursor -= DAY_MS;
-  let streak = 0;
-  while (days.has(cursor)) {
-    streak += 1;
-    cursor -= DAY_MS;
-  }
-  return streak;
-}
-
-interface CompletionDay {
-  ts: number;
-  /** 周几单字，用于柱状图标签 */
-  label: string;
-  count: number;
-  isToday: boolean;
-}
-
-/** 最近 N 天（含今天）的完成数量，按时间正序返回 */
-export function completionSeries(
-  todos: TodoItem[],
-  days = 7,
-  now = Date.now(),
-  locale: Locale = "zh-CN",
-): CompletionDay[] {
-  const today = startOfDay(now);
-  const counts = new Map<number, number>();
-  for (const item of todos) {
-    if (!item.done || item.completedAt === null) continue;
-    const key = startOfDay(item.completedAt);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  return Array.from({ length: days }, (_, index) => {
-    const ts = today - (days - 1 - index) * DAY_MS;
-    return {
-      ts,
-      label: weekdayNarrow(ts, locale),
-      count: counts.get(ts) ?? 0,
-      isToday: ts === today,
-    };
-  });
-}
-
-export function dueBucket(dueAt: number | null, now = Date.now()): DueBucket {
-  if (dueAt === null) return "none";
-  const today = startOfDay(now);
-  if (dueAt < today) return "overdue";
-  if (dueAt < today + DAY_MS) return "today";
-  if (dueAt < endOfWeek(now)) return "week";
-  return "later";
+/** 截止时间是否带具体时分（当天 0 点视为只有日期） */
+export function hasDueTime(dueAt: number): boolean {
+  const date = new Date(dueAt);
+  return date.getHours() !== 0 || date.getMinutes() !== 0;
 }
 
 export function isOverdue(item: TodoItem, now = Date.now()): boolean {
-  return !item.done && item.dueAt !== null && item.dueAt < startOfDay(now);
-}
-
-/** 行内截止日期文案：今天 / 明天 / 昨天 / 周四 / 8月12日 / 2027年1月3日 */
-export function formatDueLabel(
-  dueAt: number,
-  now = Date.now(),
-  locale: Locale = "zh-CN",
-): string {
+  if (item.done || item.dueAt === null) return false;
   const today = startOfDay(now);
-  const diffDays = Math.round((startOfDay(dueAt) - today) / DAY_MS);
-  if (diffDays === 0) return translate(locale, "todos.date.today");
-  if (diffDays === 1) return translate(locale, "todos.date.tomorrow");
-  if (diffDays === -1) return translate(locale, "todos.date.yesterday");
-
-  if (dueAt >= today && dueAt < endOfWeek(now)) {
-    return weekdayShort(dueAt, locale);
+  if (item.dueAt < today) return true;
+  if (startOfDay(item.dueAt) === today && hasDueTime(item.dueAt)) {
+    return item.dueAt < now;
   }
-  return formatDateLabel(dueAt, now, locale);
+  return false;
 }
 
 /** 纯日期文案：8月12日 / 2027年1月3日（不带「今天 / 明天」语义） */
@@ -182,18 +89,58 @@ export function formatDateLabel(
   });
 }
 
+/** 列表分组标题：今天 · 12月20日 / 明天 · 12月21日 / 周五 · 12月18日 */
+export function formatDayLabel(
+  ts: number,
+  now = Date.now(),
+  locale: Locale = "zh-CN",
+): string {
+  const day = startOfDay(ts);
+  const today = startOfDay(now);
+  const diffDays = Math.round((day - today) / DAY_MS);
+  const datePart = formatDateLabel(day, now, locale);
+  if (diffDays === 0) {
+    return `${translate(locale, "todos.date.today")} · ${datePart}`;
+  }
+  if (diffDays === 1) {
+    return `${translate(locale, "todos.date.tomorrow")} · ${datePart}`;
+  }
+  if (diffDays === -1) {
+    return `${translate(locale, "todos.date.yesterday")} · ${datePart}`;
+  }
+  return `${weekdayShort(day, locale)} · ${datePart}`;
+}
+
+/** 行内截止日期文案：今天 / 明天 / 昨天 / 周四 / 8月12日；带时分时追加 HH:mm */
+export function formatDueLabel(
+  dueAt: number,
+  now = Date.now(),
+  locale: Locale = "zh-CN",
+): string {
+  const today = startOfDay(now);
+  const diffDays = Math.round((startOfDay(dueAt) - today) / DAY_MS);
+  let base: string;
+  if (diffDays === 0) base = translate(locale, "todos.date.today");
+  else if (diffDays === 1) base = translate(locale, "todos.date.tomorrow");
+  else if (diffDays === -1) base = translate(locale, "todos.date.yesterday");
+  else if (diffDays > 0 && diffDays < 7) base = weekdayShort(dueAt, locale);
+  else base = formatDateLabel(dueAt, now, locale);
+
+  return hasDueTime(dueAt) ? `${base} ${formatHm(dueAt)}` : base;
+}
+
 /** 完成时间文案：今天 14:20 / 8月12日 */
 export function formatCompletedAt(
   ts: number,
   now = Date.now(),
   locale: Locale = "zh-CN",
 ): string {
-  if (isSameDay(ts, now)) {
+  if (startOfDay(ts) === startOfDay(now)) {
     return translate(locale, "todos.date.todayTime", {
       time: formatHm(ts),
     });
   }
-  return formatDueLabel(ts, now, locale);
+  return formatDateLabel(ts, now, locale);
 }
 
 function compareManual(a: TodoItem, b: TodoItem): number {
@@ -211,55 +158,10 @@ function compareDue(a: TodoItem, b: TodoItem): number {
   return a.dueAt - b.dueAt;
 }
 
-export function sortTodos(items: TodoItem[], sort: TodoSort): TodoItem[] {
-  const list = [...items];
-  switch (sort) {
-    case "created":
-      return list.sort((a, b) => b.createdAt - a.createdAt);
-    case "due":
-      return list.sort(
-        (a, b) =>
-          compareDue(a, b) ||
-          comparePriority(a, b) ||
-          compareManual(a, b),
-      );
-    case "priority":
-      return list.sort(
-        (a, b) =>
-          comparePriority(a, b) ||
-          compareDue(a, b) ||
-          compareManual(a, b),
-      );
-    default:
-      return list.sort(compareManual);
-  }
-}
-
-interface TodoGroup {
-  bucket: DueBucket;
-  label: string;
-  items: TodoItem[];
-}
-
-/** 按截止时间分组；空分组不返回，顺序固定为「逾期 → 今天 → 本周 → 以后 → 无日期」 */
-export function groupTodos(
-  items: TodoItem[],
-  now = Date.now(),
-  locale: Locale = "zh-CN",
-): TodoGroup[] {
-  const buckets = new Map<DueBucket, TodoItem[]>();
-  for (const item of items) {
-    const bucket = dueBucket(item.dueAt, now);
-    const list = buckets.get(bucket);
-    if (list) list.push(item);
-    else buckets.set(bucket, [item]);
-  }
-  return DUE_BUCKET_ORDER.filter((bucket) => buckets.has(bucket)).map(
-    (bucket) => ({
-      bucket,
-      label: dueBucketLabel(bucket, locale),
-      items: buckets.get(bucket)!,
-    }),
+/** 同一天内未完成项的手动顺序；到期时间与优先级只在手动序相同时兜底 */
+export function sortManual(items: TodoItem[]): TodoItem[] {
+  return [...items].sort(
+    (a, b) => compareManual(a, b) || compareDue(a, b) || comparePriority(a, b),
   );
 }
 
@@ -268,43 +170,129 @@ function sortDone(items: TodoItem[]): TodoItem[] {
   return [...items].sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
 }
 
-/**
- * 页面主体三块列表共用的排序规则：
- * - 全部：未完成按当前排序置前，已完成按完成时间倒序沉底；
- * - 待办：直接按当前排序；
- * - 已完成：按完成时间倒序。
- */
-export function orderVisibleTodos(
-  visible: TodoItem[],
-  filter: TodoFilter,
-  sort: TodoSort,
-  selectedDate: number | null,
-): {
-  pendingForGroups: TodoItem[];
-  dayList: TodoItem[];
-  doneList: TodoItem[];
-} {
-  const pendingSorted = () => sortTodos(visible.filter((item) => !item.done), sort);
-  const allOrdered = () => [...pendingSorted(), ...sortDone(visible)];
-  const pendingForGroups =
-    filter === "done" || selectedDate !== null
-      ? []
-      : filter === "all"
-        ? allOrdered()
-        : sortTodos(visible, sort);
-  const dayList =
-    selectedDate === null
-      ? []
-      : filter === "done"
-        ? sortDone(visible)
-        : filter === "all"
-          ? allOrdered()
-          : sortTodos(visible, sort);
-  const doneList = filter === "done" ? sortDone(visible) : [];
-  return { pendingForGroups, dayList, doneList };
+function dueDayKey(item: TodoItem): number | null {
+  return item.dueAt === null ? null : startOfDay(item.dueAt);
 }
 
-/** 汇总全部标签，按使用频次倒序；频次相同按拼音排序，保证顺序稳定 */
+/** 本周范围 [周一 0 点, 下周一 0 点) */
+export function currentWeekRange(now = Date.now()): {
+  start: number;
+  end: number;
+} {
+  const start = startOfWeek(now);
+  return { start, end: addDays(start, 7) };
+}
+
+/** 当前筛选与搜索 / 标签 / 日历选中日期共同收敛出的可见条目 */
+export function filterTodos(
+  todos: TodoItem[],
+  options: {
+    filter: TodoFilter;
+    query: string;
+    activeTag: string | null;
+    selectedDate: number | null;
+    now?: number;
+  },
+): TodoItem[] {
+  const now = options.now ?? Date.now();
+  const keyword = options.query.trim().toLowerCase();
+  const today = startOfDay(now);
+  const week = currentWeekRange(now);
+  const tagKey = options.activeTag?.toLowerCase() ?? null;
+
+  return todos.filter((item) => {
+    if (options.filter === "done" && !item.done) return false;
+
+    if (options.filter === "today") {
+      if (item.dueAt === null || startOfDay(item.dueAt) !== today) return false;
+    }
+    if (options.filter === "week") {
+      if (item.dueAt === null) return false;
+      const day = startOfDay(item.dueAt);
+      if (day < week.start || day >= week.end) return false;
+    }
+
+    if (options.selectedDate !== null) {
+      if (
+        item.dueAt === null ||
+        startOfDay(item.dueAt) !== options.selectedDate
+      ) {
+        return false;
+      }
+    }
+
+    if (tagKey !== null) {
+      if (!item.tags.some((tag) => tag.toLowerCase() === tagKey)) return false;
+    }
+
+    if (!keyword) return true;
+    return [item.title, item.note, ...item.tags]
+      .join("\n")
+      .toLowerCase()
+      .includes(keyword);
+  });
+}
+
+/**
+ * 把可见条目按天分组：
+ * - 普通视图：按截止日升序，无日期沉底；同组内未完成在前（手动顺序），已完成在后；
+ * - 已完成视图：按完成日倒序分组，同组内按完成时间倒序。
+ */
+export function groupTodos(
+  visible: TodoItem[],
+  filter: TodoFilter,
+  now = Date.now(),
+  locale: Locale = "zh-CN",
+): TodoGroup[] {
+  if (filter === "done") {
+    const buckets = new Map<number, TodoItem[]>();
+    for (const item of visible) {
+      const key = startOfDay(item.completedAt ?? item.updatedAt);
+      const list = buckets.get(key);
+      if (list) list.push(item);
+      else buckets.set(key, [item]);
+    }
+    return [...buckets.entries()]
+      .sort((a, b) => b[0] - a[0])
+      .map(([day, items]) => ({
+        key: String(day),
+        label: formatDayLabel(day, now, locale),
+        items: sortDone(items),
+      }));
+  }
+
+  const dayBuckets = new Map<number, TodoItem[]>();
+  const undated: TodoItem[] = [];
+  for (const item of visible) {
+    const key = dueDayKey(item);
+    if (key === null) {
+      undated.push(item);
+      continue;
+    }
+    const list = dayBuckets.get(key);
+    if (list) list.push(item);
+    else dayBuckets.set(key, [item]);
+  }
+
+  const groups: TodoGroup[] = [...dayBuckets.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([day, items]) => ({
+      key: String(day),
+      label: formatDayLabel(day, now, locale),
+      items: [...sortManual(items.filter((item) => !item.done)), ...sortDone(items.filter((item) => item.done))],
+    }));
+
+  if (undated.length > 0) {
+    groups.push({
+      key: "none",
+      label: translate(locale, "todos.bucket.none"),
+      items: [...sortManual(undated.filter((item) => !item.done)), ...sortDone(undated.filter((item) => item.done))],
+    });
+  }
+  return groups;
+}
+
+/** 汇总全部标签，按使用频次倒序；频次相同按名称排序，保证顺序稳定 */
 export function collectTags(items: TodoItem[]): string[] {
   const counts = new Map<string, { label: string; count: number }>();
   for (const item of items) {
@@ -323,6 +311,18 @@ export function collectTags(items: TodoItem[]): string[] {
     .map((entry) => entry.label);
 }
 
+const TAG_TONES = ["violet", "sky", "amber", "moss", "rose"] as const;
+export type TagTone = (typeof TAG_TONES)[number];
+
+/** 同一个标签始终落到同一个色相上（按名称哈希，不依赖出现顺序） */
+export function tagTone(tag: string): TagTone {
+  let hash = 0;
+  for (const char of tag) {
+    hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
+  }
+  return TAG_TONES[hash % TAG_TONES.length];
+}
+
 /** 时间戳 → <input type="date"> 的 yyyy-MM-dd */
 export function toDateInputValue(ts: number | null): string {
   if (ts === null) return "";
@@ -330,6 +330,13 @@ export function toDateInputValue(ts: number | null): string {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(
     date.getDate(),
   )}`;
+}
+
+/** 时间戳 → <input type="time"> 的 HH:mm；无具体时分时返回空串 */
+export function toTimeInputValue(ts: number | null): string {
+  if (ts === null || !hasDueTime(ts)) return "";
+  const date = new Date(ts);
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
 
 /** <input type="date"> 的值 → 当天 0 点时间戳 */
@@ -340,4 +347,19 @@ export function fromDateInputValue(value: string): number | null {
   const date = new Date(year, month - 1, day);
   date.setHours(0, 0, 0, 0);
   return Number.isNaN(date.getTime()) ? null : date.getTime();
+}
+
+/** 日期 + 可选时间 → 截止时间戳；没填日期返回 null，没填时间落到当天 0 点 */
+export function composeDueAt(
+  dateValue: string,
+  timeValue: string,
+): number | null {
+  const day = fromDateInputValue(dateValue);
+  if (day === null) return null;
+  if (!timeValue) return day;
+  const [hours, minutes] = timeValue.split(":").map(Number);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return day;
+  const date = new Date(day);
+  date.setHours(hours, minutes, 0, 0);
+  return date.getTime();
 }

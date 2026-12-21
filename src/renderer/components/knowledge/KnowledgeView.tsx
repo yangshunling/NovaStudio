@@ -484,6 +484,12 @@ export function KnowledgeView() {
                 }
                 actions={
                   <>
+                    <RefreshButton
+                      loading={docsLoading}
+                      label={t("assets.kb.refresh")}
+                      tone="muted"
+                      onClick={() => void refresh()}
+                    />
                     <Button
                       onClick={() => setFolderOpen(true)}
                       disabled={!selected}
@@ -518,12 +524,6 @@ export function KnowledgeView() {
                     >
                       {t("assets.kb.uploadFiles")}
                     </Button>
-                    <RefreshButton
-                      loading={docsLoading}
-                      label={t("assets.kb.refresh")}
-                      tone="muted"
-                      onClick={() => void refresh()}
-                    />
                   </>
                 }
               />

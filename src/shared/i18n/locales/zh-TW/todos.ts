@@ -5,18 +5,14 @@ export const todos: Record<keyof typeof zh, string> = {
   // ---------------------------------------------------------------------------
   // 待辦頁通用
   // ---------------------------------------------------------------------------
-  "todos.title": "待辦事項",
-  "todos.countSuffix": " 件待辦",
-  "todos.new": "新增",
+  "todos.header.subtitle": "{{weekday}} · 待辦 {{pending}} · 已完成 {{done}}",
+  "todos.newTodo": "新增待辦",
   "todos.loading": "正在載入待辦",
   "todos.searchPlaceholder": "搜尋待辦",
   "todos.backToAll": "回到全部",
-  "todos.tagsLabel": "標籤",
   "todos.clear": "清除",
   "todos.clearFilters": "清除篩選",
-  "todos.clearCompleted": "清除已完成",
-  "todos.completedCount": "{{done}} / {{total}} 件已完成",
-  "todos.sortAria": "排序方式",
+  "todos.note": "待辦獨立於工作區與專案；支援優先級、截止日期、自訂標籤、日曆篩選與手動拖曳排序",
 
   // ---------------------------------------------------------------------------
   // 日期 / 星期
@@ -48,48 +44,24 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.priority.high": "高",
   "todos.priority.normal": "普通",
   "todos.priority.low": "低",
-  "todos.sort.manual": "自訂順序",
-  "todos.sort.due": "依截止時間",
-  "todos.sort.priority": "依優先級",
-  "todos.sort.created": "依建立時間",
-  "todos.bucket.overdue": "已逾期",
-  "todos.bucket.today": "今天",
-  "todos.bucket.week": "本週",
-  "todos.bucket.later": "以後",
   "todos.bucket.none": "無日期",
   "todos.filter.pending": "未完成",
   "todos.filter.all": "全部",
   "todos.filter.done": "已完成",
-
-  // ---------------------------------------------------------------------------
-  // 概覽摘要
-  // ---------------------------------------------------------------------------
-  "todos.meter.dayProgress": "當日進度",
-  "todos.meter.totalProgress": "完成進度",
-  "todos.summary.dayEmpty": "這一天還沒有安排。",
-  "todos.summary.dayCounts": "這一天有 {{pending}} 件待辦，{{done}} 件已完成。",
-  "todos.summary.doneCount": "已完成 {{count}} 件。",
-  "todos.summary.doneEmpty": "還沒有完成的事項。",
-  "todos.summary.emptyList": "清單是空的，寫下一件要做的事。",
-  "todos.summary.allDone": "所有事情都處理完了。",
-  "todos.summary.overdue": "{{pending}} 件待處理，{{overdue}} 件已逾期。",
-  "todos.summary.todayDue": "{{pending}} 件待處理，{{today}} 件安排在今日。",
-  "todos.summary.pending": "{{pending}} 件待處理。",
+  "todos.filter.today": "今天",
+  "todos.filter.week": "本週",
 
   // ---------------------------------------------------------------------------
   // 空狀態
   // ---------------------------------------------------------------------------
   "todos.empty.searchTitle": "沒有找到「{{query}}」",
   "todos.empty.filteredTitle": "沒有符合的待辦",
-  "todos.empty.dayDoneTitle": "這一天還沒有完成的事項",
   "todos.empty.doneTitle": "還沒有完成的事項",
   "todos.empty.dayTitle": "這一天還沒有任務",
   "todos.empty.listTitle": "清單是空的",
   "todos.empty.filteredHint": "換個關鍵字，或清除篩選後再試。",
-  "todos.empty.dayDoneHint": "完成這一天的一件待辦後，它會出現在這裡。",
   "todos.empty.doneHint": "完成一件待辦後，它會出現在這裡。",
-  "todos.empty.dayHint": "在下面記一件事，按 Enter 即可加到這一天。",
-  "todos.empty.listHint": "在上面寫下一件要做的事，按 Enter 即可儲存。",
+  "todos.empty.createHint": "點擊「新增待辦」記下一件要做的事。",
 
   // ---------------------------------------------------------------------------
   // 提示 / 確認
@@ -97,10 +69,8 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.toast.deleted": "待辦已刪除",
   "todos.toast.created": "待辦已建立",
   "todos.toast.saved": "待辦已儲存",
-  "todos.toast.cleared": "已清除 {{count}} 件待辦",
-  "todos.clearConfirm.title": "清除 {{count}} 件已完成待辦？",
-  "todos.clearConfirm.message": "清除後不可復原，完成情況統計也會隨之減少。",
-  "todos.clearConfirm.confirm": "清除",
+  "todos.deleteConfirm.title": "刪除這條待辦？",
+  "todos.deleteConfirm.message": "刪除後不可恢復。",
 
   // ---------------------------------------------------------------------------
   // 行事曆
@@ -110,22 +80,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.calendar.nextMonth": "下個月",
   "todos.calendar.dayAriaWithTasks": "{{date}}，{{count}} 件任務",
   "todos.calendar.legend": "圓點表示當天有截止任務；點日期可只看當天。",
-
-  // ---------------------------------------------------------------------------
-  // 快速新增
-  // ---------------------------------------------------------------------------
-  "todos.composer.placeholderDay": "在這天記一件事",
-  "todos.composer.placeholder": "記一件事",
-  "todos.composer.dueChip": "截止 {{date}}",
-  "todos.composer.collapseInfo": "收合詳細資訊",
-  "todos.composer.expandInfo": "填寫備註 / 優先級 / 截止日期 / 標籤",
-  "todos.composer.collapse": "收合",
-  "todos.composer.expand": "詳細",
-  "todos.composer.notePlaceholder": "補充說明（選填）",
-  "todos.composer.priority": "優先級",
-  "todos.composer.due": "截止",
-  "todos.composer.add": "新增",
-  "todos.composer.tags": "標籤",
+  "todos.calendar.view": "日曆檢視",
 
   // ---------------------------------------------------------------------------
   // 編輯對話方塊
@@ -142,6 +97,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.editor.priorityLabel": "優先級",
   "todos.editor.dueLabel": "截止日期",
   "todos.editor.dueHint": "留空表示沒有截止日期。",
+  "todos.editor.timeAria": "截止時間（選填）",
   "todos.editor.tagsLabel": "標籤",
   "todos.editor.createdAt": "建立於 {{date}}",
 
@@ -156,6 +112,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.row.overdueTitle": "已逾期，原定 {{date}}",
   "todos.row.dueTitle": "截止：{{date}}",
   "todos.row.filterTagTitle": "依標籤 #{{tag}} 篩選",
+  "todos.row.menuAria": "更多操作",
 
   // ---------------------------------------------------------------------------
   // 標籤輸入
@@ -164,24 +121,6 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.tags.remove": "移除標籤 {{tag}}",
   "todos.tags.max": "最多 {{max}} 個標籤",
   "todos.tags.existing": "已有",
-
-  // ---------------------------------------------------------------------------
-  // 統計
-  // ---------------------------------------------------------------------------
-  "todos.stats.title": "完成情況",
-  "todos.stats.total": "共 {{count}} 件",
-  "todos.stats.rate": "完成率",
-  "todos.stats.doneTotal": "累計完成",
-  "todos.stats.unit": "件",
-  "todos.stats.remaining": "還剩 {{pending}} 件",
-  "todos.stats.pending": "待處理",
-  "todos.stats.overdue": "已逾期",
-  "todos.stats.todayDone": "今日完成",
-  "todos.stats.streak": "連續處理",
-  "todos.stats.streakSuffix": "天",
-  "todos.stats.recent7": "最近 7 天",
-  "todos.stats.weekDone": "完成 {{count}} 件",
-  "todos.stats.dayTooltip": "{{day}}，完成 {{count}} 件",
 
   // ---------------------------------------------------------------------------
   // 主程序 / IPC 錯誤
@@ -211,26 +150,19 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.notGenerated": "還沒有產生",
   "todos.report.notGeneratedDesc": "將整理 {{range}} 內的 {{count}} 條記錄，點擊「產生」開始。",
   "todos.report.title": "產生週報",
-  "todos.report.description": "從目前週期的待辦自動整理成週報草稿，產生後可複製或匯出。",
-  "todos.report.periodLabel": "週期",
-  "todos.report.periodAria": "週報週期",
+  "todos.report.subtitle": "一次性產生 · 不建立對話、不寫聊天紀錄",
+  "todos.report.periodLabel": "時間範圍",
   "todos.report.startDateAria": "起始日期",
   "todos.report.endDateAria": "結束日期",
   "todos.report.rangeSep": "至",
-  "todos.report.rangeSummary": "{{range}} · 已完成 {{done}}，未完成 {{pending}}",
-  "todos.report.styleLabel": "口徑",
-  "todos.report.includeLabel": "包含",
-  "todos.report.include.done": "已完成",
-  "todos.report.include.pending": "未完成",
-  "todos.report.include.undated": "無日期",
-  "todos.report.preview": "預覽",
+  "todos.report.styleLabel": "文風",
+  "todos.report.statusGenerating": "產生中",
+  "todos.report.statusReady": "已產生",
+  "todos.report.statusExported": "已匯出",
   "todos.report.stop": "停止",
-  "todos.report.closeWarnsCancel": "關閉對話方塊會取消本次產生",
-  "todos.report.draftNotice": "產生內容僅供草稿，發佈前請自行核對",
   "todos.report.copy": "複製",
-  "todos.report.export": "匯出",
-  "todos.report.regenerate": "重新產生",
-  "todos.report.generate": "產生",
+  "todos.report.exportMarkdown": "匯出 Markdown",
+  "todos.report.regenerateFull": "重新產生週報",
   "todos.report.monthDay": "{{month}}月{{day}}日",
   "todos.report.otherSection": "其他",
 
@@ -271,10 +203,6 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.errorInvalidRange": "週報週期無效",
   "todos.report.errorAborted": "已取消產生",
   "todos.report.errorNoExportContent": "沒有可匯出的內容",
-
-  // ---------------------------------------------------------------------------
-  // 自動化任務
-  // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
   // 看板

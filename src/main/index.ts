@@ -36,7 +36,7 @@ import { initUpdater } from "./updater";
 import { purgeStaleTempDirs } from "./utils/fs";
 import { logLifecycle } from "./utils/lifecycle-log";
 import { setMainLocale, t as tMain } from "./i18n";
-import { normalizeLocale } from "../shared/i18n";
+import { ensureLocaleLoaded, normalizeLocale } from "../shared/i18n";
 import { appLifecycle } from "./lifecycle";
 import { onActivityChanged } from "./lifecycle/activity";
 import { installWindowCloseGuard } from "./lifecycle/unsaved";
@@ -378,9 +378,12 @@ async function bootstrap(): Promise<void> {
   installApplicationMenu();
 
   initDatabase();
-  setMainLocale(
-    normalizeLocale(getSetting(getDbContext(), "language") ?? undefined),
+  const initialLocale = normalizeLocale(
+    getSetting(getDbContext(), "language") ?? undefined,
   );
+  // 非源语言词典按需动态加载；失败时退回源语言，不阻塞启动
+  await ensureLocaleLoaded(initialLocale).catch(() => {});
+  setMainLocale(initialLocale);
   // 会话图片附件协议：渲染层通过 nova-attachment:// 按需读取
   registerAttachmentProtocol();
   // 工作区文件预览协议：图片 / PDF 通过 nova-preview:// 流式读取，

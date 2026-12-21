@@ -164,13 +164,17 @@ export function createProjectActions(
 
         if (marker) {
           /*
-           * 主进程已经落库分隔提示；这里补进当前会话的消息桶，
-           * 并把旧上下文相关的用量与暂存区一起清掉。
+           * 主进程已经落库分隔提示；历史已完整回放过（或正在回放）时
+           * 补进当前会话的消息桶。若上次回放失败过，桶里只有本地拼出来的
+           * 片段，不能只把 marker 塞进空桶——否则重试回放会被「已有桶」短路，
+           * 旧历史永久不可见；此时交给重新回放从数据库取回完整历史。
            */
-          next.messagesBySession = {
-            ...s.messagesBySession,
-            [sessionId]: [...(s.messagesBySession[sessionId] ?? []), marker],
-          };
+          if (!s.historyErrorBySession[sessionId]) {
+            next.messagesBySession = {
+              ...s.messagesBySession,
+              [sessionId]: [...(s.messagesBySession[sessionId] ?? []), marker],
+            };
+          }
           const usage = { ...s.usageBySession };
           delete usage[sessionId];
           next.usageBySession = usage;

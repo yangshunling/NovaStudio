@@ -9,14 +9,15 @@
  *   超过 9 人  3×3，前 8 格展示头像，最后一格显示 +N
  *
  * 格子之间用 1px 发丝缝分隔；成员没有头像时用「首字 + 分区色」兜底。
+ * 末行不满时整行水平居中（如 3 人：上 2 下 1 居中）。
  * 尺寸由 size 驱动，列表行（36px）、页头胶囊（24px）、弹窗预览（56/64px）共用。
  */
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Bot } from "lucide-react";
 import type { GroupMemberSummary } from "@shared/types";
 import claudeAvatarUrl from "../../assets/claude.png";
-import { DEFAULT_ASSISTANT } from "../../lib/default-assistant";
+import { GROUP_ASSISTANT } from "../../lib/default-assistant";
 import { useT } from "../../i18n";
 
 type GridMember = Pick<GroupMemberSummary, "id" | "name" | "avatar">;
@@ -96,7 +97,7 @@ export function GroupAvatarGrid({
   const items: AvatarItem[] = [
     {
       key: "__assistant__",
-      name: DEFAULT_ASSISTANT.name,
+      name: GROUP_ASSISTANT.name,
       avatar: claudeAvatarUrl,
     },
     ...members.map((member) => ({
@@ -115,18 +116,40 @@ export function GroupAvatarGrid({
   const rows = Math.max(1, Math.ceil(cellCount / cols));
   const overflowCount = total - shown.length;
 
-  const cellSize = (size - (cols - 1)) / cols;
-  const fontSize = Math.max(7, Math.round(cellSize * 0.46));
-  const iconSize = Math.max(6, Math.round(cellSize * 0.5));
-  const overflowFontSize = Math.max(7, Math.round(cellSize * 0.42));
+  const gap = 1;
+  const cellWidth = (size - gap * (cols - 1)) / cols;
+  const rowHeight = (size - gap * (rows - 1)) / rows;
+  const fontSize = Math.max(7, Math.round(cellWidth * 0.46));
+  const iconSize = Math.max(6, Math.round(cellWidth * 0.5));
+  const overflowFontSize = Math.max(7, Math.round(cellWidth * 0.42));
+
+  const cells: { key: string; node: ReactNode }[] = shown.map((item) => ({
+    key: item.key,
+    node: <Cell item={item} fontSize={fontSize} iconSize={iconSize} />,
+  }));
+  if (overflow) {
+    cells.push({
+      key: "__overflow__",
+      node: (
+        <span
+          style={{ fontSize: overflowFontSize }}
+          className="font-medium tabular-nums text-text-muted"
+        >
+          +{overflowCount}
+        </span>
+      ),
+    });
+  }
+  const rowChunks: (typeof cells)[] = [];
+  for (let i = 0; i < cells.length; i += cols) {
+    rowChunks.push(cells.slice(i, i + cols));
+  }
 
   const style: CSSProperties = {
     width: size,
     height: size,
     borderRadius: Math.max(6, Math.round(size * 0.27)),
-    gap: 1,
-    gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-    gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+    gap,
   };
 
   return (
@@ -134,24 +157,25 @@ export function GroupAvatarGrid({
       aria-hidden
       data-slot="group-avatar-grid"
       style={style}
-      className={`grid shrink-0 overflow-hidden bg-border ring-1 ring-border/60 ${className}`.trim()}
+      className={`flex shrink-0 flex-col overflow-hidden bg-border ring-1 ring-border/60 ${className}`.trim()}
     >
-      {shown.map((item) => (
+      {rowChunks.map((row, rowIndex) => (
         <span
-          key={item.key}
-          className="flex min-h-0 min-w-0 items-center justify-center overflow-hidden bg-surface-2"
+          key={rowIndex}
+          style={{ gap, height: rowHeight }}
+          className="flex min-h-0 justify-center"
         >
-          <Cell item={item} fontSize={fontSize} iconSize={iconSize} />
+          {row.map((cell) => (
+            <span
+              key={cell.key}
+              style={{ width: cellWidth }}
+              className="flex min-h-0 min-w-0 shrink-0 items-center justify-center overflow-hidden bg-surface-2"
+            >
+              {cell.node}
+            </span>
+          ))}
         </span>
       ))}
-      {overflow && (
-        <span
-          style={{ fontSize: overflowFontSize }}
-          className="flex min-h-0 min-w-0 items-center justify-center bg-surface-2 font-medium tabular-nums text-text-muted"
-        >
-          +{overflowCount}
-        </span>
-      )}
     </span>
   );
 }

@@ -27,10 +27,11 @@ import {
   SESSION_TITLE_MAX_CHARS,
 } from "../../shared/session-title";
 import type { AgentService, RunOutcome } from "../agents/agent-service";
-import { BASE_CHAT_NAME } from "../agents/chat-identity";
+import { BASE_CHAT_NAME, GROUP_ASSISTANT_NAME } from "../agents/chat-identity";
 import type { DbContext } from "../db/context";
 import { getDigitalEmployee } from "../db/repositories/employees";
 import {
+  deleteMessagesAfter,
   getSession,
   recountSessionMessages,
   setSessionConfigDir,
@@ -190,6 +191,18 @@ export function createChatSender({
       };
     const recordUser = !skipUserRecord;
 
+    /*
+     * 重试已有轮次：渲染层已把内存消息截断到原用户消息，数据库里该用户消息
+     * 之后的旧失败回复（及更早重试产生的后续内容）也必须一并清掉，否则刷新
+     * 或重新进入会话后旧回复会重新冒出来。
+     */
+    if (skipUserRecord && userMessageId) {
+      ctx.transaction(() => {
+        deleteMessagesAfter(ctx, sessionId, userMessageId);
+      });
+      recountSessionMessages(ctx, sessionId);
+    }
+
     const cwd = service.resolveCwd(session.cwd, getSetting(ctx, "defaultCwd"));
 
     const isGroup = session.source === "group" && Boolean(session.groupId);
@@ -298,6 +311,15 @@ export function createChatSender({
     }
 
     /*
+     * 准备阶段就登记本轮涉及的回答者，避免准备期间员工被删除
+     * （此时还未进入 service.run，isEmployeeInUse 看不到）。
+     */
+    markSessionPreparing(sessionId, [
+      employee?.id,
+      ...pendingMentions.map((item) => item.id),
+    ]);
+
+    /*
      * 一个会话一份 projects：base-home / 员工 home 只切配置目录。
      * 必须先落库 active home 再启动，历史回放与 --resume 都按 config_dir
      * 定位 projects 下的 CLI 会话文件。
@@ -385,9 +407,13 @@ export function createChatSender({
      */
     let contextPrompt = prompt;
     if (isGroup) {
-      const speaker = employee?.name ?? BASE_CHAT_NAME;
+      const speaker = employee?.name ?? GROUP_ASSISTANT_NAME;
+      // 用户在正文手写岗位名 @通用助手 时也视作已标注回答者，避免重复加前缀
+      const prefixed =
+        prompt.startsWith(`@${speaker}`) ||
+        (!employee && prompt.startsWith(`@${BASE_CHAT_NAME}`));
       // 纯图片提问没有正文：只留发言者标记，避免尾部多余空格进入上下文
-      contextPrompt = prompt.startsWith(`@${speaker}`)
+      contextPrompt = prefixed
         ? prompt
         : prompt.trim()
           ? `@${speaker} ${prompt}`
@@ -423,6 +449,7 @@ export function createChatSender({
       if (!isFirstTurn) {
         // 换人运行：重新读取会话（含上一轮落库的 CLI 会话引用）并准备对应 home
         const freshSession = getSession(ctx, sessionId) ?? session;
+        markSessionPreparing(sessionId, [actor?.id]);
         try {
           const prepared = await prepareRun(freshSession, actor);
           if (prepared.configDir) setSessionConfigDir(ctx, sessionId, prepared.configDir);
@@ -516,6 +543,21 @@ export function createChatSender({
       }
       if (!outcome.ok) {
         pushRoutingEnd();
+        /*
+         * 失败轮次若已经产出 assistant 消息（如 result 行 fatal 错误），
+         * 错误事件已随事件流推送并落库：这里按普通结束收尾即可，
+         * 返回 ok:false 会让渲染层再补一条重复的错误气泡。
+         */
+        if (outcome.assistantMessageId) {
+          flushEvents();
+          push("agent:done", {
+            sessionId,
+            exitCode: outcome.exitCode,
+            duration: outcome.duration,
+          });
+          return { ok: true, exitCode: outcome.exitCode, duration: outcome.duration };
+        }
+        flushEvents();
         return { ok: false, error: outcome.error ?? t("agents.error.runFailed") };
       }
 

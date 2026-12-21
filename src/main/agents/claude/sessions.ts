@@ -54,6 +54,31 @@ function encodeCwd(cwd: string): string {
 }
 
 /**
+ * 慢路径发现的目录名缓存：key = projectsRoot + 编码后的 cwd → 实际目录名。
+ * Windows 上 Claude 生成的目录名大小写可能与 encodeCwd 不一致，慢路径一旦
+ * 命中就记住，后续同一工作区的定位直接走单次 stat。
+ */
+const locatedDirCache = new Map<string, string>();
+const LOCATED_DIR_CACHE_MAX = 256;
+/** 慢路径并行探测的并发度，避免一次性打开过多文件句柄 */
+const LOCATE_CONCURRENCY = 8;
+
+function locatedDirCacheKey(root: string, cwd: string): string {
+  return `${root}\u0000${encodeCwd(cwd)}`;
+}
+
+function rememberLocatedDir(root: string, cwd: string, dir: string): void {
+  const key = locatedDirCacheKey(root, cwd);
+  locatedDirCache.delete(key);
+  locatedDirCache.set(key, dir);
+  while (locatedDirCache.size > LOCATED_DIR_CACHE_MAX) {
+    const oldest = locatedDirCache.keys().next().value;
+    if (oldest === undefined) break;
+    locatedDirCache.delete(oldest);
+  }
+}
+
+/**
  * 定位会话 JSONL 文件。
  * 1. 快路径：由 cwd 推目录名直接命中；
  * 2. 兜底：全量扫描。实测 Windows 上 claude 生成的目录名大小写并不稳定
@@ -70,6 +95,15 @@ export async function locateSessionFile(
   const root = projectsRoot(configDir);
   const file = `${sessionId}.jsonl`;
 
+  // 先试慢路径缓存命中过的目录名，再走按 cwd 直接编码的快路径
+  const cacheKey = locatedDirCacheKey(root, cwd);
+  const cachedDir = locatedDirCache.get(cacheKey);
+  if (cachedDir) {
+    const candidate = join(root, cachedDir, file);
+    if (await exists(candidate)) return candidate;
+    locatedDirCache.delete(cacheKey);
+  }
+
   const fast = join(root, encodeCwd(cwd), file);
   if (await exists(fast)) return fast;
 
@@ -79,9 +113,22 @@ export async function locateSessionFile(
   } catch {
     return null;
   }
-  for (const dir of dirs) {
-    const candidate = join(root, dir, file);
-    if (await exists(candidate)) return candidate;
+  // 分批并行探测，避免大 projects 目录下逐目录串行 stat
+  for (let start = 0; start < dirs.length; start += LOCATE_CONCURRENCY) {
+    const batch = dirs.slice(start, start + LOCATE_CONCURRENCY);
+    const hits = await Promise.all(
+      batch.map(async (dir) => {
+        const candidate = join(root, dir, file);
+        return (await exists(candidate)) ? { dir, candidate } : null;
+      }),
+    );
+    const hit = hits.find((item): item is { dir: string; candidate: string } =>
+      item !== null,
+    );
+    if (hit) {
+      rememberLocatedDir(root, cwd, hit.dir);
+      return hit.candidate;
+    }
   }
   return null;
 }

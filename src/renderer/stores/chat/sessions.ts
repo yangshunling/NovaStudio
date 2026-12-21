@@ -73,8 +73,13 @@ export function createSessionActions(
         : get().currentProjectId;
 
       // 已有实时桶：直接切换，无需回放历史。
-      // 但如果用量还没建立（例如刚重启后第一次点开），从消息里补建一次。
-      if (get().messagesBySession[id]) {
+      // 但如果上次回放失败过（historyErrorBySession 有记录），桶里可能只有
+      // 本地追加的分隔提示等部分消息，此时必须重新回放，不能短路。
+      // 如果用量还没建立（例如刚重启后第一次点开），从消息里补建一次。
+      if (
+        get().messagesBySession[id] &&
+        !get().historyErrorBySession[id]
+      ) {
         if (!get().usageBySession[id]) {
           const usage = summarizeUsage(get().messagesBySession[id]);
           if (usage) {
@@ -291,14 +296,18 @@ export function createSessionActions(
       return deleted;
     },
 
-    newSession: () => {
+    newSession: (options) => {
       // 只清空当前视图，不预建会话；首条消息时才 createSession，
       // 避免产生大量空会话。
       // 工作区默认沿用本次进程内上次选中的那个（重启后内存为空，回到不绑定）；
       // 目的是让连续新建会话时不必每次重新选目录，直接提问就能用对上下文。
       // 显式「新建」意味着放弃上一份未发送草稿，避免下次进来又看到旧内容；
       // 草稿正文之外，待发送图片 / 引用也要一起清掉，避免串到下一个新会话。
-      useComposerDraftsStore.getState().clearDraft(NEW_SESSION_DRAFT_KEY);
+      // keepDraft 用于「从历史会话切回未发送的新会话草稿」，此时草稿原样保留。
+      const keepDraft = options?.keepDraft ?? false;
+      if (!keepDraft) {
+        useComposerDraftsStore.getState().clearDraft(NEW_SESSION_DRAFT_KEY);
+      }
       set((state) => {
         /*
          * 每次新建会话都回到「跟随 Agent 默认模型」，
@@ -309,7 +318,7 @@ export function createSessionActions(
           currentProjectId: rememberedProjectId(state.projects),
           selectedModel: null,
         };
-        if (!(NEW_SESSION_DRAFT_KEY in state.draftsBySession)) {
+        if (keepDraft || !(NEW_SESSION_DRAFT_KEY in state.draftsBySession)) {
           return cleared;
         }
         const draftsBySession = { ...state.draftsBySession };

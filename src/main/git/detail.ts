@@ -664,10 +664,17 @@ export async function readDiff(
   cwd: string,
   relativePath: string,
   staged: boolean,
+  originalPath?: string,
 ): Promise<GitDiffResult> {
   let normalizedPath: string;
+  let normalizedOriginal: string | null = null;
   try {
     normalizedPath = validatePath(cwd, relativePath);
+    // 重命名条目要同时限定旧路径，git 才能识别为 rename 而不是新文件
+    normalizedOriginal =
+      originalPath && originalPath.trim() && originalPath !== relativePath
+        ? validatePath(cwd, originalPath)
+        : null;
   } catch (err) {
     return {
       ok: false,
@@ -680,7 +687,12 @@ export async function readDiff(
 
   const args = ["diff", "--no-color", "--relative"];
   if (staged) args.push("--cached");
-  args.push("--", normalizedPath);
+  args.push(
+    "--",
+    ...(normalizedOriginal
+      ? [normalizedOriginal, normalizedPath]
+      : [normalizedPath]),
+  );
 
   const result = await runGit(cwd, args);
   if (!result.ok) {
@@ -879,9 +891,15 @@ export async function stagePaths(
 export async function unstagePaths(
   cwd: string,
   paths: string[],
+  originalPaths: string[] = [],
 ): Promise<GitOperationResult> {
+  /*
+   * 已暂存的重命名（R old -> new）在索引里同时涉及新旧两个路径：
+   * 只 reset 新路径会残留 `D old` 的暂存删除。把旧路径一并传进来复位。
+   */
+  const allPaths = [...new Set([...paths, ...originalPaths])];
   const head = await runGit(cwd, ["rev-parse", "--verify", "HEAD"]);
-  return runPathOperation(cwd, paths, (safePaths) =>
+  return runPathOperation(cwd, allPaths, (safePaths) =>
     head.ok
       ? ["reset", "HEAD", "--", ...safePaths]
       : ["rm", "--cached", "-r", "--", ...safePaths],
@@ -895,7 +913,7 @@ async function runPathOperation(
 ): Promise<GitOperationResult> {
   let safePaths: string[];
   try {
-    safePaths = paths.map((path) => validatePath(cwd, path));
+    safePaths = [...new Set(paths.map((path) => validatePath(cwd, path)))];
   } catch (err) {
     return {
       ok: false,

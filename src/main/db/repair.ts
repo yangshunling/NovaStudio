@@ -14,14 +14,18 @@ import type { DbContext } from "./context";
 export function repairSessionMessageCounts(ctx: DbContext): number {
   const rows = ctx
     .prepare(
+      // 一次聚合 + LEFT JOIN 拿到全部会话的真实计数，避免逐会话相关子查询
       `SELECT
          s.id AS id,
          s.message_count AS currentCount,
-         (
-           SELECT COUNT(*) FROM messages m
-           WHERE m.session_id = s.id AND m.role IN ('user', 'assistant')
-         ) AS actualCount
-       FROM sessions s`,
+         COALESCE(counted.actualCount, 0) AS actualCount
+       FROM sessions s
+       LEFT JOIN (
+         SELECT session_id, COUNT(*) AS actualCount
+         FROM messages
+         WHERE role IN ('user', 'assistant')
+         GROUP BY session_id
+       ) counted ON counted.session_id = s.id`,
     )
     .all() as Array<{
     id: string;

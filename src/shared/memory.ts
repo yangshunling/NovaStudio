@@ -4,7 +4,8 @@
  * - 作用域：global（全局记忆）、project（项目 / 工作区记忆）、
  *   employee（数字员工记忆）
  * - 全局记忆分类：6+1，同时作为抽取模型的偏好分析维度
- * - 项目记忆分类：5+1，作为项目记忆抽取维度
+ * - 项目记忆分类：6+1，作为项目记忆抽取维度（output 为项目主题相关的产出规范，
+ *   与全局的跨项目通用产出偏好共享同一个 kind id）
  * - 员工记忆分类：4+1，作为员工记忆抽取维度
  */
 
@@ -40,6 +41,7 @@ export const GLOBAL_MEMORY_KINDS: readonly GlobalMemoryKind[] = [
 
 export const PROJECT_MEMORY_KINDS: readonly ProjectMemoryKind[] = [
   "convention",
+  "output",
   "decision",
   "pitfall",
   "fact",

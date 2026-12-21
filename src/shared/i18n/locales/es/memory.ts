@@ -86,7 +86,7 @@ export const memory: Record<keyof typeof zh, string> = {
   "memory.kindDesc.communication": "Preferencias de idioma, tono, extensión y formato",
   "memory.kindDesc.collaboration": "Cuándo actuar directamente y cuándo confirmar antes",
   "memory.kindDesc.feedback": "Correcciones y prohibiciones explícitas",
-  "memory.kindDesc.output": "Estilo predeterminado de documentos, informes y código",
+  "memory.kindDesc.output": "Estilo y presentación predeterminados de documentos, informes, código y vídeos",
   "memory.kindDesc.environment": "Sistema, shell y valores predeterminados de herramientas",
   "memory.kindDesc.other": "Preferencias estables que no encajan en otra categoría",
   "memory.kindDesc.convention": "Estructura, nombres y hábitos de pruebas del repositorio",

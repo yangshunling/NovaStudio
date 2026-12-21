@@ -11,6 +11,7 @@
 import {
   EMPLOYEE_MEMORY_KINDS,
   GLOBAL_MEMORY_KINDS,
+  isMemoryKindForScope,
   PROJECT_MEMORY_KINDS,
 } from "./memory.ts";
 import type { MemoryKind } from "./types/memory.ts";
@@ -257,7 +258,8 @@ const KIND_DESCRIPTIONS: Record<string, string> = {
   communication: "沟通与表达：语言、语气、篇幅、结构、格式、术语偏好",
   collaboration: "协作方式：何时直接动手/先确认、歧义处理、进度汇报方式",
   feedback: "纠偏与红线：用户纠正过的做法、质量要求、明确禁止项",
-  output: "产出与规范：文档/报告/代码/提交信息的默认风格与模板习惯",
+  output:
+    "产出与规范：跨项目、跨任务通用的文档/报告/代码/提交信息等产出风格与呈现要求（不限定于某个项目的专属工作场景）",
   environment: "环境与工具：系统/Shell、常用语言、包管理/命令默认值",
   other: "其他：无法归入以上分类但确属稳定通用的偏好",
 };
@@ -266,6 +268,8 @@ const KIND_DESCRIPTIONS: Record<string, string> = {
 const PROJECT_KIND_DESCRIPTIONS: Record<string, string> = {
   convention:
     "项目约定：以后写代码 / 写文档 / 协作时要长期遵守的规则与习惯（分支策略、目录放置、命名、组件复用、错误处理、测试与提交规范）",
+  output:
+    "产出规范：本项目交付物（视频、演示、文档、设计稿等）长期稳定的形式、风格与呈现要求，包括被本项目专属任务场景限定的要求（如做宣传片时用动画讲清功能、不堆截图）",
   decision:
     "工程选型决策：长期影响开发方式的技术选型或架构决定及原因（如框架、状态管理、模块边界）；不记单次功能的设计结论或页面交互方案",
   pitfall: "踩坑与注意：容易反复踩到的错误、禁区、已知陷阱与规避方法",
@@ -289,12 +293,20 @@ const REUSE_TEST_LINES: readonly string[] = [
   "   ✅ 应记（规则 / 偏好 / 约定）：如「日常开发在 dev 分支，不在 master 直接提交」「渲染层 UI 统一用 components/ui 封装组件」「文档不写死版本号」「回答先给结论」；",
   "   ❌ 不记（功能描述 / 业务细节 / 实现改动）：如「群头像由几张人物图片汇总展示」「群头部不显示头像宫格，只保留设置齿轮」「菜单栏展开范围 168-360px」「群会话权限固定为最高权限」「新增 group:turn 推送、删除 routing.ts」「@ 分派协议首字符必须是 @」；",
   "   ❌ 不记的原因：某个页面 / 按钮 / 文案 / 交互 / 参数现在长什么样、某条业务流程或协议怎么定、本次改动改了哪些文件或函数，已经在代码、设计文档和 git 历史里，下次不会作为通用规则复用；",
+  "   ❌ 不记（单次任务要求）：只针对当前这一次任务的交付要求（如「这次宣传片最好不要用截图」），用户没有明确表示以后每次都要遵守时，不算长期偏好，不要自行泛化成「做某类事时都要……」的规则；",
 ];
 
-/** 只属于全局记忆的分类（其余作用域没有） */
+/** 只属于全局记忆的分类（其余作用域没有；output 与项目记忆共享） */
 const GLOBAL_ONLY_KINDS: ReadonlySet<string> = new Set(
-  GLOBAL_MEMORY_KINDS.filter((kind) => kind !== "other"),
+  GLOBAL_MEMORY_KINDS.filter(
+    (kind) =>
+      kind !== "other" &&
+      !(PROJECT_MEMORY_KINDS as readonly string[]).includes(kind),
+  ),
 );
+
+/** 全局与项目共享的分类：缺少显式 scope 且存在项目时无法安全推断 */
+const SHARED_GLOBAL_PROJECT_KINDS: ReadonlySet<string> = new Set(["output"]);
 
 /** 只属于项目记忆的分类 */
 const PROJECT_ONLY_KINDS: ReadonlySet<string> = new Set(["decision", "term"]);
@@ -347,7 +359,7 @@ export function buildMemoryArchivePrompt(
   return [
     "你是 Nova 的全局记忆整理助手。请从用户消息中归纳用户稳定、通用的长期偏好（规则、要求、纠偏），并与已有记忆去重。",
     "",
-    "## 分类（kind 必须从以下 7 个值中选择）",
+    `## 分类（kind 必须从以下 ${GLOBAL_MEMORY_KINDS.length} 个值中选择）`,
     kindLines,
     "",
     "## 当前已有的全局记忆（供语义对比）",
@@ -362,8 +374,8 @@ export function buildMemoryArchivePrompt(
     `助手：${input.currentAssistant.trim() || "（无回复）"}`,
     "",
     "## 判定规则",
-    "1. 只记录用户消息中明确表达、且对所有回答者 / 所有项目都成立的稳定偏好或纠偏反馈；助手回复只用于理解上下文，不作为记忆来源；",
-    "2. 不记：密钥/密码/Token、个人敏感信息、一次性任务状态、临时上下文、项目/代码库专属事实、产品功能规格与界面细节（页面/按钮/文案/交互/具体参数）、本次改动的实现方案、助手自己说的话；",
+    "1. 只记录用户消息中明确表达、且对所有回答者 / 所有项目 / 所有任务类型都成立的稳定偏好或纠偏反馈；只针对本次任务的一次性要求（如「这次最好别用截图」）不算；如果偏好带有特定项目或任务场景限定（如「做宣传片时」「写公众号文章时」），而当前会话没有绑定对应工作区，也不要记成全局记忆，直接跳过；助手回复只用于理解上下文，不作为记忆来源；",
+    "2. 不记：密钥/密码/Token、个人敏感信息、一次性任务状态、临时上下文、项目/代码库专属事实、项目或任务场景专属的产出要求、产品功能规格与界面细节（页面/按钮/文案/交互/具体参数）、本次改动的实现方案、助手自己说的话；",
     "3. 如果本轮没有值得记录的偏好，返回 {\"ops\": []}，不要硬凑；",
     "4. 一条记忆只表达一个原子偏好，用与用户本轮消息相同的语言写一句完整的话，不超过 200 字；",
     "5. 归纳候选偏好后，先判断分类，再与【当前已有的全局记忆】中**同一分类**的条目做语义对比（不是字面匹配，而是意思是否相同）：",
@@ -431,10 +443,10 @@ function buildScopedPrompt(
     : "助手";
 
   const scopeLines = [
-    "- global：对所有回答者、所有项目都成立的用户偏好或纠偏反馈；",
+    "- global：对所有回答者、所有项目、所有任务类型都成立的用户偏好或纠偏反馈（如称呼、语气、通用沟通方式、跨项目通用的写作原则）；",
     ...(project
       ? [
-          "- project：只对当前项目成立、对未来在该项目的会话有复用价值的事实、约定、决策、踩坑或术语；",
+          "- project：只对当前项目成立、对未来在该项目的会话有复用价值的事实、约定、产出规范、决策、踩坑或术语（含只属于本项目的任务场景限定要求）；",
         ]
       : []),
     ...(employee
@@ -462,11 +474,14 @@ function buildScopedPrompt(
         .join(" / ")} ${scopeCount === 3 ? "三选一" : "二选一"}），不得把同一条内容同时写入多个作用域；`,
     ),
     "   判断依据是内容指向的主体，而不是当前回答者是谁：",
-    "   - 换一个完全无关的项目、换一位回答者仍然成立 → global；",
+    "   - 换一个当前项目之外的任何项目、换一位回答者、换一类任务仍然成立 → global；",
   ];
   if (project) {
     ruleLines.push(
-      "   - 只在当前项目 / 工作区成立（本仓库目录约定、技术决策、踩坑、术语）→ project；",
+      "   - 只在当前项目 / 工作区成立（本仓库目录约定、技术决策、踩坑、术语，以及本项目的产出规范：做某类交付物时的形式、风格、呈现要求）→ project；",
+    );
+    ruleLines.push(
+      "   - 偏好带有任务场景限定（如「做宣传片时」「写公众号文章时」「用某框架时」），且该场景属于当前项目的工作范围 → project；不要因为「别的项目也可能做同类任务」就判为 global；",
     );
   }
   if (employee) {
@@ -482,8 +497,10 @@ function buildScopedPrompt(
   ruleLines.push(...REUSE_TEST_LINES.slice(1));
   ruleLines.push(
     numbered(
-      "全局记忆只记录对所有回答者、所有项目成立的稳定偏好或纠偏反馈；不记：密钥/密码/Token、个人敏感信息、一次性任务状态、临时上下文、助手自己说的话" +
-        (project ? "、项目/代码库专属事实（属于 project）" : "") +
+      "全局记忆只记录对所有回答者、所有项目、所有任务类型都成立的稳定偏好或纠偏反馈；不记：密钥/密码/Token、个人敏感信息、一次性任务状态、临时上下文、只针对本次任务的一次性要求、助手自己说的话" +
+        (project
+          ? "、项目/代码库专属事实与项目专属产出规范（属于 project；带任务场景限定的产出要求若该场景只属于当前项目也归 project）"
+          : "") +
         (employee ? "、只对该员工成立的要求（属于 employee）" : "") +
         "；",
     ),
@@ -491,7 +508,7 @@ function buildScopedPrompt(
   if (project) {
     ruleLines.push(
       numbered(
-        "项目记忆只记录当前项目长期稳定、可复用的规则、约定、工程选型或踩坑；不记：产品功能规格与界面细节（某页面/按钮/图标/文案/交互长什么样、具体数值参数）、业务逻辑与协议细节（某功能的流程规则、次数上限、角色分工）、本次改动的实现方案（增删了哪些文件/函数/接口/事件、数据结构变化）、仓库 README/CLAUDE.md/配置文件里已能直接看到的事实、一次性的任务进度/计划/待办、工具输出原文、大段代码、报错堆栈、密钥、用户个人偏好（属于 global）" +
+        "项目记忆只记录当前项目长期稳定、可复用的规则、约定、工程选型、产出规范或踩坑；不记：产品功能规格与界面细节（某页面/按钮/图标/文案/交互长什么样、具体数值参数）、业务逻辑与协议细节（某功能的流程规则、次数上限、角色分工）、本次改动的实现方案（增删了哪些文件/函数/接口/事件、数据结构变化）、仓库 README/CLAUDE.md/配置文件里已能直接看到的事实、一次性的任务进度/计划/待办、工具输出原文、大段代码、报错堆栈、密钥、跨项目通用的用户个人偏好（属于 global，如称呼、语气、通用沟通方式）" +
           (employee ? "、员工角色专属要求（属于 employee）" : "") +
           "、助手自己说的话；",
       ),
@@ -571,20 +588,20 @@ function buildScopedPrompt(
     sections.push("");
   }
   sections.push(
-    "## 全局记忆分类（scope=global 时 kind 必须从以下 7 个值中选择）",
+    `## 全局记忆分类（scope=global 时 kind 必须从以下 ${GLOBAL_MEMORY_KINDS.length} 个值中选择）`,
   );
   sections.push(globalKindLines);
   sections.push("");
   if (project) {
     sections.push(
-      "## 项目记忆分类（scope=project 时 kind 必须从以下 6 个值中选择）",
+      `## 项目记忆分类（scope=project 时 kind 必须从以下 ${PROJECT_MEMORY_KINDS.length} 个值中选择）`,
     );
     sections.push(projectKindLines);
     sections.push("");
   }
   if (employee) {
     sections.push(
-      "## 员工记忆分类（scope=employee 时 kind 必须从以下 5 个值中选择）",
+      `## 员工记忆分类（scope=employee 时 kind 必须从以下 ${EMPLOYEE_MEMORY_KINDS.length} 个值中选择）`,
     );
     sections.push(employeeKindLines);
     sections.push("");
@@ -772,6 +789,8 @@ interface MemoryArchiveScopeContext {
  * - 显式 global / project / employee 优先；不可用的作用域丢弃返回 null；
  * - 缺省或非法值按 kind 推断：
  *   - 全局独有分类 → global；员工独有分类（preference）→ employee；
+ *   - 全局与项目共享分类（output）在有项目时无法安全推断 → null（要求模型显式给
+ *     scope）；无项目时归 global；
  *   - 项目独有分类（decision / term）→ project（无项目无员工时退回 global）；
  *   - 项目与员工共享分类（convention / pitfall / fact）在项目、员工都存在时
  *     无法安全推断 → null（要求模型显式给 scope）；只存在其一时归到对应作用域；
@@ -789,6 +808,9 @@ export function resolveMemoryArchiveScope(
   const kind = typeof op.kind === "string" ? op.kind : "";
   if (GLOBAL_ONLY_KINDS.has(kind)) return "global";
   if (kind === "preference") return context.hasEmployee ? "employee" : null;
+  if (SHARED_GLOBAL_PROJECT_KINDS.has(kind)) {
+    return context.hasProject ? null : "global";
+  }
   if (PROJECT_ONLY_KINDS.has(kind)) {
     if (context.hasProject) return "project";
     return context.hasEmployee ? null : "global";
@@ -800,4 +822,49 @@ export function resolveMemoryArchiveScope(
     return "global";
   }
   return "global";
+}
+
+/** 从项目信息中提取可用于识别「提到了当前项目」的文本片段 */
+function projectReferenceTokens(project: { name: string; cwd?: string }): string[] {
+  const tokens = new Set<string>();
+  const name = project.name?.trim().toLowerCase();
+  if (name && name.length >= 2) tokens.add(name);
+  const cwd = project.cwd?.trim();
+  if (cwd) {
+    const base = cwd
+      .replace(/[\\/]+$/, "")
+      .split(/[\\/]/)
+      .pop()
+      ?.trim()
+      .toLowerCase();
+    if (base && base.length >= 2) tokens.add(base);
+  }
+  return [...tokens];
+}
+
+/**
+ * 宿主兜底：会话绑定了工作区时，内容里明确提到当前项目名 / 工作目录名的
+ * 「全局」新增条目明显属于当前项目，改判为项目作用域（分类不在项目白名单时
+ * 归为 other，避免被宿主校验静默丢弃）。无需改判时返回 null。
+ *
+ * 只改判 add：update / merge 带着明确的全局 targetId，改判作用域后目标
+ * 与计划写入的作用域不一致，会被 planActions 当作失效目标静默跳过，
+ * 导致模型明确要做的更新丢失；这类操作保持全局作用域继续更新原记忆。
+ */
+export function rerouteGlobalOpToProject(
+  op: MemoryArchiveOp,
+  project: { name: string; cwd?: string },
+): MemoryArchiveOp | null {
+  if (op.op !== "add") return null;
+  const content =
+    typeof op.content === "string" ? op.content.toLowerCase() : "";
+  if (!content) return null;
+  const tokens = projectReferenceTokens(project);
+  if (tokens.length === 0) return null;
+  if (!tokens.some((token) => content.includes(token))) return null;
+  return {
+    ...op,
+    scope: "project",
+    kind: isMemoryKindForScope("project", op.kind) ? op.kind : "other",
+  };
 }

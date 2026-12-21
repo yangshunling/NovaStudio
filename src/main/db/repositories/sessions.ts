@@ -208,7 +208,7 @@ export function setSessionPinned(ctx: DbContext, sessionId: string, pinned: bool
  */
 export function saveSessionMessage(ctx: DbContext, sessionId: string, msg: Message): void {
   ctx.prepare(
-    "INSERT INTO messages (id, session_id, role, employee_id, content_json, meta_json, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO messages (id, session_id, role, employee_id, content_json, meta_json, timestamp, preview_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
   ).run(
     msg.id,
     sessionId,
@@ -217,6 +217,7 @@ export function saveSessionMessage(ctx: DbContext, sessionId: string, msg: Messa
     JSON.stringify(msg.content),
     msg.meta ? JSON.stringify(msg.meta) : null,
     msg.timestamp,
+    previewFromContent(msg.content),
   );
 }
 
@@ -269,6 +270,54 @@ export function readSessionMessages(ctx: DbContext, sessionId: string): Message[
   const rows = ctx.prepare(
     "SELECT * FROM messages WHERE session_id = ? ORDER BY timestamp ASC, rowid ASC",
   ).all(sessionId) as any[];
+  if (rows.length === 0) return null;
+  const messages = parseMessageRows(rows);
+  return messages.length > 0 ? messages : null;
+}
+
+/** 读取会话最后一条用户消息（关键词门禁等只看尾部的场景，避免解析全部历史） */
+export function readLastUserMessage(
+  ctx: DbContext,
+  sessionId: string,
+): Message | null {
+  const row = ctx
+    .prepare(
+      "SELECT * FROM messages WHERE session_id = ? AND role = 'user' ORDER BY timestamp DESC, rowid DESC LIMIT 1",
+    )
+    .get(sessionId);
+  if (!row) return null;
+  const [message] = parseMessageRows([row]);
+  return message ?? null;
+}
+
+/**
+ * 读取会话最近若干轮对话（锚定倒数第 userTurns 条 user 消息，读到末尾）。
+ *
+ * 记忆归档等只看最后两轮的场景不必读取并解析整段历史；返回按时间正序的
+ * 消息列表，调用方可直接复用 collectTurns。
+ */
+export function readRecentSessionMessages(
+  ctx: DbContext,
+  sessionId: string,
+  userTurns = 2,
+): Message[] | null {
+  const turns = Math.max(1, Math.round(userTurns));
+  const anchors = ctx
+    .prepare(
+      "SELECT timestamp, rowid FROM messages WHERE session_id = ? AND role = 'user' ORDER BY timestamp DESC, rowid DESC LIMIT ?",
+    )
+    .all(sessionId, turns) as Array<{ timestamp: number; rowid: number }>;
+  if (anchors.length === 0) return null;
+  // 倒数第 turns 条 user 消息（不足时就是最早那条）
+  const anchor = anchors[anchors.length - 1];
+  const rows = ctx
+    .prepare(
+      `SELECT * FROM messages
+       WHERE session_id = ?
+         AND (timestamp > ? OR (timestamp = ? AND rowid >= ?))
+       ORDER BY timestamp ASC, rowid ASC`,
+    )
+    .all(sessionId, anchor.timestamp, anchor.timestamp, anchor.rowid) as any[];
   if (rows.length === 0) return null;
   const messages = parseMessageRows(rows);
   return messages.length > 0 ? messages : null;
@@ -348,6 +397,35 @@ export function hasSessionMessages(ctx: DbContext, sessionId: string): boolean {
   );
 }
 
+/**
+ * 删除会话中某条消息之后的所有消息（按落库顺序 timestamp/rowid）。
+ * 用于「重试失败轮次」：渲染层已把内存截断到该用户消息，数据库需要同步
+ * 清掉旧的失败回复及后续内容，否则刷新后旧回复会重新出现。
+ * 返回被删除的行数。
+ */
+export function deleteMessagesAfter(
+  ctx: DbContext,
+  sessionId: string,
+  messageId: string,
+): number {
+  const anchor = ctx
+    .prepare(
+      "SELECT rowid AS row_id, timestamp FROM messages WHERE session_id = ? AND id = ? LIMIT 1",
+    )
+    .get(sessionId, messageId) as
+    | { row_id: number; timestamp: number }
+    | undefined;
+  if (!anchor) return 0;
+  const result = ctx
+    .prepare(
+      `DELETE FROM messages
+       WHERE session_id = ?
+         AND (timestamp > ? OR (timestamp = ? AND rowid > ?))`,
+    )
+    .run(sessionId, anchor.timestamp, anchor.timestamp, anchor.row_id);
+  return result.changes;
+}
+
 /** 批量导入历史消息（一次事务，避免逐条写入放大 IO） */
 export function importSessionMessages(ctx: DbContext,
   sessionId: string,
@@ -355,7 +433,7 @@ export function importSessionMessages(ctx: DbContext,
 ): void {
   if (messages.length === 0) return;
   const insert = ctx.prepare(
-    "INSERT OR IGNORE INTO messages (id, session_id, role, employee_id, content_json, meta_json, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "INSERT OR IGNORE INTO messages (id, session_id, role, employee_id, content_json, meta_json, timestamp, preview_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
   );
   ctx.transaction(() => {
     for (const message of messages) {
@@ -367,6 +445,7 @@ export function importSessionMessages(ctx: DbContext,
         JSON.stringify(message.content),
         message.meta ? JSON.stringify(message.meta) : null,
         message.timestamp,
+        previewFromContent(message.content),
       );
     }
   });
@@ -508,9 +587,11 @@ export function getSessionByGroupId(ctx: DbContext, groupId: string): Session | 
   return row ? rowToSession(row) : null;
 }
 
-/** 从消息 content_json 提取最多 80 字正文摘要；没有正文返回 null */
-function previewFromContentJson(contentJson: string): string | null {
-  const content = parseJsonSafe<Message["content"] | null>(contentJson, null);
+/** 正文摘要长度上限（字符） */
+const PREVIEW_MAX_CHARS = 80;
+
+/** 从消息事件数组提取最多 80 字正文摘要；没有正文返回 null */
+function previewFromContent(content: Message["content"]): string | null {
   if (!Array.isArray(content)) return null;
   const text = content
     .filter((event): event is Extract<typeof event, { type: "text" }> => event.type === "text")
@@ -519,7 +600,22 @@ function previewFromContentJson(contentJson: string): string | null {
     .replace(/\s+/g, " ")
     .trim();
   if (!text) return null;
-  return text.length > 80 ? `${text.slice(0, 80)}…` : text;
+  return text.length > PREVIEW_MAX_CHARS
+    ? `${text.slice(0, PREVIEW_MAX_CHARS)}…`
+    : text;
+}
+
+/** 旧数据（preview_text 为 NULL）回退解析 content_json */
+function previewFromRow(row: {
+  preview_text?: string | null;
+  content_json?: string | null;
+}): string | null {
+  if (typeof row.preview_text === "string" && row.preview_text) {
+    return row.preview_text;
+  }
+  if (!row.content_json) return null;
+  const content = parseJsonSafe<Message["content"] | null>(row.content_json, null);
+  return Array.isArray(content) ? previewFromContent(content) : null;
 }
 
 /**
@@ -529,11 +625,15 @@ function previewFromContentJson(contentJson: string): string | null {
 export function getLastMessagePreview(ctx: DbContext, sessionId: string): string | null {
   const rows = ctx
     .prepare(
-      "SELECT content_json FROM messages WHERE session_id = ? AND role != 'system' ORDER BY timestamp DESC, rowid DESC LIMIT 5",
+      `SELECT preview_text,
+              CASE WHEN preview_text IS NULL THEN content_json ELSE NULL END AS content_json
+       FROM messages
+       WHERE session_id = ? AND role != 'system'
+       ORDER BY timestamp DESC, rowid DESC LIMIT 5`,
     )
-    .all(sessionId) as Array<{ content_json: string }>;
+    .all(sessionId) as Array<{ preview_text: string | null; content_json: string | null }>;
   for (const row of rows) {
-    const preview = previewFromContentJson(row.content_json);
+    const preview = previewFromRow(row);
     if (preview) return preview;
   }
   return null;
@@ -542,6 +642,8 @@ export function getLastMessagePreview(ctx: DbContext, sessionId: string): string
 /**
  * 批量取多个会话的最后一条消息摘要（群列表用）。
  * 用窗口函数在每个会话内只取最近 5 条，一次查询代替逐会话查询。
+ * 新消息直接读 preview_text，不再把完整 content_json 传回来解析；
+ * 旧数据该列为 NULL 时才回退读取 content_json。
  */
 export function getLastMessagePreviews(
   ctx: DbContext,
@@ -553,8 +655,9 @@ export function getLastMessagePreviews(
   const placeholders = sessionIds.map(() => "?").join(",");
   const rows = ctx
     .prepare(
-      `SELECT session_id, content_json FROM (
-         SELECT session_id, content_json,
+      `SELECT session_id, preview_text, content_json FROM (
+         SELECT session_id, preview_text,
+                CASE WHEN preview_text IS NULL THEN content_json ELSE NULL END AS content_json,
                 ROW_NUMBER() OVER (
                   PARTITION BY session_id ORDER BY timestamp DESC, rowid DESC
                 ) AS rn
@@ -563,10 +666,14 @@ export function getLastMessagePreviews(
        ) WHERE rn <= 5
        ORDER BY session_id ASC, rn ASC`,
     )
-    .all(...sessionIds) as Array<{ session_id: string; content_json: string }>;
+    .all(...sessionIds) as Array<{
+    session_id: string;
+    preview_text: string | null;
+    content_json: string | null;
+  }>;
   for (const row of rows) {
     if (result.get(row.session_id)) continue;
-    const preview = previewFromContentJson(row.content_json);
+    const preview = previewFromRow(row);
     if (preview) result.set(row.session_id, preview);
   }
   return result;

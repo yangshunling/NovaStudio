@@ -67,16 +67,6 @@ interface ContentBlock {
 /** 本次运行内 tool_use id → 工具名，用于给不带工具名的 tool_result 补 name */
 export type CallNames = Map<string, string>;
 
-/** 从每一行都带的 session_id 字段提取会话 id（uuid，可直接用于 --resume） */
-export function extractSessionId(line: string): string | null {
-  try {
-    const obj = JSON.parse(line) as { session_id?: unknown };
-    return typeof obj.session_id === "string" ? obj.session_id : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * tool_result 的内容可能是字符串，也可能是 [{type:"text",text}]。
  * 统一取文本；取不到则返回空串。
@@ -1086,8 +1076,12 @@ function decodeObject(
       });
     // result 行是终态：error_* 表示本轮已失败，即使产出了部分正文
     const error: AgentEvent = { type: "error", message, fatal: true };
-    // 失败轮次也可能已经产生了 token 消耗，两者一并上报
-    return usage ? [error, usage] : error;
+    // 失败轮次也要带上已累积的权威正文块与 token 消耗，避免收敛丢失
+    const events: AgentEvent[] = [];
+    if (finalBlocks) events.push(finalBlocks);
+    events.push(error);
+    if (usage) events.push(usage);
+    return events.length === 1 ? events[0] : events;
   }
 
   // system 记录：只取 api_error / informational，其余无内容可展示

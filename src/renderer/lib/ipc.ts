@@ -159,8 +159,18 @@ export const ipc = {
     call("git:log", { projectId, limit }),
   listGitCommitFiles: (projectId: string, hash: string) =>
     call("git:commitFiles", { projectId, hash }),
-  getGitDiff: (projectId: string, relativePath: string, staged: boolean) =>
-    call("git:diff", { projectId, relativePath, staged }),
+  getGitDiff: (
+    projectId: string,
+    relativePath: string,
+    staged: boolean,
+    originalPath?: string,
+  ) =>
+    call("git:diff", {
+      projectId,
+      relativePath,
+      staged,
+      ...(originalPath ? { originalPath } : {}),
+    }),
   getGitCommitFileDiff: (
     projectId: string,
     hash: string,
@@ -170,8 +180,12 @@ export const ipc = {
     call("git:commitFileDiff", { projectId, hash, relativePath, oldPath }),
   stageGitPaths: (projectId: string, paths: string[]) =>
     call("git:stage", { projectId, paths }),
-  unstageGitPaths: (projectId: string, paths: string[]) =>
-    call("git:unstage", { projectId, paths }),
+  unstageGitPaths: (projectId: string, paths: string[], originalPaths?: string[]) =>
+    call("git:unstage", {
+      projectId,
+      paths,
+      ...(originalPaths && originalPaths.length > 0 ? { originalPaths } : {}),
+    }),
   commitGit: (projectId: string, message: string) =>
     call("git:commit", { projectId, message }),
   generateGitCommitMessage: (projectId: string) =>
@@ -448,7 +462,6 @@ export const ipc = {
   toggleTodo: (id: string, done: boolean) =>
     call("todos:toggle", { id, done }),
   deleteTodo: (id: string) => call("todos:delete", { id }),
-  clearCompletedTodos: () => call("todos:clearCompleted"),
   reorderTodos: (ids: string[]) => call("todos:reorder", { ids }),
 
   // === 周报 ===
@@ -481,12 +494,6 @@ export const ipc = {
   deletePrompt: (id: string) => call("prompts:delete", { id }),
 
   // === 记忆管理（全局 / 项目 / 员工三类作用域） ===
-  listMemories: (args: {
-    scopeKind: MemoryScopeKind;
-    scopeId: string;
-    kind?: MemoryKind | "all";
-    query?: string;
-  }) => call("memory:list", args),
   createMemory: (args: {
     scopeKind: MemoryScopeKind;
     scopeId: string;
@@ -498,7 +505,6 @@ export const ipc = {
   setMemoryPinned: (id: string, pinned: boolean) =>
     call("memory:setPinned", { id, pinned }),
   refreshMemorySnapshots: () => call("memory:refreshSnapshots"),
-  getMemoryStats: () => call("memory:stats"),
   listAllMemories: (args: {
     scopeKind: MemoryScopeKind;
     scopeId?: string;

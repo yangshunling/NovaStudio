@@ -18,7 +18,6 @@ import { startOfDay } from "@shared/time";
 import { useT } from "../../i18n";
 import { IconButton } from "../ui/IconButton";
 import { Button } from "../ui/Button";
-import { CARD_BASE } from "../asset/AssetUi";
 
 interface TodoCalendarProps {
   todos: TodoItem[];
@@ -162,7 +161,7 @@ export function TodoCalendar({
   };
 
   return (
-    <section className={CARD_BASE}>
+    <div className="w-72">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-0.5">
           <IconButton
@@ -269,6 +268,6 @@ export function TodoCalendar({
       <p className="mt-3 border-t border-border pt-3 ui-type-sub text-text-muted">
         {t("todos.calendar.legend")}
       </p>
-    </section>
+    </div>
   );
 }

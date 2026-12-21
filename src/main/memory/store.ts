@@ -47,6 +47,7 @@ const PROJECT_MEMORY_KIND_TITLES: Partial<
   Record<MemoryKind, string>
 > = {
   convention: "项目约定",
+  output: "产出规范",
   decision: "技术决策",
   pitfall: "踩坑与注意",
   fact: "项目事实",
@@ -68,6 +69,7 @@ const MEMORY_PROMPT_KIND_ORDER: readonly MemoryKind[] = [
 /** 项目记忆分类展示顺序：约定与决策优先 */
 const PROJECT_MEMORY_PROMPT_KIND_ORDER: readonly MemoryKind[] = [
   "convention",
+  "output",
   "decision",
   "pitfall",
   "fact",
