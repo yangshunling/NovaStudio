@@ -86,7 +86,7 @@ export const memory: Record<keyof typeof zh, string> = {
   "memory.kindDesc.communication": "語言、語氣、篇幅與格式偏好",
   "memory.kindDesc.collaboration": "何時直接動手、何時先確認",
   "memory.kindDesc.feedback": "使用者糾正過的做法與明確禁止項",
-  "memory.kindDesc.output": "文件、報告與程式的預設風格",
+  "memory.kindDesc.output": "文件、報告、程式、影片等產出物的預設風格與呈現要求",
   "memory.kindDesc.environment": "系統、Shell 與常用工具預設值",
   "memory.kindDesc.other": "無法歸入以上分類的穩定偏好",
   "memory.kindDesc.convention": "本倉庫的目錄、命名與測試習慣",

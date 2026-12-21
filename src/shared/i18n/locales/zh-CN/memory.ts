@@ -84,7 +84,7 @@ export const memory = {
   "memory.kindDesc.communication": "语言、语气、篇幅与格式偏好",
   "memory.kindDesc.collaboration": "何时直接动手、何时先确认",
   "memory.kindDesc.feedback": "用户纠正过的做法与明确禁止项",
-  "memory.kindDesc.output": "文档、报告与代码的默认风格",
+  "memory.kindDesc.output": "文档、报告、代码、视频等产出物的默认风格与呈现要求",
   "memory.kindDesc.environment": "系统、Shell 与常用工具默认值",
   "memory.kindDesc.other": "无法归入以上分类的稳定偏好",
   "memory.kindDesc.convention": "本仓库的目录、命名与测试习惯",

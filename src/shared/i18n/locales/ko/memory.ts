@@ -86,7 +86,7 @@ export const memory: Record<keyof typeof zh, string> = {
   "memory.kindDesc.communication": "언어, 어조, 분량 및 형식 선호",
   "memory.kindDesc.collaboration": "바로 실행할지, 먼저 확인할지",
   "memory.kindDesc.feedback": "사용자가 교정한 방식과 명확한 금지 사항",
-  "memory.kindDesc.output": "문서, 보고서, 코드의 기본 스타일",
+  "memory.kindDesc.output": "문서, 보고서, 코드, 영상 등 산출물의 기본 스타일과 표현 방식",
   "memory.kindDesc.environment": "운영체제, 셸 및 주요 도구 기본값",
   "memory.kindDesc.other": "어느 분류에도 맞지 않는 안정적 선호",
   "memory.kindDesc.convention": "이 저장소의 디렉터리, 명명 및 테스트 관습",

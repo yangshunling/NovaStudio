@@ -17,9 +17,10 @@ export type GlobalMemoryKind =
   | "environment"
   | "other";
 
-/** 项目记忆分类 */
+/** 项目记忆分类（含项目专属的产出规范） */
 export type ProjectMemoryKind =
   | "convention"
+  | "output"
   | "decision"
   | "pitfall"
   | "fact"

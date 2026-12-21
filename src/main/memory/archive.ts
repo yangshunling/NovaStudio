@@ -43,6 +43,7 @@ import {
   matchMemoryTrigger,
   MEMORY_ARCHIVE_SCHEMA,
   parseMemoryArchiveOps,
+  rerouteGlobalOpToProject,
   resolveMemoryArchiveScope,
   type MemoryArchiveOp,
 } from "../../shared/memory-archive";
@@ -623,6 +624,14 @@ async function archiveChatTurn(
     let droppedOps = 0;
     for (const op of ops) {
       const resolved = resolveMemoryArchiveScope(op, scopeContext);
+      // 宿主兜底：绑定项目时，明确提到当前项目名 / 目录名的「全局」条目属于项目
+      if (resolved === "global" && project && op.op !== "skip") {
+        const rerouted = rerouteGlobalOpToProject(op, project);
+        if (rerouted) {
+          projectOps.push(rerouted);
+          continue;
+        }
+      }
       if (resolved === "project") projectOps.push(op);
       else if (resolved === "employee") employeeOps.push(op);
       else if (resolved === "global") globalOps.push(op);
