@@ -41,6 +41,12 @@ export interface GroupAssignmentMeta {
   targetEmployeeIds?: Array<string | null>;
   /** mention：@ 指定；router：路由判断命中；fallback：未命中或失败，通用助手兜底 */
   routedBy: "mention" | "router" | "fallback";
+  /**
+   * 本轮路由模式（群聊）：
+   * - direct：用户只 @ 了成员，宿主按顺序让成员直接回答，协调者不参与；
+   * - coordinate：未 @ 或 @ 了通用助手，由协调者计划、分派与汇总。
+   */
+  mode?: "direct" | "coordinate";
   /** 路由给出的一句话理由 */
   reason?: string;
 }

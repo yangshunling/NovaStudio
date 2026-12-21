@@ -45,9 +45,8 @@ import {
 } from "../db/repositories/groups";
 import {
   buildCoordinatorReviewPrompt,
-  buildPendingMentionsHint,
   MAX_GROUP_DISPATCHES,
-  parseCoordinatorDispatch,
+  parseMentionTargets,
 } from "../groups/protocol";
 import { HEADLESS_PERMISSION_MODE } from "../../shared/permission";
 import { t } from "../i18n";
@@ -212,8 +211,14 @@ export function createChatSender({
     let groupAssignment: MessageMeta["groupAssignment"] | undefined;
     /** 群聊全部成员（含停用，用于拼提示词与过滤分派目标） */
     let groupMembers: GroupMemberSummary[] = [];
-    /** 用户一条消息里 @ 了多位成员时，尚未安排的其余成员（按原顺序交给协调者判断） */
-    let pendingMentions: DigitalEmployee[] = [];
+    /**
+     * 群聊初始目标（按顺序）：来自用户显式 @ 的成员（null = 通用助手），
+     * 未 @ 任何人时为 [null]，由通用助手先承接自动协调。
+     * 后续每一轮的下一棒由发言者回复里的 @ 统一决定。
+     */
+    let initialGroupTargets: Array<DigitalEmployee | null> = [];
+    /** 仅写入用户消息 meta，记录本轮最初的路由来源 */
+    let routeMode: "direct" | "coordinate" = "coordinate";
     /** 自动路由：待推送 routing end 的用户消息 id（确定发言者后再推） */
     let routingEndUserMessageId: string | null = null;
     /** 推一次 routing end（已推过或不是自动路由时为 no-op） */
@@ -251,12 +256,17 @@ export function createChatSender({
         if (userMsgId) {
           push("group:routing", { sessionId, userMessageId: userMsgId, phase: "start" });
         }
-        groupAssignment = { targetEmployeeId: null, routedBy: "fallback" };
+        routeMode = "coordinate";
+        initialGroupTargets = [null];
+        groupAssignment = {
+          targetEmployeeId: null,
+          routedBy: "fallback",
+          mode: "coordinate",
+        };
       } else {
         /*
          * 显式 @：逐个校验目标（发送前全量校验，避免跑到一半才发现无效成员）。
-         * 第一位直接开始执行（@通用助手则先由通用助手承接），其余成员作为
-         * 待办提示交给协调者在每次交接时决定是否继续安排。
+         * 全部被 @ 的人按顺序直接作答，不再把后面的成员交给协调者“看着安排”。
          */
         const resolved: Array<{
           id: string | null;
@@ -283,7 +293,11 @@ export function createChatSender({
           resolved.push({ id, employee: found });
         }
         const first = resolved[0];
+        routeMode = resolved.some((item) => item.id === null)
+          ? "coordinate"
+          : "direct";
         employee = first.employee;
+        initialGroupTargets = resolved.map((item) => item.employee);
         // 身份快照随指派结论一起固化：渲染层不再强依赖员工目录即可显示 @成员
         groupAssignment = {
           targetEmployeeId: first.id,
@@ -294,12 +308,8 @@ export function createChatSender({
             ? { targetEmployeeIds: resolved.map((item) => item.id) }
             : {}),
           routedBy: "mention",
+          mode: routeMode,
         };
-        // 通用助手本身就是每次交接的接手人，不进入待办；其余成员按原顺序保留
-        pendingMentions = resolved
-          .slice(1)
-          .map((item) => item.employee)
-          .filter((item): item is DigitalEmployee => item !== null);
       }
       // 未 @ 消息的「正在分析…」状态保留到通用助手首轮结束，期间由真实流式回复接管
     } else {
@@ -316,7 +326,9 @@ export function createChatSender({
      */
     markSessionPreparing(sessionId, [
       employee?.id,
-      ...pendingMentions.map((item) => item.id),
+      ...initialGroupTargets
+        .filter((item): item is DigitalEmployee => item !== null)
+        .map((item) => item.id),
     ]);
 
     /*
@@ -405,43 +417,49 @@ export function createChatSender({
      * 哪句话由谁说出。普通会话只有默认回答者，原样送入 prompt 即可。
      * 落库与界面展示始终使用原始 prompt。
      */
-    let contextPrompt = prompt;
-    if (isGroup) {
-      const speaker = employee?.name ?? GROUP_ASSISTANT_NAME;
+    /** 给某位回答者拼本轮上下文提示：用户消息前标注 @回答者 */
+    const speakerPromptFor = (speaker: DigitalEmployee | null): string => {
+      if (!isGroup) return prompt;
+      const speakerName = speaker?.name ?? GROUP_ASSISTANT_NAME;
       // 用户在正文手写岗位名 @通用助手 时也视作已标注回答者，避免重复加前缀
       const prefixed =
-        prompt.startsWith(`@${speaker}`) ||
-        (!employee && prompt.startsWith(`@${BASE_CHAT_NAME}`));
+        prompt.startsWith(`@${speakerName}`) ||
+        (!speaker && prompt.startsWith(`@${BASE_CHAT_NAME}`));
       // 纯图片提问没有正文：只留发言者标记，避免尾部多余空格进入上下文
-      contextPrompt = prefixed
+      return prefixed
         ? prompt
         : prompt.trim()
-          ? `@${speaker} ${prompt}`
-          : `@${speaker}`;
-    }
+          ? `@${speakerName} ${prompt}`
+          : `@${speakerName}`;
+    };
+    const contextPrompt = speakerPromptFor(employee);
 
     /*
-     * 团队群聊的多轮协作循环：
-     * - 通用助手（协调者）先分析并在回复开头 @成员 分派；
-     * - 被 @ 到的员工在共享上下文里接手执行；
-     * - 员工交付后通用助手自动接手，继续 @下一位 或向用户总结。
+     * 团队群聊的多轮协作循环（统一 @ 触发状态机）：
+     * - 任何发言者的回复里出现 @启用成员 / @协调者 → 被 @ 的人直接接话；
+     * - 成员回复里没有任何 @ → 请协调者（通用助手）接手分析下一步或总结；
+     * - 协调者回复里没有任何 @ → 作为最终答复结束本轮。
      * 普通会话只跑一轮，与原有行为一致。
      */
+    interface GroupTurnEntry {
+      actor: DigitalEmployee | null;
+      prompt: string;
+    }
     let isFirstTurn = true;
     let actor: DigitalEmployee | null = employee;
-    /*
-     * 第一棒由通用助手承接（未 @、@通用助手 或首个目标是通用助手）且还有
-     * 待安排成员时，把待办提示附在本轮上下文里，方便它首轮就统筹安排。
-     */
-    const pendingHint = buildPendingMentionsHint(
-      pendingMentions.map((item) => item.name),
-    );
-    let turnPrompt =
-      isGroup && actor === null && pendingHint
-        ? `${contextPrompt}\n\n${pendingHint}`
-        : contextPrompt;
+    let turnPrompt = contextPrompt;
+    /** 已排队但尚未执行的后续发言者（用户多 @ 的剩余目标 / 回复里 @ 出的接力目标） */
+    let groupQueue: GroupTurnEntry[] = [];
+    if (isGroup && initialGroupTargets.length > 0) {
+      turnPrompt = speakerPromptFor(initialGroupTargets[0]);
+      groupQueue = initialGroupTargets.slice(1).map((target) => ({
+        actor: target,
+        prompt: speakerPromptFor(target),
+      }));
+    }
     let turnPrepared = run;
-    let dispatchCount = 0;
+    /** 已发生的连续 @ 接球 / 派活次数（用于防止成员之间无限 ping-pong） */
+    let hopCount = 0;
     let totalDuration = 0;
     let finalOutcome: RunOutcome | null = null;
 
@@ -575,30 +593,67 @@ export function createChatSender({
       const finishedActor = actor;
       isFirstTurn = false;
 
+      /*
+       * 统一 @ 触发：解析当前发言者回复里明确的 @ 目标，按出现顺序接力。
+       * 已被用户排进队列的目标不重复入队；总接力次数受步数上限约束。
+       */
+      const mentions = parseMentionTargets(turnText, groupMembers, {
+        excludeEmployeeId: finishedActor ? finishedActor.id : null,
+      });
+      const queuedIds = new Set<string | null>(
+        groupQueue.map((entry) => entry.actor?.id ?? null),
+      );
+      const nextEntries: GroupTurnEntry[] = [];
+      for (const target of mentions) {
+        if (queuedIds.has(target.employeeId)) continue;
+        if (target.employeeId === null) {
+          queuedIds.add(null);
+          nextEntries.push({
+            actor: null,
+            prompt: turnText.trim() || `@${GROUP_ASSISTANT_NAME} 请接手。`,
+          });
+        } else {
+          const next = getDigitalEmployee(ctx, target.employeeId);
+          if (!next || !next.enabled) continue;
+          queuedIds.add(next.id);
+          nextEntries.push({
+            actor: next,
+            prompt: turnText.trim() || `@${next.name} 请回应。`,
+          });
+        }
+      }
+      if (nextEntries.length > 0) {
+        if (hopCount + nextEntries.length <= MAX_GROUP_DISPATCHES) {
+          hopCount += nextEntries.length;
+          groupQueue.unshift(...nextEntries);
+        }
+        // 超出上限的 @ 不再接力，交给下面的收尾逻辑（成员 → 协调者总结；协调者 → 结束）
+      }
+
+      if (groupQueue.length > 0) {
+        const nextTurn = groupQueue.shift() as GroupTurnEntry;
+        actor = nextTurn.actor;
+        turnPrompt = nextTurn.prompt;
+        continue;
+      }
+
       if (finishedActor) {
-        // 员工交付完成：通用助手自动接手分析并决定下一步（含尚未安排的 @ 待办）
+        /*
+         * 成员回复里没有任何 @，且没有排队的后续目标：请通用助手接手，
+         * 分析产出并决定继续安排下一步还是向用户总结。
+         */
         actor = null;
         turnPrompt = buildCoordinatorReviewPrompt({
           memberName: finishedActor.name,
           emptyOutput: !turnText,
-          hop: dispatchCount,
+          hop: hopCount,
           maxDispatches: MAX_GROUP_DISPATCHES,
-          pendingMembers: pendingMentions.map((item) => item.name),
         });
         continue;
       }
 
-      // 通用助手发言：首行以 @成员 开头才视为分派，否则作为最终答复结束本轮
-      const dispatch = parseCoordinatorDispatch(turnText, groupMembers);
-      if (!dispatch || dispatchCount >= MAX_GROUP_DISPATCHES) break;
-      const next = getDigitalEmployee(ctx, dispatch.employeeId);
-      if (!next || !next.enabled) break;
-      dispatchCount += 1;
-      // 协调者安排了某位用户最初 @ 的成员（或改派了别人）：从待办里划掉本次安排的成员
-      pendingMentions = pendingMentions.filter((item) => item.id !== next.id);
-      actor = next;
-      // 协调者的 @消息原文即分派指令，直接交给被唤醒的员工执行
-      turnPrompt = turnText.trim() || `@${next.name} 请开始处理上述任务。`;
+      // 通用助手发言且没有 @ 任何人、也没有排队目标：作为最终答复结束本轮
+      break;
     }
 
     const outcome = finalOutcome;

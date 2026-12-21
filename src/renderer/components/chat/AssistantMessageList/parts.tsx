@@ -234,7 +234,7 @@ function ToolPart(props: ToolCallMessagePartProps) {
    * result；此时消息本身已经结束，不能再把它显示成“一直进行中”。
    */
   const running = props.status?.type === "running";
-  /** 过程分析面板内：工具卡片一律默认折叠，由用户手动展开 */
+  /** 过程分析面板内：非写入类工具默认折叠，由用户手动展开；写入类始终展开 */
   const inProcessPanel = useContext(ProcessPanelContext);
   /*
    * 改动类工具（Edit / Write / MultiEdit…）把 input 里的新旧文本转成 diff。

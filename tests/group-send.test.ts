@@ -275,7 +275,11 @@ dbTest("未 @ 消息：通用助手先分派，员工完成后通用助手自动
     assert.equal(h.runs[0].recordUserMessage, true);
     assert.equal(h.runs[0].userMessageId, "u1");
     assert.deepEqual(h.runs[0].userMessageMeta, {
-      groupAssignment: { targetEmployeeId: null, routedBy: "fallback" },
+      groupAssignment: {
+        targetEmployeeId: null,
+        routedBy: "fallback",
+        mode: "coordinate",
+      },
     });
     assert.equal(h.runs[0].assistantMessageMeta, undefined);
 
@@ -312,6 +316,7 @@ dbTest("未 @ 消息：通用助手先分派，员工完成后通用助手自动
     assert.deepEqual(end.assignment, {
       targetEmployeeId: null,
       routedBy: "fallback",
+      mode: "coordinate",
     });
 
     // 整个协作过程只在最后推一次 done
@@ -397,13 +402,11 @@ dbTest("协调者直接回答（未 @ 成员）时只运行一轮", async () => 
   }
 });
 
-dbTest("@ 直接指派跳过分析；完成后仍由通用助手接手总结；非群成员被拒绝", async () => {
+dbTest("@ 直接指派：成员直接回答，无 @ 时协调者接手总结；非群成员被拒绝", async () => {
   const h = makeHarness();
   try {
-    let call = 0;
     h.setRun(async (params) => {
-      call += 1;
-      if (call === 1) return okOutcome(params, "登录流程回归通过。");
+      if (params.employeeId === "e-qa") return okOutcome(params, "登录流程回归通过。");
       return okOutcome(params, "总结：登录流程回归通过，可以交付。");
     });
     const direct = await h.sender.send({
@@ -414,8 +417,11 @@ dbTest("@ 直接指派跳过分析；完成后仍由通用助手接手总结；�
       userMessageId: "u4",
     });
     assert.equal(direct.ok, true);
-    assert.equal(h.runs.length, 2);
-    assert.equal(h.runs[0].employeeId, "e-qa");
+    // 测试工程师直接回答；回复里没有 @，由通用助手接手总结
+    assert.deepEqual(
+      h.runs.map((run) => run.employeeId),
+      ["e-qa", null],
+    );
     assert.equal(h.runs[0].contextPrompt, "@测试工程师 回归一下登录流程");
     assert.deepEqual(h.runs[0].userMessageMeta, {
       groupAssignment: {
@@ -426,6 +432,7 @@ dbTest("@ 直接指派跳过分析；完成后仍由通用助手接手总结；�
           role: "测试",
         },
         routedBy: "mention",
+        mode: "direct",
       },
     });
     assert.deepEqual(h.runs[0].assistantMessageMeta, {
@@ -435,10 +442,8 @@ dbTest("@ 直接指派跳过分析；完成后仍由通用助手接手总结；�
         role: "测试",
       },
     });
-    assert.equal(h.runs[1].employeeId, null);
-    assert.equal(h.runs[1].recordUserMessage, false);
+    assert.match(String(h.runs[1].contextPrompt), /^@Claude/);
     assert.ok(String(h.runs[1].contextPrompt).includes("协作交接"));
-    assert.ok(String(h.runs[1].contextPrompt).includes("测试工程师"));
     assert.equal(
       h.pushes.filter((item) => item.channel === "group:routing").length,
       0,
@@ -461,7 +466,11 @@ dbTest("@ 直接指派跳过分析；完成后仍由通用助手接手总结；�
     assert.equal(h.runs[2].employeeId, null);
     assert.equal(h.runs[2].contextPrompt, "@通用助手 帮我总结一下");
     assert.deepEqual(h.runs[2].userMessageMeta, {
-      groupAssignment: { targetEmployeeId: null, routedBy: "mention" },
+      groupAssignment: {
+        targetEmployeeId: null,
+        routedBy: "mention",
+        mode: "coordinate",
+      },
     });
 
     // 非群成员直接拒绝，不启动运行
@@ -478,7 +487,7 @@ dbTest("@ 直接指派跳过分析；完成后仍由通用助手接手总结；�
   }
 });
 
-dbTest("轮次之间点停止：员工交付后不再自动唤醒通用助手", async () => {
+dbTest("轮次之间点停止：第一位员工后不再启动下一位", async () => {
   const h = makeHarness();
   try {
     h.setRun(async (params) => {
@@ -491,8 +500,8 @@ dbTest("轮次之间点停止：员工交付后不再自动唤醒通用助手", 
     });
     const result = await h.sender.send({
       sessionId: h.session.id,
-      prompt: "@测试工程师 回归一下",
-      employeeIds: ["e-qa"],
+      prompt: "@测试工程师 回归一下 @前端工程师 修一下",
+      employeeIds: ["e-qa", "e-front"],
       userMessageId: "u7",
     });
     assert.equal(result.ok, true);
@@ -537,17 +546,12 @@ dbTest("达到派活步数上限后忽略继续分派，强制收束", async () 
   }
 });
 
-dbTest("一条消息 @ 多位成员：第一位先执行，其余交由协调者依次安排并汇总", async () => {
+dbTest("一条消息 @ 多位成员：按顺序直接回答，中间不经过协调者，无 @ 后才总结", async () => {
   const h = makeHarness();
   try {
-    let call = 0;
     h.setRun(async (params) => {
-      call += 1;
-      if (call === 1) return okOutcome(params, "需求清单已整理完成。");
-      if (call === 2) {
-        return okOutcome(params, "@前端工程师 请按需求清单完成页面实现。");
-      }
-      if (call === 3) return okOutcome(params, "页面实现完成并通过自测。");
+      if (params.employeeId === "e-pm") return okOutcome(params, "需求清单已整理完成。");
+      if (params.employeeId === "e-front") return okOutcome(params, "页面实现完成并通过自测。");
       return okOutcome(params, "总结：需求梳理与页面实现均已完成。");
     });
     const result = await h.sender.send({
@@ -558,9 +562,10 @@ dbTest("一条消息 @ 多位成员：第一位先执行，其余交由协调者
       userMessageId: "u9",
     });
     assert.equal(result.ok, true);
+    // 两位被 @ 的成员连续作答，最后一位没有 @ 才由通用助手接手总结
     assert.deepEqual(
       h.runs.map((run) => run.employeeId),
-      ["e-pm", null, "e-front", null],
+      ["e-pm", "e-front", null],
     );
     assert.equal(h.runs[0].contextPrompt, "@产品经理 梳理需求 @前端工程师 实现页面");
     assert.equal(h.runs[0].recordUserMessage, true);
@@ -574,25 +579,24 @@ dbTest("一条消息 @ 多位成员：第一位先执行，其余交由协调者
         },
         targetEmployeeIds: ["e-pm", "e-front"],
         routedBy: "mention",
+        mode: "direct",
       },
     });
-    // 第一棒员工交付后：交接提示告诉协调者用户还 @ 了尚未安排的成员
-    assert.match(String(h.runs[1].contextPrompt), /^@Claude/);
-    assert.ok(String(h.runs[1].contextPrompt).includes("尚未安排"));
-    assert.ok(String(h.runs[1].contextPrompt).includes("前端工程师"));
+    // 第二位成员同样拿用户原消息作答，前面带自己的回答者前缀
+    assert.match(String(h.runs[1].contextPrompt), /^@前端工程师 /);
+    assert.ok(String(h.runs[1].contextPrompt).includes("梳理需求"));
     assert.equal(h.runs[1].recordUserMessage, false);
-    // 协调者 @ 下一位后由该成员执行；完成后协调者收到不再有待办的交接提示
-    assert.match(String(h.runs[3].contextPrompt), /^@Claude/);
-    assert.ok(String(h.runs[3].contextPrompt).includes("前端工程师"));
-    assert.equal(String(h.runs[3].contextPrompt).includes("尚未安排"), false);
+    assert.equal(h.runs[1].userMessageMeta, undefined);
+    assert.match(String(h.runs[2].contextPrompt), /^@Claude/);
+    assert.ok(String(h.runs[2].contextPrompt).includes("协作交接"));
     assert.deepEqual(
       h.runs.map((run) => run.userMessageMeta),
-      [h.runs[0].userMessageMeta, undefined, undefined, undefined],
+      [h.runs[0].userMessageMeta, undefined, undefined],
     );
     const turns = h.pushes
       .filter((item) => item.channel === "group:turn")
       .map((item) => (item.payload as { employeeId: string | null }).employeeId);
-    assert.deepEqual(turns, ["e-pm", null, "e-front", null]);
+    assert.deepEqual(turns, ["e-pm", "e-front", null]);
     assert.equal(
       h.pushes.filter((item) => item.channel === "group:routing").length,
       0,
@@ -601,6 +605,122 @@ dbTest("一条消息 @ 多位成员：第一位先执行，其余交由协调者
       h.pushes.filter((item) => item.channel === "agent:done").length,
       1,
     );
+  } finally {
+    h.ctx.close();
+  }
+});
+
+dbTest("成员回复里 @ 另一位成员时直接接力，中间不经过协调者", async () => {
+  const h = makeHarness();
+  try {
+    let pmCalls = 0;
+    h.setRun(async (params) => {
+      if (params.employeeId === "e-pm") {
+        pmCalls += 1;
+        if (pmCalls === 1) return okOutcome(params, "我方认为应该保留。@前端工程师 请反驳。");
+        return okOutcome(params, "结辩：我方立场不变。");
+      }
+      if (params.employeeId === "e-front") {
+        return okOutcome(params, "我不同意，这个代价被忽略了。@产品经理 请回应。");
+      }
+      return okOutcome(params, "总结：双方已完成辩论。");
+    });
+    const result = await h.sender.send({
+      sessionId: h.session.id,
+      prompt: "@产品经理 和 @前端工程师 辩论一下",
+      employeeIds: ["e-pm", "e-front"],
+      userMessageId: "u12",
+    });
+    assert.equal(result.ok, true);
+    // 用户同时 @ 两位：产品经理先答并 @ 前端工程师（已在队列中不重复），
+    // 前端工程师反驳后 @ 产品经理 → 直接接力，最后产品经理没有 @ 才由协调者总结
+    assert.deepEqual(
+      h.runs.map((run) => run.employeeId),
+      ["e-pm", "e-front", "e-pm", null],
+    );
+    // 第二位成员是用户最初 @ 的目标，沿用用户原消息；之后 @ 出的接力轮
+    // 把上一位成员的回复原文作为上下文
+    assert.match(String(h.runs[1].contextPrompt), /^@前端工程师 /);
+    assert.ok(String(h.runs[2].contextPrompt).includes("请回应"));
+    assert.match(String(h.runs[3].contextPrompt), /^@Claude/);
+    assert.ok(String(h.runs[3].contextPrompt).includes("产品经理"));
+    const turns = h.pushes
+      .filter((item) => item.channel === "group:turn")
+      .map((item) => (item.payload as { employeeId: string | null }).employeeId);
+    assert.deepEqual(turns, ["e-pm", "e-front", "e-pm", null]);
+  } finally {
+    h.ctx.close();
+  }
+});
+
+dbTest("成员之间无限互相 @ 时达到步数上限后收束给协调者总结", async () => {
+  const h = makeHarness();
+  try {
+    h.setRun(async (params) => {
+      if (params.employeeId === "e-pm") {
+        return okOutcome(params, "@前端工程师 请继续反驳。");
+      }
+      if (params.employeeId === "e-front") {
+        return okOutcome(params, "@产品经理 请继续回应。");
+      }
+      return okOutcome(params, "总结：辩论轮次已达上限。");
+    });
+    const result = await h.sender.send({
+      sessionId: h.session.id,
+      prompt: "@产品经理 开始辩论",
+      employeeIds: ["e-pm"],
+      userMessageId: "u13",
+    });
+    assert.equal(result.ok, true);
+    // 首次产品经理 + 8 次接力 + 最后一次协调者总结
+    assert.equal(h.runs.length, 1 + 8 + 1);
+    const summary = h.runs[h.runs.length - 1];
+    assert.equal(summary.employeeId, null);
+    assert.match(String(summary.contextPrompt), /^@Claude/);
+    assert.ok(String(summary.contextPrompt).includes("步数上限"));
+  } finally {
+    h.ctx.close();
+  }
+});
+
+dbTest("多 @ 中包含通用助手时仍走协调者模式，其余成员交给协调者安排", async () => {
+  const h = makeHarness();
+  try {
+    let coordinatorCalls = 0;
+    h.setRun(async (params) => {
+      if (params.employeeId === "e-front") return okOutcome(params, "页面完成。");
+      if (params.employeeId === "e-pm") return okOutcome(params, "需求已整理。");
+      coordinatorCalls += 1;
+      if (coordinatorCalls === 1) {
+        return okOutcome(params, "@前端工程师 请按需求完成页面。");
+      }
+      return okOutcome(params, "总结：页面已完成。");
+    });
+    const result = await h.sender.send({
+      sessionId: h.session.id,
+      prompt: "@产品经理 梳理需求 @通用助手 汇总",
+      employeeIds: ["e-pm", null],
+      userMessageId: "u11",
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(
+      h.runs.map((run) => run.employeeId),
+      ["e-pm", null, "e-front", null],
+    );
+    assert.deepEqual(h.runs[0].userMessageMeta, {
+      groupAssignment: {
+        targetEmployeeId: "e-pm",
+        targetSnapshot: {
+          employeeId: "e-pm",
+          name: "产品经理",
+          role: "产品",
+        },
+        targetEmployeeIds: ["e-pm", null],
+        routedBy: "mention",
+        mode: "coordinate",
+      },
+    });
+    assert.match(String(h.runs[1].contextPrompt), /^@Claude/);
   } finally {
     h.ctx.close();
   }

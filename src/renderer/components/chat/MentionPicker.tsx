@@ -1125,7 +1125,7 @@ function EntryIcon({ entry }: { entry: MentionEntry }) {
           width={16}
           height={16}
           draggable={false}
-          className="h-4 w-4 shrink-0 rounded-full object-cover"
+          className="h-4 w-4 shrink-0 rounded-lg object-cover"
         />
       );
     }

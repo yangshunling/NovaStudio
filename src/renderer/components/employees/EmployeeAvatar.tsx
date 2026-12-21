@@ -1,7 +1,8 @@
 /**
  * 数字员工头像
  *
- * 有头像时展示图片；未设置时用名称首字兜底，避免列表里出现破图。
+ * 有头像时展示图片；未设置时用名称首字 + 分区色兜底（按名称稳定取色，
+ * 与群宫格一致），避免列表里出现破图或灰底单调。
  * 头像以 data URL 存在 SQLite 中（上传时已裁剪为 256×256）。
  *
  * 外描边用 ring 而非 border：border-box 下 border 会吃掉 2px 内容区，
@@ -15,6 +16,7 @@ import type { CSSProperties } from "react";
 import { Bot } from "lucide-react";
 import type { DigitalEmployeeDraft } from "@shared/types";
 import { useT } from "../../i18n";
+import { avatarInitialTone } from "../../lib/avatar-tone";
 
 export function EmployeeAvatar({
   employee,
@@ -28,6 +30,7 @@ export function EmployeeAvatar({
   const t = useT();
   const initial = employee.name.trim().slice(0, 1).toUpperCase();
   const sizeVar = `var(--avatar-size, ${size}px)`;
+  const tone = initial ? avatarInitialTone(employee.name) : "";
 
   return (
     <span
@@ -38,7 +41,7 @@ export function EmployeeAvatar({
           height: sizeVar,
         } as CSSProperties
       }
-      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-2 ring-1 ring-border ui-type-body leading-none text-text-secondary ${className}`}
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg ring-1 ring-border ui-type-body leading-none ${employee.avatar ? "bg-surface-2" : initial ? tone : "bg-surface-2 text-text-secondary"} ${className}`}
     >
       {employee.avatar ? (
         <img
@@ -51,6 +54,7 @@ export function EmployeeAvatar({
         <span
           aria-hidden
           style={{ fontSize: `calc(${sizeVar} * 0.4)` }}
+          className="font-semibold"
         >
           {initial}
         </span>

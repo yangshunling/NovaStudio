@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useContext, useMemo, useState } from "react";
 import {
   MessagePrimitive,
   useAuiState,
@@ -17,6 +17,9 @@ import { NovaAvatar } from "../../ui/MessageAvatar";
 import { UserBubble } from "../../ui/UserBubble";
 import { TextButton } from "../../ui/TextButton";
 import { ReferenceBlock } from "../ReferenceBlock";
+import { useGroupMentionNames } from "../../../hooks/useGroupMentionNames";
+import { splitGroupMentions } from "../../../lib/remark-group-mention";
+import { GroupMentionNamesContext } from "./parts";
 import { useT } from "../../../i18n";
 import {
   CopyMessageButton,
@@ -46,7 +49,9 @@ export function UserMessage() {
   const t = useT();
   const fresh = useFreshMessage();
   /** 团队群聊里用户消息不提供编辑 / 复制操作，保持消息流简洁 */
-  const { isGroupChat } = useChatThread();
+  const { isGroupChat, groupId } = useChatThread();
+  /** 用户消息里的 @成员 与助手消息同样渲染成提及标签 */
+  const mentionNames = useGroupMentionNames(isGroupChat, groupId);
   const text = useAuiState((s) =>
     s.message.content
       .map((part) => (part.type === "text" ? part.text : ""))
@@ -85,7 +90,9 @@ export function UserMessage() {
       }`}
     >
       <UserBubble>
-        <MessagePrimitive.Parts components={USER_PART_COMPONENTS} />
+        <GroupMentionNamesContext.Provider value={mentionNames ?? null}>
+          <MessagePrimitive.Parts components={USER_PART_COMPONENTS} />
+        </GroupMentionNamesContext.Provider>
       </UserBubble>
       {/*
        * 操作行独占第二行并右对齐，与气泡右缘对齐；按钮常驻占位、
@@ -117,10 +124,31 @@ export function UserMessage() {
 
 function UserTextPart() {
   const part = useMessagePartText();
+  const mentionNames = useContext(GroupMentionNamesContext);
+  // 正文里的 @成员 切成提及标签，其余文本仍按表情图标渲染
+  const segments = useMemo(() => {
+    if (!part.text) return [];
+    if (!mentionNames || mentionNames.length === 0) {
+      return [{ type: "text" as const, value: part.text }];
+    }
+    return splitGroupMentions(part.text, mentionNames);
+  }, [part.text, mentionNames]);
   // 纯图片消息没有正文：空字符串不要占出行高
   if (!part.text) return null;
   // 正文里的表情按 Fluent Emoji Color 渲染，未收录的保持原字符
-  return <EmojiText text={part.text} />;
+  return (
+    <>
+      {segments.map((segment, index) =>
+        segment.type === "mention" ? (
+          <span key={index} className="nova-md-mention">
+            {segment.value}
+          </span>
+        ) : (
+          <EmojiText key={index} text={segment.value} />
+        ),
+      )}
+    </>
+  );
 }
 
 function UserImagePart() {

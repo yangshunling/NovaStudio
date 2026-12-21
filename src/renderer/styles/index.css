@@ -1325,18 +1325,21 @@ select.ui-ring {
   object-fit: contain;
 }
 
-/* 群聊正文里的 @成员 提及：实心填充标签（强调色底 + 白色加粗文字），
- * 整个边框内部都有填充背景；行内展示，不打断正文排版。 */
+/* 群聊正文里的 @成员 提及：强调色实心胶囊标签（底色填充 + 前景文字），
+ * 行内展示不打断正文排版。上下留出少量外边距，连续两行 @ 时不会贴在一起；
+ * 高度控制在行高附近，避免撑乱多行正文的行距。 */
 .nova-md-mention {
   display: inline-flex;
   align-items: center;
-  padding: 0.05em 0.42em;
+  margin: 0.1em 0.14em;
+  padding: 0.02em 0.52em;
   border: 1px solid var(--c-accent);
-  border-radius: var(--c-radius-md);
+  border-radius: 999px;
   background: var(--c-accent);
-  color: #ffffff;
+  color: var(--c-accent-foreground);
+  font-size: 0.94em;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.4;
   white-space: nowrap;
   vertical-align: baseline;
 }

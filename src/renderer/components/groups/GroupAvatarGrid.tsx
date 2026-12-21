@@ -18,6 +18,7 @@ import { Bot } from "lucide-react";
 import type { GroupMemberSummary } from "@shared/types";
 import claudeAvatarUrl from "../../assets/claude.png";
 import { GROUP_ASSISTANT } from "../../lib/default-assistant";
+import { avatarInitialTone } from "../../lib/avatar-tone";
 import { useT } from "../../i18n";
 
 type GridMember = Pick<GroupMemberSummary, "id" | "name" | "avatar">;
@@ -26,23 +27,6 @@ interface AvatarItem {
   key: string;
   name: string;
   avatar: string | null;
-}
-
-/** 首字头像底色：按 id 稳定取色，同一成员在各处颜色一致 */
-const INITIAL_TONES = [
-  "bg-hue-teal/20 text-hue-teal",
-  "bg-hue-amber/20 text-hue-amber",
-  "bg-hue-rose/20 text-hue-rose",
-  "bg-hue-moss/20 text-hue-moss",
-  "bg-hue-sky/20 text-hue-sky",
-] as const;
-
-function toneOf(id: string): string {
-  let hash = 0;
-  for (let i = 0; i < id.length; i += 1) {
-    hash = (hash * 31 + id.charCodeAt(i)) | 0;
-  }
-  return INITIAL_TONES[Math.abs(hash) % INITIAL_TONES.length];
 }
 
 function Cell({
@@ -70,7 +54,7 @@ function Cell({
     <span
       aria-hidden
       style={{ fontSize }}
-      className={`flex h-full w-full items-center justify-center font-semibold leading-none ${toneOf(item.key)}`}
+      className={`flex h-full w-full items-center justify-center font-semibold leading-none ${avatarInitialTone(item.name)}`}
     >
       {initial || (
         <Bot
