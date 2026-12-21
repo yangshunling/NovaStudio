@@ -291,14 +291,18 @@ export function createSessionActions(
       return deleted;
     },
 
-    newSession: () => {
+    newSession: (options) => {
       // 只清空当前视图，不预建会话；首条消息时才 createSession，
       // 避免产生大量空会话。
       // 工作区默认沿用本次进程内上次选中的那个（重启后内存为空，回到不绑定）；
       // 目的是让连续新建会话时不必每次重新选目录，直接提问就能用对上下文。
       // 显式「新建」意味着放弃上一份未发送草稿，避免下次进来又看到旧内容；
       // 草稿正文之外，待发送图片 / 引用也要一起清掉，避免串到下一个新会话。
-      useComposerDraftsStore.getState().clearDraft(NEW_SESSION_DRAFT_KEY);
+      // keepDraft 用于「从历史会话切回未发送的新会话草稿」，此时草稿原样保留。
+      const keepDraft = options?.keepDraft ?? false;
+      if (!keepDraft) {
+        useComposerDraftsStore.getState().clearDraft(NEW_SESSION_DRAFT_KEY);
+      }
       set((state) => {
         /*
          * 每次新建会话都回到「跟随 Agent 默认模型」，
@@ -309,7 +313,7 @@ export function createSessionActions(
           currentProjectId: rememberedProjectId(state.projects),
           selectedModel: null,
         };
-        if (!(NEW_SESSION_DRAFT_KEY in state.draftsBySession)) {
+        if (keepDraft || !(NEW_SESSION_DRAFT_KEY in state.draftsBySession)) {
           return cleared;
         }
         const draftsBySession = { ...state.draftsBySession };

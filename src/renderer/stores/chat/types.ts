@@ -126,7 +126,11 @@ export interface ChatActions {
   deleteProject: (id: string) => Promise<void>;
   /** 把当前会话（或新会话草稿）绑定到指定项目；null 表示解绑 */
   bindProject: (projectId: string | null) => Promise<void>;
-  newSession: () => void;
+  /**
+   * 进入新会话态。
+   * keepDraft 为 true 时不清理「新会话」草稿桶，用于从历史会话切回未发送的新会话草稿。
+   */
+  newSession: (options?: { keepDraft?: boolean }) => void;
   pickDirectory: () => Promise<string | null>;
 
   // 会话
