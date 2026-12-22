@@ -10,6 +10,7 @@
  */
 
 import type { GroupMemberSummary } from "../../shared/types";
+import { isEmailAt } from "../../shared/mention-text.ts";
 import {
   BASE_CHAT_NAME,
   GROUP_ASSISTANT_NAME,
@@ -88,7 +89,7 @@ export function parseMentionTargets(
 
   candidates.sort((a, b) => b.name.length - a.name.length);
   const pattern = new RegExp(
-    `(?<![A-Za-z0-9._%+-])[@＠](?:${candidates.map((c) => escapeRegExp(c.name)).join("|")})`,
+    `[@＠](?:${candidates.map((c) => escapeRegExp(c.name)).join("|")})`,
     "g",
   );
 
@@ -96,6 +97,8 @@ export function parseMentionTargets(
   const seenTargets = new Set<string | null>();
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(cleaned)) !== null) {
+    // 邮箱地址里的 @（如 a@b.com）不算提及；bug@小美、1.@小美 仍正常命中
+    if (isEmailAt(cleaned, match.index)) continue;
     const matchedName = match[0].slice(1);
     const candidate = candidates.find((item) => item.name === matchedName);
     if (!candidate) continue;

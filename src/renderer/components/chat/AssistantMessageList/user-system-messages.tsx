@@ -125,6 +125,14 @@ export function UserMessage() {
 function UserTextPart() {
   const part = useMessagePartText();
   const mentionNames = useContext(GroupMentionNamesContext);
+  /** 气泡里先有引用块 / 图片时，正文与它们拉开一档间距 */
+  const hasLeadingBlocks = useAuiState((s) =>
+    s.message.content.some(
+      (item) =>
+        item.type === "image" ||
+        (item.type === "data" && item.name === "novaReference"),
+    ),
+  );
   // 正文里的 @成员 切成提及标签，其余文本仍按表情图标渲染
   const segments = useMemo(() => {
     if (!part.text) return [];
@@ -136,19 +144,16 @@ function UserTextPart() {
   // 纯图片消息没有正文：空字符串不要占出行高
   if (!part.text) return null;
   // 正文里的表情按 Fluent Emoji Color 渲染，未收录的保持原字符
-  return (
-    <>
-      {segments.map((segment, index) =>
-        segment.type === "mention" ? (
-          <span key={index} className="nova-md-mention">
-            {segment.value}
-          </span>
-        ) : (
-          <EmojiText key={index} text={segment.value} />
-        ),
-      )}
-    </>
+  const body = segments.map((segment, index) =>
+    segment.type === "mention" ? (
+      <span key={index} className="nova-md-mention">
+        {segment.value}
+      </span>
+    ) : (
+      <EmojiText key={index} text={segment.value} />
+    ),
   );
+  return hasLeadingBlocks ? <span className="mt-3 block">{body}</span> : <>{body}</>;
 }
 
 function UserImagePart() {

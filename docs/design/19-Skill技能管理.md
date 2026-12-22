@@ -172,7 +172,7 @@ UI 用 `hasScripts` 提醒用户技能包含可执行脚本。
 
 | 方式 | 行为 |
 |---|---|
-| `directory` | 选中一个技能目录，或一个父目录批量导入其下技能子目录 |
+| `directory` | 选中一个技能目录，或一个父目录批量导入其直接子目录中的技能目录 |
 | `file` | 选中一个 `.md` 文件，作为 `SKILL.md` 写入新目录 |
 
 ### 5.2 查找技能文档
@@ -196,7 +196,7 @@ async function findSkillDocument(dir): Promise<string | null> {
 ```ts
 async function collectSkillDirs(source) {
   if (await findSkillDocument(source)) return [source]; // 选中目录本身就是技能
-  return 子目录中所有含 SKILL.md 的目录;                  // 父目录批量导入
+  return 直接子目录中所有含 SKILL.md 的目录;              // 父目录批量导入（跳过点目录）
 }
 ```
 
@@ -391,20 +391,22 @@ return {
 
 ## 9. UI
 
-`components/skills/SkillsView.tsx`：
+`components/skills/SkillsView.tsx`（复用 `components/asset/EditorUi.tsx` 的 `CodeTextarea`、`components/ui/CodeView.tsx`、`components/ui/MarkdownRenderer.tsx`）：
 
 - 技能卡片：名称、目录名（slug）、描述、文件数、是否含脚本、校验状态、使用人数；
 - 异常技能标「需处理」并在卡片上直接展示第一条 `problems`；
-- 详情：
-  - 基本信息；
-  - 文件树；
-  - 文件内容预览 / 编辑 / 保存；
-  - 打开目录。
-- 导入：界面只提供「导入技能 SKILL」目录导入（选中父目录可批量导入其下的技能）；单文件导入保留在 `skills:import` IPC 层，未在界面暴露；
-- 删除：二次确认。
+- 详情抽屉（`width="xl"`）：
+  - 顶部：技能路径、更新时间、文件数、使用员工；`problems` 逐条列出；
+  - 左侧文件栏固定宽度 `w-52`，展示技能目录下的全部文件树；打开时默认展开全部目录并选中 `SKILL.md`（没有时选第一个文件），存在未保存草稿的文件带圆点标记；
+  - 右侧文件区默认渲染**只读预览**：Markdown 文件（`isMarkdownFile`）走 `MarkdownRenderer`，其余文本走 `CodeView` 并按 `languageForFile` 做代码高亮；
+  - 点「编辑」才进入 `CodeTextarea` 文本域编辑，可切回「预览」；「保存」或 Ctrl/Cmd+S 把内容写回当前文件；二进制文件或超过 1MB 被截断的文件（`canEdit` 为假）不提供编辑 / 保存入口；
+  - 切换文件时保留各文件的未保存草稿并回到预览模式；关闭抽屉 / 切换页面 / 退出前经统一脏稿守卫确认，保存期间的新输入保留为草稿；
+  - 底部操作：从技能库删除、打开目录。
+- 导入：界面只提供「导入技能 SKILL」目录导入（选中父目录可批量导入其直接子目录中的技能）；单文件导入保留在 `skills:import` IPC 层（`kind: "file"`），未在界面暴露；
+- 删除：二次确认；被员工使用时在确认框中提示使用人数。
 - 员工绑定：`components/employees/skills/SkillsTab.tsx` 直接展示技能库并勾选启用 / 移除；旧版 `source` 绑定会标记「旧版路径」并提示迁移。
 
-`components/asset/EditorUi.tsx` / `AssetUi.tsx` 提供通用编辑布局。
+`components/asset/EditorUi.tsx` / `AssetUi.tsx` 提供通用编辑布局与元信息组件。
 
 ---
 
@@ -419,3 +421,4 @@ return {
 | Claude 接入 | `src/main/agents/claude/prepare.ts`、`src/main/agents/claude/chat-runtime.ts` |
 | IPC | `src/main/ipc/handlers/skill.ts` |
 | UI | `src/renderer/components/skills/SkillsView.tsx` |
+| 文件预览 / 高亮 | `src/renderer/components/ui/CodeView.tsx`、`MarkdownRenderer.tsx`，`src/shared/code-language.ts`、`src/shared/file-kinds.ts` |

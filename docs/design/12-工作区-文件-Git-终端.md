@@ -50,10 +50,10 @@ if (!cwd || !existsSync(cwd) || !statSync(cwd).isDirectory()) {
   throw new Error(t("workspaces.errors.projectDirInvalid"));
 }
 
-const normalize = (value: string) =>
-  value.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
-const duplicate = listProjects(getDbContext())
-  .find((project) => normalize(project.cwd) === normalize(cwd));
+const duplicate = listProjects(getDbContext()).find(
+  (project) =>
+    normalizePathForCompare(project.cwd) === normalizePathForCompare(cwd),
+);
 if (duplicate) {
   throw new Error(
     t("workspaces.errors.projectDuplicateDir", { name: duplicate.name }),
@@ -64,7 +64,7 @@ return createProject(getDbContext(), trimmed, cwd);
 ```
 
 - 目录必须存在且是文件夹；
-- 路径归一化（分隔符、尾斜杠、Windows 大小写）后去重；
+- 路径归一化（分隔符、尾斜杠、Windows 大小写由 `normalizePathForCompare` 处理）后去重；
 - 渲染层同样做一次 `samePath` 检查，避免用户先看到错误再提示。
 
 ### 2.3 删除
@@ -166,7 +166,7 @@ if (!target) return [];
 
 - `statusByPath`：文件 → 状态；
 - `directoryStatusByPath`：目录 → 最高优先级状态 + 文件计数（优先级：冲突 > 删除 > 新增 / 未跟踪 > 重命名 > 复制 > 修改 > 其它）；
-- 右侧面板额外用 `overlayDeletedEntries` 把被 Git 标记删除、但已不在目录列表中的路径补为占位行，显示为 `D` 且不可打开 / 定位 / 删除；工作区页文件树直接使用 `GitStatusDetail`（`displayStatus` 优先取工作区状态）映射；
+- 右侧面板额外用 `deletedEntriesByDir` / `mergeDeletedEntries` 把被 Git 标记删除、但已不在目录列表中的路径补为占位行，显示为 `D` 且不可打开 / 定位 / 删除；工作区页文件树直接使用 `GitStatusDetail`（`displayStatus` 优先取工作区状态）映射；
 - 工作区页文件树还通过 `isDirty` 在行尾显示未保存圆点。
 
 状态标记：
@@ -263,41 +263,61 @@ HTML 页面预览另走路径式地址 `nova-preview://<projectId>/<相对路径
 否则 Chromium 会以 MIME 不匹配拒绝样式表或模块脚本。
 
 ```ts
-if (音频扩展名) {
-  return { kind: "audio", mimeType, size };
+const officeKind = officeKindOf(extension);
+if (officeKind) {
+  return { kind: "office", officeKind, mimeType, size, mtimeMs };
 }
 
-if (视频扩展名) {
-  return { kind: "video", mimeType, size, subtitlePath, subtitleKind };
+if (AUDIO_MIME_TYPES[extension]) {
+  return { kind: "audio", mimeType, size, mtimeMs };
 }
 
-if (字体扩展名) {
-  return { kind: "font", mimeType, size };
+if (VIDEO_MIME_TYPES[extension]) {
+  const subtitle = await findSiblingSubtitle(fullPath);
+  return {
+    kind: "video",
+    mimeType,
+    size,
+    mtimeMs,
+    ...(subtitle ? { subtitlePath, subtitleKind } : {}),
+  };
 }
 
-if (扩展名 === "svg") {
-  return { kind: "svg", mimeType, size, content, truncated };
+if (FONT_MIME_TYPES[extension]) {
+  return { kind: "font", mimeType, size, mtimeMs };
 }
 
-if (图片扩展名) {
-  return { kind: "image", mimeType, size };
+if (extension === "svg") {
+  return { kind: "svg", mimeType, size, mtimeMs, content, truncated };
 }
 
-if (extension === "pdf") {
-  return { kind: "pdf", mimeType, size };
+if (IMAGE_MIME_TYPES[extension] || extension === "pdf") {
+  return {
+    kind: extension === "pdf" ? "pdf" : "image",
+    mimeType,
+    size,
+    mtimeMs,
+  };
 }
 
-const knownText = TEXT_EXTENSIONS.has(extension);
-if (!knownText && size > 2MB) return binaryPreview(...);
+const knownText = isTextFile(name);
+if (!knownText && size > MAX_TEXT_BYTES) return binaryPreview(...);
 
-const buffer = await readPrefix(fullPath, 2MB);
+const buffer = await readPrefix(fullPath, Math.min(size, MAX_TEXT_BYTES));
 if (!knownText && looksBinary(buffer)) return binaryPreview(...);
 
+const kind = isMarkdownFile(name)
+  ? "markdown"
+  : isHtmlFile(name)
+    ? "html"
+    : isSubtitleFile(name)
+      ? "subtitle"
+      : "text";
 return {
-  kind: MARKDOWN_EXTENSIONS.has(extension) ? "markdown" : "text",
+  kind,
   content,
-  language,
-  truncated: size > 2MB,
+  language: languageForFile(name),
+  truncated: size > MAX_TEXT_BYTES,
 };
 ```
 
@@ -305,16 +325,21 @@ return {
 
 ```ts
 function decodeText(buffer) {
-  if (UTF-16 LE BOM) return utf16le;
-  if (UTF-16 BE BOM) swap + utf16le;
-  if (UTF-8 BOM) return utf8;
-  return utf8;
+  if (UTF-16 LE BOM) return buffer.subarray(2).toString("utf16le");
+  if (UTF-16 BE BOM) swap(buffer.subarray(2)) + utf16le;
+  if (UTF-8 BOM) return buffer.subarray(3).toString("utf8");
+  return buffer.toString("utf8");
 }
 ```
 
 ### 4.5 语言映射
 
-`CODE_LANGUAGES` 覆盖 js/mjs/cjs/jsx/ts/mts/cts/tsx/html/css/scss/sass/less/json/jsonc/yaml/toml/ini/xml/svg/md/py/rb/php/go/rs/java/kt/c/cc/cpp/h/hpp/cs/swift/dart/lua/sh/ps1/bat/sql/csv/tsv 等，供 Shiki 高亮。
+`src/shared/code-language.ts` 的 `languageForFile(fileName)` 是主进程读取工作区文件、渲染层文件预览与知识库代码高亮共用的文件名 → Shiki 语言 ID 映射：
+
+- 先按完整文件名匹配：`dockerfile` / `containerfile` → `dockerfile`、`makefile` / `gnumakefile` → `makefile`、`nginx.conf` → `nginx`；
+- 再按小写扩展名映射，覆盖 js/mjs/cjs/jsx/ts/mts/cts/tsx/vue/svelte/py/rb/php/go/rs/java/kt/kts/scala/groovy/gradle/c/h/cc/cpp/cxx/hpp/hh/cs/swift/dart/lua/pl/r/jl/m/mm/sh/bash/zsh/fish/ps1/bat/cmd/sql/graphql/gql/proto/diff/patch/xml/svg/html/htm/xhtml/css/scss/sass/less/md/markdown/mdx/mdown/rst/adoc/tex/bib/json/jsonc/jsonl/ndjson/yaml/yml/toml/ini/cfg/conf/config/properties/env/csv/tsv 等；
+- 无法识别时返回 `"text"`；
+- `lib/shiki.ts` 显式引入常用语言包并按依赖整体注册、去重（避免 html / cpp 只注册依赖语法），渲染层 `ui/CodeView.tsx` 统一文件预览与知识库的只读高亮，加载中 / 超大 / 高亮失败时退回等宽纯文本。
 
 ### 4.6 二进制探测
 
@@ -491,7 +516,7 @@ for (let i = 0; i < records.length; i += 1) {
 ### 5.6 参数校验
 
 - 文件路径统一调用 `validatePath`：拒绝空路径、NUL、绝对路径 / 盘符、以 `:` 开头的 pathspec 魔法；`resolve(root, normalized)` 后必须仍在工作区词法范围内；不要求文件存在（已删除 / 重命名旧路径也要能操作）；Git 侧再以 `GIT_LITERAL_PATHSPECS=1` 兜底；
-- 分支名：拒绝空、`-` 开头、`..`、`//`、`.lock` 结尾、空白与 `~^:?*[\]\` 等非法字符；
+- 分支名：拒绝空、`-` 开头、`/` 结尾、`..`、`//`、`.lock` 结尾、空白与 `~^:?*[\]\` 等非法字符；
 - remote 名（来自 `git remote`）：再按引用规则校验，拒绝 `-` 开头、`..` 与非法字符；
 - 提交哈希只接受 `${4,64}` 位十六进制。
 
@@ -629,8 +654,8 @@ interface TerminalSession {
 - `ResizeObserver` + `requestAnimationFrame` 适配尺寸并 `ipc.resizeTerminal`；
 - 容器 `display:none` 时跳过 fit（避免按 0 列 resize）；
 - PTY 创建完成后再次 fit（第一帧可能早于 PTY）；
-- 启动失败置 `exited = -1` 并输出错误；顶栏显示 shell / cwd、运行状态或退出码，退出后提供「重新启动」按钮；
-- 顶栏提供字号缩放与工作区面板开关（面板收起时显示「显示工作区文件」）；右键菜单提供复制选区 / 粘贴 / 清空 / 放大 / 缩小；
+- 启动失败置 `exited = -1` 并输出错误；顶栏显示 shell / cwd，退出后显示退出码 / 启动失败状态并提供「重新启动」按钮；
+- 顶栏在未退出且工作区面板收起时显示「显示工作区文件」开关（不再提供字号缩放按钮）；右键菜单提供复制选区 / 粘贴 / 清空；
 - 组件卸载时 `killTerminal`（generation 变化时旧 processId 也被清理后重新创建）。
 
 #### 字体
@@ -646,14 +671,15 @@ const SYSTEM_MONO_FONT =
 
 xterm 默认把 `Ctrl+V` 当控制字符 `0x16` 发给 PTY，不会粘贴。这里显式处理：
 
-- `Ctrl/Cmd+V`、`Ctrl+Shift+V`、`Shift+Insert` → 粘贴；
-- `Ctrl+Shift+C`、`Ctrl+Insert`、`Cmd+C` → 复制选中内容；
+- `Ctrl/Cmd+V`、`Ctrl+Shift+V`、`Shift+Insert` → 粘贴（`Alt` 组合不拦截）；
+- `Ctrl+Shift+C`、`Ctrl+Insert`、`Cmd+C` → 复制选中内容（仅在有选区时接管）；
 - 剪贴板无文本（例如图片）→ 原样发 `0x16`，保留 Claude Code 的图片粘贴能力。
 
 #### 字号
 
-- 默认 15px，不跟随界面字号设置；可在 11–24px 间手动缩放（顶栏按钮、右键菜单、`Ctrl/Cmd + = / - / 0`），并持久化到 `localStorage`；
-- 字号变化只更新 `options.fontSize` 并重新 fit，不重建终端、不重启 PTY。
+- 自 1.3.4 起终端字号跟随全局界面字号设置（`useTheme()` 的 `fontSize`，默认 12px，设置中可选 12–16px）；聊天记录区域有独立字号，终端不跟随聊天字号；
+- 不再提供独立的 11–24px 缩放、顶栏 / 右键 / 快捷键缩放或 `localStorage` 持久化（旧 `KEY_TERMINAL_FONT_SIZE` 已移除）；
+- 字号变化只更新 `options.fontSize` 并重新 fit、同步 `terminal:resize`，不重建终端、不重启 PTY。
 
 #### 主题
 
@@ -717,7 +743,7 @@ interface FileTab {
 
 根据 `kind` 渲染：
 
-- `text`：Shiki 高亮；
+- `text`：`CodeView`（Shiki 高亮，语言取自主进程 `language`，缺失时回退 `languageForFile`；加载中 / 高亮失败退回等宽纯文本）；
 - `markdown`：MarkdownRenderer（可切源码 / 分屏，编辑态可实时预览草稿）；
 - `html`：沙箱 iframe（`sandbox="allow-scripts"`，不给 same-origin）加载
   `nova-preview://<projectId>/<相对路径>`（可切源码 / 分屏，编辑态用 `srcDoc`）；
@@ -785,5 +811,6 @@ interface FileTab {
 | 终端 store | `stores/terminal.ts` |
 | 文件标签 store | `stores/fileViewer.ts` |
 | 文件预览 | `components/files/FilePreview.tsx` / `PreviewExtras.tsx` |
+| 代码高亮 / 语言映射 | `components/ui/CodeView.tsx`、`src/shared/code-language.ts`、`lib/shiki.ts` |
 | 未保存草稿与保护 | `lib/file-dirty.ts` / `lib/file-draft-cache.ts` |
 | 相关测试 | `tests/git-exec.test.ts`、`git-status-mapping.test.ts`、`watchers.test.ts` |

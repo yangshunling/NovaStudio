@@ -194,18 +194,17 @@ prompt 通过 stdin 传入，不在参数里。`interactive = opts.allowPermissi
 
 ### 3.2 会话 id
 
-每一行都带 `session_id`。`extractSessionId` 直接 JSON.parse 后取它：
+每一行都带顶层 `session_id`。当前热路径由流式解码器 `createStreamDecoder` 产出的 `decodeStreamLine` 在同一次 `JSON.parse` 中同时取出会话 id、事件、控制帧与 `closeInput`：
 
 ```ts
-export function extractSessionId(line: string): string | null {
-  try {
-    const obj = JSON.parse(line);
-    return typeof obj.session_id === "string" ? obj.session_id : null;
-  } catch {
-    return null;
-  }
-}
+const sessionId = typeof obj.session_id === "string" ? obj.session_id : null;
+const control = decodeControlObject(obj);
+if (control) return { sessionId, event: null, control };
+const event = decodeObject(obj, names, buffer, resolveLineStarts);
+return { sessionId, event, closeInput: obj.type === "result" };
 ```
+
+`line-run` 优先使用 provider 提供的 `decodeLine`（Claude 即 `createStreamDecoder`）；仅在未提供 `decodeLine` 时才回退到 `extractSessionId(line)` + `decode(line)` 两个函数（已不再由 `parse.ts` 导出 `extractSessionId`）。非 JSON 行（如 CLI 自己打印的告警）在 `JSON.parse` 失败时返回 `null` 并被忽略。
 
 ### 3.3 子代理对话
 
@@ -213,7 +212,7 @@ export function extractSessionId(line: string): string | null {
 
 主事件流另外解析子代理生命周期：
 
-- `system` 的 `task_started` / `task_progress` / `task_updated` / `task_notification` → `subagent_status`（仅关心 `local_agent` 类任务，shell 等后台任务不进入委派视图）；
+- `system` 的 `task_started` / `task_progress` / `task_updated` / `task_notification` → `subagent_status`；`task_started` 若带明确的 `task_type` 且不是 `local_agent`，在没有 `tool_use_id` 时忽略（避免 shell 等后台任务进入委派视图），其余记录在能取到 `task_id` / `tool_use_id` 时映射；
 - `user` 消息里的 `<task-notification>` 文本（或 `origin.kind === "task-notification"`）→ `subagent_status`，不渲染成用户气泡；
 - Agent / Task 工具回执携带的 `tool_use_result`（异步启动 / 同步完成）→ `subagent_status`，补全 `agentId` / 模型 / 状态 / 结果；
 - 异步启动回执文本 `Async agent launched successfully` 作为缺少结构化结果时的兜底识别。
@@ -256,7 +255,7 @@ interface MessageBuffer {
 ```
 
 - `stream_event.message_start` → 清空 buffer（含两个 delta 标记），并把 `event.message.usage` 转为 `usage` 事件（`scope: "context"`，上下文占用仪表的可靠来源）；
-- `assistant` → 按 `message.id` 归组（`message.id` 变化时兜底清空），把本次块并入 buffer，只立即发送可展示的块：`tool_call`，以及尚无 delta 的 text / thinking，并附带本次 `message.usage` 的上下文 `usage`；**不在这里发 `message_end`**，避免 O(k²) 的整段重发；
+- `assistant` → 按 `message.id` 归组（未收到 `message_start` 时，`message.id` 变化会兜底清空已累积块），把本次块并入 buffer，只立即发送可展示的块：`tool_call`，以及尚无 delta 的 text / thinking，并附带本次 `message.usage` 的上下文 `usage`（即使本次块全是不可展示类型，也单独返回该上下文 `usage`）；**不在这里发 `message_end`**，避免 O(k²) 的整段重发；
 - `stream_event.message_stop` → 若 buffer 非空，用 `{ type: "message_end", blocks: [...buffer.blocks] }` 一次性收敛并清空；
 - `result` → 若 buffer 仍有未收敛块也补发一次 `message_end`；
 - `appendEvent` 会把末尾累积块整段替换成这份全集，于是 delta 与完整块不重复，同一条消息里先到的块也不会被后到的块删掉。
@@ -319,7 +318,7 @@ function mapAssistantBlocks(content, names, resolveLineStarts?): AgentEvent[] {
 }
 ```
 
-`describeTool` 位于 `src/main/agents/tool-display.ts`：除 read / write / exec / search / other 外，还会把 `Agent` / `Task` 归为 `subagent`。`resolveLineStarts` 由 `file-lines.ts` 的 `createLineStartsResolver(cwd)` 注入，在工具真正执行前从磁盘旧文件定位 Edit / MultiEdit 的起始行号（Write / NotebookEdit 固定为第 1 行），最多读取 2MB 文件并带 mtime+size 缓存。
+`describeTool` 位于 `src/main/agents/tool-display.ts`：除 read / write / exec / search / other 外，还会把 `Agent` / `Task` 归为 `subagent`（target 取 `description` / `subagent_type` / `prompt`）。`resolveLineStarts` 由 `file-lines.ts` 的 `createLineStartsResolver(cwd)` 注入，在工具真正执行前从磁盘旧文件定位 Edit / MultiEdit 的起始行号（Write / NotebookEdit 固定为第 1 行）；单文件超过 2MB 放弃定位，读取带 mtime+size 缓存，首次遇到某文件时先返回 `undefined` 并在后台异步读取，后续同一文件的调用命中缓存；定位不到时展示层不画行号。
 
 ### 4.6 result 错误子类型
 
@@ -331,9 +330,15 @@ if (type === "result") {
     ? { type: "message_end", blocks: [...buffer.blocks] } : null;
   buffer.blocks = [];
   if (!isError) return finalBlocks ? (usage ? [finalBlocks, usage] : finalBlocks) : usage;
+
   const message = errors.join("\n").trim() || result.trim() || `Agent 执行失败（${subtype}）`;
   const error = { type: "error", message, fatal: true };
-  return usage ? [error, usage] : error;
+  const events = [
+    ...(finalBlocks ? [finalBlocks] : []),
+    error,
+    ...(usage ? [usage] : []),
+  ];
+  return events;
 }
 ```
 
@@ -344,7 +349,7 @@ if (type === "result") {
  "errors":["No conversation found with session ID: ..."]}
 ```
 
-失败轮次可能已产生 token 消耗，因此 `result` 错误会连同 `usage` 一起上报；`error.fatal = true` 供宿主判定整轮失败（`system` 通道的 `api_error` 不标记 fatal）。
+失败轮次可能已产生 token 消耗，因此 `result` 错误会连同已累积的权威正文块（`message_end`）与 `usage` 一起上报；`error.fatal = true` 供宿主判定整轮失败（`system` 通道的 `api_error` 不标记 fatal）。
 
 ### 4.7 解码器生命周期
 
@@ -356,6 +361,7 @@ export function createDecoder(options?: { resolveLineStarts? }) {
 }
 
 // 流式热路径：一次 JSON.parse 同时取 session_id、事件、控制帧与 closeInput
+// 返回 { sessionId, event, control?, closeInput? } | null
 export function createStreamDecoder(options?: { resolveLineStarts? }) { ... }
 ```
 
@@ -408,19 +414,27 @@ export async function locateSessionFile(
   if (!cwd || !sessionId) return null;
   if (!SESSION_ID_PATTERN.test(sessionId)) return null;
   const root = projectsRoot(configDir); // join(configDir || claudeConfigDir(), "projects")
-  const fast = join(root, encodeCwd(cwd), `${sessionId}.jsonl`);
+  const file = `${sessionId}.jsonl`;
+
+  // 1. 慢路径缓存命中过的目录名，避免每次重新扫描
+  const cachedDir = locatedDirCache.get(locatedDirCacheKey(root, cwd));
+  if (cachedDir) {
+    const candidate = join(root, cachedDir, file);
+    if (await exists(candidate)) return candidate;
+    locatedDirCache.delete(locatedDirCacheKey(root, cwd));
+  }
+
+  // 2. 快路径：按 cwd 编码直接命中
+  const fast = join(root, encodeCwd(cwd), file);
   if (await exists(fast)) return fast;
 
-  // 兜底：全量扫描
-  for (const dir of await readdir(root)) {
-    const candidate = join(root, dir, `${sessionId}.jsonl`);
-    if (await exists(candidate)) return candidate;
-  }
-  return null;
+  // 3. 兜底：分批并行全量扫描，命中后记住目录名（缓存上限 256）
+  const dirs = await readdir(root).catch(() => []);
+  // 以 LOCATE_CONCURRENCY = 8 为一批并行 stat，命中则 rememberLocatedDir
 }
 ```
 
-**为什么需要兜底**：Windows 上 claude 生成的目录名大小写不稳定（`C--` vs `c--`），不能只靠字符串相等；会话 uuid 全局唯一，按文件名扫描不会误命中。
+**为什么需要兜底**：Windows 上 claude 生成的目录名大小写不稳定（`C--` vs `c--`），不能只靠字符串相等；会话 uuid 全局唯一，按文件名扫描不会误命中。慢路径发现的实际目录名按 `projectsRoot + 编码后的 cwd` 缓存，后续同一工作区直接走单次 `stat`。
 
 ### 5.4 路径安全
 
@@ -443,13 +457,13 @@ const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 - `user` 记录带 `isMeta` 或 `isCompactSummary` 时跳过（系统注入 / 压缩摘要，不是用户发言）；
 - `<task-notification>` 形式的 user 记录（或 `origin.kind === "task-notification"`）转成 `subagent_status` 挂到对应委派消息，不渲染成用户气泡；若调用发起时有记录，还会用通知时间推算 `durationMs`；
 - `user.content` 为字符串 → 用户输入；
-- `user.content` 为数组 → 先用 `userContentBlocks` 取数组里的真实正文 / base64 图片；再单独取 `tool_result` 追加到上一条 assistant 消息，并根据同记录的 `toolUseResult` 补 `subagent_status` 与 diff 行号（Edit / Write / MultiEdit，定位不到不编造）；
+- `user.content` 为数组 → 先用 `userContentBlocks` 取数组里的真实正文 / base64 图片；再单独取 `tool_result` 追加到上一条 assistant 消息，并根据同记录的 `toolUseResult` 补 `subagent_status` 与 diff 行号（`Write` / `NotebookEdit` 固定第 1 行；`Edit` / `MultiEdit` 优先用 `originalFile` + `oldString` 定位，缺失时用 `structuredPatch` 的 hunk 位置，定位不到不编造）；
 - `assistant.content` 经 `mapAssistantBlocks` 转事件；`isApiErrorMessage` 或字符串 `error` 记录转成 `error` 事件；没有可展示块（例如纯 image）时不进消息流，避免空气泡；
 - CLI 会把同一条 assistant 响应按 content block 拆成多条记录（`message.id` 相同），回放时按 `lastAssistantMessageId` 合并到同一条消息，并行工具调用才能聚成一组；
-- 回放结束后用 `<sessionId>/subagents/agent-*.meta.json` 补齐子代理模型 / 描述 / 类型与状态（`finished` → completed，否则 stopped）；
+- 回放结束后用 `<sessionDir>/<sessionId>/subagents/agent-*.meta.json` 补齐子代理模型 / 描述 / 类型与状态（`finished` → completed，否则 stopped）；meta 缺 `agentId` 时从文件名还原，按 `toolUseId` 匹配；
 - `attachment` / `queue-operation` / `atis-latch` 等其余系统记录跳过。
 
-> 升级前的旧会话（JSONL 仍在 `~/.claude` 或旧员工运行时目录）首次发送时，`copySessionFileToProjects` 会把旧 `configDir` 下的会话 JSONL 迁移到会话共享的 `projects/`（目标已存在则跳过），保证 `--resume` 不断档。
+> 升级前的旧会话（JSONL 仍在 `~/.claude` 或旧员工运行时目录）首次发送时，`copySessionFileToProjects` 会把旧 `configDir` 下的会话 JSONL 迁移到会话共享的 `projects/`（目标已存在则跳过；沿用旧文件所在目录名，保证 `--resume` 快路径命中），保证 `--resume` 不断档。
 
 ### 5.6 版本号
 
@@ -507,7 +521,7 @@ export function writeClaudeMcpServers(next: Record<string, unknown>): void;
 - 文件存在但无法解析时**拒绝写入**，避免覆盖用户其它重要配置；
 - 使用临时文件 + rename 的原子写入（`writeJsonFileAtomicSync`）。
 
-`stripApiEndpoint(pathname)` 会去掉误粘贴在路径末尾的 `/v1/messages`、`/v1/completions`、`/responses` 等接口后缀（保留 `/anthropic` 这类网关前缀），settings 写入与模型列表候选地址共用同一规则。
+`stripApiEndpoint(pathname)` 会去掉误粘贴在路径末尾的 `/v1/messages`、`/v1/chat/completions`、`/v1/completions`、`/v1/responses` 等接口后缀（兼容不带 `/v1` 的写法；保留 `/anthropic` 这类网关前缀），settings 写入与模型列表候选地址共用同一规则。
 
 ### 6.3 官方端点判断
 
@@ -537,9 +551,13 @@ export function isOfficialBaseUrl(baseUrl: string): boolean {
 
 | 视图字段 | settings.json 来源 |
 |---|---|
+| `agentId` | 固定 `"claude"` |
+| `settingsPath` | `claudeSettingsPath()`（`<CLAUDE_CONFIG_DIR 或 ~/.claude>/settings.json`） |
+| `exists` | `settings.json` 是否存在（不存在时按空对象读取） |
 | `baseUrl` | `env.ANTHROPIC_BASE_URL` |
-| `apiKey` | `env.ANTHROPIC_AUTH_TOKEN` 或 `env.ANTHROPIC_API_KEY` |
-| `apiKeyHint` | 脱敏：`••••` + 后 4 位 |
+| `apiKey` | `env.ANTHROPIC_AUTH_TOKEN` 优先，其次 `env.ANTHROPIC_API_KEY` |
+| `hasApiKey` | `apiKey` 是否非空 |
+| `apiKeyHint` | 脱敏：`••••` + 后 4 位（长度 ≤ 4 时整体为 `••••`） |
 | `provider` | `CLAUDE_CODE_USE_BEDROCK` / `_VERTEX` / `_FOUNDRY`，互斥 |
 | `authMode` | `apiKeyHelper` 非空 → `api-key-helper`；否则有 `ANTHROPIC_AUTH_TOKEN` → `auth-token`；否则 `api-key` |
 | `apiKeyHelper` | settings 顶层 `apiKeyHelper` |
@@ -556,9 +574,10 @@ export function isOfficialBaseUrl(baseUrl: string): boolean {
 | `vertexBaseUrl` | `env.ANTHROPIC_VERTEX_BASE_URL` |
 | `foundryResource` | `env.ANTHROPIC_FOUNDRY_RESOURCE` |
 | `foundryBaseUrl` | `env.ANTHROPIC_FOUNDRY_BASE_URL` |
-| `defaultModel` | `env.ANTHROPIC_MODEL` |
+| `defaultModel` | `env.ANTHROPIC_MODEL`（`name[context]` 拆分） |
 | `modelAliases.<alias>` | `env.ANTHROPIC_DEFAULT_<ALIAS>_MODEL` + `_NAME` |
-| `permissionMode` | `permissions.defaultMode` |
+| `modelCount` | 默认模型 + 四个别名按基础模型名去重计数 |
+| `permissionMode` | `permissions.defaultMode`（未配置或空串回退 `DEFAULT_PERMISSION_MODE`，`manual` 归一为 `default`） |
 
 ### 7.2 模型 ID 格式
 
@@ -573,20 +592,21 @@ function formatModelEntry(entry) { ... }
 - `_MODEL` 存完整 ID（含上下文）；
 - `_MODEL_NAME` 只存基础模型名；
 - `modelCount` 按基础模型名去重统计；
-- `parseModelEntry` 在 `settings.ts`，`formatModelEntry` 在 `models.ts`（解析 / 拼装规则共用）。
+- `parseModelEntry` 在 `settings.ts`，`formatModelEntry` 在 `models.ts`（解析 / 拼装规则共用）；`shared/model-context.ts` 另导出 `splitModelContext` / `parseContextWindow` / `resolveModelContext` / `modelWithConfiguredContext`，供聊天模型选择与上下文窗口仪表共用，其中只有配置为 1M 时才把后缀补成 CLI 识别的 `[1m]`。
 
 ### 7.3 写入规则
 
 `saveClaudeSettings(draft)`：
 
 - 主要改动 `env` 与 `permissions.defaultMode`，另会写入 / 删除 settings 顶层 `apiKeyHelper`；其余 hooks / plugins / statusLine 保留；
+- 当前 Agent 配置页表单只提交 `baseUrl` / `apiKey` / `defaultModel` / `modelAliases` / `permissionMode`；其余草稿字段（`authMode` / `provider` / `apiKeyHelper` / `customHeaders` / 网络 / 运行限制 / 云厂商）由调用方按需传入，未传时保持原值；
 - 写完返回最新的 `getClaudeSettingsView()`；
 - `apiKey` 语义：`undefined` 保持、`""` 清除、其他更新；先删掉 `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` 再按落点写入；
 - `authMode` 缺省时按 `isOfficialBaseUrl(baseUrl)` 推导（官方 → `api-key`，第三方 → `auth-token`），决定落点：
   - `api-key` → `ANTHROPIC_API_KEY`（x-api-key）
   - `auth-token` → `ANTHROPIC_AUTH_TOKEN`（Bearer）
   - `api-key-helper` → settings 顶层 `apiKeyHelper`（必填），不写 env key；仅当 `draft.authMode` 显式提供时才写入 / 删除 `apiKeyHelper`；
-- 三个 provider 开关互斥：设置一个时删除另外两个；`provider` 缺省时不改动现有开关；
+- 三个 provider 开关互斥：设置一个时删除另外两个，`provider: "anthropic"` 时三个全部删除；`provider` 缺省时不改动现有开关；
 - 正整数校验：`API_TIMEOUT_MS` / `CLAUDE_CODE_MAX_OUTPUT_TOKENS` / `MAX_THINKING_TOKENS`（空串表示清除，非法值抛错）；
 - `permissionMode`：`manual` 归一为 `default`，空值回落 `DEFAULT_PERMISSION_MODE`（settings 里叫 default，命令行开关叫 manual）；
 - 原子写入。
@@ -618,7 +638,7 @@ GET <baseUrl>/models?limit=1000       // 兜底：部分网关只在根路径提
   - `ANTHROPIC_CUSTOM_HEADERS` 解析后追加
   - `auth-token` → `Authorization: Bearer <key>`
   - `api-key` → `x-api-key: <key>`
-  - `authMode` 缺省时按 `isOfficialBaseUrl` 推导（官方 → api-key，第三方 → auth-token）；未传 key 直接报错；
+  - `authMode` 缺省时按 `isOfficialBaseUrl` 推导（官方 → api-key，第三方 → auth-token）；`api-key-helper` 模式直接返回 `unsupported`，不要求 key；其它模式未传 key 直接报错；
 - 15 秒超时（整组候选地址共用同一个 AbortController）；
 - 主进程发起，避免渲染层 CORS。
 
@@ -628,7 +648,7 @@ GET <baseUrl>/models?limit=1000       // 兜底：部分网关只在根路径提
 很多兼容网关只实现 `/v1/messages`，`/v1/models` 会返回 404。此时
 
 - 依次尝试候选地址；
-- 404 / 405（或 200 但响应不是可用模型列表）时换下一个候选；
+- 404 / 405（或 200 但响应不是可用模型列表）时换下一个候选；其它非 2xx（如 401 / 500）解析错误详情后直接抛错；
 - 全部尝试完仍无结果时返回空列表 + `unsupported` 说明（附已尝试路径）；
 - 界面把它展示为「可手动输入模型 ID」的中性提示，不当作配置错误。
 
@@ -684,14 +704,14 @@ if (input.mode !== "workflow" || !input.employee) return {};
 └── mcp.json                 # 只包含员工选中的 MCP
 ```
 
-普通会话的 home 在 `~/.novastudio/runtime/<sessionId>/claude-home/`；团队群聊成员的 home 在 `~/.novastudio/runtime/<sessionId>/employees/<employeeId>/claude-home/`。所有 home 的 `projects/` 是指向共享 `runtime/<sessionId>/projects/` 的目录链接（junction / dir link），因此 `--resume` 能贯穿群成员。base home 还会把 `<configDir>`（`$CLAUDE_CONFIG_DIR` 或 `~/.claude`）下的 `skills` / `plugins` / `agents` / `commands` / `output-styles` 目录链接进来并复制全局 `CLAUDE.md`，其 `mcp.json` 写入全局 `mcpServers` 且**不传** `--strict-mcp-config`（保留项目级 `.mcp.json` 加载）；员工 home 只叠加该员工的技能 / MCP，并传 `--strict-mcp-config`。base 与员工 home 还会写入 `systemPrompt`（通用助手 / 员工人设 + 知识库 + 记忆段，`purpose === "warmup"` 时仅建会话，跳过群上下文、知识库与记忆扫描）。
+聊天会话的 home 位于 `<DATA_DIR>/runtime/<sessionId>/` 下：普通会话 / 通用助手用 `claude-home/`（base home），团队群聊成员用 `employees/<employeeId>/claude-home/`；会话根目录下另有共享的 `projects/`。**聊天会话的这些 home** 的 `projects/` 是指向共享 `runtime/<sessionId>/projects/` 的目录链接（junction / dir link），因此 `--resume` 能贯穿群成员；工作流 / 自动化使用的员工共享 home（`~/.novastudio/runtime/<employeeId>/claude-home/`）的 `projects/` 由 CLI 直接写入，作为该员工的持久化会话凭据，不是链接。base home 还会把 `<configDir>`（`$CLAUDE_CONFIG_DIR` 或 `~/.claude`）下的 `skills` / `plugins` / `agents` / `commands` / `output-styles` 目录链接进来并复制全局 `CLAUDE.md`，其 `mcp.json` 写入全局 `mcpServers` 且**不传** `--strict-mcp-config`（保留项目级 `.mcp.json` 加载）；聊天员工 home 不链接上述全局目录，只同步 settings / 凭证并叠加该员工的技能 / MCP，且传 `--strict-mcp-config`。聊天 base / 员工 home 都会返回 `systemPrompt`（通用助手 / 员工人设 + 知识库 + 记忆段）。`purpose === "warmup"` 仅由 `ensureSessionBaseRuntime` 以 `employee = null` 调用，因此只走 base 分支并跳过群上下文与记忆扫描；员工路径每次 send 都会解析知识库与记忆。
 
 ### 9.3 同步规则
 
-1. `settings.json` / `.credentials.json` 按 mtime + size 比对，变化才覆盖；缺失时写 warning，并区分「没有凭证」与「已通过环境变量 / settings.json 的 key / apiKeyHelper 认证」（`hasClaudeAuth` 还会检查凭证文件是否存在）；
-2. 技能：勾选项优先创建目录链接，失败（跨盘 / 权限）回退复制并给出 warning；解绑立即删除；`targetKey` 经 `isInside` 校验，禁止越出 home 的 skills 目录；
-3. MCP：每次全量重写 `mcp.json`（空集也写）；定义优先取旧版内联字段（`assetId` 为空时），否则按 `assetId` 从全局用户配置（`$CLAUDE_CONFIG_DIR/.claude.json` 或 `~/.claude.json`）的 `mcpServers` 取值；工作流与员工 home 配合 `--strict-mcp-config` 阻断全局 MCP；
-4. 同一员工的同步串行执行（聊天物化与工作流同步共用同一条员工串行队列），避免同时删建链接；
+1. `settings.json` / `.credentials.json` 按 mtime + size 比对，变化才覆盖（settings chmod 0644、凭证 chmod 0600）；缺失时写 warning，并区分「没有凭证」与「已通过环境变量 / settings.json 的 key / apiKeyHelper 认证」（`hasClaudeAuth` 会检查凭证文件是否存在、宿主 `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY`、以及 settings 视图的 `hasApiKey` / `apiKeyHelper`）；
+2. 技能：仅处理绑定 `enabled` 的引用；勾选项优先创建目录链接，失败（跨盘 / 权限）回退复制并给出 warning；解绑立即删除；旧 `source` 路径必须落在全局 `~/.claude/skills` 内，`targetKey` 经 `isInside` 校验，禁止越出 home 的 skills 目录；
+3. MCP：每次全量重写 `mcp.json`（空集也写），缺失定义会 warning 并跳过；仅处理 `enabled` 引用；定义优先取旧版内联字段（`assetId` 为空时，找不到再回退全局），否则按 `assetId` 从全局用户配置（`$CLAUDE_CONFIG_DIR/.claude.json` 或 `~/.claude.json`）的 `mcpServers` 取值；工作流与员工 home 配合 `--strict-mcp-config` 阻断全局 MCP；
+4. 同一员工的运行时同步 / 布局迁移 / 删除共用一条员工串行队列；聊天会话的运行时准备按会话 id 串行（`sessions/runtime.ts` 的 `enqueueSession`），避免群聊路由 / 指派与 `agent:send` 发送前物化并发删建链接；
 5. 旧版 `~/.novastudio/employee/<id>` / `employee-runtime/<id>` 在首次使用时迁移：优先整体 rename `claude-home`（失败退回复制并删除旧目录），`claude-home/projects` 整体保留；旧目录里的 skills / mcp.json 属于派生品，不迁移。聊天路径调用 `ensureEmployeeRuntimeLayout` 也会幂等执行旧资产目录清理。
 
 ### 9.4 返回
@@ -706,10 +726,11 @@ if (input.mode !== "workflow" || !input.employee) return {};
   injected: { mcpServers: [...], skills: [...] },
 }
 
-// 聊天（prepareClaudeChatRun）另带 systemPrompt；
+// 聊天（prepareClaudeChatRun）另带 systemPrompt，返回完整 PreparedChatRun；
 // 员工 home 的 extraArgs 为 ["--mcp-config", "<home>/mcp.json", "--strict-mcp-config", "--system-prompt-snapshot", "off"]，
 // base home 为 ["--mcp-config", "<home>/mcp.json", "--system-prompt-snapshot", "off"]；
-// purpose === "warmup" 仅建会话时提前准备 base 目录，返回 configDir / env / warnings。
+// purpose === "warmup" 仍返回同一结构（含 base home 的 extraArgs / 通用助手 systemPrompt），
+// 只是跳过群上下文与记忆扫描，宿主 ensureSessionBaseRuntime 仅取其中的 configDir。
 ```
 
 `syncEmployeeRuntime` 自身返回 `{ employeeId, configDir, mcpConfigPath, warnings, syncedAt, injected }`。
@@ -774,7 +795,7 @@ detect: async () => {
 升级相关（`upgrade.ts`）：
 
 - `checkUpgrade`：先 GET `https://registry.npmjs.org/@anthropic-ai/claude-code/latest`（20 秒超时），失败退回 `npm view @anthropic-ai/claude-code version`（60 秒超时），用 `compareVersions` 判断是否有新版本；
-- `install`：仅未安装时执行 `npm install -g @anthropic-ai/claude-code@latest`，完成后重新探测；PATH 尚未刷新导致探测不到时返回明确的「安装后未检测到」提示；
+- `install`：已安装时直接返回当前版本（不重复执行全局安装）；未安装时执行 `npm install -g @anthropic-ai/claude-code@latest`，完成后重新探测；PATH 尚未刷新导致探测不到时返回明确的「安装后未检测到」提示；
 - `upgrade`：优先执行 `claude update`（10 分钟超时）；版本未升高且 CLI 未表示已是最新、且退出码非 0 或输出提到包管理器时，回退 `npm install -g @anthropic-ai/claude-code@latest`；
 - `install` 与 `upgrade` 共用 `inFlight` 锁，同一时间只允许一个安装 / 升级任务；命令输出实时推送并最多保留尾部 32KB。
 
@@ -785,5 +806,5 @@ detect: async () => {
 1. **只支持 Claude Code**：`resolveAgentId()` 取第一个 provider。
 2. **stream-json 协议随 CLI 版本变化**：解码器只覆盖当前已知字段；未知行忽略。
 3. **会话目录大小写不稳定**：依赖全量扫描兜底。
-4. **`--include-partial-messages` 可能增加事件量**：靠 16ms 批量与前端合批消化。
+4. **`--include-partial-messages` 可能增加事件量**：靠主进程 16ms 批量与前端合批（文本 48ms，结构事件立即 flush）消化。
 5. **系统提示词临时目录**：依赖 `os.tmpdir()` 可写；清理失败不影响运行。

@@ -49,6 +49,21 @@ test("允许名字后紧接中文或冒号，并忽略 markdown 强调前缀与�
   );
 });
 
+test("正文中间紧跟在英文 / 序号后的 @ 也能命中，邮箱地址里的 @ 仍忽略", () => {
+  assert.equal(
+    parseMentionTargets("这个bug@前端工程师 看一下", members)[0]?.employeeId,
+    "e-fe",
+  );
+  assert.equal(
+    parseMentionTargets("1.@产品经理 先出方案", members)[0]?.employeeId,
+    "e-pm",
+  );
+  assert.deepEqual(
+    parseMentionTargets("联系人 a@Claude.com 请忽略", members),
+    [],
+  );
+});
+
 test("忽略代码块 / 行内代码、非成员、停用成员与邮箱里的 @", () => {
   assert.deepEqual(
     parseMentionTargets("示例 `@产品经理` 和\n```\n@前端工程师\n```\n都不算", members),

@@ -71,7 +71,9 @@ export function handle<C extends IpcInvokeChannel>(channel: C, handler: Handler<
 | `agent:event` | `{ sessionId, event: AgentEvent }` | 聊天流式事件 | 16ms |
 | `agent:done` | `{ sessionId, exitCode, duration }` | 一轮聊天结束 | 立即 |
 | `agent:aborted` | `{ sessionId }` | 被中断的运行已真正收尾（不触发“完成”语义） | 立即 |
-| `session:title` | `{ sessionId, title }` | 首条消息后的后台标题总结完成 | 立即 |
+| `session:title` | `{ sessionId, title }` | 首条消息后的后台标题总结完成（团队群聊不自动总结） | 立即 |
+| `group:routing` | `{ sessionId, userMessageId, phase: "start" \| "end", assignment? }` | 群聊自动路由阶段：start 显示「正在分析」，end 附带指派结论（同时随用户消息落库） | 立即 |
+| `group:turn` | `{ sessionId, employeeId: string \| null, snapshot? }` | 群聊多轮协作换人：本轮即将由通用助手（`null`）或某位数字员工发言，渲染层切出新消息 | 立即 |
 | `agent:permission:request` | `PermissionPromptView` | 工具授权询问（必须即时送达） | 立即 |
 | `agent:permission:resolved` | `PermissionPromptResolved` | 授权请求已失效（已回答 / 超时 / 中断） | 立即 |
 | `agents:detected` | `AgentInfo[]` | Agent 检测结果 | 立即 |
@@ -86,8 +88,8 @@ export function handle<C extends IpcInvokeChannel>(channel: C, handler: Handler<
 | `workflow:run:agentEvent` | `{ runId, nodeRunId, attempt, round, seq, event }` | 节点实时对话（不落库） | 16ms |
 | `triggers:updated` | `WorkflowTrigger` | 触发器状态变更 | 立即 |
 | `todos:changed` | `{ pending: number }` | 待办增删改后推送未完成数量 | 立即 |
-| `memory:changed` | `{ at: number }` | 记忆条目新增 / 修改 / 删除 / 置顶（含自动归档变更）后推送 | 立即 |
-| `memory:archiveStatus` | `{ building: boolean }` | 自动归档开始（命中关键词后）/ 全部结束时的全局状态 | 立即 |
+| `memory:changed` | `{ at: number, origin?: "manual" \| "archive" }` | 记忆条目新增 / 修改 / 删除 / 置顶（含自动归档变更）后推送；`manual` 表示来自管理页自身操作可跳过重拉，`archive` 表示自动归档写入 | 立即 |
+| `memory:archiveStatus` | `{ building: boolean, activeSessions?: number }` | 自动归档开始（命中关键词后）/ 全部结束时的全局状态；`activeSessions` 为当前正在归档的会话数 | 立即 |
 | `usage:changed` | `{ at: number }` | 新一轮用量入账，统计页据此就地刷新 | 立即 |
 | `workspace:changed` | `{ projectId, dirs: string[] }` | 已监听目录内有文件变化 | 立即 |
 | `report:chunk` | `{ requestId, chunk }` | 周报生成增量文本 | 立即 |
@@ -116,7 +118,7 @@ const BATCH_WINDOWS = {
 
 ## 3. invoke 通道总表
 
-> 共 163 个 invoke 通道、25 个 push 通道。下表按业务域分组。参数列写对象形状；无参写 `—`。
+> 共 172 个 invoke 通道、27 个 push 通道。下表按业务域分组。参数列写对象形状；无参写 `—`。
 
 ### 3.1 Agent（12）
 
@@ -130,7 +132,7 @@ const BATCH_WINDOWS = {
 | `agent:install:run` | `{ agentId }` | `AgentInstallResult` |
 | `agent:upgrade:check` | `{ agentId }` | `AgentUpgradeCheck` |
 | `agent:upgrade:run` | `{ agentId }` | `AgentUpgradeResult` |
-| `agent:send` | `{ sessionId, prompt, display?, images?, references?, employeeId?, skipUserRecord?, userMessageId? }` | `SendAgentResult` |
+| `agent:send` | `{ sessionId, prompt, display?, images?, references?, employeeIds?: Array<string \| null>, skipUserRecord?, userMessageId? }` | `SendAgentResult` |
 | `agent:abort` | `{ sessionId }` | `boolean` |
 | `agent:permission:respond` | `{ sessionId, requestId, decision }` | `PermissionRespondResult` |
 | `agent:permission:list` | — | `PermissionPromptView[]` |
@@ -142,6 +144,8 @@ type SendAgentResult =
   | { ok: true; exitCode: number; duration: number; canceled?: boolean }
   | { ok: false; error: string };
 ```
+
+`employeeIds` 仅团队群聊使用：不传或空数组表示自动路由（协调者先承接）；元素 `null` 表示通用助手、员工 id 表示 @ 指定成员；多位成员按顺序串行，由宿主按发言者回复中的 @ 接力（步数上限 `MAX_GROUP_DISPATCHES = 8`）。普通会话忽略该字段，固定由默认回答者回复。`display` 为界面展示正文（缺省回退 `prompt`），`references` 只落库为 `reference` 事件，`images`（最多 8 张、base64 总量约 28MB 上限）落库时转为附件 ref。`skipUserRecord` + `userMessageId` 用于重试已有轮次：主进程先删除该用户消息之后的旧回复，不重复记录用户消息。
 
 ### 3.2 项目 / 工作区（9）
 
@@ -165,10 +169,10 @@ type SendAgentResult =
 | `git:branches` | `{ projectId }` | `GitBranchInfo[]` |
 | `git:log` | `{ projectId, limit? }` | `GitCommitSummary[]` |
 | `git:commitFiles` | `{ projectId, hash }` | `GitCommitFile[]` |
-| `git:diff` | `{ projectId, relativePath, staged }` | `GitDiffResult` |
+| `git:diff` | `{ projectId, relativePath, staged, originalPath? }` | `GitDiffResult` |
 | `git:commitFileDiff` | `{ projectId, hash, relativePath, oldPath? }` | `GitDiffResult` |
 | `git:stage` | `{ projectId, paths: string[] }` | `GitOperationResult` |
-| `git:unstage` | `{ projectId, paths: string[] }` | `GitOperationResult` |
+| `git:unstage` | `{ projectId, paths: string[], originalPaths?: string[] }` | `GitOperationResult` |
 | `git:commit` | `{ projectId, message }` | `GitOperationResult` |
 | `git:generateCommitMessage` | `{ projectId }` | `GitCommitMessageResult` |
 | `git:checkoutBranch` | `{ projectId, branch }` | `GitOperationResult` |
@@ -199,7 +203,7 @@ type SendAgentResult =
 | `terminal:resize` | `{ id, cols, rows }` | `boolean` |
 | `terminal:kill` | `{ id }` | `boolean` |
 
-### 3.5 会话（14）
+### 3.5 会话（13）
 
 | 通道 | 参数 | 返回 |
 |---|---|---|
@@ -217,13 +221,30 @@ type SendAgentResult =
 | `session:setProject` | `{ sessionId, projectId: string \| null }` | `SessionProjectSwitch \| null` |
 | `session:defaultCwd` | — | `string` |
 
+`session:list` 只返回 `source = 'chat'` 的会话，并在返回前补齐缺失的 `permissionMode`（自动化会话按固定 `bypassPermissions`，其余回退 Agent 配置默认值）。
+
 `session:get` 传 `limit` 时按页返回最近 N 条并给出 `hasMoreMessages`，更早消息用 `before` / `beforeId` 游标继续取。
 
 `session:subagentTranscript` 按会话定位 CLI 侧子代理记录（`subagents/agent-<id>.jsonl`）；会话无引用、provider 不支持或找不到文件时返回 `null`。
 
-`session:deleteMany` 逐个复用单个删除的流程（中断运行 → 等待收尾 → 清理 CLI 数据 → 删索引行）；单个失败不阻断其余会话，调用方按 `deleted` / `failed` 精确更新界面。
+`session:deleteMany` 逐个复用单个删除的流程（检查准备中 → 中断运行 → 等待收尾 → 清理 CLI 数据 → 删索引行 → 断开记忆来源引用 / 清理水位线 → 删除运行时目录）；单个失败不阻断其余会话，调用方按 `deleted` / `failed` 精确更新界面。
 
-### 3.6 对话框 / 设置 / 应用（13）
+### 3.5.1 AI 团队 / 群组（8）
+
+| 通道 | 参数 | 返回 |
+|---|---|---|
+| `group:list` | — | `GroupSummary[]`（含成员、共享会话、最后一条消息摘要，按会话最近活动倒序） |
+| `group:create` | `{ name, projectId, agentId, employeeIds: string[], charter? }` | `GroupSummary` |
+| `group:rename` | `{ groupId, name }` | `GroupSummary` |
+| `group:update` | `{ groupId, name?, charter? }` | `GroupSummary`（仅更新传入字段） |
+| `group:addMembers` | `{ groupId, employeeIds: string[] }` | `GroupSummary`（幂等） |
+| `group:removeMember` | `{ groupId, employeeId }` | `GroupSummary`（幂等） |
+| `group:clearHistory` | `{ groupId }` | `GroupSummary`（运行中 / 准备中拒绝） |
+| `group:delete` | `{ groupId }` | `boolean`（发送准备中拒绝；运行中则中断并清理会话、成员与运行时） |
+
+`group:create` 同时创建群、成员与 `source = 'group'` 的共享会话；`projectId` 必选，通用助手固定在场、不写入 `employeeIds`；`charter` 为团队章程（选填，最多 8000 字符），保存后注入群聊系统提示词，所有成员共同遵守。
+
+### 3.6 对话框 / 设置 / 应用（14）
 
 | 通道 | 参数 | 返回 |
 |---|---|---|
@@ -237,6 +258,7 @@ type SendAgentResult =
 | `window:toggleMaximize` | — | `{ maximized: boolean }` |
 | `window:close` | — | `boolean` |
 | `window:state` | — | `{ maximized: boolean }` |
+| `window:editCommand` | `{ command: "paste" \| "copy" \| "cut" \| "selectAll" }` | `boolean`（对当前聚焦输入框执行原生编辑命令） |
 | `app:info` | — | `AppInfo` |
 | `app:unsaved:answer` | `{ requestId, entries: UnsavedEntry[] }` | `boolean` |
 | `app:unsaved:saveResult` | `{ requestId, ok, error: string \| null }` | `boolean` |
@@ -267,11 +289,11 @@ type SendAgentResult =
 | `employees:list` | — | `DigitalEmployee[]` |
 | `employees:create` | `{ draft: DigitalEmployeeDraft }` | `DigitalEmployee` |
 | `employees:update` | `{ id, draft: DigitalEmployeeDraft }` | `DigitalEmployee \| null` |
-| `employees:delete` | `{ id, force? }` | `boolean` |
+| `employees:delete` | `{ id }` | `boolean` |
 
-有会话仍绑定该员工时必须显式 `force`；工作流节点引用不允许强制删除。
+删除员工前会拒绝：该员工正在工作流 / 聊天 / 群聊运行或发送准备中，或仍被工作流节点引用（没有强制删除入口）。删除成功时同时将其从所有团队群移出（历史消息保留）、清理该员工的员工作用域记忆与物化文件、删除员工运行时目录。
 
-### 3.10 MCP（7）
+### 3.10 MCP（8）
 
 | 通道 | 参数 | 返回 |
 |---|---|---|
@@ -282,6 +304,7 @@ type SendAgentResult =
 | `mcp:import` | `{ json }` | `McpImportResult` |
 | `mcp:importFile` | — | `McpImportResult` |
 | `mcp:reveal` | `{ id }` | `boolean` |
+| `mcp:test` | `{ name, definition }` | `McpTestResult`（用当前草稿发起一次真实 MCP 握手，只验证 initialize + tools/list，不执行工具） |
 
 ### 3.11 Skill（7）
 
@@ -353,7 +376,7 @@ type SendAgentResult =
 | `triggers:bindingsForWorkflow` | `{ workflowId }` | `string[]` |
 | `triggers:setForWorkflow` | `{ workflowId, triggerIds: string[] }` | `boolean` |
 
-### 3.16 个人待办（7）
+### 3.16 个人待办（6）
 
 | 通道 | 参数 | 返回 |
 |---|---|---|
@@ -362,7 +385,6 @@ type SendAgentResult =
 | `todos:update` | `{ id, draft: TodoDraft }` | `TodoItem \| null` |
 | `todos:toggle` | `{ id, done }` | `TodoItem \| null` |
 | `todos:delete` | `{ id }` | `boolean` |
-| `todos:clearCompleted` | — | `number` |
 | `todos:reorder` | `{ ids: string[] }` | `boolean` |
 
 ### 3.17 周报生成（3）
@@ -373,7 +395,7 @@ type SendAgentResult =
 | `report:abort` | `{ requestId }` | `boolean` |
 | `report:export` | `{ content, defaultName }` | `string \| null` |
 
-周报走一次性文本生成，不创建会话、不写聊天历史；增量文本经 `report:chunk` 推送。
+周报走一次性文本生成，不创建会话、不写聊天历史；`WeeklyReportOptions` 支持 `style` 与可选的 `format`（自定义 Markdown 输出格式，支持 `{{range}}` / `{{start}}` / `{{end}}` 占位符）；增量文本经 `report:chunk` 推送。多个 `requestId` 可并发生成与定向取消。
 
 ### 3.18 常用提示词（5）
 
@@ -385,17 +407,18 @@ type SendAgentResult =
 | `prompts:update` | `{ id, draft: PromptDraft }` | `PromptItem \| null` |
 | `prompts:delete` | `{ id }` | `boolean` |
 
-### 3.19 记忆管理（5）
+### 3.19 记忆管理（6）
 
 | 通道 | 参数 | 返回 |
 |---|---|---|
-| `memory:list` | `{ scopeKind, scopeId, kind?, query? }` | `MemoryItem[]` |
+| `memory:listAll` | `{ scopeKind, scopeId?, kind?, query? }` | `MemoryItem[]`（按作用域类型跨项目 / 员工聚合，`kind` 可为 `MemoryKind \| "all"`） |
 | `memory:create` | `{ scopeKind, scopeId, draft: MemoryDraft }` | `MemoryItem` |
-| `memory:update` | `{ id, draft: MemoryDraft }` | `MemoryItem \| null` |
+| `memory:update` | `{ id, draft: MemoryDraftUpdate }` | `MemoryItem \| null`（`draft.pinned` 缺省保持原置顶状态） |
 | `memory:delete` | `{ id }` | `boolean` |
 | `memory:setPinned` | `{ id, pinned }` | `MemoryItem \| null` |
+| `memory:refreshSnapshots` | — | `number`（清除全部会话冻结的记忆快照，返回清理的会话数） |
 
-v1 只开放全局作用域（`scopeKind = "global"`、`scopeId = ""`），其它作用域或非空 `scopeId` 直接抛错，为后续员工 / 项目记忆预留通道形状。写入会校验分类、长度、敏感信息并按 `contentHash` 去重，落库后重建 `~/.novastudio/memory/global.md` 并推送 `memory:changed`。
+三类作用域均已启用：`global` / `""`、`project` / `<projects.id>`、`employee` / `<employees.id>`；`global` 携带非空 `scopeId`、`project` / `employee` 目标不存在都会抛错。写入会按作用域校验分类、长度（200 字符）、敏感信息并按 `contentHash` 去重，落库后重建对应物化文件（`global.md` / `project/<id>.md` / `employee/<id>.md`）并推送 `memory:changed`（`origin: "manual"`）；`memory:refreshSnapshots` 让进行中的会话在下一轮按最新记忆重建注入快照。
 
 ### 3.20 用量统计（3）
 
@@ -428,7 +451,7 @@ export const ipc = {
 **调用约定**：
 
 - 渲染层只通过 `ipc` 对象调用，不直接 `window.nova.invoke`。
-- 订阅通过 `ipc.on.xxx`，返回取消订阅函数；React 在 `useEffect` 清理。
+- 订阅通过 `ipc.on.xxx`，返回取消订阅函数；React 在 `useEffect` 清理。需要按通道变量订阅的通用封装走 `subscribePush(channel, cb)`。
 - 返回类型与订阅回调 payload 类型由 `IpcInvokeMap` / `IpcPushMap` 推导；通道字面量覆盖由类型检查与 `tests/ipc-contract.test.ts` 双重保证。
 
 ---
@@ -473,8 +496,10 @@ type McpWriteResult =
 少数场景失败不抛错，返回空值或 `false`：
 
 - `agent:abort`：没有运行中的会话返回 `false`；若该会话正处于准备阶段，会登记取消并返回 `true`；
+- `agent:send`：准备阶段被取消时返回 `{ ok: true, canceled: true, exitCode: -1, duration: 0 }`，不拉起进程、不落用户消息；
 - `skills:listFiles`：技能不存在（或目录无法定位）返回 `null`；
-- `project:reveal`：只有项目记录不存在才返回 `false`；路径已不存在时会退到 `showItemInFolder`，仍返回 `true`。
+- `project:reveal`：只有项目记录不存在才返回 `false`；路径已不存在时会退到 `showItemInFolder`，仍返回 `true`；
+- `mcp:test`：连接 / 协议失败通过 `McpTestResult.ok = false` + `error` 返回（20 秒超时），不抛错。
 
 ---
 
@@ -521,13 +546,14 @@ ping: (text: string) => call("demo:ping", { text }),
 |---|---|
 | agent | `src/main/ipc/handlers/agent.ts` |
 | session | `src/main/ipc/handlers/session.ts` |
+| group（AI 团队） | `src/main/ipc/handlers/group.ts` |
 | project（list / create / reorder / delete / reveal / gitStatus） | `src/main/ipc/handlers/project.ts` |
 | project:listFiles | `src/main/ipc/handlers/dialog.ts` |
 | project:deleteFile / workspace:watch / file:* | `src/main/ipc/handlers/file.ts` |
 | git | `src/main/ipc/handlers/git.ts` |
 | terminal | `src/main/ipc/handlers/terminal.ts` |
 | settings / window:setAppearance | `src/main/ipc/handlers/settings.ts` |
-| window（minimize / toggleMaximize / close / state） | `src/main/ipc/handlers/window.ts` |
+| window（minimize / toggleMaximize / close / state / editCommand） | `src/main/ipc/handlers/window.ts` |
 | dialog | `src/main/ipc/handlers/dialog.ts` |
 | app | `src/main/ipc/handlers/app.ts` |
 | unsaved | `src/main/ipc/handlers/unsaved.ts` |

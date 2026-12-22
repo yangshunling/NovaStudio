@@ -37,6 +37,25 @@ test("忽略停用成员、非成员与邮箱里的 @", () => {
   );
 });
 
+test("正文中间紧跟在英文 / 序号后的 @ 也能命中，真正邮箱仍忽略", () => {
+  assert.deepEqual(
+    resolveGroupMentions("帮我看看这个bug@前端工程师 一下", members, "通用助手"),
+    ["e-fe"],
+  );
+  assert.deepEqual(
+    resolveGroupMentions("1.@产品经理 先出方案", members, "通用助手"),
+    ["e-pm"],
+  );
+  assert.deepEqual(
+    resolveGroupMentions("请 ＠测试工程师 回归", members, "通用助手"),
+    ["e-qa"],
+  );
+  assert.equal(
+    resolveGroupMentions("联系人 a@Claude.com", members, ["Claude", "通用助手"]),
+    undefined,
+  );
+});
+
 test("协调者支持显示名与岗位名多个别名", () => {
   assert.deepEqual(
     resolveGroupMentions("@Claude 汇总 @测试工程师 回归", members, [
@@ -74,6 +93,22 @@ test("纯文本提及分段：只标记已知成员，长名优先，忽略邮�
     { type: "mention", value: "@产品" },
     { type: "text", value: " 补充" },
   ]);
+});
+
+test("纯文本提及高亮：正文中间紧跟在英文后的 @ 也高亮", () => {
+  const names = ["小美", "产品经理", "Claude"];
+  assert.deepEqual(
+    splitGroupMentions("这个bug@小美 看一下", names),
+    [
+      { type: "text", value: "这个bug" },
+      { type: "mention", value: "@小美" },
+      { type: "text", value: " 看一下" },
+    ],
+  );
+  assert.deepEqual(
+    splitGroupMentions("联系人 a@Claude.com", names),
+    [{ type: "text", value: "联系人 a@Claude.com" }],
+  );
 });
 
 test("成员名互为前缀时优先匹配更长的姓名", () => {

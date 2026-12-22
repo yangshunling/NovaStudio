@@ -113,7 +113,7 @@ export function PageHeader({
           : undefined
       }
     >
-      <div className="flex min-w-0 items-center gap-2.5">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
         {leading}
         {icon && (
           <span className="ui-header-icon shrink-0" style={iconStyle}>
@@ -149,7 +149,7 @@ export function PageHeader({
         </div>
       </div>
       {actions && (
-        <div className="flex min-w-0 items-center gap-2">{actions}</div>
+        <div className="flex shrink-0 items-center gap-2">{actions}</div>
       )}
     </header>
   );

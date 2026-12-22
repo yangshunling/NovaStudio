@@ -223,16 +223,28 @@ interface TriggerMatch {
 }
 
 /**
- * 从光标前的文本里找最近的触发字符（`@` / `#`）。
+ * 从光标前的文本里找最近的触发字符（`@` / `＠` / `#`）。
  *
- * 触发字符前面不能是单词字符（`a@b.com`、`C#` 不触发），以「非单词字符」
- * 作为边界，因此中文正文里直接写 `请@需求开发` / `参考@文件` 也能触发。
+ * 普通会话里触发字符前不能是单词字符（`a@b.com`、`C#` 不触发）；
+ * 群聊成员提及允许紧跟英文 / 数字（例如 `bug@小美`、`1.@小美`），
+ * 只要 `@` 后是成员名就能打开候选。`#` 仍按单词边界判断，避免 `C#` 误触发。
  * 普通会话里 `@` 引用内容、`#` 不触发；团队群聊里 `@` 调用成员、`#` 引用内容。
  */
 function findTrigger(before: string, groupMode: boolean): TriggerMatch | null {
-  const match = before.match(/(?:^|[^A-Za-z0-9._%+\-@#])([@#])([^\s@#]*)$/);
+  const match = before.match(/([@＠#])([^\s@＠#]*)$/);
   if (!match) return null;
-  const trigger = match[1] as MentionTrigger;
+  const rawTrigger = match[1];
+  const trigger: MentionTrigger = rawTrigger === "#" ? "#" : "@";
+  const query = match[2];
+  const start = before.length - query.length - 1;
+  const beforeChar = start > 0 ? before[start - 1] : "";
+  if (
+    beforeChar &&
+    /[A-Za-z0-9._%+\-]/.test(beforeChar) &&
+    !(groupMode && trigger === "@")
+  ) {
+    return null;
+  }
   let kind: MentionKind | null = null;
   if (groupMode) {
     kind = trigger === "@" ? "member" : "content";
@@ -240,12 +252,11 @@ function findTrigger(before: string, groupMode: boolean): TriggerMatch | null {
     kind = "content";
   }
   if (!kind) return null;
-  const query = match[2];
   return {
     trigger,
     kind,
     query,
-    start: before.length - query.length - 1,
+    start,
   };
 }
 

@@ -217,7 +217,14 @@ export const MessageGroup = memo(function MessageGroup({
               />
             );
           })}
-          <EmojiText text={text} />
+          {text &&
+            (references.length > 0 || images.length > 0 ? (
+              <span className="mt-3 block">
+                <EmojiText text={text} />
+              </span>
+            ) : (
+              <EmojiText text={text} />
+            ))}
         </UserBubble>
       </div>
     );

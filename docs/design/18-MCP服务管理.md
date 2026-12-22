@@ -69,17 +69,38 @@ export interface McpServerDraft {
 }
 ```
 
+连接测试结果（`mcp:test` 返回）：
+
+```ts
+export interface McpTestResult {
+  ok: boolean;
+  /** 失败原因（已本地化，可多行，含 stdio stderr 尾部） */
+  error?: string;
+  /** initialize 返回的 serverInfo.name / serverInfo.version */
+  serverName?: string;
+  serverVersion?: string;
+  /** 协商后的协议版本 */
+  protocolVersion?: string;
+  /** 服务端暴露的工具总数 */
+  toolCount?: number;
+  /** 工具名预览（上限 500 个） */
+  tools?: string[];
+  /** 从发起请求到完成握手的耗时（毫秒） */
+  elapsedMs: number;
+}
+```
+
 ---
 
 ## 3. 解析
 
-文件：`src/main/mcp/catalog.ts`
+解析 / 归一化 / 校验位于 `src/main/mcp/definition.ts`（从 `catalog.ts` 抽出，供保存与连接测试共用）；`catalog.ts` 负责扫描、持久化、导入与缓存。
 
 ### 3.1 兼容多种写法
 
 ```ts
 function parseServerObject(raw, fallbackName): ParsedServer {
-  const value = raw ?? {};
+  const value = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const url = asString(value.url);
   return {
     name: asString(value.name) || fallbackName,
@@ -94,6 +115,9 @@ function parseServerObject(raw, fallbackName): ParsedServer {
 }
 ```
 
+- `toStringArray`：数组逐项转字符串；字符串按 `splitArgs` 拆分；其余返回 `[]`。
+- `toRecord`：只接受普通对象，非字符串值（非 `null` / `undefined`）转字符串。
+
 支持：
 
 - Nova 完整格式：`{ name, description, transport, command, args, env, url, headers }`
@@ -101,11 +125,13 @@ function parseServerObject(raw, fallbackName): ParsedServer {
 - Claude remote：`{ type: "http", url, headers }`
 - 字段别名：`type` → `transport`、`environment` → `env`
 
+原始 JSON 保存与测试共用 `parseDefinitionInput(name, definition)`：先校验服务名，再解析 JSON（须为对象，不能是数组），最后 `parseServerObject` + `validate`，任一步失败返回 `{ ok: false, error }`。
+
 ### 3.2 传输方式推断
 
 ```ts
-function normalizeTransport(value, url) {
-  const raw = value?.trim().toLowerCase() ?? "";
+function normalizeTransport(value: unknown, url: string): McpTransport {
+  const raw = typeof value === "string" ? value.trim().toLowerCase() : "";
   if (["http","streamable-http","streamablehttp","remote"].includes(raw)) return "http";
   if (raw === "sse") return "sse";
   if (["stdio","local","command"].includes(raw)) return "stdio";
@@ -120,8 +146,8 @@ function normalizeTransport(value, url) {
 复用 `shared/mcp.ts`：
 
 ```ts
-export function splitArgs(raw: string): string[];             // 支持单双引号
-export function parseKeyValueLines(raw: string): Record<string,string>; // 忽略空行与 # 注释
+export function splitArgs(raw: string): string[];             // 支持单双引号、引号内空格、反斜杠转义与 --flag="a b"
+export function parseKeyValueLines(raw: string): Record<string,string>; // 忽略空行、# 注释与无等号行
 export function formatKeyValue(record: Record<string,string>): string;
 ```
 
@@ -135,43 +161,56 @@ export function formatKeyValue(record: Record<string,string>): string;
 function validate(input): string[] {
   const problems = [];
 
-  if (!input.name) problems.push("服务名不能为空");
+  if (!input.name) problems.push(t("assets.mcp.err.nameEmpty"));
   else if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(input.name)) {
-    problems.push("服务名只能包含字母、数字、点、下划线和连字符");
+    problems.push(t("assets.mcp.err.nameInvalid"));
   }
 
   if (input.transport === "stdio") {
-    if (!input.command.trim()) problems.push("stdio 服务必须填写启动命令");
+    if (!input.command.trim()) problems.push(t("assets.mcp.err.stdioCommand"));
   } else if (!/^https?:\/\//i.test(input.url.trim())) {
-    problems.push(`${input.transport} 服务必须填写 http(s) URL`);
+    problems.push(t("assets.mcp.err.httpUrl", { transport: input.transport }));
   }
 
   for (const key of Object.keys(input.env)) {
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) problems.push(`环境变量名不合法：${key}`);
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) {
+      problems.push(t("assets.mcp.err.envKey", { key }));
+    }
   }
   for (const key of Object.keys(input.headers)) {
-    if (!/^[A-Za-z0-9._-]+$/.test(key)) problems.push(`请求头名称不合法：${key}`);
+    if (!/^[A-Za-z0-9._-]+$/.test(key)) {
+      problems.push(t("assets.mcp.err.headerKey", { key }));
+    }
   }
 
   return problems;
 }
 ```
 
+- 校验文案全部走 i18n（zh-CN：`服务名不能为空`、`服务名只能包含字母、数字、点、下划线和连字符`、`stdio 服务必须填写启动命令`、`{{transport}} 服务必须填写 http(s) URL`、`环境变量名不合法：{{key}}`、`请求头名称不合法：{{key}}`）；
 - `valid = problems.length === 0`；
-- UI 用 `problems` 标记「需处理」。
+- UI 用 `problems` 标记「需处理」；多个问题用 `t("assets.listSeparator")`（zh-CN 为 `；`）拼接。
 
 ### 4.1 含密钥判断
 
 ```ts
+/** 只有名称像密钥的字段才需要按「含字面量密钥」提醒（NODE_ENV 等普通配置不算） */
+const SECRET_NAME_PATTERN =
+  /(api[-_]?key|token|secret|pass(word|wd)?|credential|cookie|authorization|private[-_]?key|(^|[-_])auth([-_]|$))/i;
+
 function hasLiteralSecrets(env, headers): boolean {
-  return [...Object.values(env), ...Object.values(headers)].some(
-    value => value.trim() !== "" && !/\$\{[^}]+\}/.test(value)
+  return [...Object.entries(env), ...Object.entries(headers)].some(
+    ([key, value]) =>
+      SECRET_NAME_PATTERN.test(key) &&
+      value.trim() !== "" &&
+      !/\$\{[^}]+\}/.test(value),
   );
 }
 ```
 
-- 值里包含 `${VAR}` → 视为环境注入，不标「含密钥」；
-- 完全字面量 → 标记，提示用户注意。
+- 只有字段名匹配 `SECRET_NAME_PATTERN`（如 `API_KEY`、`token`、`secret`、`password`、`authorization`、`auth` 等）才参与判断；`NODE_ENV`、`LOG_LEVEL` 等普通配置即使为字面量也不会被标成「含密钥」；
+- 密钥字段的值里包含 `${VAR}` → 视为环境注入，不标「含密钥」；
+- 密钥字段的值为非空完全字面量 → 标记，提示用户注意。
 
 ---
 
@@ -182,9 +221,15 @@ async function scanClaudeConfigs(): Promise<McpServerAsset[]> {
   const configPath = claudeUserConfigPath(); // ~/.claude.json 或 $CLAUDE_CONFIG_DIR/.claude.json
   if (!existsSync(configPath)) return [];
 
-  const info = await stat(configPath);
-  if (info.size > MAX_JSON_BYTES) return [];  // 5MB 上限
-  const data = JSON.parse(await readFile(configPath, "utf8"));
+  let info;
+  let data;
+  try {
+    info = await stat(configPath);
+    if (info.size > MAX_JSON_BYTES) return [];  // 5MB 上限
+    data = JSON.parse(await readFile(configPath, "utf8"));
+  } catch {
+    return [];
+  }
 
   return serversFromConfig(data, {
     idPrefix: "claude-global",
@@ -210,19 +255,19 @@ async function scanClaudeConfigs(): Promise<McpServerAsset[]> {
 async function saveWithCatalog(id, draft, all) {
   const parsed = draftToParsed(draft);
   const problems = validate(parsed);
-  if (problems.length) return { ok: false, error: problems.join("；") };
+  if (problems.length) return { ok: false, error: problems.join(t("assets.listSeparator")) };
 
   let oldName = null;
   if (id) {
     const existing = all.find(s => s.id === id);
-    if (!existing) return { ok: false, error: "MCP 服务不存在，可能已被删除" };
+    if (!existing) return { ok: false, error: t("assets.mcp.err.notFound") };
     oldName = existing.slug;
   }
 
   const definition = toClaudeServer(parsed);
   const written = commitMcpServer(oldName, parsed.name, definition);
   if (!written.ok) return written;
-
+  // saveMcpServer / saveMcpDefinition 成功后 invalidateMcpCache()
   return { ok: true, asset: savedAsset(parsed.name, parsed, definition) };
 }
 ```
@@ -275,9 +320,7 @@ function remapEmployeeMcpRefs(oldName, newName) {
   for (const employee of listDigitalEmployees(getDbContext())) {
     let changed = false;
     const next = employee.mcpServers.map(ref => {
-      const key = ref.assetId.includes(":")
-        ? ref.assetId.slice(ref.assetId.indexOf(":") + 1)
-        : ref.assetId || ref.name;
+      const key = stripAssetOrigin(ref.assetId || ref.name); // `claude-global:<key>` → `<key>`
       if (key !== oldName) return ref;
       changed = true;
       return { ...ref, assetId: `claude-global:${newName}`, name: newName };
@@ -294,9 +337,7 @@ function remapEmployeeMcpRefs(oldName, newName) {
 function dropEmployeeMcpRefs(name) {
   for (const employee of listDigitalEmployees(getDbContext())) {
     const next = employee.mcpServers.filter(ref => {
-      const key = ref.assetId.includes(":")
-        ? ref.assetId.slice(ref.assetId.indexOf(":") + 1)
-        : ref.assetId || ref.name;
+      const key = stripAssetOrigin(ref.assetId || ref.name);
       return key !== name;
     });
     if (next.length === employee.mcpServers.length) continue;
@@ -312,10 +353,11 @@ function dropEmployeeMcpRefs(name) {
 `saveMcpDefinition(id, name, definition)`：
 
 - 用户直接编辑 `mcpServers[name]` 的 JSON；
-- 服务名单独传入，校验命名规则；
-- JSON 必须是对象；
+- 服务名单独传入，校验命名规则（与连接测试共用 `parseDefinitionInput`，保证「能测通」与「能保存」口径一致）；
+- JSON 必须是对象（不能是数组），解析后再做 `validate`；
 - 改名时同样同步员工引用；
-- **用户写什么，配置里就存什么**，不做字段拆解。
+- **用户写什么，配置里就存什么**，不做字段拆解；
+- 保存成功后主动失效 MCP 列表缓存。
 
 ---
 
@@ -364,21 +406,22 @@ async function importMcpServers(json) {
       headers: formatKeyValue(parsed.headers),
     }, all);
     if (result.ok) { imported.push(result.asset); all.push(result.asset); }
-    else errors.push(`${parsed.name}：${result.error}`);
+    else errors.push(t("assets.mcp.err.entry", { name: parsed.name, error: result.error }));
   }
 }
 ```
 
-- 部分成功时 `ok: true` + `error: "部分失败：..."`；
-- 全部失败时 `ok: false`。
+- JSON 解析失败 / 没有可导入条目（`collectImportEntries` 返回空）时 `ok: false`；
+- 单条错误用 `assets.mcp.err.entry` 格式化为 `名称：错误`；全部失败时 `ok: false`，错误用 `assets.listSeparator` 拼接；
+- 部分成功时 `ok: true` + `imported: [...]` + `error: "部分失败：..."`，并失效缓存。
 
 ### 7.3 从文件导入
 
 `importMcpFromPath(filePath)`：
 
-- 文件超过 5MB 拒绝；
+- 文件超过 5MB 拒绝（`assets.mcp.err.fileTooLarge`）；
 - 读取后走 `importMcpServers`；
-- IPC 层弹文件选择框。
+- IPC 层（`mcp:importFile`）弹文件选择框。
 
 ---
 
@@ -388,18 +431,19 @@ async function importMcpServers(json) {
 
 聊天按会话运行时投影 MCP：
 
-- 未指定员工时，base home `~/.novastudio/runtime/<sessionId>/claude-home/` 写入**全部**全局 MCP，并传 `--mcp-config`（不传 `--strict-mcp-config`），项目 `.mcp.json` 仍可加载；
-- `@` 员工时，员工 home `~/.novastudio/runtime/<sessionId>/employees/<employeeId>/claude-home/` 只写入该员工 `enabled` 的服务，并配合 `--strict-mcp-config` 阻断全局 / 项目 MCP 泄漏。
+- 未指定员工时，base home `~/.novastudio/runtime/<sessionId>/claude-home/` 写入**全部**全局 MCP（`readClaudeMcpServers()`），并传 `--mcp-config`（不传 `--strict-mcp-config`），项目 `.mcp.json` 仍可加载；
+- `@` 员工时，员工 home `~/.novastudio/runtime/<sessionId>/employees/<employeeId>/claude-home/` 通过 `projectEmployeeAssets` 只写入该员工 `enabled` 的服务，并配合 `--strict-mcp-config` 阻断全局 / 项目 MCP 泄漏；
+- 群聊换人只是在同一会话的不同 home 之间切换 `CLAUDE_CONFIG_DIR`，MCP 投影规则与普通聊天相同。
 
 ### 8.2 工作流节点
 
-Claude provider 的 `prepareRun`（`src/main/agents/claude/prepare.ts` 委托 `employees/runtime.ts`）：
+Claude provider 的 `prepareRun`（`src/main/agents/claude/prepare.ts` 委托 `employees/runtime.ts` 的 `syncEmployeeRuntime`）：
 
-1. 读取全局 `readClaudeMcpServers()`；
-2. 遍历员工 `mcpServers` 中 `enabled` 的项（按引用键去重）；
-3. 新版 `assetId` → 从全局配置取定义；
-4. 旧版（无 `assetId`）→ 优先用内联 `command/args/env`，没有内联命令时回退按 `name` 从全局配置取；
-5. 缺失 → warning 并跳过；
+1. `resolveEmployeeMcpServers` 默认读取全局 `readClaudeMcpServers()`；
+2. 遍历员工 `mcpServers` 中 `enabled` 的项（按引用键去重；引用键经 `stripAssetOrigin` 去掉 `claude-global:` 前缀）；
+3. 新版有 `assetId` → 只从全局配置取定义；
+4. 旧版（无 `assetId`）→ 优先用内联 `command/args/env` 生成定义，没有内联命令时回退按 `name` / `command` 从全局配置取；
+5. 缺失 → warning（`assets.main.emp.mcpMissing`）并跳过；
 6. 写 `~/.novastudio/runtime/<employeeId>/mcp.json`：
 
 ```json
@@ -434,16 +478,37 @@ Claude provider 的 `prepareRun`（`src/main/agents/claude/prepare.ts` 委托 `e
 
 `components/mcp/McpView.tsx`：
 
-- 服务卡片：名称、命令 / 端点、传输方式、含密钥、校验状态、使用人数、更新时间；
-- 详情：配置文件路径、使用情况、密钥提示、校验问题；
-- 新建 / 编辑：服务名 + `mcpServers[name]` 的原始 JSON 定义（不再提供 stdio / 远程字段表单）；
-- 删除：提示受影响的员工数；删除后同步移除员工引用；
-- 导入：粘贴 JSON / 选择文件；
-- 打开配置文件。
+- 页面：标题 / 数量、搜索、重新扫描、导入、新建；列表为空时展示空态或加载 / 错误态；
+- 服务卡片：名称、命令 / 端点（stdio 展示 `command + args`，远程展示 `url`）、传输方式标签、含密钥（`hasSecrets`）、校验状态（`problems` 作为 tooltip）、使用人数（`countUsage` 统计启用该服务的员工）、更新时间；
+- 详情 / 编辑抽屉（`McpDrawer`）：配置文件路径、最近更新、使用情况、密钥提示（字面量 / 无或占位符）、校验问题；服务名 + `mcpServers[name]` 的原始 JSON 定义（不再提供 stdio / 远程字段表单）；前端即时提示 JSON 语法 / 服务名规则，字段合法性以主进程为准；
+- 删除：提示受影响的员工数；删除后同步移除员工引用；删除按钮在抽屉底部；
+- 导入：粘贴 JSON / 选择 JSON 文件；
+- 打开配置文件（`mcp:reveal`）；
+- 连接测试：编辑抽屉底部「测试连接」按钮与结果面板（见 9.1）。
 
 员工绑定由 `components/employees/mcp/McpTab.tsx` 直接展示 MCP 库并勾选启用 / 移除；旧版内联绑定标记「旧版内联」，可一键写入 Claude MCP 配置完成迁移。
 
-`components/mcp/presentation.ts` 提供展示辅助（标签、图标、摘要）。
+`components/mcp/presentation.ts` 提供展示辅助（传输方式标签与配色）。
+
+### 9.1 连接测试
+
+编辑抽屉使用**当前未保存的草稿**（服务名 + 原始 JSON 定义）调用 `mcp:test` → `src/main/mcp/probe.ts` 的 `testMcpConnection(name, definition)`；不读写已保存配置、不修改任何状态，只做一次握手与工具枚举。
+
+- 入口与校验：与保存共用 `parseDefinitionInput`，定义非法时直接返回 `{ ok: false, error, elapsedMs }`；`${VAR}` 占位符会在 `command` / `args` / `env` 值 / `url` / `headers` 中按 `process.env` 展开，变量未设置直接报 `mcp.test.err.missingEnv`（避免带着字面量占位符去连）。
+- 统一握手：JSON-RPC `initialize`（`protocolVersion: "2025-06-18"`，`clientInfo: { name: "novastudio", version: "1.0.0" }`）→ `notifications/initialized` → `tools/list`。若 `initialize` 的 `capabilities` 明确没有 `tools`，跳过工具枚举；`tools/list` 首屏遇到 `-32601` 也按无工具处理；按 `nextCursor` 翻页，最多 20 页（`MAX_TOOL_PAGES`），检测到游标重复即停止。
+- 返回 `McpTestResult`：成功时带 `serverName` / `serverVersion`（来自 `serverInfo`）、协商后的 `protocolVersion`、`toolCount`（工具总数）、`tools`（工具名预览，最多 500 个，`MAX_TOOL_NAMES`）、`elapsedMs`；失败时 `ok: false` 并返回已本地化的 `error`（`mcp.test.err.*`）。
+- 超时与清理：单次测试总超时 20 秒（`PROBE_TIMEOUT_MS`）；超时 / 失败主动结束子进程或 abort 请求；SSE / HTTP 响应缓冲上限 2MB。
+- 三种传输：
+  - **stdio**：按平台启动 `[command, ...args]` 子进程（`homedir()` 为 cwd，注入展开后的 env），JSON-RPC 按行经 stdin / stdout 收发；忽略非 JSON 日志行；stderr 只保留尾部，失败时去掉 ANSI 后取最后 1500 字符（`STDERR_TAIL_CHARS`）附加到错误信息；进程退出报 `mcp.test.err.exit`。
+  - **HTTP（Streamable HTTP）**：每次 JSON-RPC 为一次 POST（`accept: application/json, text/event-stream`），捕获 `mcp-session-id` 并在后续请求透传，initialize 后透传协商的 `mcp-protocol-version`；响应可以是 JSON，也可以是 SSE 流（从流中按请求 id 取结果）；HTTP 非 2xx 透出状态码与截断到 300 字的响应体；兼容 202 / 204 通知无响应体。
+  - **SSE（旧版 HTTP+SSE）**：GET 建立 `text/event-stream` 流，等待 `endpoint` 事件并解析为绝对地址；之后把 JSON-RPC POST 到该 endpoint，响应从 SSE 流按 id 回传。
+- 渲染层交互：
+  - 抽屉底部「测试连接」按钮（测试中显示「测试中…」），服务名或定义非法 / 保存中时禁用；点击后清空旧结果并发起请求；
+  - 结果面板位于抽屉正文（编辑区上方）：「连接成功」显示耗时、服务名、版本、协议、工具数，以及工具列表；「连接失败」显示耗时与可换行的错误文本；
+  - 工具数为 0 显示「未暴露工具」；预览工具名数量超过 12 个（`INLINE_TOOL_LIMIT`）时默认折叠，提供「查看全部（N）」/「收起」切换；当总数超过预览数时提示「仅显示前 N 个」；
+  - 修改服务名或 JSON 定义会立即清空旧结果，并递增请求序号丢弃在途请求的返回，避免结果与当前草稿错配。
+
+测试：`tests/mcp.test.ts` 覆盖 `shared/mcp.ts` 的参数 / 键值解析；`tests/mcp-probe.test.ts` 使用本地 fixture 覆盖非法定义拒绝、stdio 握手与列工具、命令无法启动、Streamable HTTP 握手 / 会话头透传 / 鉴权 401、旧版 SSE 从 `endpoint` 事件完成握手。
 
 ---
 
@@ -451,9 +516,13 @@ Claude provider 的 `prepareRun`（`src/main/agents/claude/prepare.ts` 委托 `e
 
 | 功能 | 文件 |
 |---|---|
-| 资产读写 | `src/main/mcp/catalog.ts` |
+| 定义解析 / 校验 / 密钥判断 | `src/main/mcp/definition.ts` |
+| 资产扫描与读写 | `src/main/mcp/catalog.ts` |
+| 连接测试 | `src/main/mcp/probe.ts` |
 | Claude 配置 | `src/main/agents/claude/config.ts` |
 | 运行时投影 | `src/main/agents/claude/prepare.ts`、`chat-runtime.ts`；`src/main/employees/runtime.ts`、`assets.ts` |
-| IPC | `src/main/ipc/handlers/mcp.ts` |
+| IPC | `src/main/ipc/handlers/mcp.ts`；契约 `src/shared/contracts/ipc.ts`（`mcp:*`） |
 | 纯函数 | `src/shared/mcp.ts` |
-| UI | `src/renderer/components/mcp/McpView.tsx`、`presentation.ts` |
+| 类型 | `src/shared/types/assets.ts`（`McpServerAsset`、`McpServerDraft`、`McpTestResult`） |
+| UI | `src/renderer/components/mcp/McpView.tsx`、`presentation.ts`；`src/renderer/components/employees/mcp/McpTab.tsx` |
+| 测试 | `tests/mcp.test.ts`、`tests/mcp-probe.test.ts` |
