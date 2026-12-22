@@ -5,7 +5,7 @@
  * 图标全部来自本地 Fluent Emoji Color 资源，不走网络。
  */
 
-import * as Tabs from "@radix-ui/react-tabs";
+import { Tabs } from "radix-ui";
 import { useMemo, useRef, useState } from "react";
 import { cn } from "../../lib/cn";
 import { SearchInput } from "../ui/SearchInput";

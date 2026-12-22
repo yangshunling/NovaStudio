@@ -7,13 +7,9 @@ import { useTheme } from "../../hooks/useTheme";
 import { FONT_PRESETS, fontFamilyCss } from "../../skins/typography";
 import { ipc } from "../../lib/ipc";
 import { Combobox, type ComboboxOption } from "../ui/Combobox";
+import { OptionChips } from "../ui/OptionChips";
 import { useT } from "../../i18n";
-import {
-  OptionButton,
-  SettingsCard,
-  SettingsPage,
-  SettingsRow,
-} from "./SettingsLayout";
+import { SettingsCard, SettingsPage, SettingsRow } from "./SettingsLayout";
 
 const FONT_SIZE_OPTIONS = [12, 13, 14, 15, 16] as const;
 /** 字体选择器宽度：容下较长字族名 */
@@ -139,33 +135,33 @@ function FontSizeCard() {
         label={t("settings.appearance.fontSize.global")}
         hint={t("settings.appearance.fontSize.globalHint")}
       >
-        <div className="flex flex-wrap justify-end gap-1.5">
-          {FONT_SIZE_OPTIONS.map((size) => (
-            <OptionButton
-              key={size}
-              active={fontSize === size}
-              onClick={() => setFontSize(size)}
-            >
-              {size}px
-            </OptionButton>
-          ))}
-        </div>
+        <OptionChips
+          mode="single"
+          variant="pill"
+          selected={fontSize}
+          items={FONT_SIZE_OPTIONS.map((size) => ({
+            id: size,
+            label: `${size}px`,
+          }))}
+          onSelect={(value) => setFontSize(value as number)}
+          className="justify-end"
+        />
       </SettingsRow>
       <SettingsRow
         label={t("settings.appearance.fontSize.chat")}
         hint={t("settings.appearance.fontSize.chatHint")}
       >
-        <div className="flex flex-wrap justify-end gap-1.5">
-          {FONT_SIZE_OPTIONS.map((size) => (
-            <OptionButton
-              key={size}
-              active={chatFontSize === size}
-              onClick={() => setChatFontSize(size)}
-            >
-              {size}px
-            </OptionButton>
-          ))}
-        </div>
+        <OptionChips
+          mode="single"
+          variant="pill"
+          selected={chatFontSize}
+          items={FONT_SIZE_OPTIONS.map((size) => ({
+            id: size,
+            label: `${size}px`,
+          }))}
+          onSelect={(value) => setChatFontSize(value as number)}
+          className="justify-end"
+        />
       </SettingsRow>
     </SettingsCard>
   );

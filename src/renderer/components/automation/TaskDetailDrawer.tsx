@@ -19,6 +19,7 @@ import {
 import { StreamingIndicator } from "../ui/StreamingIndicator";
 import { AgentPill } from "../ui/AgentPill";
 import { FolderTypeIcon } from "../ui/FolderTypeIcon";
+import { Pill } from "../ui/Pill";
 import { Button } from "../ui/Button";
 import { ipc } from "../../lib/ipc";
 import { timeAgo, toMessage } from "../../lib/utils";
@@ -200,17 +201,15 @@ export function TaskDetailDrawer({ task, onClose }: { task: AutomationTask; onCl
           <p className="mb-2.5 ui-type-item text-text">{task.prompt}</p>
           <div className="flex flex-wrap items-center gap-2 ui-type-sub">
             {project && (
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-border px-1.5 py-0.5 text-text-muted">
-                <FolderTypeIcon size={12} />
+              <Pill variant="neutral" icon={<FolderTypeIcon size={12} />}>
                 {project.name}
-              </span>
+              </Pill>
             )}
             {task.agentId && <AgentPill agents={agents} agentId={task.agentId} />}
             {employee && (
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-border px-1.5 py-0.5 text-text-muted">
-                <UserRound className="h-3 w-3" />
+              <Pill variant="neutral" icon={<UserRound className="h-3 w-3" />}>
                 {employee.name}
-              </span>
+              </Pill>
             )}
             {task.startedAt && (
               <span className="text-text-muted">

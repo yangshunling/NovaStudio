@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuiState } from "@assistant-ui/react";
 import { Check, Copy, RotateCcw } from "lucide-react";
 import { selectCurrentStreaming, useChatStore } from "../../../stores/chat";
-import { copyText } from "../../../lib/clipboard";
+import { useCopyToClipboard } from "../../../hooks/useCopyToClipboard";
 import { toast } from "../../../stores/toast";
 import { toMessage } from "../../../lib/utils";
 import { useT } from "../../../i18n";
@@ -70,27 +70,14 @@ export function CopyMessageButton({ title }: { title: string }) {
       .filter(Boolean)
       .join("\n\n"),
   );
-  const [copied, setCopied] = useState(false);
-  const copiedTimer = useRef<number | null>(null);
-
-  useEffect(
-    () => () => {
-      if (copiedTimer.current !== null) window.clearTimeout(copiedTimer.current);
-    },
-    [],
-  );
+  const { copied, copy: copyToClipboard } = useCopyToClipboard();
 
   if (!text) return null;
 
   const copy = () => {
-    void copyText(text).then((ok) => {
-      if (!ok) {
-        toast.error(t("chat.messages.copyFailedManual"));
-        return;
-      }
-      setCopied(true);
-      if (copiedTimer.current !== null) window.clearTimeout(copiedTimer.current);
-      copiedTimer.current = window.setTimeout(() => setCopied(false), 1600);
+    void copyToClipboard(text, {
+      errorMessage: t("chat.messages.copyFailedManual"),
+      copiedMs: 1600,
     });
   };
 

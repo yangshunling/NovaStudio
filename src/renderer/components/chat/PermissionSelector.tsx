@@ -10,7 +10,7 @@
  *   - Agent 配置里的默认值只决定新会话的初始档位。
  */
 
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { DropdownMenu } from "radix-ui";
 import { useMemo } from "react";
 import {
   ShieldAlert,

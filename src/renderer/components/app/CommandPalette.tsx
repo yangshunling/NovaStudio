@@ -11,7 +11,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Command } from "cmdk";
-import { Search } from "lucide-react";
 import {
   AlarmClock,
   Bot,
@@ -39,6 +38,7 @@ import { requestComposerFocus } from "../../lib/chat-events";
 import { useT } from "../../i18n";
 import type { TranslationKey } from "@shared/i18n";
 import { Modal } from "../ui/Modal";
+import { SearchField } from "../ui/SearchInput";
 
 interface CommandItem {
   id: string;
@@ -225,8 +225,7 @@ export function CommandPalette({
         className="flex flex-col overflow-hidden"
       >
         <div className="flex items-center gap-2 border-b border-border px-4 py-3">
-          <div className="ui-ring h-control-lg flex min-w-0 flex-1 items-center gap-1.5 rounded-input bg-input-bg px-3 text-text">
-            <Search className="h-3.5 w-3.5 shrink-0 text-text-muted" />
+          <SearchField widthClass="min-w-0 flex-1">
             <Command.Input
               autoFocus
               value={query}
@@ -235,7 +234,7 @@ export function CommandPalette({
               placeholder={t("shell.commandPalette.searchPlaceholder")}
               className="min-w-0 flex-1 bg-transparent ui-type-note outline-none placeholder:text-placeholder"
             />
-          </div>
+          </SearchField>
           <kbd className="shrink-0 rounded border border-border bg-surface-2 px-1.5 py-0.5 ui-type-code-sm text-text-muted">
             Esc
           </kbd>

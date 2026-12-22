@@ -13,7 +13,7 @@
  */
 
 import { useMemo, useState } from "react";
-import * as PopoverPrimitive from "@radix-ui/react-popover";
+import { Popover as PopoverPrimitive } from "radix-ui";
 import {
   CalendarDays,
   Inbox,

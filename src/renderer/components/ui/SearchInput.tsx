@@ -12,11 +12,46 @@
  */
 
 import { forwardRef, useImperativeHandle, useRef } from "react";
-import type { KeyboardEventHandler } from "react";
+import type { KeyboardEventHandler, ReactNode } from "react";
 import { Search, X } from "lucide-react";
 import { IconAction } from "./IconAction";
 import { useT } from "../../i18n";
 import { cn } from "../../lib/cn";
+
+/**
+ * 搜索框外壳：圆角输入容器 + 前置搜索图标。
+ *
+ * 供内部是自定义输入组件（如 cmdk 的 Command.Input）的搜索场景复用，
+ * 保证外壳高度 / 描边 / 图标与 SearchInput 一致，只由调用方提供输入节点
+ * 与尾部节点（清除按钮等）。
+ */
+export function SearchField({
+  children,
+  size = "md",
+  widthClass = "w-full",
+  className = "",
+}: {
+  children: ReactNode;
+  /** md：页面 / 面板搜索；sm：下拉菜单内紧凑搜索 */
+  size?: "sm" | "md";
+  widthClass?: string;
+  className?: string;
+}) {
+  return (
+    <div
+      data-slot="search-input"
+      className={cn(
+        "ui-ring flex items-center gap-1.5 rounded-input bg-input-bg text-text",
+        size === "sm" ? "ui-control-sm px-2.5" : "h-control-lg px-3",
+        widthClass,
+        className,
+      )}
+    >
+      <Search className="h-3.5 w-3.5 shrink-0 text-text-muted" />
+      {children}
+    </div>
+  );
+}
 
 interface SearchInputProps {
   value: string;
@@ -51,15 +86,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
     /** 把内部输入框转发给调用方的 ref（清空后需要把焦点还给输入框） */
     useImperativeHandle(ref, () => inputRef.current as HTMLInputElement, []);
     return (
-      <div
-        data-slot="search-input"
-        className={cn(
-          "ui-ring h-control-lg flex items-center gap-1.5 rounded-input bg-input-bg px-3 text-text",
-          widthClass,
-          className,
-        )}
-      >
-        <Search className="h-3.5 w-3.5 shrink-0 text-text-muted" />
+      <SearchField widthClass={widthClass} className={className}>
         <input
           ref={inputRef}
           autoFocus={autoFocus}
@@ -96,7 +123,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
             className="shrink-0 rounded-full text-text-muted hover:text-text"
           />
         )}
-      </div>
+      </SearchField>
     );
   },
 );

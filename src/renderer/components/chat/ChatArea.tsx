@@ -57,7 +57,7 @@ import { AssistantMessageList } from "./AssistantMessageList";
 import { EmojiPicker } from "./EmojiPicker";
 import { ContextGauge } from "./ContextGauge";
 import { useInputHistory } from "../../hooks/useInputHistory";
-import * as PopoverPrimitive from "@radix-ui/react-popover";
+import { Popover as PopoverPrimitive } from "radix-ui";
 import { useComposerSubmit, usePasteNormalizer } from "./useComposer";
 import { fileToInputImage } from "../../lib/image-attachment";
 import { warmEmojiAssets } from "../../lib/emoji-assets";
@@ -80,6 +80,7 @@ import { PageHeader } from "../ui/Page";
 import { TextArea } from "../ui/Field";
 import { IconButton } from "../ui/IconButton";
 import { IconAction } from "../ui/IconAction";
+import { StatusDot } from "../ui/StatusDot";
 import { TextButton } from "../ui/TextButton";
 import { Tooltip } from "../ui/Tooltip";
 import { toast } from "../../stores/toast";
@@ -827,10 +828,9 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                       {queued.length}
                     </span>
                     <span className="flex min-w-0 items-center gap-1.5 ui-type-sub text-text-muted">
-                      <span
-                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                          isBusy ? "ui-breathe bg-accent" : "bg-text-muted"
-                        }`}
+                      <StatusDot
+                        status={isBusy ? "streaming" : "muted"}
+                        size="xs"
                       />
                       <span className="truncate">
                         {isStopping

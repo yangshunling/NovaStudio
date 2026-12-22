@@ -15,7 +15,7 @@
  * 导致 Field 注入的 id / aria-labelledby 失效、折叠时 aria-expanded 仍为 true。
  */
 
-import * as PopoverPrimitive from "@radix-ui/react-popover";
+import { Popover as PopoverPrimitive } from "radix-ui";
 import { Command, useCommandState } from "cmdk";
 import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
 import type {

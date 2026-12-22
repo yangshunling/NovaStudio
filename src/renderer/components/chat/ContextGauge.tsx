@@ -14,7 +14,7 @@
  */
 
 import { useMemo } from "react";
-import * as HoverCard from "@radix-ui/react-hover-card";
+import { HoverCard } from "radix-ui";
 import { useAgentSettings } from "../../stores/agentSettings";
 import { clamp } from "@shared/math";
 import { parseContextWindow, resolveModelContext } from "@shared/model-context";

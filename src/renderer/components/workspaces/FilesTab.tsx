@@ -6,7 +6,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { FolderOpen, RefreshCw, X } from "lucide-react";
+import { FolderOpen, X } from "lucide-react";
 import type { FileEntry, Project } from "@shared/types";
 import type { GitStatusDetail } from "@shared/git";
 import type { FileTab } from "../../stores/fileViewer";
@@ -30,7 +30,8 @@ import { FilePreview } from "../files/FilePreview";
 import { displayStatus } from "./gitUi";
 import { LoadingState } from "../ui/EmptyState";
 import { SearchInput } from "../ui/SearchInput";
-import { IconButton } from "../ui/IconButton";
+import { RefreshButton } from "../ui/RefreshButton";
+import { StatusDot } from "../ui/StatusDot";
 import { IconAction } from "../ui/IconAction";
 import { TextButton } from "../ui/TextButton";
 import { useT } from "../../i18n";
@@ -353,12 +354,8 @@ export function FilesTab({ project, git, request, revision }: FilesTabProps) {
               onChange={setQuery}
               placeholder={t("workspaces.files.filterPlaceholder")}
             />
-            <IconButton
-              icon={
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${isLoadingRoot ? "animate-spin" : ""}`}
-                />
-              }
+            <RefreshButton
+              loading={isLoadingRoot}
               label={t("workspaces.files.refreshTree")}
               size="sm"
               tone="muted"
@@ -545,10 +542,11 @@ function PreviewTabs({
               <FileTypeIcon name={tab.name} size={14} />
               <span className="ws-preview-name">{tab.name}</span>
               {dirty && (
-                <span
-                  aria-label={t("workspaces.files.unsaved")}
+                <StatusDot
+                  status="active"
+                  size="xs"
+                  label={t("workspaces.files.unsaved")}
                   title={t("workspaces.files.unsavedTitle")}
-                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
                 />
               )}
             </button>

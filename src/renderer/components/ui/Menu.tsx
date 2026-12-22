@@ -10,7 +10,7 @@
  * Esc / 外部点击关闭全部由 Radix 负责。
  */
 
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { DropdownMenu } from "radix-ui";
 import { useRef } from "react";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";

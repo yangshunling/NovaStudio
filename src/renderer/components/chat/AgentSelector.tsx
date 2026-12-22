@@ -11,7 +11,7 @@
  * 负责；展示数据全部来自 AgentInfo（manifest + 检测状态），不硬编码具体 Agent。
  */
 
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { DropdownMenu } from "radix-ui";
 import { Bot, Check, Lock, AlertCircle } from "lucide-react";
 import { SELECTOR_MENU_CLASS, SelectorChevron } from "../ui/SelectorMenu";
 import { ToolbarChip } from "../ui/ToolbarChip";

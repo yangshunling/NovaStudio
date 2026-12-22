@@ -13,6 +13,7 @@ import { Button } from "../../ui/Button";
 import { TextButton } from "../../ui/TextButton";
 import { EmptyState, LoadingState } from "../../ui/EmptyState";
 import { Page } from "../../ui/Page";
+import { StatusDot } from "../../ui/StatusDot";
 import { useChatStore } from "../../../stores/chat";
 import { ACTIVE_RUN_STATUSES } from "../../../lib/workflow/status";
 import type {
@@ -399,7 +400,7 @@ export function WorkflowRunView({
               <TextButton
                 tone="plain"
                 onClick={scrollToLatest}
-                icon={<span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />}
+                icon={<StatusDot status="active" size="xs" />}
                 className="ui-glass-strong ui-ring ui-depth absolute bottom-4 right-4 z-20 gap-1.5 rounded-full px-3 py-1.5 text-text-secondary hover:text-text"
               >
                 {t("workflows.runView.pausedFollow")}

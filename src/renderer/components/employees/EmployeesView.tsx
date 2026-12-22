@@ -17,6 +17,7 @@ import { Button } from "../ui/Button";
 import { RefreshButton } from "../ui/RefreshButton";
 import { SearchInput } from "../ui/SearchInput";
 import { Toggle } from "../ui/Toggle";
+import { Pill } from "../ui/Pill";
 import { Tooltip } from "../ui/Tooltip";
 import { ipc } from "../../lib/ipc";
 import { toEmployeeDraft } from "../../lib/employee-draft";
@@ -277,12 +278,10 @@ function UsageChip({
           : tr("assets.empView.bound", { count, label })
       }
     >
-      <span
-        tabIndex={0}
-        className={`inline-flex items-center gap-1 rounded-md border bg-transparent px-1.5 py-0.5 ui-type-sub ${USAGE_TONES[tone]}`}
-      >
-        <Icon className="h-3 w-3" />
-        {count} {label}
+      <span tabIndex={0} className="inline-flex">
+        <Pill toneClassName={USAGE_TONES[tone]} icon={<Icon className="h-3 w-3" />}>
+          {count} {label}
+        </Pill>
       </span>
     </Tooltip>
   );

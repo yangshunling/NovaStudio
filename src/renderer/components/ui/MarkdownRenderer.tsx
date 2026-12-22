@@ -13,7 +13,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   memo,
 } from "react";
@@ -26,8 +25,7 @@ import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import { Check, Copy } from "lucide-react";
 import { stripPreTag } from "../../lib/utils";
-import { copyText } from "../../lib/clipboard";
-import { toast } from "../../stores/toast";
+import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useSkin } from "../../hooks/useTheme";
 import { useT } from "../../i18n";
 import { ipc } from "../../lib/ipc";
@@ -179,28 +177,15 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
   const streaming = useContext(MarkdownStreamingContext);
   const [highlighted, setHighlighted] = useState<string | null>(null);
   /*
-   * 复制按钮的成功态由本地状态持有：代码块在流式期间会被反复渲染，
-   * 但复制反馈只需要持续一瞬，交给 setTimeout 复位即可。
+   * 复制按钮的成功态由 useCopyToClipboard 持有一瞬后复位：
+   * 代码块在流式期间会被反复渲染，但复制反馈不需要持久保留。
    */
-  const [copied, setCopied] = useState(false);
-  const copiedTimer = useRef<number | null>(null);
-
-  useEffect(
-    () => () => {
-      if (copiedTimer.current !== null) window.clearTimeout(copiedTimer.current);
-    },
-    [],
-  );
+  const { copied, copy: copyToClipboard } = useCopyToClipboard();
 
   const copy = () => {
-    void copyText(code).then((ok) => {
-      if (!ok) {
-        toast.error(t("shell.markdown.copyFailed"));
-        return;
-      }
-      setCopied(true);
-      if (copiedTimer.current !== null) window.clearTimeout(copiedTimer.current);
-      copiedTimer.current = window.setTimeout(() => setCopied(false), 1600);
+    void copyToClipboard(code, {
+      errorMessage: t("shell.markdown.copyFailed"),
+      copiedMs: 1600,
     });
   };
 

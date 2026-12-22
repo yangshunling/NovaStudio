@@ -10,7 +10,7 @@
  * 只改会话记录，不写回 settings.json：全局默认仍然由 Agent 配置页维护。
  */
 
-import * as PopoverPrimitive from "@radix-ui/react-popover";
+import { Popover as PopoverPrimitive } from "radix-ui";
 import { Command } from "cmdk";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Boxes, Check } from "lucide-react";

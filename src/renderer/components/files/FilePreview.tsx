@@ -18,7 +18,6 @@ import {
   FileCode2,
   FolderOpen,
   Pencil,
-  RotateCw,
   X,
 } from "lucide-react";
 import type {
@@ -42,6 +41,7 @@ import { subtitleFormatOf, srtToVtt } from "../../lib/subtitles";
 import { Button } from "../ui/Button";
 import { FileTypeIcon } from "../ui/FileTypeIcon";
 import { IconButton } from "../ui/IconButton";
+import { RefreshButton } from "../ui/RefreshButton";
 import { TextButton } from "../ui/TextButton";
 import { PageHeader } from "../ui/Page";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
@@ -635,8 +635,8 @@ export function FilePreview({
               />
             )}
             {!editing && (
-              <IconButton
-                icon={<RotateCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />}
+              <RefreshButton
+                loading={loading}
                 label={t("workspaces.filePreview.reread")}
                 tone="muted"
                 onClick={() => setReloadKey((value) => value + 1)}

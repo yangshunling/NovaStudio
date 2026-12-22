@@ -6,6 +6,7 @@
  */
 
 import { useT } from "../../i18n";
+import { StatusDot } from "./StatusDot";
 
 export function StreamingIndicator() {
   const t = useT();
@@ -14,10 +15,7 @@ export function StreamingIndicator() {
       className="flex items-center gap-2 px-1 ui-type-item text-text-muted"
       role="status"
     >
-      <span
-        className="ui-breathe h-1.5 w-1.5 rounded-full bg-accent"
-        aria-hidden
-      />
+      <StatusDot status="streaming" size="xs" />
       <span>{t("shell.running")}</span>
     </div>
   );

@@ -18,7 +18,7 @@ import {
   SECTION_TITLE_CLASS,
 } from "./constants";
 import { IntegerField } from "./IntegerField";
-import { Segmented } from "./Segmented";
+import { OptionChips } from "../../ui/OptionChips";
 
 // ============================================================================
 // 节点配置浮层
@@ -226,15 +226,22 @@ function NodeInspector({
             <p className={SECTION_TITLE_CLASS}>
               {t("workflows.editor.inspector.failureStrategy")}
             </p>
-            <Segmented
-              value={node.config.failureStrategy}
-              options={FAILURE_OPTIONS.map((item) => ({
-                value: item.value,
-                label: t(item.labelKey),
-                icon: item.icon,
-              }))}
-              onChange={(value) =>
-                onPatch(node.id, {}, { failureStrategy: value })
+            <OptionChips
+              mode="single"
+              variant="segmented"
+              selected={node.config.failureStrategy}
+              items={FAILURE_OPTIONS.map((item) => {
+                const Icon = item.icon;
+                return {
+                  id: item.value,
+                  label: t(item.labelKey),
+                  icon: <Icon className="h-4 w-4 shrink-0" />,
+                };
+              })}
+              onSelect={(value) =>
+                onPatch(node.id, {}, {
+                  failureStrategy: value as WorkflowNode["config"]["failureStrategy"],
+                })
               }
             />
             <p className="mt-2 ui-type-note text-text-muted">
@@ -272,14 +279,23 @@ function NodeInspector({
             <p className={SECTION_TITLE_CLASS}>
               {t("workflows.editor.inspector.reviewGate")}
             </p>
-            <Segmented
-              value={node.config.reviewMode}
-              options={REVIEW_OPTIONS.map((item) => ({
-                value: item.value,
-                label: t(item.labelKey),
-                icon: item.icon,
-              }))}
-              onChange={(value) => onPatch(node.id, {}, { reviewMode: value })}
+            <OptionChips
+              mode="single"
+              variant="segmented"
+              selected={node.config.reviewMode}
+              items={REVIEW_OPTIONS.map((item) => {
+                const Icon = item.icon;
+                return {
+                  id: item.value,
+                  label: t(item.labelKey),
+                  icon: <Icon className="h-4 w-4 shrink-0" />,
+                };
+              })}
+              onSelect={(value) =>
+                onPatch(node.id, {}, {
+                  reviewMode: value as WorkflowNode["config"]["reviewMode"],
+                })
+              }
             />
             <p className="mt-2 ui-type-note text-text-muted">
               {

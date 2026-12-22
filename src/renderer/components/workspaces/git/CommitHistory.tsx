@@ -2,7 +2,7 @@
  * Git 面板左侧的最近提交历史：提交图、悬浮信息卡与提交文件清单。
  */
 
-import * as HoverCard from "@radix-ui/react-hover-card";
+import { HoverCard } from "radix-ui";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronDown,

@@ -11,7 +11,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlarmClock,
-  AlertTriangle,
   Clock,
   Pencil,
   Play,
@@ -37,7 +36,9 @@ import { Page, PageBody, PageHeader } from "../ui/Page";
 import { CARD_FOOTER, CARD_TITLE, cardIconTile } from "../ui/cardStyles";
 import { CARD_BASE } from "../asset/AssetUi";
 import { Tooltip } from "../ui/Tooltip";
+import { StatusDot } from "../ui/StatusDot";
 import { OptionChips } from "../ui/OptionChips";
+import { Notice } from "../ui/Notice";
 import { Pill } from "../ui/Pill";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
@@ -555,12 +556,7 @@ function TriggerCard({
                 enabled ? "text-accent" : "text-text-muted"
               }`}
             >
-              <span
-                aria-hidden
-                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                  enabled ? "bg-accent" : "bg-text-muted/30"
-                }`}
-              />
+              <StatusDot status={enabled ? "active" : "faint"} size="xs" />
               {statusText}
             </span>
             <span aria-hidden className="shrink-0 text-text-faint">
@@ -615,15 +611,14 @@ function TriggerCard({
       </div>
 
       {trigger.lastError && (
-        <p
-          role="alert"
-          className="relative mt-2 flex items-start gap-1.5 rounded-lg bg-error-bg px-2.5 py-1.5 ui-type-note text-error"
+        <Notice
+          tone="error"
+          size="sm"
+          className="mt-2"
+          bodyClassName="line-clamp-2 break-words"
         >
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span className="line-clamp-2 min-w-0 break-words">
-            {t("triggers.lastError", { error: trigger.lastError })}
-          </span>
-        </p>
+          {t("triggers.lastError", { error: trigger.lastError })}
+        </Notice>
       )}
 
       {/* 已绑定的工作流：直接显示在卡片上，不用点开绑定弹窗才能确认 */}

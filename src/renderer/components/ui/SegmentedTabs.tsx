@@ -6,7 +6,7 @@
  * 键盘方向键 / Home / End、roving tabindex 与 ARIA 由 Radix Tabs 负责。
  */
 
-import * as Tabs from "@radix-ui/react-tabs";
+import { Tabs } from "radix-ui";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";

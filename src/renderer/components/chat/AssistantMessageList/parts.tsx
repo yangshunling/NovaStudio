@@ -13,7 +13,6 @@ import {
   type ToolCallMessagePartProps,
 } from "@assistant-ui/react";
 import {
-  AlertTriangle,
   Bug,
   Check,
   ChevronRight,
@@ -27,7 +26,9 @@ import { Collapsible } from "../../ui/Collapsible";
 import { Spinner } from "../../ui/Spinner";
 import { Button } from "../../ui/Button";
 import { IconAction } from "../../ui/IconAction";
+import { Notice } from "../../ui/Notice";
 import { extractFileChanges } from "../../../lib/tool-diff";
+import { useCopyToClipboard } from "../../../hooks/useCopyToClipboard";
 import { markdownInterval, useThrottledValue } from "../../../hooks/useThrottledValue";
 import { ToolCallCard } from "../ToolCallCard";
 import { ThinkingCard } from "../ThinkingCard";
@@ -35,7 +36,6 @@ import { SubagentGroup } from "../SubagentGroup";
 import { type SubagentRun } from "../../../lib/subagent-runs";
 import { useT } from "../../../i18n";
 import { useAppSettingsStore } from "../../../hooks/useAppSettings";
-import { copyText } from "../../../lib/clipboard";
 import { toast } from "../../../stores/toast";
 import { toMessage } from "../../../lib/utils";
 import {
@@ -311,45 +311,44 @@ function ErrorPart(props: DataMessagePartProps<{ message: string }>) {
       .finally(() => setRetrying(false));
   };
 
+  const { copy: copyToClipboard } = useCopyToClipboard();
   const copy = () => {
-    void copyText(props.data.message).then((ok) => {
-      if (ok) toast.success(t("chat.messages.errorCopied"));
-      else toast.error(t("chat.messages.copyFailed"));
+    void copyToClipboard(props.data.message, {
+      successMessage: t("chat.messages.errorCopied"),
+      errorMessage: t("chat.messages.copyFailed"),
     });
   };
 
   return (
-    <div className="flex items-start gap-2.5 rounded-xl border border-error/30 bg-error-bg/70 px-3 py-2 ui-type-body text-error">
-      <Bug className="mt-0.5 h-4 w-4 shrink-0" />
-      <span className="min-w-0 flex-1 whitespace-pre-wrap">
-        {props.data.message}
-      </span>
-      <span className="flex shrink-0 items-center gap-0.5">
-        <IconAction
-          icon={<RotateCcw className="h-3.5 w-3.5" />}
-          label={t("chat.messages.retryTurn")}
-          tone="error"
-          size="xs"
-          disabled={retrying}
-          onClick={retry}
-        />
-        <IconAction
-          icon={<Copy className="h-3.5 w-3.5" />}
-          label={t("chat.messages.copyError")}
-          tone="error"
-          size="xs"
-          onClick={copy}
-        />
-      </span>
-    </div>
+    <Notice
+      tone="error"
+      icon={<Bug />}
+      bodyClassName="whitespace-pre-wrap"
+      action={
+        <>
+          <IconAction
+            icon={<RotateCcw className="h-3.5 w-3.5" />}
+            label={t("chat.messages.retryTurn")}
+            tone="error"
+            size="xs"
+            disabled={retrying}
+            onClick={retry}
+          />
+          <IconAction
+            icon={<Copy className="h-3.5 w-3.5" />}
+            label={t("chat.messages.copyError")}
+            tone="error"
+            size="xs"
+            onClick={copy}
+          />
+        </>
+      }
+    >
+      {props.data.message}
+    </Notice>
   );
 }
 
 function WarningPart(props: DataMessagePartProps<{ message: string }>) {
-  return (
-    <div className="flex items-start gap-2.5 rounded-xl border border-border bg-surface-2/40 px-3 py-2 ui-type-body text-text-secondary">
-      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
-      <span className="min-w-0">{props.data.message}</span>
-    </div>
-  );
+  return <Notice tone="warning">{props.data.message}</Notice>;
 }

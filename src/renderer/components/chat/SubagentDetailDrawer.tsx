@@ -12,7 +12,9 @@ import type { AgentEvent } from "@shared/types";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { Drawer, DrawerBody, DrawerCloseButton, DrawerHeader } from "../ui/Drawer";
+import { Notice } from "../ui/Notice";
 import { Spinner } from "../ui/Spinner";
+import { StatusDot } from "../ui/StatusDot";
 import { StreamingMarkdown } from "../ui/MarkdownRenderer";
 import { SubagentTranscript } from "./SubagentTranscript";
 import {
@@ -98,6 +100,12 @@ export function SubagentDetailDrawer({
    * 不会受消息列表层叠上下文 / transform 动画影响。
    */
   const tone = SUBAGENT_STATUS_TONE[run.status];
+  const dotStatus =
+    run.status === "running"
+      ? "active"
+      : run.status === "completed"
+        ? "success"
+        : "error";
 
   return (
     <Drawer
@@ -148,10 +156,7 @@ export function SubagentDetailDrawer({
                {run.result && (
           <section>
             <h3 className="mb-1.5 flex items-center gap-1.5 ui-type-label text-text-secondary">
-              <span
-                aria-hidden
-                className={`inline-block h-1.5 w-1.5 rounded-full ${tone.dot}`}
-              />
+              <StatusDot status={dotStatus} size="xs" />
               {t("chat.subagent.result")}
             </h3>
             <div
@@ -193,10 +198,7 @@ export function SubagentDetailDrawer({
 
         <section>
           <h3 className="mb-1.5 flex items-center gap-1.5 ui-type-label text-text-secondary">
-            <span
-              aria-hidden
-              className={`inline-block h-1.5 w-1.5 rounded-full ${tone.dot}`}
-            />
+            <StatusDot status={dotStatus} size="xs" />
             {t("chat.subagent.process")}
           </h3>
           {loading ? (
@@ -205,9 +207,9 @@ export function SubagentDetailDrawer({
               {t("chat.subagent.loadingTranscript")}
             </div>
           ) : error ? (
-            <div className="rounded-lg border border-error/30 bg-error-bg/50 px-3 py-2 ui-type-note text-error">
+            <Notice tone="error" size="sm" icon={null}>
               {t("chat.subagent.loadFailed")}: {error}
-            </div>
+            </Notice>
           ) : events.length === 0 ? (
             <p className="py-3 ui-type-note text-text-muted">
               {t("chat.subagent.noTranscript")}

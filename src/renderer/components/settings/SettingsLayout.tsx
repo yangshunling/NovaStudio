@@ -86,29 +86,3 @@ export function SettingsRow({
     </div>
   );
 }
-
-/** 设置里的小号选项按钮（字号 / 预设值这类分段选择） */
-export function OptionButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={`ui-press rounded-md border px-2.5 py-1 ui-type-note transition-colors ${
-        active
-          ? "border-accent/30 bg-accent-soft font-medium text-accent"
-          : "border-border bg-transparent text-text-secondary hover:bg-surface-hover hover:text-text"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}

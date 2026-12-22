@@ -11,6 +11,7 @@ import {
 import type { AgentInfo } from "@shared/contracts/agent";
 import { Button } from "../../ui/Button";
 import { Pill } from "../../ui/Pill";
+import { Notice } from "../../ui/Notice";
 import { Collapsible } from "../../ui/Collapsible";
 import { Spinner } from "../../ui/Spinner";
 import { useT } from "../../../i18n";
@@ -130,17 +131,15 @@ export function AgentInstallView({
         </div>
 
         {install.error && (
-          <div className="mt-4 flex items-start gap-2 rounded-xl border border-error/30 bg-error-bg px-3.5 py-3 text-left">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-error" />
-            <div className="min-w-0">
-              <p className="ui-type-note font-medium text-error">
-                {t("agents.install.notCompleted")}
-              </p>
-              <p className="mt-0.5 ui-type-sub text-text-secondary">
-                {install.error}
-              </p>
-            </div>
-          </div>
+          <Notice
+            tone="error"
+            icon={<AlertCircle />}
+            title={t("agents.install.notCompleted")}
+            className="mt-4 px-3.5 py-3 text-left"
+            bodyClassName="text-text-secondary"
+          >
+            {install.error}
+          </Notice>
         )}
 
         {(install.installing || install.log) && (

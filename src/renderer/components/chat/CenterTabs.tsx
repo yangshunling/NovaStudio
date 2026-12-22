@@ -22,6 +22,7 @@ import { useTerminalStore } from "../../stores/terminal";
 import { FileTypeIcon } from "../ui/FileTypeIcon";
 import { Tooltip } from "../ui/Tooltip";
 import { IconAction } from "../ui/IconAction";
+import { StatusDot } from "../ui/StatusDot";
 import { Input } from "../ui/Field";
 import { MenuItem } from "../ui/Menu";
 import { TabActionsMenu, tabPointerHandlers } from "../ui/TabContextMenu";
@@ -237,10 +238,11 @@ export function CenterTabs() {
                   <FileTypeIcon name={tab.name} size={14} />
                   <span className="truncate ui-type-note">{tab.name}</span>
                   {isFileTabDirty(tab.id) && (
-                    <span
-                      aria-label={t("chat.tabs.unsaved")}
+                    <StatusDot
+                      status="active"
+                      size="xs"
+                      label={t("chat.tabs.unsaved")}
                       title={t("chat.tabs.unsavedTitle")}
-                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
                     />
                   )}
                 </button>
@@ -298,8 +300,10 @@ export function CenterTabs() {
                     className="flex min-w-0 flex-1 items-center gap-1.5 px-2 text-left"
                   >
                     <SquareTerminal className="h-3.5 w-3.5 shrink-0" />
-                    <span
-                      aria-label={
+                    <StatusDot
+                      status={exited !== null ? "muted" : "success"}
+                      size="xs"
+                      label={
                         exited !== null
                           ? t("chat.tabs.exited")
                           : t("chat.tabs.running")
@@ -309,9 +313,6 @@ export function CenterTabs() {
                           ? t("chat.tabs.exitedTooltip", { code: exited })
                           : t("chat.tabs.runningTooltip")
                       }
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                        exited !== null ? "bg-text-muted" : "bg-success"
-                      }`}
                     />
                     <span className="truncate ui-type-note">{tab.name}</span>
                   </button>
