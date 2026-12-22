@@ -30,7 +30,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.groups.workbench": "Workbench",
   "sidebar.groups.automation": "Automation",
   "sidebar.groups.assets": "Assets",
-  "sidebar.groups.agent": "Agent",
+  "sidebar.groups.agent": "Runtime",
   "sidebar.items.sessions": "Sessions",
   "sidebar.items.todos": "To-dos",
   "sidebar.items.workspaces": "Workspace",

@@ -32,12 +32,14 @@ import {
 import { ipc } from "../../lib/ipc";
 import { copyText } from "../../lib/clipboard";
 import { useIpcSubscription } from "../../hooks/useIpcSubscription";
+import { usePersistentState } from "../../hooks/usePersistentState";
+import { KEY_WEEKLY_REPORT_FORMAT } from "../../storage";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
 import { Button } from "../ui/Button";
 import { CloseButton } from "../ui/CloseButton";
 import { EmptyState, ErrorState } from "../ui/EmptyState";
-import { TextInput } from "../ui/Field";
+import { TextArea, TextInput } from "../ui/Field";
 import { MarkdownRenderer } from "../ui/MarkdownRenderer";
 import { OptionChips } from "../ui/OptionChips";
 import { Spinner } from "../ui/Spinner";
@@ -50,15 +52,53 @@ import type { TranslationKey } from "@shared/i18n";
 const PERIOD_OPTIONS: { id: ReportPeriod; labelKey: TranslationKey }[] = [
   { id: "this-week", labelKey: "todos.report.period.thisWeek" },
   { id: "last-week", labelKey: "todos.report.period.lastWeek" },
-  { id: "last-7", labelKey: "todos.report.period.last7" },
+  { id: "this-month", labelKey: "todos.report.period.thisMonth" },
   { id: "custom", labelKey: "todos.report.period.custom" },
 ];
 
-const STYLE_OPTIONS: { id: ReportStyle; labelKey: TranslationKey }[] = [
+type ReportFormatChoice = ReportStyle | "custom";
+
+const FORMAT_OPTIONS: { id: ReportFormatChoice; labelKey: TranslationKey }[] = [
   { id: "concise", labelKey: "todos.report.style.concise" },
   { id: "formal", labelKey: "todos.report.style.formal" },
   { id: "executive", labelKey: "todos.report.style.executive" },
+  { id: "custom", labelKey: "todos.report.format.custom" },
 ];
+
+const FORMAT_CHOICES: readonly ReportFormatChoice[] = [
+  "concise",
+  "formal",
+  "executive",
+  "custom",
+];
+
+interface ReportFormatState {
+  mode: ReportFormatChoice;
+  template: string;
+}
+
+const DEFAULT_FORMAT_STATE: ReportFormatState = {
+  mode: "formal",
+  template: "",
+};
+
+/** 兼容旧缓存：standard 映射到 formal，其它已知值原样保留 */
+function parseFormatState(raw: string): ReportFormatState {
+  try {
+    const parsed = JSON.parse(raw) as Partial<ReportFormatState> | null;
+    const mode =
+      parsed?.mode === "custom" ||
+      (parsed?.mode && FORMAT_CHOICES.includes(parsed.mode as ReportFormatChoice))
+        ? (parsed.mode as ReportFormatChoice)
+        : "formal";
+    return {
+      mode,
+      template: typeof parsed?.template === "string" ? parsed.template : "",
+    };
+  } catch {
+    return DEFAULT_FORMAT_STATE;
+  }
+}
 
 type Status = "idle" | "running" | "done" | "error";
 
@@ -78,7 +118,14 @@ export function WeeklyReportPanel({ todos, onClose }: WeeklyReportPanelProps) {
   const [period, setPeriod] = useState<ReportPeriod>("this-week");
   const [customStart, setCustomStart] = useState<number | null>(null);
   const [customEnd, setCustomEnd] = useState<number | null>(null);
-  const [style, setStyle] = useState<ReportStyle>(DEFAULT_REPORT_OPTIONS.style);
+  const [formatState, setFormatState] = usePersistentState<ReportFormatState>(
+    KEY_WEEKLY_REPORT_FORMAT,
+    DEFAULT_FORMAT_STATE,
+    { parse: parseFormatState },
+  );
+  const formatMode = formatState.mode;
+  const customFormat = formatState.template.trim();
+  const formatMissing = formatMode === "custom" && !customFormat;
 
   const [status, setStatus] = useState<Status>("idle");
   const [markdown, setMarkdown] = useState("");
@@ -95,8 +142,14 @@ export function WeeklyReportPanel({ todos, onClose }: WeeklyReportPanelProps) {
   const running = status === "running";
 
   const options = useMemo<WeeklyReportOptions>(
-    () => ({ ...DEFAULT_REPORT_OPTIONS, style }),
-    [style],
+    () => ({
+      ...DEFAULT_REPORT_OPTIONS,
+      style: formatMode === "custom" ? "formal" : formatMode,
+      ...(formatMode === "custom" && customFormat
+        ? { format: customFormat }
+        : {}),
+    }),
+    [formatMode, customFormat],
   );
 
   const range = useMemo(
@@ -185,6 +238,13 @@ export function WeeklyReportPanel({ todos, onClose }: WeeklyReportPanelProps) {
     if (running) return;
     setError("");
     setExported(false);
+
+    if (formatMissing) {
+      setMarkdown("");
+      setError(t("todos.report.formatEmpty"));
+      setStatus("error");
+      return;
+    }
 
     if (bundle.entries.length === 0) {
       // 不能保留上一周期的结果：复制 / 导出必须不可用
@@ -374,26 +434,60 @@ export function WeeklyReportPanel({ todos, onClose }: WeeklyReportPanelProps) {
       )}
 
       <div className="mt-3 shrink-0 ui-type-note font-semibold text-text-secondary">
-        {t("todos.report.styleLabel")}
+        {t("todos.report.formatLabel")}
       </div>
       <OptionChips
         mode="single"
         variant="choice"
         showCheck
         className="mt-2 gap-2"
-        items={STYLE_OPTIONS.map((option) => ({
+        items={FORMAT_OPTIONS.map((option) => ({
           id: option.id,
           label: t(option.labelKey),
         }))}
-        selected={style}
-        onSelect={(id) => setStyle(id as ReportStyle)}
+        selected={formatMode}
+        onSelect={(id) =>
+          setFormatState((prev) => ({
+            ...prev,
+            mode: id as ReportFormatChoice,
+          }))
+        }
       />
+      {formatMode === "custom" && (
+        <div className="mt-2 shrink-0">
+          <TextArea
+            value={formatState.template}
+            onChange={(event) =>
+              setFormatState((prev) => ({
+                ...prev,
+                template: event.target.value,
+              }))
+            }
+            placeholder={t("todos.report.formatPlaceholder")}
+            aria-label={t("todos.report.formatLabel")}
+            aria-invalid={formatMissing || undefined}
+            rows={4}
+            spellCheck={false}
+            className="resize-none"
+          />
+          <p
+            className={`mt-1 ui-type-sub ${
+              formatMissing ? "text-error" : "text-text-muted"
+            }`}
+          >
+            {formatMissing
+              ? t("todos.report.formatEmpty")
+              : t("todos.report.formatHint")}
+          </p>
+        </div>
+      )}
 
       <Button
         variant="primary"
         size="md"
         className="mt-4 w-full shrink-0"
         loading={running}
+        disabled={formatMissing}
         icon={<Sparkles className="h-4 w-4" />}
         onClick={() => void generate()}
       >

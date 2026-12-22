@@ -21,7 +21,7 @@ import {
 // ============================================================================
 
 /** 周期选项 */
-export type ReportPeriod = "this-week" | "last-week" | "last-7" | "custom";
+export type ReportPeriod = "this-week" | "last-week" | "this-month" | "custom";
 
 /** 周报口径：决定 prompt 的组织方式与字数要求 */
 export type ReportStyle = "concise" | "formal" | "executive";
@@ -34,6 +34,11 @@ export interface WeeklyReportOptions {
   /** 包含没有截止日期的未完成项（只在生成当前周期时通常有意义） */
   includeUndated: boolean;
   style: ReportStyle;
+  /**
+   * 自定义输出格式（Markdown 结构或排版要求）。
+   * 留空 / 缺省时使用内置标准格式；支持 {{range}} / {{start}} / {{end}} 占位符。
+   */
+  format?: string;
 }
 
 /** 半开区间 [start, end)：end 为周期最后一刻的下一毫秒 */
@@ -86,7 +91,7 @@ const REPORT_TAG = "周报";
  *
  * - 本周：周一 00:00 起，共 7 天
  * - 上周：上周一 00:00 起，共 7 天
- * - 最近 7 天：含今天在内的 7 个自然日
+ * - 本月：本月 1 日 00:00 起，至下月 1 日 00:00
  * - 自定义：起止日期都按本地 0 点处理，结束日当天包含在内
  */
 export function resolveReportRange(
@@ -99,9 +104,12 @@ export function resolveReportRange(
   switch (period) {
     case "last-week":
       return { start: addDays(monday, -7), end: monday };
-    case "last-7": {
-      const today = startOfDay(now);
-      return { start: addDays(today, -6), end: addDays(today, 1) };
+    case "this-month": {
+      const date = new Date(now);
+      return {
+        start: new Date(date.getFullYear(), date.getMonth(), 1).getTime(),
+        end: new Date(date.getFullYear(), date.getMonth() + 1, 1).getTime(),
+      };
     }
     case "custom": {
       const start = startOfDay(customStart ?? monday);
@@ -240,6 +248,27 @@ function renderSection(entries: ReportEntry[], locale: Locale): string {
 }
 
 /**
+ * 展开自定义格式里的占位符：{{range}} / {{start}} / {{end}}。
+ * 未识别的占位符保持原样，交给用户自行决定是否保留。
+ */
+export function renderCustomReportFormat(
+  template: string,
+  range: ReportRange,
+): string {
+  const start = formatYmd(range.start);
+  const end = formatYmd(range.end - 1);
+  return template.replace(
+    /\{\{\s*(range|start|end)\s*\}\}/gi,
+    (_, token: string) => {
+      const key = token.toLowerCase();
+      if (key === "start") return start;
+      if (key === "end") return end;
+      return `${formatMonthDay(range.start)} - ${formatMonthDay(range.end - 1)}`;
+    },
+  );
+}
+
+/**
  * 组装一次性生成用的 prompt。
  *
  * 只传结构化素材，不让模型自己推断周期或去读数据库；同时明确禁止工具调用，
@@ -255,6 +284,8 @@ export function buildWeeklyReportPrompt(
     range.end - 1,
     locale,
   )}`;
+  const customFormat =
+    typeof options.format === "string" ? options.format.trim() : "";
 
   const instructions = [
     translate(locale, "todos.report.prompt.role"),
@@ -273,28 +304,58 @@ export function buildWeeklyReportPrompt(
     translate(locale, "todos.report.prompt.rule2"),
     translate(locale, "todos.report.prompt.rule3"),
     translate(locale, "todos.report.prompt.rule4"),
-    translate(locale, "todos.report.prompt.rule5"),
-    translate(locale, "todos.report.prompt.rule6"),
-    ...STYLE_RULES[options.style].map(
-      (ruleKey, index) => `${7 + index}. ${translate(locale, ruleKey)}`,
-    ),
-    translate(locale, "todos.report.prompt.titleRule", { range: titleRange }),
-    "",
-    translate(locale, "todos.report.prompt.refStructure"),
-    translate(locale, "todos.report.prompt.titleTemplate", {
-      range: titleRange,
-    }),
-    translate(locale, "todos.report.prompt.completedHeading"),
-    translate(locale, "todos.report.prompt.sectionPlaceholder"),
-    translate(locale, "todos.report.prompt.itemPlaceholder"),
-    "",
-    translate(locale, "todos.report.prompt.pendingHeading"),
-    translate(locale, "todos.report.prompt.sectionPlaceholder"),
-    translate(locale, "todos.report.prompt.itemPlaceholder"),
+  ];
+
+  if (customFormat) {
+    // 自定义格式接管标题 / 分节 / 条目写法，标准结构规则不再生效
+    instructions.push(
+      translate(locale, "todos.report.prompt.ruleCustomFormat"),
+    );
+  } else {
+    instructions.push(
+      translate(locale, "todos.report.prompt.rule5"),
+      translate(locale, "todos.report.prompt.rule6"),
+    );
+  }
+
+  // 自定义格式完全接管版式，不再叠加预置文风要求
+  if (!customFormat) {
+    STYLE_RULES[options.style].forEach((ruleKey, index) => {
+      instructions.push(`${7 + index}. ${translate(locale, ruleKey)}`);
+    });
+  }
+
+  if (customFormat) {
+    instructions.push(
+      "",
+      translate(locale, "todos.report.prompt.customFormatDivider"),
+      translate(locale, "todos.report.prompt.customFormatBlock", {
+        body: renderCustomReportFormat(customFormat, range),
+      }),
+    );
+  } else {
+    instructions.push(
+      translate(locale, "todos.report.prompt.titleRule", { range: titleRange }),
+      "",
+      translate(locale, "todos.report.prompt.refStructure"),
+      translate(locale, "todos.report.prompt.titleTemplate", {
+        range: titleRange,
+      }),
+      translate(locale, "todos.report.prompt.completedHeading"),
+      translate(locale, "todos.report.prompt.sectionPlaceholder"),
+      translate(locale, "todos.report.prompt.itemPlaceholder"),
+      "",
+      translate(locale, "todos.report.prompt.pendingHeading"),
+      translate(locale, "todos.report.prompt.sectionPlaceholder"),
+      translate(locale, "todos.report.prompt.itemPlaceholder"),
+    );
+  }
+
+  instructions.push(
     "",
     translate(locale, "todos.report.prompt.recordsDivider"),
     "",
-  ];
+  );
 
   const blocks: string[] = [];
   if (bundle.done.length > 0) {

@@ -36,7 +36,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.groups.workbench": "워크벤치",
   "sidebar.groups.automation": "자동화",
   "sidebar.groups.assets": "자산",
-  "sidebar.groups.agent": "에이전트",
+  "sidebar.groups.agent": "런타임",
   "sidebar.items.sessions": "세션 관리",
   "sidebar.items.todos": "할 일",
   "sidebar.items.workspaces": "워크스페이스",

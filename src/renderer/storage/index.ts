@@ -31,6 +31,8 @@ export const KEY_PREFIX_FILES_OPEN_TABS = "nova-files-open-tabs";
 export const KEY_PREFIX_GIT_COMMIT_DRAFT = "nova-git-commit-draft";
 /** 皮肤 id（字符串） */
 export const KEY_SKIN = "nova-skin";
+/** 周报自定义输出格式（JSON：{ mode, template }） */
+export const KEY_WEEKLY_REPORT_FORMAT = "nova-weekly-report-format";
 
 // ============================================================================
 // 底层原子读写

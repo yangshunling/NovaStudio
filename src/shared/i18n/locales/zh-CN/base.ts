@@ -36,7 +36,7 @@ export const base = {
   "sidebar.groups.workbench": "工作台",
   "sidebar.groups.automation": "自动化",
   "sidebar.groups.assets": "资产",
-  "sidebar.groups.agent": "Agent",
+  "sidebar.groups.agent": "运行时",
   "sidebar.items.sessions": "会话管理",
   "sidebar.items.todos": "待办事项",
   "sidebar.items.workspaces": "工作区",

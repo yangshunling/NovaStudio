@@ -135,55 +135,57 @@ export const todos: Record<keyof typeof zh, string> = {
   // ---------------------------------------------------------------------------
   // Weekly report
   // ---------------------------------------------------------------------------
-  "todos.report.button": "Informe semanal",
+  "todos.report.button": "Informe de trabajo",
   "todos.report.period.thisWeek": "Esta semana",
   "todos.report.period.lastWeek": "Semana pasada",
-  "todos.report.period.last7": "Últimos 7 días",
+  "todos.report.period.thisMonth": "Este mes",
   "todos.report.period.custom": "Rango personalizado",
   "todos.report.style.concise": "Viñetas concisas",
   "todos.report.style.formal": "Informe formal",
   "todos.report.style.executive": "Resumen ejecutivo",
   "todos.report.emptyMessage":
     "No hay registros que coincidan en el período seleccionado. Prueba con otro período o revisa los elementos abiertos / sin fecha en “Incluir”.",
-  "todos.report.copied": "Informe semanal copiado",
+  "todos.report.copied": "Informe de trabajo copiado",
   "todos.report.copyFailed": "Error al copiar; selecciona el texto manualmente",
-  "todos.report.fileName": "Weekly-Report-{{start}}-{{end}}.md",
-  "todos.report.exported": "Informe semanal exportado",
-  "todos.report.generating": "Generando informe semanal… {{seconds}} s",
+  "todos.report.fileName": "Informe-de-trabajo-{{start}}-{{end}}.md",
+  "todos.report.exported": "Informe de trabajo exportado",
+  "todos.report.generating": "Generando informe de trabajo… {{seconds}} s",
   "todos.report.gathered": "Se recopilaron {{count}} registros",
   "todos.report.noContent": "No se generó contenido",
   "todos.report.notGenerated": "Aún no generado",
   "todos.report.notGeneratedDesc":
     "Se incluirán {{count}} registros de {{range}}. Haz clic en “Generar” para empezar.",
-  "todos.report.title": "Generar informe semanal",
+  "todos.report.title": "Generar informe de trabajo",
   "todos.report.subtitle": "Generación puntual · sin sesión ni historial de chat",
   "todos.report.periodLabel": "Período",
   "todos.report.startDateAria": "Fecha de inicio",
   "todos.report.endDateAria": "Fecha de fin",
   "todos.report.rangeSep": "a",
-  "todos.report.styleLabel": "Estilo",
+  "todos.report.formatLabel": "Formato",
+  "todos.report.format.custom": "Formato personalizado",
+  "todos.report.formatPlaceholder": "# Informe de trabajo ({{range}})\n## Completado en este periodo\n### Sección\n- Tarea\n\nTambién puedes describir el formato directamente, p. ej. agrupar por proyecto y mostrar tareas, estado y notas en una tabla.",
+  "todos.report.formatHint": "Describe en Markdown la estructura o los requisitos de salida. Admite los marcadores {{range}}, {{start}} y {{end}}. No se puede generar si está vacío.",
+  "todos.report.formatEmpty": "Introduce un formato personalizado o cambia a otro formato.",
   "todos.report.statusGenerating": "Generando",
   "todos.report.statusReady": "Listo",
   "todos.report.statusExported": "Exportado",
   "todos.report.stop": "Detener",
   "todos.report.copy": "Copiar",
   "todos.report.exportMarkdown": "Exportar Markdown",
-  "todos.report.regenerateFull": "Regenerar informe",
+  "todos.report.regenerateFull": "Regenerar informe de trabajo",
   "todos.report.monthDay": "{{day}}/{{month}}",
   "todos.report.otherSection": "Otros",
 
   // Weekly report prompt / exported body
   "todos.report.prompt.styleConcise":
     "Mantén todo el informe en menos de 300 palabras; cada elemento debe indicar solo lo que se hizo, sin proceso ni contexto.",
-  "todos.report.prompt.styleFormal":
-    "Usa un lenguaje escrito formal y contenido; puedes empezar con 2-3 frases que resuman la semana y luego listar los detalles por secciones.",
+  "todos.report.prompt.styleFormal": "Usa un lenguaje escrito formal y sobrio; puedes abrir con 2-3 frases que resuman este periodo y luego detallar por secciones.",
   "todos.report.prompt.styleExecutive":
     "Para reportar hacia arriba: empieza con 3 viñetas que resuman resultados / avances / riesgos y luego lista los detalles por secciones.",
   "todos.report.prompt.styleExecutiveQuant":
     "Conserva los detalles cuantificables de los registros (números, versiones, nombres de productos) para facilitar su cita en informes.",
   "todos.report.prompt.bulletWithNote": "- {{title}} ({{note}})",
-  "todos.report.prompt.role":
-    "Eres un asistente de informes semanales. Genera un informe semanal en español basándote únicamente en los registros de trabajo siguientes.",
+  "todos.report.prompt.role": "Eres un asistente de informes de trabajo. Genera un informe de trabajo en español basándote únicamente en los registros de trabajo siguientes.",
   "todos.report.prompt.periodLine": "Período: {{start}} a {{end}}",
   "todos.report.prompt.recordLine":
     "Registros: {{done}} completadas, {{pending}} abiertas.",
@@ -200,11 +202,16 @@ export const todos: Record<keyof typeof zh, string> = {
     "5. Agrupa por secciones, usando “### Nombre de la sección” para las secciones y “- ” para los elementos, uno por línea.",
   "todos.report.prompt.rule6":
     "6. Combina los elementos duplicados dentro de la misma sección en lugar de repetirlos.",
-  "todos.report.prompt.titleRule":
-    "Usa el título fijo “# Informe semanal ({{range}})”.",
+  "todos.report.prompt.ruleCustomFormat":
+    "5. Sigue el «Formato de salida personalizado» de abajo al organizar el cuerpo. Puede sobrescribir el título y la estructura de secciones, pero no debe infringir los requisitos anteriores.",
+  "todos.report.prompt.customFormatDivider":
+    "--- A continuación se muestra el formato de salida personalizado, solo para maquetación y estructura ---",
+  "todos.report.prompt.customFormatBlock":
+    "[Formato de salida personalizado]\n{{body}}",
+  "todos.report.prompt.titleRule": "Usa el título fijo “# Informe de trabajo ({{range}})”.",
   "todos.report.prompt.refStructure": "## Estructura de referencia",
-  "todos.report.prompt.titleTemplate": "# Informe semanal ({{range}})",
-  "todos.report.prompt.completedHeading": "## Completado esta semana",
+  "todos.report.prompt.titleTemplate": "# Informe de trabajo ({{range}})",
+  "todos.report.prompt.completedHeading": "## Completado en este periodo",
   "todos.report.prompt.sectionPlaceholder": "### <Nombre de la sección>",
   "todos.report.prompt.itemPlaceholder": "- <Elemento>",
   "todos.report.prompt.pendingHeading": "## Pendientes / Riesgos",
@@ -218,7 +225,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.errorEmpty": "No hay registros que coincidan en el período seleccionado",
   "todos.report.errorNoContent":
     "El modelo no devolvió contenido. Inténtalo de nuevo.",
-  "todos.report.purpose": "Generación de informe semanal",
+  "todos.report.purpose": "Generación de informe de trabajo",
   "todos.report.errorMissingRequestId": "Falta el ID de la solicitud de generación",
   "todos.report.errorAlreadyRunning":
     "Esta solicitud de generación ya está en curso",
