@@ -10,9 +10,9 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
+import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import {
-  ChevronRight, Copy, Folder, FolderKanban, GripVertical, History, PenLine, Play, Plus, SquarePen, Trash2, Workflow as WorkflowIcon, Zap } from "lucide-react";
+  ChevronRight, Clock, Copy, Folder, FolderKanban, GitBranch, GripVertical, History, MoreHorizontal, PenLine, Play, Plus, SquarePen, Trash2, Users, Workflow as WorkflowIcon, Zap } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { newId, timeAgo, toMessage } from "../../lib/utils";
 import { useLoad } from "../../hooks/useLoad";
@@ -25,6 +25,7 @@ import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Button } from "../ui/Button";
+import { IconAction } from "../ui/IconAction";
 import { IconButton } from "../ui/IconButton";
 import { Field, TextArea, TextInput } from "../ui/Field";
 import {
@@ -41,12 +42,10 @@ import { ListItem, ListPane } from "../ui/ListPane";
 import { SortMenuItems } from "../ui/SortMenuItems";
 import {
   CARD_DESCRIPTION,
-  CARD_FOOTER,
-  CARD_SHELL,
   CARD_TITLE,
-  cardIconTile,
   CARD_GRID_CLASS,
 } from "../ui/cardStyles";
+import { CARD_BASE } from "../asset/AssetUi";
 import { NoWorkspaceState } from "../ui/NoWorkspaceState";
 import { WorkflowEditor } from "./WorkflowEditor";
 import { WorkflowRunView } from "./WorkflowRunView";
@@ -241,12 +240,23 @@ export function WorkflowsView() {
   /** 右键菜单：工作流卡片与左侧工作区共用，同一时间只开一个 */
   const {
     menu: contextMenu,
+    open: openMenuAt,
     openAt: openContextMenu,
     close: closeContextMenu,
   } = useContextMenu<WorkflowPageMenu>();
 
   const openWorkflowMenu = (workflow: Workflow, event: React.MouseEvent) => {
     openContextMenu({ kind: "workflow", workflow }, event);
+  };
+
+  /** 卡片「更多」按钮：菜单右缘对齐按钮右缘，向下展开 */
+  const openWorkflowCardMenu = (workflow: Workflow, anchor: HTMLElement) => {
+    const rect = anchor.getBoundingClientRect();
+    openMenuAt(
+      { kind: "workflow", workflow },
+      Math.max(8, rect.right - MENU_WIDTH),
+      rect.bottom + 4,
+    );
   };
 
   /** 首次骨架：等工作区 / 员工也加载完再展示，避免列表先空后跳 */
@@ -953,6 +963,14 @@ export function WorkflowsView() {
                         onContextMenu={(event) =>
                           openWorkflowMenu(workflow, event)
                         }
+                        onRun={() => openRunDialog(workflow)}
+                        onTriggers={() => void openTriggerDialog(workflow)}
+                        onHistory={() =>
+                          setHistoryScope({ workflowId: workflow.id })
+                        }
+                        onMore={(anchor) =>
+                          openWorkflowCardMenu(workflow, anchor)
+                        }
                       />
                     ))}
                   </div>
@@ -1399,6 +1417,10 @@ function WorkflowCard({
   activeRuns,
   onOpen,
   onContextMenu,
+  onRun,
+  onTriggers,
+  onHistory,
+  onMore,
 }: {
   workflow: Workflow;
   triggerCount: number;
@@ -1408,6 +1430,10 @@ function WorkflowCard({
   activeRuns: WorkflowRun[];
   onOpen: () => void;
   onContextMenu: (event: React.MouseEvent) => void;
+  onRun: () => void;
+  onTriggers: () => void;
+  onHistory: () => void;
+  onMore: (anchor: HTMLElement) => void;
 }) {
   const t = useT();
   const nodeCount = workflow.graph.nodes.length;
@@ -1422,9 +1448,56 @@ function WorkflowCard({
   ).length;
   // 有活跃实例时优先展示其中一条的状态，避免“运行中 2 条，却显示上次已成功”
   const displayRun = activeRuns[0] ?? latestRun;
-  const active = activeCount > 0;
   const runMeta = displayRun ? RUN_STATUS[displayRun.status] : null;
   const RunIcon = runMeta?.icon;
+
+  // 标题下方一行状态：活跃实例 > 最近一次运行 > 尚未运行
+  const statusLine = (() => {
+    if (activeCount > 0 && runMeta && RunIcon) {
+      const spinning = displayRun?.status === "running";
+      return (
+        <span
+          className={`inline-flex min-w-0 items-center gap-1.5 ${runMeta.className}`}
+        >
+          <RunIcon
+            className={`h-3.5 w-3.5 shrink-0 ${spinning ? "animate-spin" : ""}`}
+          />
+          <span className="truncate">
+            {awaitingCount > 0
+              ? t("workflows.list.activeFooterWithAwaiting", {
+                  active: activeCount,
+                  awaiting: awaitingCount,
+                })
+              : t("workflows.list.activeFooter", { active: activeCount })}
+          </span>
+        </span>
+      );
+    }
+    if (latestRun && runMeta && RunIcon) {
+      return (
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          <RunIcon className={`h-3.5 w-3.5 shrink-0 ${runMeta.className}`} />
+          <span className={`shrink-0 ${runMeta.className}`}>
+            {t(runMeta.labelKey)}
+          </span>
+          <span aria-hidden className="shrink-0 text-text-faint">
+            ·
+          </span>
+          <span className="truncate text-text-muted">
+            {t("workflows.list.latestRun", {
+              time: timeAgo(latestRun.createdAt),
+            })}
+          </span>
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1.5 text-text-muted">
+        <Clock className="h-3.5 w-3.5 shrink-0 text-text-faint" />
+        {t("workflows.list.neverRun")}
+      </span>
+    );
+  })();
 
   return (
     <div
@@ -1440,65 +1513,84 @@ function WorkflowCard({
           onOpen();
         }
       }}
-      className={`${CARD_SHELL} border-l-2 border-l-accent/50 cursor-pointer`}
+      className={`${CARD_BASE} group relative flex h-full min-h-32 flex-col items-stretch overflow-hidden text-left outline-none transition-[translate,border-color,box-shadow] duration-[var(--c-motion-base)] ease-enter hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-hover-shadow,var(--c-raised-shadow))] focus-visible:ring-2 focus-visible:ring-accent/40`}
     >
-      <div className="flex min-w-0 items-start gap-3">
-        <span className={cardIconTile("accent")}>
+      {/* 头部：图标块 + 标题 + 运行状态 */}
+      <div className="relative flex min-w-0 items-start gap-3">
+        <span className="ui-tile grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent ring-1 ring-inset ring-accent/20">
           <WorkflowIcon className="h-5 w-5" />
         </span>
-        <div className="min-w-0 flex-1 overflow-hidden">
+        <div className="min-w-0 flex-1">
           <h3 className={CARD_TITLE}>{workflow.name}</h3>
+          <div className="mt-1 flex min-w-0 ui-type-note">{statusLine}</div>
         </div>
-        {/* 整卡可点，hover 时给出一个明确的“进入”暗示 */}
-        <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-100" />
       </div>
 
-      <p className={`mt-2.5 ${CARD_DESCRIPTION}`}>
+      {/* 说明固定两行高度，同一行卡片的底栏保持对齐 */}
+      <p className={`relative mt-3 min-h-[3.1em] ${CARD_DESCRIPTION}`}>
         {workflow.description || t("workflows.list.noDescription")}
       </p>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 ui-type-note text-text-muted">
-        {runMeta && RunIcon && (
-          <span className={`flex items-center gap-1 ${runMeta.className}`}>
-            <RunIcon className={`h-3 w-3 ${active ? "animate-spin" : ""}`} />
-            {t(runMeta.labelKey)}
-            <span className="text-text-muted/50">·</span>
-          </span>
-        )}
-        <span>{t("workflows.list.nodeCount", { count: nodeCount })}</span>
-        <span className="text-text-muted/50">·</span>
-        <span>
-          {t("workflows.list.employeeCount", { count: employeeIds.size })}
-        </span>
-        {triggerCount > 0 && (
-          <>
-            <span className="text-text-muted/50">·</span>
-            <span className="flex items-center gap-1 text-accent">
-              <Zap className="h-3 w-3" />
-              {t("workflows.list.triggerCount", { count: triggerCount })}
+      {/* 底部：规模信息收进凹陷元信息栏，常用操作直接暴露在卡片上 */}
+      <div className="relative mt-auto pt-4">
+        <div className="ui-well flex items-center gap-2 rounded-lg px-2.5 py-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 ui-type-sub text-text-muted">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <GitBranch className="h-3 w-3 shrink-0 text-text-faint" />
+              {t("workflows.list.nodeCount", { count: nodeCount })}
             </span>
-          </>
-        )}
-      </div>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <Users className="h-3 w-3 shrink-0 text-text-faint" />
+              {t("workflows.list.employeeCount", { count: employeeIds.size })}
+            </span>
+            {triggerCount > 0 && (
+              <span className="inline-flex items-center gap-1 whitespace-nowrap text-accent">
+                <Zap className="h-3 w-3 shrink-0" />
+                {t("workflows.list.triggerCount", { count: triggerCount })}
+              </span>
+            )}
+          </div>
+          <ChevronRight
+            aria-hidden
+            className="h-4 w-4 shrink-0 text-text-faint transition-[color,translate] duration-[var(--c-motion-fast)] group-hover:translate-x-0.5 group-hover:text-accent"
+          />
+        </div>
 
-      <div className={CARD_FOOTER}>
-        <span className="min-w-0 truncate ui-type-note text-text-muted">
-          {activeCount > 0
-            ? awaitingCount > 0
-              ? t("workflows.list.activeFooterWithAwaiting", {
-                  active: activeCount,
-                  awaiting: awaitingCount,
-                })
-              : t("workflows.list.activeFooter", { active: activeCount })
-            : latestRun
-              ? t("workflows.list.latestRun", {
-                  time: timeAgo(latestRun.createdAt),
-                })
-              : t("workflows.list.neverRun")}
-        </span>
-        <span className="shrink-0 ui-type-note text-text-muted/70">
-          {t("workflows.list.rightClickHint")}
-        </span>
+        {/* 操作行：点击卡片进入编辑器，常用动作（运行 / 运行记录 / 触发器 / 更多）直接可点 */}
+        <div
+          className="mt-2 flex items-center justify-between gap-2"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <Button
+            size="xs"
+            className="border-accent/30 text-accent hover:border-accent/60 hover:bg-accent-soft hover:text-accent"
+            icon={<Play className="h-3.5 w-3.5" />}
+            onClick={onRun}
+          >
+            {t("workflows.list.menuRun")}
+          </Button>
+          <div className="flex items-center gap-0.5">
+            <IconAction
+              icon={<History className="h-4 w-4" />}
+              label={t("workflows.list.menuHistory")}
+              tone="muted"
+              onClick={onHistory}
+            />
+            <IconAction
+              icon={<Zap className="h-4 w-4" />}
+              label={t("workflows.list.menuTriggers")}
+              tone="muted"
+              onClick={onTriggers}
+            />
+            <IconAction
+              icon={<MoreHorizontal className="h-4 w-4" />}
+              label={t("workflows.list.menuMore")}
+              tone="muted"
+              aria-haspopup="menu"
+              onClick={(event) => onMore(event.currentTarget)}
+            />
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -255,6 +255,7 @@ export const workflows: Record<keyof typeof zh, string> = {
   "workflows.list.latestRun": "Última ejecución {{time}}",
   "workflows.list.neverRun": "Aún no se ha ejecutado",
   "workflows.list.rightClickHint": "Haz clic derecho para ver más",
+  "workflows.list.menuMore": "Más acciones",
   "workflows.list.emptyTitle": "Encadena empleados digitales en un flujo",
   "workflows.list.emptyDesc": "Un flujo de trabajo consta de un nodo de inicio, nodos de ejecución y un nodo de fin. Los nodos de ejecución pueden usar un empleado digital o el asistente genérico. Conéctalos en el lienzo para definir cómo fluyen las tareas por tu equipo.",
   "workflows.editor.failure.stop.label": "Detener al fallar",

@@ -325,6 +325,18 @@ body {
 }
 
 /*
+ * 下拉菜单 / cmdk 列表内部不再叠加全局焦点环：
+ * Radix 菜单的选项会获得 roving tabindex 并被聚焦，cmdk 则会把焦点放到
+ * listbox 上；这些组件已用 data-highlighted / data-selected / data-state=checked
+ * 表达键盘高亮，再叠一圈全局外框会让上下键切换时每个选项都出现丑陋的边框。
+ */
+[role="menu"] :is([role^="menuitem"], [tabindex]):focus-visible,
+[cmdk-root]:focus-visible,
+[cmdk-root] :is([cmdk-list], [cmdk-item], [tabindex]):focus-visible {
+  outline: none;
+}
+
+/*
  * 带 .ui-ring 外壳的输入容器（搜索框、带前置图标/附加按钮的输入组）
  * 获得焦点但焦点落在内部输入框时，让外框同步高亮。
  * 对 input/textarea/select 自身带 .ui-ring 的情况，focus-within 同样命中自己。
@@ -2027,6 +2039,33 @@ select.ui-ring {
 @media (prefers-reduced-motion: reduce) {
   .ui-breathe {
     animation: none;
+  }
+}
+
+/* 子代理分叉连线流光：等距光段沿折线持续朝子代理方向流动。
+ * 每次恰好位移一个完整 dash 周期（8 + 16 = 24px），循环无缝、不间断。
+ * 颜色由路径的 currentColor 决定（跟随各子代理状态），这里只管运动。 */
+.ui-subagent-flow {
+  animation: ui-subagent-flow calc(var(--c-motion-loop) * 0.45) linear infinite;
+}
+
+.ui-subagent-flow-glow {
+  filter: blur(1.5px);
+}
+
+@keyframes ui-subagent-flow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-subagent-flow {
+    animation: none;
+    opacity: 0;
   }
 }
 

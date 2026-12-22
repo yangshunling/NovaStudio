@@ -34,7 +34,6 @@ export const SUBAGENT_STATUS_TONE = {
     /** 左侧状态色条 / 分支圆点 / 连接线 */
     bar: "bg-accent",
     dot: "bg-accent",
-    connector: "bg-accent/45",
   },
   completed: {
     fg: "text-success",
@@ -43,7 +42,6 @@ export const SUBAGENT_STATUS_TONE = {
     icon: "border-success/35 bg-success/15 text-success",
     bar: "bg-success",
     dot: "bg-success",
-    connector: "bg-success/35",
   },
   stopped: {
     fg: "text-error",
@@ -52,7 +50,6 @@ export const SUBAGENT_STATUS_TONE = {
     icon: "border-error/35 bg-error/15 text-error",
     bar: "bg-error",
     dot: "bg-error",
-       connector: "bg-error/35",
   },
   failed: {
     fg: "text-error",
@@ -61,7 +58,6 @@ export const SUBAGENT_STATUS_TONE = {
     icon: "border-error/45 bg-error/20 text-error",
     bar: "bg-error",
     dot: "bg-error",
-    connector: "bg-error/45",
   },
 } as const satisfies Record<
   SubagentStatus,
@@ -72,7 +68,6 @@ export const SUBAGENT_STATUS_TONE = {
     icon: string;
     bar: string;
     dot: string;
-       connector: string;
   }
 >;
 

@@ -164,7 +164,7 @@ function SidebarItem({
           <span
             aria-hidden
             className={`absolute right-2 top-1.5 rounded-full ${
-              running
+              running && dot !== "error"
                 ? "ui-breathe h-2 w-2 bg-accent"
                 : dot === "accent"
                   ? "h-1.5 w-1.5 bg-accent"
@@ -247,6 +247,16 @@ export function Sidebar({
     let count = 0;
     for (const session of s.sessions) {
       if (session.source === "group" && s.streamingBySession[session.id]) {
+        count += 1;
+      }
+    }
+    return count;
+  });
+  /** 正在运行的普通会话数量（不含数字团队群聊），同样在侧栏「会话管理」上显示运行指示 */
+  const runningSessionCount = useChatStore((s) => {
+    let count = 0;
+    for (const session of s.sessions) {
+      if (session.source !== "group" && s.streamingBySession[session.id]) {
         count += 1;
       }
     }
@@ -447,6 +457,17 @@ export function Sidebar({
 
   const navPad = collapsed ? "px-2" : "px-2.5";
   const tr = useT();
+  const sessionsHint =
+    [
+      pendingPermissions > 0
+        ? tr("sidebar.hints.toolPermissions", { count: pendingPermissions })
+        : null,
+      runningSessionCount > 0
+        ? tr("sidebar.hints.sessionsRunning", { count: runningSessionCount })
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" · ") || undefined;
   const runHint =
     activeRuns.length === 0
       ? undefined
@@ -536,14 +557,15 @@ export function Sidebar({
                 requestComposerFocus();
               })();
             }}
-            dot={pendingPermissions > 0 ? "error" : undefined}
-            hint={
+            running={runningSessionCount > 0}
+            dot={
               pendingPermissions > 0
-                ? tr("sidebar.hints.toolPermissions", {
-                    count: pendingPermissions,
-                  })
-                : undefined
+                ? "error"
+                : runningSessionCount > 0
+                  ? "accent"
+                  : undefined
             }
+            hint={sessionsHint}
             trailing={
               pendingPermissions > 0 ? (
                 <span className="ui-count-badge bg-error-bg text-error">

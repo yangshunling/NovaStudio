@@ -255,6 +255,7 @@ export const workflows: Record<keyof typeof zh, string> = {
   "workflows.list.latestRun": "最終実行 {{time}}",
   "workflows.list.neverRun": "未実行",
   "workflows.list.rightClickHint": "右クリックで詳細メニュー",
+  "workflows.list.menuMore": "その他の操作",
   "workflows.list.emptyTitle": "デジタル社員をパイプライン化",
   "workflows.list.emptyDesc": "ワークフローは開始、実行ノード、終了で構成されます。実行ノードにはデジタル社員または汎用アシスタントを指定できます。キャンバス上で接続線を引くことで、タスクがチーム内を流れる順序を定義できます。",
   "workflows.editor.failure.stop.label": "失敗で停止",

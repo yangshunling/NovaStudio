@@ -255,6 +255,7 @@ export const workflows: Record<keyof typeof zh, string> = {
   "workflows.list.latestRun": "Last run {{time}}",
   "workflows.list.neverRun": "Not run yet",
   "workflows.list.rightClickHint": "Right-click for more",
+  "workflows.list.menuMore": "More actions",
   "workflows.list.emptyTitle": "Chain digital employees into a pipeline",
   "workflows.list.emptyDesc": "A workflow consists of a start node, execution nodes and an end node. Execution nodes can use a digital employee or the generic assistant. Connect them on the canvas to define how tasks flow through your team.",
   "workflows.editor.failure.stop.label": "Stop on failure",

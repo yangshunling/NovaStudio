@@ -54,6 +54,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.hints.awaitingReview": "{{count}} runs awaiting review",
   "sidebar.hints.running": "{{count}} runs in progress",
   "sidebar.hints.groupsRunning": "{{count}} digital teams running",
+  "sidebar.hints.sessionsRunning": "{{count}} sessions running",
   "sidebar.badge.awaiting": "{{count}} review",
   "sidebar.badge.running": "{{count}} running",
   "sidebar.accessibleLabel": "{{label}}, {{hint}}",
