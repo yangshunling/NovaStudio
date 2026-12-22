@@ -1,13 +1,18 @@
 /**
- * 群设置：改名、工作区、成员增删、清空聊天历史、删除群
+ * 群设置：群名、工作区、团队章程、成员增删、清空聊天历史、删除群
+ *
+ * 表单与成员选择 UI 与新建团队保持一致（共用 GroupMemberPicker）。
+ * 群名 / 章程 / 成员增删均先暂存在弹窗内，点击保存后统一生效；
+ * 工作区切换会重置团队上下文，仍即时生效。
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Eraser, Trash2 } from "lucide-react";
 import type { GroupSummary } from "@shared/types";
 import { useT } from "../../i18n";
 import { toMessage } from "../../lib/utils";
 import { switchWorkspace } from "../../lib/workspace-switch";
+import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { useChatStore } from "../../stores/chat";
 import { useGroupsStore } from "../../stores/groups";
 import { confirmDialog } from "../../stores/confirm";
@@ -15,9 +20,12 @@ import { confirmDiscardChanges } from "../../hooks/useDiscardGuard";
 import { toast } from "../../stores/toast";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Button } from "../ui/Button";
-import { Field, TextInput } from "../ui/Field";
-import { GroupMembersPanel } from "./GroupMembersPanel";
+import { Field, TextArea, TextInput } from "../ui/Field";
 import { WorkspacePicker } from "./WorkspacePicker";
+import {
+  GroupMemberPicker,
+  type GroupMemberPickerMember,
+} from "./GroupMemberPicker";
 
 export function GroupSettingsDialog({
   open,
@@ -29,25 +37,77 @@ export function GroupSettingsDialog({
   group: GroupSummary;
 }) {
   const t = useT();
+  const { employees } = useEmployeesCatalog();
   const sessionProjectId = useChatStore(
     (s) =>
       s.sessions.find((item) => item.id === group.session.id)?.projectId ??
       group.session.projectId ??
       "",
   );
-  const renameGroup = useGroupsStore((s) => s.renameGroup);
+  const updateGroup = useGroupsStore((s) => s.updateGroup);
+  const addMembers = useGroupsStore((s) => s.addMembers);
+  const removeMember = useGroupsStore((s) => s.removeMember);
   const clearHistory = useGroupsStore((s) => s.clearHistory);
   const deleteGroup = useGroupsStore((s) => s.deleteGroup);
   const refreshGroups = useGroupsStore((s) => s.refresh);
 
   const [name, setName] = useState(group.name);
+  const [charter, setCharter] = useState(group.charter);
+  const [selectedMemberIds, setSelectedMemberIds] = useState<Set<string>>(
+    () => new Set(group.members.map((member) => member.id)),
+  );
   const [savingName, setSavingName] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
-    if (open) setName(group.name);
-  }, [open, group.name]);
+    if (!open) return;
+    setName(group.name);
+    setCharter(group.charter);
+    setSelectedMemberIds(new Set(group.members.map((member) => member.id)));
+  }, [open, group.name, group.charter, group.members]);
+
+  const nameDirty = name.trim() !== group.name;
+  const charterDirty = charter.trim() !== group.charter;
+  const memberIdSet = useMemo(
+    () => new Set(group.members.map((member) => member.id)),
+    [group.members],
+  );
+  const memberDirty = useMemo(() => {
+    if (selectedMemberIds.size !== memberIdSet.size) return true;
+    for (const id of selectedMemberIds) {
+      if (!memberIdSet.has(id)) return true;
+    }
+    return false;
+  }, [selectedMemberIds, memberIdSet]);
+  const dirty = nameDirty || charterDirty || memberDirty;
+
+  /**
+   * 已选条展示用的成员信息：优先用群成员快照（含已停用成员），
+   * 新勾选但尚未保存的成员从员工目录补齐。
+   */
+  const selectedMembers = useMemo<GroupMemberPickerMember[]>(() => {
+    const byId = new Map<string, GroupMemberPickerMember>();
+    for (const member of group.members) {
+      byId.set(member.id, {
+        id: member.id,
+        name: member.name,
+        avatar: member.avatar,
+      });
+    }
+    for (const employee of employees) {
+      if (!byId.has(employee.id)) {
+        byId.set(employee.id, {
+          id: employee.id,
+          name: employee.name,
+          avatar: employee.avatar,
+        });
+      }
+    }
+    return [...selectedMemberIds]
+      .map((id) => byId.get(id))
+      .filter((member): member is GroupMemberPickerMember => Boolean(member));
+  }, [group.members, employees, selectedMemberIds]);
 
   const handleWorkspace = async (value: string) => {
     // 团队必须绑定工作区，不允许切回「未绑定」
@@ -59,17 +119,45 @@ export function GroupSettingsDialog({
     }
   };
 
-  const handleRename = async () => {
+  const handleToggleMember = (employeeId: string) => {
+    setSelectedMemberIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(employeeId)) next.delete(employeeId);
+      else next.add(employeeId);
+      return next;
+    });
+  };
+
+  const handleSave = async () => {
     if (savingName) return;
-    const next = name.trim();
-    if (!next || next === group.name) {
+    const nextName = name.trim();
+    if (!nextName) return;
+    if (!dirty) {
       onClose();
       return;
     }
     setSavingName(true);
     try {
-      await renameGroup(group.id, next);
-      toast.success(t("groups.settings.renamed"), 2500);
+      if (nameDirty || charterDirty) {
+        await updateGroup(group.id, {
+          ...(nameDirty ? { name: nextName } : {}),
+          ...(charterDirty ? { charter: charter.trim() } : {}),
+        });
+      }
+      if (memberDirty) {
+        const toRemove = group.members
+          .filter((member) => !selectedMemberIds.has(member.id))
+          .map((member) => member.id);
+        const toAdd = [...selectedMemberIds].filter((id) => !memberIdSet.has(id));
+        for (const employeeId of toRemove) {
+          await removeMember(group.id, employeeId);
+        }
+        if (toAdd.length > 0) {
+          await addMembers(group.id, toAdd);
+        }
+      }
+      toast.success(t("groups.settings.saved"), 2500);
+      onClose();
     } catch (err) {
       toast.error(toMessage(err), 5000);
     } finally {
@@ -117,12 +205,12 @@ export function GroupSettingsDialog({
     }
   };
 
-  /** 遮罩 / Esc / 关闭：群名有未保存修改或操作在途时先处理 */
+  /** 遮罩 / Esc / 关闭：有未保存修改或操作在途时先处理 */
   const requestClose = async () => {
     if (savingName || clearing || deleting) return;
     if (
       await confirmDiscardChanges(
-        name.trim() !== group.name,
+        dirty,
         t("agents.confirm.discardMessage"),
         t,
       )
@@ -139,9 +227,8 @@ export function GroupSettingsDialog({
       title={t("groups.settings.title")}
       width="lg"
     >
-      <div className="space-y-5">
-        {/* 基本信息 */}
-        <div className="space-y-4 rounded-2xl border border-border/70 bg-surface-2/30 p-4">
+      <div className="space-y-4">
+        <div className="space-y-4">
           <Field label={t("groups.create.nameLabel")} required>
             <TextInput
               value={name}
@@ -151,7 +238,7 @@ export function GroupSettingsDialog({
                 if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                 if (event.key === "Enter") {
                   event.preventDefault();
-                  void handleRename();
+                  void handleSave();
                 }
               }}
               placeholder={t("groups.create.namePlaceholder")}
@@ -169,29 +256,39 @@ export function GroupSettingsDialog({
               aria-label={t("groups.create.workspaceLabel")}
             />
           </Field>
+
+          <Field
+            label={t("groups.create.charterLabel")}
+            hint={t("groups.create.charterHint")}
+          >
+            <TextArea
+              value={charter}
+              rows={4}
+              maxLength={8000}
+              onChange={(event) => setCharter(event.target.value)}
+              placeholder={t("groups.create.charterPlaceholder")}
+              className="resize-y"
+            />
+          </Field>
         </div>
 
-        {/* 成员管理 */}
-        <section className="space-y-2">
-          <p className="ui-type-label text-text-muted">
-            {t("groups.members.title")}
-          </p>
-          <GroupMembersPanel group={group} />
-        </section>
+        {/* 成员管理：与新建团队共用同一套选择器 */}
+        <GroupMemberPicker
+          selectedIds={selectedMemberIds}
+          selectedMembers={selectedMembers}
+          onToggle={handleToggleMember}
+        />
 
         {/* 危险操作 */}
         <section className="space-y-2">
           <p className="ui-type-label text-text-muted">
             {t("groups.settings.danger")}
           </p>
-          <div className="rounded-xl border border-border/70 p-3">
+          <div className="rounded-xl border border-border/70 px-3 py-2">
             <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="ui-type-item text-text">{t("groups.clear.title")}</p>
-                <p className="mt-0.5 ui-type-sub leading-snug text-text-muted">
-                  {t("groups.clear.hint")}
-                </p>
-              </div>
+              <p className="min-w-0 truncate ui-type-item text-text">
+                {t("groups.clear.title")}
+              </p>
               <Button
                 variant="dangerSoft"
                 size="sm"
@@ -203,14 +300,11 @@ export function GroupSettingsDialog({
               </Button>
             </div>
           </div>
-          <div className="rounded-xl border border-border/70 p-3">
+          <div className="rounded-xl border border-border/70 px-3 py-2">
             <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="ui-type-item text-text">{t("groups.delete.title")}</p>
-                <p className="mt-0.5 ui-type-sub leading-snug text-text-muted">
-                  {t("groups.delete.hint")}
-                </p>
-              </div>
+              <p className="min-w-0 truncate ui-type-item text-text">
+                {t("groups.delete.title")}
+              </p>
               <Button
                 variant="dangerSoft"
                 size="sm"
@@ -235,7 +329,7 @@ export function GroupSettingsDialog({
           variant="primary"
           loading={savingName}
           disabled={!name.trim()}
-          onClick={() => void handleRename()}
+          onClick={() => void handleSave()}
         >
           {t("groups.action.save")}
         </Button>

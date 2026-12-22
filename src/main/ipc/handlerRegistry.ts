@@ -79,6 +79,7 @@ export const HANDLER_REGISTRY = {
   "group:list": "group",
   "group:create": "group",
   "group:rename": "group",
+  "group:update": "group",
   "group:addMembers": "group",
   "group:removeMember": "group",
   "group:clearHistory": "group",

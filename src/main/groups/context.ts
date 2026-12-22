@@ -34,10 +34,22 @@ function rosterOf(members: GroupMemberSummary[], includeCoordinator: boolean): s
   return lines.length > 0 ? lines.join("\n") : "- （暂无成员）";
 }
 
+/** 团队章程段：用户自定义的团队规则，空串不输出 */
+function composeCharterSection(charter: string): string {
+  const content = charter.trim();
+  if (!content) return "";
+  return [
+    "【团队章程】",
+    "以下是用户为本团队制定的专属章程与自定义规则，团队所有成员都必须遵守；与上述默认约定冲突时，以团队章程为准：",
+    content,
+  ].join("\n");
+}
+
 /** 通用助手（协调者）的系统提示段：调度中枢规则与 @分派协议 */
 function composeCoordinatorSection(
   groupName: string,
   members: GroupMemberSummary[],
+  charter: string,
 ): string {
   return [
     `你正在「${groupName}」中担任通用助手（协调者），你的名字是 ${GROUP_ASSISTANT_NAME}，这是一个由用户和多位数字员工组成的 AI 团队群聊。`,
@@ -60,7 +72,10 @@ function composeCoordinatorSection(
     "【协作约定】",
     "群内所有成员共享同一份对话上下文：你能看到其他成员的全部回复，其他成员也能看到你的分派消息。",
     `每条用户消息都以「@回答者」开头，标明由谁处理；系统会以「@${GROUP_ASSISTANT_NAME} 【协作交接】」提示你接手分析。`,
-  ].join("\n");
+    composeCharterSection(charter),
+  ]
+    .filter((part) => part)
+    .join("\n");
 }
 
 /** 数字员工（成员）的系统提示段：只做指派的工作并清晰交付 */
@@ -68,6 +83,7 @@ function composeMemberSection(
   groupName: string,
   members: GroupMemberSummary[],
   employeeName: string,
+  charter: string,
 ): string {
   return [
     `你正在「${groupName}」中作为数字员工「${employeeName}」参与团队协作，这是一个由用户和多位数字员工组成的 AI 团队群聊。`,
@@ -87,7 +103,10 @@ function composeMemberSection(
     "【协作约定】",
     "群内所有成员共享同一份对话上下文：你能看到其他成员的所有回复，其他成员也能看到你的。",
     "每条用户消息都以「@回答者」开头，标明那一轮由谁处理。",
-  ].join("\n");
+    composeCharterSection(charter),
+  ]
+    .filter((part) => part)
+    .join("\n");
 }
 
 /** 兼容旧调用：按角色组装对应的系统提示段 */
@@ -96,10 +115,11 @@ function composeGroupSection(
   members: GroupMemberSummary[],
   role: GroupPromptRole = "coordinator",
   employeeName = "",
+  charter = "",
 ): string {
   return role === "member"
-    ? composeMemberSection(groupName, members, employeeName || "成员")
-    : composeCoordinatorSection(groupName, members);
+    ? composeMemberSection(groupName, members, employeeName || "成员", charter)
+    : composeCoordinatorSection(groupName, members, charter);
 }
 
 /** 群会话的系统提示段；非群会话返回空串 */
@@ -118,6 +138,7 @@ export function resolveGroupSection(
       listGroupMembers(ctx, session.groupId),
       role,
       employeeName,
+      group.charter,
     );
   } catch (err) {
     console.warn("[groups] 读取群上下文失败：", err);

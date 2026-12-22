@@ -31,6 +31,7 @@ import {
   listGroupRows,
   removeGroupMember as removeGroupMemberRow,
   renameGroupRow,
+  updateGroupRow,
 } from "../db/repositories/groups";
 import { getSetting } from "../db/repositories/settings";
 import {
@@ -56,12 +57,22 @@ import { isSessionPreparing } from "../sessions/active-sends";
 import { t } from "../i18n";
 
 const MAX_GROUP_NAME = 60;
+const MAX_GROUP_CHARTER = 8000;
 
 function normalizeGroupName(raw: string): string {
   const name = raw.trim();
   if (!name) throw new Error(t("groups.error.nameEmpty"));
   if (name.length > MAX_GROUP_NAME) throw new Error(t("groups.error.nameTooLong"));
   return name;
+}
+
+/** 团队章程允许为空；统一换行并去掉首尾空白 */
+function normalizeGroupCharter(raw: string): string {
+  const charter = raw.replace(/\r\n/g, "\n").trim();
+  if (charter.length > MAX_GROUP_CHARTER) {
+    throw new Error(t("groups.error.charterTooLong"));
+  }
+  return charter;
 }
 
 /** 把群与会话组装成渲染层使用的摘要；会话缺失时返回 null */
@@ -75,6 +86,7 @@ function buildGroupSummary(
     id: group.id,
     name: group.name,
     agentId: group.agentId,
+    charter: group.charter,
     session,
     members: listGroupMembers(ctx, group.id),
     lastMessage: getLastMessagePreview(ctx, session.id),
@@ -117,6 +129,7 @@ export function listGroupSummaries(ctx: DbContext): GroupSummary[] {
       id: group.id,
       name: group.name,
       agentId: group.agentId,
+      charter: group.charter,
       session,
       members: membersByGroup.get(group.id) ?? [],
       lastMessage: previews.get(session.id) ?? null,
@@ -132,6 +145,8 @@ interface CreateGroupInput {
   projectId: string;
   agentId: string;
   employeeIds: string[];
+  /** 团队章程（选填） */
+  charter?: string;
 }
 
 /** 新建群：写入群、成员与共享会话，并提前物化通用助手运行时 */
@@ -141,6 +156,7 @@ export async function createGroupWorkspace(
   input: CreateGroupInput,
 ): Promise<GroupSummary> {
   const name = normalizeGroupName(input.name);
+  const charter = normalizeGroupCharter(input.charter ?? "");
   const provider = getProvider(input.agentId);
   if (!provider) {
     throw new Error(t("agents.error.unknownAgent", { agentId: input.agentId }));
@@ -178,6 +194,7 @@ export async function createGroupWorkspace(
     id: randomUUID(),
     name,
     agentId: input.agentId,
+    charter,
   });
   const session = createSession(
     ctx,
@@ -213,6 +230,25 @@ export function renameGroupWorkspace(
   const group = getGroup(ctx, groupId);
   if (!group) throw new Error(t("groups.error.notFound"));
   renameGroupRow(ctx, groupId, normalizeGroupName(name));
+  return requireGroupSummary(ctx, groupId);
+}
+
+/** 更新群名称 / 团队章程（仅更新传入的字段） */
+export function updateGroupWorkspace(
+  ctx: DbContext,
+  groupId: string,
+  patch: { name?: string; charter?: string },
+): GroupSummary {
+  const group = getGroup(ctx, groupId);
+  if (!group) throw new Error(t("groups.error.notFound"));
+  updateGroupRow(ctx, groupId, {
+    ...(patch.name !== undefined
+      ? { name: normalizeGroupName(patch.name) }
+      : {}),
+    ...(patch.charter !== undefined
+      ? { charter: normalizeGroupCharter(patch.charter) }
+      : {}),
+  });
   return requireGroupSummary(ctx, groupId);
 }
 

@@ -280,9 +280,14 @@ export const ipc = {
     projectId: string;
     agentId: string;
     employeeIds: string[];
+    charter?: string;
   }) => call("group:create", input),
   renameGroup: (groupId: string, name: string) =>
     call("group:rename", { groupId, name }),
+  updateGroup: (
+    groupId: string,
+    patch: { name?: string; charter?: string },
+  ) => call("group:update", { groupId, ...patch }),
   addGroupMembers: (groupId: string, employeeIds: string[]) =>
     call("group:addMembers", { groupId, employeeIds }),
   removeGroupMember: (groupId: string, employeeId: string) =>

@@ -85,6 +85,8 @@ export interface Group {
   id: string;
   name: string;
   agentId: string;
+  /** 团队章程：用户自定义的团队规则，会注入群聊系统提示词 */
+  charter: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -94,6 +96,8 @@ export interface GroupSummary {
   id: string;
   name: string;
   agentId: string;
+  /** 团队章程：用户自定义的团队规则，空串表示未设置 */
+  charter: string;
   /** 群对应的共享会话 */
   session: Session;
   /** 成员（不含固定在场的通用助手） */

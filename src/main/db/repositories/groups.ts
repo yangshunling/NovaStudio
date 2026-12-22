@@ -14,6 +14,7 @@ function rowToGroup(row: any): Group {
     id: row.id,
     name: row.name,
     agentId: row.agent_id,
+    charter: row.charter ?? "",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -22,16 +23,24 @@ function rowToGroup(row: any): Group {
 /** 新建群记录（成员与会话由业务层在同一流程里写入） */
 export function createGroupRow(
   ctx: DbContext,
-  input: { id?: string; name: string; agentId: string },
+  input: { id?: string; name: string; agentId: string; charter?: string },
 ): Group {
   const id = input.id ?? randomUUID();
   const now = Date.now();
+  const charter = input.charter ?? "";
   ctx
     .prepare(
-      "INSERT INTO groups (id, name, agent_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+      "INSERT INTO groups (id, name, agent_id, charter, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
     )
-    .run(id, input.name, input.agentId, now, now);
-  return { id, name: input.name, agentId: input.agentId, createdAt: now, updatedAt: now };
+    .run(id, input.name, input.agentId, charter, now, now);
+  return {
+    id,
+    name: input.name,
+    agentId: input.agentId,
+    charter,
+    createdAt: now,
+    updatedAt: now,
+  };
 }
 
 export function getGroup(ctx: DbContext, id: string): Group | null {
@@ -44,13 +53,33 @@ export function listGroupRows(ctx: DbContext): Group[] {
   return rows.map(rowToGroup);
 }
 
-export function renameGroupRow(ctx: DbContext, id: string, name: string): void {
+/** 更新群名称 / 团队章程（仅更新传入的字段） */
+export function updateGroupRow(
+  ctx: DbContext,
+  id: string,
+  patch: { name?: string; charter?: string },
+): void {
   const now = Date.now();
   ctx.transaction(() => {
-    ctx.prepare("UPDATE groups SET name = ?, updated_at = ? WHERE id = ?").run(name, now, id);
-    // 会话标题与群名保持一致；改名不算活跃，不更新会话的 updated_at
-    ctx.prepare("UPDATE sessions SET title = ? WHERE group_id = ?").run(name, id);
+    if (patch.name !== undefined) {
+      ctx
+        .prepare("UPDATE groups SET name = ?, updated_at = ? WHERE id = ?")
+        .run(patch.name, now, id);
+      // 会话标题与群名保持一致；改名不算活跃，不更新会话的 updated_at
+      ctx
+        .prepare("UPDATE sessions SET title = ? WHERE group_id = ?")
+        .run(patch.name, id);
+    }
+    if (patch.charter !== undefined) {
+      ctx
+        .prepare("UPDATE groups SET charter = ?, updated_at = ? WHERE id = ?")
+        .run(patch.charter, now, id);
+    }
   });
+}
+
+export function renameGroupRow(ctx: DbContext, id: string, name: string): void {
+  updateGroupRow(ctx, id, { name });
 }
 
 function touchGroupRow(ctx: DbContext, id: string): void {

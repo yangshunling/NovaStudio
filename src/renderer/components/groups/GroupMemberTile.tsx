@@ -53,7 +53,7 @@ export function GroupMemberTile({
 }: GroupMemberTileProps) {
   const interactive = typeof onClick === "function";
   const classes = cn(
-    "relative flex min-w-0 flex-col items-center gap-0.5 rounded-xl border px-1.5 pb-2 pt-2.5 text-center transition-colors",
+    "relative flex min-w-0 flex-col items-center gap-0.5 rounded-xl border px-1 pb-1.5 pt-2 text-center transition-colors",
     interactive && "ui-press disabled:cursor-not-allowed disabled:opacity-60",
     selected && "border-accent/50 bg-accent-soft shadow-[var(--c-shadow-sm)]",
     !selected && fixed && "border-accent/20 bg-accent-soft/40",

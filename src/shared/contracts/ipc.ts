@@ -514,6 +514,8 @@ interface IpcInvokeMap {
         projectId: string;
         agentId: string;
         employeeIds: string[];
+        /** 团队章程（选填）：用户自定义的团队规则 */
+        charter?: string;
       },
     ];
     result: GroupSummary;
@@ -521,6 +523,11 @@ interface IpcInvokeMap {
   /** 重命名群（同步会话标题） */
   "group:rename": {
     args: [{ groupId: string; name: string }];
+    result: GroupSummary;
+  };
+  /** 更新群名称 / 团队章程（仅更新传入的字段） */
+  "group:update": {
+    args: [{ groupId: string; name?: string; charter?: string }];
     result: GroupSummary;
   };
   /** 添加成员（幂等）；新成员立即共享已有上下文 */
