@@ -248,8 +248,6 @@ export const workspaces = {
   // 终端
   // ---------------------------------------------------------------------------
   "workspaces.terminal.restarting": "[正在重新启动终端…]",
-  "workspaces.terminal.zoomOut": "缩小终端字号",
-  "workspaces.terminal.zoomIn": "放大终端字号",
   "workspaces.terminal.startFailed": "启动失败",
   "workspaces.terminal.exited": "终端已退出（{{code}}）",
   "workspaces.terminal.restart": "重新启动",
@@ -257,8 +255,6 @@ export const workspaces = {
   "workspaces.terminal.copySelection": "复制选中",
   "workspaces.terminal.paste": "粘贴",
   "workspaces.terminal.clear": "清屏",
-  "workspaces.terminal.menuZoomIn": "放大字号",
-  "workspaces.terminal.menuZoomOut": "缩小字号",
   "workspaces.terminal.showWorkspaceFiles": "显示工作区文件",
 
   // ---------------------------------------------------------------------------

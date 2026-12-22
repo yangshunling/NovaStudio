@@ -72,9 +72,10 @@ export const base: Record<BaseTranslationKey, string> = {
 
   "settings.modal.title": "Settings",
   "settings.modal.sections.general": "General",
-  "settings.modal.sections.appearance": "Appearance",
+  "settings.modal.sections.theme": "Theme",
+  "settings.modal.sections.font": "Font",
   "settings.modal.sections.automation": "Automation",
-  "settings.modal.sections.about": "About & Updates",
+  "settings.modal.sections.about": "About",
 
   "settings.general.title": "General",
   "settings.general.description":
@@ -98,8 +99,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.general.desktopNotifications.hint":
     "Notify via the operating system when a session needs approval or a task succeeds; works even when the window is in the background.",
 
-  "settings.appearance.title": "Appearance",
-  "settings.appearance.description": "Theme, font, and text size.",
   "settings.appearance.theme.title": "Theme",
   "settings.appearance.theme.description":
     "Day themes suit bright environments; night themes lower overall brightness. Applied to all windows immediately.",
@@ -141,7 +140,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.automation.unit.seconds": "s",
   "settings.automation.unit.minutes": "min",
 
-  "settings.about.title": "About & Updates",
+  "settings.about.title": "About",
   "settings.about.description": "Product information, runtime environment, and updates.",
   "settings.about.tagline": "Desktop GUI client for AI agent CLIs",
   "settings.about.versionInfo.title": "Version Info",

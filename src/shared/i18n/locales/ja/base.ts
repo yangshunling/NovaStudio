@@ -72,9 +72,10 @@ export const base: Record<BaseTranslationKey, string> = {
 
   "settings.modal.title": "設定",
   "settings.modal.sections.general": "一般",
-  "settings.modal.sections.appearance": "外観",
+  "settings.modal.sections.theme": "テーマ",
+  "settings.modal.sections.font": "フォント",
   "settings.modal.sections.automation": "自動化",
-  "settings.modal.sections.about": "アプリ情報と更新",
+  "settings.modal.sections.about": "アプリ情報",
 
   "settings.general.title": "一般",
   "settings.general.description":
@@ -98,8 +99,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.general.desktopNotifications.hint":
     "セッションに手動承認が必要なとき、またはタスクの実行が成功したときに OS の通知で知らせます。ウィンドウがバックグラウンドにある場合も受け取れます。",
 
-  "settings.appearance.title": "外観",
-  "settings.appearance.description": "テーマ、フォント、文字サイズ。",
   "settings.appearance.theme.title": "テーマ",
   "settings.appearance.theme.description":
     "昼間は明るい環境に適し、夜間は全体の明るさを下げます。変更はすべてのウィンドウに即座に反映されます。",
@@ -140,7 +139,7 @@ export const base: Record<BaseTranslationKey, string> = {
     "既定値は {{default}} 分です。超過すると中断され、失敗として扱われます。",
   "settings.automation.unit.seconds": "秒",
   "settings.automation.unit.minutes": "分",
-  "settings.about.title": "アプリ情報と更新",
+  "settings.about.title": "アプリ情報",
   "settings.about.description": "製品情報、実行環境、バージョン更新。",
   "settings.about.tagline": "AI エージェント CLI のデスクトップ GUI クライアント",
   "settings.about.versionInfo.title": "バージョン情報",

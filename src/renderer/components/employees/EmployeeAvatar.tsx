@@ -8,8 +8,8 @@
  * 外描边用 ring 而非 border：border-box 下 border 会吃掉 2px 内容区，
  * 与同尺寸的通用助手图片并排时会明显小一圈。ring 不占布局尺寸。
  *
- * 尺寸由 --avatar-size 驱动：外框宽高取该变量，首字与兜底图标按 0.4 比例
- * 用 calc 派生，避免在组件里维护多套字号 / 图标尺寸。
+ * 尺寸由 --avatar-size 驱动：外框宽高取该变量；首字跟随全局字号，兜底图标按
+ * 0.4 比例用 calc 派生，避免在组件里维护多套图标尺寸。
  */
 
 import type { CSSProperties } from "react";
@@ -51,11 +51,7 @@ export function EmployeeAvatar({
           draggable={false}
         />
       ) : initial ? (
-        <span
-          aria-hidden
-          style={{ fontSize: `calc(${sizeVar} * 0.4)` }}
-          className="font-semibold"
-        >
+        <span aria-hidden className="font-semibold">
           {initial}
         </span>
       ) : (

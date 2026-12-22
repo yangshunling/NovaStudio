@@ -77,9 +77,10 @@ export const base: Record<BaseTranslationKey, string> = {
   // ---------------------------------------------------------------------------
   "settings.modal.title": "設定",
   "settings.modal.sections.general": "一般",
-  "settings.modal.sections.appearance": "外觀",
+  "settings.modal.sections.theme": "主題",
+  "settings.modal.sections.font": "字型",
   "settings.modal.sections.automation": "自動化",
-  "settings.modal.sections.about": "關於與更新",
+  "settings.modal.sections.about": "關於",
 
   "settings.general.title": "一般",
   "settings.general.description":
@@ -103,8 +104,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.general.desktopNotifications.hint":
     "工作階段需要人工授權、或任務執行成功時，透過作業系統通知提醒；視窗在背景時也能收到。",
 
-  "settings.appearance.title": "外觀",
-  "settings.appearance.description": "主題、字型與文字大小。",
   "settings.appearance.theme.title": "主題",
   "settings.appearance.theme.description":
     "日間適合明亮環境，夜間降低整體亮度；修改後立即套用到所有視窗。",
@@ -144,7 +143,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.automation.unit.seconds": "秒",
   "settings.automation.unit.minutes": "分鐘",
 
-  "settings.about.title": "關於與更新",
+  "settings.about.title": "關於",
   "settings.about.description": "產品資訊、執行環境與版本更新。",
   "settings.about.tagline": "AI 智慧代理 CLI 的桌面 GUI 用戶端",
   "settings.about.versionInfo.title": "版本資訊",

@@ -72,9 +72,10 @@ export const base: Record<BaseTranslationKey, string> = {
 
   "settings.modal.title": "Настройки",
   "settings.modal.sections.general": "Общие",
-  "settings.modal.sections.appearance": "Оформление",
+  "settings.modal.sections.theme": "Тема",
+  "settings.modal.sections.font": "Шрифт",
   "settings.modal.sections.automation": "Автоматизация",
-  "settings.modal.sections.about": "О программе и обновления",
+  "settings.modal.sections.about": "О программе",
 
   "settings.general.title": "Общие",
   "settings.general.description":
@@ -98,8 +99,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.general.desktopNotifications.hint":
     "Уведомлять через операционную систему, когда сеансу требуется подтверждение или задача выполнена; работает, даже если окно в фоне.",
 
-  "settings.appearance.title": "Оформление",
-  "settings.appearance.description": "Тема, шрифт и размер текста.",
   "settings.appearance.theme.title": "Тема",
   "settings.appearance.theme.description":
     "Дневные темы подходят для ярких помещений, ночные снижают общую яркость. Применяется ко всем окнам сразу.",
@@ -141,7 +140,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.automation.unit.seconds": "с",
   "settings.automation.unit.minutes": "мин",
 
-  "settings.about.title": "О программе и обновления",
+  "settings.about.title": "О программе",
   "settings.about.description": "Информация о продукте, среде выполнения и обновлениях.",
   "settings.about.tagline": "Настольный GUI-клиент для CLI ИИ-агентов",
   "settings.about.versionInfo.title": "Сведения о версии",

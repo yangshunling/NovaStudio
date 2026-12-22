@@ -80,9 +80,10 @@ export const base = {
   // ---------------------------------------------------------------------------
   "settings.modal.title": "设置",
   "settings.modal.sections.general": "通用",
-  "settings.modal.sections.appearance": "外观",
+  "settings.modal.sections.theme": "主题",
+  "settings.modal.sections.font": "字体",
   "settings.modal.sections.automation": "自动化",
-  "settings.modal.sections.about": "关于与更新",
+  "settings.modal.sections.about": "关于",
 
   "settings.general.title": "通用",
   "settings.general.description":
@@ -106,8 +107,6 @@ export const base = {
   "settings.general.desktopNotifications.hint":
     "会话需要人工授权、或任务执行成功时，通过操作系统通知提醒；窗口在后台时也能收到。",
 
-  "settings.appearance.title": "外观",
-  "settings.appearance.description": "主题、字体与文字大小。",
   "settings.appearance.theme.title": "主题",
   "settings.appearance.theme.description":
     "昼间适合明亮环境，夜间降低整体亮度；修改后立即应用到所有窗口。",
@@ -147,7 +146,7 @@ export const base = {
   "settings.automation.unit.seconds": "秒",
   "settings.automation.unit.minutes": "分钟",
 
-  "settings.about.title": "关于与更新",
+  "settings.about.title": "关于",
   "settings.about.description": "产品信息、运行环境与版本更新。",
   "settings.about.tagline": "AI 智能体 CLI 的桌面 GUI 客户端",
   "settings.about.versionInfo.title": "版本信息",

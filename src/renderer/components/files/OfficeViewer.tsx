@@ -16,7 +16,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Spinner } from "../ui/Spinner";
-import { useSkin } from "../../hooks/useTheme";
+import { useSkin, useTheme } from "../../hooks/useTheme";
 import { getViewerBaseUrl } from "../../lib/ipc";
 import { previewUrl } from "../../lib/preview-url";
 import { useT } from "../../i18n";
@@ -66,6 +66,7 @@ export function OfficeViewer({
   fallback,
 }: OfficeViewerProps) {
   const skin = useSkin();
+  const { fontSize } = useTheme();
   const t = useT();
   const language = useAppSettingsStore((s) => s.language);
   const [failed, setFailed] = useState<string | null>(null);
@@ -82,8 +83,9 @@ export function OfficeViewer({
     url.searchParams.set("name", name);
     url.searchParams.set("theme", skin.appearance);
     url.searchParams.set("lang", language);
+    url.searchParams.set("fs", String(fontSize));
     return url.href;
-  }, [page, projectId, relativePath, name, skin.appearance, language]);
+  }, [page, projectId, relativePath, name, skin.appearance, language, fontSize]);
 
   useEffect(() => {
     mountedRef.current = false;

@@ -126,7 +126,7 @@ export function EmojiPicker({
                       className="h-6 w-6 object-contain"
                     />
                   ) : (
-                    <span className="text-lg leading-none">{entry.char}</span>
+                    <span className="ui-type-title leading-none">{entry.char}</span>
                   )}
                 </button>
               );
@@ -159,7 +159,7 @@ export function EmojiPicker({
                   className="h-[18px] w-[18px] object-contain"
                 />
               ) : (
-                <span className="text-base leading-none">{item.icon}</span>
+                <span className="ui-type-body leading-none">{item.icon}</span>
               )}
             </Tabs.Trigger>
           );

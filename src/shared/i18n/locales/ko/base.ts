@@ -81,9 +81,10 @@ export const base: Record<BaseTranslationKey, string> = {
   // ---------------------------------------------------------------------------
   "settings.modal.title": "설정",
   "settings.modal.sections.general": "일반",
-  "settings.modal.sections.appearance": "모양",
+  "settings.modal.sections.theme": "테마",
+  "settings.modal.sections.font": "글꼴",
   "settings.modal.sections.automation": "자동화",
-  "settings.modal.sections.about": "정보 및 업데이트",
+  "settings.modal.sections.about": "정보",
 
   "settings.general.title": "일반",
   "settings.general.description":
@@ -107,8 +108,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.general.desktopNotifications.hint":
     "세션에서 수동 승인이 필요하거나 작업이 성공적으로 실행되면 운영체제 알림으로 알려 줍니다. 창이 백그라운드에 있어도 받을 수 있습니다.",
 
-  "settings.appearance.title": "모양",
-  "settings.appearance.description": "테마, 글꼴, 글자 크기입니다.",
   "settings.appearance.theme.title": "테마",
   "settings.appearance.theme.description":
     "주간 테마는 밝은 환경에 적합하고 야간 테마는 전체 밝기를 낮춥니다. 변경하면 모든 창에 즉시 적용됩니다.",
@@ -150,7 +149,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.automation.unit.seconds": "초",
   "settings.automation.unit.minutes": "분",
 
-  "settings.about.title": "정보 및 업데이트",
+  "settings.about.title": "정보",
   "settings.about.description": "제품 정보, 실행 환경, 버전 업데이트입니다.",
   "settings.about.tagline": "AI 에이전트 CLI용 데스크톱 GUI 클라이언트",
   "settings.about.versionInfo.title": "버전 정보",

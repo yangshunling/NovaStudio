@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import {
-  ChevronRight, Clock, Copy, Folder, FolderKanban, GitBranch, GripVertical, History, MoreHorizontal, PenLine, Play, Plus, SquarePen, Trash2, Users, Workflow as WorkflowIcon, Zap } from "lucide-react";
+  Clock, Copy, Folder, FolderKanban, GitBranch, GripVertical, History, MoreHorizontal, PenLine, Play, Plus, SquarePen, Trash2, Users, Workflow as WorkflowIcon, Zap } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { newId, timeAgo, toMessage } from "../../lib/utils";
 import { useLoad } from "../../hooks/useLoad";
@@ -41,11 +41,14 @@ import { Checkbox } from "../ui/Checkbox";
 import { ListItem, ListPane } from "../ui/ListPane";
 import { SortMenuItems } from "../ui/SortMenuItems";
 import {
+  cardIconTile,
   CARD_DESCRIPTION,
+  CARD_FOOTER,
+  CARD_SHELL,
   CARD_TITLE,
   CARD_GRID_CLASS,
 } from "../ui/cardStyles";
-import { CARD_BASE } from "../asset/AssetUi";
+import { Tooltip } from "../ui/Tooltip";
 import { NoWorkspaceState } from "../ui/NoWorkspaceState";
 import { WorkflowEditor } from "./WorkflowEditor";
 import { WorkflowRunView } from "./WorkflowRunView";
@@ -885,6 +888,16 @@ export function WorkflowsView() {
                 }
                 actions={
                   <>
+                    {selectedWorkspace?.id !== ORPHAN_ID &&
+                      selectedWorkflows.length > 0 && (
+                        <SearchInput
+                          widthClass="w-56"
+                          value={query}
+                          onChange={setQuery}
+                          placeholder={t("workflows.list.searchPlaceholder")}
+                        />
+                      )}
+
                     <Button
                       onClick={() =>
                         effectiveWorkspaceId &&
@@ -915,17 +928,6 @@ export function WorkflowsView() {
               />
 
               <div className="min-h-0 flex-1 overflow-y-auto p-section">
-                {selectedWorkspace?.id !== ORPHAN_ID &&
-                  selectedWorkflows.length > 0 && (
-                    <div className="mb-4 flex">
-                      <SearchInput
-                        widthClass="w-full max-w-sm"
-                        value={query}
-                        onChange={setQuery}
-                        placeholder={t("workflows.list.searchPlaceholder")}
-                      />
-                    </div>
-                  )}
                 {selectedWorkspace?.id === ORPHAN_ID ? (
                   <EmptyState
                     hue="blue"
@@ -1456,11 +1458,9 @@ function WorkflowCard({
     if (activeCount > 0 && runMeta && RunIcon) {
       const spinning = displayRun?.status === "running";
       return (
-        <span
-          className={`inline-flex min-w-0 items-center gap-1.5 ${runMeta.className}`}
-        >
+        <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-accent-soft px-2 py-0.5 ui-type-sub text-accent ring-1 ring-inset ring-accent/15">
           <RunIcon
-            className={`h-3.5 w-3.5 shrink-0 ${spinning ? "animate-spin" : ""}`}
+            className={`h-3 w-3 shrink-0 ${spinning ? "animate-spin" : ""}`}
           />
           <span className="truncate">
             {awaitingCount > 0
@@ -1475,8 +1475,8 @@ function WorkflowCard({
     }
     if (latestRun && runMeta && RunIcon) {
       return (
-        <span className="inline-flex min-w-0 items-center gap-1.5">
-          <RunIcon className={`h-3.5 w-3.5 shrink-0 ${runMeta.className}`} />
+        <span className="inline-flex min-w-0 items-center gap-1.5 ui-type-sub">
+          <RunIcon className={`h-3 w-3 shrink-0 ${runMeta.className}`} />
           <span className={`shrink-0 ${runMeta.className}`}>
             {t(runMeta.labelKey)}
           </span>
@@ -1492,8 +1492,8 @@ function WorkflowCard({
       );
     }
     return (
-      <span className="inline-flex items-center gap-1.5 text-text-muted">
-        <Clock className="h-3.5 w-3.5 shrink-0 text-text-faint" />
+      <span className="inline-flex items-center gap-1.5 ui-type-sub text-text-muted">
+        <Clock className="h-3 w-3 shrink-0 text-text-faint" />
         {t("workflows.list.neverRun")}
       </span>
     );
@@ -1513,52 +1513,19 @@ function WorkflowCard({
           onOpen();
         }
       }}
-      className={`${CARD_BASE} group relative flex h-full min-h-32 flex-col items-stretch overflow-hidden text-left outline-none transition-[translate,border-color,box-shadow] duration-[var(--c-motion-base)] ease-enter hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-hover-shadow,var(--c-raised-shadow))] focus-visible:ring-2 focus-visible:ring-accent/40`}
+      className={`${CARD_SHELL} cursor-pointer border-l-2 border-l-accent/50 outline-none focus-visible:ring-2 focus-visible:ring-accent/40`}
     >
-      {/* 头部：图标块 + 标题 + 运行状态 */}
+      {/* 头部：图标块 + 标题与运行状态 + 快捷运行 */}
       <div className="relative flex min-w-0 items-start gap-3">
-        <span className="ui-tile grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent ring-1 ring-inset ring-accent/20">
+        <span className={cardIconTile("accent")}>
           <WorkflowIcon className="h-5 w-5" />
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 overflow-hidden">
           <h3 className={CARD_TITLE}>{workflow.name}</h3>
-          <div className="mt-1 flex min-w-0 ui-type-note">{statusLine}</div>
+          <div className="mt-1 flex min-w-0">{statusLine}</div>
         </div>
-      </div>
-
-      {/* 说明固定两行高度，同一行卡片的底栏保持对齐 */}
-      <p className={`relative mt-3 min-h-[3.1em] ${CARD_DESCRIPTION}`}>
-        {workflow.description || t("workflows.list.noDescription")}
-      </p>
-
-      {/* 底部：规模信息收进凹陷元信息栏，常用操作直接暴露在卡片上 */}
-      <div className="relative mt-auto pt-4">
-        <div className="ui-well flex items-center gap-2 rounded-lg px-2.5 py-2">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 ui-type-sub text-text-muted">
-            <span className="inline-flex items-center gap-1 whitespace-nowrap">
-              <GitBranch className="h-3 w-3 shrink-0 text-text-faint" />
-              {t("workflows.list.nodeCount", { count: nodeCount })}
-            </span>
-            <span className="inline-flex items-center gap-1 whitespace-nowrap">
-              <Users className="h-3 w-3 shrink-0 text-text-faint" />
-              {t("workflows.list.employeeCount", { count: employeeIds.size })}
-            </span>
-            {triggerCount > 0 && (
-              <span className="inline-flex items-center gap-1 whitespace-nowrap text-accent">
-                <Zap className="h-3 w-3 shrink-0" />
-                {t("workflows.list.triggerCount", { count: triggerCount })}
-              </span>
-            )}
-          </div>
-          <ChevronRight
-            aria-hidden
-            className="h-4 w-4 shrink-0 text-text-faint transition-[color,translate] duration-[var(--c-motion-fast)] group-hover:translate-x-0.5 group-hover:text-accent"
-          />
-        </div>
-
-        {/* 操作行：点击卡片进入编辑器，常用动作（运行 / 运行记录 / 触发器 / 更多）直接可点 */}
-        <div
-          className="mt-2 flex items-center justify-between gap-2"
+        <span
+          className="shrink-0"
           onClick={(event) => event.stopPropagation()}
         >
           <Button
@@ -1569,27 +1536,83 @@ function WorkflowCard({
           >
             {t("workflows.list.menuRun")}
           </Button>
-          <div className="flex items-center gap-0.5">
-            <IconAction
-              icon={<History className="h-4 w-4" />}
-              label={t("workflows.list.menuHistory")}
-              tone="muted"
-              onClick={onHistory}
-            />
-            <IconAction
-              icon={<Zap className="h-4 w-4" />}
-              label={t("workflows.list.menuTriggers")}
-              tone="muted"
-              onClick={onTriggers}
-            />
-            <IconAction
-              icon={<MoreHorizontal className="h-4 w-4" />}
-              label={t("workflows.list.menuMore")}
-              tone="muted"
-              aria-haspopup="menu"
-              onClick={(event) => onMore(event.currentTarget)}
-            />
-          </div>
+        </span>
+      </div>
+
+      {/* 说明固定两行高度，同一行卡片的底栏保持对齐 */}
+      <p className={`relative mt-2.5 min-h-[3.1em] ${CARD_DESCRIPTION}`}>
+        {workflow.description || t("workflows.list.noDescription")}
+      </p>
+
+      {/* 底部：规模元信息在左，快捷操作在右（与其它资产卡片同一底栏语言） */}
+      <div
+        className={`relative ${CARD_FOOTER}`}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+          <Tooltip content={t("workflows.list.nodeCount", { count: nodeCount })}>
+            <span
+              tabIndex={0}
+              aria-label={t("workflows.list.nodeCount", { count: nodeCount })}
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap"
+            >
+              <GitBranch className="h-3 w-3 shrink-0 text-text-faint" />
+              <span className="tabular-nums">{nodeCount}</span>
+            </span>
+          </Tooltip>
+          <Tooltip
+            content={t("workflows.list.employeeCount", {
+              count: employeeIds.size,
+            })}
+          >
+            <span
+              tabIndex={0}
+              aria-label={t("workflows.list.employeeCount", {
+                count: employeeIds.size,
+              })}
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap"
+            >
+              <Users className="h-3 w-3 shrink-0 text-text-faint" />
+              <span className="tabular-nums">{employeeIds.size}</span>
+            </span>
+          </Tooltip>
+          {triggerCount > 0 && (
+            <Tooltip
+              content={t("workflows.list.triggerCount", { count: triggerCount })}
+            >
+              <span
+                tabIndex={0}
+                aria-label={t("workflows.list.triggerCount", {
+                  count: triggerCount,
+                })}
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-accent"
+              >
+                <Zap className="h-3 w-3 shrink-0" />
+                <span className="tabular-nums">{triggerCount}</span>
+              </span>
+            </Tooltip>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-0.5">
+          <IconAction
+            icon={<History className="h-3.5 w-3.5" />}
+            label={t("workflows.list.menuHistory")}
+            tone="muted"
+            onClick={onHistory}
+          />
+          <IconAction
+            icon={<Zap className="h-3.5 w-3.5" />}
+            label={t("workflows.list.menuTriggers")}
+            tone="muted"
+            onClick={onTriggers}
+          />
+          <IconAction
+            icon={<MoreHorizontal className="h-4 w-4" />}
+            label={t("workflows.list.menuMore")}
+            tone="muted"
+            aria-haspopup="menu"
+            onClick={(event) => onMore(event.currentTarget)}
+          />
         </div>
       </div>
     </div>

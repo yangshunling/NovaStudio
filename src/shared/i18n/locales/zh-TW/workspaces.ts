@@ -221,8 +221,6 @@ export const workspaces: Record<keyof typeof zh, string> = {
   // 終端機
   // ---------------------------------------------------------------------------
   "workspaces.terminal.restarting": "[正在重新啟動終端機…]",
-  "workspaces.terminal.zoomOut": "縮小終端機字級",
-  "workspaces.terminal.zoomIn": "放大終端機字級",
   "workspaces.terminal.startFailed": "啟動失敗",
   "workspaces.terminal.exited": "終端機已結束（{{code}}）",
   "workspaces.terminal.restart": "重新啟動",
@@ -230,8 +228,6 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.terminal.copySelection": "複製選取範圍",
   "workspaces.terminal.paste": "貼上",
   "workspaces.terminal.clear": "清除畫面",
-  "workspaces.terminal.menuZoomIn": "放大字級",
-  "workspaces.terminal.menuZoomOut": "縮小字級",
   "workspaces.terminal.showWorkspaceFiles": "顯示工作區檔案",
 
   // ---------------------------------------------------------------------------

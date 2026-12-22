@@ -34,6 +34,26 @@ const source = params.get("src")?.trim() ?? "";
 const name = params.get("name") ?? undefined;
 const theme = params.get("theme") === "light" ? "light" : "dark";
 const locale: Locale = normalizeLocale(params.get("lang"));
+/** 宿主全局字号（px）；查看器壳层字体跟着走，文档正文保持原始版式 */
+const requestedFontSize = Number(params.get("fs"));
+const fontSize =
+  Number.isFinite(requestedFontSize) && requestedFontSize >= 8 && requestedFontSize <= 32
+    ? Math.round(requestedFontSize)
+    : 14;
+
+const VIEWER_FONT_STACK =
+  'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+
+/** 把宿主字号写到查看器 shell 上：覆盖库自带 :host 规则里的 14px 默认值 */
+function applyViewerFontSize(): void {
+  const app = document.getElementById("app");
+  if (!app) return;
+  const fontValue = `${fontSize}px/1.45 ${VIEWER_FONT_STACK}`;
+  app.style.setProperty("--file-viewer-font", fontValue);
+  document.documentElement.style.setProperty("--file-viewer-font", fontValue);
+  const shell = app.shadowRoot?.querySelector<HTMLElement>(".file-viewer-web-shell");
+  shell?.style.setProperty("--file-viewer-font", fontValue);
+}
 
 function t(
   key: Parameters<typeof translate>[1],
@@ -167,6 +187,8 @@ async function bootstrapViewer(): Promise<void> {
       errorSent = true;
       reportError(describeError(error));
     }
+
+    applyViewerFontSize();
 
     if (!errorSent) {
       // 挂载完成即通知宿主收起遮罩；解析进度由查看器自己的加载态展示

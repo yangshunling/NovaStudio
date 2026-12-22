@@ -1139,6 +1139,7 @@ function KnowledgePreview({
                     onChange={setDraft}
                     readOnly={meta?.truncated}
                     minHeightClass="min-h-0"
+                    typographyClass="font-mono ui-type-body"
                     className="rounded-xl"
                   />
                 </>

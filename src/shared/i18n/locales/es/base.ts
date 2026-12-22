@@ -72,9 +72,10 @@ export const base: Record<BaseTranslationKey, string> = {
 
   "settings.modal.title": "Configuración",
   "settings.modal.sections.general": "General",
-  "settings.modal.sections.appearance": "Apariencia",
+  "settings.modal.sections.theme": "Tema",
+  "settings.modal.sections.font": "Fuente",
   "settings.modal.sections.automation": "Automatización",
-  "settings.modal.sections.about": "Acerca de y actualizaciones",
+  "settings.modal.sections.about": "Acerca de",
 
   "settings.general.title": "General",
   "settings.general.description":
@@ -98,8 +99,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.general.desktopNotifications.hint":
     "Notifica mediante el sistema operativo cuando una sesión necesita aprobación o una tarea se completa correctamente; funciona incluso con la ventana en segundo plano.",
 
-  "settings.appearance.title": "Apariencia",
-  "settings.appearance.description": "Tema, fuente y tamaño del texto.",
   "settings.appearance.theme.title": "Tema",
   "settings.appearance.theme.description":
     "Los temas diurnos son adecuados para entornos luminosos; los nocturnos reducen el brillo general. Se aplican de inmediato a todas las ventanas.",
@@ -141,7 +140,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.automation.unit.seconds": "s",
   "settings.automation.unit.minutes": "min",
 
-  "settings.about.title": "Acerca de y actualizaciones",
+  "settings.about.title": "Acerca de",
   "settings.about.description": "Información del producto, entorno de ejecución y actualizaciones.",
   "settings.about.tagline": "Cliente GUI de escritorio para CLI de agentes de IA",
   "settings.about.versionInfo.title": "Información de versión",

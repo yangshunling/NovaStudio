@@ -17,22 +17,19 @@ import {
   PanelRightOpen,
   RotateCcw,
   SquareTerminal,
-  ZoomIn,
-  ZoomOut,
 } from "lucide-react";
 import "@xterm/xterm/css/xterm.css";
 import { useTerminalStore, type TerminalSession } from "../../stores/terminal";
 import { ipc } from "../../lib/ipc";
 import { copyText, readText } from "../../lib/clipboard";
 import { newId } from "../../lib/utils";
-import { useSkin } from "../../hooks/useTheme";
+import { useSkin, useTheme } from "../../hooks/useTheme";
 import { useContextMenu } from "../../hooks/useContextMenu";
-import { MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
+import { MenuItem, MenuPanel } from "../ui/Menu";
 import { Button } from "../ui/Button";
 import { PageHeader } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
 import { t as translate, useT } from "../../i18n";
-import { KEY_TERMINAL_FONT_SIZE, readNumber, writeNumber } from "../../storage";
 
 /**
  * 终端默认使用操作系统自带的等宽字体。
@@ -42,30 +39,6 @@ import { KEY_TERMINAL_FONT_SIZE, readNumber, writeNumber } from "../../storage";
  */
 const SYSTEM_MONO_FONT =
   'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
-
-/** 终端字号：默认 15，可手动缩放并持久化；不跟随界面字号设置 */
-const DEFAULT_TERMINAL_FONT_SIZE = 15;
-const MIN_TERMINAL_FONT_SIZE = 11;
-const MAX_TERMINAL_FONT_SIZE = 24;
-const FONT_SIZE_KEY = KEY_TERMINAL_FONT_SIZE;
-
-function readStoredFontSize(): number {
-  const raw = readNumber(FONT_SIZE_KEY);
-  if (raw !== null && Number.isFinite(raw)) {
-    return Math.min(
-      MAX_TERMINAL_FONT_SIZE,
-      Math.max(MIN_TERMINAL_FONT_SIZE, Math.round(raw)),
-    );
-  }
-  return DEFAULT_TERMINAL_FONT_SIZE;
-}
-
-function clampFontSize(size: number): number {
-  return Math.min(
-    MAX_TERMINAL_FONT_SIZE,
-    Math.max(MIN_TERMINAL_FONT_SIZE, Math.round(size)),
-  );
-}
 
 export function TerminalView({
   tab,
@@ -97,11 +70,10 @@ export function TerminalView({
     cwd: string;
   } | null>(null);
   const skin = useSkin();
+  /** 终端字号跟随全局界面字号（只有聊天记录有独立字号） */
+  const { fontSize } = useTheme();
   /** PTY 退出后置为退出码，用于在顶栏给出「重新启动」入口 */
   const [exited, setExited] = useState<number | null>(tab.exited ?? null);
-  const [fontSize, setFontSize] = useState(readStoredFontSize);
-  const fontSizeRef = useRef(fontSize);
-  fontSizeRef.current = fontSize;
   const restart = useTerminalStore((s) => s.restart);
   const setStoreExited = useTerminalStore((s) => s.setExited);
 
@@ -110,13 +82,6 @@ export function TerminalView({
     openAt: openMenu,
     close: closeMenu,
   } = useContextMenu<null>();
-
-  const changeFontSize = (next: number) => {
-    const clamped = clampFontSize(next);
-    if (clamped === fontSizeRef.current) return;
-    setFontSize(clamped);
-    writeNumber(FONT_SIZE_KEY, clamped);
-  };
 
   /*
    * 终端实例只在标签创建时建一次：重启 PTY（generation 变化）复用同一个
@@ -134,7 +99,7 @@ export function TerminalView({
       cursorBlink: true,
       convertEol: false,
       fontFamily: SYSTEM_MONO_FONT,
-      fontSize: fontSizeRef.current,
+      fontSize,
       lineHeight: 1.25,
       scrollback: 10000,
       // FitAddon 会从可用宽度里扣掉 overviewRuler.width（未设置时默认 14px），
@@ -210,26 +175,6 @@ export function TerminalView({
         if (selection) {
           event.preventDefault();
           void copyText(selection);
-          return false;
-        }
-      }
-
-      // 字号缩放快捷键：Ctrl/Cmd + = / - / 0
-      if (event.ctrlKey || event.metaKey) {
-        const current = fontSizeRef.current;
-        if (key === "=" || key === "+") {
-          event.preventDefault();
-          changeFontSize(current + 1);
-          return false;
-        }
-        if (key === "-") {
-          event.preventDefault();
-          changeFontSize(current - 1);
-          return false;
-        }
-        if (key === "0") {
-          event.preventDefault();
-          changeFontSize(DEFAULT_TERMINAL_FONT_SIZE);
           return false;
         }
       }
@@ -405,22 +350,6 @@ export function TerminalView({
         subtitle={`${runtime?.shell ?? "shell"} · ${runtime?.cwd ?? tab.cwd}`}
         actions={
           <>
-            <IconButton
-              icon={<ZoomOut className="h-3.5 w-3.5" />}
-              label={t("workspaces.terminal.zoomOut")}
-              size="sm"
-              tone="muted"
-              disabled={fontSize <= MIN_TERMINAL_FONT_SIZE}
-              onClick={() => changeFontSize(fontSize - 1)}
-            />
-            <IconButton
-              icon={<ZoomIn className="h-3.5 w-3.5" />}
-              label={t("workspaces.terminal.zoomIn")}
-              size="sm"
-              tone="muted"
-              disabled={fontSize >= MAX_TERMINAL_FONT_SIZE}
-              onClick={() => changeFontSize(fontSize + 1)}
-            />
             {exited !== null ? (
               <>
                 <span className="ui-type-note text-text-muted">
@@ -482,23 +411,6 @@ export function TerminalView({
             onClick={() => {
               closeMenu();
               terminalRef.current?.clear();
-            }}
-          />
-          <MenuSeparator />
-          <MenuItem
-            icon={ZoomIn}
-            label={t("workspaces.terminal.menuZoomIn")}
-            onClick={() => {
-              closeMenu();
-              changeFontSize(fontSize + 1);
-            }}
-          />
-          <MenuItem
-            icon={ZoomOut}
-            label={t("workspaces.terminal.menuZoomOut")}
-            onClick={() => {
-              closeMenu();
-              changeFontSize(fontSize - 1);
             }}
           />
         </MenuPanel>

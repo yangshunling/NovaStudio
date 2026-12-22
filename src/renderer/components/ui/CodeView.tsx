@@ -66,7 +66,7 @@ export function CodeView({
   /** 只在结果与当前代码 / 主题 / 语言完全匹配时展示，避免切换文件时闪旧高亮 */
   const highlighted = rendered?.key === requestKey ? rendered.html : null;
   const preClass = (extra: string) =>
-    `min-h-full whitespace-pre ui-type-code ${extra}`.trim();
+    `min-h-full whitespace-pre font-mono ui-type-body ${extra}`.trim();
 
   return (
     <div className={className}>

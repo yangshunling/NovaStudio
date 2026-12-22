@@ -113,6 +113,7 @@ function FileEditorPane({
         value={draft}
         onChange={onChange}
         minHeightClass="min-h-[240px]"
+        typographyClass="font-mono ui-type-body"
       />
     </>
   );

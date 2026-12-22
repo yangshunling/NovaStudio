@@ -264,8 +264,6 @@ export const workspaces: Record<keyof typeof zh, string> = {
     "Mostrando los primeros {{shown}} / {{total}} en total",
 
   "workspaces.terminal.restarting": "[Reiniciando terminal…]",
-  "workspaces.terminal.zoomOut": "Reducir tamaño de fuente de la terminal",
-  "workspaces.terminal.zoomIn": "Aumentar tamaño de fuente de la terminal",
   "workspaces.terminal.startFailed": "No se pudo iniciar",
   "workspaces.terminal.exited": "La terminal finalizó ({{code}})",
   "workspaces.terminal.restart": "Reiniciar",
@@ -273,8 +271,6 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.terminal.copySelection": "Copiar selección",
   "workspaces.terminal.paste": "Pegar",
   "workspaces.terminal.clear": "Limpiar",
-  "workspaces.terminal.menuZoomIn": "Aumentar tamaño de fuente",
-  "workspaces.terminal.menuZoomOut": "Reducir tamaño de fuente",
   "workspaces.terminal.showWorkspaceFiles": "Mostrar archivos del espacio de trabajo",
 
   "workspaces.list.alreadyExists":

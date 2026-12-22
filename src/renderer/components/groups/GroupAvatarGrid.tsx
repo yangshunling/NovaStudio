@@ -31,11 +31,9 @@ interface AvatarItem {
 
 function Cell({
   item,
-  fontSize,
   iconSize,
 }: {
   item: AvatarItem;
-  fontSize: number;
   iconSize: number;
 }) {
   const t = useT();
@@ -53,8 +51,7 @@ function Cell({
   return (
     <span
       aria-hidden
-      style={{ fontSize }}
-      className={`flex h-full w-full items-center justify-center font-semibold leading-none ${avatarInitialTone(item.name)}`}
+      className={`flex h-full w-full items-center justify-center ui-type-sub font-semibold leading-none ${avatarInitialTone(item.name)}`}
     >
       {initial || (
         <Bot
@@ -103,22 +100,17 @@ export function GroupAvatarGrid({
   const gap = 1;
   const cellWidth = (size - gap * (cols - 1)) / cols;
   const rowHeight = (size - gap * (rows - 1)) / rows;
-  const fontSize = Math.max(7, Math.round(cellWidth * 0.46));
   const iconSize = Math.max(6, Math.round(cellWidth * 0.5));
-  const overflowFontSize = Math.max(7, Math.round(cellWidth * 0.42));
 
   const cells: { key: string; node: ReactNode }[] = shown.map((item) => ({
     key: item.key,
-    node: <Cell item={item} fontSize={fontSize} iconSize={iconSize} />,
+    node: <Cell item={item} iconSize={iconSize} />,
   }));
   if (overflow) {
     cells.push({
       key: "__overflow__",
       node: (
-        <span
-          style={{ fontSize: overflowFontSize }}
-          className="font-medium tabular-nums text-text-muted"
-        >
+        <span className="ui-type-sub font-medium tabular-nums text-text-muted">
           +{overflowCount}
         </span>
       ),

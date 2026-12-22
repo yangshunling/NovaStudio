@@ -14,6 +14,7 @@ import { formatCueTime, parseSubtitle, type SubtitleFormat } from "../../lib/sub
 import { Spinner } from "../ui/Spinner";
 import { Button } from "../ui/Button";
 import { useT } from "../../i18n";
+import { useTheme } from "../../hooks/useTheme";
 
 // ============================================================================
 // 字体
@@ -23,7 +24,13 @@ const SAMPLE_LATIN = "The quick brown fox jumps over the lazy dog";
 const SAMPLE_CJK = "永和九年，岁在癸丑，暮春之初，会于会稽山阴之兰亭。";
 const SAMPLE_SYMBOLS = "0123456789 !@#$%^&*() {} [] <> ?/\\ ©®™ αβγπ";
 
-const FONT_SIZES = [16, 20, 24, 32, 48, 64] as const;
+/** 样张字号以全局基准字号 12px 为原点，按比例跟随设置缩放 */
+const FONT_BASE_SIZE = 12;
+const FONT_SAMPLE_SIZES = [16, 20, 24, 32, 48, 64] as const;
+
+function scaleSampleSize(base: number, fontSize: number): number {
+  return Math.max(1, Math.round((base * fontSize) / FONT_BASE_SIZE));
+}
 
 export function FontPreview({
   url,
@@ -39,6 +46,7 @@ export function FontPreview({
     () => `nova-preview-font-${Math.random().toString(36).slice(2, 10)}`,
   );
   const t = useT();
+  const { fontSize } = useTheme();
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
 
   useEffect(() => {
@@ -107,7 +115,7 @@ export function FontPreview({
             <>
               <span
                 className="grid h-9 w-9 place-items-center rounded-md border border-border bg-surface-2 text-text"
-                style={{ fontFamily: family, fontSize: 20 }}
+                style={{ fontFamily: family, fontSize: scaleSampleSize(20, fontSize) }}
               >
                 Aa
               </span>
@@ -120,33 +128,45 @@ export function FontPreview({
           className="rounded-lg border border-border bg-surface p-6"
           style={{ fontFamily: family }}
         >
-          <div className="text-text" style={{ fontSize: 64, lineHeight: 1.15 }}>
-                       {t("workspaces.preview.fontSampleTitle")}
+          <div
+            className="text-text"
+            style={{
+              fontSize: scaleSampleSize(64, fontSize),
+              lineHeight: 1.15,
+            }}
+          >
+            {t("workspaces.preview.fontSampleTitle")}
           </div>
-          <div className="mt-2 break-words text-text-secondary" style={{ fontSize: 24 }}>
+          <div
+            className="mt-2 break-words text-text-secondary"
+            style={{ fontSize: scaleSampleSize(24, fontSize) }}
+          >
             {SAMPLE_CJK}
           </div>
         </div>
 
         <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
-          {FONT_SIZES.map((size) => (
-            <div key={size} className="flex gap-5 px-4 py-3">
-              <span className="w-12 shrink-0 pt-1 tabular-nums ui-type-code text-text-muted">
-                {size}px
-              </span>
-              <div
-                className="min-w-0 flex-1 break-words text-text-secondary"
-                style={{ fontFamily: family, fontSize: size, lineHeight: 1.4 }}
-              >
-                {SAMPLE_LATIN}
+          {FONT_SAMPLE_SIZES.map((base) => {
+            const size = scaleSampleSize(base, fontSize);
+            return (
+              <div key={base} className="flex gap-5 px-4 py-3">
+                <span className="w-12 shrink-0 pt-1 tabular-nums ui-type-code text-text-muted">
+                  {size}px
+                </span>
+                <div
+                  className="min-w-0 flex-1 break-words text-text-secondary"
+                  style={{ fontFamily: family, fontSize: size, lineHeight: 1.4 }}
+                >
+                  {SAMPLE_LATIN}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <div
           className="space-y-2 rounded-lg border border-border bg-surface p-4 text-text-secondary"
-          style={{ fontFamily: family, fontSize: 18, lineHeight: 1.7 }}
+          style={{ fontFamily: family, fontSize: scaleSampleSize(18, fontSize), lineHeight: 1.7 }}
         >
           <p className="break-words">{SAMPLE_CJK}</p>
           <p className="break-words text-text-muted">{SAMPLE_SYMBOLS}</p>
