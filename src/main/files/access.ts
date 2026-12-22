@@ -28,6 +28,7 @@ import {
   isSubtitleFile,
   isTextFile,
 } from "../../shared/file-kinds";
+import { languageForFile } from "../../shared/code-language";
 import {
   AUDIO_MIME_TYPES,
   FONT_MIME_TYPES,
@@ -88,62 +89,6 @@ function officeKindOf(extension: string): OfficePreviewKind | null {
   return null;
 }
 
-const CODE_LANGUAGES: Record<string, string> = {
-  js: "javascript",
-  mjs: "javascript",
-  cjs: "javascript",
-  jsx: "jsx",
-  ts: "typescript",
-  mts: "typescript",
-  cts: "typescript",
-  tsx: "tsx",
-  html: "html",
-  htm: "html",
-  css: "css",
-  scss: "scss",
-  sass: "sass",
-  less: "less",
-  json: "json",
-  jsonc: "json",
-  yaml: "yaml",
-  yml: "yaml",
-  toml: "toml",
-  ini: "ini",
-  conf: "ini",
-  config: "ini",
-  env: "ini",
-  xml: "xml",
-  svg: "xml",
-  md: "markdown",
-  markdown: "markdown",
-  mdx: "markdown",
-  py: "python",
-  rb: "ruby",
-  php: "php",
-  go: "go",
-  rs: "rust",
-  java: "java",
-  kt: "kotlin",
-  c: "c",
-  cc: "cpp",
-  cpp: "cpp",
-  h: "c",
-  hpp: "cpp",
-  cs: "csharp",
-  swift: "swift",
-  dart: "dart",
-  lua: "lua",
-  sh: "bash",
-  bash: "bash",
-  zsh: "bash",
-  fish: "bash",
-  ps1: "powershell",
-  bat: "bat",
-  cmd: "bat",
-  sql: "sql",
-  csv: "csv",
-  tsv: "tsv",
-};
 
 export async function readProjectFile(
   projectId: string,
@@ -321,7 +266,7 @@ export async function readProjectFile(
         mimeType: knownText ? mimeType : "text/plain",
         size: fileStat.size,
           mtimeMs: fileStat.mtimeMs,
-        language: resolveLanguage(extension),
+        language: languageForFile(name),
         content,
         truncated,
       },
@@ -581,10 +526,6 @@ function decodeText(buffer: Buffer): string {
     return buffer.subarray(3).toString("utf8");
   }
   return buffer.toString("utf8");
-}
-
-function resolveLanguage(extension: string): string {
-  return CODE_LANGUAGES[extension] ?? "text";
 }
 
 /**

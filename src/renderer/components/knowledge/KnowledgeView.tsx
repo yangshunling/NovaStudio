@@ -59,6 +59,8 @@ import { Button } from "../ui/Button";
 import { Breadcrumb, type BreadcrumbItem } from "../ui/Breadcrumb";
 import { CloseButton } from "../ui/CloseButton";
 import { isMarkdownFile, isTextFile } from "@shared/file-kinds";
+import { languageForFile } from "@shared/code-language";
+import { CodeView } from "../ui/CodeView";
 import { MarkdownRenderer } from "../ui/MarkdownRenderer";
 import type {
   KnowledgeBaseAsset,
@@ -1141,13 +1143,17 @@ function KnowledgePreview({
                   />
                 </>
               ) : (
-                <div className="ui-well min-h-0 flex-1 overflow-y-auto rounded-xl border border-border/60 p-card">
+                <div
+                  className="ui-well min-h-0 flex-1 overflow-auto rounded-xl border border-border/60 p-card"
+                >
                   {markdown ? (
                     <MarkdownRenderer content={draft} />
                   ) : (
-                    <pre className="whitespace-pre-wrap break-words font-mono ui-type-code text-text">
-                      {draft}
-                    </pre>
+                    <CodeView
+                      code={draft}
+                      language={languageForFile(name)}
+                      className="min-h-full"
+                    />
                   )}
                 </div>
               )}

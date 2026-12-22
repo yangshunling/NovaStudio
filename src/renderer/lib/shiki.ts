@@ -21,48 +21,104 @@ import {
 import githubDark from "shiki/themes/github-dark.mjs";
 import githubLight from "shiki/themes/github-light.mjs";
 
-// 语言：只引入界面真正会用到的一小部分；用到的语法随主包走，
-// 不再按需拉取 270+ 个独立 chunk
+// 语言：覆盖项目文件 / 知识库预览中常见的文本格式。
+// 每个语言包导出的是「该语法依赖的语法列表」，必须整体展开注册；
+// 只取数组第一项会漏掉主语法（如 html 只注册了 javascript、cpp 只注册了 regexp）。
 import python from "shiki/langs/python.mjs";
 import javascript from "shiki/langs/javascript.mjs";
 import typescript from "shiki/langs/typescript.mjs";
 import tsx from "shiki/langs/tsx.mjs";
 import jsx from "shiki/langs/jsx.mjs";
 import bash from "shiki/langs/bash.mjs";
-import shell from "shiki/langs/shell.mjs";
 import json from "shiki/langs/json.mjs";
+import jsonl from "shiki/langs/jsonl.mjs";
 import html from "shiki/langs/html.mjs";
 import css from "shiki/langs/css.mjs";
+import scss from "shiki/langs/scss.mjs";
+import sass from "shiki/langs/sass.mjs";
+import less from "shiki/langs/less.mjs";
 import go from "shiki/langs/go.mjs";
 import rust from "shiki/langs/rust.mjs";
 import java from "shiki/langs/java.mjs";
+import kotlin from "shiki/langs/kotlin.mjs";
+import scala from "shiki/langs/scala.mjs";
+import groovy from "shiki/langs/groovy.mjs";
 import c from "shiki/langs/c.mjs";
 import cpp from "shiki/langs/cpp.mjs";
+import csharp from "shiki/langs/csharp.mjs";
+import swift from "shiki/langs/swift.mjs";
+import dart from "shiki/langs/dart.mjs";
+import lua from "shiki/langs/lua.mjs";
+import ruby from "shiki/langs/ruby.mjs";
+import php from "shiki/langs/php.mjs";
+import perl from "shiki/langs/perl.mjs";
+import r from "shiki/langs/r.mjs";
+import julia from "shiki/langs/julia.mjs";
+import objectiveC from "shiki/langs/objective-c.mjs";
+import powershell from "shiki/langs/powershell.mjs";
+import bat from "shiki/langs/bat.mjs";
+import fish from "shiki/langs/fish.mjs";
 import sql from "shiki/langs/sql.mjs";
+import graphql from "shiki/langs/graphql.mjs";
+import proto from "shiki/langs/proto.mjs";
 import yaml from "shiki/langs/yaml.mjs";
+import toml from "shiki/langs/toml.mjs";
+import ini from "shiki/langs/ini.mjs";
+import csv from "shiki/langs/csv.mjs";
+import tsv from "shiki/langs/tsv.mjs";
 import markdown from "shiki/langs/markdown.mjs";
+import rst from "shiki/langs/rst.mjs";
+import asciidoc from "shiki/langs/asciidoc.mjs";
+import latex from "shiki/langs/latex.mjs";
 import xml from "shiki/langs/xml.mjs";
 import diff from "shiki/langs/diff.mjs";
+import vue from "shiki/langs/vue.mjs";
+import svelte from "shiki/langs/svelte.mjs";
+import dockerfile from "shiki/langs/dockerfile.mjs";
+import makefile from "shiki/langs/makefile.mjs";
+import nginx from "shiki/langs/nginx.mjs";
+import http from "shiki/langs/http.mjs";
 
-/**
- * shiki 的 lang 模块有时导出的是语言对象数组（`[lang]`），
- * 统一取第一个元素再交给核心，避免拿到数组报错。
- */
-function unwrap<T>(module: T | T[]): T {
-  return Array.isArray(module) ? module[0] : module;
-}
+import type { LanguageRegistration } from "shiki/core";
 
 const THEMES = {
   "github-dark": githubDark,
   "github-light": githubLight,
 };
 
-const LANGS = [
+const LANG_MODULES: Array<LanguageRegistration | LanguageRegistration[]> = [
   python, javascript, typescript, tsx, jsx,
-  bash, shell, json, html, css,
-  go, rust, java, c, cpp, sql,
-  yaml, markdown, xml, diff,
-].map(unwrap);
+  bash, json, jsonl, html, css,
+  scss, sass, less, go, rust,
+  java, kotlin, scala, groovy, c,
+  cpp, csharp, swift, dart, lua,
+  ruby, php, perl, r, julia,
+  objectiveC, powershell, bat, fish, sql,
+  graphql, proto, yaml, toml, ini,
+  csv, tsv, markdown, rst, asciidoc,
+  latex, xml, diff, vue, svelte,
+  dockerfile, makefile, nginx, http,
+];
+
+/**
+ * 展平语言包并去重：语言模块可能同时导出多个依赖语法（如 vue 带 17 个），
+ * 必须全部注册才能解析嵌入式语法；重复 name 只保留一份。
+ */
+function flattenLangRegistrations(
+  modules: readonly (LanguageRegistration | LanguageRegistration[])[],
+): LanguageRegistration[] {
+  const byName = new Map<string, LanguageRegistration>();
+  for (const mod of modules) {
+    const list = Array.isArray(mod) ? mod : [mod];
+    for (const reg of list) {
+      if (!reg || typeof reg.name !== "string" || byName.has(reg.name)) continue;
+      byName.set(reg.name, reg);
+    }
+  }
+  return [...byName.values()];
+}
+
+const LANGS = flattenLangRegistrations(LANG_MODULES);
 
 let highlighter: HighlighterCore | null = null;
 let initPromise: Promise<HighlighterCore> | null = null;
