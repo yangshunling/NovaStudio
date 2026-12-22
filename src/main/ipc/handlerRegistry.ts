@@ -117,6 +117,7 @@ export const HANDLER_REGISTRY = {
   "mcp:import": "mcp",
   "mcp:importFile": "mcp",
   "mcp:reveal": "mcp",
+  "mcp:test": "mcp",
   "skills:list": "skill",
   "skills:import": "skill",
   "skills:delete": "skill",

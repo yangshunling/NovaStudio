@@ -75,6 +75,25 @@ export type McpWriteResult =
   | { ok: true; asset: McpServerAsset }
   | { ok: false; error: string };
 
+/** MCP 连接测试结果：基于草稿配置实际完成一次 MCP 握手 */
+export interface McpTestResult {
+  ok: boolean;
+  /** 失败原因（已本地化，可多行，含 stderr 尾部） */
+  error?: string;
+  /** initialize 返回的 serverInfo.name */
+  serverName?: string;
+  /** initialize 返回的 serverInfo.version */
+  serverVersion?: string;
+  /** 协商后的协议版本 */
+  protocolVersion?: string;
+  /** 服务端暴露的工具总数 */
+  toolCount?: number;
+  /** 工具名预览（有上限） */
+  tools?: string[];
+  /** 从发起请求到完成握手的耗时（毫秒） */
+  elapsedMs: number;
+}
+
 // ============================================================================
 // 知识库资产
 // ============================================================================

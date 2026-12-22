@@ -351,6 +351,8 @@ export const ipc = {
   importMcpServers: (json: string) => call("mcp:import", { json }),
   importMcpFile: () => call("mcp:importFile"),
   revealMcpServer: (id: string) => call("mcp:reveal", { id }),
+  testMcpServer: (name: string, definition: string) =>
+    call("mcp:test", { name, definition }),
 
   // === 技能资产 ===
   listSkills: () => call("skills:list"),

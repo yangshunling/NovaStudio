@@ -34,6 +34,7 @@ import type {
   McpImportResult,
   McpServerAsset,
   McpServerDraft,
+  McpTestResult,
   McpWriteResult,
   Message,
   MemoryDraft,
@@ -651,6 +652,11 @@ interface IpcInvokeMap {
   /** 从 JSON 文件导入（主进程弹选择框） */
   "mcp:importFile": { args: []; result: McpImportResult };
   "mcp:reveal": { args: [{ id: string }]; result: boolean };
+  /** 用当前草稿配置发起一次 MCP 握手，验证命令 / 端点是否可用 */
+  "mcp:test": {
+    args: [{ name: string; definition: string }];
+    result: McpTestResult;
+  };
 
   /** 技能资产：聚合扫描 / 导入主库 / 删除 / 文档读写 / 打开目录 */
   "skills:list": { args: []; result: SkillAsset[] };
