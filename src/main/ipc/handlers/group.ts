@@ -12,6 +12,7 @@ import {
   listGroupSummaries,
   removeMemberFromGroup,
   renameGroupWorkspace,
+  updateGroupWorkspace,
 } from "../../groups/service";
 import { handle } from "../register";
 
@@ -24,6 +25,10 @@ export function registerGroupHandlers(service: AgentService): void {
 
   handle("group:rename", ({ groupId, name }) =>
     renameGroupWorkspace(getDbContext(), groupId, name),
+  );
+
+  handle("group:update", ({ groupId, ...patch }) =>
+    updateGroupWorkspace(getDbContext(), groupId, patch),
   );
 
   handle("group:addMembers", ({ groupId, employeeIds }) =>

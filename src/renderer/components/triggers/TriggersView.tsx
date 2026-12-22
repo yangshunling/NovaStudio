@@ -34,11 +34,7 @@ import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { EmptyBlock, EmptyState, ErrorState, FilterEmpty } from "../ui/EmptyState";
 import { SkeletonCardGrid } from "../ui/Skeleton";
 import { Page, PageBody, PageHeader } from "../ui/Page";
-import {
-  CARD_DESCRIPTION,
-  CARD_FOOTER,
-  CARD_TITLE,
-} from "../ui/cardStyles";
+import { CARD_FOOTER, CARD_TITLE, cardIconTile } from "../ui/cardStyles";
 import { CARD_BASE } from "../asset/AssetUi";
 import { Tooltip } from "../ui/Tooltip";
 import { OptionChips } from "../ui/OptionChips";
@@ -506,19 +502,31 @@ function TriggerCard({
   const locale = useAppSettingsStore((s) => s.language);
   const enabled = trigger.enabled;
 
+  const scheduleText = describeTriggerSchedule(trigger.schedule, locale);
+  const statusText = pending
+    ? t("triggers.statusToggling")
+    : enabled
+      ? t("triggers.statusEnabled")
+      : t("triggers.statusDisabled");
+  const description = trigger.description || t("triggers.noDesc");
+  const nextRunText =
+    enabled
+      ? formatFireTime(trigger.nextFireAt, t) ?? t("triggers.pendingCalc")
+      : null;
+
   return (
     <article className={`${CARD_BASE} flex h-full flex-col text-left text-text`}>
-      {/* 头部：图标块 + 标题 + 紧凑状态 + 右上角开关 */}
-      <div className="relative flex min-w-0 items-start gap-3">
+      {/* 头部：图标 + 标题 + 开关；状态与说明合并到同一行，压缩卡片高度 */}
+      <div className="relative flex min-w-0 items-start gap-2.5">
         <span
-          className={`ui-tile grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent ring-1 ring-inset ring-accent/20 ${
+          className={`${cardIconTile("accent")} rounded-lg ${
             enabled ? "" : "opacity-50 grayscale"
           }`}
         >
-          <Zap className="h-5 w-5" />
+          <Zap className="h-4 w-4" />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center justify-between gap-2">
             <Tooltip content={trigger.title}>
               <h3
                 className={`${CARD_TITLE} ${
@@ -529,7 +537,7 @@ function TriggerCard({
               </h3>
             </Tooltip>
             <span
-              className={pending ? "pointer-events-none opacity-50" : ""}
+              className={`shrink-0 ${pending ? "pointer-events-none opacity-50" : ""}`}
               aria-busy={pending || undefined}
             >
               <Toggle
@@ -541,65 +549,69 @@ function TriggerCard({
               />
             </span>
           </div>
-          <div
-            className={`mt-1 flex min-w-0 items-center gap-1.5 ui-type-note ${
-              enabled ? "text-accent" : "text-text-muted"
-            }`}
-          >
+          <div className="mt-0.5 flex min-w-0 items-center gap-1.5 ui-type-sub">
             <span
-              aria-hidden
-              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                enabled ? "bg-accent" : "bg-text-muted/30"
+              className={`inline-flex shrink-0 items-center gap-1 ${
+                enabled ? "text-accent" : "text-text-muted"
               }`}
-            />
-            {pending
-              ? t("triggers.statusToggling")
-              : enabled
-                ? t("triggers.statusEnabled")
-                : t("triggers.statusDisabled")}
+            >
+              <span
+                aria-hidden
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                  enabled ? "bg-accent" : "bg-text-muted/30"
+                }`}
+              />
+              {statusText}
+            </span>
+            <span aria-hidden className="shrink-0 text-text-faint">
+              ·
+            </span>
+            <Tooltip content={description}>
+              <span
+                tabIndex={0}
+                aria-label={description}
+                className="min-w-0 truncate text-text-muted"
+              >
+                {description}
+              </span>
+            </Tooltip>
           </div>
         </div>
       </div>
 
-      {/* 说明固定两行高度，同一行卡片的底栏保持对齐 */}
-      <p className={`relative mt-3 min-h-[3.1em] ${CARD_DESCRIPTION}`}>
-        {trigger.description || t("triggers.noDesc")}
-      </p>
-
       {/*
-        调度槽：触发器的核心读数不是「规则」，而是「下次什么时候跑」。
-        规则做标签，时间做成这张卡里唯一的一级读数；凹陷材质与卡片抬起区分。
+        调度槽：同一行呈现「规则 + 下次执行」，规则可截断并带完整提示，
+        下次执行时刻是该卡的一级读数。
       */}
-      <div className="relative mt-3">
-        <div className="ui-well rounded-lg px-3 py-2.5">
-          <div className="flex min-w-0 items-center gap-1.5 ui-type-sub text-text-muted">
-            <AlarmClock
-              className={`h-3.5 w-3.5 shrink-0 ${
-                enabled ? "text-accent" : "text-text-faint"
-              }`}
-            />
-            <span className="truncate">
-              {describeTriggerSchedule(trigger.schedule, locale)}
-            </span>
-          </div>
-          <div className="mt-1.5 flex min-w-0 items-baseline gap-2">
-            <span className="shrink-0 ui-type-sub text-text-muted">
+      <div className="ui-well relative mt-2.5 flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-2">
+        <AlarmClock
+          className={`h-3.5 w-3.5 shrink-0 ${
+            enabled ? "text-accent" : "text-text-faint"
+          }`}
+        />
+        <Tooltip content={scheduleText}>
+          <span
+            tabIndex={0}
+            aria-label={scheduleText}
+            className="min-w-0 flex-1 truncate ui-type-sub text-text-muted"
+          >
+            {scheduleText}
+          </span>
+        </Tooltip>
+        {nextRunText ? (
+          <span className="flex shrink-0 items-baseline gap-1.5">
+            <span className="ui-type-sub text-text-muted">
               {t("triggers.nextRun")}
             </span>
-            <span
-              className={`min-w-0 truncate ${
-                enabled
-                  ? "ui-type-title tabular-nums text-text"
-                  : "ui-type-body text-text-muted"
-              }`}
-            >
-              {enabled
-                ? formatFireTime(trigger.nextFireAt, t) ??
-                  t("triggers.pendingCalc")
-                : t("triggers.disabledNoFire")}
+            <span className="ui-type-body font-semibold tabular-nums text-text">
+              {nextRunText}
             </span>
-          </div>
-        </div>
+          </span>
+        ) : (
+          <span className="shrink-0 ui-type-sub text-text-muted">
+            {t("triggers.disabledNoFire")}
+          </span>
+        )}
       </div>
 
       {trigger.lastError && (
@@ -615,7 +627,7 @@ function TriggerCard({
       )}
 
       {/* 已绑定的工作流：直接显示在卡片上，不用点开绑定弹窗才能确认 */}
-      <div className="relative mt-3 flex min-w-0 flex-wrap items-center gap-1.5">
+      <div className="relative mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
         <WorkflowIcon className="h-3.5 w-3.5 shrink-0 text-text-faint" />
         {workflowNames.length > 0 ? (
           <>

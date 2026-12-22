@@ -7,7 +7,6 @@
 
 import { useEffect, useState } from "react";
 import {
-  Folder,
   FolderKanban,
   FolderOpen,
   GripVertical,
@@ -314,7 +313,6 @@ export function WorkspacesView() {
               <ListItem
                 key={project.id}
                 active={project.id === selectedId}
-                icon={<Folder className="h-4 w-4" />}
                 title={project.name}
                 subtitle={project.cwd}
                 monoSubtitle

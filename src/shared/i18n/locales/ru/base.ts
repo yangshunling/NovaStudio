@@ -30,7 +30,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.groups.workbench": "Рабочий стол",
   "sidebar.groups.automation": "Автоматизация",
   "sidebar.groups.assets": "Ресурсы",
-  "sidebar.groups.agent": "Агент",
+  "sidebar.groups.agent": "Среда выполнения",
   "sidebar.items.sessions": "Сеансы",
   "sidebar.items.todos": "Задачи",
   "sidebar.items.workspaces": "Рабочая область",
@@ -72,9 +72,10 @@ export const base: Record<BaseTranslationKey, string> = {
 
   "settings.modal.title": "Настройки",
   "settings.modal.sections.general": "Общие",
-  "settings.modal.sections.appearance": "Оформление",
+  "settings.modal.sections.theme": "Тема",
+  "settings.modal.sections.font": "Шрифт",
   "settings.modal.sections.automation": "Автоматизация",
-  "settings.modal.sections.about": "О программе и обновления",
+  "settings.modal.sections.about": "О программе",
 
   "settings.general.title": "Общие",
   "settings.general.description":
@@ -98,8 +99,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.general.desktopNotifications.hint":
     "Уведомлять через операционную систему, когда сеансу требуется подтверждение или задача выполнена; работает, даже если окно в фоне.",
 
-  "settings.appearance.title": "Оформление",
-  "settings.appearance.description": "Тема, шрифт и размер текста.",
   "settings.appearance.theme.title": "Тема",
   "settings.appearance.theme.description":
     "Дневные темы подходят для ярких помещений, ночные снижают общую яркость. Применяется ко всем окнам сразу.",
@@ -141,7 +140,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.automation.unit.seconds": "с",
   "settings.automation.unit.minutes": "мин",
 
-  "settings.about.title": "О программе и обновления",
+  "settings.about.title": "О программе",
   "settings.about.description": "Информация о продукте, среде выполнения и обновлениях.",
   "settings.about.tagline": "Настольный GUI-клиент для CLI ИИ-агентов",
   "settings.about.versionInfo.title": "Сведения о версии",
@@ -400,6 +399,36 @@ export const base: Record<BaseTranslationKey, string> = {
   "mcp.emptyTitle": "Управление службами MCP",
   "mcp.emptyDesc":
     "Импортируйте из конфигурации Claude или создайте службу stdio / HTTP, затем привяжите её в цифровых сотрудниках.",
+  "mcp.testConnection": "Проверить подключение",
+  "mcp.testing": "Проверка…",
+  "mcp.testSuccess": "Подключение успешно",
+  "mcp.testFailed": "Ошибка подключения",
+  "mcp.testTools": "Инструментов: {{count}}",
+  "mcp.testElapsed": "{{seconds}} с",
+  "mcp.testMetaServer": "Сервер",
+  "mcp.testMetaVersion": "Версия",
+  "mcp.testMetaProtocol": "Протокол",
+  "mcp.testMetaTools": "Инструментов",
+  "mcp.testToolsSection": "Список инструментов",
+  "mcp.testShowTools": "Показать все ({{count}})",
+  "mcp.testHideTools": "Свернуть",
+  "mcp.testNoTools": "Инструменты не объявлены",
+  "mcp.testToolsTruncated": "Показаны только первые {{count}}",
+  "mcp.test.err.missingEnv":
+    "Переменная окружения {{name}} не задана (ссылка в {{field}})",
+  "mcp.test.err.timeout":
+    "Превышено время ожидания подключения ({{seconds}} с)",
+  "mcp.test.err.rpc":
+    "Сервер вернул ошибку: {{message}} (код {{code}})",
+  "mcp.test.err.exit": "Процесс завершился (код выхода {{code}})",
+  "mcp.test.err.closed":
+    "Соединение закрыто до завершения рукопожатия",
+  "mcp.test.err.network": "Ошибка запроса: {{error}}",
+  "mcp.test.err.httpStatus": "HTTP {{status}}: {{detail}}",
+  "mcp.test.err.protocol": "Некорректный формат ответа: {{detail}}",
+  "mcp.test.err.emptyResponse": "Сервер вернул пустой ответ",
+  "mcp.test.err.noResponse": "Ответ от сервера не получен",
+  "mcp.test.err.responseTooLarge": "Ответ слишком большой",
   "triggers.kind.daily": "Ежедневно",
   "triggers.kind.dailyHint": "Срабатывает раз в день в заданное время",
   "triggers.kind.weekly": "Еженедельно",

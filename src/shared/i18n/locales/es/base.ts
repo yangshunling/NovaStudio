@@ -30,7 +30,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.groups.workbench": "Escritorio",
   "sidebar.groups.automation": "Automatización",
   "sidebar.groups.assets": "Recursos",
-  "sidebar.groups.agent": "Agente",
+  "sidebar.groups.agent": "Entorno de ejecución",
   "sidebar.items.sessions": "Sesiones",
   "sidebar.items.todos": "Tareas pendientes",
   "sidebar.items.workspaces": "Espacio de trabajo",
@@ -72,9 +72,10 @@ export const base: Record<BaseTranslationKey, string> = {
 
   "settings.modal.title": "Configuración",
   "settings.modal.sections.general": "General",
-  "settings.modal.sections.appearance": "Apariencia",
+  "settings.modal.sections.theme": "Tema",
+  "settings.modal.sections.font": "Fuente",
   "settings.modal.sections.automation": "Automatización",
-  "settings.modal.sections.about": "Acerca de y actualizaciones",
+  "settings.modal.sections.about": "Acerca de",
 
   "settings.general.title": "General",
   "settings.general.description":
@@ -98,8 +99,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.general.desktopNotifications.hint":
     "Notifica mediante el sistema operativo cuando una sesión necesita aprobación o una tarea se completa correctamente; funciona incluso con la ventana en segundo plano.",
 
-  "settings.appearance.title": "Apariencia",
-  "settings.appearance.description": "Tema, fuente y tamaño del texto.",
   "settings.appearance.theme.title": "Tema",
   "settings.appearance.theme.description":
     "Los temas diurnos son adecuados para entornos luminosos; los nocturnos reducen el brillo general. Se aplican de inmediato a todas las ventanas.",
@@ -141,7 +140,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.automation.unit.seconds": "s",
   "settings.automation.unit.minutes": "min",
 
-  "settings.about.title": "Acerca de y actualizaciones",
+  "settings.about.title": "Acerca de",
   "settings.about.description": "Información del producto, entorno de ejecución y actualizaciones.",
   "settings.about.tagline": "Cliente GUI de escritorio para CLI de agentes de IA",
   "settings.about.versionInfo.title": "Información de versión",
@@ -400,6 +399,35 @@ export const base: Record<BaseTranslationKey, string> = {
   "mcp.emptyTitle": "Gestiona los servicios MCP",
   "mcp.emptyDesc":
     "Importa desde la configuración de Claude o crea un servicio stdio / HTTP y luego vincúlalo en los empleados digitales.",
+  "mcp.testConnection": "Probar conexión",
+  "mcp.testing": "Probando…",
+  "mcp.testSuccess": "Conectado",
+  "mcp.testFailed": "Error de conexión",
+  "mcp.testTools": "{{count}} herramientas",
+  "mcp.testElapsed": "{{seconds}} s",
+  "mcp.testMetaServer": "Servidor",
+  "mcp.testMetaVersion": "Versión",
+  "mcp.testMetaProtocol": "Protocolo",
+  "mcp.testMetaTools": "Herramientas",
+  "mcp.testToolsSection": "Lista de herramientas",
+  "mcp.testShowTools": "Mostrar todo ({{count}})",
+  "mcp.testHideTools": "Contraer",
+  "mcp.testNoTools": "No expone herramientas",
+  "mcp.testToolsTruncated": "Mostrando solo las primeras {{count}}",
+  "mcp.test.err.missingEnv":
+    "La variable de entorno {{name}} no está definida (referenciada por {{field}})",
+  "mcp.test.err.timeout": "Tiempo de conexión agotado ({{seconds}} s)",
+  "mcp.test.err.rpc":
+    "El servidor devolvió un error: {{message}} (código {{code}})",
+  "mcp.test.err.exit": "El proceso terminó (código de salida {{code}})",
+  "mcp.test.err.closed":
+    "La conexión se cerró antes de completar el handshake",
+  "mcp.test.err.network": "Error en la solicitud: {{error}}",
+  "mcp.test.err.httpStatus": "HTTP {{status}}: {{detail}}",
+  "mcp.test.err.protocol": "Formato de respuesta inesperado: {{detail}}",
+  "mcp.test.err.emptyResponse": "El servidor devolvió una respuesta vacía",
+  "mcp.test.err.noResponse": "No se recibió respuesta del servidor",
+  "mcp.test.err.responseTooLarge": "La respuesta es demasiado grande",
   "triggers.kind.daily": "Diario",
   "triggers.kind.dailyHint": "Se activa una vez a una hora fija cada día",
   "triggers.kind.weekly": "Semanal",

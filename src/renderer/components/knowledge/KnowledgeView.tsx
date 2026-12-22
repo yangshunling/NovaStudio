@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, } from "react";
 import { MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import { SortMenuItems } from "../ui/SortMenuItems";
 import {
-  ChevronRight, ExternalLink, FileText, Folder, FolderOpen, FolderUp, GripVertical, Library, Pencil, Plus, Trash2, Upload, Users } from "lucide-react";
+  ChevronRight, ExternalLink, Eye, FileText, Folder, FolderOpen, FolderUp, GripVertical, Library, Pencil, Plus, Trash2, Upload, Users } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { formatBytes, isSameText, normalizeNewlines, toMessage } from "../../lib/utils";
 import { useContextMenu } from "../../hooks/useContextMenu";
@@ -33,14 +33,13 @@ import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { formatAssetTime } from "../asset/AssetUi";
 import { CodeTextarea, EditorBar } from "../asset/EditorUi";
 import { Field, TextArea, TextInput } from "../ui/Field";
-import { Page, PageBody, PageHeader } from "../ui/Page";
+import { Page, PageBody, PageHeader, PageToolbar } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
 import { RefreshButton } from "../ui/RefreshButton";
 import { SearchInput } from "../ui/SearchInput";
 import { Checkbox } from "../ui/Checkbox";
 import { Tooltip } from "../ui/Tooltip";
 import { Pill } from "../ui/Pill";
-import { EDITOR_DRAWER_MIN_HEIGHT_CLASS } from "../asset/EditorUi";
 import { ListItem, ListPane } from "../ui/ListPane";
 import {
   EmptyBlock,
@@ -57,13 +56,12 @@ import {
 import { FileTypeIcon } from "../ui/FileTypeIcon";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Button } from "../ui/Button";
-import {
-  Drawer,
-  DrawerBody,
-  DrawerCloseButton,
-  DrawerHeader,
-} from "../ui/Drawer";
-import { isTextFile } from "@shared/file-kinds";
+import { Breadcrumb, type BreadcrumbItem } from "../ui/Breadcrumb";
+import { CloseButton } from "../ui/CloseButton";
+import { isMarkdownFile, isTextFile } from "@shared/file-kinds";
+import { languageForFile } from "@shared/code-language";
+import { CodeView } from "../ui/CodeView";
+import { MarkdownRenderer } from "../ui/MarkdownRenderer";
 import type {
   KnowledgeBaseAsset,
   KnowledgeDocument,
@@ -141,6 +139,27 @@ export function KnowledgeView() {
     setPreview(next);
   };
 
+  /**
+   * 预览打开时，切换知识库 / 目录 / 关闭预览前先确认丢弃未保存草稿。
+   * 通过后再收起预览并执行跳转。
+   */
+  const leavePreview = async (action: () => void) => {
+    if (preview && previewGuard.current) {
+      if (!(await previewGuard.current())) return;
+    }
+    setPreview(null);
+    action();
+  };
+
+  const closePreview = () => void leavePreview(() => {});
+
+  const goToPath = (path: string) => {
+    void leavePreview(() => {
+      setSelectedPaths(new Set());
+      setSubPath(path);
+    });
+  };
+
   /** 知识库右键菜单：同一时间只开一个 */
   const {
     menu: contextMenu,
@@ -159,6 +178,7 @@ export function KnowledgeView() {
       // 否则新库会接着查询旧库的 subPath，看起来像是空目录 / 错误目录
       setSelectedId(bases[0]?.id ?? null);
       setSubPath("");
+      setPreview(null);
     }
   }, [bases, selectedId]);
 
@@ -199,6 +219,31 @@ export function KnowledgeView() {
   }, [selectedId, subPath, version]);
 
   const selected = bases.find((asset) => asset.id === selectedId) ?? null;
+
+  /** 面包屑：根目录 + subPath 逐级展开，末级为当前位置不可点 */
+  const buildBreadcrumbs = (): BreadcrumbItem[] => {
+    const segments = subPath.split("/").filter(Boolean);
+    const items: BreadcrumbItem[] = [
+      {
+        key: "",
+        label: t("assets.kb.allFiles"),
+        icon: FolderOpen,
+        onSelect: segments.length > 0 ? () => goToPath("") : undefined,
+      },
+    ];
+    segments.forEach((segment, index) => {
+      const path = segments.slice(0, index + 1).join("/");
+      items.push({
+        key: path,
+        label: segment,
+        icon: Folder,
+        onSelect:
+          index < segments.length - 1 ? () => goToPath(path) : undefined,
+      });
+    });
+    return items;
+  };
+  const breadcrumbs = buildBreadcrumbs();
   const filteredBases = useFilteredList(bases, baseQuery, (asset) => [
     asset.name,
     asset.description,
@@ -261,9 +306,11 @@ export function KnowledgeView() {
   }, [reload]);
 
   const selectBase = (id: string) => {
-    setSelectedPaths(new Set());
-    setSelectedId(id);
-    setSubPath("");
+    void leavePreview(() => {
+      setSelectedPaths(new Set());
+      setSelectedId(id);
+      setSubPath("");
+    });
   };
 
   /** 打开右键菜单，并顺带选中被右键的知识库 */
@@ -332,6 +379,10 @@ export function KnowledgeView() {
         );
       }
       setSelectedPaths(new Set());
+      // 正在预览的文件被删除后关闭预览，避免右侧继续显示已不存在的文件
+      if (preview && paths.includes(preview.relativePath)) {
+        setPreview(null);
+      }
       await refresh();
     } catch (err) {
       toast.error(toMessage(err));
@@ -365,6 +416,7 @@ export function KnowledgeView() {
       }
       toast.success(t("assets.kb.deleted"));
       setSubPath("");
+      if (preview?.kbId === asset.id) setPreview(null);
       reload();
       setVersion((current) => current + 1);
     } catch (err) {
@@ -528,8 +580,22 @@ export function KnowledgeView() {
                 }
               />
 
-              {/* 文档列表 */}
-              <PageBody>
+              {/* 左：文档列表；右：预览。点击文件后左右分栏，不再用抽屉遮挡列表 */}
+              <div className="flex min-h-0 flex-1">
+                <div className="flex min-w-0 flex-1 flex-col">
+                  {/* 路径导航：紧贴页头的次级条，避免被 PageBody 的大内边距推得太远 */}
+                  {selected && (
+                    <PageToolbar>
+                      <Breadcrumb
+                        items={breadcrumbs}
+                        ariaLabel={t("assets.kb.pathLabel")}
+                        moreLabel={t("assets.kb.morePath")}
+                      />
+                    </PageToolbar>
+                  )}
+
+                  {/* 文档列表 */}
+                  <PageBody>
                 {docsLoading ? (
                   <LoadingState
                     text={t("assets.kb.loadingDocs")}
@@ -569,11 +635,16 @@ export function KnowledgeView() {
 
                     {visibleDocuments.map((document) => {
                       const checked = selectedPaths.has(document.relativePath);
+                      const activePreview =
+                        preview?.kbId === selectedId &&
+                        preview.relativePath === document.relativePath;
                       return (
                         <div
                           key={document.relativePath}
                           className={`ui-cv-row ui-hover-surface group ${DOC_GRID_CLASS} border-b border-border/40 ${DOC_ROW_PAD_CLASS} py-2.5 transition-colors last:border-b-0 ${
-                            checked ? "bg-selected" : "hover:bg-surface-hover"
+                            checked || activePreview
+                              ? "bg-selected"
+                              : "hover:bg-surface-hover"
                           }`}
                         >
                           <Checkbox
@@ -596,8 +667,7 @@ export function KnowledgeView() {
                             type="button"
                             onClick={() => {
                               if (document.isDirectory) {
-                                setSelectedPaths(new Set());
-                                setSubPath(document.relativePath);
+                                goToPath(document.relativePath);
                               } else if (selectedId) {
                                 void openPreview({
                                   kbId: selectedId,
@@ -686,6 +756,21 @@ export function KnowledgeView() {
                   </div>
                 </div>
               )}
+                </div>
+
+                {preview && (
+                  <KnowledgePreview
+                    kbId={preview.kbId}
+                    relativePath={preview.relativePath}
+                    onClose={closePreview}
+                    onDirtyGuardChange={(guard) => {
+                      previewGuard.current = guard;
+                    }}
+                    onSaved={refresh}
+                    className="w-[48%] min-w-[380px] max-w-[820px] shrink-0"
+                  />
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -707,8 +792,12 @@ export function KnowledgeView() {
             onClick={() => {
               const asset = contextMenu.value;
               closeContextMenu();
-              selectBase(asset.id);
-              setEditOpen(true);
+              void leavePreview(() => {
+                setSelectedPaths(new Set());
+                setSelectedId(asset.id);
+                setSubPath("");
+                setEditOpen(true);
+              });
             }}
           />
           <MenuSeparator />
@@ -782,23 +871,12 @@ export function KnowledgeView() {
         }}
       />
 
-      {preview && (
-        <KnowledgePreview
-          kbId={preview.kbId}
-          relativePath={preview.relativePath}
-          onClose={() => setPreview(null)}
-          onDirtyGuardChange={(guard) => {
-            previewGuard.current = guard;
-          }}
-          onSaved={refresh}
-        />
-      )}
     </Page>
   );
 }
 
 // ============================================================================
-// 预览抽屉
+// 预览分栏
 // ============================================================================
 
 function KnowledgePreview({
@@ -807,13 +885,16 @@ function KnowledgePreview({
   onClose,
   onDirtyGuardChange,
   onSaved,
+  className = "",
 }: {
   kbId: string;
   relativePath: string;
+  /** 关闭预览：调用方负责丢弃确认 */
   onClose: () => void;
-  /** 把「能否丢弃草稿」交给父组件：切换文档时父组件直接换 props */
+  /** 把「能否丢弃草稿」交给父组件：切换文档 / 目录时父组件直接换 props */
   onDirtyGuardChange?: (guard: (() => Promise<boolean>) | null) => void;
   onSaved?: () => void;
+  className?: string;
 }) {
   const t = useT();
   const [meta, setMeta] = useState<{ size: number; truncated: boolean } | null>(
@@ -824,10 +905,18 @@ function KnowledgePreview({
   const [draft, setDraft] = useState("");
   const [savedContent, setSavedContent] = useState("");
   const [saving, setSaving] = useState(false);
+  /** 默认预览模式；点「编辑」才进入文本域编辑 */
+  const [editing, setEditing] = useState(false);
 
   const name = relativePath.split("/").pop() ?? relativePath;
   // 二进制文件没有可读正文：不请求内容，只提示用系统程序打开
   const textual = isTextFile(name);
+  const markdown = isMarkdownFile(name);
+
+  // 切换文档后一律回到预览模式
+  useEffect(() => {
+    setEditing(false);
+  }, [kbId, relativePath]);
 
   useEffect(() => {
     if (!textual) {
@@ -921,81 +1010,159 @@ function KnowledgePreview({
     return () => onDirtyGuardChange?.(null);
   });
 
-  return (
-    <Drawer
-      onClose={onClose}
-      requestClose={requestClose}
-      ariaLabel={name}
-      width="lg"
-    >
-      <DrawerHeader>
-        <FileTypeIcon name={name} size={20} className="shrink-0" />
-        <div className="min-w-0 flex-1">
-          <div className="truncate ui-type-title text-text">
-            {name}
-          </div>
-          <div className="truncate ui-type-code-sm text-text-muted">
-            {relativePath}
-            {meta ? ` · ${formatBytes(meta.size)}` : ""}
-          </div>
-        </div>
-        <Button
-          size="sm"
-          icon={<ExternalLink className="h-3.5 w-3.5" />}
-          onClick={async () => {
-            const ok = await ipc.openKnowledgeDocument(kbId, relativePath);
-            if (!ok) toast.error(t("assets.kb.openWithSystemFailed"));
-          }}
-          title={t("assets.kb.openWithSystem")}
-        >
-          {t("assets.kb.openWithSystem")}
-        </Button>
-        <DrawerCloseButton onClose={requestClose} />
-      </DrawerHeader>
+  const openWithSystem = async () => {
+    const ok = await ipc.openKnowledgeDocument(kbId, relativePath);
+    if (!ok) toast.error(t("assets.kb.openWithSystemFailed"));
+  };
 
-      <DrawerBody className="flex flex-col">
-        {loading ? (
-          <LoadingState
-            size="compact"
-            text={t("assets.kb.readingDoc")}
-            className="h-40"
-          />
-        ) : error ? (
-          <ErrorState
-            size="compact"
-            title={t("assets.kb.readFailed")}
-            message={error}
-          />
-        ) : !textual ? (
-          <div className="flex items-start gap-2 rounded-lg border border-border bg-surface-2 p-3 ui-type-body text-text-secondary">
-            <FileText className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
-            <div>
-              {t("assets.kb.nonTextHint")}
+  return (
+    <section
+      aria-label={name}
+      className={`flex min-h-0 min-w-0 flex-col ${className}`.trim()}
+    >
+      {/* 预览面板：铺满侧栏，无外圈留白与圆角；头部带一层强调色氛围光 */}
+      <div className="ui-card-material relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-14 -top-20 h-48 w-48 rounded-full bg-accent-soft opacity-80 blur-3xl"
+        />
+
+        <header className="relative flex shrink-0 items-start gap-3 border-b border-border/70 px-card py-3.5">
+          <FileTypeIcon name={name} size={24} className="mt-0.5 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="truncate ui-type-title text-text">{name}</h2>
+              {dirty && (
+                <span className="shrink-0 rounded-full bg-accent-soft px-1.5 py-0.5 ui-type-sub font-medium text-accent">
+                  {t("workspaces.filePreview.unsaved")}
+                </span>
+              )}
+            </div>
+            <div className="mt-1 flex min-w-0 items-center gap-1.5 ui-type-code-sm text-text-muted">
+              <span className="truncate">{relativePath}</span>
+              {meta && (
+                <>
+                  <span aria-hidden className="shrink-0 opacity-50">
+                    ·
+                  </span>
+                  <span className="shrink-0 tabular-nums">
+                    {formatBytes(meta.size)}
+                  </span>
+                </>
+              )}
             </div>
           </div>
-        ) : (
-          <div className="flex min-h-0 flex-1 flex-col">
-            {meta?.truncated && (
-              <div className="mb-2 shrink-0 rounded-lg border border-border bg-surface-2 p-3 ui-type-note text-text-muted">
-                {t("assets.kb.truncatedHint")}
-              </div>
+          <div className="flex shrink-0 items-center gap-1">
+            {textual && !loading && !error && !meta?.truncated && (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={
+                  editing ? (
+                    <Eye className="h-3.5 w-3.5" />
+                  ) : (
+                    <Pencil className="h-3.5 w-3.5" />
+                  )
+                }
+                onClick={() => setEditing((value) => !value)}
+              >
+                {editing ? t("assets.kb.previewMode") : t("common.edit")}
+              </Button>
             )}
-            <EditorBar
-              label={t("assets.kb.docContent")}
-              saving={saving}
-              disabled={!dirty || !!meta?.truncated}
-              onSave={handleSave}
-            />
-            <CodeTextarea
-              value={draft}
-              onChange={setDraft}
-              readOnly={meta?.truncated}
-              minHeightClass={EDITOR_DRAWER_MIN_HEIGHT_CLASS}
-            />
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={<ExternalLink className="h-3.5 w-3.5" />}
+              onClick={() => void openWithSystem()}
+              title={t("assets.kb.openWithSystem")}
+            >
+              {t("assets.kb.openWithSystem")}
+            </Button>
+            <CloseButton onClose={() => void requestClose()} />
           </div>
-        )}
-      </DrawerBody>
-    </Drawer>
+        </header>
+
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          {loading ? (
+            <LoadingState
+              size="compact"
+              text={t("assets.kb.readingDoc")}
+              className="h-full"
+            />
+          ) : error ? (
+            <ErrorState
+              size="compact"
+              title={t("assets.kb.readFailed")}
+              message={error}
+              className="h-full"
+            />
+          ) : !textual ? (
+            <EmptyState
+              size="compact"
+              icon={<FileText />}
+              title={t("assets.kb.nonTextTitle")}
+              description={t("assets.kb.nonTextHint")}
+              action={
+                <Button
+                  size="sm"
+                  icon={<ExternalLink className="h-3.5 w-3.5" />}
+                  onClick={() => void openWithSystem()}
+                >
+                  {t("assets.kb.openWithSystem")}
+                </Button>
+              }
+              className="h-full"
+            />
+          ) : (
+            <div className="flex min-h-0 flex-1 flex-col px-card pb-card pt-3">
+              {meta?.truncated && (
+                <div className="mb-2.5 shrink-0 rounded-lg border border-border bg-surface-2 p-3 ui-type-note text-text-muted">
+                  {t("assets.kb.truncatedHint")}
+                </div>
+              )}
+              {editing ? (
+                <>
+                  <EditorBar
+                    label={
+                      <>
+                        <FileText className="h-3.5 w-3.5" />
+                        {t("assets.kb.docContent")}
+                      </>
+                    }
+                    saving={saving}
+                    disabled={!dirty || !!meta?.truncated}
+                    onSave={handleSave}
+                    marginClass="mb-2.5"
+                  />
+                  <CodeTextarea
+                    value={draft}
+                    onChange={setDraft}
+                    readOnly={meta?.truncated}
+                    minHeightClass="min-h-0"
+                    typographyClass="font-mono ui-type-body"
+                    className="rounded-xl"
+                  />
+                </>
+              ) : (
+                <div
+                  className="ui-well min-h-0 flex-1 overflow-auto rounded-xl border border-border/60 p-card"
+                >
+                  {markdown ? (
+                    <MarkdownRenderer content={draft} />
+                  ) : (
+                    <CodeView
+                      code={draft}
+                      language={languageForFile(name)}
+                      className="min-h-full"
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
 

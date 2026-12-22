@@ -221,8 +221,6 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.preview.hexShownTotal": "先頭 {{shown}} / 全体 {{total}} を表示",
 
   "workspaces.terminal.restarting": "[ターミナルを再起動しています…]",
-  "workspaces.terminal.zoomOut": "ターミナルの文字サイズを縮小",
-  "workspaces.terminal.zoomIn": "ターミナルの文字サイズを拡大",
   "workspaces.terminal.startFailed": "起動に失敗しました",
   "workspaces.terminal.exited": "ターミナルが終了しました（{{code}}）",
   "workspaces.terminal.restart": "再起動",
@@ -230,8 +228,6 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.terminal.copySelection": "選択範囲をコピー",
   "workspaces.terminal.paste": "貼り付け",
   "workspaces.terminal.clear": "画面をクリア",
-  "workspaces.terminal.menuZoomIn": "文字サイズを拡大",
-  "workspaces.terminal.menuZoomOut": "文字サイズを縮小",
   "workspaces.terminal.showWorkspaceFiles": "ワークスペースのファイルを表示",
 
   "workspaces.list.alreadyExists": "このディレクトリはすでにワークスペース「{{name}}」です",

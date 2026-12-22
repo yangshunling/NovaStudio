@@ -13,6 +13,7 @@ import {
   saveMcpDefinition,
   saveMcpServer,
 } from "../../mcp/catalog";
+import { testMcpConnection } from "../../mcp/probe";
 import { handle } from "../register";
 import { pickPaths, revealPath } from "../nativeUi";
 import { t } from "../../i18n";
@@ -45,4 +46,6 @@ export function registerMcpHandlers(): void {
     if (!asset) return false;
     return revealPath(asset.path);
   });
+
+  handle("mcp:test", ({ name, definition }) => testMcpConnection(name, definition));
 }

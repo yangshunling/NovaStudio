@@ -123,6 +123,17 @@ test("行聚合按天归入桶，并把来源拆开", () => {
       turns: 1,
       sessions: 1,
     },
+    {
+      bucket: day1,
+      source: "group",
+      input: 4,
+      cacheRead: 0,
+      cacheWrite: 0,
+      output: 2,
+      costUsd: 0.05,
+      turns: 1,
+      sessions: 1,
+    },
   ];
 
   const buckets = aggregateUsageBuckets(plans, rows, "day");
@@ -141,9 +152,11 @@ test("行聚合按天归入桶，并把来源拆开", () => {
     chat: 165,
     workflow: 32,
     automation: 0,
+    group: 0,
   });
-  assert.equal(buckets[1].tokens.total, 12);
+  assert.equal(buckets[1].tokens.total, 18);
   assert.equal(buckets[1].sources.automation, 12);
+  assert.equal(buckets[1].sources.group, 6);
 });
 
 test("周桶从日行按日期范围归并", () => {
@@ -179,7 +192,7 @@ test("周桶从日行按日期范围归并", () => {
   assert.equal(buckets[1].tokens.total, 20);
 });
 
-test("来源汇总固定返回三个来源并保留顺序", () => {
+test("来源汇总固定返回四个来源并保留顺序", () => {
   const rows: UsageGroupRow[] = [
     {
       bucket: "2026-12-11",
@@ -192,14 +205,26 @@ test("来源汇总固定返回三个来源并保留顺序", () => {
       turns: 1,
       sessions: 1,
     },
+    {
+      bucket: "2026-12-11",
+      source: "group",
+      input: 8,
+      cacheRead: 0,
+      cacheWrite: 0,
+      output: 2,
+      costUsd: 0.1,
+      turns: 1,
+      sessions: 1,
+    },
   ];
   const result = aggregateUsageBySource(rows);
   assert.deepEqual(
     result.map((row) => row.label),
-    ["对话", "工作流", "自动化"],
+    ["对话", "数字团队", "自动化", "工作流"],
   );
-  assert.equal(result[1].tokens, 16);
+  assert.equal(result[1].tokens, 10);
   assert.equal(result[0].tokens, 0);
+  assert.equal(result[3].tokens, 16);
 });
 
 test("模型名与选择器一致，只去掉上下文后缀", () => {

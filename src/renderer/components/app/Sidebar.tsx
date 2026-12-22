@@ -34,7 +34,6 @@ import {
   Bot,
   Brain,
   ChartNoAxesCombined,
-  ChevronRight,
   Library,
   FolderKanban,
   ListTodo,
@@ -824,11 +823,6 @@ export function Sidebar({
                   />
                 </Tooltip>
               )}
-              <span
-                className={`flex shrink-0 items-center ${COLLAPSE_CONTROL} ${collapseState(collapsed, "max-w-4")}`}
-              >
-                <ChevronRight className="h-4 w-4 shrink-0 text-text-muted transition-[translate] group-hover:translate-x-0.5" />
-              </span>
               {collapsed && updateNotice && (
                 <Tooltip content={tr("sidebar.updateAvailable")}>
                   <span

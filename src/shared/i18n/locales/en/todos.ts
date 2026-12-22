@@ -135,55 +135,57 @@ export const todos: Record<keyof typeof zh, string> = {
   // ---------------------------------------------------------------------------
   // Weekly report
   // ---------------------------------------------------------------------------
-  "todos.report.button": "Weekly report",
+  "todos.report.button": "Work report",
   "todos.report.period.thisWeek": "This week",
   "todos.report.period.lastWeek": "Last week",
-  "todos.report.period.last7": "Last 7 days",
+  "todos.report.period.thisMonth": "This month",
   "todos.report.period.custom": "Custom range",
   "todos.report.style.concise": "Concise bullets",
   "todos.report.style.formal": "Formal report",
   "todos.report.style.executive": "Executive summary",
   "todos.report.emptyMessage":
     "No matching records in the selected period. Try another period, or check open / undated items under “Include”.",
-  "todos.report.copied": "Weekly report copied",
+  "todos.report.copied": "Work report copied",
   "todos.report.copyFailed": "Copy failed; please select the text manually",
-  "todos.report.fileName": "Weekly-Report-{{start}}-{{end}}.md",
-  "todos.report.exported": "Weekly report exported",
-  "todos.report.generating": "Generating weekly report… {{seconds}}s",
+  "todos.report.fileName": "Work-Report-{{start}}-{{end}}.md",
+  "todos.report.exported": "Work report exported",
+  "todos.report.generating": "Generating work report… {{seconds}}s",
   "todos.report.gathered": "{{count}} records gathered",
   "todos.report.noContent": "No content generated",
   "todos.report.notGenerated": "Not generated yet",
   "todos.report.notGeneratedDesc":
     "{{count}} records from {{range}} will be included. Click “Generate” to start.",
-  "todos.report.title": "Generate weekly report",
+  "todos.report.title": "Generate work report",
   "todos.report.subtitle": "One-off generation · no session, no chat history",
   "todos.report.periodLabel": "Period",
   "todos.report.startDateAria": "Start date",
   "todos.report.endDateAria": "End date",
   "todos.report.rangeSep": "to",
-  "todos.report.styleLabel": "Style",
+  "todos.report.formatLabel": "Format",
+  "todos.report.format.custom": "Custom format",
+  "todos.report.formatPlaceholder": "# Work Report ({{range}})\n## Completed this period\n### Section\n- Item\n\nOr describe the format directly, e.g. group by project and list items, status, and notes in a table.",
+  "todos.report.formatHint": "Describe the report structure or output requirements in Markdown. Supports {{range}}, {{start}}, and {{end}} placeholders. Cannot generate when empty.",
+  "todos.report.formatEmpty": "Enter a custom format, or switch to another format.",
   "todos.report.statusGenerating": "Generating",
   "todos.report.statusReady": "Ready",
   "todos.report.statusExported": "Exported",
   "todos.report.stop": "Stop",
   "todos.report.copy": "Copy",
   "todos.report.exportMarkdown": "Export Markdown",
-  "todos.report.regenerateFull": "Regenerate report",
+  "todos.report.regenerateFull": "Regenerate work report",
   "todos.report.monthDay": "{{month}}/{{day}}",
   "todos.report.otherSection": "Other",
 
   // Weekly report prompt / exported body
   "todos.report.prompt.styleConcise":
     "Keep the whole report under 300 Chinese characters; each item should state only what was done, without process or background.",
-  "todos.report.prompt.styleFormal":
-    "Use formal, restrained written language; you may open with 2-3 sentences summarizing the week, then list details by section.",
+  "todos.report.prompt.styleFormal": "Use formal, restrained written language; you may open with 2-3 sentences summarizing this period, then list details by section.",
   "todos.report.prompt.styleExecutive":
     "For upward reporting: open with 3 bullets summarizing outcomes / progress / risks, then list details by section.",
   "todos.report.prompt.styleExecutiveQuant":
     "Preserve quantifiable details from the records (numbers, versions, product names) for easy citation in briefings.",
   "todos.report.prompt.bulletWithNote": "- {{title}} ({{note}})",
-  "todos.report.prompt.role":
-    "You are a weekly report assistant. Generate an English weekly report based only on the work records below.",
+  "todos.report.prompt.role": "You are a work report assistant. Generate an English work report based only on the work records below.",
   "todos.report.prompt.periodLine": "Period: {{start}} to {{end}}",
   "todos.report.prompt.recordLine":
     "Records: {{done}} completed, {{pending}} open.",
@@ -200,11 +202,16 @@ export const todos: Record<keyof typeof zh, string> = {
     "5. Group by section, using “### Section Name” for sections and “- ” for items, one item per line.",
   "todos.report.prompt.rule6":
     "6. Merge duplicate items within the same section instead of listing them repeatedly.",
-  "todos.report.prompt.titleRule":
-    "Use the fixed title “# Weekly Report ({{range}})”.",
+  "todos.report.prompt.ruleCustomFormat":
+    "5. Follow the “Custom output format” below when organizing the body. It may override the title, section, and item style, but must not violate the requirements above.",
+  "todos.report.prompt.customFormatDivider":
+    "--- The following is the custom output format, for layout and structure only ---",
+  "todos.report.prompt.customFormatBlock":
+    "[Custom output format]\n{{body}}",
+  "todos.report.prompt.titleRule": "Use the fixed title “# Work Report ({{range}})”.",
   "todos.report.prompt.refStructure": "## Reference structure",
-  "todos.report.prompt.titleTemplate": "# Weekly Report ({{range}})",
-  "todos.report.prompt.completedHeading": "## Completed this week",
+  "todos.report.prompt.titleTemplate": "# Work Report ({{range}})",
+  "todos.report.prompt.completedHeading": "## Completed this period",
   "todos.report.prompt.sectionPlaceholder": "### <Section Name>",
   "todos.report.prompt.itemPlaceholder": "- <Item>",
   "todos.report.prompt.pendingHeading": "## Open items / Risks",
@@ -218,7 +225,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.errorEmpty": "No matching records in the selected period",
   "todos.report.errorNoContent":
     "The model returned no content. Please try again.",
-  "todos.report.purpose": "Weekly report generation",
+  "todos.report.purpose": "Work report generation",
   "todos.report.errorMissingRequestId": "Missing generation request ID",
   "todos.report.errorAlreadyRunning":
     "This generation request is already running",

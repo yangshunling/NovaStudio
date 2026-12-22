@@ -14,9 +14,13 @@ import {
 } from "react";
 import {
   AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   FolderOpen,
   KeyRound,
+  Plug,
   Plus,
   Server,
   Trash2,
@@ -42,6 +46,7 @@ import { Pill } from "../ui/Pill";
 import { Tooltip } from "../ui/Tooltip";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Button } from "../ui/Button";
+import { TextButton } from "../ui/TextButton";
 import { RefreshButton } from "../ui/RefreshButton";
 import { EmptyState, ErrorState, FilterEmpty } from "../ui/EmptyState";
 import { SkeletonCardGrid } from "../ui/Skeleton";
@@ -66,6 +71,7 @@ import { MCP_TRANSPORT_CLASS, MCP_TRANSPORT_LABEL } from "./presentation";
 import type {
   DigitalEmployee,
   McpServerAsset,
+  McpTestResult,
 } from "@shared/types";
 
 // ============================================================================
@@ -354,6 +360,10 @@ function McpDrawer({
   const [name, setName] = useState(initialName);
   const [definition, setDefinition] = useState(initialDefinition);
   const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<McpTestResult | null>(null);
+  /** 请求序号：测试期间修改草稿时丢弃旧结果，避免结果与当前内容错配 */
+  const testTokenRef = useRef(0);
 
   const usedBy = server
     ? employees.filter((employee) =>
@@ -391,6 +401,42 @@ function McpDrawer({
   const dirty = name !== initialName || definition !== initialDefinition;
   const canSave =
     dirty && Boolean(name.trim()) && !nameError && !definitionError;
+
+  /** 修改草稿后旧的测试结果不再对应当前配置，立即清掉 */
+  const editName = (value: string) => {
+    testTokenRef.current += 1;
+    setTestResult(null);
+    setName(value);
+  };
+  const editDefinition = (value: string) => {
+    testTokenRef.current += 1;
+    setTestResult(null);
+    setDefinition(value);
+  };
+
+  const canTest = !nameError && !definitionError && !saving;
+
+  const handleTest = async () => {
+    if (testing || !canTest) return;
+    const token = testTokenRef.current + 1;
+    testTokenRef.current = token;
+    setTesting(true);
+    setTestResult(null);
+    try {
+      const result = await ipc.testMcpServer(name.trim(), definition);
+      if (testTokenRef.current === token) setTestResult(result);
+    } catch (err) {
+      if (testTokenRef.current === token) {
+        setTestResult({
+          ok: false,
+          error: toMessage(err),
+          elapsedMs: 0,
+        });
+      }
+    } finally {
+      setTesting(false);
+    }
+  };
 
   // 切侧栏 / 关窗时走统一守卫
   useUnsavedGuard({
@@ -549,6 +595,8 @@ function McpDrawer({
             </div>
           )}
 
+          {testResult && <McpTestResultPanel result={testResult} />}
+
           <div className="flex min-h-0 flex-1 flex-col">
             <EditorBar
               label={t("mcp.editorLabel")}
@@ -574,7 +622,7 @@ function McpDrawer({
                   autoFocus={creating}
                   value={name}
                   aria-invalid={nameError ? true : undefined}
-                  onChange={(event) => setName(event.target.value)}
+                  onChange={(event) => editName(event.target.value)}
                   placeholder={t("mcp.fieldNamePlaceholder")}
                 />
               </Field>
@@ -590,7 +638,7 @@ function McpDrawer({
               >
                 <CodeTextarea
                   value={definition}
-                  onChange={setDefinition}
+                  onChange={editDefinition}
                   ariaInvalid={Boolean(definitionError)}
                   placeholder={'{\n  "command": "npx",\n  "args": ["-y", "@modelcontextprotocol/server-filesystem", "."]\n}'}
                 />
@@ -614,20 +662,173 @@ function McpDrawer({
             </Button>
           )}
         </div>
-        {server && (
+        <div className="flex items-center gap-2">
           <Button
             size="sm"
-            icon={<FolderOpen className="h-4 w-4" />}
-            onClick={async () => {
-              const ok = await ipc.revealMcpServer(server.id);
-              if (!ok) toast.error(t("mcp.openConfigFailed"));
-            }}
+            icon={<Plug className="h-4 w-4" />}
+            loading={testing}
+            disabled={!canTest || testing}
+            onClick={() => void handleTest()}
           >
-            {t("mcp.openConfig")}
+            {testing ? t("mcp.testing") : t("mcp.testConnection")}
           </Button>
-        )}
+          {server && (
+            <Button
+              size="sm"
+              icon={<FolderOpen className="h-4 w-4" />}
+              onClick={async () => {
+                const ok = await ipc.revealMcpServer(server.id);
+                if (!ok) toast.error(t("mcp.openConfigFailed"));
+              }}
+            >
+              {t("mcp.openConfig")}
+            </Button>
+          )}
+        </div>
       </DrawerFooter>
     </Drawer>
+  );
+}
+
+// ============================================================================
+// 连接测试结果
+// ============================================================================
+
+/** 工具少时直接铺开；超过该数量折叠，避免一长串名字把结果面板撑爆 */
+const INLINE_TOOL_LIMIT = 12;
+
+function McpTestResultPanel({ result }: { result: McpTestResult }) {
+  const t = useT();
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const elapsed = `${(result.elapsedMs / 1000).toFixed(1)}`;
+  const elapsedText =
+    result.elapsedMs > 0 ? t("mcp.testElapsed", { seconds: elapsed }) : null;
+
+  if (!result.ok) {
+    return (
+      <div className="flex shrink-0 items-start gap-2 rounded-lg border border-error/40 bg-error-bg p-3">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-error" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="ui-type-body text-error">
+              {t("mcp.testFailed")}
+            </span>
+            {elapsedText && (
+              <span className="ml-auto ui-type-note text-text-muted">
+                {elapsedText}
+              </span>
+            )}
+          </div>
+          <pre className="mt-1 whitespace-pre-wrap break-words font-sans ui-type-note text-text-secondary">
+            {result.error}
+          </pre>
+        </div>
+      </div>
+    );
+  }
+
+  const tools = result.tools ?? [];
+  const total = result.toolCount ?? tools.length;
+  const collapsible = tools.length > INLINE_TOOL_LIMIT;
+  const showTools = !collapsible || toolsOpen;
+  const truncated = total > tools.length;
+
+  const metaItems: Array<{ label: string; value: string }> = [];
+  if (result.serverName) {
+    metaItems.push({ label: t("mcp.testMetaServer"), value: result.serverName });
+  }
+  if (result.serverVersion) {
+    metaItems.push({
+      label: t("mcp.testMetaVersion"),
+      value: result.serverVersion,
+    });
+  }
+  if (result.protocolVersion) {
+    metaItems.push({
+      label: t("mcp.testMetaProtocol"),
+      value: result.protocolVersion,
+    });
+  }
+  metaItems.push({
+    label: t("mcp.testMetaTools"),
+    value: t("mcp.testTools", { count: total }),
+  });
+
+  return (
+    <div className="shrink-0 rounded-lg border border-success/30 bg-success/[0.04] p-3">
+      <div className="flex items-center gap-2">
+        <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+        <span className="ui-type-body font-medium text-success">
+          {t("mcp.testSuccess")}
+        </span>
+        {elapsedText && (
+          <span className="ml-auto shrink-0 ui-type-note text-text-muted">
+            {elapsedText}
+          </span>
+        )}
+      </div>
+
+      <div className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2">
+        {metaItems.map((item) => (
+          <Meta key={item.label} label={item.label} value={item.value} />
+        ))}
+      </div>
+
+      <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-success/15 pt-1.5">
+        <span className="ui-type-label text-text-muted">
+          {t("mcp.testToolsSection")}
+        </span>
+        {collapsible && (
+          <TextButton
+            size="xs"
+            tone="muted"
+            onClick={() => setToolsOpen((open) => !open)}
+            icon={
+              toolsOpen ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )
+            }
+          >
+            {toolsOpen
+              ? t("mcp.testHideTools")
+              : t("mcp.testShowTools", { count: tools.length })}
+          </TextButton>
+        )}
+      </div>
+
+      {total === 0 ? (
+        <p className="mt-1.5 ui-type-note text-text-muted">
+          {t("mcp.testNoTools")}
+        </p>
+      ) : showTools ? (
+        <div
+          className={
+            collapsible
+              ? "mt-1.5 max-h-52 overflow-y-auto rounded-md border border-border/60 bg-surface-2/60 p-2"
+              : "mt-1.5"
+          }
+        >
+          <ul className="flex flex-wrap gap-1.5">
+            {tools.map((name) => (
+              <li
+                key={name}
+                title={name}
+                className="max-w-full truncate rounded-md border border-border bg-surface-2 px-1.5 py-0.5 ui-type-code-sm text-text-secondary"
+              >
+                {name}
+              </li>
+            ))}
+          </ul>
+          {truncated && (
+            <p className="mt-1.5 ui-type-note text-text-muted">
+              {t("mcp.testToolsTruncated", { count: tools.length })}
+            </p>
+          )}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

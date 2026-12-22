@@ -264,8 +264,6 @@ export const workspaces: Record<keyof typeof zh, string> = {
     "Показаны первые {{shown}} / всего {{total}}",
 
   "workspaces.terminal.restarting": "[Перезапуск терминала…]",
-  "workspaces.terminal.zoomOut": "Уменьшить шрифт терминала",
-  "workspaces.terminal.zoomIn": "Увеличить шрифт терминала",
   "workspaces.terminal.startFailed": "Не удалось запустить",
   "workspaces.terminal.exited": "Терминал завершён ({{code}})",
   "workspaces.terminal.restart": "Перезапустить",
@@ -273,8 +271,6 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.terminal.copySelection": "Копировать выделенное",
   "workspaces.terminal.paste": "Вставить",
   "workspaces.terminal.clear": "Очистить",
-  "workspaces.terminal.menuZoomIn": "Увеличить шрифт",
-  "workspaces.terminal.menuZoomOut": "Уменьшить шрифт",
   "workspaces.terminal.showWorkspaceFiles": "Показать файлы рабочей области",
 
   "workspaces.list.alreadyExists":

@@ -1,12 +1,10 @@
 /**
- * 外观设置：主题、字体与界面字号
+ * 字体设置：界面字体与文字大小
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { Check } from "lucide-react";
 import { useTheme } from "../../hooks/useTheme";
 import { FONT_PRESETS, fontFamilyCss } from "../../skins/typography";
-import { skinTextKeys } from "../../skins/registry";
 import { ipc } from "../../lib/ipc";
 import { Combobox, type ComboboxOption } from "../ui/Combobox";
 import { useT } from "../../i18n";
@@ -20,77 +18,6 @@ import {
 const FONT_SIZE_OPTIONS = [12, 13, 14, 15, 16] as const;
 /** 字体选择器宽度：容下较长字族名 */
 const FONT_SELECT_WIDTH_CLASS = "w-56";
-
-/**
- * 主题缩略预览：直接用皮肤自己的 token（data-theme 让变量在子树内生效），
- * 所有色块通过工具类绑定 token，尺寸用固定档位。
- */
-function SkinPreview({ skinId }: { skinId: string }) {
-  return (
-    <span
-      data-theme={skinId}
-      aria-hidden
-      className="flex h-20 items-stretch gap-1.5 overflow-hidden rounded-lg border border-border bg-bg p-2"
-    >
-      <span className="flex w-8 shrink-0 flex-col gap-1 rounded-md bg-surface-2 p-1">
-        <span className="h-1 w-full rounded-full bg-text-muted" />
-        <span className="h-1 w-3/4 rounded-full bg-text-muted" />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col justify-between rounded-md bg-surface p-1.5">
-        <span className="h-1.5 w-12 rounded-full bg-accent" />
-        <span className="h-1.5 w-8 rounded-full bg-text-secondary" />
-      </span>
-    </span>
-  );
-}
-
-function ThemeCard() {
-  const t = useT();
-  const { currentTheme, setTheme, skins } = useTheme();
-
-  return (
-    <SettingsCard
-      title={t("settings.appearance.theme.title")}
-      description={t("settings.appearance.theme.description")}
-    >
-      <div className="p-4">
-        <div className="grid grid-cols-2 gap-3">
-          {skins.map((skin) => {
-            const active = skin.id === currentTheme;
-            const textKeys = skinTextKeys(skin.id);
-            return (
-              <button
-                key={skin.id}
-                type="button"
-                onClick={() => setTheme(skin.id)}
-                aria-pressed={active}
-                className={`ui-press rounded-xl border p-3 text-left transition-colors ${
-                  active
-                    ? "border-accent bg-accent-soft"
-                    : "border-border hover:border-border-strong hover:bg-surface-hover"
-                }`}
-              >
-                <SkinPreview skinId={skin.id} />
-
-                <span className="mt-2.5 flex items-center justify-between gap-2">
-                  <span className="ui-type-body font-medium text-text">
-                    {textKeys ? t(textKeys.name) : skin.displayName}
-                  </span>
-                  {active && (
-                    <Check className="h-3.5 w-3.5 shrink-0 text-accent" />
-                  )}
-                </span>
-                <span className="mt-0.5 block ui-type-note text-text-muted">
-                  {textKeys ? t(textKeys.description) : skin.description}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    </SettingsCard>
-  );
-}
 
 /** 主进程枚举系统字体的结果；null 表示仍在读取 */
 function useSystemFonts(): {
@@ -168,10 +95,7 @@ function FontCard() {
         : t("settings.appearance.font.count", { count: fonts.length });
 
   return (
-    <SettingsCard
-      title={t("settings.appearance.font.title")}
-      description={t("settings.appearance.font.description")}
-    >
+    <SettingsCard>
       <SettingsRow label={t("settings.appearance.font.label")} hint={hint}>
         <Combobox
           value={fontFamily}
@@ -188,7 +112,9 @@ function FontCard() {
         />
       </SettingsRow>
       <div className="px-4 py-3">
-        <p className="ui-type-note text-text-muted">{t("settings.appearance.font.preview")}</p>
+        <p className="ui-type-note text-text-muted">
+          {t("settings.appearance.font.preview")}
+        </p>
         <p
           className="mt-1 truncate ui-type-body text-text"
           style={{ fontFamily: fontFamilyCss(fontFamily) }}
@@ -209,7 +135,10 @@ function FontSizeCard() {
       title={t("settings.appearance.fontSize.title")}
       description={t("settings.appearance.fontSize.description")}
     >
-      <SettingsRow label={t("settings.appearance.fontSize.global")} hint={t("settings.appearance.fontSize.globalHint")}>
+      <SettingsRow
+        label={t("settings.appearance.fontSize.global")}
+        hint={t("settings.appearance.fontSize.globalHint")}
+      >
         <div className="flex flex-wrap justify-end gap-1.5">
           {FONT_SIZE_OPTIONS.map((size) => (
             <OptionButton
@@ -222,7 +151,10 @@ function FontSizeCard() {
           ))}
         </div>
       </SettingsRow>
-      <SettingsRow label={t("settings.appearance.fontSize.chat")} hint={t("settings.appearance.fontSize.chatHint")}>
+      <SettingsRow
+        label={t("settings.appearance.fontSize.chat")}
+        hint={t("settings.appearance.fontSize.chatHint")}
+      >
         <div className="flex flex-wrap justify-end gap-1.5">
           {FONT_SIZE_OPTIONS.map((size) => (
             <OptionButton
@@ -239,11 +171,13 @@ function FontSizeCard() {
   );
 }
 
-export function AppearancePanel() {
+export function FontPanel() {
   const t = useT();
   return (
-    <SettingsPage title={t("settings.appearance.title")} description={t("settings.appearance.description")}>
-      <ThemeCard />
+    <SettingsPage
+      title={t("settings.appearance.font.title")}
+      description={t("settings.appearance.font.description")}
+    >
       <FontCard />
       <FontSizeCard />
     </SettingsPage>

@@ -18,6 +18,7 @@ interface CreateGroupPayload {
   projectId: string;
   agentId: string;
   employeeIds: string[];
+  charter?: string;
 }
 
 interface GroupsState {
@@ -39,6 +40,10 @@ interface GroupsState {
   leaveGroupsView: () => Promise<void>;
   createGroup: (input: CreateGroupPayload) => Promise<GroupSummary>;
   renameGroup: (groupId: string, name: string) => Promise<void>;
+  updateGroup: (
+    groupId: string,
+    patch: { name?: string; charter?: string },
+  ) => Promise<void>;
   addMembers: (groupId: string, employeeIds: string[]) => Promise<void>;
   removeMember: (groupId: string, employeeId: string) => Promise<void>;
   clearHistory: (groupId: string) => Promise<void>;
@@ -219,6 +224,11 @@ export const useGroupsStore = create<GroupsState>((set, get) => {
 
     renameGroup: async (groupId, name) => {
       const summary = await ipc.renameGroup(groupId, name);
+      replaceSummary(summary);
+    },
+
+    updateGroup: async (groupId, patch) => {
+      const summary = await ipc.updateGroup(groupId, patch);
       replaceSummary(summary);
     },
 

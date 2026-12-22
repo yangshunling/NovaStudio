@@ -17,7 +17,7 @@ import type {
   UsageSource,
   UsageTokens,
 } from "../../../shared/usage";
-import { estimateUsageCostUsd } from "../../../shared/usage";
+import { estimateUsageCostUsd, normalizeUsageSource } from "../../../shared/usage";
 
 /** 过滤值约定：null / "all" 表示不过滤，特殊哨兵表示 NULL 分组 */
 const USAGE_FILTER_ALL = "all";
@@ -236,9 +236,7 @@ export function listUsageGroups(ctx: DbContext,
 
   return rows.map((row) => ({
     bucket: String(row.bucket ?? ""),
-    source: (row.source === "workflow" || row.source === "automation"
-      ? row.source
-      : "chat") as UsageSource,
+    source: normalizeUsageSource(row.source),
     input: num(row.input),
     cacheRead: num(row.cacheRead),
     cacheWrite: num(row.cacheWrite),

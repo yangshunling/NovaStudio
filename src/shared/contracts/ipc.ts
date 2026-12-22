@@ -34,6 +34,7 @@ import type {
   McpImportResult,
   McpServerAsset,
   McpServerDraft,
+  McpTestResult,
   McpWriteResult,
   Message,
   MemoryDraft,
@@ -513,6 +514,8 @@ interface IpcInvokeMap {
         projectId: string;
         agentId: string;
         employeeIds: string[];
+        /** 团队章程（选填）：用户自定义的团队规则 */
+        charter?: string;
       },
     ];
     result: GroupSummary;
@@ -520,6 +523,11 @@ interface IpcInvokeMap {
   /** 重命名群（同步会话标题） */
   "group:rename": {
     args: [{ groupId: string; name: string }];
+    result: GroupSummary;
+  };
+  /** 更新群名称 / 团队章程（仅更新传入的字段） */
+  "group:update": {
+    args: [{ groupId: string; name?: string; charter?: string }];
     result: GroupSummary;
   };
   /** 添加成员（幂等）；新成员立即共享已有上下文 */
@@ -651,6 +659,11 @@ interface IpcInvokeMap {
   /** 从 JSON 文件导入（主进程弹选择框） */
   "mcp:importFile": { args: []; result: McpImportResult };
   "mcp:reveal": { args: [{ id: string }]; result: boolean };
+  /** 用当前草稿配置发起一次 MCP 握手，验证命令 / 端点是否可用 */
+  "mcp:test": {
+    args: [{ name: string; definition: string }];
+    result: McpTestResult;
+  };
 
   /** 技能资产：聚合扫描 / 导入主库 / 删除 / 文档读写 / 打开目录 */
   "skills:list": { args: []; result: SkillAsset[] };

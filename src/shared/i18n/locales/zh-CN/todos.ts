@@ -129,55 +129,57 @@ export const todos = {
   // ---------------------------------------------------------------------------
   // 周报
   // ---------------------------------------------------------------------------
-  "todos.report.button": "生成周报",
+  "todos.report.button": "生成工作报告",
   "todos.report.period.thisWeek": "本周",
   "todos.report.period.lastWeek": "上周",
-  "todos.report.period.last7": "最近 7 天",
+  "todos.report.period.thisMonth": "本月",
   "todos.report.period.custom": "自定义区间",
   "todos.report.style.concise": "简洁条列",
   "todos.report.style.formal": "正式周报",
   "todos.report.style.executive": "汇报口径",
   "todos.report.emptyMessage":
     "所选周期没有符合条件的记录。换个周期，或在「包含」里勾选未完成 / 无日期项。",
-  "todos.report.copied": "周报已复制",
+  "todos.report.copied": "工作报告已复制",
   "todos.report.copyFailed": "复制失败，请手动选择文本",
-  "todos.report.fileName": "周报-{{start}}-{{end}}.md",
-  "todos.report.exported": "周报已导出",
-  "todos.report.generating": "正在生成周报… {{seconds}}s",
+  "todos.report.fileName": "工作报告-{{start}}-{{end}}.md",
+  "todos.report.exported": "工作报告已导出",
+  "todos.report.generating": "正在生成工作报告… {{seconds}}s",
   "todos.report.gathered": "已整理 {{count}} 条记录",
   "todos.report.noContent": "没有生成内容",
   "todos.report.notGenerated": "还没有生成",
   "todos.report.notGeneratedDesc":
     "将整理 {{range}} 内的 {{count}} 条记录，点击「生成」开始。",
-  "todos.report.title": "生成周报",
+  "todos.report.title": "生成工作报告",
   "todos.report.subtitle": "一次性生成 · 不创建会话、不写聊天历史",
   "todos.report.periodLabel": "时间范围",
   "todos.report.startDateAria": "起始日期",
   "todos.report.endDateAria": "结束日期",
   "todos.report.rangeSep": "至",
-  "todos.report.styleLabel": "文风",
+  "todos.report.formatLabel": "格式",
+  "todos.report.format.custom": "自定义格式",
+  "todos.report.formatPlaceholder": "# 工作报告（{{range}}）\n## 本期完成\n### 板块名\n- 事项\n\n也可以直接写要求，例如：按项目分组，用表格列出事项、状态和备注。",
+  "todos.report.formatHint": "用 Markdown 描述你想要的工作报告结构或输出要求，支持 {{range}}、{{start}}、{{end}} 占位符；留空将无法生成。",
+  "todos.report.formatEmpty": "请填写自定义格式，或切换其他格式",
   "todos.report.statusGenerating": "生成中",
   "todos.report.statusReady": "已生成",
   "todos.report.statusExported": "已导出",
   "todos.report.stop": "停止",
   "todos.report.copy": "复制",
   "todos.report.exportMarkdown": "导出 Markdown",
-  "todos.report.regenerateFull": "重新生成周报",
+  "todos.report.regenerateFull": "重新生成工作报告",
   "todos.report.monthDay": "{{month}}月{{day}}日",
   "todos.report.otherSection": "其他",
 
   // 周报 prompt / 导出正文
   "todos.report.prompt.styleConcise":
     "全文控制在 300 字以内；每条只保留「做了什么」，不展开过程和背景。",
-  "todos.report.prompt.styleFormal":
-    "使用正式、克制的书面语；可在开头写 2-3 句本周综述，再按板块列明细。",
+  "todos.report.prompt.styleFormal": "使用正式、克制的书面语；可在开头写 2-3 句本期综述，再按板块列明细。",
   "todos.report.prompt.styleExecutive":
     "面向向上汇报：开头先用 3 条要点概括「成果 / 进展 / 风险」，再按板块列明细。",
   "todos.report.prompt.styleExecutiveQuant":
     "尽量保留记录中的数量、版本、产品名等可量化信息，便于汇报引用。",
   "todos.report.prompt.bulletWithNote": "- {{title}}（{{note}}）",
-  "todos.report.prompt.role":
-    "你是周报整理助手。请只依据下面给出的工作记录，生成一份中文周报。",
+  "todos.report.prompt.role": "你是工作报告整理助手。请只依据下面给出的工作记录，生成一份中文工作报告。",
   "todos.report.prompt.periodLine": "周期：{{start}} 至 {{end}}",
   "todos.report.prompt.recordLine": "记录：已完成 {{done}} 项，未完成 {{pending}} 项。",
   "todos.report.prompt.requirements": "要求：",
@@ -193,10 +195,16 @@ export const todos = {
     "5. 按板块分组，板块用「### 板块名」，条目用「- 」，每条一行。",
   "todos.report.prompt.rule6":
     "6. 同一板块内意思重复的事项合并成一条，不要原样堆砌。",
-  "todos.report.prompt.titleRule": "固定标题为「# 周报（{{range}}）」。",
+  "todos.report.prompt.ruleCustomFormat":
+    "5. 严格按照下方「自定义输出格式」组织正文，它可以覆盖标题、分节与条目写法；但不得违反上面的要求。",
+  "todos.report.prompt.customFormatDivider":
+    "--- 以下是自定义输出格式，仅作为排版与结构要求 ---",
+  "todos.report.prompt.customFormatBlock":
+    "【自定义输出格式】\n{{body}}",
+  "todos.report.prompt.titleRule": "固定标题为「# 工作报告（{{range}}）」。",
   "todos.report.prompt.refStructure": "## 参考结构",
-  "todos.report.prompt.titleTemplate": "# 周报（{{range}}）",
-  "todos.report.prompt.completedHeading": "## 本周完成",
+  "todos.report.prompt.titleTemplate": "# 工作报告（{{range}}）",
+  "todos.report.prompt.completedHeading": "## 本期完成",
   "todos.report.prompt.sectionPlaceholder": "### <板块名>",
   "todos.report.prompt.itemPlaceholder": "- <事项>",
   "todos.report.prompt.pendingHeading": "## 未完成 / 风险",
@@ -208,10 +216,10 @@ export const todos = {
   // 主进程 / IPC 周报错误
   "todos.report.errorEmpty": "所选周期没有符合条件的记录",
   "todos.report.errorNoContent": "模型没有返回内容，请重试",
-  "todos.report.purpose": "自动生成周报",
+  "todos.report.purpose": "自动生成工作报告",
   "todos.report.errorMissingRequestId": "缺少生成任务标识",
   "todos.report.errorAlreadyRunning": "该生成任务已在运行",
-  "todos.report.errorInvalidRange": "周报周期无效",
+  "todos.report.errorInvalidRange": "工作报告周期无效",
   "todos.report.errorAborted": "已取消生成",
   "todos.report.errorNoExportContent": "没有可导出的内容",
 

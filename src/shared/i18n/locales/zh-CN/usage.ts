@@ -12,6 +12,7 @@ export const usage = {
   "usage.source.chat": "对话",
   "usage.source.workflow": "工作流",
   "usage.source.automation": "自动化",
+  "usage.source.group": "数字团队",
   "usage.model.default": "默认模型",
   "usage.granularity.hour": "每小时",
   "usage.granularity.week": "每周",

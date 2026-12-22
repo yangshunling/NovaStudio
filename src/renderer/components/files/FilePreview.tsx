@@ -25,17 +25,17 @@ import type {
   FilePreview as FilePreviewData,
 } from "@shared/types";
 import { ipc } from "../../lib/ipc";
-import { useSkin } from "../../hooks/useTheme";
 import { useThrottledValue } from "../../hooks/useThrottledValue";
 import {
   formatBytes,
   isSameText,
   normalizeNewlines,
-  stripPreTag,
   toMessage,
 } from "../../lib/utils";
 import { previewUrl } from "../../lib/preview-url";
 import { StreamingMarkdown } from "../ui/MarkdownRenderer";
+import { CodeView } from "../ui/CodeView";
+import { languageForFile } from "@shared/code-language";
 import { FontPreview, HexPreview, SubtitlePreview } from "./PreviewExtras";
 import { OfficeViewer } from "./OfficeViewer";
 import { subtitleFormatOf, srtToVtt } from "../../lib/subtitles";
@@ -113,6 +113,7 @@ function FileEditorPane({
         value={draft}
         onChange={onChange}
         minHeightClass="min-h-[240px]"
+        typographyClass="font-mono ui-type-body"
       />
     </>
   );
@@ -775,7 +776,7 @@ export function FilePreview({
               reloadKey={reloadKey}
             />
           ) : (
-            <CodePreview
+            <CodeView
               code={file?.content ?? ""}
               language={
                 documentKind === "svg"
@@ -786,14 +787,19 @@ export function FilePreview({
             />
           )
         ) : file?.kind === "text" ? (
-          <CodePreview code={file.content ?? ""} language={file.language ?? "text"} />
+          <CodeView
+            code={file.content ?? ""}
+            language={
+              file.language && file.language !== "text"
+                ? file.language
+                : languageForFile(file.name)
+            }
+          />
         ) : file?.kind === "subtitle" ? (
           <SubtitlePreview
             content={file.content ?? ""}
             format={subtitleFormatOf(file.name)}
-            fallback={
-              <CodePreview code={file.content ?? ""} language="text" />
-            }
+            fallback={<CodeView code={file.content ?? ""} language="text" />}
           />
         ) : file?.kind === "font" ? (
           <FontPreview
@@ -1138,59 +1144,6 @@ function PdfEmbed({
       className="h-full w-full"
       title={tab.name}
     />
-  );
-}
-
-function CodePreview({ code, language }: { code: string; language: string }) {
-  const { codeTheme } = useSkin();
-  const [highlighted, setHighlighted] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    let cancelTask: (() => void) | null = null;
-
-    /*
-     * 动态加载 + 分帧队列高亮：
-     * - 不再静态 import Shiki，打开普通文本/图片预览不会顺带加载 2.7MB 高亮包；
-     * - 超大文件在 highlightCodeScheduled 内部按上限退化为纯文本，避免一次
-     *   同步 tokenize 卡死主线程。
-     */
-    void import("../../lib/shiki")
-      .then((shiki) => {
-        if (cancelled) return;
-        cancelTask = shiki.highlightCodeScheduled(
-          code,
-          language,
-          codeTheme,
-          (html) => {
-            if (cancelled) return;
-            setHighlighted(html ? stripPreTag(html) : null);
-          },
-        );
-      })
-      .catch(() => {
-        // 加载失败保持纯文本
-      });
-
-    return () => {
-      cancelled = true;
-      cancelTask?.();
-    };
-  }, [code, language, codeTheme]);
-
-  return (
-    <div className="h-full overflow-auto p-4">
-      {highlighted ? (
-        <pre
-          className="min-h-full whitespace-pre ui-type-code"
-          dangerouslySetInnerHTML={{ __html: highlighted }}
-        />
-      ) : (
-        <pre className="min-h-full whitespace-pre ui-type-code text-text-secondary">
-          <code>{code}</code>
-        </pre>
-      )}
-    </div>
   );
 }
 

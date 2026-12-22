@@ -150,21 +150,35 @@ const VIEW_OPTIONS: ReadonlyArray<{
   { id: "table", labelKey: "usage.view.table" },
 ];
 
-/** 数据卡片标题区：中性图标块 + 标题 + 说明，保持安静不抢数据 */
+/** 卡片图标块的分区色：图标着色只做识别，不承担业务语义 */
+const CARD_ICON_TONES = {
+  accent: "border-accent/25 bg-accent/10 text-accent",
+  sky: "border-hue-sky/30 bg-hue-sky/10 text-hue-sky",
+  rose: "border-hue-rose/30 bg-hue-rose/10 text-hue-rose",
+  teal: "border-hue-teal/30 bg-hue-teal/10 text-hue-teal",
+  amber: "border-hue-amber/30 bg-hue-amber/10 text-hue-amber",
+  moss: "border-hue-moss/30 bg-hue-moss/10 text-hue-moss",
+} as const;
+
+type CardIconTone = keyof typeof CARD_ICON_TONES;
+
+/** 数据卡片标题区：彩色图标块 + 标题 + 说明 */
 function CardHeading({
   icon: Icon,
   title,
   subtitle,
+  tone,
 }: {
   icon: LucideIcon;
   title: string;
   subtitle: string;
+  tone: CardIconTone;
 }) {
   return (
     <div className="flex min-w-0 items-start gap-3">
       <span
         aria-hidden
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-text-muted"
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${CARD_ICON_TONES[tone]}`}
       >
         <Icon className="h-4 w-4" />
       </span>
@@ -245,6 +259,7 @@ function RankCard({
   emptyText,
   kind,
   icon,
+  tone,
 }: {
   title: string;
   subtitle: string;
@@ -253,12 +268,13 @@ function RankCard({
   emptyText: string;
   kind: UsageColorKind;
   icon: LucideIcon;
+  tone: CardIconTone;
 }) {
   const max = Math.max(1, ...rows.map((row) => row.tokens));
   const colors = useMemo(() => assignUsageColors(rows, kind), [rows, kind]);
   return (
     <section className={DATA_CARD}>
-      <CardHeading icon={icon} title={title} subtitle={subtitle} />
+      <CardHeading icon={icon} title={title} subtitle={subtitle} tone={tone} />
       {rows.length === 0 ? (
         <div className="mt-4 ui-type-note text-text-muted">{emptyText}</div>
       ) : (
@@ -326,6 +342,7 @@ function HeatmapCard({
         icon={Clock}
         title={t("usage.heatmap.title")}
         subtitle={t("usage.heatmap.subtitle")}
+        tone="teal"
       />
       <div className="mt-4 flex flex-col gap-1" role="img"
         aria-label={t("usage.heatmap.aria", {
@@ -400,6 +417,7 @@ function TopSessionsCard({
         icon={Trophy}
         title={t("usage.topSessions.title")}
         subtitle={t("usage.topSessions.subtitle")}
+        tone="amber"
       />
       {rows.length === 0 ? (
         <div className="mt-4 ui-type-note text-text-muted">
@@ -1156,6 +1174,7 @@ export function UsageView() {
                     icon={ChartColumn}
                     title={chartTitle}
                     subtitle={t("usage.chart.subtitle")}
+                    tone="sky"
                   />
                   <SegmentedTabs
                     size="sm"
@@ -1190,6 +1209,7 @@ export function UsageView() {
                   icon={PieChart}
                   title={t("usage.composition.title")}
                   subtitle={t("usage.composition.subtitle")}
+                  tone="rose"
                 />
 
                 <div
@@ -1285,6 +1305,7 @@ export function UsageView() {
                 emptyText={t("usage.rank.source.empty")}
                 kind="source"
                 icon={Layers}
+                tone="sky"
               />
               <RankCard
                 title={t("usage.rank.employee.title")}
@@ -1294,6 +1315,7 @@ export function UsageView() {
                 emptyText={t("usage.rank.employee.empty")}
                 kind="employee"
                 icon={Users}
+                tone="rose"
               />
               <RankCard
                 title={t("usage.rank.model.title")}
@@ -1303,6 +1325,7 @@ export function UsageView() {
                 emptyText={t("usage.rank.model.empty")}
                 kind="model"
                 icon={Cpu}
+                tone="amber"
               />
               <RankCard
                 title={t("usage.rank.project.title")}
@@ -1312,6 +1335,7 @@ export function UsageView() {
                 emptyText={t("usage.rank.project.empty")}
                 kind="project"
                 icon={FolderKanban}
+                tone="moss"
               />
             </section>
           </div>

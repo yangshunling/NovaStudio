@@ -254,13 +254,15 @@ export default function App() {
   const loadTasks = useAutomationStore((s) => s.loadTasks);
 
   /*
-   * 三个「首次进入才挂载、之后常驻」的页面 / 弹窗：
+   * 四个「首次进入才挂载、之后常驻」的页面 / 弹窗：
    * - 工作区：避免启动时扫描所有目录，切走时保留文件标签与 Git 草稿；
    * - 工作流：避免启动时为从未打开的页面付 IPC，切走时保留画布草稿；
+   * - 知识库：切走时保留选中的知识库、目录与正在预览的文件；
    * - 设置：关闭时由 Modal 自己播退场，不能随 showSettings 直接卸载。
    */
   const workspacesMounted = useEverOpened(viewMode === "workspaces");
   const workflowMounted = useEverOpened(viewMode === "workflow");
+  const knowledgeMounted = useEverOpened(viewMode === "knowledge");
   const settingsMounted = useEverOpened(showSettings);
 
   useEffect(() => {
@@ -356,7 +358,7 @@ export default function App() {
             ) : viewMode === "prompts" ? (
               <PromptsView />
             ) : viewMode === "knowledge" ? (
-              <KnowledgeView />
+              null
             ) : viewMode === "triggers" ? (
               <TriggersView />
             ) : viewMode === "agents" ? (
@@ -405,6 +407,14 @@ export default function App() {
             <div className={viewMode === "workspaces" ? "contents" : "hidden"}>
               <Suspense fallback={<ViewFallback />}>
                 <WorkspacesView />
+              </Suspense>
+            </div>
+          )}
+
+          {knowledgeMounted && (
+            <div className={viewMode === "knowledge" ? "contents" : "hidden"}>
+              <Suspense fallback={<ViewFallback />}>
+                <KnowledgeView />
               </Suspense>
             </div>
           )}

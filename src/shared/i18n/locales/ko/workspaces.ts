@@ -249,8 +249,6 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.preview.hexShown": "처음 {{shown}}개 표시",
   "workspaces.preview.hexShownTotal": "처음 {{shown}} / 총 {{total}}개 표시",
   "workspaces.terminal.restarting": "[터미널 재시작 중…]",
-  "workspaces.terminal.zoomOut": "터미널 글꼴 크기 축소",
-  "workspaces.terminal.zoomIn": "터미널 글꼴 크기 확대",
   "workspaces.terminal.startFailed": "시작 실패",
   "workspaces.terminal.exited": "터미널이 종료되었습니다({{code}})",
   "workspaces.terminal.restart": "다시 시작",
@@ -258,8 +256,6 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.terminal.copySelection": "선택 항목 복사",
   "workspaces.terminal.paste": "붙여넣기",
   "workspaces.terminal.clear": "화면 지우기",
-  "workspaces.terminal.menuZoomIn": "글꼴 크기 확대",
-  "workspaces.terminal.menuZoomOut": "글꼴 크기 축소",
   "workspaces.terminal.showWorkspaceFiles": "워크스페이스 파일 표시",
   "workspaces.list.alreadyExists":
     "이 디렉터리는 이미 워크스페이스 「{{name}}」입니다",

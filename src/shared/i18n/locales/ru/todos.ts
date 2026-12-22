@@ -135,55 +135,57 @@ export const todos: Record<keyof typeof zh, string> = {
   // ---------------------------------------------------------------------------
   // Weekly report
   // ---------------------------------------------------------------------------
-  "todos.report.button": "Еженедельный отчёт",
+  "todos.report.button": "Рабочий отчёт",
   "todos.report.period.thisWeek": "Эта неделя",
   "todos.report.period.lastWeek": "Прошлая неделя",
-  "todos.report.period.last7": "Последние 7 дней",
+  "todos.report.period.thisMonth": "Этот месяц",
   "todos.report.period.custom": "Произвольный период",
   "todos.report.style.concise": "Краткие пункты",
   "todos.report.style.formal": "Официальный отчёт",
   "todos.report.style.executive": "Резюме для руководства",
   "todos.report.emptyMessage":
     "В выбранном периоде нет подходящих записей. Попробуйте другой период или проверьте открытые / задачи без даты в разделе «Включить».",
-  "todos.report.copied": "Еженедельный отчёт скопирован",
+  "todos.report.copied": "Рабочий отчёт скопирован",
   "todos.report.copyFailed": "Не удалось скопировать; выделите текст вручную",
-  "todos.report.fileName": "Weekly-Report-{{start}}-{{end}}.md",
-  "todos.report.exported": "Еженедельный отчёт экспортирован",
-  "todos.report.generating": "Генерация еженедельного отчёта… {{seconds}} с",
+  "todos.report.fileName": "Work-Report-{{start}}-{{end}}.md",
+  "todos.report.exported": "Рабочий отчёт экспортирован",
+  "todos.report.generating": "Генерация рабочего отчёта… {{seconds}} с",
   "todos.report.gathered": "Собрано записей: {{count}}",
   "todos.report.noContent": "Содержимое не сгенерировано",
   "todos.report.notGenerated": "Ещё не сгенерировано",
   "todos.report.notGeneratedDesc":
     "Будут включены записи ({{count}}) за период {{range}}. Нажмите «Сгенерировать», чтобы начать.",
-  "todos.report.title": "Сгенерировать еженедельный отчёт",
+  "todos.report.title": "Сгенерировать рабочий отчёт",
   "todos.report.subtitle": "Разовая генерация · без сессии и истории чата",
   "todos.report.periodLabel": "Период",
   "todos.report.startDateAria": "Дата начала",
   "todos.report.endDateAria": "Дата окончания",
   "todos.report.rangeSep": "–",
-  "todos.report.styleLabel": "Стиль",
+  "todos.report.formatLabel": "Формат",
+  "todos.report.format.custom": "Свой формат",
+  "todos.report.formatPlaceholder": "# Рабочий отчёт ({{range}})\n## Выполнено за период\n### Раздел\n- Задача\n\nМожно описать требования словами, например: сгруппируйте по проектам и выведите задачи, статус и заметки таблицей.",
+  "todos.report.formatHint": "Опишите структуру или требования к выводу в Markdown. Поддерживаются плейсхолдеры {{range}}, {{start}}, {{end}}. Пустой формат не позволит сгенерировать отчёт.",
+  "todos.report.formatEmpty": "Введите свой формат или выберите другой формат.",
   "todos.report.statusGenerating": "Генерация",
   "todos.report.statusReady": "Готово",
   "todos.report.statusExported": "Экспортировано",
   "todos.report.stop": "Остановить",
   "todos.report.copy": "Копировать",
   "todos.report.exportMarkdown": "Экспортировать Markdown",
-  "todos.report.regenerateFull": "Сгенерировать отчёт заново",
+  "todos.report.regenerateFull": "Сгенерировать рабочий отчёт заново",
   "todos.report.monthDay": "{{day}}.{{month}}",
   "todos.report.otherSection": "Другое",
 
   // Weekly report prompt / exported body
   "todos.report.prompt.styleConcise":
     "Весь отчёт должен быть не длиннее 300 символов; каждый пункт должен описывать только то, что было сделано, без процесса и предыстории.",
-  "todos.report.prompt.styleFormal":
-    "Используйте официальный, сдержанный письменный язык; можно начать с 2–3 предложений, подводящих итоги недели, а затем перечислить детали по разделам.",
+  "todos.report.prompt.styleFormal": "Используйте официальный, сдержанный письменный язык; можно начать с 2–3 предложений, обобщающих период, а затем перечислить детали по разделам.",
   "todos.report.prompt.styleExecutive":
     "Для отчёта вышестоящему руководству: начните с 3 пунктов, обобщающих результаты / прогресс / риски, затем перечислите детали по разделам.",
   "todos.report.prompt.styleExecutiveQuant":
     "Сохраняйте количественные детали из записей (числа, версии, названия продуктов) для удобного цитирования в брифингах.",
   "todos.report.prompt.bulletWithNote": "- {{title}} ({{note}})",
-  "todos.report.prompt.role":
-    "Вы — помощник по составлению еженедельных отчётов. Составьте еженедельный отчёт на русском языке только на основе приведённых ниже рабочих записей.",
+  "todos.report.prompt.role": "Вы — помощник по составлению рабочих отчётов. Составьте рабочий отчёт на русском языке только на основе приведённых ниже рабочих записей.",
   "todos.report.prompt.periodLine": "Период: {{start}} – {{end}}",
   "todos.report.prompt.recordLine":
     "Записи: выполнено — {{done}}, открытых — {{pending}}.",
@@ -200,11 +202,16 @@ export const todos: Record<keyof typeof zh, string> = {
     "5. Группируйте по разделам, используя «### Название раздела» для разделов и «- » для пунктов, по одному пункту на строку.",
   "todos.report.prompt.rule6":
     "6. Объединяйте повторяющиеся пункты в одном разделе, а не перечисляйте их повторно.",
-  "todos.report.prompt.titleRule":
-    "Используйте фиксированный заголовок «# Еженедельный отчёт ({{range}})».",
+  "todos.report.prompt.ruleCustomFormat":
+    "5. Строго следуйте «Пользовательскому формату вывода» ниже при оформлении текста. Он может переопределять заголовок и структуру разделов, но не должен нарушать требования выше.",
+  "todos.report.prompt.customFormatDivider":
+    "--- Далее приведён пользовательский формат вывода — только для оформления и структуры ---",
+  "todos.report.prompt.customFormatBlock":
+    "【Пользовательский формат вывода】\n{{body}}",
+  "todos.report.prompt.titleRule": "Используйте фиксированный заголовок «# Рабочий отчёт ({{range}})».",
   "todos.report.prompt.refStructure": "## Примерная структура",
-  "todos.report.prompt.titleTemplate": "# Еженедельный отчёт ({{range}})",
-  "todos.report.prompt.completedHeading": "## Выполнено за неделю",
+  "todos.report.prompt.titleTemplate": "# Рабочий отчёт ({{range}})",
+  "todos.report.prompt.completedHeading": "## Выполнено за период",
   "todos.report.prompt.sectionPlaceholder": "### <Название раздела>",
   "todos.report.prompt.itemPlaceholder": "- <Пункт>",
   "todos.report.prompt.pendingHeading": "## Открытые задачи / Риски",
@@ -218,7 +225,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.errorEmpty": "В выбранном периоде нет подходящих записей",
   "todos.report.errorNoContent":
     "Модель не вернула содержимое. Повторите попытку.",
-  "todos.report.purpose": "Генерация еженедельного отчёта",
+  "todos.report.purpose": "Генерация рабочего отчёта",
   "todos.report.errorMissingRequestId": "Отсутствует ID запроса на генерацию",
   "todos.report.errorAlreadyRunning":
     "Этот запрос на генерацию уже выполняется",

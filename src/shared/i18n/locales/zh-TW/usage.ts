@@ -14,6 +14,7 @@ export const usage: Record<keyof typeof zh, string> = {
   "usage.source.chat": "對話",
   "usage.source.workflow": "工作流程",
   "usage.source.automation": "自動化",
+  "usage.source.group": "數位團隊",
   "usage.model.default": "預設模型",
   "usage.granularity.hour": "每小時",
   "usage.granularity.week": "每週",

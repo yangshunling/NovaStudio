@@ -3,13 +3,13 @@
  *
  * 只展示 Claude 全局技能（~/.claude/skills）：
  * - 技能可导入、编辑、删除；
- * - 详情左侧列出技能目录下的全部文件，右侧编辑选中文件，
- *   保存时直接写回该文件。
+ * - 详情左侧列出技能目录下的全部文件，右侧默认渲染预览（Markdown / 代码高亮），
+ *   点「编辑」进入文本域编辑，保存时直接写回该文件。
  */
 
 import { useEffect, useMemo, useRef, useState, } from "react";
 import {
-  AlertTriangle, ChevronRight, FileText, Folder, FolderOpen, ShieldAlert, Sparkles, Trash2, Upload, Users } from "lucide-react";
+  AlertTriangle, ChevronRight, Eye, FileText, Folder, FolderOpen, Pencil, Save, ShieldAlert, Sparkles, Trash2, Upload, Users } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { isSameText, normalizeNewlines, toMessage } from "../../lib/utils";
 import { useAssetCatalog, useSkillsStore } from "../../stores/assets";
@@ -50,7 +50,11 @@ import {
   CARD_GRID_CLASS,
 } from "../ui/cardStyles";
 import { formatAssetTime, Meta, Tag } from "../asset/AssetUi";
-import { CodeTextarea, EditorBar } from "../asset/EditorUi";
+import { CodeTextarea } from "../asset/EditorUi";
+import { CodeView } from "../ui/CodeView";
+import { MarkdownRenderer } from "../ui/MarkdownRenderer";
+import { isMarkdownFile } from "@shared/file-kinds";
+import { languageForFile } from "@shared/code-language";
 import type {
   DigitalEmployee,
   FileEntry,
@@ -308,6 +312,8 @@ function SkillDrawer({
   const [loadingFile, setLoadingFile] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  /** 默认预览模式；点「编辑」才进入文本域编辑 */
+  const [editing, setEditing] = useState(false);
   /** 切换文件时保留未保存的编辑，避免一次误点丢掉内容 */
   const draftsRef = useRef<Record<string, string>>({});
   /**
@@ -374,6 +380,11 @@ function SkillDrawer({
       cancelled = true;
     };
   }, [skill.id, filesReloadKey]);
+
+  // 切换文件后回到预览模式
+  useEffect(() => {
+    setEditing(false);
+  }, [skill.id, activePath]);
 
   // 选中文件 → 读取内容（优先恢复未保存的草稿）
   useEffect(() => {
@@ -630,7 +641,7 @@ function SkillDrawer({
         {/* 下半部分：左文件树，右文档内容 */}
         <div className="mt-4 flex min-h-0 flex-1 gap-3">
           {/* 左：技能目录下的全部文件 */}
-          <aside className="flex w-side-panel shrink-0 flex-col overflow-hidden rounded-lg border border-border">
+          <aside className="flex w-52 shrink-0 flex-col overflow-hidden rounded-lg border border-border">
             <div className="flex shrink-0 items-center justify-between border-b border-border px-3 py-2">
               <span className="ui-type-label text-text-secondary">
                 {t("skills.files")}
@@ -675,23 +686,50 @@ function SkillDrawer({
             </div>
           </aside>
 
-          {/* 右：当前文件内容 */}
+          {/* 右：当前文件内容（默认预览，点编辑进入文本域） */}
           <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-border">
             <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
-              <EditorBar
-                label={
-                  <>
-                    <FileText className="h-3.5 w-3.5 shrink-0" />
-                    <span className="min-w-0 flex-1 truncate ui-type-code">
-                      {activePath ?? t("skills.noFileSelected")}
-                    </span>
-                  </>
-                }
-                saving={saving}
-                disabled={!dirty || !canEdit}
-                onSave={handleSave}
-                marginClass="mb-0"
-              />
+              <div className="flex min-w-0 flex-1 items-center gap-1.5 ui-type-label text-text-secondary">
+                <FileText className="h-3.5 w-3.5 shrink-0" />
+                <span className="min-w-0 flex-1 truncate ui-type-code">
+                  {activePath ?? t("skills.noFileSelected")}
+                </span>
+              </div>
+              {canEdit && (
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {editing ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={<Eye className="h-3.5 w-3.5" />}
+                        onClick={() => setEditing(false)}
+                      >
+                        {t("assets.kb.previewMode")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        loading={saving}
+                        disabled={!dirty}
+                        icon={<Save className="h-3.5 w-3.5" />}
+                        onClick={() => void handleSave()}
+                      >
+                        {t("common.save")}
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon={<Pencil className="h-3.5 w-3.5" />}
+                      onClick={() => setEditing(true)}
+                    >
+                      {t("common.edit")}
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="flex min-h-0 flex-1 flex-col p-2">
@@ -730,12 +768,26 @@ function SkillDrawer({
                       {t("skills.truncated")}
                     </p>
                   )}
-                  <CodeTextarea
-                    value={content}
-                    onChange={handleContentChange}
-                    readOnly={document.truncated}
-                    minHeightClass="min-h-0"
-                  />
+                  {editing && canEdit ? (
+                    <CodeTextarea
+                      value={content}
+                      onChange={handleContentChange}
+                      minHeightClass="min-h-0"
+                      className="rounded-xl"
+                    />
+                  ) : (
+                    <div className="ui-well min-h-0 flex-1 overflow-auto rounded-xl border border-border/60 p-card">
+                      {isMarkdownFile(activePath) ? (
+                        <MarkdownRenderer content={content} />
+                      ) : (
+                        <CodeView
+                          code={content}
+                          language={languageForFile(activePath)}
+                          className="min-h-full"
+                        />
+                      )}
+                    </div>
+                  )}
                 </>
               ) : (
                 <div className="flex flex-1 flex-col items-center justify-center gap-1 rounded-lg border border-border bg-surface-2 p-4 text-center ui-type-body text-text-muted">

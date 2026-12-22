@@ -42,7 +42,7 @@ export function EditorBar({
   const t = useT();
   return (
     <div
-      className={`${marginClass} flex shrink-0 items-center justify-between gap-2`}
+      className={`${marginClass} flex w-full shrink-0 items-center justify-between gap-2`}
     >
       <div className="flex min-w-0 flex-1 items-center gap-1.5 ui-type-label text-text-secondary">
         {label}
@@ -79,6 +79,7 @@ export function CodeTextarea({
   rows,
   ariaLabel,
   ariaInvalid,
+  typographyClass = "ui-type-code",
   className = "",
 }: {
   value: string;
@@ -91,6 +92,8 @@ export function CodeTextarea({
   /** 无可见标签时的可读名称 */
   ariaLabel?: string;
   ariaInvalid?: boolean;
+  /** 排版角色：默认等宽 meta；阅读型编辑区可传入全局正文字号组合 */
+  typographyClass?: string;
   className?: string;
 }) {
   return (
@@ -104,7 +107,7 @@ export function CodeTextarea({
       rows={rows}
       aria-label={ariaLabel}
       aria-invalid={ariaInvalid ? true : undefined}
-      className={`flex-1 resize-none rounded-lg p-inset ui-type-code ${minHeightClass} ${
+      className={`flex-1 resize-none rounded-lg p-inset ${typographyClass} ${minHeightClass} ${
         readOnly ? "opacity-80" : ""
       } ${className}`.trim()}
     />

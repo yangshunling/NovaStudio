@@ -10,6 +10,7 @@ import {
   Info,
   Palette,
   SlidersHorizontal,
+  Type,
   Workflow,
 } from "lucide-react";
 import { Modal, ModalHeader } from "../ui/Modal";
@@ -20,13 +21,15 @@ import { loadAppSettings } from "../../hooks/useAppSettings";
 import { useT } from "../../i18n";
 import type { TranslationKey } from "@shared/i18n";
 import { GeneralPanel } from "../settings/GeneralPanel";
-import { AppearancePanel } from "../settings/AppearancePanel";
+import { ThemePanel } from "../settings/ThemePanel";
+import { FontPanel } from "../settings/FontPanel";
 import { AutomationPanel } from "../settings/AutomationPanel";
 import { AboutPanel } from "../settings/AboutPanel";
 
 type SettingsSection =
   | "general"
-  | "appearance"
+  | "theme"
+  | "font"
   | "automation"
   | "about";
 
@@ -37,7 +40,8 @@ const SETTINGS_SECTIONS: Array<{
   Icon: typeof SlidersHorizontal;
 }> = [
   { id: "general", labelKey: "settings.modal.sections.general", Icon: SlidersHorizontal },
-  { id: "appearance", labelKey: "settings.modal.sections.appearance", Icon: Palette },
+  { id: "theme", labelKey: "settings.modal.sections.theme", Icon: Palette },
+  { id: "font", labelKey: "settings.modal.sections.font", Icon: Type },
   { id: "automation", labelKey: "settings.modal.sections.automation", Icon: Workflow },
   { id: "about", labelKey: "settings.modal.sections.about", Icon: Info },
 ];
@@ -124,7 +128,8 @@ export function SettingsModal({ open = true }: { open?: boolean }) {
         {/* 右侧内容区 */}
         <div className="flex-1 overflow-y-auto p-page">
           {section === "general" && <GeneralPanel />}
-          {section === "appearance" && <AppearancePanel />}
+          {section === "theme" && <ThemePanel />}
+          {section === "font" && <FontPanel />}
           {section === "automation" && <AutomationPanel />}
           {section === "about" && <AboutPanel />}
         </div>

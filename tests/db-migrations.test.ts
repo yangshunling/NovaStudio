@@ -465,3 +465,29 @@ dbTest("迁移失败时整体回滚，不留下半截结构或版本记录", () 
     { id: "p1", name: "项目" },
   ]);
 });
+
+dbTest("008 回填数字团队历史用量：群聊会话的 chat 行改记为 group", () => {
+  const raw = openRaw();
+  // 先停在 007，模拟升级前已产生的账本数据
+  runMigrations(adapt(raw), MIGRATIONS.slice(0, 7));
+  raw.exec(`
+    INSERT INTO sessions (id, agent_id, title, cwd, source, created_at, updated_at)
+    VALUES ('s-chat', 'claude', '普通会话', '/p', 'chat', 1, 1),
+           ('s-group', 'claude', '团队', '/p', 'group', 1, 1);
+    INSERT INTO usage_events (session_id, source, created_at) VALUES
+           ('s-chat', 'chat', 10),
+           ('s-group', 'chat', 20),
+           ('s-group', 'workflow', 30);
+  `);
+
+  runMigrations(adapt(raw), MIGRATIONS);
+
+  assert.deepEqual(
+    rows(raw, "SELECT session_id, source, created_at FROM usage_events ORDER BY created_at"),
+    [
+      { session_id: "s-chat", source: "chat", created_at: 10 },
+      { session_id: "s-group", source: "group", created_at: 20 },
+      { session_id: "s-group", source: "workflow", created_at: 30 },
+    ],
+  );
+});

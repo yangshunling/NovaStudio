@@ -4,6 +4,7 @@ import {
   DEFAULT_REPORT_OPTIONS,
   buildWeeklyReportPrompt,
   collectReportBundle,
+  renderCustomReportFormat,
   resolveReportRange,
   stripReportMarkdown,
 } from "../src/shared/report.ts";
@@ -36,6 +37,16 @@ test("本周从周一 0 点开始，共 7 天", () => {
   const range = resolveReportRange("this-week", null, null, NOW);
   assert.equal(range.start, at(2026, 11, 9));
   assert.equal(range.end, at(2026, 11, 16));
+});
+
+test("本月从 1 日 0 点开始，到次月 1 日 0 点结束", () => {
+  const range = resolveReportRange("this-month", null, null, NOW);
+  assert.equal(range.start, at(2026, 11, 1));
+  assert.equal(range.end, at(2026, 12, 1));
+  // 12 月跨年：结束边界落到次年 1 月 1 日
+  const december = resolveReportRange("this-month", null, null, at(2026, 12, 20, 9));
+  assert.equal(december.start, at(2026, 12, 1));
+  assert.equal(december.end, at(2027, 1, 1));
 });
 
 test("自定义区间包含结束日当天；起止填反时兜底一天", () => {
@@ -137,5 +148,63 @@ test("整段代码围栏会被去掉，正文内部的保持原样", () => {
   assert.equal(
     stripReportMarkdown("# 周报\n```\ncode\n```"),
     "# 周报\n```\ncode\n```",
+  );
+});
+
+test("自定义格式：展开占位符并覆盖标准标题与结构", () => {
+  const range = resolveReportRange("this-week", null, null, NOW);
+  const items = [
+    todo({
+      id: "完成事项",
+      done: true,
+      tags: ["AIGC"],
+      completedAt: at(2026, 11, 11),
+    }),
+  ];
+  const options = {
+    ...DEFAULT_REPORT_OPTIONS,
+    format: "# 总结（{{range}}）\n- {{start}} ~ {{end}}\n- {{unknown}}",
+  };
+  const prompt = buildWeeklyReportPrompt(
+    collectReportBundle(items, range, options),
+    range,
+    options,
+  );
+
+  assert.match(prompt, /【自定义输出格式】/);
+  assert.match(prompt, /# 总结（11月9日 - 11月15日）/);
+  assert.match(prompt, /- 2026-11-09 ~ 2026-11-15/);
+  assert.match(prompt, /- \{\{unknown\}\}/);
+  assert.doesNotMatch(prompt, /# 周报（/);
+  assert.doesNotMatch(prompt, /## 本期完成/);
+});
+
+test("格式为空或纯空白时沿用标准格式", () => {
+  const range = resolveReportRange("this-week", null, null, NOW);
+  const items = [
+    todo({
+      id: "完成事项",
+      done: true,
+      tags: ["AIGC"],
+      completedAt: at(2026, 11, 11),
+    }),
+  ];
+  const options = { ...DEFAULT_REPORT_OPTIONS, format: "   " };
+  const prompt = buildWeeklyReportPrompt(
+    collectReportBundle(items, range, options),
+    range,
+    options,
+  );
+
+  assert.match(prompt, /# 工作报告（11月9日 - 11月15日）/);
+  assert.match(prompt, /## 本期完成/);
+  assert.doesNotMatch(prompt, /【自定义输出格式】/);
+});
+
+test("自定义格式渲染会忽略大小写与空白差异的占位符", () => {
+  const range = resolveReportRange("this-week", null, null, NOW);
+  assert.equal(
+    renderCustomReportFormat("{{ RANGE }} | {{Start}} | {{ end }}", range),
+    "11月9日 - 11月15日 | 2026-11-09 | 2026-11-15",
   );
 });

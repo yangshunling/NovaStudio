@@ -19,8 +19,6 @@ export const KEY_SHOW_WORKSPACE = "nova-show-workspace";
 export const KEY_WORKSPACE_WIDTH = "nova-workspace-width";
 /** 文件树宽度（像素数） */
 export const KEY_FILES_TREE_WIDTH = "nova-files-tree-width";
-/** 终端字体大小（像素数） */
-export const KEY_TERMINAL_FONT_SIZE = "nova-terminal-font-size";
 /** Git 面板分组折叠状态（Set<string>） */
 export const KEY_GIT_COLLAPSED_GROUPS = "nova-git-collapsed-groups";
 /** 工作区文件树展开状态前缀（拼上 source + projectId 得到完整 key） */
@@ -33,6 +31,8 @@ export const KEY_PREFIX_FILES_OPEN_TABS = "nova-files-open-tabs";
 export const KEY_PREFIX_GIT_COMMIT_DRAFT = "nova-git-commit-draft";
 /** 皮肤 id（字符串） */
 export const KEY_SKIN = "nova-skin";
+/** 周报自定义输出格式（JSON：{ mode, template }） */
+export const KEY_WEEKLY_REPORT_FORMAT = "nova-weekly-report-format";
 
 // ============================================================================
 // 底层原子读写

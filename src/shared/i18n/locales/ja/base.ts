@@ -30,7 +30,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.groups.workbench": "ワークベンチ",
   "sidebar.groups.automation": "自動化",
   "sidebar.groups.assets": "アセット",
-  "sidebar.groups.agent": "Agent",
+  "sidebar.groups.agent": "ランタイム",
   "sidebar.items.sessions": "セッション管理",
   "sidebar.items.todos": "ToDo",
   "sidebar.items.workspaces": "ワークスペース",
@@ -72,9 +72,10 @@ export const base: Record<BaseTranslationKey, string> = {
 
   "settings.modal.title": "設定",
   "settings.modal.sections.general": "一般",
-  "settings.modal.sections.appearance": "外観",
+  "settings.modal.sections.theme": "テーマ",
+  "settings.modal.sections.font": "フォント",
   "settings.modal.sections.automation": "自動化",
-  "settings.modal.sections.about": "アプリ情報と更新",
+  "settings.modal.sections.about": "アプリ情報",
 
   "settings.general.title": "一般",
   "settings.general.description":
@@ -98,8 +99,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.general.desktopNotifications.hint":
     "セッションに手動承認が必要なとき、またはタスクの実行が成功したときに OS の通知で知らせます。ウィンドウがバックグラウンドにある場合も受け取れます。",
 
-  "settings.appearance.title": "外観",
-  "settings.appearance.description": "テーマ、フォント、文字サイズ。",
   "settings.appearance.theme.title": "テーマ",
   "settings.appearance.theme.description":
     "昼間は明るい環境に適し、夜間は全体の明るさを下げます。変更はすべてのウィンドウに即座に反映されます。",
@@ -140,7 +139,7 @@ export const base: Record<BaseTranslationKey, string> = {
     "既定値は {{default}} 分です。超過すると中断され、失敗として扱われます。",
   "settings.automation.unit.seconds": "秒",
   "settings.automation.unit.minutes": "分",
-  "settings.about.title": "アプリ情報と更新",
+  "settings.about.title": "アプリ情報",
   "settings.about.description": "製品情報、実行環境、バージョン更新。",
   "settings.about.tagline": "AI エージェント CLI のデスクトップ GUI クライアント",
   "settings.about.versionInfo.title": "バージョン情報",
@@ -402,6 +401,35 @@ export const base: Record<BaseTranslationKey, string> = {
   "mcp.emptyTitle": "MCP サービスを管理",
   "mcp.emptyDesc":
     "Claude 設定からインポートするか、stdio / HTTP サービスを新規作成し、デジタル社員でチェックしてバインドします。",
+  "mcp.testConnection": "接続テスト",
+  "mcp.testing": "テスト中…",
+  "mcp.testSuccess": "接続に成功しました",
+  "mcp.testFailed": "接続に失敗しました",
+  "mcp.testTools": "{{count}} 個のツール",
+  "mcp.testElapsed": "{{seconds}} 秒",
+  "mcp.testMetaServer": "サーバー",
+  "mcp.testMetaVersion": "バージョン",
+  "mcp.testMetaProtocol": "プロトコル",
+  "mcp.testMetaTools": "ツール数",
+  "mcp.testToolsSection": "ツール一覧",
+  "mcp.testShowTools": "すべて表示（{{count}}）",
+  "mcp.testHideTools": "折りたたむ",
+  "mcp.testNoTools": "公開されているツールはありません",
+  "mcp.testToolsTruncated": "先頭 {{count}} 個のみ表示",
+  "mcp.test.err.missingEnv":
+    "環境変数 {{name}} が設定されていません（{{field}} から参照されています）",
+  "mcp.test.err.timeout": "接続がタイムアウトしました（{{seconds}} 秒）",
+  "mcp.test.err.rpc":
+    "サーバーがエラーを返しました：{{message}}（コード {{code}}）",
+  "mcp.test.err.exit": "プロセスが終了しました（終了コード {{code}}）",
+  "mcp.test.err.closed":
+    "ハンドシェイク完了前に接続が閉じられました",
+  "mcp.test.err.network": "リクエストに失敗しました：{{error}}",
+  "mcp.test.err.httpStatus": "HTTP {{status}}：{{detail}}",
+  "mcp.test.err.protocol": "レスポンスの形式が不正です：{{detail}}",
+  "mcp.test.err.emptyResponse": "サーバーが空のレスポンスを返しました",
+  "mcp.test.err.noResponse": "サーバーから応答がありません",
+  "mcp.test.err.responseTooLarge": "レスポンスが大きすぎます",
   "triggers.kind.daily": "毎日",
   "triggers.kind.dailyHint": "毎日決まった時刻に 1 回トリガーします",
   "triggers.kind.weekly": "毎週",

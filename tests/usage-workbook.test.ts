@@ -58,7 +58,7 @@ const buckets: UsageBucket[] = [
     costUsd: 0.1234,
     turns: 4,
     sessions: 2,
-    sources: { chat: 2800, workflow: 0, automation: 0 },
+    sources: { chat: 2800, workflow: 0, automation: 0, group: 0 },
   },
   {
     key: "2026-12-15",
@@ -70,7 +70,7 @@ const buckets: UsageBucket[] = [
     costUsd: 1.5,
     turns: 3,
     sessions: 1,
-    sources: { chat: 0, workflow: 2400, automation: 0 },
+    sources: { chat: 0, workflow: 2400, automation: 0, group: 0 },
   },
 ];
 
@@ -156,7 +156,7 @@ test("小时桶与周桶的时间、星期列拆分正确", () => {
     costUsd: 0,
     turns: 0,
     sessions: 0,
-    sources: { chat: 0, workflow: 0, automation: 0 },
+    sources: { chat: 0, workflow: 0, automation: 0, group: 0 },
   };
   const hourBucket: UsageBucket = {
     ...base,

@@ -58,11 +58,13 @@ export const assets: Record<keyof typeof zh, string> = {
   "assets.kb.openWithSystem": "システムプログラムで開く",
   "assets.kb.readingDoc": "ドキュメントを読み込み中",
   "assets.kb.readFailed": "読み込みに失敗しました",
+  "assets.kb.nonTextTitle": "このファイルはプレビューに対応していません",
   "assets.kb.nonTextHint":
     "これはテキスト形式ではないため、Nova 内でプレビューや編集ができません。右上の「システムプログラムで開く」から表示してください。Agent の実行時にはこのファイルを直接読み取れます。",
   "assets.kb.truncatedHint":
     "ドキュメントが 2MB を超えています。ここでは先頭 2MB の内容のみ表示し、Nova 内での保存は無効にしています。完全な内容はシステムプログラムで開いてください。",
   "assets.kb.docContent": "ドキュメントの内容",
+  "assets.kb.previewMode": "プレビュー",
   "assets.kb.unsavedNew": "新しいナレッジベース",
   "assets.kb.unsavedEdit": "ナレッジベースの編集",
   "assets.kb.formDiscardMsg": "ナレッジベースの情報はまだ保存されていません。",
@@ -82,6 +84,9 @@ export const assets: Record<keyof typeof zh, string> = {
   "assets.kb.save": "保存",
   "assets.kb.folderParent": "「{{parent}}」の下に作成します。",
   "assets.kb.kbRoot": "ナレッジベースのルート",
+  "assets.kb.allFiles": "すべてのファイル",
+  "assets.kb.pathLabel": "現在のフォルダパス",
+  "assets.kb.morePath": "非表示のフォルダを表示",
   "assets.kb.folderPlaceholder": "例：規約",
   "assets.kb.emptyTitle": "最初のナレッジベースを作成",
   "assets.kb.emptyDesc":

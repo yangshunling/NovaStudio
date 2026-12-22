@@ -30,7 +30,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.groups.workbench": "Workbench",
   "sidebar.groups.automation": "Automation",
   "sidebar.groups.assets": "Assets",
-  "sidebar.groups.agent": "Agent",
+  "sidebar.groups.agent": "Runtime",
   "sidebar.items.sessions": "Sessions",
   "sidebar.items.todos": "To-dos",
   "sidebar.items.workspaces": "Workspace",
@@ -72,9 +72,10 @@ export const base: Record<BaseTranslationKey, string> = {
 
   "settings.modal.title": "Settings",
   "settings.modal.sections.general": "General",
-  "settings.modal.sections.appearance": "Appearance",
+  "settings.modal.sections.theme": "Theme",
+  "settings.modal.sections.font": "Font",
   "settings.modal.sections.automation": "Automation",
-  "settings.modal.sections.about": "About & Updates",
+  "settings.modal.sections.about": "About",
 
   "settings.general.title": "General",
   "settings.general.description":
@@ -98,8 +99,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.general.desktopNotifications.hint":
     "Notify via the operating system when a session needs approval or a task succeeds; works even when the window is in the background.",
 
-  "settings.appearance.title": "Appearance",
-  "settings.appearance.description": "Theme, font, and text size.",
   "settings.appearance.theme.title": "Theme",
   "settings.appearance.theme.description":
     "Day themes suit bright environments; night themes lower overall brightness. Applied to all windows immediately.",
@@ -141,7 +140,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.automation.unit.seconds": "s",
   "settings.automation.unit.minutes": "min",
 
-  "settings.about.title": "About & Updates",
+  "settings.about.title": "About",
   "settings.about.description": "Product information, runtime environment, and updates.",
   "settings.about.tagline": "Desktop GUI client for AI agent CLIs",
   "settings.about.versionInfo.title": "Version Info",
@@ -400,6 +399,34 @@ export const base: Record<BaseTranslationKey, string> = {
   "mcp.emptyTitle": "Manage MCP Services",
   "mcp.emptyDesc":
     "Import from Claude config or create a stdio / HTTP service, then bind it in digital employees.",
+  "mcp.testConnection": "Test Connection",
+  "mcp.testing": "Testing…",
+  "mcp.testSuccess": "Connected",
+  "mcp.testFailed": "Connection failed",
+  "mcp.testTools": "{{count}} tools",
+  "mcp.testElapsed": "{{seconds}}s",
+  "mcp.testMetaServer": "Server",
+  "mcp.testMetaVersion": "Version",
+  "mcp.testMetaProtocol": "Protocol",
+  "mcp.testMetaTools": "Tools",
+  "mcp.testToolsSection": "Tool list",
+  "mcp.testShowTools": "Show all ({{count}})",
+  "mcp.testHideTools": "Collapse",
+  "mcp.testNoTools": "No tools exposed",
+  "mcp.testToolsTruncated": "Showing first {{count}} only",
+  "mcp.test.err.missingEnv":
+    "Environment variable {{name}} is not set (referenced by {{field}})",
+  "mcp.test.err.timeout": "Connection timed out after {{seconds}}s",
+  "mcp.test.err.rpc":
+    "Server returned an error: {{message}} (code {{code}})",
+  "mcp.test.err.exit": "Process exited (exit code {{code}})",
+  "mcp.test.err.closed": "Connection closed before the handshake completed",
+  "mcp.test.err.network": "Request failed: {{error}}",
+  "mcp.test.err.httpStatus": "HTTP {{status}}: {{detail}}",
+  "mcp.test.err.protocol": "Unexpected response format: {{detail}}",
+  "mcp.test.err.emptyResponse": "Server returned an empty response",
+  "mcp.test.err.noResponse": "No response received from the server",
+  "mcp.test.err.responseTooLarge": "Response is too large",
   "triggers.kind.daily": "Daily",
   "triggers.kind.dailyHint": "Fires once at a fixed time every day",
   "triggers.kind.weekly": "Weekly",
