@@ -14,7 +14,17 @@ import {
 import { splitModelContext } from "./model-context.ts";
 
 /** 用量来源：与 SessionSource 对齐（workflow 节点也走同一个账本） */
-export type UsageSource = "chat" | "workflow" | "automation";
+export type UsageSource = "chat" | "workflow" | "automation" | "group";
+
+/** 把账本里读到的 source 归一为已知来源；未知值回退到 chat */
+export function normalizeUsageSource(value: unknown): UsageSource {
+  return value === "workflow" ||
+    value === "automation" ||
+    value === "group" ||
+    value === "chat"
+    ? value
+    : "chat";
+}
 
 /** 页面上的时间范围预设；all = 从账本最早一条记录到现在 */
 export type UsageRange = "today" | "7d" | "30d" | "90d" | "all";
@@ -24,9 +34,17 @@ export type UsageGranularity = "hour" | "day" | "week";
 
 export const USAGE_SOURCES: readonly UsageSource[] = [
   "chat",
-  "workflow",
+  "group",
   "automation",
+  "workflow",
 ];
+
+const USAGE_SOURCE_KEYS: Record<UsageSource, TranslationKey> = {
+  chat: "usage.source.chat",
+  workflow: "usage.source.workflow",
+  automation: "usage.source.automation",
+  group: "usage.source.group",
+};
 
 const USAGE_RANGE_KEYS: Record<UsageRange, TranslationKey> = {
   today: "usage.range.today",
@@ -415,6 +433,7 @@ export function aggregateUsageBuckets(
       chat: 0,
       workflow: 0,
       automation: 0,
+      group: 0,
     };
     let costUsd = 0;
     let turns = 0;
@@ -488,13 +507,7 @@ export function usageSourceLabel(
   source: UsageSource,
   locale: Locale = "zh-CN",
 ): string {
-  const key: TranslationKey =
-    source === "chat"
-      ? "usage.source.chat"
-      : source === "workflow"
-        ? "usage.source.workflow"
-        : "usage.source.automation";
-  return translate(locale, key);
+  return translate(locale, USAGE_SOURCE_KEYS[source] ?? "usage.source.chat");
 }
 
 /** 周内标签顺序：周一在前，周日最后 */

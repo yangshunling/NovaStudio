@@ -13,6 +13,7 @@ import {
   updateAgentSessionId,
 } from "../../db/repositories/sessions";
 import { recordUsageEvent } from "../../db/repositories/usage";
+import { normalizeUsageSource } from "../../../shared/usage";
 import { t } from "../../i18n";
 import { notifyActivityChanged } from "../../lifecycle/activity";
 import type { AgentServiceContext } from "./context";
@@ -206,10 +207,7 @@ export function recordRunUsage(
     recordUsageEvent(ctx, {
       sessionId: params.sessionId,
       projectId: session.projectId,
-      source:
-        session.source === "workflow" || session.source === "automation"
-          ? session.source
-          : "chat",
+      source: normalizeUsageSource(session.source),
       employeeId: params.employeeId ?? session.employeeId ?? null,
       agentId: session.agentId,
       model: finalUsage.model ?? model ?? session.model ?? null,
