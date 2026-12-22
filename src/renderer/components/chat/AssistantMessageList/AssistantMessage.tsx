@@ -4,7 +4,7 @@ import type { GroupDelegationMeta, GroupMemberSnapshot } from "@shared/types";
 import { selectEffectiveAgentId, useChatStore } from "../../../stores/chat";
 import { GROUP_ASSISTANT } from "../../../lib/default-assistant";
 import { useGroupMemberResolver } from "../../../hooks/useGroupMemberResolver";
-import { useGroupsStore } from "../../../stores/groups";
+import { useGroupMentionNames } from "../../../hooks/useGroupMentionNames";
 import { RolePill } from "../../ui/RolePill";
 import { AgentAvatar, EmployeeChatAvatar } from "../../ui/MessageAvatar";
 import { useT } from "../../../i18n";
@@ -102,21 +102,8 @@ export function AssistantMessage() {
   });
   /** 群聊里给每条回复标出发言者姓名（IM 式身份标识） */
   const { isGroupChat, groupId: currentGroupId } = useChatThread();
-  const groupMembers = useGroupsStore((s) =>
-    currentGroupId
-      ? (s.groups.find((group) => group.id === currentGroupId)?.members ?? null)
-      : null,
-  );
   /** 正文高亮 @成员 用的姓名清单（含群聊固定成员 Claude，按姓名长度排序由插件处理） */
-  const mentionNames = useMemo(() => {
-    if (!isGroupChat) return undefined;
-    const names = new Set<string>([GROUP_ASSISTANT.name]);
-    for (const item of groupMembers ?? []) {
-      const name = item.name.trim();
-      if (name) names.add(name);
-    }
-    return [...names];
-  }, [isGroupChat, groupMembers]);
+  const mentionNames = useGroupMentionNames(isGroupChat, currentGroupId);
   const member = useMemo(() => {
     if (!isGroupChat || !messageEmployeeId) return null;
     return resolveMember(messageEmployeeId, actorSnapshot);

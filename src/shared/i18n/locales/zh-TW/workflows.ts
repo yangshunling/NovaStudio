@@ -255,6 +255,7 @@ export const workflows: Record<keyof typeof zh, string> = {
   "workflows.list.latestRun": "最近執行 {{time}}",
   "workflows.list.neverRun": "尚未執行",
   "workflows.list.rightClickHint": "按右鍵查看更多",
+  "workflows.list.menuMore": "更多操作",
   "workflows.list.emptyTitle": "把數位員工串成流水線",
   "workflows.list.emptyDesc": "一個工作流程由開始、執行節點和結束組成，執行節點可指定數位員工或通用助手。在畫布上連線，就能定義任務在團隊之間的流轉順序。",
   "workflows.editor.failure.stop.label": "失敗停止",

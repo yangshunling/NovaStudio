@@ -98,7 +98,7 @@ interface ToolCallCardProps {
   isError?: boolean;
   /** 是否正在执行（无结果时用于区分「进行中」和「未完成」） */
   running?: boolean;
-  /** 初始强制折叠（过程分析面板内使用），忽略按 diff 行数自动展开的默认策略 */
+  /** 初始强制折叠（过程分析面板内使用）；写入类工具始终默认展开，不受此限制 */
   defaultCollapsed?: boolean;
   changes: FileChange[];
 }
@@ -126,20 +126,15 @@ export const ToolCallCard = memo(function ToolCallCard({
   const failed = isError;
   /*
    * 默认折叠策略：
-   * - 只有小改动（少量 diff 行）自动展开，快速确认；
-   * - 整文件写入 / 大段 diff / 历史编辑卡片默认折叠，避免一屏打开几十张
-   *   400 行 diff 卡片把 DOM 和布局撑爆；
-   * - 带图片的结果仍默认展开（截图本身就是最值得看的内容）。
+   * - 只要涉及写入文件（kind 为 write 或提取出了 diff，如 Edit / Write /
+   *   MultiEdit 等），无论 diff 大小都默认展开，打开即可看到改了什么；
+   * - 其他工具默认折叠，带图片的结果默认展开（截图本身就是最值得看的内容）。
    */
-  const DIFF_AUTO_EXPAND_LINES = 24;
+  const isWriteRelated = kind === "write" || changes.length > 0;
   const [collapsed, setCollapsed] = useState(() => {
+    if (isWriteRelated) return false;
     if (defaultCollapsed) return true;
-    if (changes.length === 0) return !resultImages?.length;
-    const totalLines = changes.reduce(
-      (sum, change) => sum + change.lines.length,
-      0,
-    );
-    return totalLines > DIFF_AUTO_EXPAND_LINES;
+    return !resultImages?.length;
   });
   /** 用户手动点过折叠按钮后，不再因为图片结果晚到而自动展开 */
   const userToggledRef = useRef(false);

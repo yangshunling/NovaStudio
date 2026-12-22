@@ -253,6 +253,7 @@ export const workflows = {
   "workflows.list.latestRun": "最近运行 {{time}}",
   "workflows.list.neverRun": "尚未运行",
   "workflows.list.rightClickHint": "右键查看更多",
+  "workflows.list.menuMore": "更多操作",
   "workflows.list.emptyTitle": "把数字员工串成流水线",
   "workflows.list.emptyDesc": "一个工作流由开始、执行节点和结束组成，执行节点可指定数字员工或通用助手。在画布上连线，就能定义任务在团队之间的流转顺序。",
   "workflows.editor.failure.stop.label": "失败停止",

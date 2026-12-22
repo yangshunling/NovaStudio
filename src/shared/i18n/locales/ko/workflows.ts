@@ -320,6 +320,7 @@ export const workflows: Record<keyof typeof zh, string> = {
   "workflows.list.latestRun": "최근 실행 {{time}}",
   "workflows.list.neverRun": "아직 실행되지 않음",
   "workflows.list.rightClickHint": "우클릭하여 더 보기",
+  "workflows.list.menuMore": "더 많은 작업",
   "workflows.list.emptyTitle": "디지털 직원을 파이프라인으로 연결",
   "workflows.list.emptyDesc":
     "워크플로는 시작, 실행 노드, 종료로 구성되며 실행 노드에는 디지털 직원이나 범용 어시스턴트를 지정할 수 있습니다. 캔버스에서 연결하면 팀 사이의 작업 흐름 순서를 정의할 수 있습니다.",

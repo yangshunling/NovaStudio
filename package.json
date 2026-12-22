@@ -1,6 +1,6 @@
 {
   "name": "nova",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "description": "Nova — AI 智能体 CLI 的桌面 GUI 客户端",
   "license": "MIT",
   "author": {

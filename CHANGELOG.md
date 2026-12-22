@@ -2,6 +2,33 @@
 
 本文件记录 Nova Studio 各版本的功能变更。版本号遵循 `MAJOR.MINOR.PATCH`。
 
+## v1.3.3 — 2026-12-22
+
+### 新增功能
+
+**数字团队 @ 接力协作**
+
+- 移除 `parseCoordinatorDispatch` / `buildPendingMentionsHint`，新增 `parseMentionTargets(text, members, options)`：扫描回复全文（剔除代码块与行内代码），匹配启用成员全名及协调者名称（`Claude` / `通用助手`，支持全角 `@`），按姓名长度降序匹配，按出现顺序去重，并忽略发言者自身。
+- 群聊调度改为统一循环：任意发言者回复中出现可识别的 `@` 目标时，被 `@` 者按顺序入队直接接话，不再经过协调者中转；仅在回复无 `@` 且队列为空时唤醒通用助手（成员无 `@` 走「协作交接」提示词，通用助手无 `@` 作为最终答复结束本轮）。连续接力仍受 `MAX_GROUP_DISPATCHES = 8` 约束。
+- 用户一条消息 `@` 多位成员时全部按顺序直接作答；用户消息 `meta.groupAssignment` 新增 `mode: "direct" | "coordinate"`，`targetEmployeeIds` 含 `null`（通用助手）或未 `@` 时记为 `coordinate`。
+- 用户消息气泡通过 `splitGroupMentions` 与 `useGroupMentionNames` 渲染 `@成员` 提及标签，与助手消息口径一致；群聊提示词同步更新成员互相 `@` 接力与 `@` 语义约定。
+
+**工作流与触发器卡片**
+
+- 工作流卡片改为统一资产卡片样式：标题下方展示活跃运行 / 最近一次运行 / 尚未运行状态行；底部凹陷元信息栏展示节点数、员工数与触发器数；卡片直接暴露运行、历史、触发器与「更多」操作按钮，新增 i18n key `workflows.list.menuMore`。
+- 触发器卡片重构头部、说明（固定两行高度 `min-h-[3.1em]`）、调度槽、错误提示与底栏布局，禁用态图标降低饱和度。
+- 子代理委派视图（`SubagentGroup`）改用 SVG 覆盖层绘制折线分支：起点固定于主会话圆标右缘中点，经总线折向各卡片垂直中心；运行中分支带流光动画，按子代理状态着色；移除 `SUBAGENT_STATUS_TONE` 的 `connector` 字段。
+- `ToolCallCard`：涉及文件写入的工具（`kind === "write"` 或含 diff）无论改动大小默认展开，替代原 24 行阈值策略；非写入类工具在过程分析面板内仍默认折叠。
+- 侧栏「会话管理」统计普通会话运行数量并展示运行指示与提示文案，新增 i18n key `sidebar.hints.sessionsRunning`。
+- `ModelSelector` 移除「跟随默认」选项行，列表以配置默认模型作为当前项高亮并显示勾选图标，打开面板时默认高亮当前模型。
+- 新增 `avatar-tone.ts` 的 `avatarInitialTone`，按名称稳定分配分区色首字头像，员工列表、群宫格与聊天消息共用；消息头像容器改为圆角方形 `rounded-lg`；更新 `claude.png`。
+- `Select` 的 `SelectPrimitive.Value` 改用 `asChild`，使布局类在选中值上生效，修复带图标 / 说明选项的换行与截断问题。
+
+### 修复
+
+- 修复下拉选择框选中带图标或说明的选项时内容换行、截断失效的问题。
+- 修复侧栏「会话管理」在同时存在运行中会话与待处理权限时两种指示叠显的问题。
+
 ## v1.3.2 — 2026-12-21
 
 ### 新增功能

@@ -11,6 +11,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlarmClock,
+  AlertTriangle,
+  Clock,
   Pencil,
   Play,
   Plus,
@@ -36,7 +38,6 @@ import {
   CARD_DESCRIPTION,
   CARD_FOOTER,
   CARD_TITLE,
-  cardIconTile,
 } from "../ui/cardStyles";
 import { CARD_BASE } from "../asset/AssetUi";
 import { Tooltip } from "../ui/Tooltip";
@@ -506,17 +507,17 @@ function TriggerCard({
   const enabled = trigger.enabled;
 
   return (
-    <article className={`${CARD_BASE} flex flex-col border-l-2 border-l-accent/50`}>
-      {/* 头部：与其它资产卡片同构 —— 图标底座 + 标题 + 右上角开关 */}
-      <div className="flex min-w-0 items-start gap-3">
+    <article className={`${CARD_BASE} flex h-full flex-col text-left text-text`}>
+      {/* 头部：图标块 + 标题 + 紧凑状态 + 右上角开关 */}
+      <div className="relative flex min-w-0 items-start gap-3">
         <span
-          className={`${cardIconTile("accent")} ${
-            enabled ? "" : "opacity-45"
+          className={`ui-tile grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent ring-1 ring-inset ring-accent/20 ${
+            enabled ? "" : "opacity-50 grayscale"
           }`}
         >
           <Zap className="h-5 w-5" />
         </span>
-        <div className="min-w-0 flex-1 overflow-hidden">
+        <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-start justify-between gap-2">
             <Tooltip content={trigger.title}>
               <h3
@@ -540,27 +541,8 @@ function TriggerCard({
               />
             </span>
           </div>
-        </div>
-      </div>
-
-      <p className={`mt-2.5 ${CARD_DESCRIPTION}`}>
-        {trigger.description || t("triggers.noDesc")}
-      </p>
-
-      {/*
-        调度槽：触发器的核心读数不是「规则」，而是「下次什么时候跑」。
-        规则做标签，时间做成这张卡里唯一的一级读数；凹陷材质与卡片抬起区分。
-      */}
-      <div className="ui-well mt-3 rounded-lg px-3 py-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex min-w-0 items-center gap-1.5 ui-type-sub text-text-muted">
-            <AlarmClock className="h-3.5 w-3.5 shrink-0 text-accent" />
-            <span className="truncate">
-              {describeTriggerSchedule(trigger.schedule, locale)}
-            </span>
-          </span>
-          <span
-            className={`inline-flex shrink-0 items-center gap-1.5 ui-type-sub ${
+          <div
+            className={`mt-1 flex min-w-0 items-center gap-1.5 ui-type-note ${
               enabled ? "text-accent" : "text-text-muted"
             }`}
           >
@@ -575,38 +557,66 @@ function TriggerCard({
               : enabled
                 ? t("triggers.statusEnabled")
                 : t("triggers.statusDisabled")}
-          </span>
+          </div>
         </div>
-        <div className="mt-1.5 flex min-w-0 items-baseline gap-2">
-          <span className="shrink-0 ui-type-sub text-text-muted">
-            {t("triggers.nextRun")}
-          </span>
-          <span
-            className={`min-w-0 truncate ${
-              enabled
-                ? "ui-type-title tabular-nums text-text"
-                : "ui-type-body text-text-muted"
-            }`}
-          >
-            {enabled
-              ? formatFireTime(trigger.nextFireAt, t) ?? t("triggers.pendingCalc")
-              : t("triggers.disabledNoFire")}
-          </span>
+      </div>
+
+      {/* 说明固定两行高度，同一行卡片的底栏保持对齐 */}
+      <p className={`relative mt-3 min-h-[3.1em] ${CARD_DESCRIPTION}`}>
+        {trigger.description || t("triggers.noDesc")}
+      </p>
+
+      {/*
+        调度槽：触发器的核心读数不是「规则」，而是「下次什么时候跑」。
+        规则做标签，时间做成这张卡里唯一的一级读数；凹陷材质与卡片抬起区分。
+      */}
+      <div className="relative mt-3">
+        <div className="ui-well rounded-lg px-3 py-2.5">
+          <div className="flex min-w-0 items-center gap-1.5 ui-type-sub text-text-muted">
+            <AlarmClock
+              className={`h-3.5 w-3.5 shrink-0 ${
+                enabled ? "text-accent" : "text-text-faint"
+              }`}
+            />
+            <span className="truncate">
+              {describeTriggerSchedule(trigger.schedule, locale)}
+            </span>
+          </div>
+          <div className="mt-1.5 flex min-w-0 items-baseline gap-2">
+            <span className="shrink-0 ui-type-sub text-text-muted">
+              {t("triggers.nextRun")}
+            </span>
+            <span
+              className={`min-w-0 truncate ${
+                enabled
+                  ? "ui-type-title tabular-nums text-text"
+                  : "ui-type-body text-text-muted"
+              }`}
+            >
+              {enabled
+                ? formatFireTime(trigger.nextFireAt, t) ??
+                  t("triggers.pendingCalc")
+                : t("triggers.disabledNoFire")}
+            </span>
+          </div>
         </div>
       </div>
 
       {trigger.lastError && (
         <p
           role="alert"
-          className="mt-2 line-clamp-2 break-words rounded-md bg-error-bg px-2 py-1 ui-type-note text-error"
+          className="relative mt-2 flex items-start gap-1.5 rounded-lg bg-error-bg px-2.5 py-1.5 ui-type-note text-error"
         >
-          {t("triggers.lastError", { error: trigger.lastError })}
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span className="line-clamp-2 min-w-0 break-words">
+            {t("triggers.lastError", { error: trigger.lastError })}
+          </span>
         </p>
       )}
 
       {/* 已绑定的工作流：直接显示在卡片上，不用点开绑定弹窗才能确认 */}
-      <div className="mt-3 flex min-w-0 flex-wrap items-center gap-1.5">
-        <WorkflowIcon className="h-3.5 w-3.5 shrink-0 text-text-muted" />
+      <div className="relative mt-3 flex min-w-0 flex-wrap items-center gap-1.5">
+        <WorkflowIcon className="h-3.5 w-3.5 shrink-0 text-text-faint" />
         {workflowNames.length > 0 ? (
           <>
             {workflowNames.slice(0, 3).map((name) => (
@@ -631,13 +641,16 @@ function TriggerCard({
         )}
       </div>
 
-      <div className={CARD_FOOTER}>
-        <span className="min-w-0 truncate">
-          {trigger.lastFiredAt !== null
-            ? t("triggers.lastFired", {
-                time: formatFireTime(trigger.lastFiredAt, t) ?? "",
-              })
-            : t("triggers.neverFired")}
+      <div className={`relative ${CARD_FOOTER}`}>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <Clock className="h-3 w-3 shrink-0 text-text-faint" />
+          <span className="min-w-0 truncate">
+            {trigger.lastFiredAt !== null
+              ? t("triggers.lastFired", {
+                  time: formatFireTime(trigger.lastFiredAt, t) ?? "",
+                })
+              : t("triggers.neverFired")}
+          </span>
         </span>
         <div className="flex shrink-0 items-center gap-1">
           <Button

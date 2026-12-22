@@ -13,7 +13,7 @@
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { Command } from "cmdk";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Boxes } from "lucide-react";
+import { Boxes, Check } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { requestComposerFocus } from "../../lib/chat-events";
 import { Input } from "../ui/Field";
@@ -166,34 +166,42 @@ export function ModelSelector() {
     requestComposerFocus();
   };
 
-  /** 可选择的条目：0 = 跟随默认，1..n = 模型 */
+  /** 可选择的条目：模型列表 */
   const rows = useMemo(
-    () => [
-      {
-        id: null as string | null,
-        label: t("chat.model.followDefault"),
-        hint: defaultLabel,
-      },
-      ...models.map((item) => ({
-        id: normalizeModel(item.id),
+    () =>
+      models.map((item) => ({
+        id: normalizeModel(item.id) as string | null,
         label:
           item.displayName && item.displayName !== item.id
             ? `${item.displayName} (${item.id})`
             : item.id,
         hint: "",
       })),
-    ],
-    [models, defaultLabel, t, normalizeModel],
+    [models, normalizeModel],
   );
 
   // 旧会话可能存的是不带 [1m] 后缀的模型名；显示与匹配时按配置补齐后的 ID 看待
   const effectiveValue = value ? normalizeModel(value) : null;
+  /** 未显式选模型时，当前生效的就是 Agent 配置里的默认模型 */
+  const currentModelId =
+    effectiveValue ?? (defaultLabel ? normalizeModel(defaultLabel) : null);
   // 当前值不在候选里（例如旧会话用了已下线的模型）：补一行，避免显示为空
   const valueInList =
     effectiveValue === null ||
     rows.some((row) => row.id !== null && row.id === effectiveValue);
   const currentLabel =
     effectiveValue ?? (defaultLabel || t("chat.model.defaultLabel"));
+  /** 当前使用模型在列表里的 key；打开面板时作为 cmdk 默认高亮项 */
+  const currentRowKey = useMemo(() => {
+    if (!currentModelId) return "";
+    const index = rows.findIndex((row) => row.id === currentModelId);
+    return index >= 0 ? `${rows[index].id}__${index}` : "";
+  }, [rows, currentModelId]);
+  const [selectedOption, setSelectedOption] = useState("");
+  useEffect(() => {
+    if (!open || rows.length === 0) return;
+    setSelectedOption(currentRowKey || `${rows[0].id}__0`);
+  }, [open, rows, currentRowKey]);
 
   return (
     <PopoverPrimitive.Root
@@ -254,6 +262,8 @@ export function ModelSelector() {
           <Command
             shouldFilter={false}
             loop
+            value={selectedOption}
+            onValueChange={setSelectedOption}
             label={t("chat.model.sessionMenuHeader")}
             className={cn(SELECTOR_MENU_CLASS, "w-dropdown-wide")}
           >
@@ -285,7 +295,7 @@ export function ModelSelector() {
               className="max-h-[19rem] overflow-y-auto"
             >
               {rows.map((row, index) => {
-                const active = row.id === effectiveValue;
+                const active = row.id === currentModelId;
                 return (
                   <Command.Item
                     key={`${row.id ?? "__default"}__${index}`}
@@ -295,7 +305,7 @@ export function ModelSelector() {
                       SELECTOR_ITEM_CLASS,
                       "ui-type-note",
                       active
-                        ? "bg-surface-active text-text data-[selected=true]:bg-surface-hover"
+                        ? "bg-surface-active text-text data-[selected=true]:bg-surface-active"
                         : "text-text-secondary data-[selected=true]:bg-surface-hover data-[selected=true]:text-text",
                     )}
                   >
@@ -312,6 +322,9 @@ export function ModelSelector() {
                         {row.hint}
                       </span>
                     )}
+                    {active && (
+                      <Check className="h-3.5 w-3.5 shrink-0 text-accent" />
+                    )}
                   </Command.Item>
                 );
               })}
@@ -320,7 +333,7 @@ export function ModelSelector() {
                   {t("chat.model.currentNotInList", { value: effectiveValue })}
                 </div>
               )}
-              {!loading && rows.length === 1 && !error && !note && (
+              {!loading && rows.length === 0 && !error && !note && (
                 <div className="px-2.5 py-1.5 ui-type-sub text-text-muted">
                   {t("chat.model.noModels")}
                 </div>

@@ -94,25 +94,30 @@ export function Select({
           className,
         )}
       >
-        <SelectPrimitive.Value
-          placeholder={placeholderText}
-          className="flex min-w-0 flex-1 items-center gap-2 truncate"
-        >
-          {selected?.icon && (
-            <span className="flex shrink-0 items-center">{selected.icon}</span>
-          )}
-          {showDescriptionInTrigger && selected?.description ? (
-            <>
-              <span className="max-w-[45%] shrink-0 truncate ui-type-item font-medium">
-                {selected.label}
-              </span>
-              <span className="min-w-0 flex-1 truncate ui-type-code-sm text-text-muted">
-                {selected.description}
-              </span>
-            </>
-          ) : (
-            <span className="min-w-0 flex-1 truncate">{selected?.label}</span>
-          )}
+        {/*
+         * Radix 的 Select.Value 不透传 className / style（只保留它自己的
+         * pointerEvents），直接写在它上面会导致触发器内容失去 flex 布局：
+         * 图标与文字被拆成两行、截断也失效。这里用 asChild 把布局类挂到
+         * 自己的 span 上，选中值展示时才生效，占位文案仍由 Radix 渲染。
+         */}
+        <SelectPrimitive.Value placeholder={placeholderText} asChild>
+          <span className="flex min-w-0 flex-1 items-center gap-2 truncate">
+            {selected?.icon && (
+              <span className="flex shrink-0 items-center">{selected.icon}</span>
+            )}
+            {showDescriptionInTrigger && selected?.description ? (
+              <>
+                <span className="max-w-[45%] shrink-0 truncate ui-type-item font-medium">
+                  {selected.label}
+                </span>
+                <span className="min-w-0 flex-1 truncate ui-type-code-sm text-text-muted">
+                  {selected.description}
+                </span>
+              </>
+            ) : (
+              <span className="min-w-0 flex-1 truncate">{selected?.label}</span>
+            )}
+          </span>
         </SelectPrimitive.Value>
         <SelectPrimitive.Icon asChild>
           <SelectorChevron className="group-data-[state=open]:rotate-180" />

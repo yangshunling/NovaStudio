@@ -12,12 +12,18 @@ import { Bot } from "lucide-react";
 import claudeAvatarUrl from "../../assets/claude.png";
 import logoAvatarUrl from "../../assets/logo-avatar.png";
 import { agentTone, getAgentName } from "../../lib/utils";
+import { avatarInitialTone } from "../../lib/avatar-tone";
 import { Tooltip } from "./Tooltip";
 import type { AgentInfo } from "@shared/contracts/agent";
 
-/** 头像容器的统一尺寸与圆角；描边由各品牌自行决定 */
-const AVATAR_BASE =
-  "flex size-avatar shrink-0 items-center justify-center overflow-hidden rounded-full ring-1 ring-border";
+/** 头像容器的统一尺寸与描边；圆角由身份决定 */
+const AVATAR_SIZE =
+  "flex size-avatar shrink-0 items-center justify-center overflow-hidden ring-1 ring-border";
+
+/**
+ * 消息区头像容器：统一圆弧形 rounded-lg，与员工列表 / 创建员工抽屉保持一致。
+ */
+const CHAT_AVATAR_BASE = `${AVATAR_SIZE} rounded-lg`;
 
 /** 回复方头像：当前会话的 Agent */
 export function AgentAvatar({
@@ -36,7 +42,7 @@ export function AgentAvatar({
     <Tooltip content={getAgentName(agents, agentId)}>
       <span
         aria-label={getAgentName(agents, agentId)}
-        className={`${AVATAR_BASE} ${
+        className={`${CHAT_AVATAR_BASE} ${
           isClaude ? "" : `${tone.soft} ${tone.fg}`
         } ${className}`}
       >
@@ -68,12 +74,15 @@ export function EmployeeChatAvatar({
   className?: string;
 }) {
   const initial = employee.name.trim().slice(0, 1).toUpperCase();
+  const tone = initial
+    ? avatarInitialTone(employee.name)
+    : "bg-surface-2 text-text-secondary";
 
   return (
     <Tooltip content={employee.name}>
     <span
       aria-label={employee.name}
-      className={`${AVATAR_BASE} bg-surface-2 ring-1 ring-border ${className}`}
+      className={`${CHAT_AVATAR_BASE} ${tone} ${className}`}
     >
       {employee.avatar ? (
         <img
@@ -83,7 +92,7 @@ export function EmployeeChatAvatar({
           draggable={false}
         />
       ) : initial ? (
-        <span className="ui-type-item font-medium text-text-secondary">{initial}</span>
+        <span className="ui-type-item font-semibold">{initial}</span>
       ) : (
         <Bot className="h-4 w-4 text-text-muted" />
       )}
@@ -98,7 +107,7 @@ export function NovaAvatar({ className = "" }: { className?: string }) {
     <Tooltip content="Nova">
       <span
         aria-label="Nova"
-        className={`${AVATAR_BASE} bg-surface-2 ${className}`}
+        className={`${CHAT_AVATAR_BASE} bg-surface-2 ${className}`}
       >
         <img
           src={logoAvatarUrl}
@@ -119,7 +128,7 @@ export function AssistantIcon({ size = 20 }: { size?: number }) {
       width={size}
       height={size}
       draggable={false}
-      className="rounded-full object-cover"
+      className="rounded-lg object-cover"
     />
   );
 }

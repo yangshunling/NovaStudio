@@ -460,6 +460,9 @@ export class QueueCoordinator {
                 ? { targetEmployeeIds: employeeIds }
                 : {}),
               routedBy: "mention",
+              mode: employeeIds.some((id) => id === null)
+                ? "coordinate"
+                : "direct",
             }
           : undefined;
 

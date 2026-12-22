@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolveGroupMentions } from "../src/renderer/lib/group-mention.ts";
+import { splitGroupMentions } from "../src/renderer/lib/remark-group-mention.ts";
 
 const members = [
   { id: "e-pm", name: "产品经理", enabled: true },
@@ -52,6 +53,27 @@ test("协调者支持显示名与岗位名多个别名", () => {
     resolveGroupMentions("@Claude 汇总", members, ["Claude", "通用助手"]),
     [null],
   );
+});
+
+test("纯文本提及分段：只标记已知成员，长名优先，忽略邮箱里的 @", () => {
+  const names = ["通用助手", "产品经理", "前端工程师", "产品"];
+  assert.deepEqual(
+    splitGroupMentions("请 @前端工程师 看下 a@b.com，再 @产品经理 评审", names),
+    [
+      { type: "text", value: "请 " },
+      { type: "mention", value: "@前端工程师" },
+      { type: "text", value: " 看下 a@b.com，再 " },
+      { type: "mention", value: "@产品经理" },
+      { type: "text", value: " 评审" },
+    ],
+  );
+  assert.deepEqual(splitGroupMentions("@路人 你好", names), [
+    { type: "text", value: "@路人 你好" },
+  ]);
+  assert.deepEqual(splitGroupMentions("@产品 补充", names), [
+    { type: "mention", value: "@产品" },
+    { type: "text", value: " 补充" },
+  ]);
 });
 
 test("成员名互为前缀时优先匹配更长的姓名", () => {

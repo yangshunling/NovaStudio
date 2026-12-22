@@ -255,6 +255,7 @@ export const workflows: Record<keyof typeof zh, string> = {
   "workflows.list.latestRun": "Последний запуск: {{time}}",
   "workflows.list.neverRun": "Ещё не запускался",
   "workflows.list.rightClickHint": "Правый клик — дополнительные действия",
+  "workflows.list.menuMore": "Другие действия",
   "workflows.list.emptyTitle": "Объедините цифровых сотрудников в конвейер",
   "workflows.list.emptyDesc": "Рабочий процесс состоит из начального узла, узлов выполнения и конечного узла. В узлах выполнения можно использовать цифрового сотрудника или универсального помощника. Соедините их на холсте, чтобы определить, как задачи проходят через вашу команду.",
   "workflows.editor.failure.stop.label": "Остановить при ошибке",

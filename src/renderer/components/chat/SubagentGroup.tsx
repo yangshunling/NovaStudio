@@ -2,17 +2,21 @@
  * 子代理委派视图
  *
  * 把同一轮里的 Agent / Task 调用渲染成「主会话 → 多个子代理卡片」的
- * 可视化工作流：左侧主会话节点，通过连接线扇出到右侧子代理卡片；
+ * 可视化工作流：左侧主会话节点，通过折线扇出到右侧子代理卡片；
  * 每张卡片显示标题、类型 / 模型、状态、任务与结果摘要，点「详情」查看完整过程。
  *
  * 状态色语义（见 SubagentStatusPill.SUBAGENT_STATUS_TONE）：
  * 进行中=强调色、已完成=绿、已停止=红、失败=红；卡片的边框 / 图标 / 左侧色条 /
  * 分支连接线都跟随该状态着色，整体不再是一片灰。
  *
+ * 连接线用一层 SVG 覆盖绘制：起点固定在主会话圆标右侧中点，经总线折向每张卡片
+ * 的垂直中心；运行中的分支带流光，结束的分支转为静态线。因此无论卡片高度如何
+ * 变化，分叉都始终从主会话图标正中间发出。
+ *
  * 实时对话、历史回放、自动化任务详情与工作流运行详情共用。
  */
 
-import { useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { AlertTriangle, Bot, Check, Clock3, XCircle } from "lucide-react";
 import type { SubagentRun } from "../../lib/subagent-runs";
 import type { SubagentStatus } from "@shared/types";
@@ -23,6 +27,26 @@ import {
   formatSubagentDuration,
 } from "./SubagentStatusPill";
 import { useT } from "../../i18n";
+
+/** 连接线几何：主会话栏宽 72px、圆标半径 28px → 起点在主会话圆标右缘（x=64）； */
+const LINE_START_X = 72 / 2 + 28;
+/** 卡片区左内边距 24px → 终点落在卡片左缘（x=96），与 pl-6 保持同步 */
+const LINE_END_X = 72 + 24;
+/** 折线中段的竖线（总线）位置，取起终点中点 */
+const TRUNK_X = (LINE_START_X + LINE_END_X) / 2;
+
+/** 从主会话圆标右侧中点连到子代理卡片垂直中心的折线，
+ *  形如：水平出 → 转竖 → 沿总线到目标高度 → 转水平 → 进卡片 */
+function branchPath(startY: number, endY: number): string {
+  if (Math.abs(endY - startY) < 0.5) {
+    return `M ${LINE_START_X} ${startY} H ${LINE_END_X}`;
+  }
+  return `M ${LINE_START_X} ${startY} H ${TRUNK_X} V ${endY} H ${LINE_END_X}`;
+}
+
+/** 流光短划的节奏：8px 光段 + 16px 间隔（总周期 24px），
+ *  动画每次位移一个完整周期，保证循环无缝衔接 */
+const FLOW_DASH = "8 16";
 
 function firstLine(text: string | undefined, max = 140): string {
   if (!text) return "";
@@ -140,6 +164,60 @@ export function SubagentGroup({
 }) {
   const t = useT();
   const [selectedCallId, setSelectedCallId] = useState<string | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const rowRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const [geometry, setGeometry] = useState<{
+    height: number;
+    /** 每条子代理行在内容区坐标系里的垂直中心 */
+    rowCenters: number[];
+  } | null>(null);
+  const runCount = runs.length;
+
+  const measure = useCallback(() => {
+    const content = contentRef.current;
+    if (!content) return;
+    const contentRect = content.getBoundingClientRect();
+    const rowCenters = rowRefs.current.slice(0, runCount).map((row) => {
+      if (!row) return 0;
+      const rect = row.getBoundingClientRect();
+      return rect.top - contentRect.top + rect.height / 2;
+    });
+    const height = contentRect.height;
+    setGeometry((prev) => {
+      if (
+        prev &&
+        Math.abs(prev.height - height) < 0.5 &&
+        prev.rowCenters.length === rowCenters.length &&
+        prev.rowCenters.every(
+          (center, index) => Math.abs(center - rowCenters[index]) < 0.5,
+        )
+      ) {
+        return prev;
+      }
+      return { height, rowCenters };
+    });
+  }, [runCount]);
+
+  useLayoutEffect(() => {
+    measure();
+    const content = contentRef.current;
+    if (!content || typeof ResizeObserver === "undefined") return;
+    let frame = 0;
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    };
+    const observer = new ResizeObserver(schedule);
+    observer.observe(content);
+    rowRefs.current.forEach((row) => {
+      if (row) observer.observe(row);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [measure, runCount]);
+
   const selected = selectedCallId
     ? (runs.find(
         (run, index) =>
@@ -180,57 +258,131 @@ export function SubagentGroup({
         )}
       </div>
 
-      <div className="flex items-stretch">
-        <div className="relative flex w-[72px] shrink-0 flex-col items-center justify-center gap-1.5">
-          <span
-            className={`flex h-14 w-14 items-center justify-center rounded-full border bg-surface-2 ${
-              anyRunning ? "border-accent/40" : "border-border"
-            }`}
-          >
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-soft text-accent">
-              <Bot className="h-4 w-4" />
+      <div ref={contentRef} className="relative flex items-stretch">
+        {geometry && (
+          (() => {
+            const startY = geometry.height / 2;
+            const centers = geometry.rowCenters.slice(0, runs.length);
+            const singleTone =
+              runs.length === 1 ? SUBAGENT_STATUS_TONE[runs[0].status] : null;
+            return (
+              <svg
+                aria-hidden
+                className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+              >
+                {/* 底线层：多分支时共享主干（只画一次，避免叠加变粗），
+                    分支末端按各自状态着色 */}
+                {singleTone ? (
+                  <path
+                    d={branchPath(startY, centers[0] ?? startY)}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1}
+                    className={singleTone.fg}
+                    strokeOpacity={0.45}
+                  />
+                ) : (
+                  <>
+                    <path
+                      d={`M ${LINE_START_X} ${startY} H ${TRUNK_X} M ${TRUNK_X} ${Math.min(
+                        ...centers,
+                      )} V ${Math.max(...centers)}`}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1}
+                      className="text-border-strong"
+                      strokeOpacity={0.8}
+                    />
+                    {runs.map((run, index) => {
+                      const rowCenter = centers[index];
+                      if (rowCenter === undefined) return null;
+                      return (
+                        <path
+                          key={run.callId ?? `${run.description}-${index}`}
+                          d={`M ${TRUNK_X} ${rowCenter} H ${LINE_END_X}`}
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={1}
+                          strokeOpacity={0.45}
+                          className={SUBAGENT_STATUS_TONE[run.status].fg}
+                        />
+                      );
+                    })}
+                  </>
+                )}
+
+                {/* 流光层：等距光段沿折线持续朝子代理方向流动，循环无缝；
+                    只给仍在运行的子代理，完成 / 停止 / 失败的分支保持静态 */}
+                {runs.map((run, index) => {
+                  if (run.status !== "running") return null;
+                  const rowCenter = centers[index];
+                  if (rowCenter === undefined) return null;
+                  const tone = SUBAGENT_STATUS_TONE[run.status];
+                  const d = branchPath(startY, rowCenter);
+                  return (
+                    <g
+                      key={run.callId ?? `${run.description}-${index}`}
+                      className={tone.fg}
+                    >
+                      <path
+                        d={d}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={5}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeDasharray={FLOW_DASH}
+                        strokeOpacity={0.16}
+                        className="ui-subagent-flow ui-subagent-flow-glow"
+                      />
+                      <path
+                        d={d}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={1.5}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeDasharray={FLOW_DASH}
+                        className="ui-subagent-flow"
+                      />
+                    </g>
+                  );
+                })}
+              </svg>
+            );
+          })()
+        )}
+
+        {/* 主会话节点：圆标本身在栏内垂直居中，文案绝对定位到下方，
+            这样分流线的起点始终对准圆标正中间，不会被标注文字顶偏 */}
+        <div className="relative flex min-h-[76px] w-[72px] shrink-0 items-center justify-center">
+          <div className="relative">
+            <span
+              className={`flex h-14 w-14 items-center justify-center rounded-full border bg-surface-2 ${
+                anyRunning ? "border-accent/40" : "border-border"
+              }`}
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-soft text-accent">
+                <Bot className="h-4 w-4" />
+              </span>
             </span>
-          </span>
-          <span className="ui-type-sub text-text-secondary">
-            {t("chat.subagent.main")}
-          </span>
-          <span
-            aria-hidden
-            className="absolute right-0 top-1/2 h-px w-3 bg-border"
-          />
+            <span className="absolute left-1/2 top-full mt-1.5 -translate-x-1/2 whitespace-nowrap ui-type-sub text-text-secondary">
+              {t("chat.subagent.main")}
+            </span>
+          </div>
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-2.5 pl-6">
           {runs.map((run, index) => {
             const key = run.callId ?? `${run.description}-${index}`;
-            const isFirst = index === 0;
-            const isLast = index === runs.length - 1;
-            const tone = SUBAGENT_STATUS_TONE[run.status];
             return (
-              <div key={key} className="flex items-stretch">
-                <div className="relative w-6 shrink-0" aria-hidden>
-                  <span
-                    className={`absolute left-0 top-1/2 h-px w-full ${
-                      isFirst && isLast ? tone.connector : "bg-border"
-                    }`}
-                  />
-                  {runs.length > 1 && (
-                    <>
-                      <span
-                        className={`absolute left-0 w-px bg-border ${
-                          isFirst
-                            ? "bottom-0 top-1/2"
-                            : isLast
-                              ? "top-0 h-1/2"
-                              : "bottom-0 top-0"
-                        }`}
-                      />
-                      <span
-                        className={`absolute left-0 top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface-2 ${tone.dot}`}
-                      />
-                    </>
-                  )}
-                </div>
+              <div
+                key={key}
+                ref={(node) => {
+                  rowRefs.current[index] = node;
+                }}
+                className="flex items-stretch"
+              >
                 <SubagentCard
                   run={run}
                   onOpenDetail={() => setSelectedCallId(key)}

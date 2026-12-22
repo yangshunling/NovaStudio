@@ -60,6 +60,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.hints.awaitingReview": "검토 대기 중인 인스턴스 {{count}}개",
   "sidebar.hints.running": "실행 중인 인스턴스 {{count}}개",
   "sidebar.hints.groupsRunning": "실행 중인 디지털 팀 {{count}}개",
+  "sidebar.hints.sessionsRunning": "실행 중인 세션 {{count}}개",
   "sidebar.badge.awaiting": "{{count}} 검토 대기",
   "sidebar.badge.running": "{{count}} 실행 중",
   "sidebar.accessibleLabel": "{{label}}, {{hint}}",
