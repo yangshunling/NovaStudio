@@ -2,6 +2,56 @@
 
 本文件记录 Nova Studio 各版本的功能变更。版本号遵循 `MAJOR.MINOR.PATCH`。
 
+## v1.3.4 — 2026-12-22
+
+### 新增功能
+
+**MCP 服务连接测试**
+
+- 新增 `mcp:test` IPC，用当前草稿配置发起一次真实 MCP 握手（`src/main/mcp/probe.ts`）：stdio 走子进程 + JSON-RPC `initialize` / `tools/list`，HTTP 走 Streamable HTTP；返回 `McpTestResult`（serverInfo、协议版本、工具数、工具名预览、耗时）或带 stderr 尾部的本地化失败原因。
+- 将 MCP 定义解析 / 归一化从 `catalog.ts` 抽到 `definition.ts`，保存与测试共用；`McpView` 编辑器底部新增「测试连接」按钮与结果面板，工具数超过 12 个时折叠展示；修改草稿会清空旧结果并丢弃在途请求的返回。
+
+**团队章程**
+
+- 迁移 009 为 `groups` 增加 `charter` 列（上限 8000 字符，统一换行并去除首尾空白）；新增 `updateGroupWorkspace`、`groups:update` IPC 与 store `updateGroup`。
+- `groups/context.ts` 在协调者与成员系统提示段注入【团队章程】，并约定与默认协作约定冲突时以章程为准。
+- 新建团队与团队设置共用 `GroupMemberPicker`，移除 `GroupMembersPanel`；团队设置中的群名、章程与成员增删统一暂存后点击保存，工作区切换仍即时生效。
+
+**工作报告自定义格式**
+
+- 周报升级为工作报告：`ReportPeriod` 以 `this-month` 替换 `last-7`（本月 1 日 00:00 至下月 1 日 00:00），相关文案同步改为「工作报告」。
+- `WeeklyReportOptions` 新增 `format?: string`；新增 `renderCustomReportFormat` 展开 `{{range}}` / `{{start}}` / `{{end}}` 占位符。提供自定义格式时，提示词跳过标准结构规则与预置文风，改由【自定义输出格式】接管排版。
+- `WeeklyReportPanel` 格式选项新增「自定义格式」及 Markdown 模板输入框，选择与模板通过 `KEY_WEEKLY_REPORT_FORMAT` 持久化；模板为空时禁用生成并提示错误。
+
+**用量统计：数字团队来源**
+
+- `UsageSource` 新增 `group`，新增 `normalizeUsageSource` 归一未知来源；`USAGE_SOURCES` 顺序调整为 chat / group / automation / workflow。
+- 迁移 008 按 `sessions.source = 'group'` 回填历史 `usage_events` 的来源为 `group`。
+
+**知识库分栏预览与路径导航**
+
+- 知识库文档预览由抽屉改为右侧分栏：默认只读预览，Markdown 走 `MarkdownRenderer`，点「编辑」才进入文本域；切换目录、知识库或关闭预览前经脏稿守卫确认，删除正在预览的文件时自动关闭预览。
+- 新增 `ui/Breadcrumb.tsx`，知识库目录改为「全部文件 / 各级目录」面包屑，层级过长时折叠为更多菜单。
+- 新增共享 `shared/code-language.ts`（文件名 → Shiki 语言 ID），渲染层 `ui/CodeView.tsx` 统一文件预览与知识库代码高亮；`lib/shiki.ts` 补齐语言包并按依赖整体注册、去重，修复 html / cpp 等只注册依赖语法的问题。
+
+**设置拆分与全局字号**
+
+- 设置中「外观」拆分为「主题」（`ThemePanel`，皮肤缩略预览）与「字体」（`FontPanel`）两个页面；字体列表经 `listSystemFonts` 枚举本机字体，失败时回退内置预设，候选项以各自字族渲染。
+- 终端移除独立字号缩放与持久化（`KEY_TERMINAL_FONT_SIZE`），跟随全局 `fontSize`；文件查看器经 `fs` 参数接收宿主字号；字体预览样张以 12px 为基准按全局字号等比缩放。
+
+### 变更与优化
+
+- 技能详情右侧文件区默认渲染 Markdown / 代码高亮预览，点「编辑」进入文本域编辑；左侧文件栏宽度调整为固定 `w-52`。
+- 工作流卡片改用统一 `CARD_SHELL` / `CARD_FOOTER` 样式，卡片上直接提供运行按钮，列表搜索框移至页头操作区。
+- 触发器卡片压缩高度：状态与说明合并为一行，调度槽改为「规则 + 下次执行」同行展示，禁用态图标降低饱和度。
+- 用量统计数据卡片图标改用分区色（`CARD_ICON_TONES`）。
+- 侧栏分组 `sidebar.groups.agent` 文案改为「运行时」。
+
+### 升级说明
+
+- 数据库迁移 008（回填数字团队用量来源）与 009（团队章程列）在启动时自动执行。
+- 设置中的「外观」入口拆分为「主题」与「字体」；终端字号改由全局字号设置控制。
+
 ## v1.3.3 — 2026-12-22
 
 ### 新增功能
