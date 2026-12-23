@@ -236,8 +236,15 @@ npm run package:linux # Linux AppImage / deb를 release/에 패키징
 
 - **위챗**: QR 코드를 스캔해 작성자 위챗을 추가하고, 문제를 알리거나 사용 경험을 나눠 주세요.
 
-  <img src="../../resources/preview/wechat-qr.png" alt="작성자 위챗 QR 코드" width="160" />
+  <img src="../../resources/qrcode/wechat-qr.png" alt="작성자 위챗 QR 코드" width="160" />
 
+- **위챗 공식 계정**: 프로젝트 소식과 AI 개발 관련 글을 받아보세요.
+
+  <img src="../../resources/qrcode/wechat-official-qr.jpg" alt="작성자 위챗 공식 계정 QR 코드" width="160" />
+
+- **문의**: 협업이나 비공개 문의는 아래로 보내 주세요:
+  - [yang_shunling@163.com](mailto:yang_shunling@163.com)
+  - [yangshunling007@gmail.com](mailto:yangshunling007@gmail.com)
 - **피드백과 아이디어**: 사용 중 문제가 있거나 기능 제안이 있나요? [Issue 제출](https://github.com/yangshunling/NovaStudio/issues)을 환영합니다.
 - **응원하기**: 이 저장소에 [Star](https://github.com/yangshunling/NovaStudio)를 눌러 주시고 앞으로의 업데이트를 지켜봐 주세요.
 

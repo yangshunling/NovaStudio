@@ -8,9 +8,9 @@
  * - 勾选图标使用弹性曲线缩放淡入，按压有轻微回弹，聚焦有统一焦点环。
  */
 
-import { forwardRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import type { InputHTMLAttributes } from "react";
-import { Check } from "lucide-react";
+import { Check, Minus } from "lucide-react";
 import { cn } from "../../lib/cn";
 
 interface CheckboxProps
@@ -18,6 +18,8 @@ interface CheckboxProps
   size?: "sm" | "md" | "lg";
   /** 勾选后的语义色：accent=普通选择，success=完成标记 */
   tone?: "accent" | "success";
+  /** 半选态（如「全选」：部分子项已选）：显示横杠，语义为 mixed */
+  indeterminate?: boolean;
 }
 
 const BOX_SIZE = { sm: "h-3.5 w-3.5", md: "h-4 w-4", lg: "h-5 w-5" } as const;
@@ -40,9 +42,16 @@ const INPUT_CLASS =
 
 export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
   function Checkbox(
-    { size = "sm", tone = "accent", className, ...rest },
+    { size = "sm", tone = "accent", indeterminate = false, className, ...rest },
     ref,
   ) {
+    // indeterminate 只能通过 DOM 属性设置，无法由 HTML 属性声明
+    const innerRef = useRef<HTMLInputElement>(null);
+    useImperativeHandle(ref, () => innerRef.current as HTMLInputElement);
+    useEffect(() => {
+      if (innerRef.current) innerRef.current.indeterminate = indeterminate;
+    }, [indeterminate]);
+
     return (
       <span
         className={cn(
@@ -51,23 +60,40 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
           className,
         )}
       >
-        <input ref={ref} type="checkbox" {...rest} className={INPUT_CLASS} />
+        <input
+          ref={innerRef}
+          type="checkbox"
+          aria-checked={indeterminate ? "mixed" : undefined}
+          {...rest}
+          className={INPUT_CLASS}
+        />
         <span
           aria-hidden
           className={cn(
             SHELL_CLASS,
             size === "lg" ? "rounded-md" : "rounded-sm",
             SHELL_TONE[tone],
+            indeterminate && "border-accent bg-accent text-accent-foreground",
             "peer-checked:[&>svg]:scale-100 peer-checked:[&>svg]:opacity-100",
           )}
         >
-          <Check
-            className={cn(
-              "scale-75 opacity-0 transition-[scale,opacity] duration-[var(--c-motion-fast)] ease-[var(--c-ease-spring)]",
-              CHECK_SIZE[size],
-            )}
-            strokeWidth={3.2}
-          />
+          {indeterminate ? (
+            <Minus
+              className={cn(
+                "scale-100 opacity-100 transition-[scale,opacity] duration-[var(--c-motion-fast)] ease-[var(--c-ease-spring)]",
+                CHECK_SIZE[size],
+              )}
+              strokeWidth={3.2}
+            />
+          ) : (
+            <Check
+              className={cn(
+                "scale-75 opacity-0 transition-[scale,opacity] duration-[var(--c-motion-fast)] ease-[var(--c-ease-spring)]",
+                CHECK_SIZE[size],
+              )}
+              strokeWidth={3.2}
+            />
+          )}
         </span>
       </span>
     );
