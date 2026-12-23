@@ -10,6 +10,7 @@
  */
 
 import type { Plugin } from "unified";
+import { isEmailAt } from "../../shared/mention-text.ts";
 
 interface MdNode {
   type: string;
@@ -33,7 +34,7 @@ function buildMentionPattern(names: readonly string[]): RegExp | null {
     .sort((a, b) => b.length - a.length);
   if (sorted.length === 0) return null;
   return new RegExp(
-    `(?<![A-Za-z0-9._%+-])[@＠](?:${sorted.map(escapeRegExp).join("|")})`,
+    `[@＠](?:${sorted.map(escapeRegExp).join("|")})`,
     "g",
   );
 }
@@ -54,6 +55,8 @@ export function splitGroupMentions(
   let cursor = 0;
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(text)) !== null) {
+    // 邮箱地址里的 @ 不高亮，按普通文本处理
+    if (isEmailAt(text, match.index)) continue;
     if (match.index > cursor) {
       segments.push({ type: "text", value: text.slice(cursor, match.index) });
     }

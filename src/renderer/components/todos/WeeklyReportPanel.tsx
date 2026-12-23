@@ -43,6 +43,7 @@ import { TextArea, TextInput } from "../ui/Field";
 import { MarkdownRenderer } from "../ui/MarkdownRenderer";
 import { OptionChips } from "../ui/OptionChips";
 import { Spinner } from "../ui/Spinner";
+import { StatusDot } from "../ui/StatusDot";
 import { AccentIconTile, ACCENT_TONES } from "../ui/AccentSurface";
 import { fromDateInputValue, toDateInputValue } from "./todoUtils";
 import { useT } from "../../i18n";
@@ -507,7 +508,7 @@ export function WeeklyReportPanel({ todos, onClose }: WeeklyReportPanelProps) {
               {exported && !running ? (
                 <Check className="h-3 w-3" strokeWidth={2.6} />
               ) : (
-                <span className="h-1.5 w-1.5 rounded-full bg-success" />
+                <StatusDot status="success" size="xs" />
               )}
               {previewState}
             </span>

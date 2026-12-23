@@ -47,6 +47,7 @@ import { Tooltip } from "../ui/Tooltip";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Button } from "../ui/Button";
 import { TextButton } from "../ui/TextButton";
+import { Notice } from "../ui/Notice";
 import { RefreshButton } from "../ui/RefreshButton";
 import { EmptyState, ErrorState, FilterEmpty } from "../ui/EmptyState";
 import { SkeletonCardGrid } from "../ui/Skeleton";
@@ -706,24 +707,21 @@ function McpTestResultPanel({ result }: { result: McpTestResult }) {
 
   if (!result.ok) {
     return (
-      <div className="flex shrink-0 items-start gap-2 rounded-lg border border-error/40 bg-error-bg p-3">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-error" />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="ui-type-body text-error">
-              {t("mcp.testFailed")}
-            </span>
-            {elapsedText && (
-              <span className="ml-auto ui-type-note text-text-muted">
-                {elapsedText}
-              </span>
-            )}
-          </div>
-          <pre className="mt-1 whitespace-pre-wrap break-words font-sans ui-type-note text-text-secondary">
-            {result.error}
-          </pre>
-        </div>
-      </div>
+      <Notice
+        tone="error"
+        icon={<AlertTriangle />}
+        title={t("mcp.testFailed")}
+        className="shrink-0"
+        action={
+          elapsedText ? (
+            <span className="ui-type-note text-text-muted">{elapsedText}</span>
+          ) : undefined
+        }
+      >
+        <pre className="whitespace-pre-wrap break-words font-sans text-text-secondary">
+          {result.error}
+        </pre>
+      </Notice>
     );
   }
 

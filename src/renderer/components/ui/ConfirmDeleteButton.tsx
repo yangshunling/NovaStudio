@@ -5,7 +5,7 @@
  * 外部点击 / Esc 关闭、定位与焦点由 Radix Popover 负责。
  */
 
-import * as PopoverPrimitive from "@radix-ui/react-popover";
+import { Popover as PopoverPrimitive } from "radix-ui";
 import { useState, useEffect } from "react";
 import { Trash2, Check } from "lucide-react";
 import { IconButton } from "./IconButton";

@@ -41,6 +41,7 @@ import { SkeletonCardGrid } from "../ui/Skeleton";
 import { Page, PageBody, PageHeader } from "../ui/Page";
 import { SearchInput } from "../ui/SearchInput";
 import { Tooltip } from "../ui/Tooltip";
+import { StatusDot } from "../ui/StatusDot";
 import {
   CARD_DESCRIPTION,
   CARD_META,
@@ -936,8 +937,10 @@ function SkillFileTree({
                   <span
                     role="img"
                     aria-label={t("skills.treeDirtyTitle")}
-                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
-                  />
+                    className="inline-flex shrink-0"
+                  >
+                    <StatusDot status="active" size="xs" />
+                  </span>
                 </Tooltip>
               )}
             </button>

@@ -6,7 +6,7 @@
  */
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FolderOpen, PanelRightClose, RotateCw } from "lucide-react";
+import { FolderOpen, PanelRightClose } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
@@ -19,6 +19,7 @@ import {
 import { EmptyState, ErrorState, LoadingState } from "../ui/EmptyState";
 import { PageHeader } from "../ui/Page";
 import { IconButton } from "../ui/IconButton";
+import { RefreshButton } from "../ui/RefreshButton";
 import { FolderTypeIcon } from "../ui/FolderTypeIcon";
 import type { FileEntry, GitStatusSummary, Project } from "@shared/types";
 import { clamp } from "@shared/math";
@@ -492,12 +493,8 @@ export const WorkspacePanel = memo(function WorkspacePanel({
           }
           actions={
             <>
-              <IconButton
-                icon={
-                  <RotateCw
-                    className={`h-4 w-4 ${isLoadingRoot ? "animate-spin" : ""}`}
-                  />
-                }
+              <RefreshButton
+                loading={isLoadingRoot}
                 label={t("workspaces.files.refreshTree")}
                 size="sm"
                 tone="muted"

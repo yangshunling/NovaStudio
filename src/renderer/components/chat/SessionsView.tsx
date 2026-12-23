@@ -21,7 +21,7 @@ import { useChatStore } from "../../stores/chat";
 import { useGroupsStore } from "../../stores/groups";
 import { useIsNarrowViewport } from "../../hooks/useMediaQuery";
 import { useT } from "../../i18n";
-import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Dialog as DialogPrimitive } from "radix-ui";
 import { useDialogFocusRestore } from "../../hooks/useDialogFocusRestore";
 
 /**

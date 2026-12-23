@@ -7,7 +7,7 @@
  * 样式全部由 --c-* token 工具类接管。
  */
 
-import * as SelectPrimitive from "@radix-ui/react-select";
+import { Select as SelectPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 import { SelectorChevron } from "./SelectorMenu";

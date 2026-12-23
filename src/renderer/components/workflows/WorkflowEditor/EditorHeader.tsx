@@ -12,6 +12,7 @@ import { Button } from "../../ui/Button";
 import { Select } from "../../ui/Select";
 import { Input } from "../../ui/Field";
 import { SubHeader } from "../../ui/Page";
+import { StatusDot } from "../../ui/StatusDot";
 
 function EditorHeader({
   name,
@@ -92,7 +93,7 @@ function EditorHeader({
             title={t("workflows.editor.unsavedTitle")}
             className="inline-flex shrink-0 items-center gap-1.5 ui-type-sub text-accent"
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+            <StatusDot status="active" size="xs" />
             {t("workflows.editor.unsavedBadge")}
           </span>
         )}

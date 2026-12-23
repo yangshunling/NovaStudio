@@ -6,12 +6,14 @@
  */
 
 import { memo, useMemo } from "react";
-import { AlertTriangle, Bug } from "lucide-react";
+import { Bug } from "lucide-react";
 import type { AgentEvent } from "@shared/types";
 import { extractFileChanges } from "../../lib/tool-diff";
 import { isToolResultError } from "../../lib/utils";
 import { groupAssistantEvents } from "../../lib/subagent-runs";
 import { StreamingMarkdown } from "../ui/MarkdownRenderer";
+import { Notice } from "../ui/Notice";
+import { StatusDot } from "../ui/StatusDot";
 import { ToolCallCard } from "./ToolCallCard";
 import { ThinkingCard } from "./ThinkingCard";
 import { useT } from "../../i18n";
@@ -61,11 +63,7 @@ export const SubagentTranscript = memo(function SubagentTranscript({
               key={index}
               className="flex items-center gap-2 rounded-lg border border-border/60 bg-surface-2/40 px-3 py-1.5 ui-type-note text-text-muted"
             >
-              <span
-                className={`inline-block h-1.5 w-1.5 rounded-full ${
-                  failed ? "bg-error" : "bg-success"
-                }`}
-              />
+              <StatusDot status={failed ? "error" : "success"} size="xs" />
               <span className="font-mono">{item.ev.name}</span>
               <span>
                 {failed
@@ -100,23 +98,15 @@ export const SubagentTranscript = memo(function SubagentTranscript({
             );
           case "error":
             return (
-              <div
-                key={index}
-                className="flex items-start gap-2.5 rounded-xl border border-error/30 bg-error-bg/70 px-3 py-2 ui-type-body text-error"
-              >
-                <Bug className="mt-0.5 h-4 w-4 shrink-0" />
-                <span className="min-w-0">{ev.message}</span>
-              </div>
+              <Notice key={index} tone="error" icon={<Bug />}>
+                {ev.message}
+              </Notice>
             );
           case "warning":
             return (
-              <div
-                key={index}
-                className="flex items-start gap-2.5 rounded-xl border border-border bg-surface-2/40 px-3 py-2 ui-type-body text-text-secondary"
-              >
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
-                <span className="min-w-0">{ev.message}</span>
-              </div>
+              <Notice key={index} tone="warning">
+                {ev.message}
+              </Notice>
             );
           default:
             return null;

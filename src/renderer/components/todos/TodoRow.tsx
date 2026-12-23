@@ -16,6 +16,8 @@ import {
 import type { TodoItem, TodoPriority } from "@shared/types";
 import { Checkbox } from "../ui/Checkbox";
 import { IconAction } from "../ui/IconAction";
+import { pillClass } from "../ui/Pill";
+import { StatusDot } from "../ui/StatusDot";
 import { TextButton } from "../ui/TextButton";
 import { Tooltip } from "../ui/Tooltip";
 import {
@@ -50,15 +52,18 @@ interface TodoRowProps {
   onMove?: (id: string, direction: "up" | "down") => void;
 }
 
-const PRIORITY_PILL: Record<TodoPriority, { pill: string; dot: string }> = {
-  high: { pill: "border-error/30 bg-error/10 text-error", dot: "bg-error" },
+const PRIORITY_PILL: Record<
+  TodoPriority,
+  { pill: string; dot: "error" | "active" | "muted" }
+> = {
+  high: { pill: "border-error/30 bg-error/10 text-error", dot: "error" },
   normal: {
     pill: "border-accent/30 bg-accent/10 text-accent",
-    dot: "bg-accent",
+    dot: "active",
   },
   low: {
     pill: "border-border-strong/60 bg-text-muted/10 text-text-secondary",
-    dot: "bg-text-muted",
+    dot: "muted",
   },
 };
 
@@ -69,10 +74,6 @@ const TAG_TONE_CLASS: Record<TagTone, string> = {
   moss: "border-hue-moss/25 bg-hue-moss/10 text-hue-moss",
   rose: "border-hue-rose/25 bg-hue-rose/10 text-hue-rose",
 };
-
-/** 行内胶囊基座：优先级 / 标签 / 截止时间共用同一高度、圆角与字重 */
-const PILL_BASE =
-  "inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2 ui-type-sub font-semibold leading-none";
 
 /** 最多展示的标签胶囊数，多余标签收成 +N */
 const MAX_VISIBLE_TAGS = 2;
@@ -230,9 +231,13 @@ export function TodoRow({
           aria-label={t("todos.row.priorityTitle", {
             priority: priorityLabel(todo.priority, locale),
           })}
-          className={`${PILL_BASE} gap-1.5 ${priority.pill}`}
+          className={pillClass({
+            size: "md",
+            toneClassName: priority.pill,
+            className: "gap-1.5",
+          })}
         >
-          <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${priority.dot}`} />
+          <StatusDot status={priority.dot} size="xs" />
           {priorityLabel(todo.priority, locale)}
         </span>
 
@@ -244,7 +249,11 @@ export function TodoRow({
               size="xs"
               onClick={() => onTagClick?.(tag)}
               aria-label={t("todos.row.filterTagTitle", { tag })}
-              className={`${PILL_BASE} ${TAG_TONE_CLASS[tagTone(tag)]} hover:brightness-110`}
+              className={pillClass({
+                size: "md",
+                toneClassName: TAG_TONE_CLASS[tagTone(tag)],
+                className: "hover:brightness-110",
+              })}
             >
               <Tag className="h-3 w-3" />
               {tag}
@@ -254,7 +263,7 @@ export function TodoRow({
         {hiddenTags.length > 0 && (
           <span
             title={hiddenTags.join("、")}
-            className={`${PILL_BASE} border-border text-text-muted`}
+            className={pillClass({ size: "md", variant: "neutral" })}
           >
             +{hiddenTags.length}
           </span>
@@ -270,11 +279,13 @@ export function TodoRow({
           >
             <span
               tabIndex={0}
-              className={`${PILL_BASE} min-w-[84px] justify-center font-medium ${
-                overdue
+              className={pillClass({
+                size: "md",
+                toneClassName: overdue
                   ? "border-error/30 bg-error/10 text-error"
-                  : "border-hue-sky/25 bg-hue-sky/10 text-hue-sky"
-              }`}
+                  : "border-hue-sky/25 bg-hue-sky/10 text-hue-sky",
+                className: "min-w-[84px] justify-center font-medium",
+              })}
             >
               <CalendarDays className="h-3 w-3" />
               {dueText}

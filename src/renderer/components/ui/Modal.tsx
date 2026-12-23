@@ -9,7 +9,7 @@
  * 结构请用上层 <Dialog>；左菜单 + 右内容这类自定义布局才直接用 Modal。
  */
 
-import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Dialog as DialogPrimitive } from "radix-ui";
 import type { CSSProperties, ReactNode } from "react";
 import { useDialogFocusRestore } from "../../hooks/useDialogFocusRestore";
 import { cn } from "../../lib/cn";

@@ -17,6 +17,7 @@ import type {
 import type { TFunction } from "../../../i18n";
 import { Button } from "../../ui/Button";
 import { EmptyState } from "../../ui/EmptyState";
+import { Pill } from "../../ui/Pill";
 import {
   ACCENT_CARD_BASE,
   AccentCardDecor,
@@ -255,12 +256,15 @@ export function OverviewPanel({
                     {entry.item.content}
                   </span>
                   <span className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 ui-type-note text-text-muted">
-                    <span
-                      className={`inline-flex max-w-[190px] items-center gap-1 rounded-md border px-1.5 py-0.5 ui-type-sub font-medium ${tone.badge}`}
+                    <Pill
+                      variant="neutral"
+                      toneClassName={`${tone.badge} font-medium`}
+                      className="max-w-[190px]"
+                      maxWidth="max-w-[180px]"
+                      icon={<ScopeIcon className="h-3 w-3 shrink-0" />}
                     >
-                      <ScopeIcon className="h-3 w-3 shrink-0" />
-                      <span className="truncate">{entry.label}</span>
-                    </span>
+                      {entry.label}
+                    </Pill>
                     <span>
                       {kindLabelFor(t, entry.scopeKind, entry.item.kind)}
                     </span>

@@ -93,6 +93,8 @@ export interface AgentProvider {
 | `sessionFilePath` | CLI 侧会话文件的绝对路径（`@` 引用会话）；缺省时不提供该引用 |
 | `readSubagentTranscript` | 读取某个子代理的完整对话（详情抽屉懒加载）；缺省 / 找不到时返回 `null` |
 
+`prepareRun` 的输入是 `AgentRunInput`：`mode` / `sessionId` / `cwd` / `runtimeDir?`（工作流可用的临时目录，Claude 已改用员工常驻目录）/ `employee?` / `opts?`。
+
 ### 2.2 `AgentManifest` / 能力声明
 
 来自 `shared/contracts/agent.ts`：
@@ -123,7 +125,7 @@ export interface AgentManifest {
 
 - `resume=false`：后续运行不按已存引用恢复，每次都是新会话（本轮仍可能记录 `agentSessionId`，但不会用于 `--resume`）。
 - `sessionCleanup=false`：删除会话时不调用 `deleteSession`。
-- `skills=false` / `mcp=false`：工作流运行前只推送告警，不剥离员工绑定；带能力的 provider 仍会收到完整员工配置并在投影时自行忽略（当前 Claude 两项均为 true，该分支不会触发）。
+- `skills=false` / `mcp=false`：工作流运行前只记录告警，不会从员工配置里剥离绑定；员工配置仍会原样交给 `provider.prepareRun`，由 provider 自行忽略（当前 Claude 两项均为 true，该分支不会触发）。
 
 Claude 的 manifest：
 
@@ -241,11 +243,11 @@ export interface PreparedChatRun extends PreparedAgentRun {
 }
 ```
 
-`CompleteOptions` 用于「不建会话、不开工具、只要最终文本」的任务（提交信息、标题、周报）：`prompt` / `cwd` / `timeoutMs` / `onChunk` / `signal` / `jsonSchema`。provider 选择逻辑在 `src/main/agents/complete.ts`：优先设置里的 `defaultAgent`，否则用第一个具备 `complete` 的 provider。
+`CompleteOptions` 用于「不建会话、不开工具、只要最终文本」的任务（提交信息、标题、周报）：`prompt` / `cwd` / `timeoutMs` / `onChunk` / `signal` / `jsonSchema`。provider 选择逻辑在 `src/main/agents/complete.ts` 的 `resolveCompletionProvider(purpose)`：优先设置里的 `defaultAgent`；若该 provider 存在但不具备 `complete` 会直接报「不支持该用途」，配置的 id 不存在才回退到第一个具备 `complete` 的 provider；一个都没有同样抛错。
 
-传 `jsonSchema` 时，支持结构化输出的 provider（Claude CLI：`--output-format json --json-schema`）会把结果约束成符合 schema 的对象，并让 `complete()` 返回该对象的 JSON 字符串（优先取 `structured_output`，缺失时回退 `result`）。不支持的 provider 按纯文本返回，调用方需兼容两种形态。
+传 `jsonSchema` 时，支持结构化输出的 provider（Claude CLI：`--output-format json --json-schema`）会把结果约束成符合 schema 的对象，并让 `complete()` 返回该对象的 JSON 字符串（优先取 `structured_output`，缺失时回退 `result`；诊断信息混入时从后往前找最后一个可解析对象）。不支持的 provider 按纯文本返回，调用方需兼容两种形态。
 
-`src/main/agents/chat-identity.ts` 只导出 `BASE_CHAT_NAME`（「通用助手」）——它是宿主概念，不属于任何具体 CLI，聊天运行时与 IPC 共用它，避免反向依赖会话模块。
+`src/main/agents/chat-identity.ts` 导出两个宿主身份常量：`BASE_CHAT_NAME`（「通用助手」，普通会话 / 自动化的默认回答者文案）与 `GROUP_ASSISTANT_NAME`（「Claude」，团队群聊中协调者的成员名）。它们属于宿主概念，不属于任何具体 CLI，聊天运行时、群协议与 IPC 共用，避免反向依赖会话模块。
 
 ---
 
@@ -254,10 +256,13 @@ export interface PreparedChatRun extends PreparedAgentRun {
 文件：`src/main/agents/registry.ts`
 
 ```ts
-const modules = import.meta.glob<{ provider: AgentProvider }>("./*/index.ts", {
-  eager: true,
-});
-const PROVIDERS = Object.values(modules).map((m) => m.provider);
+const modules = import.meta.glob<{ provider?: AgentProvider }>(
+  ["./*/index.ts", "!./agent-service/index.ts"],
+  { eager: true },
+);
+const PROVIDERS = Object.values(modules)
+  .map((m) => m.provider)
+  .filter((p): p is AgentProvider => Boolean(p?.manifest));
 
 export function listProviders(): AgentProvider[] {
   return [...PROVIDERS].sort((a, b) => a.manifest.order - b.manifest.order);
@@ -271,9 +276,10 @@ export function getProvider(id: string): AgentProvider | undefined {
 **约定**：
 
 - 每个 provider 是一个目录：`src/main/agents/<id>/index.ts` 必须导出 `provider`；
-- 可选 `manifest.ts` / `parse.ts` / `sessions.ts` / `prepare.ts`；
+- 必须排除 `agent-service/`（它也带 `index.ts`，但不是 provider，且会与 service → registry 形成循环依赖）；
+- 可选 `manifest.ts` / `parse.ts` / `sessions.ts` / `prepare.ts` / `chat-runtime.ts` / `control.ts` / `input.ts` 等；
 - 展示顺序由 `manifest.order` 决定，与目录名无关；
-- 至少一个 provider，否则启动抛错。
+- 至少一个有效 provider，否则启动抛错。
 
 **新增 Agent 的步骤**：
 
@@ -362,8 +368,9 @@ function buildEnv(overrides, remove) {
 ### 4.4 进程退出
 
 - `close` 优先：保留尾部输出；
+- spawn 失败（`error` 事件）走 `onStderr` 并立即 `reportExit(-1)`；
 - `exit` 后留 500ms 宽限：如果 `close` 不来（MCP / hook 等孙进程持有 stdio），主动收尾；
-- `reportExit` 保证只回调一次。
+- `reportExit` 保证只回调一次；stdin 写入错误被吞掉，避免进程退出后的 EPIPE 变成未捕获异常。
 
 ### 4.5 终止
 
@@ -410,6 +417,8 @@ push(chunk): string[]  // 返回本次凑齐的完整行，尾部残片留到下
 take(): string         // 进程退出时取走残片
 ```
 
+单行超过 16MB 会丢弃并告警，避免畸形 JSON 把内存拖垮；`searchFrom` 记录上次扫描位置，跨 chunk 的超长行不会每次从头重扫。
+
 ### 4.9 `execCli`
 
 签名 `execCli(args: string[], timeoutMs: number): Promise<string>`，用于安装探测、`npm view` 等一次性调用：
@@ -418,6 +427,12 @@ take(): string         // 进程退出时取走残片
 - 其他：直接 `execFile(args[0], args.slice(1))`
 - `windowsHide: true`
 - 带超时，返回 stdout
+
+### 4.10 一次性子进程登记
+
+文件：`src/main/agents/child-processes.ts`
+
+`completeOnce`（会话标题 / 周报 / 提交信息等）以及安装、升级命令不属于 Agent 会话，`AgentService` 的运行表看不见它们；provider 拉起后用 `trackChildProcess(transport)` 登记，正常结束注销，应用退出时主进程生命周期调用 `shutdownAllChildProcesses()` 统一终止（Windows 上仍走进程树 kill），避免 Electron 退出后残留 CLI / npm 进程。
 
 ---
 
@@ -441,8 +456,8 @@ export interface LineRunConfig {
   onControlMessage?: (control: AgentControlMessage) => void;
   /** 中断前写入 stdin 的控制行（如 stop_task / interrupt）；参数为仍在运行的子代理任务 id */
   abortControlLines?(taskIds: string[]): string[];
-  extractSessionId(line: string): string | null;
-  decode(line: string): AgentEvent | AgentEvent[] | null;
+  extractSessionId?(line: string): string | null;
+  decode?(line: string): AgentEvent | AgentEvent[] | null;
   /** 合并解析：一次 JSON.parse 同时给出 sessionId / 事件 / 控制帧 / 是否关 stdin */
   decodeLine?(line: string): {
     sessionId: string | null;
@@ -597,7 +612,7 @@ export type AgentEvent =
 文件：`src/main/agents/tool-display.ts`
 
 ```ts
-export interface ToolDisplay {
+interface ToolDisplay {
   kind: ToolKind;   // "read" | "write" | "exec" | "search" | "subagent" | "other"
   target: string;
 }
@@ -605,6 +620,7 @@ export interface ToolDisplay {
 export function describeTool(name: string, input: unknown): ToolDisplay;
 ```
 
+- 本文件是 provider 侧**可选复用**的基础设施，工具命名 / 参数形状对不上的 provider 可自行实现等价逻辑；
 - 工具名 → 分类的映射在 provider 侧（因为只有 provider 知道工具叫什么）：内置表覆盖 read/view、write/edit/patch/multiedit、grep/glob/search、bash/shell/sh、agent/task（归 `subagent`），其余归 `other`；
 - 操作对象从共享字段表 `TOOL_TARGET_KEYS`（`src/shared/tool-input.ts`）中按优先级取：`path` / `file` / `filePath` / `file_path` / `command` / `pattern` / `query`；Agent / Task 工具的操作对象取 `description` / `subagent_type` / `prompt`（截断 200 字符）；
 - 行号 `lineStarts` 由 provider 尽力提供（实时在磁盘上定位，回放读会话文件），拿不到就缺省；
@@ -614,9 +630,23 @@ export function describeTool(name: string, input: unknown): ToolDisplay;
 
 ## 7. AgentService
 
-文件：`src/main/agents/agent-service.ts`
+文件：`src/main/agents/agent-service/`（原 `agent-service.ts` 已拆分为目录模块）
 
-`AgentService` 是会话与运行的唯一编排入口，不感知 Electron 与 IPC。
+| 模块 | 职责 |
+|---|---|
+| `index.ts` | 对外导出 `RunOutcome` / `AgentService` 类型与 `createAgentService` |
+| `service.ts` | 组装服务对象（`listAgentInfos` / `resolveCwd` / `run` / 会话释放 / 授权 / 回放等委托） |
+| `context.ts` | `AgentServiceContext`：注入的 `emit` / `options` / `ctx` 与全部可变状态表 |
+| `run.ts` | `run()` 主流程：占位、权限 / 模型解析、准备、启动 provider、收尾 |
+| `run-prepare.ts` | 旧会话历史导入、取消检查、用户消息（含图片外置）落库 |
+| `run-finalize.ts` | 运行终态：补子代理终态、resume 自愈、assistant 落库、引用规范化、用量入账、清理 |
+| `sessions.ts` | 运行占用查询、`abort`、历史 / 分页读取、`releaseSession` / `releaseProject` / `shutdown` |
+| `history.ts` | 历史 LRU 缓存、行号 / 子代理元数据回填、CLI 侧数据清理 |
+| `permissions.ts` | 工具授权询问的待处理表、超时、应答与取消 |
+| `utils.ts` | 超时常量、`resolveTimeoutMs`、最后正文提取、运行中子代理补 stopped |
+| `types.ts` | `RunParams` / `RunOutcome` / `AgentService` / `AgentServiceOptions` / `PendingPermission` |
+
+`AgentService` 是会话与运行的唯一编排入口，不感知 Electron 与 IPC：由 `createAgentService(emit, options)` 创建，`options: AgentServiceOptions` 注入 `ctx`、`canAskUser?`（无可用窗口时拒绝授权）、`onPermissionPrompt?` / `onPermissionSettled?`（系统通知）与 `onRunSucceeded?`（成功收尾通知，工作流会话不触发）。
 
 ### 7.1 接口
 
@@ -660,8 +690,8 @@ const historyCache = new Map<string, { version: string; messages: Message[] }>()
 ```
 
 - `running`：同一会话只允许一个运行；
-- `preparing`：准备阶段占位（历史导入、图片落盘等 await 窗口也算会话忙，`abort()` 置取消标记）；
-- `runningEmployees`：本轮实际回答者快照（群聊路由后按本轮指派的成员记录，不能用于判断「谁在运行」）；
+- `preparing`：准备阶段占位（历史导入、图片落盘等 await 窗口也算会话忙，`abort()` 置取消标记）；交给 `running` 后同步删除，中间无 await 空窗；
+- `runningEmployees`：本轮实际回答者快照（群聊按本轮指派的成员记录，删除员工 / 诊断时判断是否在用；不能用于判断「谁在运行」）；
 - `pendingPermissions`：待回答的工具授权询问，键为 `sessionId + requestId`，不落库；
 - `historyCache`：LRU，上限 32；缓存键是 `agentId + configDir + agentSessionId`。
 
@@ -685,8 +715,8 @@ sequenceDiagram
     Svc->>P: readHistoryCached
     Svc->>DB: importSessionMessages
   end
-  Svc->>DB: saveSessionMessage(user，含图片)
-  Svc->>P: start({ prompt, images, permissionMode, sessionRef, ... })
+  Svc->>DB: saveSessionMessage(user，含图片；先 externalize 为 ref)
+  Svc->>P: start({ prompt: contextPrompt, images, permissionMode, model, sessionRef, allowPermissionPrompts, timeoutMs, ... })
   P->>CLI: spawn
   loop 事件
     CLI-->>P: 行
@@ -702,34 +732,49 @@ sequenceDiagram
     end
   end
   CLI-->>P: 退出
-  Svc->>Svc: 判断 resumeFailed
+  Svc->>Svc: 补子代理 stopped / 判断 failed 与 resumeFailed
   Svc->>DB: saveSessionMessage(assistant)
   Svc->>DB: updateAgentSessionId / clearAgentSessionId
-  Svc->>Svc: running.delete
+  Svc->>Svc: 清理授权询问、markSessionHistoryComplete、running.delete
   Svc-->>调用方: RunOutcome
 ```
+
+补充约定：
+
+- `RunParams`（`agent-service/types.ts`）除 `RunOptions` 的透传字段外，还支持 `displayPrompt` / `displayReferences` / `contextPrompt` / `interactivePermissions` / `recordUserMessage` / `userMessageId` / `employeeId` / `userMessageMeta` / `assistantMessageMeta` / `onEvent`（宿主旁路监听）/ `onUserMessage` / `onInvocation` / `shouldCancel`；
+- 权限模式解析顺序：调用方覆盖 → 会话快照 → provider 默认；模型解析顺序：调用方覆盖 → 会话记录 → 不传；
+- `provider.start` 抛错时返回 `failed`，并保留已落库用户消息的 `userMessageId` / `userMessagePersisted`；
+- 退出码为 0 但事件流中出现 `error` 且 `fatal: true` 也视为失败（`RunOutcome.ok=false`）；
+- 工作流会话（`source='workflow'`）不推送 `agent:event`，事件只经 `params.onEvent` 交给引擎。
 
 ### 7.4 用户消息先落库
 
 ```ts
 if (userMessagePersisted) {
-  saveSessionMessage(ctx, sessionId, { ...userMsg, content: persistedUserContent });
+  saveSessionMessage(ctx, sessionId, {
+    ...userMsg,
+    content: persistedUserContent,
+    ...(params.userMessageMeta ? { meta: params.userMessageMeta } : {}),
+  });
+  recountSessionMessages(ctx, sessionId);
   params.onUserMessage?.(userMessageId);
 }
 ```
 
-即使运行失败，用户也能看到原始指令。工作流用 `onUserMessage` 立即记录本轮起点；重试已有轮次传 `recordUserMessage: false` 时不重复落库。
+即使运行失败，用户也能看到原始指令。工作流用 `onUserMessage` 立即记录本轮起点；重试已有轮次传 `recordUserMessage: false` 时不重复落库，也不外置附件。消息落库后统一由 `recountSessionMessages` 按实际行数重算 `message_count`。
 
-用户消息内容依次放引用（`reference` 事件）、图片（`image` 事件），最后放非空正文（`displayPrompt`，缺省回退 `prompt`）；图片落库前会 `externalizeImageEvents` 转成附件 ref。`contextPrompt`（带「@回答者」前缀）只送入 CLI 上下文，不落库、不显示。`userMessageId` 可沿用渲染层传入的乐观 id（trim 后非空且不超过 128 字符）。
+用户消息内容依次放引用（`reference` 事件）、图片（`image` 事件），最后放非空正文（`displayPrompt`，缺省回退 `prompt`）；图片落库前会 `externalizeImageEvents` 转成附件 ref（仅当本轮确实落库时执行），单张失败保留 base64。`contextPrompt`（群聊带「@回答者」前缀）只送入 CLI 上下文，不落库、不显示。`userMessageId` 可沿用渲染层传入的乐观 id（trim 后非空且不超过 128 字符，否则回退 `randomUUID()`）；`userMessageMeta` 随消息写入 `meta_json`，不送入 CLI。准备阶段每处 await 之后都会检查 `preparing` 占位的取消标记与 `shouldCancel`，取消时返回 `canceled: true`。
 
 ### 7.5 assistant 消息落库
 
 - 运行中所有事件经 `appendEvent` 累积进 `assistantContent`；
-- 中断 / 超时 / 非零退出时，先把仍处于 `running` 的子代理补成 `subagent_status(stopped)` 再落库；
-- 无论成功 / 失败 / 中断，只要 `assistantContent.length > 0` 就落库（工具输出图片同样先落盘转 ref）；
-- 落库时写入 `employeeId`（本轮回答者），历史回复因此保留当时的头像；
+- 中断 / 超时 / 异常（含 `fatal` error 但退出码为 0）时，先把仍处于 `running` 的子代理补成 `subagent_status(stopped)` 再落库；
+- 无论成功 / 失败 / 中断，只要 `assistantContent.length > 0` 就落库（工具输出图片、子代理内部图片同样先落盘转 ref）；
+- 落库时写入 `employeeId`（本轮回答者）与可选的 `assistantMessageMeta`（群聊发言者快照），历史回复因此保留当时的头像；
 - 落库内容与渲染层使用同一套 `appendEvent`，保证内存与 DB 一致；
-- 整轮 `usage`（`scope` 缺省）在 finally 中写入用量账本并推送 `usage:changed`，失败 / 中断轮次也记录。
+- 成功收尾（未中断且未失败、非工作流会话）经 `options.onRunSucceeded` 回调宿主，参数含 `sessionId` / `source` / 最新 `title` / `durationMs`；
+- `cleanupRun` 会在收尾时 `markSessionHistoryComplete(sessionId)`（本地消息已覆盖完整历史，后续无需再回读 CLI）并清掉该会话的待授权询问；清理动作放在 `run()` 的 `finally` 中；
+- 整轮 `usage`（`scope` 缺省）在 finally 中写入用量账本并推送 `usage:changed`（`{ at }`），失败 / 中断轮次也记录；用量账本写入失败不影响消息落库。
 
 ### 7.6 resume 失效自愈
 
@@ -738,9 +783,10 @@ const failureText = [result.error, ...errorMessages].filter(Boolean).join("\n");
 const resumeFailed =
   Boolean(sessionRef) && !runSession.aborted && isResumeFailure(failureText);
 if (resumeFailed) {
-  historyCache.delete(previousKey);
+  const previousKey = historyKey(session);
+  if (previousKey) historyCache.delete(previousKey);
   clearAgentSessionId(ctx, sessionId);
-  // 推送 warning
+  // 追加 warning 事件并推送（非 workflow 会话）
 }
 ```
 
@@ -760,7 +806,11 @@ unable to resume
 ```ts
 if (!resumeFailed && captured.rawId) {
   const ref = provider.normalizeSessionRef(captured.rawId, { cwd });
-  if (ref !== session.agentSessionId) updateAgentSessionId(ctx, sessionId, ref);
+  if (ref !== session.agentSessionId) {
+    const previousKey = historyKey(session);
+    if (previousKey) historyCache.delete(previousKey);
+    updateAgentSessionId(ctx, sessionId, ref);
+  }
 }
 ```
 
@@ -778,8 +828,10 @@ getSessionWithHistory(sessionId) {
 
 - 优先 DB（含工具调用细节）；
 - DB 无数据时回退 provider 从 CLI 侧回放（文本、`tool_call` 与工具回执都会重建）；
-- 旧消息的 `tool_call` 缺 `lineStarts` 时，按 `callId` 从 provider 回放结果补全（只补缺失，不覆盖已有值）；
-- 旧消息缺少子代理委派元数据（`subagent_status`）时，按 `callId` 从 provider 回放补齐，并过滤掉被误当作用户气泡落库的 `<task-notification>`（`backfillSubagents`）。
+- 旧消息的 `write` 类 `tool_call` 缺 `lineStarts` 时，按 `callId` 从 provider 回放结果补全（只补缺失，不覆盖已有值）；没有缺失时不会触发回放；
+- 旧消息缺少子代理委派元数据（`subagent_status`）时，按 `callId` 从 provider 回放补齐（并修正 `kind` / `target`），同时过滤掉被误当作用户气泡落库的 `<task-notification>`（`backfillSubagents`，分页读取时同样执行）。
+
+> `cleanupRun` 在每轮结束时写入 `history_complete=1`，因此后续运行不会再为同一会话做「旧会话历史导入」；该标记在清空会话历史时重置为 0。
 
 **分页**：`getSessionPage()` 用 `readSessionMessagesPage(ctx, ...)` 只解析最近 N 条（1–500），返回 `hasMoreMessages`；`beforeTimestamp` / `beforeMessageId` 作为游标继续向前取。本地已有消息但当前页为空时不再回放 CLI 历史。
 
@@ -833,7 +885,7 @@ function resolveTimeoutMs(ctx: DbContext): number {
 
 ### 7.12 `shutdown()`
 
-中断所有运行中的会话，并在关库前等待它们完成落库收尾：以 `running` 变空为准，最长 5 秒；超时后打印告警并继续退出，避免应用关不掉。
+中断所有运行中的会话：给 `preparing` 阶段的每个占位置取消标记，对 `running` 中的句柄调用 `abort()`；随后在关库前等待它们完成落库收尾，以 `running` 与 `preparing` **两表都变空**为准，最长 5 秒；超时后打印告警并继续退出，避免应用关不掉。一次性子进程由独立的 `shutdownAllChildProcesses()` 在应用生命周期中统一清理（见 4.10）。
 
 ### 7.13 工具授权询问
 
@@ -841,10 +893,11 @@ function resolveTimeoutMs(ctx: DbContext): number {
 
 1. provider 在 `allowPermissionPrompts` 为真时启用双向通道（Claude 为 `--permission-prompt-tool stdio`；不再按权限模式收窄，`bypassPermissions` 下也借此暴露 AskUserQuestion 问卷）；
 2. CLI 的 `can_use_tool` 经 `onControl({ type: "permission_request" })` 到达，`AgentService` 以 `sessionId + requestId` 挂入 `pendingPermissions`，推送 `agent:permission:request`；
-3. 渲染层回答后调用 `respondPermission`，allow 时若界面没改写入参，会把原始 `input` 作为 `updatedInput` 回传（CLI 用它执行本次调用）；AskUserQuestion 请求还会把用户答案合入 `updatedInput.answers`（仅携带 `questions` 的请求才写，普通授权误带也不透传）；deny 时带提示文案；
-4. 询问 5 分钟无人回答自动拒绝；没有可用窗口 / 无人值守运行直接拒绝（`reason: "unavailable"`）；CLI 取消询问（`permission_cancel`）只清掉待处理项（`reason: "canceled"`）；中断、删除会话、运行结束、窗口关闭会清掉该会话的待处理项并推 `agent:permission:resolved`。
+3. 渲染层回答后调用 `respondPermission`，allow 时若界面没改写入参，会把原始 `input` 作为 `updatedInput` 回传（CLI 用它执行本次调用）；AskUserQuestion 请求还会把用户答案合入 `updatedInput.answers`（仅携带 `questions` 的请求才写，普通授权误带也不透传；若同时传了 `updatedInput`，answers 合并在其之上）；deny 时带提示文案；
+4. 询问 5 分钟无人回答自动拒绝；没有可用窗口 / 无人值守运行直接拒绝（`reason: "unavailable"`，无人值守时 `allowPermissionPrompts` 为 false，provider 不会启用控制通道）；CLI 取消询问（`permission_cancel`）只清掉待处理项（`reason: "canceled"`）；中断运行（`aborted`）、删除会话（经 `releaseSession` → `requestAbort`）、运行结束（`run-ended`）、窗口关闭（`denyAllPending`）会清掉该会话的待处理项并推 `agent:permission:resolved`；
+5. 同一 `requestId` 只登记一次；`listPendingPermissions()` 返回带 `createdAt` / `expiresAt` 的视图供重载恢复；`respondPermission` 回答成功但写回 CLI 失败时返回 `ok:false`（错误文案提示未送达）。
 
-`respondPermission` 的 `ok:false` 表示请求已失效（超时 / 已被回答 / 运行已结束），界面据此清理弹窗。
+`respondPermission` 的 `{ ok:false, error }` 表示请求已失效（超时 / 已被回答 / 运行已结束）或控制应答未送达，界面据此清理弹窗或保留重试。
 
 ---
 
@@ -858,7 +911,7 @@ export async function probeVersion(bin, args = ["--version"]): Promise<AgentStat
 
 - 执行 `<bin> --version`；
 - 失败即视为未安装；
-- 从输出提取 `v?\d+\.\d+\.\d+`（可带 `-beta` 等后缀）；提取不到时退回整段输出；
+- 用 `/v?(\d+\.\d+\.\d+(?:[.-][A-Za-z0-9]+)?)/` 从输出提取版本号并取第一捕获组（结果不含前导 `v`，可带 `-beta` / `.123` 等后缀）；提取不到时退回整段输出；
 - 10 秒超时；
 - 异步执行，避免阻塞主进程启动。
 
@@ -871,7 +924,10 @@ export async function probeVersion(bin, args = ["--version"]): Promise<AgentStat
 - [ ] 实现 `detect`（可复用 `probeVersion`）；
 - [ ] 实现 `start`（行协议可复用 `startLineRun`，否则自己实现）；
 - [ ] 实现 `normalizeSessionRef` / `historyVersion` / `readHistory` / `deleteSession`；
+- [ ] 需要会话文件引用 / 子代理转录时实现 `sessionFilePath` / `readSubagentTranscript`（均为可选）；
 - [ ] 聊天需要会话级 home 时实现 `prepareChatRun`；
 - [ ] 如需按员工注入 MCP/Skill，实现 `prepareRun`（工作流）与 `prepareChatRun`（聊天）；
+- [ ] 如需一次性文本生成，实现 `complete`（不建会话、禁用工具）；
 - [ ] 如需运行产物配置快照，实现 `describeRuntimeConfig`；
+- [ ] 如需宿主管理安装 / 升级，实现 `install` / `checkUpgrade` / `upgrade`；
 - [ ] 不需要改 registry / engine / IPC / UI。

@@ -6,7 +6,7 @@
  * 键盘、aria-checked、点击切换都由 Radix Switch 负责。
  */
 
-import * as Switch from "@radix-ui/react-switch";
+import { Switch } from "radix-ui";
 import { cn } from "../../lib/cn";
 import { useT } from "../../i18n";
 import { Tooltip } from "./Tooltip";

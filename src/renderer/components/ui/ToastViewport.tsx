@@ -11,6 +11,7 @@ import {
   Info,
   X,
 } from "lucide-react";
+import type { CSSProperties } from "react";
 import { Toaster } from "sonner";
 import { platform } from "../../lib/ipc";
 import { useT } from "../../i18n";
@@ -25,8 +26,13 @@ const TOP_OFFSET =
     ? "calc(var(--c-layout-titlebar) + var(--c-layout-header) + 12px)"
     : "calc(var(--c-layout-header) + 12px)";
 
+/**
+ * 宽度：toast 用 left/right:0 + mx-auto 居中，而不是 left-1/2 + translate。
+ * 绝对定位同时设 left:50% 和 w-fit 时，浏览器只按容器剩余半边算可用宽度，
+ * 会把短文案压成多行；toaster 需要配合铺满视口宽度（见下方 --width）。
+ */
 const TOAST_CLASS =
-  "ui-glass-strong ui-ring ui-depth pointer-events-auto left-1/2 flex w-fit max-w-[min(92vw,560px)] -translate-x-1/2 items-center gap-2.5 overflow-hidden rounded-xl px-3.5 py-2 ui-type-body text-text";
+  "ui-glass-strong ui-ring ui-depth pointer-events-auto inset-x-0 mx-auto flex w-fit max-w-[min(92vw,560px)] items-center gap-2.5 overflow-hidden rounded-xl px-3.5 py-2 ui-type-body text-text";
 
 export function ToastViewport() {
   const t = useT();
@@ -34,6 +40,8 @@ export function ToastViewport() {
   return (
     <Toaster
       position="top-center"
+      className="pointer-events-none"
+      style={{ "--width": "100%" } as CSSProperties}
       offset={{ top: TOP_OFFSET }}
       mobileOffset={{ top: TOP_OFFSET }}
       gap={8}

@@ -12,6 +12,7 @@ import {
 import type { MemoryItem, MemoryScopeKind } from "@shared/types";
 import type { TFunction } from "../../../i18n";
 import { IconButton } from "../../ui/IconButton";
+import { Pill } from "../../ui/Pill";
 import { Tooltip } from "../../ui/Tooltip";
 import { formatAssetTime } from "../../asset/AssetUi";
 import { KIND_ICONS, SCOPE_TONES, kindLabelFor, sourceLabel } from "./shared";
@@ -85,26 +86,35 @@ export const MemoryCard = memo(function MemoryCard({
                 <span
                   tabIndex={0}
                   aria-label={scopeHint || scopeName || ""}
-                  className={`inline-flex max-w-[200px] items-center gap-1 rounded-md border px-1.5 py-0.5 ui-type-sub ${
-                    scopeTone?.badge ?? ""
-                  }`}
+                  className="inline-flex max-w-[200px]"
                 >
-                  <ScopeIcon className="h-3 w-3 shrink-0" />
-                  <span className="truncate">{scopeName}</span>
+                  <Pill
+                    variant="neutral"
+                    toneClassName={scopeTone?.badge}
+                    maxWidth="max-w-[190px]"
+                    icon={<ScopeIcon className="h-3 w-3 shrink-0" />}
+                  >
+                    {scopeName}
+                  </Pill>
                 </span>
               </Tooltip>
             )}
-            <span className="inline-flex max-w-[200px] items-center gap-1 rounded-md border border-border bg-surface px-1.5 py-0.5 ui-type-sub text-text-secondary">
-              <KindIcon className="h-3 w-3 shrink-0" />
-              <span className="truncate">
-                {kindLabelFor(t, scopeKind, item.kind)}
-              </span>
-            </span>
+            <Pill
+              variant="neutral"
+              toneClassName="border-border bg-surface text-text-secondary"
+              maxWidth="max-w-[190px]"
+              icon={<KindIcon className="h-3 w-3 shrink-0" />}
+            >
+              {kindLabelFor(t, scopeKind, item.kind)}
+            </Pill>
             {item.pinned && (
-              <span className="inline-flex items-center gap-1 rounded-md border border-accent/30 bg-accent-soft px-1.5 py-0.5 ui-type-sub font-medium text-accent">
-                <Pin className="h-3 w-3" />
+              <Pill
+                variant="accent"
+                toneClassName="border-accent/30 bg-accent-soft font-medium text-accent"
+                icon={<Pin className="h-3 w-3" />}
+              >
                 {t("memory.card.pinned")}
-              </span>
+              </Pill>
             )}
             <span className="inline-flex items-center gap-1">
               {item.source !== "manual" && <Sparkles className="h-3 w-3" />}

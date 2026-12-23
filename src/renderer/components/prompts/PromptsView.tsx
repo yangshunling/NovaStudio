@@ -36,6 +36,7 @@ import { ListItem, ListPane } from "../ui/ListPane";
 import { Page, PageBody } from "../ui/Page";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
+import { StatusDot } from "../ui/StatusDot";
 import {
   EmptyState,
   ErrorState,
@@ -416,11 +417,9 @@ export function PromptsView() {
                 */}
                 <div className="flex h-[var(--c-layout-header)] shrink-0 items-center justify-between gap-3 border-b border-border px-card">
                   <div className="flex min-w-0 items-center gap-2 ui-type-sub text-text-muted">
-                    <span
-                      aria-hidden
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                        emptyHint || dirty ? "bg-accent" : "bg-text-faint"
-                      }`}
+                    <StatusDot
+                      status={emptyHint || dirty ? "active" : "faint"}
+                      size="xs"
                     />
                     <span className="truncate">
                       {emptyHint ??

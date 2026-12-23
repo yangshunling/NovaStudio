@@ -10,11 +10,12 @@
  * 列表数据复用 buildWorkspaceItems，与「管理工作区…」的条目、排序与样式保持一致。
  */
 
-import * as PopoverPrimitive from "@radix-ui/react-popover";
+import { Popover as PopoverPrimitive } from "radix-ui";
 import { Command } from "cmdk";
 import { useMemo, useState } from "react";
-import { Check, Folder, Search, X } from "lucide-react";
+import { Check, Folder, X } from "lucide-react";
 import { IconAction } from "../ui/IconAction";
+import { SearchField } from "../ui/SearchInput";
 import {
   SELECTOR_ITEM_CLASS,
   SELECTOR_MENU_CLASS,
@@ -151,26 +152,27 @@ export function ProjectSelector() {
               hint={t("chat.selector.navHint")}
             />
 
-            <div className="relative px-1 pb-1">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
-              <Command.Input
-                value={query}
-                onValueChange={setQuery}
-                placeholder={t("chat.workspace.searchPlaceholder")}
-                className="ui-ring ui-control-sm w-full rounded-input bg-input-bg pl-8 pr-8 ui-type-note text-text outline-none transition-colors placeholder-text-muted focus:border-input-border-focus"
-              />
-              {query !== "" && (
-                <IconAction
-                  icon={<X className="h-3 w-3" />}
-                  label={t("empty.clearSearch")}
-                  tooltip={false}
-                  title={t("empty.clearSearch")}
-                  size="xs"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => setQuery("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2"
+            <div className="px-1 pb-1">
+              <SearchField size="sm">
+                <Command.Input
+                  value={query}
+                  onValueChange={setQuery}
+                  placeholder={t("chat.workspace.searchPlaceholder")}
+                  className="min-w-0 flex-1 bg-transparent ui-type-note outline-none placeholder:text-placeholder"
                 />
-              )}
+                {query !== "" && (
+                  <IconAction
+                    icon={<X className="h-3 w-3" />}
+                    label={t("empty.clearSearch")}
+                    tooltip={false}
+                    title={t("empty.clearSearch")}
+                    size="xs"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => setQuery("")}
+                    className="shrink-0 rounded-full text-text-muted hover:text-text"
+                  />
+                )}
+              </SearchField>
             </div>
 
             <Command.List

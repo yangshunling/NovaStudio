@@ -19,8 +19,7 @@ import type { ToolKind, ToolResultImage } from "@shared/types";
 import type { FileChange } from "../../lib/tool-diff";
 import { formatJson, truncateText } from "../../lib/utils";
 import { imageSrc } from "../../lib/attachment";
-import { copyText } from "../../lib/clipboard";
-import { toast } from "../../stores/toast";
+import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { ToolDiffView } from "./ToolDiffView";
 import { Collapsible } from "../ui/Collapsible";
 import { TextButton } from "../ui/TextButton";
@@ -40,6 +39,7 @@ function ExpandablePre({
   className: string;
 }) {
    const t = useT();
+  const { copy } = useCopyToClipboard();
   const [expanded, setExpanded] = useState(false);
   const preview = truncateText(text, 500);
   const clipped = preview !== text;
@@ -60,9 +60,9 @@ function ExpandablePre({
           <TextButton
             icon={<Copy className="h-3 w-3" />}
             onClick={() => {
-              void copyText(text).then((ok) => {
-                if (ok) toast.success(t("chat.tool.copiedFull"));
-                else toast.error(t("chat.messages.copyFailedManual"));
+              void copy(text, {
+                successMessage: t("chat.tool.copiedFull"),
+                errorMessage: t("chat.messages.copyFailedManual"),
               });
             }}
           >

@@ -5,7 +5,7 @@
  * 驱动（见 styles/index.css 的 .ui-collapsible），退场动画播完后由 Radix
  * Presence 自动卸载内容，不再手写挂载保持与内容缓存。
  */
-import * as CollapsiblePrimitive from "@radix-ui/react-collapsible";
+import { Collapsible as CollapsiblePrimitive } from "radix-ui";
 import type { ReactNode } from "react";
 
 export function Collapsible({

@@ -24,7 +24,7 @@
  * 不适合：带详细描述的卡片式单选、自定义复杂内容——那些保留各自实现。
  */
 
-import * as ToggleGroup from "@radix-ui/react-toggle-group";
+import { ToggleGroup } from "radix-ui";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
@@ -32,6 +32,8 @@ import { cn } from "../../lib/cn";
 interface ChipItem {
   id: string | number;
   label: ReactNode;
+  /** 选项前置图标（segmented 变体用来放策略 / 门禁图标等） */
+  icon?: ReactNode;
   /** chip 右上角的小计数，不传则不显示 */
   count?: number;
   /** chip 是否禁用 */
@@ -46,12 +48,13 @@ interface BaseProps {
   /** 紧跟在 chips 后的说明，通常右对齐（如「只读来源可引用」） */
   trailing?: ReactNode;
   /**
-   * pill   ：紧凑胶囊（默认）
-   * rect   ：表单内等宽方块
-   * choice ：待办周报等面板里的选项按钮（圆角按钮，选中提亮）
-   * filter ：筛选条里的胶囊页签
+   * pill      ：紧凑胶囊（默认）
+   * rect      ：表单内等宽方块
+   * choice    ：待办周报等面板里的选项按钮（圆角按钮，选中提亮）
+   * filter    ：筛选条里的胶囊页签
+   * segmented ：工作流节点属性等整宽分段选择器（等分列 + 图标 + 选中提亮）
    */
-  variant?: "pill" | "rect" | "choice" | "filter";
+  variant?: "pill" | "rect" | "choice" | "filter" | "segmented";
   /** 选中态语义色：accent=默认强调色，warm=琥珀暖色（仅 choice 生效） */
   tone?: "accent" | "warm";
   /** 选中项前显示对勾（仅 choice 生效） */
@@ -117,10 +120,17 @@ const FILTER_CHIP = [
 ];
 
 function chipClass(
-  variant: "pill" | "rect" | "choice" | "filter",
+  variant: "pill" | "rect" | "choice" | "filter" | "segmented",
   size: "sm" | "md",
   tone: "accent" | "warm",
 ) {
+  if (variant === "segmented") {
+    return cn(
+      "ui-press flex items-center justify-center gap-1.5 rounded-md px-2 py-2 ui-type-body font-medium transition-colors",
+      "data-[state=on]:bg-surface data-[state=on]:text-text",
+      "data-[state=off]:text-text-muted data-[state=off]:hover:bg-surface/60 data-[state=off]:hover:text-text",
+    );
+  }
   if (variant === "choice") {
     return cn(
       "inline-flex h-8 items-center gap-1.5 rounded-lg border px-3.5 ui-type-note",
@@ -161,6 +171,7 @@ function ChipContent({
       {showCheck && selected && (
         <Check aria-hidden className="h-3 w-3 shrink-0" strokeWidth={2.8} />
       )}
+      {item.icon}
       {item.label}
       {item.count !== undefined && (
         <span className="ml-1 tabular-nums opacity-70">{item.count}</span>
@@ -191,11 +202,20 @@ export function OptionChips(props: OptionChipsProps) {
     variant === "choice" || variant === "filter" ? "inline-flex items-center" : "",
     chipClass(variant, size, tone),
   );
+  const isSegmented = variant === "segmented";
   const groupProps = {
     id: props.id,
     "aria-labelledby": props["aria-labelledby"],
     "aria-describedby": props["aria-describedby"],
-    className: cn("flex flex-wrap items-center gap-1.5", className),
+    className: cn(
+      isSegmented
+        ? "grid gap-1 rounded-xl bg-surface-hover p-1"
+        : "flex flex-wrap items-center gap-1.5",
+      className,
+    ),
+    style: isSegmented
+      ? { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }
+      : undefined,
   };
 
   const trailingNode = trailing && (

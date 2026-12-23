@@ -15,6 +15,7 @@ import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../../ui/Menu";
 import { FileTypeIcon } from "../../ui/FileTypeIcon";
 import { FolderTypeIcon } from "../../ui/FolderTypeIcon";
 import { Spinner } from "../../ui/Spinner";
+import { StatusDot } from "../../ui/StatusDot";
 import { useT } from "../../../i18n";
 import { GIT_STATUS_META as CONSOLE_GIT_STATUS_META } from "../gitUi";
 import {
@@ -340,10 +341,11 @@ function FileTreeRow({
           <FileTypeIcon name={entry.name} toneClassName={statusMeta?.textClass} />
           <span className="ws-tree-name">{entry.name}</span>
           {dirty && (
-            <span
-              aria-label={t("workspaces.files.unsaved")}
+            <StatusDot
+              status="active"
+              size="xs"
+              label={t("workspaces.files.unsaved")}
               title={t("workspaces.files.unsavedTitle")}
-              className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
             />
           )}
           {statusMeta && (

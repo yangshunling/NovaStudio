@@ -11,7 +11,7 @@
  *   </Drawer>
  */
 
-import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Dialog as DialogPrimitive } from "radix-ui";
 import { forwardRef } from "react";
 import type { ReactNode } from "react";
 import { useDialogFocusRestore } from "../../hooks/useDialogFocusRestore";

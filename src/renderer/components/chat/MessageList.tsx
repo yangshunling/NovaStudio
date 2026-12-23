@@ -16,9 +16,11 @@
  */
 
 import { memo, useMemo } from "react";
-import { Bug, AlertTriangle } from "lucide-react";
+import { Bug } from "lucide-react";
 import { StreamingMarkdown } from "../ui/MarkdownRenderer";
 import { EmojiText } from "../ui/Emoji";
+import { Notice } from "../ui/Notice";
+import { StatusDot } from "../ui/StatusDot";
 import { UserBubble } from "../ui/UserBubble";
 import { isToolResultError, firstText } from "../../lib/utils";
 import { imageSrc } from "../../lib/attachment";
@@ -78,11 +80,7 @@ function StandaloneResultBlock({ item }: { item: StandaloneResult }) {
   const hasError = isToolResultError(item.ev);
   return (
     <div className="mb-1.5 flex items-center gap-2 rounded-lg border border-border/60 bg-surface-2/40 px-3 py-1.5 ui-type-note text-text-muted">
-      <span
-        className={`inline-block h-1.5 w-1.5 rounded-full ${
-          hasError ? "bg-error" : "bg-success"
-        }`}
-      />
+      <StatusDot status={hasError ? "error" : "success"} size="xs" />
       <span className="font-mono">{item.ev.name}</span>
       <span>
         {hasError ? t("chat.tool.status.failed") : t("chat.tool.status.done")}
@@ -127,19 +125,17 @@ function EventBlock({
 
     case "error":
       return (
-        <div className="mb-2 flex items-start gap-2.5 rounded-xl border border-error/30 bg-error-bg/70 px-3 py-2 ui-type-body text-error">
-          <Bug className="mt-0.5 h-4 w-4 shrink-0" />
-          <span className="min-w-0">{event.message}</span>
-        </div>
+        <Notice tone="error" icon={<Bug />} className="mb-2">
+          {event.message}
+        </Notice>
       );
 
     // 非致命提示：运行仍在继续，用中性底 + 警示图标与致命错误区分开
     case "warning":
       return (
-        <div className="mb-2 flex items-start gap-2.5 rounded-xl border border-border bg-surface-2/40 px-3 py-2 ui-type-body text-text-secondary">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
-          <span className="min-w-0">{event.message}</span>
-        </div>
+        <Notice tone="warning" className="mb-2">
+          {event.message}
+        </Notice>
       );
 
     case "text":
@@ -217,7 +213,14 @@ export const MessageGroup = memo(function MessageGroup({
               />
             );
           })}
-          <EmojiText text={text} />
+          {text &&
+            (references.length > 0 || images.length > 0 ? (
+              <span className="mt-3 block">
+                <EmojiText text={text} />
+              </span>
+            ) : (
+              <EmojiText text={text} />
+            ))}
         </UserBubble>
       </div>
     );

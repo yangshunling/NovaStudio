@@ -18,6 +18,8 @@
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { AlertTriangle, Bot, Check, Clock3, XCircle } from "lucide-react";
+import { StatusDot } from "../ui/StatusDot";
+import { Pill } from "../ui/Pill";
 import type { SubagentRun } from "../../lib/subagent-runs";
 import type { SubagentStatus } from "@shared/types";
 import { SubagentDetailDrawer } from "./SubagentDetailDrawer";
@@ -251,10 +253,13 @@ export function SubagentGroup({
           </span>
         )}
         {anyRunning && (
-          <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent-soft px-2 py-0.5 ui-type-sub text-accent">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+          <Pill
+            className="ml-auto gap-1.5 rounded-full px-2"
+            toneClassName="border-accent/35 bg-accent-soft text-accent"
+            icon={<StatusDot status="active" size="xs" />}
+          >
             {runningCount}/{runs.length}
-          </span>
+          </Pill>
         )}
       </div>
 

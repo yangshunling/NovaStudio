@@ -8,6 +8,7 @@
  */
 
 import type { GroupMemberSummary } from "@shared/types";
+import { AT_CHARS, isEmailAt } from "../../shared/mention-text.ts";
 
 interface MentionCandidate {
   id: string | null;
@@ -17,8 +18,9 @@ interface MentionCandidate {
 /**
  * 从输入正文里解析全部 @ 指派目标（按出现顺序、按目标去重）。
  *
- * - 匹配 `@姓名`；同一位置名字按长度从长到短尝试，避免短名抢先命中长名前缀；
- * - `@` 前一个字符不能是邮箱本地部分字符（与输入触发规则一致）；
+ * - 匹配 `@姓名` / 全角 `＠姓名`，位置不限（正文中间同样生效）；
+ * - 同一位置名字按长度从长到短尝试，避免短名抢先命中长名前缀；
+ * - 邮箱地址里的 `@` 不算提及（如 `a@b.com`）；
  * - `null` 表示通用助手；
  * - 返回 undefined 表示没有 @ 指派（走自动路由）。
  */
@@ -28,7 +30,7 @@ export function resolveGroupMentions(
   assistantName: string | readonly string[],
 ): Array<string | null> | undefined {
   const body = text ?? "";
-  if (!body.includes("@")) return undefined;
+  if (!body.includes("@") && !body.includes("＠")) return undefined;
 
   const candidates: MentionCandidate[] = members
     .filter((member) => member.enabled && member.name.trim())
@@ -49,18 +51,18 @@ export function resolveGroupMentions(
   const seen = new Set<string | null>();
   let index = 0;
   while (index < body.length) {
-    if (body[index] !== "@") {
+    const at = body[index];
+    if (!AT_CHARS.has(at)) {
       index += 1;
       continue;
     }
-    const before = index > 0 ? body[index - 1] : "";
     // 邮箱等场景（a@b.com）不当作 @ 指派
-    if (before && /[A-Za-z0-9._%+\-@]/.test(before)) {
+    if (isEmailAt(body, index)) {
       index += 1;
       continue;
     }
     const match = sorted.find((candidate) =>
-      body.startsWith(`@${candidate.name}`, index),
+      body.startsWith(`${at}${candidate.name}`, index),
     );
     if (!match) {
       index += 1;

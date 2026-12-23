@@ -2,6 +2,31 @@
 
 本文件记录 Nova Studio 各版本的功能变更。版本号遵循 `MAJOR.MINOR.PATCH`。
 
+## v1.3.5 — 2026-12-23
+
+### 新增功能
+
+**全局 UI 组件统一**
+
+- 新增 `ui/Notice.tsx` 提示组件；`Pill` 增加 `size`（`sm` 徽标 / `md` 胶囊）与 `pillClass` 生成器，供自定义元素复用胶囊外观。
+- 统一 `StatusDot`、`SearchInput`、`OptionChips`、`Button`、`Menu`、`Modal`、`Drawer` 等基础组件的尺寸、间距与交互态；新增 `RefreshButton`、`useCopyToClipboard` 等共用能力。
+- 工作流节点属性中的失败策略与审核门禁改用 `OptionChips` 的 `variant="segmented"` 整宽分段选择器，移除 `WorkflowEditor/Segmented.tsx`。
+- 工作区文件树刷新入口改用 `RefreshButton`，加载时统一显示旋转样式。
+
+**Combobox 增强与工作流执行人选择**
+
+- `Combobox` 选项支持 `icon`（头像 / 品牌图）与 `description`（同一行补充说明，参与搜索匹配），新增 `size: "md" | "sm"` 控制输入框密度；关闭状态回显已选项图标。
+- 工作流节点执行人由「上方 `SearchInput` + `Select`」改为 `Combobox` 浮层内置搜索，按姓名 / 职位过滤，员工数量不再限制是否显示搜索框。
+
+### 修复
+
+- 修复团队群聊中 `@成员` 位于正文中间时无法命中成员的问题；邮箱地址中的 `@`（如 `a@b.com`）仍会被 `isEmailAt` 识别并忽略，不会误识别为提及。
+- 修复停靠面板页头右侧操作按钮在面板较窄时溢出到面板外的问题。
+
+### 升级说明
+
+- 无数据结构变更，直接覆盖安装即可。
+
 ## v1.3.4 — 2026-12-22
 
 ### 新增功能

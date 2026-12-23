@@ -25,6 +25,7 @@ import { useMemoryStatusStore } from "../../stores/memoryStatus";
 import { Spinner } from "../ui/Spinner";
 import type { WorkflowRun } from "@shared/types";
 import { IconButton } from "../ui/IconButton";
+import { StatusDot } from "../ui/StatusDot";
 import { Tooltip } from "../ui/Tooltip";
 import { useIpcSubscription } from "../../hooks/useIpcSubscription";
 import { t, useT } from "../../i18n";
@@ -751,7 +752,7 @@ export function Sidebar({
             trailing={
               memoryBuilding ? (
                 <span className="inline-flex items-center gap-1 ui-type-note text-accent">
-                  <span className="ui-breathe h-1.5 w-1.5 rounded-full bg-accent" />
+                  <StatusDot status="streaming" size="xs" />
                   {tr("memory.building.short")}
                 </span>
               ) : null

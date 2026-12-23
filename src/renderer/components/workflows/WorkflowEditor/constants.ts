@@ -11,10 +11,6 @@ import type {
   WorkflowFailureStrategy,
   WorkflowReviewMode,
 } from "@shared/types";
-import { inputClass } from "../../ui/Field";
-
-const INPUT_CLASS = inputClass({ density: "compact" });
-
 const COL_W = 300;
 const ROW_H = 160;
 
@@ -70,7 +66,6 @@ const LABEL_CLASS = "mb-1.5 block ui-type-label text-text-secondary";
 const SECTION_TITLE_CLASS = "mb-2 ui-type-body font-medium text-text";
 
 export {
-  INPUT_CLASS,
   COL_W,
   ROW_H,
   FAILURE_OPTIONS,
