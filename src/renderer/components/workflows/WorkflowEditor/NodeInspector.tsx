@@ -1,18 +1,15 @@
 import { Bot, Flag, Play, Trash2, X } from "lucide-react";
-import { useEffect, useState } from "react";
 import type { DigitalEmployee, WorkflowNode } from "@shared/types";
 import { useT } from "../../../i18n";
 import { AssistantIcon } from "../../ui/MessageAvatar";
 import { DEFAULT_ASSISTANT } from "../../../lib/default-assistant";
 import { EmployeeAvatar } from "../../employees/EmployeeAvatar";
-import { SearchInput } from "../../ui/SearchInput";
 import { Input, TextArea } from "../../ui/Field";
 import { IconAction } from "../../ui/IconAction";
 import { Button } from "../../ui/Button";
-import { Select } from "../../ui/Select";
+import { Combobox } from "../../ui/Combobox";
 import {
   FAILURE_OPTIONS,
-  INPUT_CLASS,
   LABEL_CLASS,
   REVIEW_OPTIONS,
   SECTION_TITLE_CLASS,
@@ -51,54 +48,24 @@ function NodeInspector({
         : employee
           ? t("workflows.editor.inspector.typeEmployee")
           : t("workflows.editor.inspector.typeExecute");
-  /** 执行人下拉的本地过滤词：员工较多时直接在 Select 上方筛选 */
-  const [employeeQuery, setEmployeeQuery] = useState("");
-  useEffect(() => {
-    setEmployeeQuery("");
-  }, [node.id]);
-  const query = employeeQuery.trim().toLowerCase();
-  const matchEmployee = (name: string, role: string, id: string) =>
-    !query ||
-    name.toLowerCase().includes(query) ||
-    role.toLowerCase().includes(query) ||
-    id === node.config.employeeId;
-  const showDefaultOption = matchEmployee(
-    DEFAULT_ASSISTANT.name,
-    DEFAULT_ASSISTANT.detail,
-    "",
-  );
+  /** 执行人下拉：搜索框内置在浮层里，按姓名 / 职位过滤 */
   const employeeOptions = [
-    ...(showDefaultOption
-      ? [
-          {
-            value: "",
-            label: DEFAULT_ASSISTANT.name,
-            description: DEFAULT_ASSISTANT.detail,
-            icon: <AssistantIcon size={18} />,
-          },
-        ]
-      : []),
-    ...employees
-      .filter((item) =>
-        matchEmployee(
-          item.name,
-          item.role ||
-            (item.enabled
-              ? t("workflows.editor.inspector.roleEmployee")
-              : t("workflows.editor.inspector.roleDisabled")),
-          item.id,
-        ),
-      )
-      .map((item) => ({
-        value: item.id,
-        label: item.name,
-        description:
-          item.role ||
-          (item.enabled
-            ? t("workflows.editor.inspector.roleEmployee")
-            : t("workflows.editor.inspector.roleDisabled")),
-        icon: <EmployeeAvatar employee={item} size={18} />,
-      })),
+    {
+      value: "",
+      label: DEFAULT_ASSISTANT.name,
+      description: DEFAULT_ASSISTANT.detail,
+      icon: <AssistantIcon size={18} />,
+    },
+    ...employees.map((item) => ({
+      value: item.id,
+      label: item.name,
+      description:
+        item.role ||
+        (item.enabled
+          ? t("workflows.editor.inspector.roleEmployee")
+          : t("workflows.editor.inspector.roleDisabled")),
+      icon: <EmployeeAvatar employee={item} size={18} />,
+    })),
   ];
   const taskDetailEmpty = node.config.taskDetail.trim() === "";
 
@@ -134,44 +101,37 @@ function NodeInspector({
         />
       </div>
 
-      <label className={LABEL_CLASS}>
+      <label className={LABEL_CLASS} htmlFor={`node-name-${node.id}`}>
         {t("workflows.editor.inspector.nodeName")}
       </label>
       <Input
+        id={`node-name-${node.id}`}
         size="sm"
         value={node.name}
         onChange={(event) => onPatch(node.id, { name: event.target.value })}
-        className="w-full ui-type-note"
+        className="shrink-0 w-full ui-type-note"
       />
 
       {node.type === "employee" ? (
         <>
           <div className="mt-4 border-t border-border pt-4">
-            <label className={LABEL_CLASS}>
+            <label
+              className={LABEL_CLASS}
+              htmlFor={`executor-${node.id}`}
+            >
               {t("workflows.editor.inspector.executor")}
             </label>
-            {employees.length > 3 && (
-              <SearchInput
-                widthClass="w-full"
-                className="mb-2"
-                value={employeeQuery}
-                onChange={setEmployeeQuery}
-                placeholder={t("workflows.editor.inspector.searchExecutorPlaceholder")}
-                ariaLabel={t("workflows.editor.inspector.searchExecutor")}
-              />
-            )}
-            <Select
+            <Combobox
+              id={`executor-${node.id}`}
+              size="sm"
+              freeText={false}
               value={node.config.employeeId ?? ""}
               onChange={(next) =>
                 onPatch(node.id, {}, { employeeId: next || null })
               }
-              className={INPUT_CLASS}
               options={employeeOptions}
-              placeholder={
-                employeeOptions.length === 0
-                  ? t("workflows.editor.inspector.noMatchingExecutor")
-                  : t("workflows.editor.inspector.selectExecutor")
-              }
+              placeholder={t("workflows.editor.inspector.selectExecutor")}
+              aria-label={t("workflows.editor.inspector.executor")}
             />
 
             {node.config.employeeId && !employee && (

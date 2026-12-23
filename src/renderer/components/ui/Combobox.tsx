@@ -17,14 +17,21 @@
 
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { Command, useCommandState } from "cmdk";
-import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import type {
   KeyboardEvent as ReactKeyboardEvent,
+  ReactNode,
   RefObject,
 } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "../../lib/cn";
-import { FORM_INPUT_CLASS } from "./Field";
+import { FORM_INPUT_CLASS, inputClass } from "./Field";
 import { IconAction } from "./IconAction";
 import { useT } from "../../i18n";
 
@@ -32,6 +39,10 @@ export interface ComboboxOption {
   value: string;
   /** 省略时直接用 value 展示 */
   label?: string;
+  /** 选项图标（头像 / 品牌图）；浮层与触发器回显都会展示 */
+  icon?: ReactNode;
+  /** 与名称同一行的补充说明（如职位）；参与搜索匹配 */
+  description?: string;
 }
 
 interface ComboboxProps {
@@ -41,6 +52,8 @@ interface ComboboxProps {
   placeholder?: string;
   /** 外层宽度类；输入框会自动占满 */
   className?: string;
+  /** 输入框密度：md 为页面表单（40px），sm 为紧凑面板（32px） */
+  size?: "md" | "sm";
   /** 浮层最小宽度；默认 180，长选项可单独调大 */
   minMenuWidth?: number;
   /** 展开下拉时触发，可用于按最新条件刷新候选项 */
@@ -131,6 +144,7 @@ export function Combobox({
   options,
   placeholder,
   className = "",
+  size = "md",
   minMenuWidth = 180,
   onOpen,
   freeText = true,
@@ -158,15 +172,19 @@ export function Combobox({
     const keyword = query.trim().toLowerCase();
     if (!keyword) return options;
     return options.filter((option) =>
-      (option.label ?? option.value).toLowerCase().includes(keyword),
+      (option.label ?? option.value).toLowerCase().includes(keyword) ||
+      (option.description ?? "").toLowerCase().includes(keyword),
     );
   }, [options, query]);
 
-  /** 不可自由输入时，关闭状态回显已选项的名称 */
-  const selectedLabel = useMemo(
-    () => options.find((option) => option.value === value)?.label ?? value,
+  const selectedOption = useMemo(
+    () => options.find((option) => option.value === value),
     [options, value],
   );
+  /** 不可自由输入时，关闭状态回显已选项的名称 */
+  const selectedLabel = selectedOption?.label ?? value;
+  /** 关闭状态下回显已选项图标（展开后输入框作为搜索框，不再展示） */
+  const triggerIcon = !open ? selectedOption?.icon : undefined;
   /*
    * 只读下拉：展开时输入框留空作搜索框（当前选中项改由 placeholder 提示），
    * 关闭后回显已选项。这样聚焦时不需要全选文字，也不会出现整段高亮。
@@ -237,6 +255,11 @@ export function Combobox({
       >
         <PopoverPrimitive.Anchor asChild>
           <div ref={anchorRef} className="relative">
+            {triggerIcon && (
+              <span className="pointer-events-none absolute left-2.5 top-1/2 flex -translate-y-1/2 items-center">
+                {triggerIcon}
+              </span>
+            )}
             <ComboboxInput
               inputRef={inputRef}
               id={id}
@@ -259,7 +282,13 @@ export function Combobox({
                 openMenu();
               }}
               onKeyDown={handleKeyDown}
-              className={cn(FORM_INPUT_CLASS, "pr-8")}
+              className={cn(
+                size === "sm"
+                  ? inputClass({ density: "compact" })
+                  : FORM_INPUT_CLASS,
+                "shrink-0 pr-8",
+                triggerIcon && "pl-9",
+              )}
             />
             <IconAction
               icon={
@@ -331,11 +360,26 @@ export function Combobox({
                           : "text-text-secondary hover:bg-surface-hover hover:text-text data-[selected=true]:bg-surface-hover data-[selected=true]:text-text",
                       )}
                     >
+                      {option.icon && (
+                        <span className="flex shrink-0 items-center">
+                          {option.icon}
+                        </span>
+                      )}
                       <span
                         className="min-w-0 flex-1 truncate"
                         style={optionStyle?.(option)}
                       >
                         {display}
+                        {option.description && (
+                          <span
+                            className={cn(
+                              "ml-2 ui-type-code-sm",
+                              selected ? "text-accent/75" : "text-text-muted",
+                            )}
+                          >
+                            {option.description}
+                          </span>
+                        )}
                       </span>
                       {selected && (
                         <Check className="h-3.5 w-3.5 shrink-0" />
