@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <a href="#session">Espacio de sesión</a> · <a href="#teams">Equipos digitales</a> · <a href="#workflow">Flujos de trabajo</a> · <a href="#employees">Empleados digitales</a> · <a href="#assets">Recursos</a> · <a href="#workspace">Espacio de trabajo</a> · <a href="#usage">Estadísticas de uso</a> · <a href="#memory">Gestión de memoria</a> · <a href="#local-first">Local-first</a>
+  <a href="#session">Espacio de sesión</a> · <a href="#employees">Empleados digitales</a> · <a href="#teams">Equipos digitales</a> · <a href="#organization">Organización</a> · <a href="#assets">Recursos</a> · <a href="#workflow">Flujos de trabajo</a> · <a href="#workspace">Espacio de trabajo</a> · <a href="#usage">Estadísticas de uso</a> · <a href="#memory">Gestión de memoria</a> · <a href="#local-first">Local-first</a>
 </p>
 
 ---
@@ -48,9 +48,23 @@ Varias sesiones se ejecutan en paralelo; el historial se conserva completo y se 
 - Modos de permisos y autorización de herramientas por sesión.
 - Pega, arrastra o selecciona imágenes.
 
+<a name="employees"></a>
+
+## 02 · Empleados digitales
+
+Persona, responsabilidades y capacidades disponibles: defínelo una vez y reutilízalo en todas partes.
+
+<p align="center"><a href="../../resources/preview/数字员工.png"><img src="../../resources/preview/数字员工.png" alt="Tarjetas de empleados digitales: avatar, cargo, responsabilidades y MCP, Skill y bases de conocimiento vinculados" width="100%"></a></p>
+
+<p align="center"><sub>Arquitecto · Product Manager · Analista de requisitos · Ingeniero frontend / backend · Ingeniero de pruebas · Analista de datos · Revisor de código</sub></p>
+
+- Usa `@` en una sesión para elegir el empleado digital que responde en este turno.
+- Los nodos del flujo referencian empleados directamente, sin duplicar configuración.
+- Vincula MCP, Skill y bases de conocimiento a un empleado y actívalos o desactívalos con un clic.
+
 <a name="teams"></a>
 
-## 02 · Equipos digitales
+## 03 · Equipos digitales
 
 Reúne empleados digitales en un grupo y entrega la solicitud a todo el equipo como en un chat grupal: la asignación, el relevo y el resumen se hacen automáticamente.
 
@@ -64,34 +78,21 @@ Reúne empleados digitales en un grupo y entrega la solicitud a todo el equipo c
 - Añade o quita miembros en cualquier momento; los nuevos ven de inmediato todo el historial del grupo.
 - Consulta directamente a la derecha los archivos, Git y terminal del espacio de trabajo vinculado al equipo.
 
-<a name="workflow"></a>
+<a name="organization"></a>
 
-## 03 · Flujos de trabajo
+## 04 · Organización
 
-Los nodos referencian empleados digitales y las conexiones definen el orden. Las ramas se ejecutan en paralelo y convergen en un punto de unión; los resultados y artefactos de cada paso se guardan.
+Convierte tu empresa en un organigrama vivo: departamentos de varios niveles, líneas de reporte claras y cada empleado digital en su sitio.
 
-<p align="center"><a href="../../resources/preview/工作流.png"><img src="../../resources/preview/工作流.png" alt="Lienzo de flujo de trabajo: clarificación de requisitos, plan de arquitectura, implementación paralela de frontend y backend, revisión de código, pruebas de regresión" width="100%"></a></p>
+<p align="center"><a href="../../resources/preview/智能组织.png"><img src="../../resources/preview/智能组织.png" alt="Organización: árbol de departamentos a la izquierda, organigrama por líneas de reporte en el centro y empleados sin asignar abajo" width="100%"></a></p>
 
-<p align="center"><sub>Clarificación de requisitos → Plan de arquitectura → Implementación paralela de frontend / backend → Revisión de código → Pruebas de regresión → Fin</sub></p>
+<p align="center"><sub>Árbol de departamentos · organigrama por líneas de reporte · arrastra para cambiar de responsable · empleados sin asignar</sub></p>
 
-- Lienzo visual: arrastrar, zoom, auto-diseño y deshacer/rehacer.
-- Ramas paralelas, puntos de unión y gestión de fallos.
-- Puertas de revisión humana; continúa tras aplicar cambios.
-- Depuración dentro del lienzo con registros de ejecución y artefactos trazables.
-
-<a name="employees"></a>
-
-## 04 · Empleados digitales
-
-Persona, responsabilidades y capacidades disponibles: defínelo una vez y reutilízalo en todas partes.
-
-<p align="center"><a href="../../resources/preview/数字员工.png"><img src="../../resources/preview/数字员工.png" alt="Tarjetas de empleados digitales: avatar, cargo, responsabilidades y MCP, Skill y bases de conocimiento vinculados" width="100%"></a></p>
-
-<p align="center"><sub>Arquitecto · Product Manager · Analista de requisitos · Ingeniero frontend / backend · Ingeniero de pruebas · Analista de datos · Revisor de código</sub></p>
-
-- Usa `@` en una sesión para elegir el empleado digital que responde en este turno.
-- Los nodos del flujo referencian empleados directamente, sin duplicar configuración.
-- Vincula MCP, Skill y bases de conocimiento a un empleado y actívalos o desactívalos con un clic.
+- Incluye una empresa por defecto; crea departamentos anidados, renómbralos o muévelos, y elimina los que estén vacíos.
+- La vista de árbol coloca a los miembros según su línea de reporte; la vista de lista los agrupa por departamento e indica a quién reporta cada uno.
+- Arrastra un miembro sobre otro para cambiar su responsable, o abre el panel del miembro para ajustar departamento y responsable y ver sus subordinados directos.
+- El organigrama admite zoom, desplazamiento, enfoque en un departamento, búsqueda por miembro o departamento y plegado de ramas.
+- Los nuevos equipos digitales pueden ser de empresa o de departamento, añadiendo miembros y sus subordinados en bloque.
 
 <a name="assets"></a>
 
@@ -108,9 +109,24 @@ Skills, MCP, bases de conocimiento y prompts se registran como recursos reutiliz
 - Base de conocimiento: organiza materiales Markdown en carpetas, recupera bajo demanda e inyéctala en el contexto.
 - Prompt: guarda instrucciones frecuentes y refiérete a ellas con `@` en el cuadro de entrada.
 
+<a name="workflow"></a>
+
+## 06 · Flujos de trabajo
+
+Los nodos referencian empleados digitales y las conexiones definen el orden. Las ramas se ejecutan en paralelo y convergen en un punto de unión; los resultados y artefactos de cada paso se guardan.
+
+<p align="center"><a href="../../resources/preview/工作流.png"><img src="../../resources/preview/工作流.png" alt="Lienzo de flujo de trabajo: clarificación de requisitos, plan de arquitectura, implementación paralela de frontend y backend, revisión de código, pruebas de regresión" width="100%"></a></p>
+
+<p align="center"><sub>Clarificación de requisitos → Plan de arquitectura → Implementación paralela de frontend / backend → Revisión de código → Pruebas de regresión → Fin</sub></p>
+
+- Lienzo visual: arrastrar, zoom, auto-diseño y deshacer/rehacer.
+- Ramas paralelas, puntos de unión y gestión de fallos.
+- Puertas de revisión humana; continúa tras aplicar cambios.
+- Depuración dentro del lienzo con registros de ejecución y artefactos trazables.
+
 <a name="workspace"></a>
 
-## 06 · Espacio de trabajo
+## 07 · Espacio de trabajo
 
 Un árbol de archivos persistente, estado de Git y terminal a la derecha, sin salir de Nova.
 
@@ -124,7 +140,7 @@ Un árbol de archivos persistente, estado de Git y terminal a la derecha, sin sa
 
 <a name="usage"></a>
 
-## 07 · Estadísticas de uso
+## 08 · Estadísticas de uso
 
 Cada chat, flujo de trabajo y ejecución automatizada se registra en un libro de uso local.
 
@@ -140,7 +156,7 @@ Cada chat, flujo de trabajo y ejecución automatizada se registra en un libro de
 
 <a name="memory"></a>
 
-## 08 · Gestión de memoria
+## 09 · Gestión de memoria
 
 Memoria global, de proyecto y de empleado en un solo lugar: extraída de las conversaciones, filtrada por ámbito e inyectada automáticamente en las nuevas sesiones.
 
