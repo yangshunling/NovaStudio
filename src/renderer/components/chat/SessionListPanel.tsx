@@ -548,16 +548,35 @@ export function SessionListPanel({
         <div className="flex items-center gap-0.5">
           {selection ? (
             <>
-              <button
-                type="button"
-                onClick={toggleSelectAll}
-                disabled={deleting}
-                className="ui-press rounded-md px-1.5 py-1 ui-type-sub text-text-muted transition-colors hover:bg-surface-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+              {/*
+               * 全选与行内复选框同一套控件：部分选中显示半选横杠，
+               * 全选后再次点击即取消全选。
+               */}
+              <label
+                title={
+                  allSelected
+                    ? t("chat.session.deselectAll")
+                    : t("chat.session.selectAll")
+                }
+                className={`flex shrink-0 select-none items-center gap-1.5 px-1 py-1 ui-type-sub transition-colors ${
+                  deleting
+                    ? "cursor-not-allowed opacity-40"
+                    : "cursor-pointer text-text-muted hover:text-text"
+                }`}
               >
-                {allSelected
-                  ? t("chat.session.deselectAll")
-                  : t("chat.session.selectAll")}
-              </button>
+                <Checkbox
+                  checked={allSelected}
+                  indeterminate={!allSelected && selection.size > 0}
+                  disabled={deleting}
+                  onChange={toggleSelectAll}
+                  aria-label={
+                    allSelected
+                      ? t("chat.session.deselectAll")
+                      : t("chat.session.selectAll")
+                  }
+                />
+                <span>{t("chat.session.selectAll")}</span>
+              </label>
               <IconButton
                 icon={
                   deleting ? (

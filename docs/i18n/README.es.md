@@ -236,8 +236,15 @@ npm run package:linux # Empaquetar AppImage / deb de Linux en release/
 
 - **WeChat**: escanea el código QR para añadir al autor en WeChat y enviar comentarios o charlar.
 
-  <img src="../../resources/preview/wechat-qr.png" alt="Código QR de WeChat del autor" width="160" />
+  <img src="../../resources/qrcode/wechat-qr.png" alt="Código QR de WeChat del autor" width="160" />
 
+- **Cuenta oficial de WeChat**: sígue para conocer las novedades del proyecto y artículos de desarrollo de IA.
+
+  <img src="../../resources/qrcode/wechat-official-qr.jpg" alt="Código QR de la cuenta oficial de WeChat del autor" width="160" />
+
+- **Contacto**: para colaboraciones o consultas privadas:
+  - [yang_shunling@163.com](mailto:yang_shunling@163.com)
+  - [yangshunling007@gmail.com](mailto:yangshunling007@gmail.com)
 - **Comentarios e ideas**: ¿has encontrado un problema o tienes una sugerencia? [Abre un issue](https://github.com/yangshunling/NovaStudio/issues).
 - **Apóyanos**: dale una [Star](https://github.com/yangshunling/NovaStudio) al repositorio y sigue las próximas actualizaciones.
 

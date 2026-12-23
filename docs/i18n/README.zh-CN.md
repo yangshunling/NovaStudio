@@ -236,8 +236,15 @@ npm run package:linux # 打包 Linux AppImage / deb 到 release/
 
 - **微信**：扫码添加作者微信，反馈问题或交流使用心得。
 
-  <img src="../../resources/preview/wechat-qr.png" alt="作者微信二维码" width="160" />
+  <img src="../../resources/qrcode/wechat-qr.png" alt="作者微信二维码" width="160" />
 
+- **公众号**：扫码关注，获取项目动态与 AI 开发文章。
+
+  <img src="../../resources/qrcode/wechat-official-qr.jpg" alt="作者公众号二维码" width="160" />
+
+- **联系邮箱**：合作或私下咨询，欢迎发邮件：
+  - [yang_shunling@163.com](mailto:yang_shunling@163.com)
+  - [yangshunling007@gmail.com](mailto:yangshunling007@gmail.com)
 - **反馈与想法**：使用中遇到问题，或有功能建议？欢迎[提交 Issue](https://github.com/yangshunling/NovaStudio/issues)。
 - **支持我们**：给这个仓库点个 [Star](https://github.com/yangshunling/NovaStudio)，关注后续更新。
 

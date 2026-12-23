@@ -236,8 +236,15 @@ npm run package:linux # Linux の AppImage / deb を release/ へパッケージ
 
 - **WeChat**：QR コードをスキャンして作者の WeChat を追加し、問題の報告や使用感の共有をお願いします。
 
-  <img src="../../resources/preview/wechat-qr.png" alt="作者の WeChat QR コード" width="160" />
+  <img src="../../resources/qrcode/wechat-qr.png" alt="作者の WeChat QR コード" width="160" />
 
+- **WeChat 公式アカウント**：プロジェクトの最新情報や AI 開発の記事をフォローできます。
+
+  <img src="../../resources/qrcode/wechat-official-qr.jpg" alt="作者の WeChat 公式アカウント QR コード" width="160" />
+
+- **お問い合わせ**：協業や個別のご相談はこちら：
+  - [yang_shunling@163.com](mailto:yang_shunling@163.com)
+  - [yangshunling007@gmail.com](mailto:yangshunling007@gmail.com)
 - **フィードバックとアイデア**：使用中に問題が発生した、または機能の提案がありますか？[Issue を送信](https://github.com/yangshunling/NovaStudio/issues)をお待ちしています。
 - **応援**：このリポジトリに [Star](https://github.com/yangshunling/NovaStudio) を付け、今後のアップデートをフォローしてください。
 
