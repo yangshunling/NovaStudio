@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <a href="#session">Session Workspace</a> · <a href="#teams">Digital Teams</a> · <a href="#workflow">Workflows</a> · <a href="#employees">Digital Employees</a> · <a href="#assets">Assets</a> · <a href="#workspace">Workspace</a> · <a href="#usage">Usage Statistics</a> · <a href="#memory">Memory</a> · <a href="#local-first">Local-first</a>
+  <a href="#session">Session Workspace</a> · <a href="#employees">Digital Employees</a> · <a href="#teams">Digital Teams</a> · <a href="#organization">Organization</a> · <a href="#assets">Assets</a> · <a href="#workflow">Workflows</a> · <a href="#workspace">Workspace</a> · <a href="#usage">Usage Statistics</a> · <a href="#memory">Memory</a> · <a href="#local-first">Local-first</a>
 </p>
 
 ---
@@ -48,9 +48,23 @@ Multiple sessions run in parallel; full history is kept and can be replayed afte
 - Session-level permission modes and tool authorization.
 - Paste, drag in, or pick images.
 
+<a name="employees"></a>
+
+## 02 · Digital Employees
+
+Persona, responsibilities, and available capabilities—define once, reuse everywhere.
+
+<p align="center"><a href="resources/preview/数字员工.png"><img src="resources/preview/数字员工.png" alt="Digital employee cards: avatar, title, responsibilities, and bound MCP, Skill, and knowledge bases" width="100%"></a></p>
+
+<p align="center"><sub>Architect · Product Manager · Requirements Analyst · Frontend / Backend Engineer · Test Engineer · Data Analyst · Code Reviewer</sub></p>
+
+- Use `@` in a session to pick the digital employee answering this turn.
+- Workflow nodes reference employees directly, with no duplicate setup.
+- Bind MCP, Skill, and knowledge bases to an employee, and enable or disable them with one click.
+
 <a name="teams"></a>
 
-## 02 · Digital Teams
+## 03 · Digital Teams
 
 Bring digital employees into a group and hand a request to the whole team like a group chat—dispatch, handoff, and wrap-up happen automatically.
 
@@ -64,34 +78,21 @@ Bring digital employees into a group and hand a request to the whole team like a
 - Add or remove members at any time; new members immediately see the full group history.
 - See the bound workspace's files, Git, and terminal on the right.
 
-<a name="workflow"></a>
+<a name="organization"></a>
 
-## 03 · Workflows
+## 04 · Organization
 
-Nodes reference digital employees, and edges define the order. Branches run in parallel and converge at joins; every step's results and artifacts are saved.
+Map your company as a living org chart: multi-level departments, clear reporting lines, and every digital employee in their place.
 
-<p align="center"><a href="resources/preview/工作流.png"><img src="resources/preview/工作流.png" alt="Workflow canvas: requirement clarification, architecture plan, parallel frontend and backend implementation, code review, regression testing" width="100%"></a></p>
+<p align="center"><a href="resources/preview/智能组织.png"><img src="resources/preview/智能组织.png" alt="Organization: department tree on the left, reporting-line org chart in the center, unassigned employees below" width="100%"></a></p>
 
-<p align="center"><sub>Requirement clarification → Architecture plan → Parallel frontend / backend implementation → Code review → Regression testing → End</sub></p>
+<p align="center"><sub>Department tree · reporting-line chart · drag to change manager · unassigned employees</sub></p>
 
-- Visual canvas: drag, zoom, auto-layout, and undo/redo.
-- Parallel branches, joins, and failure handling.
-- Human review gates; continue after changes.
-- In-canvas debugging with traceable run records and artifacts.
-
-<a name="employees"></a>
-
-## 04 · Digital Employees
-
-Persona, responsibilities, and available capabilities—define once, reuse everywhere.
-
-<p align="center"><a href="resources/preview/数字员工.png"><img src="resources/preview/数字员工.png" alt="Digital employee cards: avatar, title, responsibilities, and bound MCP, Skill, and knowledge bases" width="100%"></a></p>
-
-<p align="center"><sub>Architect · Product Manager · Requirements Analyst · Frontend / Backend Engineer · Test Engineer · Data Analyst · Code Reviewer</sub></p>
-
-- Use `@` in a session to pick the digital employee answering this turn.
-- Workflow nodes reference employees directly, with no duplicate setup.
-- Bind MCP, Skill, and knowledge bases to an employee, and enable or disable them with one click.
+- Ships with a default company; create nested departments, rename or move them, and delete empty ones.
+- Tree view lays out members by reporting line; list view groups them by department and shows who each person reports to.
+- Drag a member onto another to change their manager, or open the member drawer to set department and manager and see direct reports.
+- Zoom, pan, focus on a department, search by member or department, and collapse branches.
+- New Digital Teams can be company-wide or department-based, adding members and their reports in bulk.
 
 <a name="assets"></a>
 
@@ -108,9 +109,24 @@ Skills, MCP, knowledge bases, and prompts are captured as reusable assets and bo
 - Knowledge base: organize Markdown materials in folders, retrieve on demand, and inject into context.
 - Prompt: save frequently used instructions and reference them with `@` in the input box.
 
+<a name="workflow"></a>
+
+## 06 · Workflows
+
+Nodes reference digital employees, and edges define the order. Branches run in parallel and converge at joins; every step's results and artifacts are saved.
+
+<p align="center"><a href="resources/preview/工作流.png"><img src="resources/preview/工作流.png" alt="Workflow canvas: requirement clarification, architecture plan, parallel frontend and backend implementation, code review, regression testing" width="100%"></a></p>
+
+<p align="center"><sub>Requirement clarification → Architecture plan → Parallel frontend / backend implementation → Code review → Regression testing → End</sub></p>
+
+- Visual canvas: drag, zoom, auto-layout, and undo/redo.
+- Parallel branches, joins, and failure handling.
+- Human review gates; continue after changes.
+- In-canvas debugging with traceable run records and artifacts.
+
 <a name="workspace"></a>
 
-## 06 · Workspace
+## 07 · Workspace
 
 A persistent file tree, Git status, and terminal on the right—without leaving Nova.
 
@@ -124,7 +140,7 @@ A persistent file tree, Git status, and terminal on the right—without leaving 
 
 <a name="usage"></a>
 
-## 07 · Usage Statistics
+## 08 · Usage Statistics
 
 Every chat, workflow, and automation run is recorded in a local usage ledger.
 
@@ -140,7 +156,7 @@ Every chat, workflow, and automation run is recorded in a local usage ledger.
 
 <a name="memory"></a>
 
-## 08 · Memory Management
+## 09 · Memory Management
 
 Global, project, and employee memories live in one place—captured from conversations, filtered by scope, and injected into new sessions automatically.
 
