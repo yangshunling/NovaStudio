@@ -43,7 +43,14 @@ export function delegationMessage(
   return message;
 }
 
-export function toThreadMessage(message: Message, streaming: boolean): ThreadMessageLike {
+/**
+ * 领域消息 → assistant-ui 展示消息。
+ *
+ * 普通 assistant 消息不显式写 `status`：由 assistant-ui 按「是否最后一条 +
+ * 会话是否运行中」自动推导（auto status）。显式 status 会让其转换缓存
+ * 永远命中旧结果——多成员接力时上一条已完成的回复会一直停在 running。
+ */
+export function toThreadMessage(message: Message): ThreadMessageLike {
   if (message.role === "system") {
     // 宿主写入的分隔提示：不是 Agent 回复，渲染成时间线上的分界线
     return {
@@ -87,18 +94,13 @@ export function toThreadMessage(message: Message, streaming: boolean): ThreadMes
     id: message.id,
     role: "assistant",
     createdAt: new Date(message.timestamp),
-    status: streaming
-      ? { type: "running" }
-      : { type: "complete", reason: "stop" },
     content: assistantParts(message),
     /*
      * 回答者随消息一起带进 assistant-ui 的展示层。
      * 只有「确实记录过」才写这个键：undefined 要留给渲染时回退到会话绑定，
      * 直接写成 null 会被误读成「当时就没用员工」。
      */
-    ...(message.employeeId !== undefined ||
-    message.meta?.groupActor ||
-    message.meta?.groupHandoff
+    ...(message.employeeId !== undefined || message.meta?.groupActor
       ? {
           metadata: {
             custom: {
@@ -107,9 +109,6 @@ export function toThreadMessage(message: Message, streaming: boolean): ThreadMes
                 : {}),
               ...(message.meta?.groupActor
                 ? { groupActor: message.meta.groupActor }
-                : {}),
-              ...(message.meta?.groupHandoff
-                ? { groupHandoff: message.meta.groupHandoff }
                 : {}),
             },
           },

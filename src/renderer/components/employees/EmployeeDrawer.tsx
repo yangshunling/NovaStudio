@@ -36,7 +36,10 @@ import { SegmentedTabs } from "../ui/SegmentedTabs";
 import { Field, TextArea, TextInput } from "../ui/Field";
 import { Select, type SelectOption } from "../ui/Select";
 import { useOrgStore } from "../../stores/org";
-import { isDescendant } from "../organization/OrgChart";
+import {
+  collectUnitScope,
+  isDescendant,
+} from "../organization/OrgTreeModel";
 import { EmployeeAvatar } from "./EmployeeAvatar";
 import { KnowledgeTab } from "./knowledge/KnowledgeTab";
 import { McpTab } from "./mcp/McpTab";
@@ -45,7 +48,6 @@ import { toEmployeeDraft } from "../../lib/employee-draft";
 import type {
   DigitalEmployee,
   DigitalEmployeeDraft,
-  OrgSummary,
 } from "@shared/types";
 import { errorMessage } from "@shared/error";
 import { t as translate, useT } from "../../i18n";
@@ -53,29 +55,6 @@ import { t as translate, useT } from "../../i18n";
 // ============================================================================
 // 常量与类型
 // ============================================================================
-
-/** rootId 及其全部下级部门的 id 集合；未选部门时返回空集合 */
-function collectUnitScope(
-  summary: OrgSummary | null,
-  rootId: string,
-): Set<string> {
-  const set = new Set<string>();
-  if (!summary || !rootId) return set;
-  set.add(rootId);
-  const companyId = summary.company?.id ?? "";
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const unit of summary.units) {
-      const parentId = unit.parentId || companyId;
-      if (set.has(parentId) && !set.has(unit.id)) {
-        set.add(unit.id);
-        changed = true;
-      }
-    }
-  }
-  return set;
-}
 
 type TabId = "profile" | "mcp" | "skills" | "knowledge";
 

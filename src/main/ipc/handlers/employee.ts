@@ -7,7 +7,7 @@
  */
 
 import { getDbContext } from "../../db/default-context";
-import { createDigitalEmployee, deleteDigitalEmployee, getDigitalEmployee, listDigitalEmployees, releaseEmployeeReports, updateDigitalEmployee } from "../../db/repositories/employees";
+import { deleteDigitalEmployee, getDigitalEmployee, listDigitalEmployees } from "../../db/repositories/employees";
 import { deleteMemoryScopeData } from "../../db/repositories/memories";
 import { removeEmployeeFromGroups } from "../../db/repositories/groups";
 import { removeScopeMemoryFile } from "../../memory/store";
@@ -15,31 +15,11 @@ import { listWorkflows } from "../../db/repositories/workflows";
 import { t } from "../../i18n";
 import { handle } from "../register";
 import { removeEmployeeRuntime } from "../../employees/runtime";
+import { createEmployee, updateEmployee } from "../../employees/service";
+import { detachEmployeeReports } from "../../org/service";
 import { isEmployeePreparing } from "../../sessions/active-sends";
-import { sanitizeSkillKey } from "../../employees/assets";
-import type { DigitalEmployeeDraft } from "../../../shared/types";
 import type { AgentService } from "../../agents/agent-service";
 import type { WorkflowRunner } from "../../workflow/runner";
-
-/** 主进程侧的最低校验：UI 之外也可能直接调用 IPC */
-function normalizeDraft(draft: DigitalEmployeeDraft): DigitalEmployeeDraft {
-  const name = draft.name.trim();
-  if (!name) throw new Error(t("assets.main.emp.nameEmpty"));
-  if (name.length > 60)
-    throw new Error(t("assets.main.emp.nameTooLong"));
-  // 技能引用键会被拼进员工 home 的目录名，入口即拒绝路径越界字符
-  for (const skill of draft.skills ?? []) {
-    const raw = skill.assetId || skill.name || "";
-    if (!sanitizeSkillKey(raw)) {
-      throw new Error(
-        t("assets.main.emp.badSkillRef", {
-          name: skill.name || raw || t("assets.main.emp.unnamed"),
-        }),
-      );
-    }
-  }
-  return { ...draft, name };
-}
 
 /** 找出引用了该员工的工作流；被引用的员工不能直接删除 */
 function findWorkflowsUsingEmployee(employeeId: string): string[] {
@@ -66,11 +46,11 @@ export function registerEmployeeHandlers(
    * 这样反复编辑不会在磁盘上留下半成品，也不会和正在运行的进程抢文件。
    */
   handle("employees:create", ({ draft }) =>
-    createDigitalEmployee(getDbContext(), normalizeDraft(draft)),
+    createEmployee(getDbContext(), draft),
   );
 
   handle("employees:update", ({ id, draft }) =>
-    updateDigitalEmployee(getDbContext(), id, normalizeDraft(draft)),
+    updateEmployee(getDbContext(), id, draft),
   );
 
   handle("employees:delete", async ({ id }) => {
@@ -108,11 +88,15 @@ export function registerEmployeeHandlers(
       );
     }
 
-    // 从所有团队群中移出该员工（历史消息保留）
-    removeEmployeeFromGroups(getDbContext(), id);
-    // 组织架构里直接下属的汇报线释放为顶层
-    releaseEmployeeReports(getDbContext(), id);
-    deleteDigitalEmployee(getDbContext(), id);
+    // 从所有团队群中移出、解除组织汇报线、删除员工记录：同一事务内完成
+    const ctx = getDbContext();
+    ctx.transaction(() => {
+      // 从所有团队群中移出该员工（历史消息保留）
+      removeEmployeeFromGroups(ctx, id);
+      // 组织架构里直接下属的汇报线释放为顶层
+      detachEmployeeReports(ctx, id);
+      deleteDigitalEmployee(ctx, id);
+    });
     // 员工记忆随员工一起清理（全局 / 项目记忆不受影响）
     const scope = { kind: "employee" as const, id };
     deleteMemoryScopeData(getDbContext(), scope);

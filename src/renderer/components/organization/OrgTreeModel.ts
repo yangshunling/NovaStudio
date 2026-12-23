@@ -9,6 +9,7 @@
 import type {
   DigitalEmployee,
   OrgCompanySummary,
+  OrgSummary,
   OrgUnit,
 } from "@shared/types";
 
@@ -138,8 +139,138 @@ export function buildOrgDisplayTree(
   };
 }
 
-/** 树中全部部门节点的 id（用于「全部展开 / 全部收起」等） */
-export function collectUnitIds(node: OrgDisplayNode): string[] {
-  if (node.kind !== "unit") return [];
-  return [node.id, ...node.children.flatMap((child) => collectUnitIds(child))];
+// ============================================================================
+// 组织领域工具：部门树 / 汇报线 / 配色与展示名
+// ============================================================================
+
+/** 部门 / 根节点的分区色（与主题分区色 token 对齐） */
+const UNIT_TONES = [
+  "var(--c-hue-rose)",
+  "var(--c-hue-sky)",
+  "var(--c-hue-teal)",
+  "var(--c-hue-amber)",
+  "var(--c-hue-moss)",
+  "var(--c-accent)",
+];
+
+/** 组织节点对应的分区色：根节点固定琥珀色，部门按创建顺序循环取分区色 */
+export function unitTone(summary: OrgCompanySummary, unitId: string | null): string {
+  if (!unitId || unitId === summary.company.id) return "var(--c-hue-amber)";
+  const index = summary.units.findIndex((unit) => unit.id === unitId);
+  if (index < 0) return "var(--c-accent)";
+  return UNIT_TONES[index % UNIT_TONES.length];
+}
+
+/** 员工所属部门的展示名：根节点显示公司名，其余显示部门名 */
+export function deptLabelOf(
+  summary: OrgCompanySummary,
+  employee: Pick<DigitalEmployee, "orgUnitId">,
+): string {
+  if (!employee.orgUnitId || employee.orgUnitId === summary.company.id) {
+    return summary.company.name;
+  }
+  const unit = summary.units.find((item) => item.id === employee.orgUnitId);
+  return unit?.name ?? summary.company.name;
+}
+
+/** deptId 及其后代部门 id 集合（部门聚焦 / 上级候选范围用） */
+export function descendantUnitIds(
+  units: readonly OrgUnit[],
+  rootId: string,
+): Set<string> {
+  const set = new Set<string>([rootId]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const unit of units) {
+      if (unit.parentId && set.has(unit.parentId) && !set.has(unit.id)) {
+        set.add(unit.id);
+        changed = true;
+      }
+    }
+  }
+  return set;
+}
+
+/** 部门及其全部下级部门的 id 集合；未选部门时返回空集合 */
+export function collectUnitScope(
+  summary: OrgSummary | null,
+  rootId: string,
+): Set<string> {
+  const set = new Set<string>();
+  if (!summary || !rootId) return set;
+  set.add(rootId);
+  const companyId = summary.company?.id ?? "";
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const unit of summary.units) {
+      const parentId = unit.parentId || companyId;
+      if (set.has(parentId) && !set.has(unit.id)) {
+        set.add(unit.id);
+        changed = true;
+      }
+    }
+  }
+  return set;
+}
+
+/** employeeId 是否在 ancestorId 的汇报链之下（沿 managerId 向上走） */
+export function isDescendant(
+  employees: readonly DigitalEmployee[],
+  employeeId: string,
+  ancestorId: string,
+): boolean {
+  const map = new Map(employees.map((employee) => [employee.id, employee]));
+  const seen = new Set<string>();
+  let cur = map.get(employeeId);
+  while (cur && cur.managerId && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    if (cur.managerId === ancestorId) return true;
+    cur = map.get(cur.managerId);
+  }
+  return false;
+}
+
+/** 员工的直属下属（已归属组织且上级是该员工） */
+export function directReports(
+  employees: readonly DigitalEmployee[],
+  managerId: string,
+): DigitalEmployee[] {
+  return employees.filter(
+    (employee) =>
+      Boolean(employee.orgUnitId) &&
+      employee.managerId === managerId &&
+      employee.id !== managerId,
+  );
+}
+
+/** 部门在组织树中的层级：一级部门为 1，依次递增 */
+export function unitDepth(units: readonly OrgUnit[], unit: OrgUnit): number {
+  let depth = 1;
+  let cur: OrgUnit | undefined = unit;
+  const seen = new Set<string>();
+  while (cur && cur.parentId && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    const parent = units.find((item) => item.id === cur?.parentId);
+    if (!parent || !parent.parentId) break;
+    depth += 1;
+    cur = parent;
+  }
+  return depth;
+}
+
+/** 部门从根到自身的名称路径（公司根节点不在 units 中，不包含公司名） */
+export function unitPath(units: readonly OrgUnit[], unit: OrgUnit): string[] {
+  const names: string[] = [];
+  let cur: OrgUnit | undefined = unit;
+  const seen = new Set<string>();
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    names.unshift(cur.name);
+    cur = cur.parentId
+      ? units.find((item) => item.id === cur?.parentId)
+      : undefined;
+  }
+  return names;
 }

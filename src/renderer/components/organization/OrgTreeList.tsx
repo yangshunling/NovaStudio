@@ -17,7 +17,7 @@ import {
   type OrgDisplayNode,
   type OrgDisplayUnitNode,
 } from "./OrgTreeModel";
-import { isDescendant, unitTone } from "./OrgChart";
+import { isDescendant, unitTone } from "./OrgTreeModel";
 
 interface OrgTreeListProps {
   summary: OrgCompanySummary;
@@ -121,7 +121,7 @@ export function OrgTreeList({
               : `color-mix(in srgb, ${tone} 26%, var(--c-border))`,
           }}
           className={cn(
-            "group relative flex min-w-0 cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl border py-2 pl-4 pr-3 outline-none transition-[translate,box-shadow,border-color] duration-150",
+            "group relative flex min-w-0 cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl border py-2 pl-4 pr-3 outline-none transition-[translate,box-shadow,border-color] duration-[var(--c-motion-fast)] ease-enter",
             "hover:-translate-y-px hover:shadow-[var(--c-shadow-sm)] focus-visible:ring-2 focus-visible:ring-accent/40",
             dragOver && "border-dashed",
           )}
@@ -146,7 +146,7 @@ export function OrgTreeList({
             >
               <ChevronDown
                 className={cn(
-                  "h-3.5 w-3.5 transition-transform duration-200",
+                  "h-3.5 w-3.5 transition-transform duration-[var(--c-motion-base)] ease-enter",
                   collapsed && "-rotate-90",
                 )}
                 aria-hidden
@@ -198,7 +198,7 @@ export function OrgTreeList({
           <div
             aria-hidden={collapsed}
             className={cn(
-              "grid transition-[grid-template-rows,opacity] duration-200 ease-out",
+              "grid transition-[grid-template-rows,opacity] duration-[var(--c-motion-base)] ease-enter",
               collapsed
                 ? "pointer-events-none grid-rows-[0fr] opacity-0"
                 : "grid-rows-[1fr] opacity-100",

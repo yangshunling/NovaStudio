@@ -11,11 +11,16 @@ import { ChevronDown, Crown, Users, ZoomIn, ZoomOut } from "lucide-react";
 import type {
   DigitalEmployee,
   OrgCompanySummary,
-  OrgUnit,
 } from "@shared/types";
 import { useT } from "../../i18n";
 import { cn } from "../../lib/cn";
 import { EmployeeAvatar } from "../employees/EmployeeAvatar";
+import {
+  deptLabelOf,
+  descendantUnitIds,
+  isDescendant,
+  unitTone,
+} from "./OrgTreeModel";
 
 const NODE_W = 196;
 const NODE_H = 78;
@@ -23,70 +28,6 @@ const GAP_X = 24;
 const GAP_Y = 54;
 const PAD_X = 56;
 const PAD_TOP = 24;
-
-/** 部门 / 根节点的分区色（与主题分区色 token 对齐） */
-const UNIT_TONES = [
-  "var(--c-hue-rose)",
-  "var(--c-hue-sky)",
-  "var(--c-hue-teal)",
-  "var(--c-hue-amber)",
-  "var(--c-hue-moss)",
-  "var(--c-accent)",
-];
-
-export function unitTone(summary: OrgCompanySummary, unitId: string | null): string {
-  if (!unitId || unitId === summary.company.id) return "var(--c-hue-amber)";
-  const index = summary.units.findIndex((unit) => unit.id === unitId);
-  if (index < 0) return "var(--c-accent)";
-  return UNIT_TONES[index % UNIT_TONES.length];
-}
-
-export function deptLabelOf(
-  summary: OrgCompanySummary,
-  employee: Pick<DigitalEmployee, "orgUnitId">,
-): string {
-  if (!employee.orgUnitId || employee.orgUnitId === summary.company.id) {
-    return summary.company.name;
-  }
-  const unit = summary.units.find((item) => item.id === employee.orgUnitId);
-  return unit?.name ?? summary.company.name;
-}
-
-/** deptId 及其后代部门 id 集合（部门聚焦用） */
-export function descendantUnitIds(
-  units: readonly OrgUnit[],
-  rootId: string,
-): Set<string> {
-  const set = new Set<string>([rootId]);
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const unit of units) {
-      if (unit.parentId && set.has(unit.parentId) && !set.has(unit.id)) {
-        set.add(unit.id);
-        changed = true;
-      }
-    }
-  }
-  return set;
-}
-
-/** employeeId 是否在 ancestorId 的汇报链之下 */
-export function isDescendant(
-  employees: readonly DigitalEmployee[],
-  employeeId: string,
-  ancestorId: string,
-): boolean {
-  const map = new Map(employees.map((employee) => [employee.id, employee]));
-  const seen = new Set<string>();
-  let cur = map.get(employeeId);
-  while (cur && cur.managerId && !seen.has(cur.id)) {
-    seen.add(cur.id);
-    if (cur.managerId === ancestorId) return true;
-    cur = map.get(cur.managerId);
-  }
-  return false;
-}
 
 /** 圆角折线：上级底部 → 中点水平 → 下级顶部 */
 function edgePath(x1: number, y1: number, x2: number, y2: number): string {
@@ -474,7 +415,7 @@ export function OrgChart({
           return (
             <div
               key={employee.id}
-              className="ui-msg-in absolute transition-[left,top] duration-300 ease-[var(--c-ease-out)]"
+              className="ui-msg-in absolute transition-[left,top] duration-[var(--c-motion-slow)] ease-enter"
               style={{ left: point.x, top: point.y, width: NODE_W }}
             >
               <div
@@ -519,7 +460,7 @@ export function OrgChart({
                 }}
                 style={{ height: NODE_H }}
                 className={cn(
-                  "ui-card-material relative flex cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl border px-3 pl-4 outline-none transition-[border-color,box-shadow,transform,opacity] duration-150",
+                  "ui-card-material relative flex cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl border px-3 pl-4 outline-none transition-[border-color,box-shadow,transform,opacity] duration-[var(--c-motion-fast)] ease-enter",
                   "hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-hover-shadow)] focus-visible:ring-2 focus-visible:ring-accent/40",
                   selected
                     ? "border-accent shadow-[0_0_0_3px_var(--c-accent-soft),var(--c-raised-shadow)]"
@@ -581,7 +522,7 @@ export function OrgChart({
                 >
                   <ChevronDown
                     className={cn(
-                      "h-3 w-3 transition-transform duration-200",
+                      "h-3 w-3 transition-transform duration-[var(--c-motion-base)] ease-enter",
                       collapsed && "-rotate-90",
                     )}
                     aria-hidden

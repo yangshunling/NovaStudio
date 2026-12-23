@@ -48,7 +48,18 @@ interface GroupsState {
   removeMember: (groupId: string, employeeId: string) => Promise<void>;
   clearHistory: (groupId: string) => Promise<void>;
   deleteGroup: (groupId: string) => Promise<void>;
+  /** 置顶 / 取消置顶群：只影响列表顺序，失败时抛出错误供界面提示 */
+  setGroupPinned: (groupId: string, pinned: boolean) => Promise<void>;
   refresh: () => Promise<void>;
+}
+
+/** 群列表排序：置顶群在前（按置顶时间倒序），其余按会话最近活动倒序 */
+function sortGroups(groups: GroupSummary[]): GroupSummary[] {
+  return [...groups].sort((a, b) => {
+    const pinDiff = (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0);
+    if (pinDiff !== 0) return pinDiff;
+    return b.session.updatedAt - a.session.updatedAt;
+  });
 }
 
 /** 把群摘要里的会话同步进 chat store（ChatArea / 标题 / 工作区都从那里读） */
@@ -118,7 +129,7 @@ export const useGroupsStore = create<GroupsState>((set, get) => {
     set({ loading: true });
     try {
       const groups = await ipc.listGroups();
-      set({ groups, loaded: true, error: null, loading: false });
+      set({ groups: sortGroups(groups), loaded: true, error: null, loading: false });
     } catch (err) {
       set({ error: toMessage(err), loaded: true, loading: false });
       throw err;
@@ -217,7 +228,10 @@ export const useGroupsStore = create<GroupsState>((set, get) => {
 
     createGroup: async (input) => {
       const summary = await ipc.createGroup(input);
-      set((s) => ({ groups: [summary, ...s.groups], loaded: true }));
+      set((s) => ({
+        groups: sortGroups([summary, ...s.groups]),
+        loaded: true,
+      }));
       await get().selectGroup(summary.id);
       return summary;
     },
@@ -293,6 +307,20 @@ export const useGroupsStore = create<GroupsState>((set, get) => {
           historyErrorBySession: historyError,
         };
       });
+    },
+
+    setGroupPinned: async (groupId, pinned) => {
+      const ok = await ipc.setGroupPinned(groupId, pinned);
+      if (!ok) throw new Error(t("groups.store.error.pinFailed"));
+      set((s) => ({
+        groups: sortGroups(
+          s.groups.map((item) =>
+            item.id === groupId
+              ? { ...item, pinnedAt: pinned ? Date.now() : null }
+              : item,
+          ),
+        ),
+      }));
     },
 
     deleteGroup: async (groupId) => {

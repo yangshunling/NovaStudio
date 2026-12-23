@@ -3,7 +3,6 @@ import type {
   AgentEvent,
   DisplayReference,
   GroupAssignmentMeta,
-  GroupHandoffMeta,
   GroupMemberSnapshot,
   InputImage,
   Message,
@@ -226,7 +225,6 @@ export interface ChatActions {
     sessionId: string;
     employeeId: string | null;
     snapshot?: GroupMemberSnapshot | null;
-    handoff?: GroupHandoffMeta | null;
   }) => void;
 }
 

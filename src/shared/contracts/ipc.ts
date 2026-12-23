@@ -22,7 +22,6 @@ import type {
   FileEntry,
   GitStatusSummary,
   GroupAssignmentMeta,
-  GroupHandoffMeta,
   GroupMemberSnapshot,
   GroupSummary,
   InputImage,
@@ -503,7 +502,7 @@ interface IpcInvokeMap {
   "session:defaultCwd": { args: []; result: string };
 
   // === AI 团队（群组协作） ===
-  /** 群列表（含成员、共享会话与最后一条消息摘要），按最近活动倒序 */
+  /** 群列表（含成员、共享会话与最后一条消息摘要），置顶在前、其余按最近活动倒序 */
   "group:list": { args: []; result: GroupSummary[] };
   /**
    * 新建群：同时创建群、成员与共享会话（source = 'group'）。
@@ -550,16 +549,21 @@ interface IpcInvokeMap {
   };
   /** 删除群：中断运行并清理会话、成员与运行时 */
   "group:delete": { args: [{ groupId: string }]; result: boolean };
+  /** 置顶 / 取消置顶群：只影响列表顺序，不改群活跃时间；群不存在返回 false */
+  "group:setPinned": {
+    args: [{ groupId: string; pinned: boolean }];
+    result: boolean;
+  };
 
   // === 智能组织（公司 + 部门树 + 汇报线） ===
-  /** 智能组织完整快照：公司根节点（未创建公司时为 null）、部门列表、全部员工与公司会话 */
+  /** 智能组织完整快照：公司根节点（未创建公司时为 null）、部门列表与全部员工 */
   "org:get": { args: []; result: OrgSummary };
-  /** 创建公司（单公司模型，已存在公司时拒绝）；公司不绑定工作区 */
+  /** 创建公司（单公司模型，已存在公司时拒绝） */
   "org:createCompany": {
     args: [{ name: string }];
     result: OrgSummary;
   };
-  /** 公司改名（同步公司会话标题） */
+  /** 公司改名 */
   "org:updateCompany": {
     args: [{ name: string }];
     result: OrgSummary;
@@ -1009,8 +1013,6 @@ export interface IpcPushMap {
     sessionId: string;
     employeeId: string | null;
     snapshot?: GroupMemberSnapshot | null;
-    /** 智能组织：本轮层级流转标签（委派 / 汇报 / 交还） */
-    handoff?: GroupHandoffMeta | null;
   };
   /** 工具执行前的授权询问；必须即时送达，不能参与批量聚合 */
   "agent:permission:request": PermissionPromptView;

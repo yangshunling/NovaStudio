@@ -18,7 +18,6 @@ import { appendEvent } from "@shared/agent-events";
 import { newId } from "../../lib/utils";
 import type {
   AgentEvent,
-  GroupHandoffMeta,
   GroupMemberSnapshot,
   Message,
 } from "@shared/types";
@@ -42,8 +41,6 @@ interface EventBatcherDeps {
   getActiveEmployeeId: (sessionId: string) => string | null;
   /** 回答者的展示快照：随消息带上，目录不可用时仍能显示发言人 */
   getActiveEmployeeSnapshot?: (sessionId: string) => GroupMemberSnapshot | null;
-  /** 智能组织：本轮层级流转标签（委派 / 汇报 / 交还） */
-  getActiveHandoff?: (sessionId: string) => GroupHandoffMeta | null;
 }
 
 export interface EventBatcher {
@@ -146,7 +143,6 @@ export function createEventBatcher(deps: EventBatcherDeps): EventBatcher {
         let content: AgentEvent[] = [];
         for (const event of events) content = appendEvent(content, event);
         const snapshot = deps.getActiveEmployeeSnapshot?.(sessionId) ?? null;
-        const handoff = deps.getActiveHandoff?.(sessionId) ?? null;
         messagesBySession[sessionId] = [
           ...msgs,
           {
@@ -155,14 +151,7 @@ export function createEventBatcher(deps: EventBatcherDeps): EventBatcher {
             content,
             timestamp: Date.now(),
             employeeId: deps.getActiveEmployeeId(sessionId),
-            ...(snapshot || handoff
-              ? {
-                  meta: {
-                    ...(snapshot ? { groupActor: snapshot } : {}),
-                    ...(handoff ? { groupHandoff: handoff } : {}),
-                  },
-                }
-              : {}),
+            ...(snapshot ? { meta: { groupActor: snapshot } } : {}),
           },
         ];
         // 未知会话收到事件（例如运行中刷新）：恢复“正在执行”状态

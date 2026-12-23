@@ -14,8 +14,6 @@ import type {
   AgentEvent,
   DigitalEmployee,
   DisplayReference,
-  GroupHandoffMeta,
-  GroupHandoffParty,
   GroupMemberSnapshot,
   GroupMemberSummary,
   InputImage,
@@ -47,13 +45,9 @@ import {
 } from "../db/repositories/groups";
 import {
   buildCoordinatorReviewPrompt,
-  buildOrgCompletePrompt,
-  buildSubordinateReportPrompt,
   MAX_GROUP_DISPATCHES,
-  ORG_MAX_DISPATCHES,
   parseMentionTargets,
 } from "../groups/protocol";
-import { listOrgEmployees } from "../db/repositories/org";
 import { HEADLESS_PERMISSION_MODE } from "../../shared/permission";
 import { t } from "../i18n";
 import {
@@ -79,17 +73,6 @@ function memberSnapshotOf(employee: DigitalEmployee): GroupMemberSnapshot {
     name: employee.name,
     role: employee.role,
   };
-}
-
-/** 智能组织流转双方快照：employee 为 null 表示通用助手（协调者） */
-function handoffPartyOf(employee: DigitalEmployee | null): GroupHandoffParty {
-  return employee
-    ? { employeeId: employee.id, name: employee.name, role: employee.role }
-    : {
-        employeeId: null,
-        name: GROUP_ASSISTANT_NAME,
-        role: t("groups.members.fixedRole"),
-      };
 }
 
 /** 可注入的宿主依赖（测试用假实现替换，生产默认走真实模块） */
@@ -222,10 +205,6 @@ export function createChatSender({
     const cwd = service.resolveCwd(session.cwd, getSetting(ctx, "defaultCwd"));
 
     const isGroup = session.source === "group" && Boolean(session.groupId);
-    /** 智能组织会话（公司全员群）：启用层级委派与逐级汇报 */
-    let isOrgGroup = false;
-    /** 组织成员档案（按 id）：用于汇报线校验（直接下属）与上级回传 */
-    const orgById = new Map<string, DigitalEmployee>();
     /** 本轮回答者：普通会话恒为 null（默认回答者），只有群聊会指派给成员 */
     let employee: DigitalEmployee | null = null;
     /** 群聊：本轮指派结论，随用户消息一起落库 */
@@ -266,12 +245,6 @@ export function createChatSender({
       }
 
       groupMembers = listGroupMembers(ctx, groupId);
-      if (group.orgId) {
-        isOrgGroup = true;
-        for (const member of listOrgEmployees(ctx)) {
-          orgById.set(member.id, member);
-        }
-      }
 
       if (!employeeIds || employeeIds.length === 0) {
         /*
@@ -471,63 +444,19 @@ export function createChatSender({
     interface GroupTurnEntry {
       actor: DigitalEmployee | null;
       prompt: string;
-      /** 本轮由谁触发：user=用户 @；coordinator=协调者分派；employee=直接上级委派 */
-      origin: "user" | "coordinator" | "employee";
-      delegatorId?: string | null;
-      handoff?: GroupHandoffMeta | null;
     }
     let isFirstTurn = true;
-    let actor: DigitalEmployee | null = null;
-    let turnPrompt = "";
-    let currentOrigin: GroupTurnEntry["origin"] = "user";
-    let currentDelegatorId: string | null = null;
-    let currentHandoff: GroupHandoffMeta | null = null;
+    let actor: DigitalEmployee | null = employee;
+    let turnPrompt = contextPrompt;
     /** 已排队但尚未执行的后续发言者（用户多 @ 的剩余目标 / 回复里 @ 出的接力目标） */
     let groupQueue: GroupTurnEntry[] = [];
-    /** 员工本轮任务的来源：下属汇报回来时用来还原该员工自己的汇报线 */
-    const turnContextByEmployee = new Map<
-      string,
-      { origin: GroupTurnEntry["origin"]; delegatorId: string | null }
-    >();
-    const rememberContext = (
-      employeeId: string,
-      origin: GroupTurnEntry["origin"],
-      delegatorId: string | null,
-    ): void => {
-      if (!turnContextByEmployee.has(employeeId)) {
-        turnContextByEmployee.set(employeeId, { origin, delegatorId });
-      }
-    };
-    const applyEntry = (entry: GroupTurnEntry): void => {
-      actor = entry.actor;
-      turnPrompt = entry.prompt;
-      currentOrigin = entry.origin;
-      currentDelegatorId = entry.delegatorId ?? null;
-      currentHandoff = entry.handoff ?? null;
-      if (entry.actor) {
-        rememberContext(entry.actor.id, entry.origin, entry.delegatorId ?? null);
-      }
-    };
-    const initialEntries: GroupTurnEntry[] =
-      isGroup && initialGroupTargets.length > 0
-        ? initialGroupTargets.map((target) => ({
-            actor: target,
-            prompt: speakerPromptFor(target),
-            origin: "user" as const,
-          }))
-        : [
-            {
-              actor: isGroup ? null : employee,
-              prompt: isGroup ? speakerPromptFor(null) : contextPrompt,
-              origin: "user" as const,
-            },
-          ];
-    if (initialEntries.length > 0) {
-      applyEntry(initialEntries[0]);
-      groupQueue = initialEntries.slice(1);
+    if (isGroup && initialGroupTargets.length > 0) {
+      turnPrompt = speakerPromptFor(initialGroupTargets[0]);
+      groupQueue = initialGroupTargets.slice(1).map((target) => ({
+        actor: target,
+        prompt: speakerPromptFor(target),
+      }));
     }
-    /** 同一领导委派给多名下属时的待回报计数：全部回报后再唤醒领导汇总 */
-    const pendingReports = new Map<string, number>();
     let turnPrepared = run;
     /** 已发生的连续 @ 接球 / 派活次数（用于防止成员之间无限 ping-pong） */
     let hopCount = 0;
@@ -570,7 +499,6 @@ export function createChatSender({
           sessionId,
           employeeId: actor?.id ?? null,
           snapshot: actor ? memberSnapshotOf(actor) : null,
-          ...(isOrgGroup && currentHandoff ? { handoff: currentHandoff } : {}),
         });
       }
 
@@ -595,16 +523,9 @@ export function createChatSender({
         ...(isFirstTurn && groupAssignment
           ? { userMessageMeta: { groupAssignment } }
           : {}),
-        // 群聊员工回复：把发言者快照 / 层级流转标签随 assistant 消息落库，历史展示不依赖目录
-        ...(actor || (isOrgGroup && currentHandoff)
-          ? {
-              assistantMessageMeta: {
-                ...(actor ? { groupActor: memberSnapshotOf(actor) } : {}),
-                ...(isOrgGroup && currentHandoff
-                  ? { groupHandoff: currentHandoff }
-                  : {}),
-              },
-            }
+        // 群聊员工回复：把发言者快照随 assistant 消息落库，历史展示不依赖目录
+        ...(actor
+          ? { assistantMessageMeta: { groupActor: memberSnapshotOf(actor) } }
           : {}),
         // 重试已有轮次 / 协作后续轮次：原用户消息已落库，不要重复写一条
         recordUserMessage: isFirstTurn ? recordUser : false,
@@ -670,37 +591,19 @@ export function createChatSender({
       if (!isGroup) break;
 
       const finishedActor = actor;
-      const finishedOrigin = currentOrigin;
-      const finishedDelegatorId = currentDelegatorId;
       isFirstTurn = false;
 
-      const maxDispatches = isOrgGroup ? ORG_MAX_DISPATCHES : MAX_GROUP_DISPATCHES;
       /*
        * 统一 @ 触发：解析当前发言者回复里明确的 @ 目标，按出现顺序接力。
        * 已被用户排进队列的目标不重复入队；总接力次数受步数上限约束。
-       *
-       * 智能组织：数字员工只能 @ 直接下属（委派）或通用助手；平级 / 上级 /
-       * 越级下属不进候选集，不会被解析为接力目标。用户与协调者可 @ 任意成员。
        */
-      const mentionCandidates =
-        isOrgGroup && finishedActor
-          ? groupMembers.filter((member) => {
-              const orgEmp = orgById.get(member.id);
-              return Boolean(
-                orgEmp &&
-                  orgEmp.managerId === finishedActor.id &&
-                  member.id !== finishedActor.id,
-              );
-            })
-          : groupMembers;
-      const mentions = parseMentionTargets(turnText, mentionCandidates, {
+      const mentions = parseMentionTargets(turnText, groupMembers, {
         excludeEmployeeId: finishedActor ? finishedActor.id : null,
       });
       const queuedIds = new Set<string | null>(
         groupQueue.map((entry) => entry.actor?.id ?? null),
       );
       const nextEntries: GroupTurnEntry[] = [];
-      const fromParty = handoffPartyOf(finishedActor);
       for (const target of mentions) {
         if (queuedIds.has(target.employeeId)) continue;
         if (target.employeeId === null) {
@@ -708,8 +611,6 @@ export function createChatSender({
           nextEntries.push({
             actor: null,
             prompt: turnText.trim() || `@${GROUP_ASSISTANT_NAME} 请接手。`,
-            origin: finishedActor ? "employee" : "coordinator",
-            delegatorId: finishedActor?.id ?? null,
           });
         } else {
           const next = getDigitalEmployee(ctx, target.employeeId);
@@ -718,32 +619,12 @@ export function createChatSender({
           nextEntries.push({
             actor: next,
             prompt: turnText.trim() || `@${next.name} 请回应。`,
-            origin: finishedActor ? "employee" : "coordinator",
-            delegatorId: finishedActor?.id ?? null,
-            ...(isOrgGroup
-              ? {
-                  handoff: {
-                    kind: "assign" as const,
-                    from: fromParty,
-                    to: handoffPartyOf(next),
-                  },
-                }
-              : {}),
           });
         }
       }
       if (nextEntries.length > 0) {
-        if (hopCount + nextEntries.length <= maxDispatches) {
+        if (hopCount + nextEntries.length <= MAX_GROUP_DISPATCHES) {
           hopCount += nextEntries.length;
-          if (isOrgGroup && finishedActor) {
-            const childCount = nextEntries.filter((entry) => entry.actor).length;
-            if (childCount > 0) {
-              pendingReports.set(
-                finishedActor.id,
-                (pendingReports.get(finishedActor.id) ?? 0) + childCount,
-              );
-            }
-          }
           groupQueue.unshift(...nextEntries);
         }
         // 超出上限的 @ 不再接力，交给下面的收尾逻辑（成员 → 协调者总结；协调者 → 结束）
@@ -751,74 +632,12 @@ export function createChatSender({
 
       if (groupQueue.length > 0) {
         const nextTurn = groupQueue.shift() as GroupTurnEntry;
-        applyEntry(nextTurn);
+        actor = nextTurn.actor;
+        turnPrompt = nextTurn.prompt;
         continue;
       }
 
       if (finishedActor) {
-        if (isOrgGroup) {
-          /*
-           * 智能组织：下属完成后沿委派关系向直接上级汇报；
-           * 由用户 / 协调者直接指派或顶层领导完成时，回协调者收尾。
-           */
-          if (finishedOrigin === "employee" && finishedDelegatorId) {
-            const remaining = (pendingReports.get(finishedDelegatorId) ?? 1) - 1;
-            if (remaining > 0) {
-              pendingReports.set(finishedDelegatorId, remaining);
-              if (groupQueue.length > 0) {
-                applyEntry(groupQueue.shift() as GroupTurnEntry);
-                continue;
-              }
-            } else {
-              pendingReports.delete(finishedDelegatorId);
-            }
-            const manager = getDigitalEmployee(ctx, finishedDelegatorId);
-            if (manager && manager.enabled) {
-              const managerCtx = turnContextByEmployee.get(manager.id);
-              actor = manager;
-              turnPrompt = buildSubordinateReportPrompt({
-                subordinateName: finishedActor.name,
-                managerName: manager.name,
-                emptyOutput: !turnText,
-              });
-              currentOrigin = managerCtx?.origin ?? "coordinator";
-              currentDelegatorId = managerCtx?.delegatorId ?? null;
-              currentHandoff = {
-                kind: "report",
-                from: handoffPartyOf(finishedActor),
-                to: handoffPartyOf(manager),
-              };
-              continue;
-            }
-          }
-          const hasReports = [...orgById.values()].some(
-            (candidate) =>
-              candidate.id !== finishedActor.id &&
-              candidate.managerId === finishedActor.id,
-          );
-          actor = null;
-          turnPrompt = hasReports
-            ? buildOrgCompletePrompt({
-                memberName: finishedActor.name,
-                emptyOutput: !turnText,
-              })
-            : buildCoordinatorReviewPrompt({
-                memberName: finishedActor.name,
-                emptyOutput: !turnText,
-                hop: hopCount,
-                maxDispatches,
-              });
-          currentOrigin = "coordinator";
-          currentDelegatorId = null;
-          currentHandoff = hasReports
-            ? {
-                kind: "complete",
-                from: handoffPartyOf(finishedActor),
-                to: handoffPartyOf(null),
-              }
-            : null;
-          continue;
-        }
         /*
          * 成员回复里没有任何 @，且没有排队的后续目标：请通用助手接手，
          * 分析产出并决定继续安排下一步还是向用户总结。
@@ -830,9 +649,6 @@ export function createChatSender({
           hop: hopCount,
           maxDispatches: MAX_GROUP_DISPATCHES,
         });
-        currentOrigin = "coordinator";
-        currentDelegatorId = null;
-        currentHandoff = null;
         continue;
       }
 

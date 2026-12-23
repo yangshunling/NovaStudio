@@ -12,6 +12,8 @@ import {
   Building2,
   Network,
   PenLine,
+  Pin,
+  PinOff,
   Plus,
   Trash2,
   Users,
@@ -57,6 +59,7 @@ export function GroupListPanel({
   const selectGroup = useGroupsStore((s) => s.selectGroup);
   const renameGroup = useGroupsStore((s) => s.renameGroup);
   const deleteGroup = useGroupsStore((s) => s.deleteGroup);
+  const setGroupPinned = useGroupsStore((s) => s.setGroupPinned);
   const streamingBySession = useChatStore((s) => s.streamingBySession);
 
   const [query, setQuery] = useState("");
@@ -80,11 +83,9 @@ export function GroupListPanel({
   }, [loaded, load]);
 
   const filtered = useMemo(() => {
-    // 组织会话挂在智能组织页，不出现在数字团队列表里
-    const teams = groups.filter((group) => !group.orgId);
     const keyword = query.trim().toLowerCase();
-    if (!keyword) return teams;
-    return teams.filter((group) => {
+    if (!keyword) return groups;
+    return groups.filter((group) => {
       return (
         group.name.toLowerCase().includes(keyword) ||
         group.members.some((member) => member.name.toLowerCase().includes(keyword)) ||
@@ -121,6 +122,13 @@ export function GroupListPanel({
     } finally {
       setRenaming(false);
     }
+  };
+
+  /** 置顶后群会跳到列表顶部；失败时提示并保持原状态 */
+  const togglePin = (group: GroupSummary) => {
+    void setGroupPinned(group.id, !group.pinnedAt).catch((err) => {
+      toast.error(toMessage(err), 5000);
+    });
   };
 
   const requestDelete = async (group: GroupSummary) => {
@@ -248,17 +256,25 @@ export function GroupListPanel({
                     }}
                     onContextMenu={(event) => openAt(group, event)}
                     trailing={
-                      running ? (
-                        <span className="ui-running-pulse ml-auto flex h-2.5 shrink-0 items-end gap-[2px]">
-                          <i aria-hidden />
-                          <i aria-hidden />
-                          <i aria-hidden />
-                        </span>
-                      ) : (
-                        <span className="ml-auto shrink-0 ui-type-sub tabular-nums text-text-muted">
-                          {formatHm(group.session.updatedAt)}
-                        </span>
-                      )
+                      <span className="ml-auto flex shrink-0 items-center gap-1.5">
+                        {group.pinnedAt !== null && (
+                          <Pin
+                            className="h-3 w-3 shrink-0 text-text-muted"
+                            aria-label={t("groups.list.pinnedLabel")}
+                          />
+                        )}
+                        {running ? (
+                          <span className="ui-running-pulse flex h-2.5 shrink-0 items-end gap-[2px]">
+                            <i aria-hidden />
+                            <i aria-hidden />
+                            <i aria-hidden />
+                          </span>
+                        ) : (
+                          <span className="shrink-0 ui-type-sub tabular-nums text-text-muted">
+                            {formatHm(group.session.updatedAt)}
+                          </span>
+                        )}
+                      </span>
                     }
                   />
                 );
@@ -275,6 +291,19 @@ export function GroupListPanel({
 
       {menu && (
         <MenuPanel onClose={close} x={menu.x} y={menu.y}>
+          <MenuItem
+            icon={menu.value.pinnedAt !== null ? PinOff : Pin}
+            label={
+              menu.value.pinnedAt !== null
+                ? t("groups.action.unpin")
+                : t("groups.action.pin")
+            }
+            onClick={() => {
+              const target = menu.value;
+              close();
+              togglePin(target);
+            }}
+          />
           <MenuItem
             icon={PenLine}
             label={t("groups.action.rename")}

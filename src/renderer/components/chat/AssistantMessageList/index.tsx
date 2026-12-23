@@ -204,7 +204,6 @@ export function AssistantMessageList({
     }
     return out;
   }, [messages, start, routingMessageId, streaming]);
-  const messageCount = visibleMessages.length;
 
   /** 在保留当前窗口偏移的前提下更新窗口，并把窗口归属到当前会话 */
   const setWindowStart = useCallback(
@@ -345,17 +344,11 @@ export function AssistantMessageList({
   };
 
   /*
-   * convertMessage 必须保持引用稳定。
-   *
-   * assistant-ui 以 callback 引用作为转换缓存的失效条件：回调每次渲染都新建，
-   * 缓存就会整体丢弃，导致每来一个 token 都把**整个窗口**重新转换一遍
-   * （重建 part、序列化每个工具调用参数）。长会话下这是最主要的卡顿来源。
+   * toThreadMessage 是模块级稳定函数，直接作为 convertMessage 使用：
+   * assistant-ui 以 callback 引用作为转换缓存的失效条件，引用不变时
+   * 它按消息逐条复用缓存，并基于 auto status 精确失效变化的那一条。
+   * 流式期间每条新消息只转换自己，不会重建整个窗口的 part。
    */
-  const convertMessage = useCallback(
-    (message: Message, index: number) =>
-      toThreadMessage(message, streaming && index === messageCount - 1),
-    [streaming, messageCount],
-  );
 
   /*
    * store 对象保持引用稳定：useExternalStoreRuntime 内部每次渲染都会
@@ -366,11 +359,11 @@ export function AssistantMessageList({
     () => ({
       messages: visibleMessages,
       isRunning: streaming,
-      convertMessage,
+      convertMessage: toThreadMessage,
       // 输入框仍由 Nova 管理，这里只借用 assistant-ui 的展示运行时。
       onNew: NOOP_ON_NEW,
     }),
-    [visibleMessages, streaming, convertMessage],
+    [visibleMessages, streaming],
   );
   const runtime = useExternalStoreRuntime<Message>(runtimeStore);
 
