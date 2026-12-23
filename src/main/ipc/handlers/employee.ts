@@ -7,7 +7,7 @@
  */
 
 import { getDbContext } from "../../db/default-context";
-import { createDigitalEmployee, deleteDigitalEmployee, getDigitalEmployee, listDigitalEmployees, updateDigitalEmployee } from "../../db/repositories/employees";
+import { createDigitalEmployee, deleteDigitalEmployee, getDigitalEmployee, listDigitalEmployees, releaseEmployeeReports, updateDigitalEmployee } from "../../db/repositories/employees";
 import { deleteMemoryScopeData } from "../../db/repositories/memories";
 import { removeEmployeeFromGroups } from "../../db/repositories/groups";
 import { removeScopeMemoryFile } from "../../memory/store";
@@ -110,6 +110,8 @@ export function registerEmployeeHandlers(
 
     // 从所有团队群中移出该员工（历史消息保留）
     removeEmployeeFromGroups(getDbContext(), id);
+    // 组织架构里直接下属的汇报线释放为顶层
+    releaseEmployeeReports(getDbContext(), id);
     deleteDigitalEmployee(getDbContext(), id);
     // 员工记忆随员工一起清理（全局 / 项目记忆不受影响）
     const scope = { kind: "employee" as const, id };

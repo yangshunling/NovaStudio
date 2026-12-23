@@ -22,6 +22,7 @@ import type {
   FileEntry,
   GitStatusSummary,
   GroupAssignmentMeta,
+  GroupHandoffMeta,
   GroupMemberSnapshot,
   GroupSummary,
   InputImage,
@@ -43,6 +44,8 @@ import type {
   MemoryKind,
   MemoryScopeKind,
   OpenFileExternalResult,
+  OrgPlacementInput,
+  OrgSummary,
   Project,
   PromptDraft,
   PromptItem,
@@ -548,6 +551,40 @@ interface IpcInvokeMap {
   /** 删除群：中断运行并清理会话、成员与运行时 */
   "group:delete": { args: [{ groupId: string }]; result: boolean };
 
+  // === 智能组织（公司 + 部门树 + 汇报线） ===
+  /** 智能组织完整快照：公司根节点（未创建公司时为 null）、部门列表、全部员工与公司会话 */
+  "org:get": { args: []; result: OrgSummary };
+  /** 创建公司（单公司模型，已存在公司时拒绝）；公司不绑定工作区 */
+  "org:createCompany": {
+    args: [{ name: string }];
+    result: OrgSummary;
+  };
+  /** 公司改名（同步公司会话标题） */
+  "org:updateCompany": {
+    args: [{ name: string }];
+    result: OrgSummary;
+  };
+  /** 新建部门 / 小组 */
+  "org:createUnit": {
+    args: [{ name: string; parentId: string }];
+    result: OrgSummary;
+  };
+  /** 编辑部门：修改名称与上级组织（不能把部门挂到自己或子部门下） */
+  "org:updateUnit": {
+    args: [{ id: string; name: string; parentId: string }];
+    result: OrgSummary;
+  };
+  /** 删除部门（有子部门或成员时拒绝） */
+  "org:deleteUnit": {
+    args: [{ id: string }];
+    result: OrgSummary;
+  };
+  /** 调整员工所属组织与直接上级（含成环校验） */
+  "org:placeEmployee": {
+    args: [OrgPlacementInput];
+    result: OrgSummary;
+  };
+
   /** 原生目录选择器 */
   "dialog:pickDirectory": { args: []; result: string | null };
   /** 原生文件选择器：引用工作区外的文件，支持多选；取消返回 null */
@@ -972,6 +1009,8 @@ export interface IpcPushMap {
     sessionId: string;
     employeeId: string | null;
     snapshot?: GroupMemberSnapshot | null;
+    /** 智能组织：本轮层级流转标签（委派 / 汇报 / 交还） */
+    handoff?: GroupHandoffMeta | null;
   };
   /** 工具执行前的授权询问；必须即时送达，不能参与批量聚合 */
   "agent:permission:request": PermissionPromptView;

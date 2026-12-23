@@ -7,7 +7,16 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { PenLine, Plus, Trash2, Users, X } from "lucide-react";
+import type { MouseEvent as ReactMouseEvent } from "react";
+import {
+  Building2,
+  Network,
+  PenLine,
+  Plus,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
 import type { GroupSummary } from "@shared/types";
 import { formatHm } from "@shared/time";
 import { useT } from "../../i18n";
@@ -23,12 +32,15 @@ import { SearchInput } from "../ui/SearchInput";
 import { EmptyState } from "../ui/EmptyState";
 import { IconButton } from "../ui/IconButton";
 import { Spinner } from "../ui/Spinner";
-import { MenuItem, MenuPanel } from "../ui/Menu";
+import { MENU_WIDTH, MenuItem, MenuPanel } from "../ui/Menu";
 import { Button } from "../ui/Button";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Field, TextInput } from "../ui/Field";
 import { GroupAvatarGrid } from "./GroupAvatarGrid";
-import { GroupCreateDialog } from "./GroupCreateDialog";
+import {
+  GroupCreateDialog,
+  type GroupCreateType,
+} from "./GroupCreateDialog";
 
 export function GroupListPanel({
   onRequestClose,
@@ -48,7 +60,10 @@ export function GroupListPanel({
   const streamingBySession = useChatStore((s) => s.streamingBySession);
 
   const [query, setQuery] = useState("");
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createType, setCreateType] = useState<GroupCreateType | null>(null);
+  const [typeMenu, setTypeMenu] = useState<{ x: number; y: number } | null>(
+    null,
+  );
   const [renameTarget, setRenameTarget] = useState<GroupSummary | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [renaming, setRenaming] = useState(false);
@@ -65,9 +80,11 @@ export function GroupListPanel({
   }, [loaded, load]);
 
   const filtered = useMemo(() => {
+    // 组织会话挂在智能组织页，不出现在数字团队列表里
+    const teams = groups.filter((group) => !group.orgId);
     const keyword = query.trim().toLowerCase();
-    if (!keyword) return groups;
-    return groups.filter((group) => {
+    if (!keyword) return teams;
+    return teams.filter((group) => {
       return (
         group.name.toLowerCase().includes(keyword) ||
         group.members.some((member) => member.name.toLowerCase().includes(keyword)) ||
@@ -75,6 +92,16 @@ export function GroupListPanel({
       );
     });
   }, [groups, query]);
+
+  const openTypeMenu = (event: ReactMouseEvent<HTMLElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    setTypeMenu({ x: rect.right - MENU_WIDTH, y: rect.bottom + 4 });
+  };
+
+  const startCreate = (type: GroupCreateType) => {
+    setTypeMenu(null);
+    setCreateType(type);
+  };
 
   const requestRename = (group: GroupSummary) => {
     setRenameTarget(group);
@@ -121,7 +148,7 @@ export function GroupListPanel({
             icon={<Plus className="h-4 w-4" />}
             label={t("groups.create.title")}
             tone="accent"
-            onClick={() => setCreateOpen(true)}
+            onClick={openTypeMenu}
           />
           {onRequestClose && (
             <IconButton
@@ -172,7 +199,7 @@ export function GroupListPanel({
               size="sm"
               variant="primary"
               icon={<Plus className="h-3.5 w-3.5" />}
-              onClick={() => setCreateOpen(true)}
+              onClick={openTypeMenu}
             >
               {t("groups.create.title")}
             </Button>
@@ -270,7 +297,35 @@ export function GroupListPanel({
         </MenuPanel>
       )}
 
-      <GroupCreateDialog open={createOpen} onClose={() => setCreateOpen(false)} />
+      {typeMenu && (
+        <MenuPanel
+          onClose={() => setTypeMenu(null)}
+          x={typeMenu.x}
+          y={typeMenu.y}
+        >
+          <MenuItem
+            icon={Building2}
+            label={t("groups.create.type.company")}
+            onClick={() => startCreate("company")}
+          />
+          <MenuItem
+            icon={Network}
+            label={t("groups.create.type.department")}
+            onClick={() => startCreate("department")}
+          />
+          <MenuItem
+            icon={Users}
+            label={t("groups.create.type.internal")}
+            onClick={() => startCreate("internal")}
+          />
+        </MenuPanel>
+      )}
+
+      <GroupCreateDialog
+        open={createType !== null}
+        type={createType ?? "internal"}
+        onClose={() => setCreateType(null)}
+      />
 
       <Dialog
         open={renameTarget !== null}

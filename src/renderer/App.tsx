@@ -119,6 +119,11 @@ const TodosView = lazy(() =>
     default: m.TodosView,
   })),
 );
+const OrganizationView = lazy(() =>
+  import("./components/organization/OrganizationView").then((m) => ({
+    default: m.OrganizationView,
+  })),
+);
 
 /** 页面 chunk 加载中的占位：保持现有壳层，不闪整屏白 */
 function ViewFallback() {
@@ -221,6 +226,7 @@ export default function App() {
   useEffect(() => {
     const VIEW_TITLES: Partial<Record<string, TranslationKey>> = {
       groups: "app.views.groups",
+      organization: "app.views.organization",
       todos: "app.views.todos",
       automation: "app.views.automation",
       employees: "app.views.employees",
@@ -347,6 +353,8 @@ export default function App() {
           <Suspense fallback={<ViewFallback />}>
             {viewMode === "todos" ? (
               <TodosView />
+            ) : viewMode === "organization" ? (
+              <OrganizationView />
             ) : viewMode === "automation" ? (
               <AutomationView />
             ) : viewMode === "employees" ? (

@@ -223,9 +223,27 @@ export function GroupSettingsDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      requestClose={requestClose}
+      requestClose={() => void requestClose()}
       title={t("groups.settings.title")}
       width="lg"
+      footer={
+        <DialogActions>
+          <Button
+            onClick={() => void requestClose()}
+            disabled={savingName || clearing || deleting}
+          >
+            {t("groups.action.cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            loading={savingName}
+            disabled={!name.trim()}
+            onClick={() => void handleSave()}
+          >
+            {t("groups.action.save")}
+          </Button>
+        </DialogActions>
+      }
     >
       <div className="space-y-4">
         <div className="space-y-4">
@@ -318,22 +336,6 @@ export function GroupSettingsDialog({
           </div>
         </section>
       </div>
-      <DialogActions>
-        <Button
-          onClick={() => void requestClose()}
-          disabled={savingName || clearing || deleting}
-        >
-          {t("groups.action.cancel")}
-        </Button>
-        <Button
-          variant="primary"
-          loading={savingName}
-          disabled={!name.trim()}
-          onClick={() => void handleSave()}
-        >
-          {t("groups.action.save")}
-        </Button>
-      </DialogActions>
     </Dialog>
   );
 }

@@ -9,7 +9,7 @@
  * 避免把原图整张塞进数据库。
  */
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Eraser,
   Library,
@@ -34,18 +34,48 @@ import { Button } from "../ui/Button";
 import { Tooltip } from "../ui/Tooltip";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
 import { Field, TextArea, TextInput } from "../ui/Field";
+import { Select, type SelectOption } from "../ui/Select";
+import { useOrgStore } from "../../stores/org";
+import { isDescendant } from "../organization/OrgChart";
 import { EmployeeAvatar } from "./EmployeeAvatar";
 import { KnowledgeTab } from "./knowledge/KnowledgeTab";
 import { McpTab } from "./mcp/McpTab";
 import { SkillsTab } from "./skills/SkillsTab";
 import { toEmployeeDraft } from "../../lib/employee-draft";
-import type { DigitalEmployee, DigitalEmployeeDraft } from "@shared/types";
+import type {
+  DigitalEmployee,
+  DigitalEmployeeDraft,
+  OrgSummary,
+} from "@shared/types";
 import { errorMessage } from "@shared/error";
 import { t as translate, useT } from "../../i18n";
 
 // ============================================================================
 // 常量与类型
 // ============================================================================
+
+/** rootId 及其全部下级部门的 id 集合；未选部门时返回空集合 */
+function collectUnitScope(
+  summary: OrgSummary | null,
+  rootId: string,
+): Set<string> {
+  const set = new Set<string>();
+  if (!summary || !rootId) return set;
+  set.add(rootId);
+  const companyId = summary.company?.id ?? "";
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const unit of summary.units) {
+      const parentId = unit.parentId || companyId;
+      if (set.has(parentId) && !set.has(unit.id)) {
+        set.add(unit.id);
+        changed = true;
+      }
+    }
+  }
+  return set;
+}
 
 type TabId = "profile" | "mcp" | "skills" | "knowledge";
 
@@ -77,6 +107,8 @@ function emptyDraft(): DigitalEmployeeDraft {
     skills: [],
     knowledgeBases: [],
     enabled: true,
+    orgUnitId: null,
+    managerId: null,
   };
 }
 
@@ -259,6 +291,7 @@ export function EmployeeDrawer({
         <DrawerBody>
           {tab === "profile" && (
             <ProfileTab
+              employeeId={employee?.id ?? null}
               draft={draft}
               update={update}
               onPickAvatar={() => avatarInputRef.current?.click()}
@@ -347,15 +380,71 @@ export function EmployeeDrawer({
 // ============================================================================
 
 function ProfileTab({
+  employeeId,
   draft,
   update,
   onPickAvatar,
 }: {
+  /** null 表示新建员工 */
+  employeeId: string | null;
   draft: DigitalEmployeeDraft;
   update: (fields: Partial<DigitalEmployeeDraft>) => void;
   onPickAvatar: () => void;
 }) {
   const t = useT();
+  const orgSummary = useOrgStore((s) => s.summary);
+  const loadOrg = useOrgStore((s) => s.load);
+  useEffect(() => {
+    void loadOrg();
+  }, [loadOrg]);
+
+  const deptId = draft.orgUnitId ?? "";
+  const managerId = draft.managerId ?? "";
+
+  const deptOptions: SelectOption[] = useMemo(() => {
+    const options: SelectOption[] = [
+      { value: "", label: t("org.dept.unassigned") },
+    ];
+    if (orgSummary?.company) {
+      options.push(
+        { value: orgSummary.company.id, label: t("org.dept.root") },
+        ...orgSummary.units.map((unit) => ({
+          value: unit.id,
+          label: unit.name,
+        })),
+      );
+    }
+    return options;
+  }, [orgSummary, t]);
+
+  /** deptId 及其全部下级部门的 id 集合（未选部门时为空） */
+  const deptScopeIds = useMemo(
+    () => collectUnitScope(orgSummary, deptId),
+    [orgSummary, deptId],
+  );
+
+  /** 直接上级候选人：来自当前所选部门及其全部下级部门 */
+  const managerOptions: SelectOption[] = useMemo(() => {
+    const options: SelectOption[] = [];
+    if (orgSummary && deptId) {
+      const selfId = employeeId;
+      for (const candidate of orgSummary.employees) {
+        if (!candidate.orgUnitId || !deptScopeIds.has(candidate.orgUnitId)) {
+          continue;
+        }
+        if (selfId && candidate.id === selfId) continue;
+        if (selfId && isDescendant(orgSummary.employees, candidate.id, selfId)) {
+          continue;
+        }
+        options.push({
+          value: candidate.id,
+          label: `${candidate.name} · ${candidate.role || "—"}`,
+        });
+      }
+    }
+    return options;
+  }, [orgSummary, deptId, deptScopeIds, employeeId, t]);
+
   return (
     <div className="space-y-5">
       {/* 头像 */}
@@ -402,6 +491,50 @@ function ProfileTab({
             value={draft.role}
             onChange={(event) => update({ role: event.target.value })}
             placeholder={t("assets.emp.rolePlaceholder")}
+          />
+        </Field>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label={t("org.drawer.dept")}>
+          <Select
+            value={deptId}
+            onChange={(next) => {
+              // 切换部门后，原上级若不在新部门（含下级部门）中则清空
+              const scope = collectUnitScope(orgSummary, next);
+              const managerStillValid =
+                Boolean(next) &&
+                Boolean(managerId) &&
+                Boolean(
+                  orgSummary?.employees.some(
+                    (candidate) =>
+                      candidate.id === managerId &&
+                      Boolean(candidate.orgUnitId) &&
+                      scope.has(candidate.orgUnitId!),
+                  ),
+                );
+              update({
+                orgUnitId: next || null,
+                ...(managerStillValid ? {} : { managerId: null }),
+              });
+            }}
+            options={deptOptions}
+            placeholder={t("org.drawer.dept")}
+            aria-label={t("org.drawer.dept")}
+            className="ui-ring h-control-lg w-full rounded-lg bg-input-bg px-2.5 text-text ui-type-body"
+            minMenuWidth={220}
+          />
+        </Field>
+        <Field label={t("org.drawer.manager")}>
+          <Select
+            value={managerId}
+            onChange={(next) => update({ managerId: next || null })}
+            options={managerOptions}
+            disabled={!deptId}
+            placeholder={t("org.dept.managerPlaceholder")}
+            aria-label={t("org.drawer.manager")}
+            className="ui-ring h-control-lg w-full rounded-lg bg-input-bg px-2.5 text-text ui-type-body disabled:opacity-50"
+            minMenuWidth={220}
           />
         </Field>
       </div>

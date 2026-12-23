@@ -296,6 +296,23 @@ export const ipc = {
     call("group:clearHistory", { groupId }),
   deleteGroup: (groupId: string) => call("group:delete", { groupId }),
 
+  // === 智能组织 ===
+  getOrg: () => call("org:get"),
+  createOrgCompany: (name: string) => call("org:createCompany", { name }),
+  updateOrgCompany: (input: { name: string }) =>
+    call("org:updateCompany", input),
+  createOrgUnit: (name: string, parentId: string) =>
+    call("org:createUnit", { name, parentId }),
+  updateOrgUnit: (input: { id: string; name: string; parentId: string }) =>
+    call("org:updateUnit", input),
+  deleteOrgUnit: (id: string) => call("org:deleteUnit", { id }),
+  placeOrgEmployee: (
+    employeeId: string,
+    orgUnitId: string | null,
+    managerId: string | null,
+  ) =>
+    call("org:placeEmployee", { employeeId, orgUnitId, managerId }),
+
   // === 原生对话框 ===
   pickDirectory: () => call("dialog:pickDirectory"),
   pickFiles: () => call("dialog:pickFiles"),

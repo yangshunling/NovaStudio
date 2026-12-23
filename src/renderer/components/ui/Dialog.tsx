@@ -12,9 +12,17 @@
  *       <Button variant="primary" loading={saving}>保存</Button>
  *     </DialogActions>
  *   </Dialog>
+ *
+ * 内容较长的表单请把操作按钮放进 footer（通常就是 <DialogActions>），
+ * 标题栏与底部操作区固定，只有中间内容区滚动：
+ *
+ *   <Dialog open={open} onClose={close} title="编辑" footer={<DialogActions>…</DialogActions>}>
+ *     …表单内容…
+ *   </Dialog>
  */
 
 import type { CSSProperties, ReactNode } from "react";
+import { cn } from "../../lib/cn";
 import { Modal, ModalHeader } from "./Modal";
 
 /** 对话框宽度档位：sm=表单确认 / md=普通表单 / lg=复杂表单 / xl=全屏内容 */
@@ -45,6 +53,8 @@ interface DialogProps {
   headerClassName?: string;
   /** 外层固定容器的层级类名，透传给 Modal */
   overlayClassName?: string;
+  /** 底部固定操作区（如 <DialogActions>）；传入后标题栏与底部固定，中间内容区滚动 */
+  footer?: ReactNode;
   children: ReactNode;
 }
 
@@ -59,8 +69,10 @@ export function Dialog({
   description,
   headerClassName,
   overlayClassName,
+  footer,
   children,
 }: DialogProps) {
+  const scrollBody = footer !== undefined;
   return (
     <Modal
       open={open}
@@ -69,19 +81,37 @@ export function Dialog({
       widthClass={widthClass ?? DIALOG_WIDTHS[width]}
       size={size}
       overlayClassName={overlayClassName}
+      className={scrollBody ? "overflow-hidden" : undefined}
     >
-      <div className="p-section">
+      <div
+        className={cn(
+          "p-section",
+          scrollBody && "flex min-h-0 flex-1 flex-col",
+        )}
+      >
         <ModalHeader
           title={title}
           onClose={requestClose ?? onClose}
-          className={headerClassName ?? "mb-4"}
+          className={cn(
+            headerClassName ?? "mb-4",
+            scrollBody && "shrink-0",
+          )}
         />
         {description && (
           <p className="mb-4 ui-type-body text-text-muted">
             {description}
           </p>
         )}
-        {children}
+        {scrollBody ? (
+          <>
+            <div className="-mr-1 min-h-0 flex-1 overflow-y-auto pr-1">
+              {children}
+            </div>
+            <div className="shrink-0">{footer}</div>
+          </>
+        ) : (
+          children
+        )}
       </div>
     </Modal>
   );

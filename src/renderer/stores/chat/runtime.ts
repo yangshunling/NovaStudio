@@ -242,6 +242,7 @@ export function createRuntimeActions(
         data.sessionId,
         data.employeeId,
         data.snapshot ?? null,
+        data.handoff ?? null,
       );
       eventBatcher.beginNewMessage(data.sessionId);
     },

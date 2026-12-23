@@ -208,30 +208,6 @@ npm run package:linux # Package the Linux AppImage / deb into release/
 | Memory & settings | [Agent Memory System](docs/design/21-Agent记忆系统.md) · [Settings and Agent Configuration](docs/design/22-设置与Agent配置.md) |
 | Engineering safeguards | [Security and Data Isolation](docs/design/23-安全与数据隔离.md) · [Build, Packaging, Release, and Updates](docs/design/24-构建打包发布与更新.md) · [Testing and Quality Assurance](docs/design/25-测试与质量保障.md) |
 
-## Roadmap
-
-> Menu names match the app sidebar. Items marked "Planned" are exploratory and do not imply a release commitment.
-
-| Menu | Description | Status |
-|---|---|---|
-| Sessions | Parallel multi-session workspace with streaming output, tool permissions, images, and history replay | ✅ |
-| Workspace | File tree, Git changes, and terminal | ✅ |
-| To-dos | To-dos and weekly reports | ✅ |
-| Workflows | Visual editor, parallel branches, human review, multi-instance runs, and resume | ✅ |
-| Triggers | Scheduled and event-based triggers | ✅ |
-| Automation | Unattended execution with a task board | ✅ |
-| MCP | Unified management of stdio / HTTP / SSE services | ✅ |
-| SKILL | Create, edit, and manage global skills | ✅ |
-| Prompts | Save frequently used instructions and reference them with `@` | ✅ |
-| Knowledge Base | Organize Markdown files in folders, retrieve on demand, and inject into context | ✅ |
-| Digital Employees | Reusable personas bound to MCP, Skill, and knowledge bases | ✅ |
-| Agent Config | Detect local CLI and configure connection and models | ✅ |
-| Memory | Global, project, and employee memory: maintained in the Memory page, auto-captured from conversations | ✅ |
-| Usage | Local usage ledger, multi-dimensional statistics, and Excel export | ✅ |
-| Delivery | Windows / macOS / Linux packages, CI releases, and update checks | ✅ |
-| Digital Teams | Coordinator dispatch, employees working in sequence with shared context and workspace | ✅ |
-| Intelligent organization | Team structure and routing rules that automate recurring work | Planned |
-
 ## Community & Support
 
 - **WeChat**: Scan the QR code to add the author on WeChat for feedback or a chat.

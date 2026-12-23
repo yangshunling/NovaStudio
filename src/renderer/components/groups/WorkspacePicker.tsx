@@ -6,9 +6,11 @@
  * 定位、键盘、Esc、外部点击、焦点归还全部由 Select（Radix Select）负责。
  */
 
+import { useEffect } from "react";
 import { Folder } from "lucide-react";
-import { shortPath } from "../../lib/utils";
+import { shortPath, toMessage } from "../../lib/utils";
 import { useChatStore } from "../../stores/chat";
+import { toast } from "../../stores/toast";
 import { useT } from "../../i18n";
 import { Select, type SelectOption } from "../ui/Select";
 
@@ -41,6 +43,13 @@ export function WorkspacePicker({
 }: WorkspacePickerProps) {
   const t = useT();
   const projects = useChatStore((s) => s.projects);
+  const loadProjects = useChatStore((s) => s.loadProjects);
+
+  // 弹窗打开（本组件挂载）时刷新工作区列表：
+  // 首屏加载可能尚未完成或失败，避免下拉误报「还没有工作区」
+  useEffect(() => {
+    void loadProjects().catch((err) => toast.error(toMessage(err), 5000));
+  }, [loadProjects]);
 
   // 团队必须绑定工作区：不提供「不使用工作区」选项
   const options: SelectOption[] = projects.map((project) => ({

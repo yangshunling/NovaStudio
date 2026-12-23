@@ -42,6 +42,10 @@ export interface DigitalEmployeeDraft {
   skills: EmployeeSkill[];
   knowledgeBases: EmployeeKnowledge[];
   enabled: boolean;
+  /** 所属组织节点 id；null 表示尚未归属任何组织（待归属员工） */
+  orgUnitId: string | null;
+  /** 直接上级员工 id；null 表示无上级（顶层） */
+  managerId: string | null;
 }
 
 /** 持久化后的数字员工 */

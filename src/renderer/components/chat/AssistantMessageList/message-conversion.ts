@@ -96,7 +96,9 @@ export function toThreadMessage(message: Message, streaming: boolean): ThreadMes
      * 只有「确实记录过」才写这个键：undefined 要留给渲染时回退到会话绑定，
      * 直接写成 null 会被误读成「当时就没用员工」。
      */
-    ...(message.employeeId !== undefined || message.meta?.groupActor
+    ...(message.employeeId !== undefined ||
+    message.meta?.groupActor ||
+    message.meta?.groupHandoff
       ? {
           metadata: {
             custom: {
@@ -105,6 +107,9 @@ export function toThreadMessage(message: Message, streaming: boolean): ThreadMes
                 : {}),
               ...(message.meta?.groupActor
                 ? { groupActor: message.meta.groupActor }
+                : {}),
+              ...(message.meta?.groupHandoff
+                ? { groupHandoff: message.meta.groupHandoff }
                 : {}),
             },
           },

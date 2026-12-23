@@ -27,7 +27,8 @@ export const base: Record<BaseTranslationKey, string> = {
   "app.errors.loadAutomationTasks":
     "自動化タスクの読み込みに失敗しました。しばらくしてから再試行してください",
 
-  "sidebar.groups.workbench": "ワークベンチ",
+  "sidebar.groups.workbench": "個人",
+  "sidebar.groups.org": "組織",
   "sidebar.groups.automation": "自動化",
   "sidebar.groups.assets": "アセット",
   "sidebar.groups.agent": "ランタイム",

@@ -27,7 +27,8 @@ export const base: Record<BaseTranslationKey, string> = {
   "app.errors.loadAutomationTasks":
     "Не удалось загрузить задачи автоматизации. Повторите попытку позже.",
 
-  "sidebar.groups.workbench": "Рабочий стол",
+  "sidebar.groups.workbench": "Личное",
+  "sidebar.groups.org": "Организация",
   "sidebar.groups.automation": "Автоматизация",
   "sidebar.groups.assets": "Ресурсы",
   "sidebar.groups.agent": "Среда выполнения",

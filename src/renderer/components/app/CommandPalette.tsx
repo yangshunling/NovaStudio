@@ -22,6 +22,7 @@ import {
   MessageSquare,
   MessagesSquare,
   MessageSquareText,
+  Network,
   Plug,
   Plus,
   Settings,
@@ -92,6 +93,12 @@ export function CommandPalette({
         "shell.commandPalette.nav.groups.hint",
         MessagesSquare,
         "groups",
+      ],
+      [
+        "shell.commandPalette.nav.organization.label",
+        "shell.commandPalette.nav.organization.hint",
+        Network,
+        "organization",
       ],
       [
         "shell.commandPalette.nav.workspaces.label",

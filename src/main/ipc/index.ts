@@ -30,6 +30,7 @@ import { t } from "../i18n";
 import { registerAgentHandlers } from "./handlers/agent";
 import { registerSessionHandlers } from "./handlers/session";
 import { registerGroupHandlers } from "./handlers/group";
+import { registerOrgHandlers } from "./handlers/org";
 import { registerProjectHandlers } from "./handlers/project";
 import { registerSettingsHandlers } from "./handlers/settings";
 import { registerDialogHandlers } from "./handlers/dialog";
@@ -212,6 +213,7 @@ export function initIpcHandlers(window: BrowserWindow): void {
   registerAgentHandlers(service);
   registerSessionHandlers(service);
   registerGroupHandlers(service);
+  registerOrgHandlers();
   registerProjectHandlers(service, runner);
   registerSettingsHandlers();
   registerDialogHandlers();
