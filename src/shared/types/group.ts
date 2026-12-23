@@ -57,6 +57,26 @@ interface GroupEventMeta {
   employeeId: string;
 }
 
+/** 智能组织消息里的流转双方快照（employeeId 为 null 表示用户） */
+export interface GroupHandoffParty {
+  employeeId: string | null;
+  name: string;
+  role: string;
+}
+
+/**
+ * 智能组织会话里的层级流转标签：
+ * - assign：上级 / 协调者委派或分派给成员；
+ * - report：成员向直接上级汇报；
+ * - complete：顶层领导完成团队汇总，交还协调者收尾；
+ * - deliver：协调者向用户汇总交付。
+ */
+export interface GroupHandoffMeta {
+  kind: "assign" | "report" | "complete" | "deliver";
+  from: GroupHandoffParty;
+  to: GroupHandoffParty | null;
+}
+
 /**
  * 通用助手在群聊里的分派消息（渲染层派生的合成消息，不落库）。
  * - routing：正在判断交给谁；
@@ -78,6 +98,8 @@ export interface MessageMeta {
   groupActor?: GroupMemberSnapshot;
   /** 仅渲染层合成的分派消息使用，不写入数据库 */
   groupDelegation?: GroupDelegationMeta;
+  /** 智能组织会话的层级流转标签（委派 / 汇报 / 汇总） */
+  groupHandoff?: GroupHandoffMeta;
 }
 
 /** 持久化的群记录（不含成员与会话） */
@@ -87,6 +109,8 @@ export interface Group {
   agentId: string;
   /** 团队章程：用户自定义的团队规则，会注入群聊系统提示词 */
   charter: string;
+  /** 非空表示这是组织会话（公司全员群），值为公司根节点 id */
+  orgId: string | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -98,6 +122,8 @@ export interface GroupSummary {
   agentId: string;
   /** 团队章程：用户自定义的团队规则，空串表示未设置 */
   charter: string;
+  /** 非空表示这是组织会话（公司全员群），值为公司根节点 id */
+  orgId: string | null;
   /** 群对应的共享会话 */
   session: Session;
   /** 成员（不含固定在场的通用助手） */

@@ -16,6 +16,7 @@ import type {
   AgentEvent,
   DisplayReference,
   GroupAssignmentMeta,
+  GroupHandoffMeta,
   GroupMemberSnapshot,
   InputImage,
   Message,
@@ -108,6 +109,11 @@ export class QueueCoordinator {
     string,
     GroupMemberSnapshot | null
   >();
+  /** 智能组织：本轮层级流转标签（写入流式消息 meta） */
+  private readonly activeHandoffBySession = new Map<
+    string,
+    GroupHandoffMeta | null
+  >();
 
   /**
    * 首条消息创建会话的并发闸门。
@@ -148,9 +154,15 @@ export class QueueCoordinator {
     return this.activeEmployeeSnapshotBySession.get(sessionId) ?? null;
   }
 
+  /** 智能组织：本轮层级流转标签（随流式消息一起带上） */
+  getActiveHandoff(sessionId: string): GroupHandoffMeta | null {
+    return this.activeHandoffBySession.get(sessionId) ?? null;
+  }
+
   clearActiveEmployee(sessionId: string): void {
     this.activeEmployeeBySession.delete(sessionId);
     this.activeEmployeeSnapshotBySession.delete(sessionId);
+    this.activeHandoffBySession.delete(sessionId);
   }
 
   /** 路由结论 / 发送开始时更新本轮回答者与其展示快照 */
@@ -158,10 +170,13 @@ export class QueueCoordinator {
     sessionId: string,
     employeeId: string | null,
     snapshot?: GroupMemberSnapshot | null,
+    handoff?: GroupHandoffMeta | null,
   ): void {
     this.activeEmployeeBySession.set(sessionId, employeeId);
     if (snapshot) this.activeEmployeeSnapshotBySession.set(sessionId, snapshot);
     else this.activeEmployeeSnapshotBySession.delete(sessionId);
+    if (handoff) this.activeHandoffBySession.set(sessionId, handoff);
+    else this.activeHandoffBySession.delete(sessionId);
   }
 
   hasReplayRequest(sessionId: string): boolean {

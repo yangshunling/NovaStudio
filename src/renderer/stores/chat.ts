@@ -83,6 +83,7 @@ eventBatcher = createEventBatcher({
   getActiveEmployeeId: (sessionId) => coordinator.getActiveEmployeeId(sessionId),
   getActiveEmployeeSnapshot: (sessionId) =>
     coordinator.getActiveEmployeeSnapshot(sessionId),
+  getActiveHandoff: (sessionId) => coordinator.getActiveHandoff(sessionId),
 });
 
 /**

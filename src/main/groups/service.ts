@@ -87,6 +87,7 @@ function buildGroupSummary(
     name: group.name,
     agentId: group.agentId,
     charter: group.charter,
+    orgId: group.orgId,
     session,
     members: listGroupMembers(ctx, group.id),
     lastMessage: getLastMessagePreview(ctx, session.id),
@@ -103,9 +104,18 @@ function requireGroupSummary(ctx: DbContext, groupId: string): GroupSummary {
   return summary;
 }
 
-/** 按会话最近活动时间倒序列出全部群摘要（会话 / 成员 / 预览各一次批量查询） */
+/** 按群 id 取摘要（供智能组织读取公司组织会话）；不存在返回 null */
+export function getGroupSummaryById(
+  ctx: DbContext,
+  groupId: string,
+): GroupSummary | null {
+  const group = getGroup(ctx, groupId);
+  return group ? buildGroupSummary(ctx, group) : null;
+}
+
+/** 按会话最近活动时间倒序列出全部普通团队（组织会话在智能组织页单独展示） */
 export function listGroupSummaries(ctx: DbContext): GroupSummary[] {
-  const groups = listGroupRows(ctx);
+  const groups = listGroupRows(ctx).filter((group) => !group.orgId);
   if (groups.length === 0) return [];
 
   const sessionsByGroup = listGroupSessions(ctx);
@@ -130,6 +140,7 @@ export function listGroupSummaries(ctx: DbContext): GroupSummary[] {
       name: group.name,
       agentId: group.agentId,
       charter: group.charter,
+      orgId: group.orgId,
       session,
       members: membersByGroup.get(group.id) ?? [],
       lastMessage: previews.get(session.id) ?? null,
@@ -147,6 +158,8 @@ interface CreateGroupInput {
   employeeIds: string[];
   /** 团队章程（选填） */
   charter?: string;
+  /** 非空表示直接创建组织会话（公司根节点 id） */
+  orgId?: string;
 }
 
 /** 新建群：写入群、成员与共享会话，并提前物化通用助手运行时 */
@@ -195,6 +208,7 @@ export async function createGroupWorkspace(
     name,
     agentId: input.agentId,
     charter,
+    orgId: input.orgId ?? null,
   });
   const session = createSession(
     ctx,

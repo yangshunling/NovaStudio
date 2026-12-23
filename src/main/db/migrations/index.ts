@@ -14,6 +14,9 @@ import { plainChatDefaultAnswererMigration } from "./006-plain-chat-default-answ
 import { messagePreviewMigration } from "./007-message-preview";
 import { usageGroupSourceMigration } from "./008-usage-group-source";
 import { groupCharterMigration } from "./009-group-charter";
+import { organizationMigration } from "./010-organization";
+import { dropDefaultOrgMigration } from "./011-drop-default-org";
+import { defaultCompanyMigration } from "./012-default-company";
 import type { Migration } from "./types";
 
 export const MIGRATIONS: readonly Migration[] = [
@@ -26,6 +29,9 @@ export const MIGRATIONS: readonly Migration[] = [
   messagePreviewMigration,
   usageGroupSourceMigration,
   groupCharterMigration,
+  organizationMigration,
+  dropDefaultOrgMigration,
+  defaultCompanyMigration,
 ];
 
 export { runMigrations } from "./runner";

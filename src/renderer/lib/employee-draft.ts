@@ -20,5 +20,7 @@ export function toEmployeeDraft(
     skills: employee.skills,
     knowledgeBases: employee.knowledgeBases ?? [],
     enabled: employee.enabled,
+    orgUnitId: employee.orgUnitId ?? null,
+    managerId: employee.managerId ?? null,
   };
 }

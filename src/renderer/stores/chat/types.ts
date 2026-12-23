@@ -3,6 +3,7 @@ import type {
   AgentEvent,
   DisplayReference,
   GroupAssignmentMeta,
+  GroupHandoffMeta,
   GroupMemberSnapshot,
   InputImage,
   Message,
@@ -17,6 +18,7 @@ import type { SessionUsage } from "./usage";
 type ViewMode =
   | "chat"
   | "groups"
+  | "organization"
   | "todos"
   | "automation"
   | "employees"
@@ -224,6 +226,7 @@ export interface ChatActions {
     sessionId: string;
     employeeId: string | null;
     snapshot?: GroupMemberSnapshot | null;
+    handoff?: GroupHandoffMeta | null;
   }) => void;
 }
 

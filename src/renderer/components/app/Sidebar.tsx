@@ -41,6 +41,7 @@ import {
   MessageSquare,
   MessagesSquare,
   MessageSquareText,
+  Network,
   PanelLeftClose,
   PanelLeftOpen,
   Plug,
@@ -531,7 +532,7 @@ export function Sidebar({
           collapsed ? "ui-scroll-hidden" : ""
         }`}
       >
-        {/* 工作台分组：日常直接使用的对话与工作入口 */}
+        {/* 个人分组：日常直接使用的对话与工作入口 */}
         <SidebarGroup
           label={tr("sidebar.groups.workbench")}
           color="bg-hue-amber"
@@ -575,6 +576,44 @@ export function Sidebar({
             }
           />
           <SidebarItem
+            icon={<ListTodo className="h-4 w-4 shrink-0" />}
+            label={tr("sidebar.items.todos")}
+            collapsed={collapsed}
+            active={viewMode === "todos"}
+            onClick={() => setViewMode("todos")}
+            dot={pendingTodos > 0 ? "accent" : undefined}
+            hint={
+              pendingTodos > 0
+                ? tr("sidebar.hints.todosPending", { count: pendingTodos })
+                : undefined
+            }
+            trailing={
+              pendingTodos > 0 ? (
+                <span className="ui-count-badge" data-tone="accent">
+                  {pendingTodos}
+                </span>
+              ) : null
+            }
+          />
+        </div>
+
+        {/* 组织分组：员工、团队与组织结构互相联动 */}
+        <SidebarGroup
+          label={tr("sidebar.groups.org")}
+          color="bg-hue-teal"
+          collapsed={collapsed}
+        />
+        <div
+          className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
+        >
+          <SidebarItem
+            icon={<Users className="h-4 w-4 shrink-0" />}
+            label={tr("sidebar.items.employees")}
+            collapsed={collapsed}
+            active={viewMode === "employees"}
+            onClick={() => setViewMode("employees")}
+          />
+          <SidebarItem
             icon={<MessagesSquare className="h-4 w-4 shrink-0" />}
             label={tr("sidebar.items.groups")}
             collapsed={collapsed}
@@ -598,31 +637,11 @@ export function Sidebar({
             }
           />
           <SidebarItem
-            icon={<FolderKanban className="h-4 w-4 shrink-0" />}
-            label={tr("sidebar.items.workspaces")}
+            icon={<Network className="h-4 w-4 shrink-0" />}
+            label={tr("sidebar.items.organization")}
             collapsed={collapsed}
-            active={viewMode === "workspaces"}
-            onClick={() => setViewMode("workspaces")}
-          />
-          <SidebarItem
-            icon={<ListTodo className="h-4 w-4 shrink-0" />}
-            label={tr("sidebar.items.todos")}
-            collapsed={collapsed}
-            active={viewMode === "todos"}
-            onClick={() => setViewMode("todos")}
-            dot={pendingTodos > 0 ? "accent" : undefined}
-            hint={
-              pendingTodos > 0
-                ? tr("sidebar.hints.todosPending", { count: pendingTodos })
-                : undefined
-            }
-            trailing={
-              pendingTodos > 0 ? (
-                <span className="ui-count-badge" data-tone="accent">
-                  {pendingTodos}
-                </span>
-              ) : null
-            }
+            active={viewMode === "organization"}
+            onClick={() => setViewMode("organization")}
           />
         </div>
 
@@ -680,7 +699,7 @@ export function Sidebar({
           />
         </div>
 
-        {/* 资产分组：可复用的能力与角色，数字员工由前面几类能力拼装而成 */}
+        {/* 资产分组：可复用的能力，供组织分组里的数字员工拼装使用 */}
         <SidebarGroup
           label={tr("sidebar.groups.assets")}
           color="bg-hue-moss"
@@ -689,6 +708,13 @@ export function Sidebar({
         <div
           className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
         >
+          <SidebarItem
+            icon={<FolderKanban className="h-4 w-4 shrink-0" />}
+            label={tr("sidebar.items.workspaces")}
+            collapsed={collapsed}
+            active={viewMode === "workspaces"}
+            onClick={() => setViewMode("workspaces")}
+          />
           <SidebarItem
             icon={<Plug className="h-4 w-4 shrink-0" />}
             label={tr("sidebar.items.mcp")}
@@ -716,13 +742,6 @@ export function Sidebar({
             collapsed={collapsed}
             active={viewMode === "knowledge"}
             onClick={() => setViewMode("knowledge")}
-          />
-          <SidebarItem
-            icon={<Users className="h-4 w-4 shrink-0" />}
-            label={tr("sidebar.items.employees")}
-            collapsed={collapsed}
-            active={viewMode === "employees"}
-            onClick={() => setViewMode("employees")}
           />
         </div>
 

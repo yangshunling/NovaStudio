@@ -27,7 +27,8 @@ export const base: Record<BaseTranslationKey, string> = {
   "app.errors.loadAutomationTasks":
     "Failed to load automation tasks. Please try again later.",
 
-  "sidebar.groups.workbench": "Workbench",
+  "sidebar.groups.workbench": "Personal",
+  "sidebar.groups.org": "Organization",
   "sidebar.groups.automation": "Automation",
   "sidebar.groups.assets": "Assets",
   "sidebar.groups.agent": "Runtime",

@@ -10,6 +10,7 @@ import { shell } from "./shell.ts";
 import { base } from "./base.ts";
 import { memory } from "./memory.ts";
 import { groups } from "./groups.ts";
+import { org } from "./org.ts";
 
 /** English dictionary. Keys are type-checked against zh-CN per module. */
 export const en: Record<TranslationKey, string> = {
@@ -24,4 +25,5 @@ export const en: Record<TranslationKey, string> = {
   ...shell,
   ...memory,
   ...groups,
+  ...org,
 };

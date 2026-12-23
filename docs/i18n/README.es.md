@@ -208,30 +208,6 @@ npm run package:linux # Empaquetar AppImage / deb de Linux en release/
 | Memoria y configuración | [Sistema de memoria del Agent](../design/21-Agent记忆系统.md) · [Configuración y ajustes de Agent](../design/22-设置与Agent配置.md) |
 | Garantía de ingeniería | [Seguridad y aislamiento de datos](../design/23-安全与数据隔离.md) · [Compilación, empaquetado, publicación y actualizaciones](../design/24-构建打包发布与更新.md) · [Pruebas y garantía de calidad](../design/25-测试与质量保障.md) |
 
-## Hoja de ruta
-
-> Los nombres de menú coinciden con la barra lateral. Los elementos marcados como «Planificado» son orientativos y no suponen un compromiso de versión.
-
-| Menú | Descripción | Estado |
-|---|---|---|
-| Sesiones | Sesiones paralelas con salida en streaming, permisos de herramientas, imágenes y reproducción del historial | ✅ |
-| Espacio de trabajo | Árbol de archivos, cambios de Git y terminal | ✅ |
-| Tareas pendientes | Pendientes e informes semanales | ✅ |
-| Flujos de trabajo | Editor visual, ramas paralelas, revisión humana, ejecuciones de varias instancias y reanudación | ✅ |
-| Disparadores | Disparadores programados y basados en eventos | ✅ |
-| Automatización | Ejecución desatendida con tablero de tareas | ✅ |
-| MCP | Gestión unificada de servicios stdio / HTTP / SSE | ✅ |
-| SKILL | Crear, editar y gestionar skills globales | ✅ |
-| Prompts | Guarda instrucciones frecuentes y referéncialas con @ en el cuadro de entrada | ✅ |
-| Base de conocimiento | Organiza materiales Markdown en carpetas, recupera bajo demanda e inyecta en el contexto | ✅ |
-| Empleados digitales | Personas reutilizables con MCP, Skill y bases de conocimiento vinculados | ✅ |
-| Configuración del agente | Detecta el CLI local y configura conexión y modelos | ✅ |
-| Memoria | Memoria global, de proyecto y de empleado: gestión en la página de memoria y captura automática de conversaciones | ✅ |
-| Uso | Libro de uso local, estadísticas multidimensionales y exportación a Excel | ✅ |
-| Entrega | Paquetes para Windows / macOS / Linux, lanzamientos con CI y comprobación de actualizaciones | ✅ |
-| Equipos digitales | El coordinador asigna y varios empleados colaboran por turnos con contexto y espacio de trabajo compartidos | ✅ |
-| Organización inteligente | Estructura de equipo y reglas de asignación para automatizar el trabajo recurrente | Planificado |
-
 ## Comunidad y soporte
 
 - **WeChat**: escanea el código QR para añadir al autor en WeChat y enviar comentarios o charlar.

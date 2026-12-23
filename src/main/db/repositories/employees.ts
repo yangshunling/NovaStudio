@@ -101,6 +101,8 @@ function rowToDigitalEmployee(row: any): DigitalEmployee {
     skills: normalizeEmployeeSkills(row.skills_json),
     knowledgeBases: normalizeEmployeeKnowledge(row.knowledge_json ?? "[]"),
     enabled: !!row.enabled,
+    orgUnitId: row.org_unit_id ?? null,
+    managerId: row.manager_id ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -118,6 +120,8 @@ function employeeParams(draft: DigitalEmployeeDraft): unknown[] {
     JSON.stringify(draft.skills),
     JSON.stringify(draft.knowledgeBases ?? []),
     draft.enabled ? 1 : 0,
+    draft.orgUnitId ?? null,
+    draft.managerId ?? null,
   ];
 }
 
@@ -140,8 +144,8 @@ export function createDigitalEmployee(ctx: DbContext, draft: DigitalEmployeeDraf
     `INSERT INTO digital_employees (
       id, name, role, description, avatar,
       system_prompt, mcp_servers_json, skills_json, knowledge_json,
-      enabled, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      enabled, org_unit_id, manager_id, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(id, ...employeeParams(draft), now, now);
   return getDigitalEmployee(ctx, id)!;
 }
@@ -155,7 +159,7 @@ export function updateDigitalEmployee(ctx: DbContext,
       `UPDATE digital_employees SET
         name = ?, role = ?, description = ?, avatar = ?,
         system_prompt = ?, mcp_servers_json = ?, skills_json = ?, knowledge_json = ?,
-        enabled = ?, updated_at = ?
+        enabled = ?, org_unit_id = ?, manager_id = ?, updated_at = ?
       WHERE id = ?`,
     )
     .run(...employeeParams(draft), Date.now(), id);
@@ -164,6 +168,28 @@ export function updateDigitalEmployee(ctx: DbContext,
 
 export function deleteDigitalEmployee(ctx: DbContext, id: string): void {
   ctx.prepare("DELETE FROM digital_employees WHERE id = ?").run(id);
+}
+
+/** 员工离开组织架构时，把它直接下属的上级关系释放为顶层 */
+export function releaseEmployeeReports(ctx: DbContext, managerId: string): void {
+  ctx
+    .prepare("UPDATE digital_employees SET manager_id = NULL, updated_at = ? WHERE manager_id = ?")
+    .run(Date.now(), managerId);
+}
+
+/** 只更新员工的所属组织与直接上级（智能组织拖拽 / 抽屉调整归属） */
+export function updateEmployeePlacement(
+  ctx: DbContext,
+  id: string,
+  orgUnitId: string | null,
+  managerId: string | null,
+): DigitalEmployee | null {
+  const info = ctx
+    .prepare(
+      "UPDATE digital_employees SET org_unit_id = ?, manager_id = ?, updated_at = ? WHERE id = ?",
+    )
+    .run(orgUnitId, managerId, Date.now(), id);
+  return info.changes > 0 ? getDigitalEmployee(ctx, id) : null;
 }
 
 /** 只更新员工的 MCP / Skill 引用，避免改动其它字段 */

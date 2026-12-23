@@ -732,7 +732,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
           subtitle={currentProject?.cwd}
           actions={
             <>
-              {isGroupChat && currentGroup && (
+              {isGroupChat && currentGroup && !currentGroup.orgId && (
                 <GroupHeaderActions group={currentGroup} />
               )}
               {/* 面板打开时由面板自身的关闭按钮收起，这里只保留「重新打开」入口 */}
