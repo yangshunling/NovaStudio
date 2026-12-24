@@ -25,6 +25,7 @@ import {
   updateOrgUnitParent,
 } from "../db/repositories/org";
 import type {
+  DigitalEmployee,
   OrgPlacementInput,
   OrgSummary,
 } from "../../shared/types";
@@ -131,7 +132,7 @@ export function deleteOrgUnit(ctx: DbContext, id: string): OrgSummary {
   return getOrgSummary(ctx);
 }
 
-/** 公司改名（同步公司会话标题）；工作区不在公司层绑定；公司不允许删除 */
+/** 公司改名；公司不允许删除 */
 export function updateCompany(ctx: DbContext, rawName: string): OrgSummary {
   const company = getCompany(ctx);
   if (!company) throw new Error(t("org.error.companyMissing"));
@@ -141,17 +142,22 @@ export function updateCompany(ctx: DbContext, rawName: string): OrgSummary {
 }
 
 /**
- * 调整员工的所属组织与直接上级。
+ * 校验员工的归属与汇报线是否合法（不落库）。
  *
- * - orgUnitId = null：移出组织架构（成为待归属员工），同时解除其直接下属的
- *   上级关系（避免出现「上级不在组织里」的悬挂汇报线）；
- * - managerId 必填校验：不能是自己、不能是自己的下属（成环），必须是已归属
- *   组织的员工。
+ * 规则：
+ * - 员工必须存在，orgUnitId 非空时对应部门必须存在；
+ * - orgUnitId = null（移出组织）时不能设置上级；
+ * - 上级必须存在、已归属组织；不能是自己，也不能是自己的下属（沿 manager
+ *   链检测成环）。
  */
-export function placeEmployee(
+export function validateEmployeePlacement(
   ctx: DbContext,
   input: OrgPlacementInput,
-): OrgSummary {
+): {
+  employee: DigitalEmployee;
+  orgUnitId: string | null;
+  managerId: string | null;
+} {
   const employee = getDigitalEmployee(ctx, input.employeeId);
   if (!employee) throw new Error(t("org.error.employeeNotFound"));
 
@@ -174,14 +180,38 @@ export function placeEmployee(
       throw new Error(t("org.error.managerCycle"));
     }
   }
+  return { employee, orgUnitId, managerId };
+}
 
+/**
+ * 校验并写入员工的所属组织与直接上级。
+ *
+ * 归属字段（orgUnitId / managerId）只允许经由这里落库：员工页保存与组织页
+ * 调整共用同一套校验；移出组织时同时解除其直接下属的上级关系（避免出现
+ * 「上级不在组织里」的悬挂汇报线）。
+ * 调用方如需与档案更新保持原子性，可在外层包裹 ctx.transaction。
+ */
+export function applyEmployeePlacement(
+  ctx: DbContext,
+  input: OrgPlacementInput,
+): void {
+  const { employee, orgUnitId, managerId } = validateEmployeePlacement(ctx, input);
   if (!orgUnitId) {
-    ctx.transaction(() => {
-      releaseEmployeeReports(ctx, employee.id);
-      updateEmployeePlacement(ctx, employee.id, null, null);
-    });
-  } else {
-    updateEmployeePlacement(ctx, employee.id, orgUnitId, managerId);
+    releaseEmployeeReports(ctx, employee.id);
   }
+  updateEmployeePlacement(ctx, employee.id, orgUnitId, managerId);
+}
+
+/** 调整员工的所属组织与直接上级，返回最新组织快照 */
+export function placeEmployee(
+  ctx: DbContext,
+  input: OrgPlacementInput,
+): OrgSummary {
+  ctx.transaction(() => applyEmployeePlacement(ctx, input));
   return getOrgSummary(ctx);
+}
+
+/** 员工删除前解除其直接下属的汇报线（避免悬挂上级） */
+export function detachEmployeeReports(ctx: DbContext, employeeId: string): void {
+  releaseEmployeeReports(ctx, employeeId);
 }

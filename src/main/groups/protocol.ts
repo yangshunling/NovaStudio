@@ -19,13 +19,6 @@ import {
 /** 一次用户请求内最多允许连续 @ 接球 / 派活的次数，防止成员之间 ping-pong 死循环 */
 export const MAX_GROUP_DISPATCHES = 8;
 
-/**
- * 智能组织（公司会话）单次请求的步数上限。
- * 层级链式委派（多级领导 + 多下属 + 逐级回报）比扁平群聊长得多，
- * 单独放宽但仍保留上限防止死循环。
- */
-export const ORG_MAX_DISPATCHES = 24;
-
 /** 一次 @ 解析命中的目标：employeeId 为 null 表示通用助手（协调者） */
 export interface MentionTarget {
   employeeId: string | null;
@@ -149,55 +142,5 @@ export function buildCoordinatorReviewPrompt(input: CoordinatorReviewInput): str
       `注意：本轮协作已经达到步数上限（${max} 次），请不要再 @ 任何成员，直接向用户总结当前进展与后续建议，且不要出现 @ 符号。`,
     );
   }
-  return lines.join("\n");
-}
-
-interface OrgReportPromptInput {
-  /** 刚完成工作的直接下属姓名 */
-  subordinateName: string;
-  /** 当前发言的上级姓名 */
-  managerName: string;
-  /** 下属本轮是否没有产出正文 */
-  emptyOutput: boolean;
-}
-
-/**
- * 智能组织：直接下属完成后，宿主唤醒其上级时附带的「下属汇报」提示词。
- * 上级决定继续委派、自己接手还是收尾；完成后无需 @，系统会自动继续向上回传。
- */
-export function buildSubordinateReportPrompt(input: OrgReportPromptInput): string {
-  const lines = [
-    `@${input.managerName} 【下属汇报】你的直接下属「${input.subordinateName}」${
-      input.emptyOutput
-        ? "本轮没有产出有效回复，请判断是重新委派、自己接手，还是向你的上级说明情况。"
-        : "已完成你安排的工作，回复见上一条消息。"
-    }`,
-    "请你作为上级立刻接手，对照任务目标审阅该下属的产出：",
-    "1. 还需要继续推进或拆解下一步时，请以 @直接下属姓名 开头继续委派（只能 @ 你的直接下属），一句话说明任务；",
-    "2. 确认已完成或无需补充时，直接输出你的结论即可，不需要 @ 任何人——系统会自动把你的结果回传给委派给你的上级或协调者。",
-  ];
-  return lines.join("\n");
-}
-
-interface OrgCompletePromptInput {
-  /** 刚完成/交还的成员姓名 */
-  memberName: string;
-  emptyOutput: boolean;
-}
-
-/**
- * 智能组织：组织成员（顶层领导或协调者直接分派的成员）完成后无 @ 可回传时，
- * 唤醒协调者收尾；有直接下属的视为团队汇总完成。
- */
-export function buildOrgCompletePrompt(input: OrgCompletePromptInput): string {
-  const lines = [
-    `@${GROUP_ASSISTANT_NAME} 【组织协作交接】成员「${input.memberName}」${
-      input.emptyOutput
-        ? "本轮没有产出有效回复，请判断是否需要重新分派或向用户说明情况。"
-        : "已结束本轮工作，回复见上一条消息。"
-    }`,
-    "请你作为协调者对照用户最初的目标，结合已完成的产出向用户输出最终总结（结论、关键产物、遗留事项）；",
-    "如果仍确实需要某位成员继续处理，可以 @ 该成员姓名 继续安排；否则直接输出总结，总结中不要出现 @ 符号。",
-  ];
   return lines.join("\n");
 }

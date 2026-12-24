@@ -12,12 +12,14 @@ import {
   Building2,
   Network,
   PenLine,
+  Pin,
+  PinOff,
   Plus,
   Trash2,
   Users,
   X,
 } from "lucide-react";
-import type { GroupSummary } from "@shared/types";
+import type { GroupSummary, GroupType } from "@shared/types";
 import { formatHm } from "@shared/time";
 import { useT } from "../../i18n";
 import { toMessage } from "../../lib/utils";
@@ -28,6 +30,7 @@ import { confirmDialog } from "../../stores/confirm";
 import { toast } from "../../stores/toast";
 import { useContextMenu } from "../../hooks/useContextMenu";
 import { ListPane, ListItem } from "../ui/ListPane";
+import { cn } from "../../lib/cn";
 import { SearchInput } from "../ui/SearchInput";
 import { EmptyState } from "../ui/EmptyState";
 import { IconButton } from "../ui/IconButton";
@@ -41,6 +44,30 @@ import {
   GroupCreateDialog,
   type GroupCreateType,
 } from "./GroupCreateDialog";
+
+const GROUP_TYPE_META: Record<
+  GroupType,
+  {
+    labelKey:
+      | "groups.create.type.company"
+      | "groups.create.type.department"
+      | "groups.create.type.internal";
+    className: string;
+  }
+> = {
+  company: {
+    labelKey: "groups.create.type.company",
+    className: "border-accent/30 bg-accent-soft text-accent-hover",
+  },
+  department: {
+    labelKey: "groups.create.type.department",
+    className: "border-hue-teal/25 bg-hue-teal/10 text-hue-teal",
+  },
+  internal: {
+    labelKey: "groups.create.type.internal",
+    className: "border-border bg-surface-hover/70 text-text-muted",
+  },
+};
 
 export function GroupListPanel({
   onRequestClose,
@@ -57,6 +84,7 @@ export function GroupListPanel({
   const selectGroup = useGroupsStore((s) => s.selectGroup);
   const renameGroup = useGroupsStore((s) => s.renameGroup);
   const deleteGroup = useGroupsStore((s) => s.deleteGroup);
+  const setGroupPinned = useGroupsStore((s) => s.setGroupPinned);
   const streamingBySession = useChatStore((s) => s.streamingBySession);
 
   const [query, setQuery] = useState("");
@@ -80,11 +108,9 @@ export function GroupListPanel({
   }, [loaded, load]);
 
   const filtered = useMemo(() => {
-    // 组织会话挂在智能组织页，不出现在数字团队列表里
-    const teams = groups.filter((group) => !group.orgId);
     const keyword = query.trim().toLowerCase();
-    if (!keyword) return teams;
-    return teams.filter((group) => {
+    if (!keyword) return groups;
+    return groups.filter((group) => {
       return (
         group.name.toLowerCase().includes(keyword) ||
         group.members.some((member) => member.name.toLowerCase().includes(keyword)) ||
@@ -121,6 +147,13 @@ export function GroupListPanel({
     } finally {
       setRenaming(false);
     }
+  };
+
+  /** 置顶后群会跳到列表顶部；失败时提示并保持原状态 */
+  const togglePin = (group: GroupSummary) => {
+    void setGroupPinned(group.id, !group.pinnedAt).catch((err) => {
+      toast.error(toMessage(err), 5000);
+    });
   };
 
   const requestDelete = async (group: GroupSummary) => {
@@ -237,7 +270,25 @@ export function GroupListPanel({
                     leading={
                       <GroupAvatarGrid members={group.members} size={36} />
                     }
-                    title={group.name}
+                    title={
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="min-w-0 truncate">{group.name}</span>
+                        <span
+                          className={cn(
+                            "inline-flex shrink-0 items-center rounded-md border px-1.5 leading-4 ui-type-sub font-medium",
+                            (GROUP_TYPE_META[group.groupType] ?? GROUP_TYPE_META.internal)
+                              .className,
+                          )}
+                        >
+                          {
+                            t(
+                              (GROUP_TYPE_META[group.groupType] ?? GROUP_TYPE_META.internal)
+                                .labelKey,
+                            )
+                          }
+                        </span>
+                      </span>
+                    }
                     subtitle={subtitle}
                     titleAttr={group.name}
                     trailingAlign="title"
@@ -248,17 +299,25 @@ export function GroupListPanel({
                     }}
                     onContextMenu={(event) => openAt(group, event)}
                     trailing={
-                      running ? (
-                        <span className="ui-running-pulse ml-auto flex h-2.5 shrink-0 items-end gap-[2px]">
-                          <i aria-hidden />
-                          <i aria-hidden />
-                          <i aria-hidden />
-                        </span>
-                      ) : (
-                        <span className="ml-auto shrink-0 ui-type-sub tabular-nums text-text-muted">
-                          {formatHm(group.session.updatedAt)}
-                        </span>
-                      )
+                      <span className="ml-auto flex shrink-0 items-center gap-1.5">
+                        {group.pinnedAt !== null && (
+                          <Pin
+                            className="h-3 w-3 shrink-0 text-text-muted"
+                            aria-label={t("groups.list.pinnedLabel")}
+                          />
+                        )}
+                        {running ? (
+                          <span className="ui-running-pulse flex h-2.5 shrink-0 items-end gap-[2px]">
+                            <i aria-hidden />
+                            <i aria-hidden />
+                            <i aria-hidden />
+                          </span>
+                        ) : (
+                          <span className="shrink-0 ui-type-sub tabular-nums text-text-muted">
+                            {formatHm(group.session.updatedAt)}
+                          </span>
+                        )}
+                      </span>
                     }
                   />
                 );
@@ -275,6 +334,19 @@ export function GroupListPanel({
 
       {menu && (
         <MenuPanel onClose={close} x={menu.x} y={menu.y}>
+          <MenuItem
+            icon={menu.value.pinnedAt !== null ? PinOff : Pin}
+            label={
+              menu.value.pinnedAt !== null
+                ? t("groups.action.unpin")
+                : t("groups.action.pin")
+            }
+            onClick={() => {
+              const target = menu.value;
+              close();
+              togglePin(target);
+            }}
+          />
           <MenuItem
             icon={PenLine}
             label={t("groups.action.rename")}

@@ -127,7 +127,7 @@ function SidebarItem({
         onClick={onClick}
         aria-label={accessibleLabel}
         aria-current={active ? "page" : undefined}
-        className={`ui-nav-item relative flex h-9 w-full items-center overflow-hidden rounded-lg ${FONT_BODY} ${
+        className={`ui-nav-item relative flex h-[34px] w-full items-center overflow-hidden rounded-lg ${FONT_BODY} ${
           collapsed ? "gap-0 px-4" : "gap-2.5 px-2"
         } ${
           active
@@ -164,7 +164,7 @@ function SidebarItem({
         {collapsed && (running || dot) && (
           <span
             aria-hidden
-            className={`absolute right-2 top-1.5 rounded-full ${
+            className={`absolute right-2 top-1 rounded-full ${
               running && dot !== "error"
                 ? "ui-breathe h-2 w-2 bg-accent"
                 : dot === "accent"
@@ -203,11 +203,11 @@ function SidebarGroup({
     <div
       className={`px-3 ${PAD_TRANSITION} ${
         collapsed
-          ? "pt-3"
+          ? "pt-2"
           : first
             ? /* 第一组上方没有上一组的内容，单独补足与组间一致的 24px 呼吸 */
-              "pb-2 pt-6"
-            : "pb-2 pt-4"
+              "pb-1 pt-3"
+            : "pb-1 pt-2.5"
       }`}
     >
       {collapsed && !first && (
@@ -215,7 +215,7 @@ function SidebarGroup({
       )}
       <span
         className={`ui-nav-group-label overflow-hidden px-1 ui-type-sub font-medium text-text-muted transition-[max-height,opacity] duration-[var(--c-motion-base)] ${
-          collapsed ? "max-h-0 opacity-0" : "max-h-6 opacity-100"
+          collapsed ? "max-h-0 opacity-0" : "max-h-5 opacity-100"
         }`}
       >
         <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${color}`} />
@@ -540,7 +540,7 @@ export function Sidebar({
           first
         />
         <div
-          className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
+          className={`space-y-0.5 pb-1.5 ${PAD_TRANSITION} ${navPad}`}
         >
           <SidebarItem
             icon={<MessageSquare className="h-4 w-4 shrink-0" />}
@@ -604,7 +604,7 @@ export function Sidebar({
           collapsed={collapsed}
         />
         <div
-          className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
+          className={`space-y-0.5 pb-1.5 ${PAD_TRANSITION} ${navPad}`}
         >
           <SidebarItem
             icon={<Users className="h-4 w-4 shrink-0" />}
@@ -652,7 +652,7 @@ export function Sidebar({
           collapsed={collapsed}
         />
         <div
-          className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
+          className={`space-y-0.5 pb-1.5 ${PAD_TRANSITION} ${navPad}`}
         >
           <SidebarItem
             icon={<Waypoints className="h-4 w-4 shrink-0" />}
@@ -706,7 +706,7 @@ export function Sidebar({
           collapsed={collapsed}
         />
         <div
-          className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
+          className={`space-y-0.5 pb-1.5 ${PAD_TRANSITION} ${navPad}`}
         >
           <SidebarItem
             icon={<FolderKanban className="h-4 w-4 shrink-0" />}
@@ -752,7 +752,7 @@ export function Sidebar({
           collapsed={collapsed}
         />
         <div
-          className={`space-y-1 pb-2 ${PAD_TRANSITION} ${navPad}`}
+          className={`space-y-0.5 pb-1.5 ${PAD_TRANSITION} ${navPad}`}
         >
           <SidebarItem
             icon={
@@ -797,7 +797,7 @@ export function Sidebar({
       {/* 底部：设置入口；Windows 上收起 / 展开按钮也放在这里，避免再占顶部一行 */}
       <div
         className={`relative flex shrink-0 gap-1 border-t border-border ${
-          collapsed ? "flex-col-reverse items-center p-2" : "items-center p-2.5"
+          collapsed ? "flex-col-reverse items-center p-2" : "items-center p-2"
         }`}
       >
         <div className={collapsed ? "w-full" : "min-w-0 flex-1"}>
@@ -819,7 +819,7 @@ export function Sidebar({
                   ? tr("sidebar.bottom.settingsUpdate")
                   : tr("sidebar.bottom.settings")
               }
-              className={`ui-nav-item group relative flex h-9 w-full items-center overflow-hidden rounded-lg ${
+              className={`ui-nav-item group relative flex h-[34px] w-full items-center overflow-hidden rounded-lg ${
                 collapsed ? "gap-0 px-4" : "gap-2.5 px-2 text-left"
               } ${
                 showSettings
@@ -848,7 +848,7 @@ export function Sidebar({
                   <span
                     role="img"
                     aria-label={tr("sidebar.updateAvailable")}
-                    className="absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full bg-error"
+                    className="absolute right-2 top-1 h-1.5 w-1.5 rounded-full bg-error"
                   />
                 </Tooltip>
               )}

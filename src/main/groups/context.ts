@@ -10,17 +10,10 @@
  * - 成员只处理指派给自己的任务，交付清晰的结果，不互相派活。
  */
 
-import type {
-  DigitalEmployee,
-  GroupMemberSummary,
-  OrgUnit,
-  Session,
-} from "../../shared/types";
+import type { GroupMemberSummary, Session } from "../../shared/types";
 import { GROUP_ASSISTANT_NAME } from "../agents/chat-identity";
 import { getDbContext } from "../db/default-context";
 import { getGroup, listGroupMembers } from "../db/repositories/groups";
-import { listDigitalEmployees } from "../db/repositories/employees";
-import { getCompany, listOrgUnits } from "../db/repositories/org";
 
 type GroupPromptRole = "coordinator" | "member";
 
@@ -129,166 +122,6 @@ function composeGroupSection(
     : composeCoordinatorSection(groupName, members, charter);
 }
 
-// ============================================================================
-// 智能组织（公司会话）的系统提示段
-// ============================================================================
-
-interface OrgPromptData {
-  root: OrgUnit;
-  units: OrgUnit[];
-  /** 全部已归属组织的员工（含停用的，用于展示 [已停用]） */
-  employees: DigitalEmployee[];
-  byId: Map<string, DigitalEmployee>;
-}
-
-function loadOrgPromptData(
-  ctx: ReturnType<typeof getDbContext>,
-): OrgPromptData | null {
-  const root = getCompany(ctx);
-  if (!root) return null;
-  const units = listOrgUnits(ctx).filter((unit) => unit.id !== root.id);
-  const employees = listDigitalEmployees(ctx).filter((employee) =>
-    Boolean(employee.orgUnitId),
-  );
-  return {
-    root,
-    units,
-    employees,
-    byId: new Map(employees.map((employee) => [employee.id, employee])),
-  };
-}
-
-/** 员工所属组织的展示名：根节点 -> 公司名，其余 -> 部门名（带父级路径） */
-function orgDeptLabel(org: OrgPromptData, employee: DigitalEmployee): string {
-  if (!employee.orgUnitId || employee.orgUnitId === org.root.id) {
-    return org.root.name;
-  }
-  const names: string[] = [];
-  let cur = org.units.find((unit) => unit.id === employee.orgUnitId);
-  const seen = new Set<string>();
-  while (cur && !seen.has(cur.id)) {
-    seen.add(cur.id);
-    names.unshift(cur.name);
-    cur = cur.parentId === org.root.id
-      ? undefined
-      : org.units.find((unit) => unit.id === cur?.parentId);
-  }
-  return names.join(" / ") || org.root.name;
-}
-
-/** 按汇报线缩进渲染组织架构；同时展示每个成员的所属部门 */
-function orgTreeRoster(org: OrgPromptData): string {
-  const children = new Map<string, DigitalEmployee[]>();
-  const roots: DigitalEmployee[] = [];
-  for (const employee of org.employees) {
-    const parent =
-      employee.managerId && employee.managerId !== employee.id
-        ? org.byId.get(employee.managerId)
-        : undefined;
-    if (!parent) roots.push(employee);
-    else {
-      if (!children.has(parent.id)) children.set(parent.id, []);
-      children.get(parent.id)!.push(employee);
-    }
-  }
-  const lines: string[] = [];
-  const render = (employee: DigitalEmployee, depth: number): void => {
-    const role = employee.role ? `（${employee.role}` : "（";
-    const dept = orgDeptLabel(org, employee);
-    const desc = employee.description.replace(/\s+/g, " ").trim();
-    const shortDesc = desc.length > 120 ? `${desc.slice(0, 120)}…` : desc;
-    const status = employee.enabled ? "" : "［已停用，不可分派］";
-    lines.push(
-      `${"  ".repeat(depth)}- ${employee.name}${role} · ${dept}）${status}${shortDesc ? `：${shortDesc}` : ""}`,
-    );
-    for (const child of children.get(employee.id) ?? []) render(child, depth + 1);
-  };
-  for (const root of roots) render(root, 0);
-  return lines.length > 0 ? lines.join("\n") : "- （暂无已归属组织的成员）";
-}
-
-function composeOrgCoordinatorSection(
-  groupName: string,
-  org: OrgPromptData,
-  charter: string,
-): string {
-  return [
-    `你正在「${groupName}」中担任通用助手（协调者），你的名字是 ${GROUP_ASSISTANT_NAME}。这是一个智能组织（公司）的协作会话，你负责匹配、分派、衔接与汇总，不亲自完成成员职责范围内的专业工作。`,
-    "",
-    "【公司组织架构（按汇报线缩进）】",
-    orgTreeRoster(org),
-    "",
-    "【协调者规则】",
-    "1. 用户每发来一条消息，先对照组织架构与各成员职责，把需求分派给最合适的负责人；优先分派给职责匹配的领导 / 负责人，由他决定亲自处理还是继续向下委派。只有没有合适成员时才由你直接回答。",
-    "2. 分派成员的唯一方式是 @分派：整条回复以 @成员姓名 开头（回复第一个字符就是 @，姓名必须与上方组织架构完全一致，姓名后紧跟一个空格），随后用一句话说明分派理由和明确的下一步任务。",
-    "3. 一次回复只分派一位成员、只安排当前第一步。你可以 @ 任意启用成员，但不要分派［已停用］的成员。",
-    "4. 成员的产出会沿汇报线逐级回到你这里：收到以「【组织协作交接】」开头的提示时，请对照用户最初目标检查产出；确实还需要某位成员继续处理时继续 @ 他，否则直接向用户输出最终总结（结论、关键产物、遗留事项），总结中不要出现 @ 符号。",
-    "5. 不要冒充任何成员；禁止使用子代理（Agent / Task 工具）或任何方式扮演数字员工，所有转交只能通过回复中的 @成员姓名 完成；不要亲自写代码、改文件、执行成员职责范围内的任务。",
-    "",
-    "【协作约定】",
-    "公司会话里所有成员共享同一份对话上下文：你能看到其他成员的全部回复，其他成员也能看到你的分派消息。",
-    `每条用户消息都以「@回答者」开头，标明由谁处理；系统会以「@${GROUP_ASSISTANT_NAME} 【组织协作交接】」或「【下属汇报】」提示交接。`,
-    composeCharterSection(charter),
-  ]
-    .filter((part) => part)
-    .join("\n");
-}
-
-function composeOrgMemberSection(
-  groupName: string,
-  org: OrgPromptData,
-  actorName: string,
-  charter: string,
-): string {
-  const actor =
-    org.employees.find((employee) => employee.name === actorName) ?? null;
-  const manager = actor?.managerId ? org.byId.get(actor.managerId) : undefined;
-  const reports = actor
-    ? org.employees.filter(
-        (employee) => employee.managerId === actor.id && employee.id !== actor.id,
-      )
-    : [];
-  const reportLine =
-    reports.length > 0
-      ? reports
-          .map((employee) => `${employee.name}（${employee.role || "成员"}）`)
-          .join("、")
-      : "无（你不是领导，不能向下委派）";
-  return [
-    `你正在「${groupName}」中作为数字员工「${actorName}」参与智能组织协作。这是一个公司级协作会话，所有成员共享同一份对话上下文。`,
-    "",
-    "【公司组织架构（按汇报线缩进）】",
-    orgTreeRoster(org),
-    "",
-    "【你的位置】",
-    `- 直接上级：${manager ? `${manager.name}（${manager.role || "成员"}）` : "无（你直接向协调者 / 用户负责）"}`,
-    `- 直接下属（可委派对象）：${reportLine}`,
-    "",
-    "【智能组织协作规则】",
-    "1. 你的任务来自：用户直接 @你、通用助手（协调者）的分派，或你的直接上级在回复里对你的 @委派；未指派给你的消息不要抢答，不要替其他成员完成工作。",
-    "2. 收到任务后先判断：自己能完成就直接推进并完整交付；需要下属参与时，在回复中以 @直接下属姓名 委派并说清任务（只能 @ 上方列出的直接下属，平级 / 上级 / 越级下属的 @ 不会被系统识别）。",
-    "3. 完成后正常输出你的最终回复，不需要 @ 任何人——系统会自动把你的结果回传给委派给你的上级，或交由协调者汇总；需要跨部门协助或请示协调者时，可以 @通用助手。",
-    "4. 需要请直接下属继续推进、补充或反驳时，在回复中明确写 @对方姓名，系统会直接把发言权交给对方；只是提到某人时不要加 @，避免误触发。",
-    "5. 不要冒充其他成员；需求描述不清时基于合理假设推进并在回复中说明假设，不要反复等待确认。",
-    "",
-    composeCharterSection(charter),
-  ]
-    .filter((part) => part)
-    .join("\n");
-}
-
-function composeOrgSection(
-  groupName: string,
-  org: OrgPromptData,
-  role: GroupPromptRole,
-  employeeName: string,
-  charter: string,
-): string {
-  return role === "member"
-    ? composeOrgMemberSection(groupName, org, employeeName || "成员", charter)
-    : composeOrgCoordinatorSection(groupName, org, charter);
-}
-
 /** 群会话的系统提示段；非群会话返回空串 */
 export function resolveGroupSection(
   session: Session,
@@ -300,17 +133,6 @@ export function resolveGroupSection(
     const ctx = getDbContext();
     const group = getGroup(ctx, session.groupId);
     if (!group) return "";
-    if (group.orgId) {
-      const org = loadOrgPromptData(ctx);
-      if (!org) return "";
-      return composeOrgSection(
-        group.name,
-        org,
-        role,
-        employeeName ?? "",
-        group.charter,
-      );
-    }
     return composeGroupSection(
       group.name,
       listGroupMembers(ctx, session.groupId),

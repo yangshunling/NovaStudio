@@ -12,6 +12,7 @@ import {
   listGroupSummaries,
   removeMemberFromGroup,
   renameGroupWorkspace,
+  setGroupPinned,
   updateGroupWorkspace,
 } from "../../groups/service";
 import { handle } from "../register";
@@ -45,5 +46,9 @@ export function registerGroupHandlers(service: AgentService): void {
 
   handle("group:delete", ({ groupId }) =>
     deleteGroupWorkspace(getDbContext(), service, groupId),
+  );
+
+  handle("group:setPinned", ({ groupId, pinned }) =>
+    setGroupPinned(getDbContext(), groupId, Boolean(pinned)),
   );
 }

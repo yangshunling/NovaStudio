@@ -281,6 +281,7 @@ export const ipc = {
     agentId: string;
     employeeIds: string[];
     charter?: string;
+    groupType?: "company" | "department" | "internal";
   }) => call("group:create", input),
   renameGroup: (groupId: string, name: string) =>
     call("group:rename", { groupId, name }),
@@ -295,6 +296,8 @@ export const ipc = {
   clearGroupHistory: (groupId: string) =>
     call("group:clearHistory", { groupId }),
   deleteGroup: (groupId: string) => call("group:delete", { groupId }),
+  setGroupPinned: (groupId: string, pinned: boolean) =>
+    call("group:setPinned", { groupId, pinned }),
 
   // === 智能组织 ===
   getOrg: () => call("org:get"),

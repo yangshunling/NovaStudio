@@ -165,6 +165,7 @@ export function GroupCreateDialog({
         agentId,
         employeeIds: [...selected],
         charter: charter.trim(),
+        groupType: activeType,
       });
       onClose();
     } catch (err) {

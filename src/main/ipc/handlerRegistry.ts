@@ -84,6 +84,7 @@ export const HANDLER_REGISTRY = {
   "group:removeMember": "group",
   "group:clearHistory": "group",
   "group:delete": "group",
+  "group:setPinned": "group",
   "org:get": "org",
   "org:createCompany": "org",
   "org:updateCompany": "org",

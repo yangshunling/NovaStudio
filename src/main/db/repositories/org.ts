@@ -8,7 +8,6 @@
 import { randomUUID } from "crypto";
 import type { DbContext } from "../context";
 import type { DigitalEmployee, OrgUnit } from "../../../shared/types";
-import { listDigitalEmployees } from "./employees";
 
 function rowToOrgUnit(row: any): OrgUnit {
   return {
@@ -103,13 +102,6 @@ export function countChildUnits(ctx: DbContext, parentId: string): number {
     .prepare("SELECT COUNT(*) AS n FROM org_units WHERE parent_id = ?")
     .get(parentId) as { n: number } | undefined;
   return Number(row?.n ?? 0);
-}
-
-/** 取全部已归属组织的员工（架构图与公司会话成员的同源集合） */
-export function listOrgEmployees(ctx: DbContext): DigitalEmployee[] {
-  return listDigitalEmployees(ctx).filter((employee) =>
-    Boolean(employee.orgUnitId),
-  );
 }
 
 /** employeeId 是否位于 ancestorId 的汇报链之下（沿 managerId 向上走） */

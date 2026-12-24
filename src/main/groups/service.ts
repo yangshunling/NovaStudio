@@ -14,6 +14,7 @@ import { HEADLESS_PERMISSION_MODE } from "../../shared/permission";
 import type {
   Group,
   GroupSummary,
+  GroupType,
   Message,
   Session,
 } from "../../shared/types";
@@ -31,8 +32,10 @@ import {
   listGroupRows,
   removeGroupMember as removeGroupMemberRow,
   renameGroupRow,
+  setGroupPinned as setGroupPinnedRow,
   updateGroupRow,
 } from "../db/repositories/groups";
+import { sortGroupSummaries } from "./order";
 import { getSetting } from "../db/repositories/settings";
 import {
   clearIngestionsForSession,
@@ -87,7 +90,8 @@ function buildGroupSummary(
     name: group.name,
     agentId: group.agentId,
     charter: group.charter,
-    orgId: group.orgId,
+    groupType: group.groupType,
+    pinnedAt: group.pinnedAt,
     session,
     members: listGroupMembers(ctx, group.id),
     lastMessage: getLastMessagePreview(ctx, session.id),
@@ -104,18 +108,9 @@ function requireGroupSummary(ctx: DbContext, groupId: string): GroupSummary {
   return summary;
 }
 
-/** 按群 id 取摘要（供智能组织读取公司组织会话）；不存在返回 null */
-export function getGroupSummaryById(
-  ctx: DbContext,
-  groupId: string,
-): GroupSummary | null {
-  const group = getGroup(ctx, groupId);
-  return group ? buildGroupSummary(ctx, group) : null;
-}
-
-/** 按会话最近活动时间倒序列出全部普通团队（组织会话在智能组织页单独展示） */
+/** 按会话最近活动时间倒序列出全部团队 */
 export function listGroupSummaries(ctx: DbContext): GroupSummary[] {
-  const groups = listGroupRows(ctx).filter((group) => !group.orgId);
+  const groups = listGroupRows(ctx);
   if (groups.length === 0) return [];
 
   const sessionsByGroup = listGroupSessions(ctx);
@@ -134,20 +129,35 @@ export function listGroupSummaries(ctx: DbContext): GroupSummary[] {
     ctx,
     summaries.map((item) => item.session.id),
   );
-  return summaries
-    .map(({ group, session }): GroupSummary => ({
+  return sortGroupSummaries(
+    summaries.map(({ group, session }): GroupSummary => ({
       id: group.id,
       name: group.name,
       agentId: group.agentId,
       charter: group.charter,
-      orgId: group.orgId,
+    groupType: group.groupType,
+      pinnedAt: group.pinnedAt,
       session,
       members: membersByGroup.get(group.id) ?? [],
       lastMessage: previews.get(session.id) ?? null,
       createdAt: group.createdAt,
       updatedAt: group.updatedAt,
-    }))
-    .sort((a, b) => b.session.updatedAt - a.session.updatedAt);
+    })),
+  );
+}
+
+/**
+ * 置顶 / 取消置顶群：只改 pinned_at，不触碰 updated_at 与会话活跃度。
+ * 群不存在返回 false（渲染层据此提示保存失败）。
+ */
+export function setGroupPinned(
+  ctx: DbContext,
+  groupId: string,
+  pinned: boolean,
+): boolean {
+  if (!getGroup(ctx, groupId)) return false;
+  setGroupPinnedRow(ctx, groupId, pinned);
+  return true;
 }
 
 interface CreateGroupInput {
@@ -158,8 +168,8 @@ interface CreateGroupInput {
   employeeIds: string[];
   /** 团队章程（选填） */
   charter?: string;
-  /** 非空表示直接创建组织会话（公司根节点 id） */
-  orgId?: string;
+  /** 群组类型（缺省 internal） */
+  groupType?: GroupType;
 }
 
 /** 新建群：写入群、成员与共享会话，并提前物化通用助手运行时 */
@@ -208,7 +218,7 @@ export async function createGroupWorkspace(
     name,
     agentId: input.agentId,
     charter,
-    orgId: input.orgId ?? null,
+    groupType: input.groupType ?? "internal",
   });
   const session = createSession(
     ctx,

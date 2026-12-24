@@ -59,6 +59,9 @@ function NarrowSessionDrawer({
         data-slot="narrow-drawer-content"
         onOpenAutoFocus={onOpenAutoFocus}
         onCloseAutoFocus={onCloseAutoFocus}
+        // 点击遮罩不关闭抽屉
+        onPointerDownOutside={(event) => event.preventDefault()}
+        onInteractOutside={(event) => event.preventDefault()}
         className="ui-drawer-left absolute inset-y-0 left-0 z-50 flex flex-col shadow-[var(--c-shadow)] outline-none"
       >
         <DialogPrimitive.Title className="sr-only">

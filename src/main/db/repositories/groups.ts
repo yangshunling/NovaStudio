@@ -7,7 +7,11 @@
 
 import { randomUUID } from "crypto";
 import type { DbContext } from "../context";
-import type { Group, GroupMemberSummary } from "../../../shared/types";
+import type { Group, GroupMemberSummary, GroupType } from "../../../shared/types";
+
+function normalizeGroupType(raw: unknown): GroupType {
+  return raw === "company" || raw === "department" ? raw : "internal";
+}
 
 function rowToGroup(row: any): Group {
   return {
@@ -15,7 +19,8 @@ function rowToGroup(row: any): Group {
     name: row.name,
     agentId: row.agent_id,
     charter: row.charter ?? "",
-    orgId: row.org_id ?? null,
+    groupType: normalizeGroupType(row.group_type),
+    pinnedAt: row.pinned_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -29,35 +34,42 @@ export function createGroupRow(
     name: string;
     agentId: string;
     charter?: string;
-    orgId?: string | null;
+    groupType?: GroupType;
   },
 ): Group {
   const id = input.id ?? randomUUID();
   const now = Date.now();
   const charter = input.charter ?? "";
-  const orgId = input.orgId ?? null;
+  const groupType = normalizeGroupType(input.groupType);
   ctx
     .prepare(
-      "INSERT INTO groups (id, name, agent_id, charter, org_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO groups (id, name, agent_id, charter, group_type, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
     )
-    .run(id, input.name, input.agentId, charter, orgId, now, now);
+    .run(id, input.name, input.agentId, charter, groupType, now, now);
   return {
     id,
     name: input.name,
     agentId: input.agentId,
     charter,
-    orgId,
+    groupType,
+    pinnedAt: null,
     createdAt: now,
     updatedAt: now,
   };
 }
 
-/** 按公司根节点查组织会话（一个组织根节点最多一个群） */
-export function getGroupByOrgId(ctx: DbContext, orgId: string): Group | null {
-  const row = ctx
-    .prepare("SELECT * FROM groups WHERE org_id = ? LIMIT 1")
-    .get(orgId) as any;
-  return row ? rowToGroup(row) : null;
+/**
+ * 置顶 / 取消置顶群。
+ * 不改 updated_at：置顶是浏览偏好，不应把群重新算进活跃时间。
+ */
+export function setGroupPinned(
+  ctx: DbContext,
+  id: string,
+  pinned: boolean,
+): void {
+  ctx
+    .prepare("UPDATE groups SET pinned_at = ? WHERE id = ?")
+    .run(pinned ? Date.now() : null, id);
 }
 
 export function getGroup(ctx: DbContext, id: string): Group | null {
@@ -156,16 +168,6 @@ export function isGroupMember(
   groupId: string,
   employeeId: string,
 ): boolean {
-  const group = getGroup(ctx, groupId);
-  if (group?.orgId) {
-    return Boolean(
-      ctx
-        .prepare(
-          "SELECT 1 FROM digital_employees WHERE id = ? AND org_unit_id IS NOT NULL LIMIT 1",
-        )
-        .get(employeeId),
-    );
-  }
   return Boolean(
     ctx
       .prepare("SELECT 1 FROM group_members WHERE group_id = ? AND employee_id = ? LIMIT 1")
@@ -173,38 +175,14 @@ export function isGroupMember(
   );
 }
 
-/** 组织会话的成员：所有已归属组织的数字员工（与架构图同源） */
-function listOrgMembers(ctx: DbContext): GroupMemberSummary[] {
-  const rows = ctx
-    .prepare(
-      `SELECT e.id AS id, e.name AS name, e.role AS role, e.description AS description,
-              e.avatar AS avatar, e.enabled AS enabled
-       FROM digital_employees e
-       WHERE e.org_unit_id IS NOT NULL
-       ORDER BY e.created_at ASC, e.rowid ASC`,
-    )
-    .all() as any[];
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    role: row.role ?? "",
-    description: row.description ?? "",
-    avatar: row.avatar ?? null,
-    enabled: Boolean(row.enabled),
-  }));
-}
-
 /**
  * 列出群成员（JOIN 数字员工档案）。
  * 已删除的员工自然不在结果里；停用员工保留并带 enabled = false。
- * 组织会话的成员不存 group_members，直接从员工的组织归属派生。
  */
 export function listGroupMembers(
   ctx: DbContext,
   groupId: string,
 ): GroupMemberSummary[] {
-  const group = getGroup(ctx, groupId);
-  if (group?.orgId) return listOrgMembers(ctx);
   const rows = ctx
     .prepare(
       `SELECT e.id AS id, e.name AS name, e.role AS role, e.description AS description,
@@ -233,29 +211,16 @@ export function listGroupMembersByGroupIds(
   const result = new Map<string, GroupMemberSummary[]>();
   if (groupIds.length === 0) return result;
   const placeholders = groupIds.map(() => "?").join(",");
-  const orgGroupRows = ctx
-    .prepare(
-      `SELECT id FROM groups WHERE org_id IS NOT NULL AND id IN (${placeholders})`,
-    )
-    .all(...groupIds) as Array<{ id: string }>;
-  const orgGroupIds = new Set(orgGroupRows.map((row) => row.id));
-  if (orgGroupIds.size > 0) {
-    const orgMembers = listOrgMembers(ctx);
-    for (const id of orgGroupIds) result.set(id, orgMembers);
-  }
-  const normalIds = groupIds.filter((id) => !orgGroupIds.has(id));
-  if (normalIds.length === 0) return result;
-  const normalPlaceholders = normalIds.map(() => "?").join(",");
   const rows = ctx
     .prepare(
       `SELECT m.group_id AS group_id, e.id AS id, e.name AS name, e.role AS role,
               e.description AS description, e.avatar AS avatar, e.enabled AS enabled
        FROM group_members m
        JOIN digital_employees e ON e.id = m.employee_id
-       WHERE m.group_id IN (${normalPlaceholders})
+       WHERE m.group_id IN (${placeholders})
        ORDER BY m.group_id ASC, m.added_at ASC, m.rowid ASC`,
     )
-    .all(...normalIds) as any[];
+    .all(...groupIds) as any[];
   for (const row of rows) {
     const list = result.get(row.group_id) ?? [];
     list.push({

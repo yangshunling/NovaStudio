@@ -21,8 +21,6 @@ export function useGroupViewSync(): void {
   const groupCount = useGroupsStore((s) => s.groups.length);
 
   useEffect(() => {
-    // 智能组织视图自己管理公司会话选中态：进入时不要触发离开群聊的恢复逻辑
-    if (viewMode === "organization") return;
     if (viewMode !== "groups") {
       void useGroupsStore.getState().leaveGroupsView();
       return;

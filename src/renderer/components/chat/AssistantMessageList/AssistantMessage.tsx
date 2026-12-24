@@ -2,10 +2,8 @@ import { useMemo } from "react";
 import { MessagePrimitive, useAuiState } from "@assistant-ui/react";
 import type {
   GroupDelegationMeta,
-  GroupHandoffMeta,
   GroupMemberSnapshot,
 } from "@shared/types";
-import { ArrowDownRight, ArrowUpRight, Check } from "lucide-react";
 import { selectEffectiveAgentId, useChatStore } from "../../../stores/chat";
 import { GROUP_ASSISTANT } from "../../../lib/default-assistant";
 import { useGroupMemberResolver } from "../../../hooks/useGroupMemberResolver";
@@ -71,51 +69,6 @@ function DelegationBody({ delegation }: { delegation: GroupDelegationMeta }) {
   );
 }
 
-/** 智能组织：消息头上的层级流转标签（委派 / 汇报 / 交还） */
-function HandoffLine({ handoff }: { handoff: GroupHandoffMeta }) {
-  const t = useT();
-  const isAssign = handoff.kind === "assign";
-  const isReport = handoff.kind === "report";
-  const color = isAssign
-    ? "var(--c-accent)"
-    : isReport
-      ? "var(--c-success)"
-      : "var(--c-text-secondary)";
-  const label = isAssign
-    ? handoff.from.employeeId === null
-      ? t("org.handoff.assignCoordinator", {
-          from: handoff.from.name,
-          to: handoff.to?.name ?? "",
-        })
-      : t("org.handoff.assign", {
-          from: handoff.from.name,
-          to: handoff.to?.name ?? "",
-        })
-    : isReport
-      ? t("org.handoff.report", {
-          from: handoff.from.name,
-          to: handoff.to?.name ?? "",
-        })
-      : t("org.handoff.complete", {
-          from: handoff.from.name,
-          to: handoff.to?.name ?? "",
-        });
-  const Icon = isReport ? ArrowUpRight : handoff.kind === "complete" ? Check : ArrowDownRight;
-  return (
-    <div
-      className="flex w-fit items-center gap-1.5 rounded-lg border px-2.5 py-1 ui-type-note font-medium"
-      style={{
-        color,
-        borderColor: `color-mix(in srgb, ${color} 28%, transparent)`,
-        backgroundColor: `color-mix(in srgb, ${color} 10%, transparent)`,
-      }}
-    >
-      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      <span>{label}</span>
-    </div>
-  );
-}
-
 export function AssistantMessage() {
   const t = useT();
   const agents = useChatStore((s) => s.agents);
@@ -148,12 +101,6 @@ export function AssistantMessage() {
   const delegation = useAuiState((s) => {
     const value = (s.message.metadata.custom as { groupDelegation?: GroupDelegationMeta })
       .groupDelegation;
-    return value && typeof value === "object" ? value : undefined;
-  });
-  /** 智能组织：本轮层级流转标签 */
-  const handoff = useAuiState((s) => {
-    const value = (s.message.metadata.custom as { groupHandoff?: GroupHandoffMeta })
-      .groupHandoff;
     return value && typeof value === "object" ? value : undefined;
   });
   /** 群聊里给每条回复标出发言者姓名（IM 式身份标识） */
@@ -258,7 +205,6 @@ export function AssistantMessage() {
             )}
           </div>
         )}
-        {isGroupChat && handoff && <HandoffLine handoff={handoff} />}
         {delegation ? (
           <DelegationBody delegation={delegation} />
         ) : isGroupChat ? (
