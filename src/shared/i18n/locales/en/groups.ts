@@ -34,6 +34,8 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.list.clearSearch": "Clear search",
   "groups.list.memberSummary": "{{count}} members",
   "groups.list.pinnedLabel": "Pinned",
+  "groups.list.group.pinned": "Pinned",
+  "groups.list.group.unpinned": "Unpinned",
   "groups.center.emptyDescription": "Create a team and invite digital employees to collaborate.",
   "groups.action.rename": "Rename",
   "groups.action.delete": "Delete team",

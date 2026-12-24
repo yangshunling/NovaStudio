@@ -34,6 +34,8 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.list.clearSearch": "清除搜尋",
   "groups.list.memberSummary": "{{count}} 位成員",
   "groups.list.pinnedLabel": "已置頂",
+  "groups.list.group.pinned": "置頂",
+  "groups.list.group.unpinned": "未置頂",
   "groups.center.emptyDescription": "新建一個團隊，把數位員工拉進來一起協作。",
   "groups.action.rename": "重新命名",
   "groups.action.delete": "刪除團隊",

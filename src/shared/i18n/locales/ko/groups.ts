@@ -34,6 +34,8 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.list.clearSearch": "검색 지우기",
   "groups.list.memberSummary": "멤버 {{count}}명",
   "groups.list.pinnedLabel": "고정됨",
+  "groups.list.group.pinned": "고정됨",
+  "groups.list.group.unpinned": "고정 안 됨",
   "groups.center.emptyDescription": "새 팀을 만들고 디지털 직원을 초대해 함께 협업하세요.",
   "groups.action.rename": "이름 변경",
   "groups.action.delete": "팀 삭제",

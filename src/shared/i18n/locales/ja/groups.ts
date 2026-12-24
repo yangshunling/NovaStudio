@@ -34,6 +34,8 @@ export const groups: Record<keyof typeof zh, string> = {
   "groups.list.clearSearch": "検索をクリア",
   "groups.list.memberSummary": "メンバー {{count}} 人",
   "groups.list.pinnedLabel": "ピン留め済み",
+  "groups.list.group.pinned": "ピン留め",
+  "groups.list.group.unpinned": "ピン留めなし",
   "groups.center.emptyDescription": "新しいチームを作成し、デジタル社員を招待して協力しましょう。",
   "groups.action.rename": "名前を変更",
   "groups.action.delete": "チームを削除",

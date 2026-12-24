@@ -32,6 +32,8 @@ export const groups = {
   "groups.list.clearSearch": "清除搜索",
   "groups.list.memberSummary": "{{count}} 位成员",
   "groups.list.pinnedLabel": "已置顶",
+  "groups.list.group.pinned": "置顶",
+  "groups.list.group.unpinned": "未置顶",
   "groups.center.emptyDescription": "新建一个团队，把数字员工拉进来一起协作。",
   "groups.action.rename": "重命名",
   "groups.action.delete": "删除团队",

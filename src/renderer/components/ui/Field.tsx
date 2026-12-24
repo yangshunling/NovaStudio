@@ -34,7 +34,7 @@ export function inputClass({
     "ui-ring bg-input-bg text-text placeholder-text-muted outline-none transition-colors focus:border-input-border-focus",
     width === "full" ? "w-full" : "",
     density === "form"
-      ? "h-control-lg rounded-input px-inset ui-type-body"
+      ? "h-control rounded-input px-inset ui-type-body"
       : "ui-control-sm rounded-lg px-3 ui-type-note",
   );
 }
@@ -51,7 +51,7 @@ const INPUT_BARE_BASE =
 /** 标准输入框：不带 Field 外壳的裸输入（搜索 / 下拉触发器 / 菜单内筛选） */
 const INPUT_SIZE_CLASS = {
   /** 40px：页面表单 / 搜索 / 普通输入 */
-  md: "h-control-lg rounded-input px-3",
+  md: "h-control rounded-input px-3",
   /** 32px：紧凑面板 / 下拉内搜索 */
   sm: "ui-control-sm rounded-input px-3",
   /** 28px：标签内重命名等行内极小输入 */

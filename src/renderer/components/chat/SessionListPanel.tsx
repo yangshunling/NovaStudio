@@ -709,7 +709,7 @@ export function SessionListPanel({
                         ? t("chat.session.expandGroup", { label: group.label })
                         : t("chat.session.collapseGroup", { label: group.label })
                     }
-                    className="ui-group-seam group/header flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 pb-2 pt-4 text-left text-text-muted transition-colors hover:text-text"
+                    className="ui-group-seam group/header flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 pb-1 pt-1.5 text-left text-text-muted transition-colors hover:text-text"
                   >
                     <ChevronRight
                       className={`h-3 w-3 shrink-0 transition-transform ${

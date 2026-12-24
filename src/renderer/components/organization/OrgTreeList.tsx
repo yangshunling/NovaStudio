@@ -205,7 +205,7 @@ export function OrgTreeList({
       <div key={node.id} className="flex flex-col gap-1">
         <div
           style={{ paddingLeft: INDENT_BASE + depth * INDENT_STEP }}
-          className="group relative flex h-9 min-w-0 items-center"
+          className="group relative flex h-8 min-w-0 items-center"
         >
           {renderGuides(depth, isLast)}
           <div className="relative flex h-full min-w-0 flex-1 items-center gap-0.5 rounded-md border border-border/80 bg-border/50 pr-1.5 transition-colors hover:bg-border/70">
@@ -308,45 +308,49 @@ export function OrgTreeList({
     return (
       <div
         key={node.id}
-        role="button"
-        tabIndex={0}
-        data-org-employee={employee.id}
-        onClick={() => onSelect(employee.id)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            onSelect(employee.id);
-          }
-        }}
-        title={
-          node.managerName
-            ? t("org.unit.reportTo", { name: node.managerName })
-            : t("org.unit.topLevel")
-        }
         style={{ paddingLeft: INDENT_BASE + depth * INDENT_STEP }}
-        className={cn(
-          "relative flex h-8 min-w-0 cursor-pointer items-center gap-2 rounded-md pr-3 outline-none transition-colors",
-          "focus-visible:ring-2 focus-visible:ring-accent/40",
-          selected ? "bg-selected" : "hover:bg-surface-hover",
-        )}
+        className="relative flex h-7 min-w-0 items-center"
       >
         {renderGuides(depth, isLast)}
-        {selected && (
-          <span
-            aria-hidden
-            className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-r-full bg-accent"
-          />
-        )}
-        <EmployeeAvatar employee={employee} size={20} className="rounded-md" />
-        <span
+        <div
+          role="button"
+          tabIndex={0}
+          data-org-employee={employee.id}
+          onClick={() => onSelect(employee.id)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              onSelect(employee.id);
+            }
+          }}
+          title={
+            node.managerName
+              ? t("org.unit.reportTo", { name: node.managerName })
+              : t("org.unit.topLevel")
+          }
           className={cn(
-            "min-w-0 flex-1 truncate ui-type-body text-text",
-            selected && "font-medium",
+            "relative flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md pr-3 outline-none transition-colors",
+            "focus-visible:ring-2 focus-visible:ring-accent/40",
+            selected ? "bg-selected" : "hover:bg-surface-hover",
           )}
         >
-          {highlight(employee.name)}
-        </span>
-        {renderRole(employee.role)}
+          {selected && (
+            <span
+              aria-hidden
+              className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-r-full bg-accent"
+            />
+          )}
+          <EmployeeAvatar employee={employee} size={20} className="rounded-md" />
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate ui-type-body text-text",
+              selected && "font-medium",
+            )}
+          >
+            {highlight(employee.name)}
+          </span>
+          {renderRole(employee.role)}
+        </div>
       </div>
     );
   };
@@ -379,7 +383,7 @@ export function OrgTreeList({
             type="button"
             aria-expanded={showUnassignedList}
             onClick={() => setUnassignedOpen((value) => !value)}
-            className="flex h-8 w-full items-center gap-1.5 rounded-md px-1.5 text-left text-text-muted outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="flex h-7 w-full items-center gap-1.5 rounded-md px-1.5 text-left text-text-muted outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent/40"
           >
             <ChevronDown
               className={cn(
@@ -412,7 +416,7 @@ export function OrgTreeList({
                       type="button"
                       onClick={() => onSelect(employee.id)}
                       className={cn(
-                        "relative flex h-8 w-full items-center gap-2 rounded-md px-1.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/40",
+                        "relative flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/40",
                         selected ? "bg-selected" : "hover:bg-surface-hover",
                       )}
                     >

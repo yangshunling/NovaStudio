@@ -482,7 +482,7 @@ function ProfileTab({
             options={deptOptions}
             placeholder={t("org.drawer.dept")}
             aria-label={t("org.drawer.dept")}
-            className="ui-ring h-control-lg w-full rounded-lg bg-input-bg px-2.5 text-text ui-type-body"
+            className="ui-ring h-control w-full rounded-lg bg-input-bg px-2.5 text-text ui-type-body"
             minMenuWidth={220}
           />
         </Field>
@@ -494,7 +494,7 @@ function ProfileTab({
             disabled={!deptId}
             placeholder={t("org.dept.managerPlaceholder")}
             aria-label={t("org.drawer.manager")}
-            className="ui-ring h-control-lg w-full rounded-lg bg-input-bg px-2.5 text-text ui-type-body disabled:opacity-50"
+            className="ui-ring h-control w-full rounded-lg bg-input-bg px-2.5 text-text ui-type-body disabled:opacity-50"
             minMenuWidth={220}
           />
         </Field>
