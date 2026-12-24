@@ -10,6 +10,7 @@ import { useMemo } from "react";
 import { Building2, Users } from "lucide-react";
 import type { DigitalEmployee, OrgSummary, OrgUnit } from "@shared/types";
 import { useT } from "../../i18n";
+import { FieldLabel } from "../ui/Field";
 import { Checkbox } from "../ui/Checkbox";
 import { Spinner } from "../ui/Spinner";
 
@@ -76,10 +77,8 @@ export function GroupDepartmentPicker({
   return (
     <div className="space-y-2.5">
       <div className="min-w-0">
-        <p className="ui-type-label text-text">
-          {t("groups.create.department.label")}
-        </p>
-        <p className="mt-0.5 ui-type-sub text-text-muted">
+        <FieldLabel label={t("groups.create.department.label")} />
+        <p className="mt-0.5 ui-type-note text-text-muted">
           {t("groups.create.department.hint")}
         </p>
       </div>

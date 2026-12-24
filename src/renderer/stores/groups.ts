@@ -291,6 +291,8 @@ export const useGroupsStore = create<GroupsState>((set, get) => {
         delete routing[sid];
         const pendingGroupEvents = { ...s.pendingGroupEventsBySession };
         delete pendingGroupEvents[sid];
+        const groupChain = { ...s.groupChainBySession };
+        delete groupChain[sid];
         const hasMore = { ...s.hasMoreBySession };
         delete hasMore[sid];
         const earlier = { ...s.loadingEarlierBySession };
@@ -303,6 +305,7 @@ export const useGroupsStore = create<GroupsState>((set, get) => {
           queuedBySession: queued,
           routingMessageBySession: routing,
           pendingGroupEventsBySession: pendingGroupEvents,
+          groupChainBySession: groupChain,
           hasMoreBySession: hasMore,
           loadingEarlierBySession: earlier,
           historyErrorBySession: historyError,

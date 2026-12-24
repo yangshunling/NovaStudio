@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  findUnmentionedMemberNames,
   MAX_GROUP_DISPATCHES,
   buildCoordinatorReviewPrompt,
   parseMentionTargets,
@@ -115,6 +116,29 @@ test("协调者名称解析为通用助手，并忽略发言者 @ 自己", () =>
   );
 });
 
+test("找出只写了姓名、没有 @ 的成员（仅启用成员、忽略代码与自我提及）", () => {
+  const names = findUnmentionedMemberNames(
+    "下一步建议 @前端工程师 出技术方案，产品经理的文档可以并行补。@后端工程师 稍后。",
+    members,
+  );
+  assert.deepEqual(names, [{ employeeId: "e-pm", name: "产品经理" }]);
+  assert.deepEqual(
+    findUnmentionedMemberNames("`产品经理` 和\n```\n前端工程师\n```\n都不算", members),
+    [],
+  );
+  assert.deepEqual(
+    findUnmentionedMemberNames("产品经理先说明自己的判断", members, {
+      excludeEmployeeId: "e-pm",
+    }),
+    [],
+  );
+  // 已被显式 @ 的成员不重复返回
+  assert.deepEqual(
+    findUnmentionedMemberNames("@前端工程师 请开始，稍后 @产品经理 复核", members),
+    [],
+  );
+});
+
 test("协作交接提示词包含成员名、下一步规则与步数上限提醒", () => {
   const prompt = buildCoordinatorReviewPrompt({
     memberName: "产品经理",
@@ -125,13 +149,27 @@ test("协作交接提示词包含成员名、下一步规则与步数上限提�
   assert.ok(prompt.includes("产品经理"));
   assert.ok(prompt.includes("@"));
   assert.ok(prompt.includes("不要出现 @ 符号"));
+  assert.ok(prompt.includes("可以一次安排多位并行推进"));
   assert.equal(prompt.includes("步数上限"), false);
+  assert.equal(prompt.includes("但没有用 @ 分派"), false);
+
+  const withPending = buildCoordinatorReviewPrompt({
+    memberName: "产品经理",
+    emptyOutput: false,
+    hop: 1,
+    pendingMembers: ["前端工程师", "测试工程师"],
+  });
+  assert.ok(withPending.includes("前端工程师、测试工程师"));
+  assert.ok(withPending.includes("没有用 @ 分派"));
 
   const limited = buildCoordinatorReviewPrompt({
     memberName: "产品经理",
     emptyOutput: true,
     hop: MAX_GROUP_DISPATCHES,
+    pendingMembers: ["前端工程师"],
   });
   assert.ok(limited.includes("没有产出有效回复"));
   assert.ok(limited.includes("步数上限"));
+  // 达到步数上限时不再用未 @ 提醒诱导继续派活
+  assert.equal(limited.includes("但没有用 @ 分派"), false);
 });

@@ -26,13 +26,16 @@ export function SegmentedTabs<T extends string>({
   value,
   onChange,
   size = "md",
+  fill = false,
   className = "",
 }: {
   options: readonly SegmentedOption<T>[];
   value: T;
   onChange: (id: T) => void;
-  /** sm：工具条内的紧凑尺寸（文件预览的图标切换等） */
-  size?: "md" | "sm";
+  /** sm：工具条内的紧凑尺寸 */
+  size?: "sm" | "md";
+  /** 页签均分整行宽度（配合 w-full 使用） */
+  fill?: boolean;
   className?: string;
 }) {
   const compact = size === "sm";
@@ -93,6 +96,7 @@ export function SegmentedTabs<T extends string>({
         className={cn(
           "relative flex flex-wrap items-center bg-surface-hover/60 shadow-[var(--c-inset-shadow)]",
           compact ? "gap-0.5 rounded-lg p-0.5" : "gap-1 rounded-xl p-1",
+          fill && "w-full flex-nowrap",
           className,
         )}
       >
@@ -125,6 +129,7 @@ export function SegmentedTabs<T extends string>({
                 compact
                   ? "gap-1 rounded-md px-2 py-1"
                   : "gap-1.5 rounded-lg px-3 py-1.5",
+                fill && "flex-1 justify-center",
                 // 不用 data-[state]：外层 Tooltip.Trigger 会把自身的 data-state
                 // 合并到 Tabs.Trigger 上，覆盖 Radix 写入的 active/inactive
                 active ? "text-text" : "text-text-muted hover:text-text",

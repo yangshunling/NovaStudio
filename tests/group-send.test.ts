@@ -741,3 +741,151 @@ dbTest("多 @ 中任一成员不在群里时整体拒绝，不启动任何运行
     h.ctx.close();
   }
 });
+
+dbTest("协作链路快照：推送每棒来源、执行顺序与等待队列", async () => {
+  const h = makeHarness();
+  try {
+    const replies = [
+      "@前端工程师 请配合实现登录页。",
+      "前端页面已完成。",
+      "回归测试已通过。",
+      "总结：页面与测试均已完成。",
+    ];
+    let call = 0;
+    h.setRun(async (params) => okOutcome(params, replies[call++] ?? ""));
+    const result = await h.sender.send({
+      sessionId: h.session.id,
+      prompt: "@产品经理 推进登录页改造 @测试工程师 负责验证",
+      employeeIds: ["e-pm", "e-qa"],
+      userMessageId: "u-chain",
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(
+      h.runs.map((run) => run.employeeId),
+      ["e-pm", "e-front", "e-qa", null],
+    );
+
+    const snapshots = h.pushes
+      .filter((item) => item.channel === "group:chain")
+      .map((item) => item.payload as {
+        state: string;
+        items: Array<{
+          employeeId: string | null;
+          status: string;
+          order?: number;
+          source: string;
+          from: string;
+        }>;
+      });
+    assert.ok(snapshots.length >= 4);
+
+    // 第一棒开始前：产品经理执行中，测试工程师还在等待队列里
+    assert.equal(snapshots[0].state, "running");
+    assert.deepEqual(
+      snapshots[0].items.map((item) => [item.employeeId, item.status, item.source]),
+      [
+        ["e-pm", "running", "user"],
+        ["e-qa", "queued", "user"],
+      ],
+    );
+    // 产品经理 @ 了前端工程师：接力目标排到用户队列前面
+    assert.deepEqual(
+      snapshots[1].items.map((item) => [item.employeeId, item.status, item.source, item.from]),
+      [
+        ["e-pm", "done", "user", "user"],
+        ["e-front", "running", "mention", "e-pm"],
+        ["e-qa", "queued", "user", "user"],
+      ],
+    );
+
+    const final = snapshots[snapshots.length - 1];
+    assert.equal(final.state, "done");
+    assert.deepEqual(
+      final.items.map((item) => [item.employeeId, item.status, item.order, item.source]),
+      [
+        ["e-pm", "done", 1, "user"],
+        ["e-front", "done", 2, "mention"],
+        ["e-qa", "done", 3, "user"],
+        [null, "done", 4, "review"],
+      ],
+    );
+  } finally {
+    h.ctx.close();
+  }
+});
+
+dbTest("成员回复里同时 @ 多位成员：全部按 @ 顺序排队接力", async () => {
+  const h = makeHarness();
+  try {
+    h.setRun(async (params) => {
+      if (params.employeeId === "e-pm") {
+        return okOutcome(
+          params,
+          "@前端工程师 请完成页面改造。@测试工程师 请同步准备回归用例。",
+        );
+      }
+      if (params.employeeId === "e-front") return okOutcome(params, "页面改造已完成。");
+      if (params.employeeId === "e-qa") return okOutcome(params, "回归用例已准备好。");
+      return okOutcome(params, "总结：页面改造与回归用例均已完成。");
+    });
+    const result = await h.sender.send({
+      sessionId: h.session.id,
+      prompt: "@产品经理 推进登录页改造",
+      employeeIds: ["e-pm"],
+      userMessageId: "u-multi-relay",
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(
+      h.runs.map((run) => run.employeeId),
+      ["e-pm", "e-front", "e-qa", null],
+    );
+    // 两位被 @ 的成员都拿到原回复作为下一步指令
+    assert.ok(String(h.runs[1].contextPrompt).includes("@测试工程师"));
+    assert.ok(String(h.runs[2].contextPrompt).includes("@测试工程师"));
+  } finally {
+    h.ctx.close();
+  }
+});
+
+dbTest("回复里只写名字没 @ 的成员：协调者复核时收到漏派提醒并补派", async () => {
+  const h = makeHarness();
+  try {
+    let coordinatorCalls = 0;
+    h.setRun(async (params) => {
+      if (params.employeeId === "e-pm") {
+        return okOutcome(
+          params,
+          "@前端工程师 请基于 P0 范围先出技术方案，测试工程师的回归用例可以和架构设计并行补。",
+        );
+      }
+      if (params.employeeId === "e-front") return okOutcome(params, "技术方案已完成。");
+      if (params.employeeId === "e-qa") return okOutcome(params, "回归用例已补齐。");
+      coordinatorCalls += 1;
+      if (coordinatorCalls === 1) {
+        return okOutcome(params, "@测试工程师 请补齐回归用例，与前端的技术方案并行推进。");
+      }
+      return okOutcome(params, "总结：技术方案与回归用例均已完成。");
+    });
+    const result = await h.sender.send({
+      sessionId: h.session.id,
+      prompt: "@产品经理 推进登录页改造",
+      employeeIds: ["e-pm"],
+      userMessageId: "u-bare-mention",
+    });
+    assert.equal(result.ok, true);
+    assert.equal(coordinatorCalls, 2);
+    assert.deepEqual(
+      h.runs.map((run) => run.employeeId),
+      ["e-pm", "e-front", null, "e-qa", null],
+    );
+    // 协调者第一次复核时收到漏 @ 提醒并补派了测试工程师
+    const reviewPrompt = String(h.runs[2].contextPrompt);
+    assert.ok(reviewPrompt.includes("没有用 @ 分派"));
+    assert.ok(reviewPrompt.includes("测试工程师"));
+    assert.match(String(h.runs[3].contextPrompt), /^@测试工程师/);
+    // 补派完成后提醒不再重复出现
+    assert.equal(String(h.runs[4].contextPrompt).includes("没有用 @ 分派"), false);
+  } finally {
+    h.ctx.close();
+  }
+});

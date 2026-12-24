@@ -3,6 +3,7 @@ import type {
   AgentEvent,
   DisplayReference,
   GroupAssignmentMeta,
+  GroupChainSnapshot,
   GroupMemberSnapshot,
   InputImage,
   Message,
@@ -59,6 +60,8 @@ export interface ChatStateData {
   streamingBySession: Record<string, boolean>;
   /** 每个会话正在路由分派的用户消息 id（群聊「通用助手正在分派…」） */
   routingMessageBySession: Record<string, string | null>;
+  /** 每个群会话当前一轮的协作链路快照（主进程实时推送） */
+  groupChainBySession: Record<string, GroupChainSnapshot>;
   /**
    * 运行中产生的群事件（成员加入 / 移出）暂存区。
    * 流式消息未结束前直接追加会把同一条回复切分成两条消息，
@@ -226,6 +229,8 @@ export interface ChatActions {
     employeeId: string | null;
     snapshot?: GroupMemberSnapshot | null;
   }) => void;
+  /** 群聊协作链路快照：记录本轮执行路径与等待队列 */
+  _onGroupChain: (data: GroupChainSnapshot) => void;
 }
 
 export interface ChatState extends ChatStateData, ChatActions {}

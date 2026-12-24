@@ -6,7 +6,8 @@
  */
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FolderOpen, PanelRightClose } from "lucide-react";
+import type { ReactNode } from "react";
+import { FolderOpen, GitBranch, Folder, PanelRightClose } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
@@ -24,6 +25,7 @@ import { FolderTypeIcon } from "../ui/FolderTypeIcon";
 import type { FileEntry, GitStatusSummary, Project } from "@shared/types";
 import { clamp } from "@shared/math";
 import { SearchInput } from "../ui/SearchInput";
+import { SegmentedTabs } from "../ui/SegmentedTabs";
 import { useT } from "../../i18n";
 import { KEY_WORKSPACE_WIDTH, readNumber, writeNumber, remove as removeStorage } from "../../storage";
 import { FileTree } from "./file-tree/FileTree";
@@ -118,6 +120,12 @@ export interface WorkspacePanelProps {
   fileTabs?: readonly WorkspacePanelFileTab[];
   /** 文件查看器：批量关闭标签，删除文件 / 目录时用于清理 */
   closeTabs?: (ids: string[]) => void;
+  /**
+   * 群聊场景的「协作链路」页签内容。
+   * 传入后右侧面板头部下方展示「文件预览 / 协作链路」两个页签；
+   * 普通对话不传，保持原有的纯文件树面板。
+   */
+  chainSlot?: ReactNode;
 }
 
 export const WorkspacePanel = memo(function WorkspacePanel({
@@ -134,9 +142,14 @@ export const WorkspacePanel = memo(function WorkspacePanel({
   activateTab,
   fileTabs,
   closeTabs,
+  chainSlot,
 }: WorkspacePanelProps = {}) {
   const t = useT();
   const project = projectProp ?? null;
+  /** 群聊右侧页签：文件预览 / 协作链路（仅传入 chainSlot 时显示页签条） */
+  const [tab, setTab] = useState<"files" | "chain">("files");
+  const showChainTabs = chainSlot !== undefined;
+  const activeTab: "files" | "chain" = showChainTabs ? tab : "files";
 
   const handleOpenFile = (entry: FileEntry, owner: Project) => {
     if (onOpenFile) {
@@ -492,28 +505,52 @@ export const WorkspacePanel = memo(function WorkspacePanel({
             </span>
           }
           actions={
-            <>
-              <RefreshButton
-                loading={isLoadingRoot}
-                label={t("workspaces.files.refreshTree")}
-                size="sm"
-                tone="muted"
-                disabled={!project}
-                onClick={reload}
-              />
-              <IconButton
-                icon={<FolderOpen className="h-4 w-4" />}
-                label={t("workspaces.panel.openExplorer")}
-                size="sm"
-                tone="muted"
-                disabled={!project}
-                onClick={() => void openInExplorer()}
-              />
-            </>
+            activeTab === "files" ? (
+              <>
+                <RefreshButton
+                  loading={isLoadingRoot}
+                  label={t("workspaces.files.refreshTree")}
+                  size="sm"
+                  tone="muted"
+                  disabled={!project}
+                  onClick={reload}
+                />
+                <IconButton
+                  icon={<FolderOpen className="h-4 w-4" />}
+                  label={t("workspaces.panel.openExplorer")}
+                  size="sm"
+                  tone="muted"
+                  disabled={!project}
+                  onClick={() => void openInExplorer()}
+                />
+              </>
+            ) : undefined
           }
         />
 
-        {hasWorkspace && !isLoadingRoot && !error && (
+        {showChainTabs && (
+          <div className="flex shrink-0 px-2.5 pb-1.5 pt-2.5">
+            <SegmentedTabs
+              options={[
+                {
+                  id: "files",
+                  label: t("groups.chain.tabFiles"),
+                  icon: <Folder className="h-3.5 w-3.5" />,
+                },
+                {
+                  id: "chain",
+                  label: t("groups.chain.tabChain"),
+                  icon: <GitBranch className="h-3.5 w-3.5" />,
+                },
+              ]}
+              value={activeTab}
+              onChange={setTab}
+              fill
+            />
+          </div>
+        )}
+
+        {activeTab === "files" && hasWorkspace && !isLoadingRoot && !error && (
           <div className="shrink-0 px-1.5 pb-1.5 pt-2">
             <SearchInput
               widthClass="w-full"
@@ -524,6 +561,9 @@ export const WorkspacePanel = memo(function WorkspacePanel({
           </div>
         )}
 
+        {activeTab === "chain" ? (
+          <div className="flex min-h-0 flex-1 overflow-hidden">{chainSlot}</div>
+        ) : (
         <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
           {!hasWorkspace ? (
             <EmptyState
@@ -593,6 +633,7 @@ export const WorkspacePanel = memo(function WorkspacePanel({
             />
           )}
         </div>
+        )}
       </aside>
     </>
   );

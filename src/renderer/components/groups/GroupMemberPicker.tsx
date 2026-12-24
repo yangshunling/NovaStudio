@@ -12,6 +12,7 @@ import { useT } from "../../i18n";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { GROUP_ASSISTANT } from "../../lib/default-assistant";
 import claudeAvatarUrl from "../../assets/claude.png";
+import { FieldLabel } from "../ui/Field";
 import { SearchInput } from "../ui/SearchInput";
 import { Spinner } from "../ui/Spinner";
 import { EmployeeAvatar } from "../employees/EmployeeAvatar";
@@ -66,10 +67,8 @@ export function GroupMemberPicker({
     <div className="space-y-2.5">
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="ui-type-label text-text">
-            {t("groups.create.membersLabel")}
-          </p>
-          <p className="mt-0.5 ui-type-sub text-text-muted">
+          <FieldLabel label={t("groups.create.membersLabel")} />
+          <p className="mt-0.5 ui-type-note text-text-muted">
             {t("groups.create.membersHint", { count: selectedMembers.length })}
           </p>
         </div>

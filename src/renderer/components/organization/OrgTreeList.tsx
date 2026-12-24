@@ -7,7 +7,9 @@
  * - 公司根节点行提供「新建部门 / 公司设置」菜单；部门行（36px）提供折叠 + 部门名 + 人数 + 「···」菜单；
  * - 成员行（32px）：头像 + 姓名；选中时自动展开祖先部门并滚动到可见；
  * - 底部固定未归属员工入口（可折叠展开、支持搜索过滤）；
- * - 搜索命中关键字高亮；仅支持点击与菜单操作（不响应拖拽）。
+ * - 搜索命中关键字高亮；
+ * - 支持拖拽调整归属：成员（含未归属员工）拖到任意部门行即调整所属组织；
+ *   部门拖到其他部门 / 公司行即调整上级组织（禁止拖到自己或自己的子部门）。
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -29,11 +31,17 @@ import { MenuItem, MenuPanel } from "../ui/Menu";
 import { EmployeeAvatar } from "../employees/EmployeeAvatar";
 import {
   buildOrgDisplayTree,
+  descendantUnitIds,
   type OrgDisplayNode,
   type OrgDisplayUnitNode,
 } from "./OrgTreeModel";
 
 type OrgMenuTarget = { kind: "root" } | { kind: "unit"; unit: OrgUnit };
+
+/** 当前拖拽中的对象：成员（调整所属部门）或部门（调整上级部门） */
+type DragPayload =
+  | { kind: "employee"; id: string }
+  | { kind: "unit"; id: string };
 
 interface OrgTreeListProps {
   summary: OrgCompanySummary;
@@ -44,6 +52,10 @@ interface OrgTreeListProps {
   onEditUnit: (unit: OrgUnit) => void;
   onDeleteUnit: (unit: OrgUnit) => void;
   onEditCompany: () => void;
+  /** 拖拽成员到部门：调整所属组织（unitId 可为公司根节点） */
+  onMoveEmployee: (employeeId: string, unitId: string) => void;
+  /** 拖拽部门到部门 / 公司：调整上级组织 */
+  onMoveUnit: (unitId: string, parentId: string) => void;
 }
 
 /** 树形缩进：每级固定步长；列表容器与搜索框共用 px-3，层级引导线贴齐每一层的缩进起点 */
@@ -60,12 +72,90 @@ export function OrgTreeList({
   onEditUnit,
   onDeleteUnit,
   onEditCompany,
+  onMoveEmployee,
+  onMoveUnit,
 }: OrgTreeListProps) {
   const t = useT();
   const { menu, open, close } = useContextMenu<OrgMenuTarget>();
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
   const [unassignedOpen, setUnassignedOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // ---- 拖拽调整归属：成员 → 部门（换部门）、部门 → 部门（换上级） ----
+  const [drag, setDrag] = useState<DragPayload | null>(null);
+  /** 拖拽事件回调读取的最新拖拽载荷（避免事件闭包拿到旧 state） */
+  const dragRef = useRef<DragPayload | null>(null);
+  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+
+  const clearDrag = (): void => {
+    dragRef.current = null;
+    setDrag(null);
+    setDropTargetId(null);
+  };
+
+  const startDrag = (
+    event: React.DragEvent,
+    payload: DragPayload,
+  ): void => {
+    event.stopPropagation();
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", `${payload.kind}:${payload.id}`);
+    dragRef.current = payload;
+    setDrag(payload);
+    setDropTargetId(null);
+  };
+
+  /** 目标部门是否可作为当前拖拽的落点（同部门 / 自己 / 子孙部门 / 原上级均不可） */
+  const canDropOn = (targetUnitId: string): boolean => {
+    const payload = dragRef.current;
+    if (!payload) return false;
+    if (payload.kind === "employee") {
+      const employee = summary.employees.find((item) => item.id === payload.id);
+      return Boolean(employee) && employee?.orgUnitId !== targetUnitId;
+    }
+    if (payload.id === targetUnitId || payload.id === summary.company.id) {
+      return false;
+    }
+    const unit = summary.units.find((item) => item.id === payload.id);
+    if (!unit || unit.parentId === targetUnitId) return false;
+    return !descendantUnitIds(summary.units, payload.id).has(targetUnitId);
+  };
+
+  const dropUnitIdAt = (event: React.DragEvent): string | null => {
+    const el = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+      "[data-org-drop-unit]",
+    );
+    return el?.dataset.orgDropUnit ?? null;
+  };
+
+  const handleListDragOver = (event: React.DragEvent): void => {
+    if (!dragRef.current) return;
+    const unitId = dropUnitIdAt(event);
+    if (unitId && canDropOn(unitId)) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      if (dropTargetId !== unitId) setDropTargetId(unitId);
+    } else if (dropTargetId !== null) {
+      setDropTargetId(null);
+    }
+  };
+
+  const handleListDragLeave = (event: React.DragEvent): void => {
+    const next = event.relatedTarget as Node | null;
+    if (next && event.currentTarget.contains(next)) return;
+    if (dropTargetId !== null) setDropTargetId(null);
+  };
+
+  const handleListDrop = (event: React.DragEvent): void => {
+    const payload = dragRef.current;
+    if (!payload) return;
+    const unitId = dropUnitIdAt(event);
+    if (!unitId || !canDropOn(unitId)) return;
+    event.preventDefault();
+    clearDrag();
+    if (payload.kind === "employee") onMoveEmployee(payload.id, unitId);
+    else onMoveUnit(payload.id, unitId);
+  };
 
   const root = useMemo(
     () => buildOrgDisplayTree(summary, query),
@@ -201,14 +291,31 @@ export function OrgTreeList({
     const target: OrgMenuTarget = isRoot
       ? { kind: "root" }
       : { kind: "unit", unit: node.unit };
+    const draggingSelf = drag?.kind === "unit" && drag.id === node.id;
+    const isDropTarget = dropTargetId === node.id;
     return (
-      <div key={node.id} className="flex flex-col gap-1">
+      <div key={node.id} className="flex flex-col">
         <div
           style={{ paddingLeft: INDENT_BASE + depth * INDENT_STEP }}
           className="group relative flex h-8 min-w-0 items-center"
         >
           {renderGuides(depth, isLast)}
-          <div className="relative flex h-full min-w-0 flex-1 items-center gap-0.5 rounded-md border border-border/80 bg-border/50 pr-1.5 transition-colors hover:bg-border/70">
+          <div
+            data-org-drop-unit={node.id}
+            draggable={!isRoot}
+            onDragStart={(event) => {
+              if (isRoot) return;
+              startDrag(event, { kind: "unit", id: node.id });
+            }}
+            onDragEnd={clearDrag}
+            className={cn(
+              "relative flex h-full min-w-0 flex-1 items-center gap-0.5 rounded-md border bg-border/50 pr-1.5 transition-[background-color,border-color,opacity,box-shadow]",
+              isDropTarget
+                ? "border-accent bg-accent-soft ring-2 ring-accent/25"
+                : "border-border/80 hover:bg-border/70",
+              draggingSelf && "opacity-40",
+            )}
+          >
             {hasChildren ? (
               <button
                 type="button"
@@ -255,9 +362,15 @@ export function OrgTreeList({
               >
                 {highlight(node.unit.name)}
               </span>
-              <span className="shrink-0 tabular-nums ui-type-sub text-text-faint transition-opacity group-hover:opacity-0">
-                {node.memberCount}
-              </span>
+              {isDropTarget ? (
+                <span className="shrink-0 whitespace-nowrap ui-type-sub font-medium text-accent-hover">
+                  {t("org.list.dropHint")}
+                </span>
+              ) : (
+                <span className="shrink-0 tabular-nums ui-type-sub text-text-faint transition-opacity group-hover:opacity-0">
+                  {node.memberCount}
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -272,7 +385,10 @@ export function OrgTreeList({
                   rect.bottom + 4,
                 );
               }}
-              className="absolute right-1 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded text-text-faint opacity-0 transition hover:text-text focus-visible:opacity-100 group-hover:opacity-100"
+              className={cn(
+                "absolute right-1 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded text-text-faint opacity-0 transition hover:text-text focus-visible:opacity-100 group-hover:opacity-100",
+                drag && "hidden",
+              )}
             >
               <MoreHorizontal className="h-3.5 w-3.5" aria-hidden />
             </button>
@@ -282,10 +398,10 @@ export function OrgTreeList({
           <div
             aria-hidden={collapsed}
             className={cn(
-              "grid transition-[grid-template-rows,opacity] duration-[var(--c-motion-base)] ease-enter",
+              "grid transition-[grid-template-rows,opacity,margin-top] duration-[var(--c-motion-base)] ease-enter",
               collapsed
-                ? "pointer-events-none grid-rows-[0fr] opacity-0"
-                : "grid-rows-[1fr] opacity-100",
+                ? "pointer-events-none mt-0 grid-rows-[0fr] opacity-0"
+                : "mt-1 grid-rows-[1fr] opacity-100",
             )}
           >
             <div className="min-h-0 overflow-hidden">
@@ -305,6 +421,7 @@ export function OrgTreeList({
   ): React.ReactNode => {
     const employee = node.employee;
     const selected = selectedId === employee.id;
+    const draggingSelf = drag?.kind === "employee" && drag.id === employee.id;
     return (
       <div
         key={node.id}
@@ -315,7 +432,12 @@ export function OrgTreeList({
         <div
           role="button"
           tabIndex={0}
+          draggable
           data-org-employee={employee.id}
+          onDragStart={(event) =>
+            startDrag(event, { kind: "employee", id: employee.id })
+          }
+          onDragEnd={clearDrag}
           onClick={() => onSelect(employee.id)}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") {
@@ -329,9 +451,10 @@ export function OrgTreeList({
               : t("org.unit.topLevel")
           }
           className={cn(
-            "relative flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md pr-3 outline-none transition-colors",
+            "relative flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md pr-3 outline-none transition-[background-color,opacity]",
             "focus-visible:ring-2 focus-visible:ring-accent/40",
             selected ? "bg-selected" : "hover:bg-surface-hover",
+            draggingSelf && "opacity-40",
           )}
         >
           {selected && (
@@ -362,6 +485,9 @@ export function OrgTreeList({
       {/* 侧栏列表隐藏滚动条占位，保证行宽与上方搜索框对齐 */}
       <div
         ref={scrollRef}
+        onDragOver={handleListDragOver}
+        onDragLeave={handleListDragLeave}
+        onDrop={handleListDrop}
         className="ui-scroll-hidden relative flex min-h-0 flex-1 flex-col overflow-auto"
       >
         <div className="w-full px-3 py-2">
@@ -410,14 +536,22 @@ export function OrgTreeList({
               ) : (
                 visibleUnassigned.map((employee) => {
                   const selected = selectedId === employee.id;
+                  const draggingSelf =
+                    drag?.kind === "employee" && drag.id === employee.id;
                   return (
                     <button
                       key={employee.id}
                       type="button"
+                      draggable
+                      onDragStart={(event) =>
+                        startDrag(event, { kind: "employee", id: employee.id })
+                      }
+                      onDragEnd={clearDrag}
                       onClick={() => onSelect(employee.id)}
                       className={cn(
-                        "relative flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/40",
+                        "relative flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-left outline-none transition-[background-color,opacity] focus-visible:ring-2 focus-visible:ring-accent/40",
                         selected ? "bg-selected" : "hover:bg-surface-hover",
+                        draggingSelf && "opacity-40",
                       )}
                     >
                       {selected && (

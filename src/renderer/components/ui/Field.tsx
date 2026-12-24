@@ -122,6 +122,39 @@ export const TextArea = forwardRef<
   );
 });
 
+/** 表单字段标题的统一外观（供 FieldLabel 与无法复用组件的场景引用） */
+export const FIELD_LABEL_CLASS = "block cursor-default ui-type-body font-medium text-text";
+
+/**
+ * 表单字段标题：统一承担「标题层」，字号比说明文字高一档、全亮、中等字重，
+ * 与下方 muted 色的说明文字拉开层次。
+ * Field 与自定义分组选择器（部门 / 成员选择）共用，避免各处手写标签样式。
+ */
+export function FieldLabel({
+  label,
+  required,
+  id,
+  htmlFor,
+  className = "",
+}: {
+  label: ReactNode;
+  required?: boolean;
+  id?: string;
+  htmlFor?: string;
+  className?: string;
+}) {
+  return (
+    <label
+      id={id}
+      htmlFor={htmlFor}
+      className={cn(FIELD_LABEL_CLASS, className)}
+    >
+      {label}
+      {required && <span className="ml-0.5 text-error">*</span>}
+    </label>
+  );
+}
+
 export function Field({
   label,
   hint,
@@ -159,11 +192,13 @@ export function Field({
       data-slot="field"
       className={className.trim()}
     >
-      <div className="mb-1.5 flex shrink-0 items-center gap-1 ui-type-label text-text-secondary">
-        <label id={labelId} htmlFor={controlId} className="cursor-default">
-          {label}
-          {required && <span className="ml-0.5 text-error">*</span>}
-        </label>
+      <div className="mb-1.5 flex shrink-0 items-center gap-1">
+        <FieldLabel
+          id={labelId}
+          htmlFor={controlId}
+          label={label}
+          required={required}
+        />
       </div>
       {control}
       {hint && (

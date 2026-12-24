@@ -9,7 +9,13 @@ export function createRuntimeActions(
   deps: ChatStoreDeps,
 ): Pick<
   ChatActions,
-  "_onEvent" | "_onDone" | "_onAborted" | "_onSessionTitle" | "_onGroupRouting" | "_onGroupTurn"
+  | "_onEvent"
+  | "_onDone"
+  | "_onAborted"
+  | "_onSessionTitle"
+  | "_onGroupRouting"
+  | "_onGroupTurn"
+  | "_onGroupChain"
 > {
   const { get, set, getCoordinator, getEventBatcher } = deps;
 
@@ -244,6 +250,15 @@ export function createRuntimeActions(
         data.snapshot ?? null,
       );
       eventBatcher.beginNewMessage(data.sessionId);
+    },
+
+    _onGroupChain: (data) => {
+      set((s) => ({
+        groupChainBySession: {
+          ...s.groupChainBySession,
+          [data.sessionId]: data,
+        },
+      }));
     },
   };
 }

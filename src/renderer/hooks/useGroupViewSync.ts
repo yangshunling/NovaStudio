@@ -6,8 +6,9 @@
  *   保证左侧列表与右侧对话区始终一致。
  */
 
-import { useEffect } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { useChatStore } from "../stores/chat";
+import { useFileViewerStore } from "../stores/fileViewer";
 import { useGroupsStore } from "../stores/groups";
 
 export function useGroupViewSync(): void {
@@ -19,9 +20,24 @@ export function useGroupViewSync(): void {
   });
   const groupsLoaded = useGroupsStore((s) => s.loaded);
   const groupCount = useGroupsStore((s) => s.groups.length);
+  const previousViewModeRef = useRef(viewMode);
 
-  useEffect(() => {
+  /*
+   * 必须用 useLayoutEffect：离开「数字团队」时恢复普通会话要与 viewMode
+   * 切换落在同一帧。若放在 useEffect（绘制之后），首帧会先按 chat 视图
+   * 渲染左侧会话列表、中间却仍是群会话（标题 / 消息 / 工作区都还是群），
+   * 下一帧再切回普通会话，肉眼就是「切过去闪一下」。
+   * leaveGroupsView 内部的 selectSession 在首个 await 之前就同步写好
+   * currentSessionId，因此布局阶段就能把选中态对齐，首帧即为最终画面。
+   */
+  useLayoutEffect(() => {
+    const previousViewMode = previousViewModeRef.current;
+    previousViewModeRef.current = viewMode;
     if (viewMode !== "groups") {
+      if (previousViewMode === "groups" && viewMode === "chat") {
+        // 群聊里打开的文件 / 终端标签随切回会话页一起收起，避免首帧闪出群工作区内容
+        useFileViewerStore.getState().activateTab(null);
+      }
       void useGroupsStore.getState().leaveGroupsView();
       return;
     }

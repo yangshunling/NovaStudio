@@ -8,6 +8,7 @@
 import { memo } from "react";
 import { useChatStore } from "../../stores/chat";
 import { useFileViewerStore } from "../../stores/fileViewer";
+import { GroupChainTab } from "../groups/GroupChainTab";
 import { WorkspacePanel, type WorkspacePanelProps } from "./WorkspacePanel";
 
 type WorkspacePanelContainerProps = Omit<
@@ -19,6 +20,7 @@ type WorkspacePanelContainerProps = Omit<
   | "activateTab"
   | "fileTabs"
   | "closeTabs"
+  | "chainSlot"
 >;
 
 export const WorkspacePanelContainer = memo(function WorkspacePanelContainer({
@@ -28,6 +30,11 @@ export const WorkspacePanelContainer = memo(function WorkspacePanelContainer({
   const storeProject = useChatStore(
     (s) => s.projects.find((p) => p.id === s.currentProjectId) ?? null,
   );
+  /** 当前群会话：右侧面板据此展示「文件预览 / 协作链路」双页签 */
+  const groupSessionId = useChatStore((s) => {
+    const current = s.sessions.find((item) => item.id === s.currentSessionId);
+    return current?.source === "group" ? current.id : null;
+  });
   const setShowWorkspace = useChatStore((s) => s.setShowWorkspace);
   const activeTabId = useFileViewerStore((s) => s.activeTabId);
   const fileTabs = useFileViewerStore((s) => s.tabs);
@@ -46,6 +53,9 @@ export const WorkspacePanelContainer = memo(function WorkspacePanelContainer({
       openFile={openFile}
       activateTab={activateTab}
       closeTabs={closeTabs}
+      {...(projectProp === undefined && groupSessionId
+        ? { chainSlot: <GroupChainTab sessionId={groupSessionId} /> }
+        : {})}
     />
   );
 });
