@@ -203,7 +203,11 @@ function EmployeeCard({
         <EmployeeAvatar employee={employee} size={48} />
         <div className="min-w-0 flex-1 overflow-hidden">
           <div className="flex min-w-0 items-start justify-between gap-2">
-            <h3 className={`min-w-0 flex-1 ${CARD_TITLE}`}>{employee.name}</h3>
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+              <h3 className={`min-w-0 ${CARD_TITLE}`}>{employee.name}</h3>
+              {/* 有归属（orgUnitId 非空）即内部员工，未归属组织架构的为外部员工 */}
+              <EmployeeScopeTag internal={employee.orgUnitId !== null} />
+            </div>
             {/* 启用开关放右上角，与触发器卡片一致；点击不应打开抽屉 */}
             <span
               className="shrink-0"
@@ -240,6 +244,28 @@ function EmployeeCard({
         />
       </div>
     </article>
+  );
+}
+
+/** 内部 / 外部员工标签：内部用强调色，外部用弱化的中性色 */
+function EmployeeScopeTag({ internal }: { internal: boolean }) {
+  const tr = useT();
+  return internal ? (
+    <Pill
+      className="shrink-0"
+      toneClassName="border-accent/30 bg-accent/10 text-accent"
+      title={tr("assets.empView.internalHint")}
+    >
+      {tr("assets.empView.internal")}
+    </Pill>
+  ) : (
+    <Pill
+      className="shrink-0"
+      variant="neutral"
+      title={tr("assets.empView.externalHint")}
+    >
+      {tr("assets.empView.external")}
+    </Pill>
   );
 }
 
