@@ -7,7 +7,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Crown, Users, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronDown, Crown, GripVertical, ZoomIn, ZoomOut } from "lucide-react";
 import type {
   DigitalEmployee,
   OrgCompanySummary,
@@ -15,19 +15,18 @@ import type {
 import { useT } from "../../i18n";
 import { cn } from "../../lib/cn";
 import { EmployeeAvatar } from "../employees/EmployeeAvatar";
-import {
-  deptLabelOf,
-  descendantUnitIds,
-  isDescendant,
-  unitTone,
-} from "./OrgTreeModel";
+import { deptLabelOf, isDescendant, unitTone } from "./OrgTreeModel";
 
-const NODE_W = 196;
-const NODE_H = 78;
+const NODE_W = 220;
+const NODE_H = 124;
 const GAP_X = 24;
-const GAP_Y = 54;
+const GAP_Y = 46;
 const PAD_X = 56;
 const PAD_TOP = 24;
+const MIN_SCALE = 0.35;
+const MAX_SCALE = 2.5;
+/** 打开视图时的默认缩放比例 */
+const INITIAL_SCALE = 0.9;
 
 /** 圆角折线：上级底部 → 中点水平 → 下级顶部 */
 function edgePath(x1: number, y1: number, x2: number, y2: number): string {
@@ -47,7 +46,6 @@ function edgePath(x1: number, y1: number, x2: number, y2: number): string {
 
 interface OrgChartProps {
   summary: OrgCompanySummary;
-  focusUnitId: string | null;
   query: string;
   selectedId: string | null;
   onSelect: (employeeId: string) => void;
@@ -56,7 +54,6 @@ interface OrgChartProps {
 
 export function OrgChart({
   summary,
-  focusUnitId,
   query,
   selectedId,
   onSelect,
@@ -65,6 +62,7 @@ export function OrgChart({
   const t = useT();
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
 
   const toggleCollapse = (employeeId: string): void => {
@@ -84,8 +82,6 @@ export function OrgChart({
   const [viewportSize, setViewportSize] = useState({ w: 0, h: 0 });
   const [panning, setPanning] = useState(false);
   const suppressClickRef = useRef(false);
-  const MIN_SCALE = 0.35;
-  const MAX_SCALE = 2.5;
 
   const orgEmployees = useMemo(
     () => summary.employees.filter((employee) => Boolean(employee.orgUnitId)),
@@ -94,21 +90,18 @@ export function OrgChart({
 
   const layout = useMemo(() => {
     const byId = new Map(orgEmployees.map((employee) => [employee.id, employee]));
-    const focusSet = focusUnitId
-      ? descendantUnitIds(summary.units, focusUnitId)
-      : null;
     const keyword = query.trim().toLowerCase();
 
-    // 聚焦 / 搜索：先筛出可见成员；搜索时保留命中成员的上级链作为上下文
+    // 搜索：先筛出命中成员；保留命中成员的上级链作为上下文
+    const matchedIds = new Set<string>();
     const activeSet = new Set<string>(
       orgEmployees
         .filter((employee) => {
-          if (focusSet && (!employee.orgUnitId || !focusSet.has(employee.orgUnitId))) {
-            return false;
-          }
           if (!keyword) return true;
           const hay = `${employee.name} ${employee.role} ${deptLabelOf(summary, employee)}`.toLowerCase();
-          return hay.includes(keyword);
+          if (!hay.includes(keyword)) return false;
+          matchedIds.add(employee.id);
+          return true;
         })
         .map((employee) => employee.id),
     );
@@ -120,7 +113,6 @@ export function OrgChart({
           seen.add(cur.id);
           const manager = byId.get(cur.managerId);
           if (!manager) break;
-          if (focusSet && (!manager.orgUnitId || !focusSet.has(manager.orgUnitId))) break;
           activeSet.add(manager.id);
           cur = manager;
         }
@@ -207,11 +199,27 @@ export function OrgChart({
         ? PAD_TOP * 2 + (maxDepth + 1) * NODE_H + maxDepth * GAP_Y
         : PAD_TOP * 2;
 
-    return { pos, visible, childrenMap, edges, width, height };
-  }, [summary, orgEmployees, focusUnitId, query, collapsedIds]);
+    return { pos, visible, childrenMap, edges, width, height, matchedIds };
+  }, [summary, orgEmployees, query, collapsedIds]);
 
-  const { pos, visible, childrenMap, edges, width, height } = layout;
+  const { pos, visible, childrenMap, edges, width, height, matchedIds } = layout;
   const svgSpan = Math.max(width, NODE_W);
+
+  /** 悬停优先、否则选中的成员，其到根节点的整条汇报链高亮 */
+  const highlightedIds = useMemo(() => {
+    const ids = new Set<string>();
+    const targetId = hoveredId ?? selectedId;
+    if (!targetId) return ids;
+    const byId = new Map(orgEmployees.map((employee) => [employee.id, employee]));
+    const seen = new Set<string>();
+    let cur = byId.get(targetId);
+    while (cur && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      ids.add(cur.id);
+      cur = cur.managerId ? byId.get(cur.managerId) : undefined;
+    }
+    return ids;
+  }, [hoveredId, selectedId, orgEmployees]);
 
   const directReportsCount = (id: string): number => childrenMap.get(id)?.length ?? 0;
 
@@ -248,24 +256,51 @@ export function OrgChart({
   const fitViewRef = useRef(fitView);
   fitViewRef.current = fitView;
 
-  // 首次拿到容器尺寸时自动适配；节点收起 / 展开不改变当前视角
+  // 首次打开组织视图时默认以 90% 比例居中展示；节点收起 / 展开不改变当前视角
   const fittedRef = useRef(false);
   useEffect(() => {
     if (fittedRef.current || !viewportSize.w || !viewportSize.h) return;
     fittedRef.current = true;
-    fitViewRef.current();
-  }, [viewportSize.w, viewportSize.h]);
+    setView({
+      scale: INITIAL_SCALE,
+      x: viewportSize.w / 2,
+      y: Math.max(24, (viewportSize.h - height * INITIAL_SCALE) / 2),
+    });
+  }, [viewportSize.w, viewportSize.h, height]);
 
-  // 聚焦 / 搜索变化时重新适配
-  const firstFocusRef = useRef(true);
+  // 搜索变化时：有命中则把第一张命中卡片居中，清空搜索时重新适配
+  const firstQueryRef = useRef(true);
   useEffect(() => {
-    if (firstFocusRef.current) {
-      firstFocusRef.current = false;
+    if (firstQueryRef.current) {
+      firstQueryRef.current = false;
       return;
     }
-    const frame = requestAnimationFrame(() => fitViewRef.current());
+    const frame = requestAnimationFrame(() => {
+      const keyword = query.trim();
+      if (!keyword) {
+        fitViewRef.current();
+        return;
+      }
+      const el = viewportRef.current;
+      if (!el) return;
+      const first = visible.find((employee) => matchedIds.has(employee.id));
+      const point = first ? pos.get(first.id) : undefined;
+      const vw = el.clientWidth;
+      const vh = el.clientHeight;
+      if (!first || !point || !vw || !vh) return;
+      const contentWidth = Math.max(width, NODE_W) + PAD_X * 2;
+      const scale = Math.min(
+        1,
+        Math.max(MIN_SCALE, Math.min((vw - 64) / contentWidth, (vh - 64) / height)),
+      );
+      setView({
+        scale,
+        x: vw / 2 - (point.x + NODE_W / 2) * scale,
+        y: vh / 2 - (point.y + NODE_H / 2) * scale,
+      });
+    });
     return () => cancelAnimationFrame(frame);
-  }, [focusUnitId, query]);
+  }, [query]);
 
   // 滚轮缩放（以指针位置为中心）
   useEffect(() => {
@@ -379,26 +414,65 @@ export function OrgChart({
             const parent = pos.get(edge.from);
             const child = pos.get(edge.to);
             if (!parent || !child) return null;
+            const d = edgePath(
+              parent.x + NODE_W / 2,
+              parent.y + NODE_H,
+              child.x + NODE_W / 2,
+              child.y,
+            );
             const hot =
-              Boolean(selectedId) &&
-              (edge.from === selectedId || edge.to === selectedId);
+              highlightedIds.has(edge.from) && highlightedIds.has(edge.to);
+            if (!hot) {
+              return (
+                <path
+                  key={edge.key}
+                  d={d}
+                  fill="none"
+                  stroke="var(--c-border-strong)"
+                  strokeWidth={1.25}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  opacity={0.72}
+                  className="transition-[stroke,opacity]"
+                />
+              );
+            }
+            // 高亮的汇报链：底层淡实线 + 沿「下属 → 上级」方向向上流动的强调色光段
             return (
-              <path
-                key={edge.key}
-                d={edgePath(
-                  parent.x + NODE_W / 2,
-                  parent.y + NODE_H,
-                  child.x + NODE_W / 2,
-                  child.y,
-                )}
-                fill="none"
-                stroke={hot ? "var(--c-accent)" : "var(--c-border-strong)"}
-                strokeWidth={hot ? 1.8 : 1.25}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                opacity={hot ? 1 : 0.72}
-                className="transition-[stroke,opacity]"
-              />
+              <g key={edge.key}>
+                <path
+                  d={d}
+                  fill="none"
+                  stroke="var(--c-accent)"
+                  strokeWidth={1.25}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  opacity={0.28}
+                />
+                <path
+                  d={d}
+                  fill="none"
+                  stroke="var(--c-accent)"
+                  strokeWidth={2.2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeDasharray="8 16"
+                  opacity={0.55}
+                  className="ui-subagent-flow ui-subagent-flow-glow"
+                  style={{ animationDirection: "reverse" }}
+                />
+                <path
+                  d={d}
+                  fill="none"
+                  stroke="var(--c-accent)"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeDasharray="8 16"
+                  className="ui-subagent-flow"
+                  style={{ animationDirection: "reverse" }}
+                />
+              </g>
             );
           })}
         </svg>
@@ -412,11 +486,18 @@ export function OrgChart({
           const dept = deptLabelOf(summary, employee);
           const selected = selectedId === employee.id;
           const dragOver = dragOverId === employee.id;
+          const matched = matchedIds.has(employee.id);
+          const onPath = highlightedIds.has(employee.id);
           return (
             <div
               key={employee.id}
               className="ui-msg-in absolute transition-[left,top] duration-[var(--c-motion-slow)] ease-enter"
-              style={{ left: point.x, top: point.y, width: NODE_W }}
+              style={{
+                left: point.x,
+                top: point.y,
+                width: NODE_W,
+                zIndex: dragOver ? 20 : undefined,
+              }}
             >
               <div
                 role="button"
@@ -424,6 +505,10 @@ export function OrgChart({
                 draggable
                 data-org-card
                 data-org-employee={employee.id}
+                onMouseEnter={() => setHoveredId(employee.id)}
+                onMouseLeave={() => {
+                  setHoveredId((current) => (current === employee.id ? null : current));
+                }}
                 onClick={() => {
                   if (suppressClickRef.current) return;
                   onSelect(employee.id);
@@ -438,6 +523,7 @@ export function OrgChart({
                   event.dataTransfer.effectAllowed = "move";
                   event.dataTransfer.setData("text/plain", employee.id);
                   setDraggingId(employee.id);
+                  setHoveredId(null);
                 }}
                 onDragEnd={clearDrag}
                 onDragOver={(event) => {
@@ -458,54 +544,83 @@ export function OrgChart({
                   clearDrag();
                   onDropManager(dragged, employee.id);
                 }}
-                style={{ height: NODE_H }}
+                style={{
+                  height: NODE_H,
+                  // ui-card-material 的材质样式优先级高于工具类，拖拽落点用内联样式确保视觉足够醒目
+                  ...(dragOver
+                    ? {
+                        borderColor: "var(--c-accent)",
+                        background: "var(--c-accent-soft)",
+                        boxShadow:
+                          "0 0 0 2px var(--c-accent), 0 0 0 6px var(--c-accent-soft)",
+                        transform: "scale(1.06)",
+                        zIndex: 20,
+                      }
+                    : {}),
+                }}
                 className={cn(
-                  "ui-card-material relative flex cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl border px-3 pl-4 outline-none transition-[border-color,box-shadow,transform,opacity] duration-[var(--c-motion-fast)] ease-enter",
+                  "ui-card-material group relative flex cursor-grab flex-col overflow-hidden rounded-xl border px-4 pb-4 pt-3.5 text-left outline-none transition-[border-color,box-shadow,transform,opacity] duration-[var(--c-motion-fast)] ease-enter active:cursor-grabbing",
                   "hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-hover-shadow)] focus-visible:ring-2 focus-visible:ring-accent/40",
                   selected
                     ? "border-accent shadow-[0_0_0_3px_var(--c-accent-soft),var(--c-raised-shadow)]"
-                    : "border-border",
-                  dragOver && "border-dashed border-accent bg-accent-soft",
+                    : matched
+                      ? "border-accent/70 shadow-[0_0_0_2px_var(--c-accent-soft),var(--c-raised-shadow)]"
+                      : onPath
+                        ? "border-accent/50"
+                        : "border-border",
+                  dragOver && "border-dashed",
                   draggingId === employee.id && "opacity-40",
+                  draggingId && !dragOver && draggingId !== employee.id && "opacity-60",
                 )}
               >
-                <span
-                  aria-hidden
-                  className="absolute bottom-3 top-3 left-0 w-[3px] rounded-r-full"
-                  style={{ backgroundColor: tone }}
-                />
-                <EmployeeAvatar employee={employee} size={34} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1">
-                    <span className="truncate ui-type-item font-semibold leading-5 text-text">
-                      {employee.name}
-                    </span>
-                    {reports > 0 && (
-                      <Crown
-                        className="h-3 w-3 shrink-0 text-hue-amber"
-                        aria-label={t("org.chart.leaderTitle")}
-                      />
-                    )}
+                {dragOver ? (
+                  <span className="pointer-events-none absolute right-1.5 top-1.5 z-10 rounded-full bg-accent px-1.5 py-0.5 leading-none ui-type-sub font-medium text-accent-foreground shadow-[var(--c-shadow-sm)]">
+                    {t("org.chart.dropHint")}
+                  </span>
+                ) : (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute right-1.5 top-1.5 text-text-faint opacity-0 transition-opacity group-hover:opacity-100"
+                  >
+                    <GripVertical className="h-3.5 w-3.5" />
+                  </span>
+                )}
+                <div className="relative flex min-w-0 items-center gap-3">
+                  <EmployeeAvatar
+                    employee={employee}
+                    size={44}
+                    className="shadow-[var(--c-shadow-sm)]"
+                  />
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate ui-type-heading text-text">
+                        {employee.name}
+                      </span>
+                      {reports > 0 && (
+                        <Crown
+                          className="h-3.5 w-3.5 shrink-0 text-hue-amber"
+                          aria-label={t("org.chart.leaderTitle")}
+                        />
+                      )}
+                    </div>
+                    <div
+                      className={cn(
+                        "truncate ui-type-note text-text-secondary",
+                        !employee.role && "text-text-faint",
+                      )}
+                    >
+                      {employee.role || "—"}
+                    </div>
                   </div>
-                  <div className="truncate ui-type-sub leading-4 text-text-secondary">
-                    {employee.role || "—"}
-                  </div>
-                  <div className="mt-1 flex items-center gap-1.5 ui-type-sub leading-4 text-text-muted">
-                    <span
-                      className="h-1.5 w-1.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: tone }}
-                    />
-                    <span className="min-w-0 truncate">{dept}</span>
-                    {reports > 0 && (
-                      <>
-                        <span className="shrink-0 text-text-faint">·</span>
-                        <span className="inline-flex shrink-0 items-center gap-0.5">
-                          <Users className="h-2.5 w-2.5" aria-hidden />
-                          {reports}
-                        </span>
-                      </>
-                    )}
-                  </div>
+                </div>
+                <div className="relative mt-auto flex min-w-0 items-center gap-1.5 border-t border-border/70 pt-2.5">
+                  <span
+                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: tone }}
+                  />
+                  <span className="min-w-0 truncate ui-type-sub text-text-muted">
+                    {dept}
+                  </span>
                 </div>
               </div>
               {reports > 0 && (
@@ -518,21 +633,37 @@ export function OrgChart({
                     event.stopPropagation();
                     toggleCollapse(employee.id);
                   }}
-                  className="absolute left-1/2 top-full z-10 grid h-5 w-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-border-strong bg-surface text-text-muted shadow-[var(--c-shadow-sm)] transition-colors hover:border-accent hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+                  className={cn(
+                    "absolute left-1/2 top-full z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-0.5 rounded-full border border-border-strong bg-surface text-text-muted shadow-[var(--c-shadow-sm)] transition-colors hover:border-accent hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
+                    // 视觉外再向外扩 8px 的透明热区，降低点击难度
+                    "before:absolute before:-inset-2 before:content-['']",
+                    collapsed && reports > 0
+                      ? "h-6 w-auto min-w-6 px-2 tabular-nums ui-type-sub"
+                      : "h-6 w-6",
+                  )}
                 >
                   <ChevronDown
                     className={cn(
-                      "h-3 w-3 transition-transform duration-[var(--c-motion-base)] ease-enter",
+                      "h-3.5 w-3.5 transition-transform duration-[var(--c-motion-base)] ease-enter",
                       collapsed && "-rotate-90",
                     )}
                     aria-hidden
                   />
+                  {collapsed && reports > 0 && <span>+{reports}</span>}
                 </button>
               )}
             </div>
           );
         })}
       </div>
+
+      {query.trim() && visible.length === 0 && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <span className="rounded-xl border border-border bg-surface/90 px-4 py-2 ui-type-note text-text-muted shadow-[var(--c-shadow-sm)]">
+            {t("org.list.noMatch")}
+          </span>
+        </div>
+      )}
 
       {/* 缩放控制 */}
       <div

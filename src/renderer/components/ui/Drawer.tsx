@@ -1,7 +1,8 @@
 /**
  * 右侧抽屉骨架（Radix Dialog）
  *
- * 统一处理：遮罩层 → 右侧面板 → Esc 关闭 → 点击遮罩关闭 → 焦点进入/归还/陷阱。
+ * 统一处理：遮罩层 → 右侧面板 → Esc 关闭 → 焦点进入/归还/陷阱。
+ * 点击遮罩不关闭（避免误触丢失正在编辑的内容），只能通过关闭按钮 / Esc 退出。
  * 全部由 Radix Dialog 负责；头部 / 正文 / 页脚由调用方按需组合：
  *
  *   <Drawer onClose={...} ariaLabel="MCP 服务">
@@ -30,7 +31,7 @@ const DRAWER_WIDTHS: Record<DrawerWidth, string> = {
 
 interface DrawerProps {
   onClose: () => void;
-  /** 用户主动关闭（遮罩 / Esc）；缺省等于 onClose。编辑类抽屉传带确认的实现 */
+  /** 用户主动关闭（关闭按钮 / Esc）；缺省等于 onClose。编辑类抽屉传带确认的实现 */
   requestClose?: () => void;
   /** 抽屉的可读名称 */
   ariaLabel: string;
@@ -75,6 +76,9 @@ export function Drawer({
           aria-label={ariaLabel}
           onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={onCloseAutoFocus}
+          // 点击遮罩 / 外部不关闭抽屉，避免误触丢失编辑内容
+          onPointerDownOutside={(event) => event.preventDefault()}
+          onInteractOutside={(event) => event.preventDefault()}
           className={cn(
             "ui-drawer-panel ui-panel-material fixed right-0 top-0 z-50 flex h-full max-w-[94vw] flex-col border-l border-border-strong outline-none",
             widthClass ?? DRAWER_WIDTHS[width],

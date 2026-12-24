@@ -14,6 +14,7 @@ import { HEADLESS_PERMISSION_MODE } from "../../shared/permission";
 import type {
   Group,
   GroupSummary,
+  GroupType,
   Message,
   Session,
 } from "../../shared/types";
@@ -89,6 +90,7 @@ function buildGroupSummary(
     name: group.name,
     agentId: group.agentId,
     charter: group.charter,
+    groupType: group.groupType,
     pinnedAt: group.pinnedAt,
     session,
     members: listGroupMembers(ctx, group.id),
@@ -133,6 +135,7 @@ export function listGroupSummaries(ctx: DbContext): GroupSummary[] {
       name: group.name,
       agentId: group.agentId,
       charter: group.charter,
+    groupType: group.groupType,
       pinnedAt: group.pinnedAt,
       session,
       members: membersByGroup.get(group.id) ?? [],
@@ -165,6 +168,8 @@ interface CreateGroupInput {
   employeeIds: string[];
   /** 团队章程（选填） */
   charter?: string;
+  /** 群组类型（缺省 internal） */
+  groupType?: GroupType;
 }
 
 /** 新建群：写入群、成员与共享会话，并提前物化通用助手运行时 */
@@ -213,6 +218,7 @@ export async function createGroupWorkspace(
     name,
     agentId: input.agentId,
     charter,
+    groupType: input.groupType ?? "internal",
   });
   const session = createSession(
     ctx,

@@ -1,8 +1,9 @@
 /**
  * 通用模态框骨架（Radix Dialog）
  *
- * 统一处理：遮罩层 → 居中容器 → Esc 关闭 → 点击遮罩关闭 → 焦点进入/归还/
- * 焦点陷阱 / 背景 inert。全部由 Radix Dialog 负责，不再手写浮层栈与焦点锁。
+ * 统一处理：遮罩层 → 居中容器 → Esc 关闭 → 焦点进入/归还/焦点陷阱 /
+ * 背景 inert。全部由 Radix Dialog 负责，不再手写浮层栈与焦点锁。
+ * 点击遮罩不关闭，只能通过关闭按钮 / Esc 退出。
  * 可选 size 控制尺寸（默认自适应内容）。
  *
  * 这是底层容器：只负责遮罩、面板、Esc、焦点。标准「标题 + 内容 + 操作」
@@ -28,7 +29,7 @@ interface ModalProps {
   /** 没有 ModalHeader 时用的可读名称（可选） */
   ariaLabel?: string;
   /**
-   * 用户主动关闭（点击遮罩 / 按 Esc）。
+   * 用户主动关闭（关闭按钮 / 按 Esc）。
    * 缺省等于 onClose；有未保存内容的弹窗应传入带确认的实现。
    */
   requestClose?: () => void;
@@ -77,6 +78,9 @@ export function Modal({
           aria-label={ariaLabel}
           onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={onCloseAutoFocus}
+          // 点击遮罩 / 外部不关闭弹窗，避免误触丢失正在填写的内容
+          onPointerDownOutside={(event) => event.preventDefault()}
+          onInteractOutside={(event) => event.preventDefault()}
           className={cn(
             "ui-modal-panel ui-panel-material ui-ring fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100vh-48px)] flex-col overflow-y-auto rounded-2xl outline-none",
             widthClass,

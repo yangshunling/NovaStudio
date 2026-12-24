@@ -19,6 +19,7 @@ interface CreateGroupPayload {
   agentId: string;
   employeeIds: string[];
   charter?: string;
+  groupType?: "company" | "department" | "internal";
 }
 
 interface GroupsState {

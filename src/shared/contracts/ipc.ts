@@ -518,6 +518,8 @@ interface IpcInvokeMap {
         employeeIds: string[];
         /** 团队章程（选填）：用户自定义的团队规则 */
         charter?: string;
+        /** 群组类型（缺省 internal） */
+        groupType?: "company" | "department" | "internal";
       },
     ];
     result: GroupSummary;

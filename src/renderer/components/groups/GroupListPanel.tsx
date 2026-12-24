@@ -19,7 +19,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import type { GroupSummary } from "@shared/types";
+import type { GroupSummary, GroupType } from "@shared/types";
 import { formatHm } from "@shared/time";
 import { useT } from "../../i18n";
 import { toMessage } from "../../lib/utils";
@@ -30,6 +30,7 @@ import { confirmDialog } from "../../stores/confirm";
 import { toast } from "../../stores/toast";
 import { useContextMenu } from "../../hooks/useContextMenu";
 import { ListPane, ListItem } from "../ui/ListPane";
+import { cn } from "../../lib/cn";
 import { SearchInput } from "../ui/SearchInput";
 import { EmptyState } from "../ui/EmptyState";
 import { IconButton } from "../ui/IconButton";
@@ -43,6 +44,30 @@ import {
   GroupCreateDialog,
   type GroupCreateType,
 } from "./GroupCreateDialog";
+
+const GROUP_TYPE_META: Record<
+  GroupType,
+  {
+    labelKey:
+      | "groups.create.type.company"
+      | "groups.create.type.department"
+      | "groups.create.type.internal";
+    className: string;
+  }
+> = {
+  company: {
+    labelKey: "groups.create.type.company",
+    className: "border-accent/30 bg-accent-soft text-accent-hover",
+  },
+  department: {
+    labelKey: "groups.create.type.department",
+    className: "border-hue-teal/25 bg-hue-teal/10 text-hue-teal",
+  },
+  internal: {
+    labelKey: "groups.create.type.internal",
+    className: "border-border bg-surface-hover/70 text-text-muted",
+  },
+};
 
 export function GroupListPanel({
   onRequestClose,
@@ -245,7 +270,25 @@ export function GroupListPanel({
                     leading={
                       <GroupAvatarGrid members={group.members} size={36} />
                     }
-                    title={group.name}
+                    title={
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="min-w-0 truncate">{group.name}</span>
+                        <span
+                          className={cn(
+                            "inline-flex shrink-0 items-center rounded-md border px-1.5 leading-4 ui-type-sub font-medium",
+                            (GROUP_TYPE_META[group.groupType] ?? GROUP_TYPE_META.internal)
+                              .className,
+                          )}
+                        >
+                          {
+                            t(
+                              (GROUP_TYPE_META[group.groupType] ?? GROUP_TYPE_META.internal)
+                                .labelKey,
+                            )
+                          }
+                        </span>
+                      </span>
+                    }
                     subtitle={subtitle}
                     titleAttr={group.name}
                     trailingAlign="title"

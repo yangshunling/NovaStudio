@@ -7,7 +7,11 @@
 
 import { randomUUID } from "crypto";
 import type { DbContext } from "../context";
-import type { Group, GroupMemberSummary } from "../../../shared/types";
+import type { Group, GroupMemberSummary, GroupType } from "../../../shared/types";
+
+function normalizeGroupType(raw: unknown): GroupType {
+  return raw === "company" || raw === "department" ? raw : "internal";
+}
 
 function rowToGroup(row: any): Group {
   return {
@@ -15,6 +19,7 @@ function rowToGroup(row: any): Group {
     name: row.name,
     agentId: row.agent_id,
     charter: row.charter ?? "",
+    groupType: normalizeGroupType(row.group_type),
     pinnedAt: row.pinned_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -29,21 +34,24 @@ export function createGroupRow(
     name: string;
     agentId: string;
     charter?: string;
+    groupType?: GroupType;
   },
 ): Group {
   const id = input.id ?? randomUUID();
   const now = Date.now();
   const charter = input.charter ?? "";
+  const groupType = normalizeGroupType(input.groupType);
   ctx
     .prepare(
-      "INSERT INTO groups (id, name, agent_id, charter, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      "INSERT INTO groups (id, name, agent_id, charter, group_type, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
     )
-    .run(id, input.name, input.agentId, charter, now, now);
+    .run(id, input.name, input.agentId, charter, groupType, now, now);
   return {
     id,
     name: input.name,
     agentId: input.agentId,
     charter,
+    groupType,
     pinnedAt: null,
     createdAt: now,
     updatedAt: now,

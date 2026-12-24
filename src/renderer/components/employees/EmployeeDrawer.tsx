@@ -36,10 +36,7 @@ import { SegmentedTabs } from "../ui/SegmentedTabs";
 import { Field, TextArea, TextInput } from "../ui/Field";
 import { Select, type SelectOption } from "../ui/Select";
 import { useOrgStore } from "../../stores/org";
-import {
-  collectUnitScope,
-  isDescendant,
-} from "../organization/OrgTreeModel";
+import { isDescendant } from "../organization/OrgTreeModel";
 import { EmployeeAvatar } from "./EmployeeAvatar";
 import { KnowledgeTab } from "./knowledge/KnowledgeTab";
 import { McpTab } from "./mcp/McpTab";
@@ -396,21 +393,18 @@ function ProfileTab({
     return options;
   }, [orgSummary, t]);
 
-  /** deptId 及其全部下级部门的 id 集合（未选部门时为空） */
-  const deptScopeIds = useMemo(
-    () => collectUnitScope(orgSummary, deptId),
-    [orgSummary, deptId],
-  );
-
-  /** 直接上级候选人：来自当前所选部门及其全部下级部门 */
+  /**
+   * 直接上级候选人：面向整个组织（与组织页员工抽屉一致），
+   * 不能是自己或自己的下属（避免汇报线成环）。
+   */
   const managerOptions: SelectOption[] = useMemo(() => {
-    const options: SelectOption[] = [];
-    if (orgSummary && deptId) {
+    const options: SelectOption[] = [
+      { value: "", label: t("org.dept.managerNone") },
+    ];
+    if (orgSummary) {
       const selfId = employeeId;
       for (const candidate of orgSummary.employees) {
-        if (!candidate.orgUnitId || !deptScopeIds.has(candidate.orgUnitId)) {
-          continue;
-        }
+        if (!candidate.orgUnitId) continue;
         if (selfId && candidate.id === selfId) continue;
         if (selfId && isDescendant(orgSummary.employees, candidate.id, selfId)) {
           continue;
@@ -422,7 +416,7 @@ function ProfileTab({
       }
     }
     return options;
-  }, [orgSummary, deptId, deptScopeIds, employeeId, t]);
+  }, [orgSummary, employeeId, t]);
 
   return (
     <div className="space-y-5">
@@ -478,25 +472,13 @@ function ProfileTab({
         <Field label={t("org.drawer.dept")}>
           <Select
             value={deptId}
-            onChange={(next) => {
-              // 切换部门后，原上级若不在新部门（含下级部门）中则清空
-              const scope = collectUnitScope(orgSummary, next);
-              const managerStillValid =
-                Boolean(next) &&
-                Boolean(managerId) &&
-                Boolean(
-                  orgSummary?.employees.some(
-                    (candidate) =>
-                      candidate.id === managerId &&
-                      Boolean(candidate.orgUnitId) &&
-                      scope.has(candidate.orgUnitId!),
-                  ),
-                );
+            onChange={(next) =>
+              // 上级可跨部门选择；只有移出组织（部门清空）时才解除上级
               update({
                 orgUnitId: next || null,
-                ...(managerStillValid ? {} : { managerId: null }),
-              });
-            }}
+                ...(next ? {} : { managerId: null }),
+              })
+            }
             options={deptOptions}
             placeholder={t("org.drawer.dept")}
             aria-label={t("org.drawer.dept")}
@@ -517,6 +499,15 @@ function ProfileTab({
           />
         </Field>
       </div>
+
+      <Field label={t("org.drawer.desc")}>
+        <TextArea
+          value={draft.description}
+          onChange={(event) => update({ description: event.target.value })}
+          rows={2}
+          placeholder={t("org.drawer.descEmpty")}
+        />
+      </Field>
 
       <div>
         <Field

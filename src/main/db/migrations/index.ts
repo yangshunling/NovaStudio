@@ -18,6 +18,7 @@ import { organizationMigration } from "./010-organization";
 import { dropDefaultOrgMigration } from "./011-drop-default-org";
 import { defaultCompanyMigration } from "./012-default-company";
 import { groupPinnedMigration } from "./013-group-pinned";
+import { groupTypeMigration } from "./014-group-type";
 import type { Migration } from "./types";
 
 export const MIGRATIONS: readonly Migration[] = [
@@ -34,6 +35,7 @@ export const MIGRATIONS: readonly Migration[] = [
   dropDefaultOrgMigration,
   defaultCompanyMigration,
   groupPinnedMigration,
+  groupTypeMigration,
 ];
 
 export { runMigrations } from "./runner";

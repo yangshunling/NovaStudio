@@ -80,6 +80,9 @@ export interface MessageMeta {
   groupDelegation?: GroupDelegationMeta;
 }
 
+/** 群组类型：公司群 / 部门群 / 内部群 */
+export type GroupType = "company" | "department" | "internal";
+
 /** 持久化的群记录（不含成员与会话） */
 export interface Group {
   id: string;
@@ -87,6 +90,8 @@ export interface Group {
   agentId: string;
   /** 团队章程：用户自定义的团队规则，会注入群聊系统提示词 */
   charter: string;
+  /** 群组类型：公司群 / 部门群 / 内部群 */
+  groupType: GroupType;
   /** 置顶时间；null 表示未置顶。只影响列表顺序，不改 updatedAt */
   pinnedAt: number | null;
   createdAt: number;
@@ -100,6 +105,8 @@ export interface GroupSummary {
   agentId: string;
   /** 团队章程：用户自定义的团队规则，空串表示未设置 */
   charter: string;
+  /** 群组类型：公司群 / 部门群 / 内部群 */
+  groupType: GroupType;
   /** 置顶时间；null 表示未置顶。只影响列表顺序，不改 updatedAt */
   pinnedAt: number | null;
   /** 群对应的共享会话 */

@@ -1,16 +1,14 @@
 /**
  * 智能组织视图
  *
- * 两个视图：树状视图（按汇报线排布，支持缩放 / 平移 / 拖拽改上级）与列表视图
- * （按公司 → 部门 → 成员展开）。左侧组织导航（公司 / 部门树 + 待归属员工），
- * 点击成员打开右侧抽屉调整所属组织与直接上级；部门与公司弹窗独立成组件。
+ * 左侧为全员架构树形列表（搜索 + 公司 → 部门 → 成员），右侧为汇报线架构图
+ * （支持缩放 / 平移 / 拖拽改上级）。点击成员复用数字员工的完整编辑抽屉；
+ * 部门与公司弹窗独立成组件。
  */
 
 import { useEffect, useState } from "react";
 import {
   Building2,
-  ChevronRight,
-  ListTree,
   Network,
   Plus,
   Settings,
@@ -24,19 +22,14 @@ import { toast } from "../../stores/toast";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { Page, PageHeader } from "../ui/Page";
-import { SegmentedTabs } from "../ui/SegmentedTabs";
 import { Spinner } from "../ui/Spinner";
+import { SearchInput } from "../ui/SearchInput";
 import { EmptyState, ErrorState } from "../ui/EmptyState";
-import { usePersistentState } from "../../hooks/usePersistentState";
 import { OrgTreeList } from "./OrgTreeList";
 import { OrgChart } from "./OrgChart";
-import { descendantUnitIds, unitPath } from "./OrgTreeModel";
-import { OrgNav } from "./OrgNav";
-import { OrgMemberDrawer } from "./OrgMemberDrawer";
+import { EmployeeDrawer } from "../employees/EmployeeDrawer";
 import { OrgUnitDialog, type OrgUnitDialogTarget } from "./OrgUnitDialog";
 import { OrgCompanyDialog } from "./OrgCompanyDialog";
-
-type OrgViewMode = "map" | "list";
 
 export function OrganizationView() {
   const t = useT();
@@ -47,15 +40,6 @@ export function OrganizationView() {
   const deleteUnitAction = useOrgStore((s) => s.deleteUnit);
   const placeEmployee = useOrgStore((s) => s.placeEmployee);
 
-  const [viewMode, setViewMode] = usePersistentState<OrgViewMode>(
-    "nova-org-view-mode",
-    "map",
-    {
-      parse: (raw) => (raw === "list" ? "list" : "map"),
-      serialize: (value) => value,
-    },
-  );
-  const [focusUnitId, setFocusUnitId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -82,19 +66,6 @@ export function OrganizationView() {
     ? (readySummary?.employees.find((employee) => employee.id === selectedId) ??
       null)
     : null;
-  const focusedUnit =
-    readySummary && focusUnitId
-      ? (readySummary.units.find((unit) => unit.id === focusUnitId) ?? null)
-      : null;
-  const focusScope =
-    readySummary && focusedUnit
-      ? descendantUnitIds(readySummary.units, focusedUnit.id)
-      : null;
-  const focusMemberCount = focusScope
-    ? orgEmployees.filter(
-        (employee) => employee.orgUnitId && focusScope.has(employee.orgUnitId),
-      ).length
-    : 0;
 
   const openCreateCompanyDialog = () => {
     setCompanyDialog("create");
@@ -105,12 +76,9 @@ export function OrganizationView() {
     setCompanyDialog("edit");
   };
 
-  const openNewUnitDialog = (parentId?: string) => {
+  const openNewUnitDialog = (parentId: string) => {
     if (!readySummary) return;
-    setUnitDialog({
-      mode: "create",
-      parentId: parentId ?? readySummary.company.id,
-    });
+    setUnitDialog({ mode: "create", parentId });
   };
 
   const openEditUnitDialog = (unit: OrgUnit) => {
@@ -127,7 +95,6 @@ export function OrganizationView() {
     if (!confirmed) return;
     try {
       await deleteUnitAction(unit.id);
-      if (focusUnitId === unit.id) setFocusUnitId(null);
       toast.success(t("org.unit.deleted", { name: unit.name }));
     } catch (err) {
       toast.error(errorMessage(err), 5000);
@@ -139,41 +106,34 @@ export function OrganizationView() {
     const employee = readySummary.employees.find((item) => item.id === employeeId);
     const manager = readySummary.employees.find((item) => item.id === managerId);
     if (!employee || !manager) return;
+    const previous = {
+      orgUnitId: employee.orgUnitId,
+      managerId: employee.managerId,
+    };
     void placeEmployee({
       employeeId,
       orgUnitId: employee.orgUnitId || manager.orgUnitId,
       managerId,
     })
       .then(() =>
-        toast.success(
+        toast.action(
           t("org.drawer.savedManager", {
             name: employee.name,
             manager: manager.name,
           }),
-        ),
-      )
-      .catch((err) => toast.error(errorMessage(err)));
-  };
-
-  const handleDropUnit = (employeeId: string, unitId: string) => {
-    if (!readySummary) return;
-    const employee = readySummary.employees.find((item) => item.id === employeeId);
-    const unit =
-      unitId === readySummary.company.id
-        ? readySummary.company
-        : readySummary.units.find((item) => item.id === unitId);
-    if (!employee || !unit) return;
-    void placeEmployee({
-      employeeId,
-      orgUnitId: unitId,
-      managerId: employee.managerId ?? null,
-    })
-      .then(() =>
-        toast.success(
-          t("org.drawer.savedUnit", {
-            name: employee.name,
-            unit: unit.name,
-          }),
+          {
+            label: t("org.drawer.undo"),
+            onClick: () => {
+              void placeEmployee({
+                employeeId,
+                orgUnitId: previous.orgUnitId,
+                managerId: previous.managerId,
+              })
+                .then(() => toast.success(t("org.drawer.undoDone")))
+                .catch((err) => toast.error(errorMessage(err)));
+            },
+          },
+          { tone: "success", duration: 5000 },
         ),
       )
       .catch((err) => toast.error(errorMessage(err)));
@@ -234,83 +194,40 @@ export function OrganizationView() {
         </div>
       ) : readySummary ? (
         <div className="flex min-h-0 flex-1">
-          <OrgNav
-            summary={readySummary}
-            focusUnitId={focusUnitId}
-            query={query}
-            onQueryChange={setQuery}
-            onFocus={setFocusUnitId}
-            onSelectEmployee={setSelectedId}
-            onNewSubUnit={(parentId) => openNewUnitDialog(parentId)}
-            onEditUnit={openEditUnitDialog}
-            onDeleteUnit={(unit) => void handleDeleteUnit(unit)}
-            onEditCompany={openCompanyDialog}
-          />
+          <aside className="flex w-[300px] shrink-0 flex-col border-r border-border bg-surface/40">
+            <div className="px-3 pb-2 pt-3">
+              <SearchInput
+                value={query}
+                onChange={setQuery}
+                placeholder={t("org.search.placeholder")}
+                widthClass="w-full"
+              />
+            </div>
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <OrgTreeList
+                summary={readySummary}
+                query={query}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                onNewSubUnit={openNewUnitDialog}
+                onEditUnit={openEditUnitDialog}
+                onDeleteUnit={(unit) => void handleDeleteUnit(unit)}
+                onEditCompany={openCompanyDialog}
+              />
+            </div>
+          </aside>
 
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border px-4">
-              <div className="flex min-w-0 items-center gap-1.5 ui-type-note text-text-muted">
-                {readySummary && focusedUnit ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => setFocusUnitId(null)}
-                      className="rounded-md px-1 py-0.5 hover:bg-surface-hover hover:text-text"
-                    >
-                      {readySummary.company.name}
-                    </button>
-                    {unitPath(readySummary.units, focusedUnit).map((name, index) => (
-                      <span key={`${name}-${index}`} className="flex items-center gap-1.5">
-                        <ChevronRight className="h-3 w-3 text-text-faint" aria-hidden />
-                        <span className="font-medium text-text">{name}</span>
-                      </span>
-                    ))}
-                    <span className="ml-1 ui-type-sub text-text-faint">
-                      {t("org.memberCount", { count: focusMemberCount })}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span className="font-medium text-text">
-                      {t("org.crumb.all")}
-                    </span>
-                    <span className="ml-1 ui-type-sub text-text-faint">
-                      {t("org.crumb.summary", {
-                        count: orgEmployees.length,
-                        units: readySummary.units.length,
-                      })}
-                    </span>
-                  </>
-                )}
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <SegmentedTabs<OrgViewMode>
-                  size="md"
-                  className="h-10 items-stretch [&_[data-slot=segmented-tab]]:px-4"
-                  options={[
-                    {
-                      id: "map",
-                      label: t("org.view.map"),
-                      icon: <Network className="h-3.5 w-3.5" />,
-                    },
-                    {
-                      id: "list",
-                      label: t("org.view.list"),
-                      icon: <ListTree className="h-3.5 w-3.5" />,
-                    },
-                  ]}
-                  value={viewMode}
-                  onChange={setViewMode}
-                />
-                <Button
-                  variant="primary"
-                  size="sm"
-                  icon={<Plus className="h-3.5 w-3.5" />}
-                  onClick={() => openNewUnitDialog(focusUnitId ?? undefined)}
-                >
-                  {t("org.toolbar.newUnit")}
-                </Button>
-              </div>
+            <div className="flex h-12 shrink-0 items-center gap-1.5 border-b border-border px-4 ui-type-note text-text-muted">
+              <span className="font-medium text-text">
+                {t("org.crumb.all")}
+              </span>
+              <span className="ml-1 ui-type-sub text-text-faint">
+                {t("org.crumb.summary", {
+                  count: orgEmployees.length,
+                  units: readySummary.units.length,
+                })}
+              </span>
             </div>
 
             <div
@@ -322,42 +239,33 @@ export function OrganizationView() {
               }}
             >
               <div className="absolute inset-0 flex overflow-hidden">
-                {viewMode === "list" ? (
-                  <OrgTreeList
-                    summary={readySummary}
-                    focusUnitId={focusUnitId}
-                    query={query}
-                    selectedId={selectedId}
-                    onSelect={setSelectedId}
-                    onDropManager={handleDropManager}
-                    onDropUnit={handleDropUnit}
-                  />
-                ) : (
-                  <OrgChart
-                    summary={readySummary}
-                    focusUnitId={focusUnitId}
-                    query={query}
-                    selectedId={selectedId}
-                    onSelect={setSelectedId}
-                    onDropManager={handleDropManager}
-                  />
-                )}
+                <OrgChart
+                  summary={readySummary}
+                  query={query}
+                  selectedId={selectedId}
+                  onSelect={setSelectedId}
+                  onDropManager={handleDropManager}
+                />
               </div>
             </div>
             <div className="flex h-8 shrink-0 items-center justify-center gap-1.5 border-t border-border bg-surface/50 ui-type-sub text-text-faint">
-              {viewMode === "list" ? t("org.list.hint") : t("org.chart.hint")}
+              {t("org.chart.hint")}
             </div>
           </div>
         </div>
       ) : null}
 
       {readySummary && selectedEmployee && (
-        <OrgMemberDrawer
-          key={`${selectedEmployee.id}-${selectedEmployee.orgUnitId ?? ""}-${selectedEmployee.managerId ?? ""}`}
-          summary={readySummary}
+        <EmployeeDrawer
+          key={selectedEmployee.id}
           employee={selectedEmployee}
           onClose={() => setSelectedId(null)}
-          onSaved={(message) => toast.success(message)}
+          onSaved={async () => {
+            await load(true);
+            toast.success(
+              t("org.drawer.saved", { name: selectedEmployee.name }),
+            );
+          }}
         />
       )}
 

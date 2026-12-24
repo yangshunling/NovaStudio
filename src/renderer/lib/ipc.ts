@@ -281,6 +281,7 @@ export const ipc = {
     agentId: string;
     employeeIds: string[];
     charter?: string;
+    groupType?: "company" | "department" | "internal";
   }) => call("group:create", input),
   renameGroup: (groupId: string, name: string) =>
     call("group:rename", { groupId, name }),
