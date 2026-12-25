@@ -35,7 +35,7 @@ const TIMEOUT_MAX = 1440;
  * 而不是挂在输入框外面 —— 否则「秒 / 分钟」会把输入框整体往左挤。
  */
 const CONTROL_CLASS =
-  "ui-ring h-control-lg w-32 rounded-lg bg-input-bg px-inset ui-type-note text-text transition-colors focus-within:border-input-border-focus focus:border-input-border-focus";
+  "ui-ring h-control w-32 rounded-lg bg-input-bg px-inset ui-type-note text-text transition-colors focus-within:border-input-border-focus focus:border-input-border-focus";
 
 /**
  * 数值型设置行内控件。

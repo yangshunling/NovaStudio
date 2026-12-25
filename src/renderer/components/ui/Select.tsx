@@ -88,7 +88,7 @@ export function Select({
         aria-describedby={ariaDescribedBy}
         data-slot="select-trigger"
         className={cn(
-          "group flex h-control-lg items-center justify-between gap-2 text-left outline-none transition-colors",
+          "group flex h-control items-center justify-between gap-2 text-left outline-none transition-colors",
           "disabled:cursor-not-allowed disabled:opacity-50",
           "data-[placeholder]:text-text-muted",
           className,

@@ -17,7 +17,7 @@ import { SettingsCard, SettingsPage, SettingsRow } from "./SettingsLayout";
 
 /** 设置行内下拉框的统一宽度（右边缘对齐） */
 const SETTING_SELECT_CLASS =
-  "ui-ring h-control-lg w-40 rounded-lg bg-input-bg px-inset ui-type-note text-text";
+  "ui-ring h-control w-40 rounded-lg bg-input-bg px-inset ui-type-note text-text";
 const DEFAULT_CWD_MAX_WIDTH_CLASS =
   "max-w-[var(--c-size-toolbar-max)] truncate ui-type-note text-text-secondary";
 

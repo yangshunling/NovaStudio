@@ -11,6 +11,7 @@ import type {
   WorkflowFailureStrategy,
   WorkflowReviewMode,
 } from "@shared/types";
+import { FIELD_LABEL_CLASS } from "../../ui/Field";
 const COL_W = 300;
 const ROW_H = 160;
 
@@ -62,7 +63,7 @@ const REVIEW_OPTIONS: ReadonlyArray<{
   },
 ];
 
-const LABEL_CLASS = "mb-1.5 block ui-type-label text-text-secondary";
+const LABEL_CLASS = `mb-1.5 ${FIELD_LABEL_CLASS}`;
 const SECTION_TITLE_CLASS = "mb-2 ui-type-body font-medium text-text";
 
 export {

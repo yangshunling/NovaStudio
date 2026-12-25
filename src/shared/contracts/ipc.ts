@@ -22,6 +22,7 @@ import type {
   FileEntry,
   GitStatusSummary,
   GroupAssignmentMeta,
+  GroupChainSnapshot,
   GroupMemberSnapshot,
   GroupSummary,
   InputImage,
@@ -1016,6 +1017,11 @@ export interface IpcPushMap {
     employeeId: string | null;
     snapshot?: GroupMemberSnapshot | null;
   };
+  /**
+   * 群聊协作链路快照：本轮每推进一棒（开始 / 完成 / 排队变化 / 收尾）推送一次，
+   * 右侧「协作链路」页签据此展示当前执行路径、等待队列与执行顺序。
+   */
+  "group:chain": GroupChainSnapshot;
   /** 工具执行前的授权询问；必须即时送达，不能参与批量聚合 */
   "agent:permission:request": PermissionPromptView;
   /** 请求已失效（已回答 / 超时 / 中断 / 窗口关闭等） */

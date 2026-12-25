@@ -32,3 +32,15 @@ export function isEmailAt(text: string, index: number): boolean {
   const domain = text.slice(index + 1, end);
   return EMAIL_DOMAIN.test(domain);
 }
+
+/**
+ * 把围栏代码块与行内代码替换成等长空格：其中的 `@` 不算提及，
+ * 同时保持字符下标不变，便于调用方继续按原位置读取 / 切片。
+ */
+export function maskCode(text: string): string {
+  // 保留换行符与长度，避免跨行代码块把前后两行合并成一行
+  const blank = (match: string): string => match.replace(/[^\r\n]/g, " ");
+  return (text ?? "")
+    .replace(/```[\s\S]*?```/g, blank)
+    .replace(/`[^`\n]*`/g, blank);
+}

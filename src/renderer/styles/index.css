@@ -2385,3 +2385,58 @@ select.ui-ring {
   }
 }
 
+
+/* 群聊协作链路：点阵画布与树状连线 */
+.group-chain-canvas {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--c-border-strong) 45%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 20px 20px;
+  background-position: center;
+}
+.group-chain-edge {
+  fill: none;
+  stroke: var(--c-border-strong);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0;
+  transition:
+    stroke var(--c-motion-base) var(--c-ease-standard),
+    opacity var(--c-motion-base) var(--c-ease-standard);
+}
+.group-chain-edge.queued {
+  stroke: var(--c-border-strong);
+  stroke-dasharray: 4 5;
+  opacity: 0.85;
+}
+.group-chain-edge.done {
+  stroke: var(--c-success);
+  opacity: 0.6;
+}
+.group-chain-edge.running {
+  stroke: var(--c-accent);
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+  opacity: 1;
+  animation: group-chain-march calc(var(--c-motion-loop) * 0.5) linear infinite;
+}
+.group-chain-edge.failed {
+  stroke: var(--c-error);
+  opacity: 0.75;
+}
+.group-chain-edge.stopped {
+  stroke: var(--c-border-strong);
+  opacity: 0.55;
+}
+@keyframes group-chain-march {
+  to {
+    stroke-dashoffset: -11;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .group-chain-edge.running {
+    animation: none;
+  }
+}
+

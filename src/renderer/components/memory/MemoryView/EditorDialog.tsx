@@ -226,7 +226,7 @@ export function EditorDialog({
                 value={targetScopeId}
                 onChange={setTargetScopeId}
                 options={targetOptions}
-                className="ui-ring h-control-lg w-full rounded-input bg-input-bg px-3 ui-type-note text-text"
+                className="ui-ring h-control w-full rounded-input bg-input-bg px-3 ui-type-note text-text"
                 minMenuWidth={300}
                 aria-label={scopeTitleFor(t, targetKind)}
               />

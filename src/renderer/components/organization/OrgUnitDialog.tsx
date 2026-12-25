@@ -125,7 +125,7 @@ export function OrgUnitDialog({
             onChange={setParentId}
             options={parentOptions}
             aria-label={t("org.newUnit.parent")}
-            className="ui-ring h-control-lg w-full rounded-lg bg-input-bg px-2.5 text-text ui-type-body"
+            className="ui-ring h-control w-full rounded-lg bg-input-bg px-2.5 text-text ui-type-body"
           />
         </Field>
         {error && (

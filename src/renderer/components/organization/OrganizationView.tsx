@@ -1,9 +1,9 @@
 /**
  * 智能组织视图
  *
- * 左侧为全员架构树形列表（搜索 + 公司 → 部门 → 成员），右侧为汇报线架构图
- * （支持缩放 / 平移 / 拖拽改上级）。点击成员复用数字员工的完整编辑抽屉；
- * 部门与公司弹窗独立成组件。
+ * 左侧为全员架构树形列表（搜索 + 公司 → 部门 → 成员，支持拖拽换部门 / 换上级），
+ * 右侧为汇报线架构图（支持缩放 / 平移 / 拖拽改上级）。点击成员复用数字员工的
+ * 完整编辑抽屉；部门与公司弹窗独立成组件。
  */
 
 import { useEffect, useState } from "react";
@@ -38,6 +38,7 @@ export function OrganizationView() {
   const error = useOrgStore((s) => s.error);
   const load = useOrgStore((s) => s.load);
   const deleteUnitAction = useOrgStore((s) => s.deleteUnit);
+  const updateUnitAction = useOrgStore((s) => s.updateUnit);
   const placeEmployee = useOrgStore((s) => s.placeEmployee);
 
   const [query, setQuery] = useState("");
@@ -139,6 +140,85 @@ export function OrganizationView() {
       .catch((err) => toast.error(errorMessage(err)));
   };
 
+  /** 拖拽成员到部门：调整所属组织（保留原有直接上级，与员工抽屉一致），支持撤销 */
+  const handleMoveEmployee = (employeeId: string, unitId: string) => {
+    if (!readySummary) return;
+    const employee = readySummary.employees.find(
+      (item) => item.id === employeeId,
+    );
+    const targetUnit =
+      unitId === readySummary.company.id
+        ? readySummary.company
+        : readySummary.units.find((item) => item.id === unitId);
+    if (!employee || !targetUnit || employee.orgUnitId === unitId) return;
+    const previous = {
+      orgUnitId: employee.orgUnitId,
+      managerId: employee.managerId,
+    };
+    void placeEmployee({
+      employeeId,
+      orgUnitId: unitId,
+      managerId: employee.managerId,
+    })
+      .then(() =>
+        toast.action(
+          t("org.list.movedMember", {
+            name: employee.name,
+            dept: targetUnit.name,
+          }),
+          {
+            label: t("org.drawer.undo"),
+            onClick: () => {
+              void placeEmployee({
+                employeeId,
+                orgUnitId: previous.orgUnitId,
+                managerId: previous.managerId,
+              })
+                .then(() => toast.success(t("org.list.undoDone")))
+                .catch((err) => toast.error(errorMessage(err)));
+            },
+          },
+          { tone: "success", duration: 5000 },
+        ),
+      )
+      .catch((err) => toast.error(errorMessage(err), 5000));
+  };
+
+  /** 拖拽部门到部门 / 公司：调整上级组织，支持撤销 */
+  const handleMoveUnit = (unitId: string, parentId: string) => {
+    if (!readySummary) return;
+    const unit = readySummary.units.find((item) => item.id === unitId);
+    const parent =
+      parentId === readySummary.company.id
+        ? readySummary.company
+        : readySummary.units.find((item) => item.id === parentId);
+    if (!unit || !parent || !unit.parentId || unit.parentId === parentId) return;
+    const previousParentId = unit.parentId;
+    void updateUnitAction({ id: unit.id, name: unit.name, parentId })
+      .then(() =>
+        toast.action(
+          t("org.list.movedUnit", {
+            name: unit.name,
+            parent: parent.name,
+          }),
+          {
+            label: t("org.drawer.undo"),
+            onClick: () => {
+              void updateUnitAction({
+                id: unit.id,
+                name: unit.name,
+                parentId: previousParentId,
+              })
+                .then(() => toast.success(t("org.list.undoDone")))
+                .catch((err) => toast.error(errorMessage(err)));
+            },
+          },
+          { tone: "success", duration: 5000 },
+        ),
+      )
+      .catch((err) => toast.error(errorMessage(err), 5000));
+  };
+
   const headerSubtitle = !summary
     ? undefined
     : !readySummary
@@ -213,7 +293,12 @@ export function OrganizationView() {
                 onEditUnit={openEditUnitDialog}
                 onDeleteUnit={(unit) => void handleDeleteUnit(unit)}
                 onEditCompany={openCompanyDialog}
+                onMoveEmployee={handleMoveEmployee}
+                onMoveUnit={handleMoveUnit}
               />
+            </div>
+            <div className="shrink-0 border-t border-border/70 px-3 py-2 ui-type-sub text-text-faint">
+              {t("org.list.hint")}
             </div>
           </aside>
 

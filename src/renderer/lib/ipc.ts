@@ -564,6 +564,8 @@ export const ipc = {
       on("group:routing", cb),
     groupTurn: (cb: (payload: IpcPushMap["group:turn"]) => void) =>
       on("group:turn", cb),
+    groupChain: (cb: (payload: IpcPushMap["group:chain"]) => void) =>
+      on("group:chain", cb),
     permissionRequest: (
       cb: (payload: IpcPushMap["agent:permission:request"]) => void,
     ) => on("agent:permission:request", cb),

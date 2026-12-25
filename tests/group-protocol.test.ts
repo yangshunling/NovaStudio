@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  MAX_GROUP_DISPATCHES,
+  MAX_GROUP_TURNS,
   buildCoordinatorReviewPrompt,
+  parseDispatchDirectives,
+  parseDispatchMentions,
   parseMentionTargets,
 } from "../src/main/groups/protocol.ts";
 
@@ -12,7 +14,7 @@ const members = [
   { id: "e-off", name: "后端工程师", role: "后端", description: "已停用", avatar: null, enabled: false },
 ];
 
-test("任意位置的 @成员 都解析为接话目标", () => {
+test("parseMentionTargets：任意位置的 @成员 都解析为提及目标", () => {
   assert.deepEqual(
     parseMentionTargets(
       "@产品经理 图书管理系统需要先明确需求，请先梳理需求并输出需求文档。",
@@ -20,7 +22,7 @@ test("任意位置的 @成员 都解析为接话目标", () => {
     ),
     [{ employeeId: "e-pm", name: "产品经理" }],
   );
-  // 正文中间 / 行尾的 @ 同样生效（例如成员之间互相接话）
+  // 作为通用提及解析仍然识别正文中间的 @（供高亮 / 展示等非调度场景使用）
   assert.deepEqual(
     parseMentionTargets("我认为应该由 @产品经理 处理，然后 @前端工程师 实现。", members),
     [
@@ -28,85 +30,23 @@ test("任意位置的 @成员 都解析为接话目标", () => {
       { employeeId: "e-fe", name: "前端工程师" },
     ],
   );
-  assert.deepEqual(
-    parseMentionTargets("谢谢，请 @产品经理 回应", members),
-    [{ employeeId: "e-pm", name: "产品经理" }],
-  );
 });
 
-test("允许名字后紧接中文或冒号，并忽略 markdown 强调前缀与全角 @", () => {
-  assert.equal(
-    parseMentionTargets("**@前端工程师**：请实现登录页", members)[0]?.employeeId,
-    "e-fe",
-  );
-  assert.equal(
-    parseMentionTargets("  @前端工程师请开始实现登录页", members)[0]?.employeeId,
-    "e-fe",
-  );
-  assert.equal(
-    parseMentionTargets("＠产品经理 请先出需求", members)[0]?.employeeId,
-    "e-pm",
-  );
-});
-
-test("正文中间紧跟在英文 / 序号后的 @ 也能命中，邮箱地址里的 @ 仍忽略", () => {
-  assert.equal(
-    parseMentionTargets("这个bug@前端工程师 看一下", members)[0]?.employeeId,
-    "e-fe",
-  );
-  assert.equal(
-    parseMentionTargets("1.@产品经理 先出方案", members)[0]?.employeeId,
-    "e-pm",
-  );
-  assert.deepEqual(
-    parseMentionTargets("联系人 a@Claude.com 请忽略", members),
-    [],
-  );
-});
-
-test("忽略代码块 / 行内代码、非成员、停用成员与邮箱里的 @", () => {
+test("parseMentionTargets：忽略代码、停用成员、邮箱与发言者自己", () => {
   assert.deepEqual(
     parseMentionTargets("示例 `@产品经理` 和\n```\n@前端工程师\n```\n都不算", members),
     [],
   );
-  assert.deepEqual(parseMentionTargets("@不存在的成员 请处理", members), []);
   assert.deepEqual(parseMentionTargets("@后端工程师 请处理", members), []);
   assert.deepEqual(parseMentionTargets("发到 a@b.com 后 @前端工程师 看下", members), [
     { employeeId: "e-fe", name: "前端工程师" },
   ]);
-  assert.deepEqual(parseMentionTargets("", members), []);
-});
-
-test("单条消息内去重并按出现顺序排列，成员名互为前缀时按最长姓名匹配", () => {
-  const overlap = [
-    { id: "e-a", name: "产品", role: "", description: "", avatar: null, enabled: true },
-    { id: "e-b", name: "产品经理", role: "", description: "", avatar: null, enabled: true },
-  ];
-  assert.deepEqual(parseMentionTargets("@产品经理 请出需求，@产品经理 再看", overlap), [
-    { employeeId: "e-b", name: "产品经理" },
-  ]);
-  assert.deepEqual(parseMentionTargets("@产品经理 出需求 @产品 补充", overlap), [
-    { employeeId: "e-b", name: "产品经理" },
-    { employeeId: "e-a", name: "产品" },
-  ]);
-});
-
-test("协调者名称解析为通用助手，并忽略发言者 @ 自己", () => {
-  assert.deepEqual(parseMentionTargets("@Claude 请总结 @前端工程师 补充", members), [
-    { employeeId: null, name: "Claude" },
-    { employeeId: "e-fe", name: "前端工程师" },
-  ]);
-  assert.deepEqual(parseMentionTargets("@通用助手 请接手", members), [
-    { employeeId: null, name: "通用助手" },
-  ]);
-  // 成员 @ 自己不算目标
   assert.deepEqual(
     parseMentionTargets("@产品经理 我先回应 @前端工程师 补充", members, {
       excludeEmployeeId: "e-pm",
     }),
     [{ employeeId: "e-fe", name: "前端工程师" }],
   );
-  // 协调者发言时忽略 @Claude 自己
   assert.deepEqual(
     parseMentionTargets("@Claude 不要分派，@产品经理 请回答", members, {
       excludeEmployeeId: null,
@@ -115,23 +55,164 @@ test("协调者名称解析为通用助手，并忽略发言者 @ 自己", () =>
   );
 });
 
-test("协作交接提示词包含成员名、下一步规则与步数上限提醒", () => {
+test("分派块：只解析回复开头连续的行首 @姓名，正文里的 @ 只是提及", () => {
+  const directives = parseDispatchDirectives(
+    [
+      "@产品经理 请先梳理需求。",
+      "@前端工程师 请实现登录页。",
+      "说明：参考 @后端工程师 的历史设计，稍后同步 @测试工程师。",
+    ].join("\n"),
+    [
+      ...members,
+      { id: "e-qa", name: "测试工程师", role: "测试", description: "", avatar: null, enabled: true },
+    ],
+  );
+  assert.deepEqual(
+    directives.map((item) => [item.target.employeeId, item.task]),
+    [
+      ["e-pm", "请先梳理需求。"],
+      ["e-fe", "请实现登录页。"],
+    ],
+  );
+  // 第一行不是分派块：整条回复不产生分派
+  assert.deepEqual(
+    parseDispatchDirectives("先说明思路。\n@产品经理 请处理。", members),
+    [],
+  );
+  // 分派块中间出现空行即结束，空行后的 @ 不再生效
+  assert.deepEqual(
+    parseDispatchMentions("@产品经理 请处理。\n\n@前端工程师 请实现。", members),
+    [{ employeeId: "e-pm", name: "产品经理" }],
+  );
+  // 开头空行允许跳过
+  assert.deepEqual(
+    parseDispatchMentions("\n\n@前端工程师 请实现。", members),
+    [{ employeeId: "e-fe", name: "前端工程师" }],
+  );
+  // 代码块 / 行内代码不能开启分派块，也不能延续分派块
+  assert.deepEqual(
+    parseDispatchMentions("```\n@产品经理 请处理\n```\n@前端工程师 请实现。", members),
+    [],
+  );
+  assert.deepEqual(
+    parseDispatchMentions("@前端工程师 请实现。\n```\n@产品经理 请处理\n```", members),
+    [{ employeeId: "e-fe", name: "前端工程师" }],
+  );
+  assert.deepEqual(parseDispatchMentions("`@产品经理 请处理`", members), []);
+});
+
+test("分派块：支持列表 / 强调装饰、全角 @、返工标记与任务抽取", () => {
+  const directives = parseDispatchDirectives(
+    "- **@前端工程师**：请实现登录页。\n＠产品经理 请补充需求。",
+    members,
+  );
+  assert.deepEqual(
+    directives.map((item) => [item.target.employeeId, item.task]),
+    [
+      ["e-fe", "请实现登录页。"],
+      ["e-pm", "请补充需求。"],
+    ],
+  );
+  const rework = parseDispatchDirectives("@前端工程师【返工】请修复样式问题。", members);
+  assert.deepEqual(rework, [
+    {
+      target: { employeeId: "e-fe", name: "前端工程师", rework: true },
+      task: "请修复样式问题。",
+    },
+  ]);
+  assert.deepEqual(
+    parseDispatchDirectives("@前端工程师 【返工】 请修复。", members)[0]?.target.rework,
+    true,
+  );
+  // 正文里的 @ 即使放在第二行也不再算分派
+  assert.deepEqual(
+    parseDispatchMentions(
+      "@前端工程师 请实现。\n@产品经理 请评审。",
+      members,
+    ).length,
+    2,
+  );
+  assert.deepEqual(
+    parseDispatchMentions("@前端工程师 请实现。\n补充：@产品经理 请评审。", members),
+    [{ employeeId: "e-fe", name: "前端工程师" }],
+  );
+});
+
+test("分派块：姓名后要求分隔符，避免前缀名误命中", () => {
+  assert.deepEqual(parseDispatchMentions("@产品经理助理 请处理", members), []);
+  assert.deepEqual(parseDispatchMentions("@产品经理：请处理", members)[0]?.employeeId, "e-pm");
+  assert.deepEqual(parseDispatchMentions("@产品经理，请处理", members)[0]?.employeeId, "e-pm");
+  assert.deepEqual(parseDispatchMentions("@不存在成员 请处理", members), []);
+  assert.deepEqual(parseDispatchMentions("@后端工程师 请处理", members), []);
+  assert.deepEqual(parseDispatchMentions("`@产品经理 请处理`", members), []);
+  // 成员名互为前缀时按最长姓名匹配
+  const overlap = [
+    { id: "e-a", name: "产品", enabled: true },
+    { id: "e-b", name: "产品经理", enabled: true },
+  ];
+  assert.deepEqual(
+    parseDispatchMentions("@产品经理 请出需求\n@产品 补充说明", overlap),
+    [
+      { employeeId: "e-b", name: "产品经理" },
+      { employeeId: "e-a", name: "产品" },
+    ],
+  );
+});
+
+test("分派块：去重、协调者别名与忽略发言者自己", () => {
+  assert.deepEqual(
+    parseDispatchMentions("@产品经理 先看\n@前端工程师 再做\n@产品经理 复核", members),
+    [
+      { employeeId: "e-pm", name: "产品经理" },
+      { employeeId: "e-fe", name: "前端工程师" },
+    ],
+  );
+  assert.deepEqual(parseDispatchMentions("@Claude 请总结", members), [
+    { employeeId: null, name: "Claude" },
+  ]);
+  assert.deepEqual(
+    parseDispatchMentions("@Claude 不要分派\n@产品经理 请回答", members, {
+      excludeEmployeeId: null,
+    }),
+    [{ employeeId: "e-pm", name: "产品经理" }],
+  );
+  assert.deepEqual(
+    parseDispatchMentions("@产品经理 我先回应\n@前端工程师 补充", members, {
+      excludeEmployeeId: "e-pm",
+    }),
+    [{ employeeId: "e-fe", name: "前端工程师" }],
+  );
+});
+
+test("协作交接提示词：默认总结、行首分派、不重复分派、无 @ 控制标记", () => {
   const prompt = buildCoordinatorReviewPrompt({
     memberName: "产品经理",
     emptyOutput: false,
-    hop: 1,
+    turnsUsed: 2,
+    maxTurns: MAX_GROUP_TURNS,
+    spokenMembers: ["产品经理"],
   });
-  assert.ok(prompt.includes("@Claude"));
+  assert.equal(prompt.startsWith("【协作交接】"), true);
+  assert.equal(prompt.includes("@Claude"), false);
   assert.ok(prompt.includes("产品经理"));
-  assert.ok(prompt.includes("@"));
-  assert.ok(prompt.includes("不要出现 @ 符号"));
-  assert.equal(prompt.includes("步数上限"), false);
+  assert.ok(prompt.includes("默认做法"));
+  assert.ok(prompt.includes("回复最开头写分派块"));
+  assert.ok(prompt.includes("串行执行"));
+  assert.ok(prompt.includes("【返工】"));
+  assert.ok(prompt.includes("同一成员最多返工 1 次"));
+  assert.ok(prompt.includes("本轮已经发言过的成员：产品经理"));
+  assert.equal(prompt.includes("并行推进"), false);
+  assert.equal(prompt.includes("没有用 @ 分派"), false);
 
   const limited = buildCoordinatorReviewPrompt({
     memberName: "产品经理",
     emptyOutput: true,
-    hop: MAX_GROUP_DISPATCHES,
+    turnsUsed: MAX_GROUP_TURNS - 1,
+    maxTurns: MAX_GROUP_TURNS,
+    canDispatch: false,
+    spokenMembers: ["产品经理"],
   });
-  assert.ok(limited.includes("没有产出有效回复"));
-  assert.ok(limited.includes("步数上限"));
+  assert.ok(limited.includes("没有产出有效内容"));
+  assert.ok(limited.includes("没有剩余预算继续分派"));
+  assert.ok(limited.includes("不要再写分派块"));
 });

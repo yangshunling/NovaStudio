@@ -42,7 +42,7 @@ export function SearchField({
       data-slot="search-input"
       className={cn(
         "ui-ring flex items-center gap-1.5 rounded-input bg-input-bg text-text",
-        size === "sm" ? "ui-control-sm px-2.5" : "h-control-lg px-3",
+        size === "sm" ? "ui-control-sm px-2.5" : "h-control px-3",
         widthClass,
         className,
       )}

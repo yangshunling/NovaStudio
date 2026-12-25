@@ -711,7 +711,6 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
               ? currentGroup.name
               : (currentSession?.title ?? t("chat.session.defaultTitle"))
           }
-          titleClassName={isGroupChat ? "ui-type-display" : undefined}
           hue="blue"
           icon={
             isGroupChat ? (

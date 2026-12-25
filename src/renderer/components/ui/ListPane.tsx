@@ -68,10 +68,14 @@ export function ListPane({
       </div>
 
       {toolbar && (
-        <div className="shrink-0 border-b border-border px-card py-row">{toolbar}</div>
+        <div className="shrink-0 px-card pb-1 pt-row">{toolbar}</div>
       )}
 
-      <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-sidebar pb-4 pt-3">
+      <div
+        className={`min-h-0 flex-1 space-y-0.5 overflow-y-auto px-sidebar pb-4 ${
+          toolbar ? "pt-1" : "pt-3"
+        }`}
+      >
         {children}
       </div>
 

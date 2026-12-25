@@ -14,6 +14,9 @@ import type {
   AgentEvent,
   DigitalEmployee,
   DisplayReference,
+  GroupChainItem,
+  GroupChainSnapshot,
+  GroupChainSource,
   GroupMemberSnapshot,
   GroupMemberSummary,
   InputImage,
@@ -43,10 +46,12 @@ import {
   isGroupMember,
   listGroupMembers,
 } from "../db/repositories/groups";
+import type { DispatchDirective } from "../groups/protocol";
 import {
   buildCoordinatorReviewPrompt,
-  MAX_GROUP_DISPATCHES,
-  parseMentionTargets,
+  MAX_GROUP_TURNS,
+  MAX_MEMBER_REWORKS,
+  parseDispatchDirectives,
 } from "../groups/protocol";
 import { HEADLESS_PERMISSION_MODE } from "../../shared/permission";
 import { t } from "../i18n";
@@ -417,20 +422,14 @@ export function createChatSender({
      * 哪句话由谁说出。普通会话只有默认回答者，原样送入 prompt 即可。
      * 落库与界面展示始终使用原始 prompt。
      */
-    /** 给某位回答者拼本轮上下文提示：用户消息前标注 @回答者 */
+    /** 给某位回答者拼本轮上下文提示：用宿主标记注明处理者，避免强化正文 @ 风格 */
     const speakerPromptFor = (speaker: DigitalEmployee | null): string => {
       if (!isGroup) return prompt;
       const speakerName = speaker?.name ?? GROUP_ASSISTANT_NAME;
-      // 用户在正文手写岗位名 @通用助手 时也视作已标注回答者，避免重复加前缀
-      const prefixed =
-        prompt.startsWith(`@${speakerName}`) ||
-        (!speaker && prompt.startsWith(`@${BASE_CHAT_NAME}`));
-      // 纯图片提问没有正文：只留发言者标记，避免尾部多余空格进入上下文
-      return prefixed
-        ? prompt
-        : prompt.trim()
-          ? `@${speakerName} ${prompt}`
-          : `@${speakerName}`;
+      const marker = `【指派给：${speakerName}】`;
+      const trimmed = prompt.trim();
+      // 纯图片提问没有正文：只留处理者标记，避免尾部多余空格进入上下文
+      return trimmed ? `${marker}${prompt}` : marker;
     };
     const contextPrompt = speakerPromptFor(employee);
 
@@ -444,22 +443,106 @@ export function createChatSender({
     interface GroupTurnEntry {
       actor: DigitalEmployee | null;
       prompt: string;
+      chain: ChainTurnMeta;
+    }
+    /** 当前这一棒的来源 / 上游（写入协作链路快照） */
+    interface ChainTurnMeta {
+      source: GroupChainSource;
+      from: "user" | "assistant" | string;
+      /** 上游发言实际执行顺序（order）；用户指派没有 */
+      fromOrder?: number;
     }
     let isFirstTurn = true;
     let actor: DigitalEmployee | null = employee;
     let turnPrompt = contextPrompt;
-    /** 已排队但尚未执行的后续发言者（用户多 @ 的剩余目标 / 回复里 @ 出的接力目标） */
+    /** 当前正在执行的一棒的来源元信息 */
+    let activeChainMeta: ChainTurnMeta = { source: "init", from: "user" };
+    /** 已排队但尚未执行的后续发言者（FIFO：用户多 @ 的剩余目标 / 回复里分派出的接力目标） */
     let groupQueue: GroupTurnEntry[] = [];
     if (isGroup && initialGroupTargets.length > 0) {
+      // 未 @ 任何成员时首棒由通用助手自动承接；显式 @ 的目标都算用户指定。
+      const initialAuto = !employeeIds || employeeIds.length === 0;
+      const initialMeta: ChainTurnMeta = {
+        source: initialAuto ? "init" : "user",
+        from: "user",
+      };
+      activeChainMeta = initialMeta;
       turnPrompt = speakerPromptFor(initialGroupTargets[0]);
       groupQueue = initialGroupTargets.slice(1).map((target) => ({
         actor: target,
         prompt: speakerPromptFor(target),
+        chain: initialMeta,
       }));
     }
+    /** 本轮协作总轮次预算：覆盖全部模型轮次，并为协调者总结预留 1 轮 */
+    const roundBudget = isGroup
+      ? Math.max(MAX_GROUP_TURNS, initialGroupTargets.length + 1)
+      : 0;
+    /** 已执行的模型轮次数（含用户初始多 @、接力、协调者复核与分派） */
+    let turnsUsed = 0;
+    const reworkCounts = new Map<string, number>();
+
+    /** 把一行分派指令拼成给目标的定向提示（用宿主标记，不额外制造正文 @） */
+    const dispatchPromptFor = (
+      source: DigitalEmployee | null,
+      directive: DispatchDirective,
+    ): string => {
+      const task = directive.task.trim() || "请接手并回应上一条消息。";
+      const sourceLabel = source ? `成员「${source.name}」` : `协调者「${GROUP_ASSISTANT_NAME}」`;
+      const reworkLabel = directive.target.rework ? "（返工）" : "";
+      return `【协作指派】${sourceLabel}指派给「${directive.target.name}」${reworkLabel}：\n${task}`;
+    };
+
+    /*
+     * 协作链路快照：把本轮已执行 / 执行中 / 排队的每一棒推给右侧「协作链路」
+     * 页签。顺序与 chat-send 的调度队列保持一致，渲染层不再自己推算队列。
+     */
+    const chainDone: GroupChainItem[] = [];
+    let chainActive: GroupChainItem | null = null;
+    let chainOrder = 0;
+    const chainUserMessageId = userMessageId ?? null;
+    const chainActor = (
+      member: DigitalEmployee | null,
+    ): Pick<GroupChainItem, "employeeId" | "name" | "role"> =>
+      member
+        ? { employeeId: member.id, name: member.name, role: member.role }
+        : {
+            employeeId: null,
+            name: GROUP_ASSISTANT_NAME,
+            role: BASE_CHAT_NAME,
+          };
+    const pushChain = (state: GroupChainSnapshot["state"]): void => {
+      if (!isGroup) return;
+      const queuedItems: GroupChainItem[] = groupQueue.map((entry) => ({
+        ...chainActor(entry.actor),
+        source: entry.chain.source,
+        from: entry.chain.from,
+        ...(entry.chain.fromOrder !== undefined
+          ? { fromOrder: entry.chain.fromOrder }
+          : {}),
+        status: "queued",
+      }));
+      push("group:chain", {
+        sessionId,
+        userMessageId: chainUserMessageId,
+        items: [
+          ...chainDone,
+          ...(chainActive ? [chainActive] : []),
+          ...queuedItems,
+        ],
+        state,
+      });
+    };
+    const settleChainActive = (
+      status: "done" | "failed" | "stopped",
+    ): void => {
+      if (!chainActive) return;
+      chainDone.push({ ...chainActive, status });
+      chainActive = null;
+    };
     let turnPrepared = run;
-    /** 已发生的连续 @ 接球 / 派活次数（用于防止成员之间无限 ping-pong） */
-    let hopCount = 0;
+    /** 本轮已经发言过的成员 id：默认不再重复分派，显式【返工】才允许（次数受限） */
+    const spokenEmployeeIds = new Set<string>();
     let totalDuration = 0;
     let finalOutcome: RunOutcome | null = null;
 
@@ -478,6 +561,7 @@ export function createChatSender({
           }
           turnPrepared = prepared;
         } catch (err) {
+          pushChain("failed");
           return {
             ok: false,
             error: t("agents.error.prepareRunFailed", { error: errorMessage(err) }),
@@ -486,6 +570,7 @@ export function createChatSender({
         // 轮次之间点过停止：不再启动下一位
         if (canceling.has(sessionId)) {
           canceling.delete(sessionId);
+          pushChain("aborted");
           flushEvents();
           push("agent:aborted", { sessionId });
           return { ok: true, exitCode: -1, duration: 0, canceled: true };
@@ -500,6 +585,22 @@ export function createChatSender({
           employeeId: actor?.id ?? null,
           snapshot: actor ? memberSnapshotOf(actor) : null,
         });
+        turnsUsed += 1;
+        if (actor) {
+          spokenEmployeeIds.add(actor.id);
+        }
+        chainOrder += 1;
+        chainActive = {
+          ...chainActor(actor),
+          source: activeChainMeta.source,
+          from: activeChainMeta.from,
+          ...(activeChainMeta.fromOrder !== undefined
+            ? { fromOrder: activeChainMeta.fromOrder }
+            : {}),
+          status: "running",
+          order: chainOrder,
+        };
+        pushChain("running");
       }
 
       let collected: AgentEvent[] = [];
@@ -547,6 +648,8 @@ export function createChatSender({
         // service.run 意外失败也要返回失败结果，不让异常逃逸到 IPC
         recountSessionMessages(ctx, sessionId);
         pushRoutingEnd();
+        settleChainActive("failed");
+        pushChain("failed");
         flushEvents();
         return { ok: false, error: errorMessage(err) };
       }
@@ -555,12 +658,16 @@ export function createChatSender({
 
       if (outcome.canceled) {
         pushRoutingEnd();
+        settleChainActive("stopped");
+        pushChain("aborted");
         flushEvents();
         push("agent:aborted", { sessionId });
         return { ok: true, exitCode: -1, duration: 0, canceled: true };
       }
       if (!outcome.ok) {
         pushRoutingEnd();
+        settleChainActive("failed");
+        pushChain("failed");
         /*
          * 失败轮次若已经产出 assistant 消息（如 result 行 fatal 错误），
          * 错误事件已随事件流推送并落库：这里按普通结束收尾即可，
@@ -584,7 +691,11 @@ export function createChatSender({
 
       totalDuration += outcome.duration;
       finalOutcome = outcome;
-      if (outcome.aborted) break;
+      if (outcome.aborted) {
+        settleChainActive("stopped");
+        pushChain("aborted");
+        break;
+      }
 
       const turnText = (outcome.assistantText ?? "").trim() || lastAssistantText(collected);
 
@@ -594,65 +705,115 @@ export function createChatSender({
       isFirstTurn = false;
 
       /*
-       * 统一 @ 触发：解析当前发言者回复里明确的 @ 目标，按出现顺序接力。
-       * 已被用户排进队列的目标不重复入队；总接力次数受步数上限约束。
+       * 只解析回复开头连续的分派块；正文里的 @ 只当作提及、不再触发接力。
+       * - 协调者可以一次用多行分派多位成员（按行顺序串行）；
+       * - 成员最多直接转交一位，且不能 @ 协调者（交给下面的自动复核）。
+       * 队列一律 FIFO：已在队列中的目标更新为最新指令，不插队、不丢弃。
        */
-      const mentions = parseMentionTargets(turnText, groupMembers, {
+      const allDirectives = parseDispatchDirectives(turnText, groupMembers, {
         excludeEmployeeId: finishedActor ? finishedActor.id : null,
       });
-      const queuedIds = new Set<string | null>(
-        groupQueue.map((entry) => entry.actor?.id ?? null),
+      let directives = allDirectives;
+      if (finishedActor) {
+        const firstMemberDirective = allDirectives.find(
+          (directive) => directive.target.employeeId !== null,
+        );
+        directives = firstMemberDirective ? [firstMemberDirective] : [];
+      }
+      const relayMeta: ChainTurnMeta = finishedActor
+        ? { source: "mention", from: finishedActor.id, fromOrder: chainOrder }
+        : { source: "dispatch", from: "assistant", fromOrder: chainOrder };
+
+      const queueIndexById = new Map<string | null, number>();
+      groupQueue.forEach((entry, index) => {
+        queueIndexById.set(entry.actor?.id ?? null, index);
+      });
+      // 为最终总结保留 1 轮预算，预算内按行顺序接受新的分派
+      let availableNew = Math.max(
+        0,
+        roundBudget - 1 - turnsUsed - groupQueue.length,
       );
-      const nextEntries: GroupTurnEntry[] = [];
-      for (const target of mentions) {
-        if (queuedIds.has(target.employeeId)) continue;
-        if (target.employeeId === null) {
-          queuedIds.add(null);
-          nextEntries.push({
-            actor: null,
-            prompt: turnText.trim() || `@${GROUP_ASSISTANT_NAME} 请接手。`,
-          });
-        } else {
+      for (const directive of directives) {
+        const target = directive.target;
+        let nextActor: DigitalEmployee | null = null;
+        if (target.employeeId !== null) {
           const next = getDigitalEmployee(ctx, target.employeeId);
           if (!next || !next.enabled) continue;
-          queuedIds.add(next.id);
-          nextEntries.push({
-            actor: next,
-            prompt: turnText.trim() || `@${next.name} 请回应。`,
-          });
+          nextActor = next;
         }
-      }
-      if (nextEntries.length > 0) {
-        if (hopCount + nextEntries.length <= MAX_GROUP_DISPATCHES) {
-          hopCount += nextEntries.length;
-          groupQueue.unshift(...nextEntries);
+        const existingIndex = queueIndexById.get(target.employeeId);
+        if (existingIndex !== undefined) {
+          // 目标已在队列中：更新待执行指令，不重复入队也不静默丢弃
+          groupQueue[existingIndex]!.prompt = dispatchPromptFor(
+            finishedActor,
+            directive,
+          );
+          continue;
         }
-        // 超出上限的 @ 不再接力，交给下面的收尾逻辑（成员 → 协调者总结；协调者 → 结束）
+        let needsRework = false;
+        if (target.employeeId !== null && spokenEmployeeIds.has(target.employeeId)) {
+          // 已发言成员默认不再分派；只有显式【返工】且未超过返工次数才接受
+          if (!target.rework) continue;
+          const used = reworkCounts.get(target.employeeId) ?? 0;
+          if (used >= MAX_MEMBER_REWORKS) continue;
+          needsRework = true;
+        }
+        if (availableNew <= 0) continue;
+        availableNew -= 1;
+        if (needsRework && target.employeeId !== null) {
+          reworkCounts.set(
+            target.employeeId,
+            (reworkCounts.get(target.employeeId) ?? 0) + 1,
+          );
+        }
+        groupQueue.push({
+          actor: nextActor,
+          prompt: dispatchPromptFor(finishedActor, directive),
+          chain: relayMeta,
+        });
+        queueIndexById.set(target.employeeId, groupQueue.length - 1);
       }
+
+      // 当前这一棒正常完成：记入链路已完成列表，再进入下一棒 / 收尾
+      settleChainActive("done");
 
       if (groupQueue.length > 0) {
         const nextTurn = groupQueue.shift() as GroupTurnEntry;
         actor = nextTurn.actor;
         turnPrompt = nextTurn.prompt;
+        activeChainMeta = nextTurn.chain;
         continue;
       }
 
       if (finishedActor) {
         /*
-         * 成员回复里没有任何 @，且没有排队的后续目标：请通用助手接手，
-         * 分析产出并决定继续安排下一步还是向用户总结。
+         * 成员回复里没有有效分派目标，且没有排队的后续目标：
+         * 请通用助手接手复核（默认总结；确有待办才继续分派）。
          */
+        if (turnsUsed >= roundBudget) break;
+        const canDispatch = roundBudget - turnsUsed >= 3;
+        const spokenMembers = [...spokenEmployeeIds].map(
+          (id) =>
+            groupMembers.find((member) => member.id === id)?.name ?? id,
+        );
         actor = null;
+        activeChainMeta = {
+          source: "review",
+          from: finishedActor.id,
+          fromOrder: chainOrder,
+        };
         turnPrompt = buildCoordinatorReviewPrompt({
           memberName: finishedActor.name,
           emptyOutput: !turnText,
-          hop: hopCount,
-          maxDispatches: MAX_GROUP_DISPATCHES,
+          turnsUsed,
+          maxTurns: roundBudget,
+          canDispatch,
+          spokenMembers,
         });
         continue;
       }
 
-      // 通用助手发言且没有 @ 任何人、也没有排队目标：作为最终答复结束本轮
+      // 通用助手发言且没有有效分派目标、也没有排队目标：作为最终答复结束本轮
       break;
     }
 
@@ -663,6 +824,7 @@ export function createChatSender({
 
     // 被用户中断的会话不记为完成：推送独立的 aborted 终态
     if (!outcome.aborted) {
+      pushChain("done");
       push("agent:done", {
         sessionId,
         exitCode: outcome.exitCode,

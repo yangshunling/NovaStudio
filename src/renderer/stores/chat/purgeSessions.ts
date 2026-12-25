@@ -38,6 +38,7 @@ export function purgeSessionsFromState(
     hasMoreBySession: dropKeys(state.hasMoreBySession, removed),
     loadingEarlierBySession: dropKeys(state.loadingEarlierBySession, removed),
     routingMessageBySession: dropKeys(state.routingMessageBySession, removed),
+    groupChainBySession: dropKeys(state.groupChainBySession, removed),
     pendingGroupEventsBySession: dropKeys(
       state.pendingGroupEventsBySession,
       removed,

@@ -50,6 +50,15 @@ test("正文中间紧跟在英文 / 序号后的 @ 也能命中，真正邮箱�
     resolveGroupMentions("请 ＠测试工程师 回归", members, "通用助手"),
     ["e-qa"],
   );
+  // 行内代码 / 代码块里的 @ 不算用户指派（与助手侧解析口径一致）
+  assert.equal(
+    resolveGroupMentions("请解释 `@产品经理` 这个写法", members, "通用助手"),
+    undefined,
+  );
+  assert.equal(
+    resolveGroupMentions("```\n@前端工程师\n```", members, "通用助手"),
+    undefined,
+  );
   assert.equal(
     resolveGroupMentions("联系人 a@Claude.com", members, ["Claude", "通用助手"]),
     undefined,

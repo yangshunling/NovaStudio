@@ -80,6 +80,54 @@ export interface MessageMeta {
   groupDelegation?: GroupDelegationMeta;
 }
 
+// ============================================================================
+// 协作链路（群聊一轮请求内的执行路径可视化）
+// ============================================================================
+
+/**
+ * 一棒发言的来源：
+ * - init：用户未 @ 任何人，交给通用助手（协调者）分析分派；
+ * - user：用户直接 @ 指定；
+ * - dispatch：通用助手 @ 分派；
+ * - mention：成员回复里 @ 接力；
+ * - review：成员回复里没有 @，自动交接通用助手复核。
+ */
+export type GroupChainSource = "init" | "user" | "dispatch" | "mention" | "review";
+
+export type GroupChainItemStatus =
+  | "running"
+  | "done"
+  | "queued"
+  | "failed"
+  | "stopped";
+
+/** 协作链路里的一棒（某位发言者的一次发言） */
+export interface GroupChainItem {
+  /** null 表示通用助手（协调者） */
+  employeeId: string | null;
+  name: string;
+  role: string;
+  source: GroupChainSource;
+  /** 上游：user = 用户；assistant = 通用助手；其他为数字员工 id */
+  from: "user" | "assistant" | string;
+  /** 上游发言的实际执行顺序（order）；用户指派没有。用于链路树精确挂载父节点 */
+  fromOrder?: number;
+  status: GroupChainItemStatus;
+  /** 实际执行顺序（从 1 开始）；仅已执行 / 执行中的项有值 */
+  order?: number;
+}
+
+/** 群聊当前一轮请求的协作链路快照 */
+export interface GroupChainSnapshot {
+  sessionId: string;
+  /** 本轮用户消息 id（未知时为 null） */
+  userMessageId: string | null;
+  /** 已执行 + 执行中 + 等待队列，按执行顺序排列 */
+  items: GroupChainItem[];
+  /** 本轮整体状态 */
+  state: "running" | "done" | "aborted" | "failed";
+}
+
 /** 群组类型：公司群 / 部门群 / 内部群 */
 export type GroupType = "company" | "department" | "internal";
 

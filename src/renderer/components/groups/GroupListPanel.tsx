@@ -61,11 +61,11 @@ const GROUP_TYPE_META: Record<
   },
   department: {
     labelKey: "groups.create.type.department",
-    className: "border-hue-teal/25 bg-hue-teal/10 text-hue-teal",
+    className: "border-accent/30 bg-accent-soft text-accent-hover",
   },
   internal: {
     labelKey: "groups.create.type.internal",
-    className: "border-border bg-surface-hover/70 text-text-muted",
+    className: "border-accent/30 bg-accent-soft text-accent-hover",
   },
 };
 
@@ -118,6 +118,24 @@ export function GroupListPanel({
       );
     });
   }, [groups, query]);
+
+  /** 置顶与未置顶分栏展示，避免混排时难以区分 */
+  const sections = useMemo(() => {
+    const pinned = filtered.filter((group) => group.pinnedAt !== null);
+    const unpinned = filtered.filter((group) => group.pinnedAt === null);
+    return [
+      {
+        id: "pinned" as const,
+        label: t("groups.list.group.pinned"),
+        items: pinned,
+      },
+      {
+        id: "unpinned" as const,
+        label: t("groups.list.group.unpinned"),
+        items: unpinned,
+      },
+    ].filter((section) => section.items.length > 0);
+  }, [filtered, t]);
 
   const openTypeMenu = (event: ReactMouseEvent<HTMLElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -255,73 +273,90 @@ export function GroupListPanel({
               }
             />
           ) : (
-            <div className="space-y-0.5">
-              {filtered.map((group) => {
-                const running = Boolean(streamingBySession[group.session.id]);
-                const subtitle =
-                  group.lastMessage ||
-                  t("groups.list.memberSummary", {
-                    count: group.members.length + 1,
-                  });
-                return (
-                  <ListItem
-                    key={group.id}
-                    active={currentSessionId === group.session.id}
-                    leading={
-                      <GroupAvatarGrid members={group.members} size={36} />
-                    }
-                    title={
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <span className="min-w-0 truncate">{group.name}</span>
-                        <span
-                          className={cn(
-                            "inline-flex shrink-0 items-center rounded-md border px-1.5 leading-4 ui-type-sub font-medium",
-                            (GROUP_TYPE_META[group.groupType] ?? GROUP_TYPE_META.internal)
-                              .className,
-                          )}
-                        >
-                          {
-                            t(
-                              (GROUP_TYPE_META[group.groupType] ?? GROUP_TYPE_META.internal)
-                                .labelKey,
-                            )
+            <div className="space-y-1">
+              {sections.map((section) => (
+                <div key={section.id} className="pb-1">
+                  <div className="ui-group-seam flex items-center gap-1.5 px-2 pb-1 pt-1.5 text-text-muted">
+                    {section.id === "pinned" && (
+                      <Pin className="h-3 w-3 shrink-0" aria-hidden />
+                    )}
+                    <span className="ui-type-sub font-medium">
+                      {section.label}
+                    </span>
+                    <span className="ui-count-badge">
+                      {section.items.length}
+                    </span>
+                  </div>
+                  <div className="space-y-0.5">
+                    {section.items.map((group) => {
+                      const running = Boolean(
+                        streamingBySession[group.session.id],
+                      );
+                      const subtitle =
+                        group.lastMessage ||
+                        t("groups.list.memberSummary", {
+                          count: group.members.length + 1,
+                        });
+                      return (
+                        <ListItem
+                          key={group.id}
+                          active={currentSessionId === group.session.id}
+                          leading={
+                            <GroupAvatarGrid
+                              members={group.members}
+                              size={36}
+                            />
                           }
-                        </span>
-                      </span>
-                    }
-                    subtitle={subtitle}
-                    titleAttr={group.name}
-                    trailingAlign="title"
-                    onClick={() => {
-                      void selectGroup(group.id);
-                      requestComposerFocus();
-                      onRequestClose?.();
-                    }}
-                    onContextMenu={(event) => openAt(group, event)}
-                    trailing={
-                      <span className="ml-auto flex shrink-0 items-center gap-1.5">
-                        {group.pinnedAt !== null && (
-                          <Pin
-                            className="h-3 w-3 shrink-0 text-text-muted"
-                            aria-label={t("groups.list.pinnedLabel")}
-                          />
-                        )}
-                        {running ? (
-                          <span className="ui-running-pulse flex h-2.5 shrink-0 items-end gap-[2px]">
-                            <i aria-hidden />
-                            <i aria-hidden />
-                            <i aria-hidden />
-                          </span>
-                        ) : (
-                          <span className="shrink-0 ui-type-sub tabular-nums text-text-muted">
-                            {formatHm(group.session.updatedAt)}
-                          </span>
-                        )}
-                      </span>
-                    }
-                  />
-                );
-              })}
+                          title={group.name}
+                          subtitle={subtitle}
+                          titleAttr={group.name}
+                          trailingAlign="title"
+                          onClick={() => {
+                            void selectGroup(group.id);
+                            requestComposerFocus();
+                            onRequestClose?.();
+                          }}
+                          onContextMenu={(event) => openAt(group, event)}
+                          trailing={
+                            <span className="ml-auto flex shrink-0 items-center gap-1.5">
+                              <span
+                                className={cn(
+                                  "inline-flex shrink-0 items-center rounded border px-1 leading-[14px] font-medium",
+                                  (
+                                    GROUP_TYPE_META[group.groupType] ??
+                                    GROUP_TYPE_META.internal
+                                  ).className,
+                                )}
+                                style={{ fontSize: "var(--c-font-size-micro)" }}
+                              >
+                                {
+                                  t(
+                                    (
+                                      GROUP_TYPE_META[group.groupType] ??
+                                      GROUP_TYPE_META.internal
+                                    ).labelKey,
+                                  )
+                                }
+                              </span>
+                              {running ? (
+                                <span className="ui-running-pulse flex h-2.5 shrink-0 items-end gap-[2px]">
+                                  <i aria-hidden />
+                                  <i aria-hidden />
+                                  <i aria-hidden />
+                                </span>
+                              ) : (
+                                <span className="shrink-0 ui-type-sub tabular-nums text-text-muted">
+                                  {formatHm(group.session.updatedAt)}
+                                </span>
+                              )}
+                            </span>
+                          }
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           )}
           {loading && groups.length > 0 && (
