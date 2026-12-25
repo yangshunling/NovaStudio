@@ -508,17 +508,17 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.error.nothingToExport":
     "В этом сеансе пока нет содержимого для экспорта",
   "chat.session.error.cannotSetPermissionMode":
-    "В сеансах рабочих процессов / автоматизации нельзя изменить режим разрешений",
-  "chat.session.error.automationCannotSetPermissionMode":
-    "В сеансе автоматизации нельзя изменить режим разрешений",
+    "В сеансах рабочих процессов / Issue нельзя изменить режим разрешений",
+  "chat.session.error.issueCannotSetPermissionMode":
+    "В сеансе Issue нельзя изменить режим разрешений",
   "chat.session.error.permissionModeEmpty": "Режим разрешений не может быть пустым",
   "chat.session.error.permissionModeInvalid": "Недопустимый режим разрешений",
   "chat.session.error.cannotSetModel":
-    "В сеансах рабочих процессов / автоматизации нельзя изменить модель",
-  "chat.session.error.automationCannotSetModel":
-    "В сеансе автоматизации нельзя изменить модель",
+    "В сеансах рабочих процессов / Issue нельзя изменить модель",
+  "chat.session.error.issueCannotSetModel":
+    "В сеансе Issue нельзя изменить модель",
   "chat.session.error.cannotSwitchWorkspace":
-    "В сеансах рабочих процессов / автоматизации нельзя сменить рабочую область",
+    "В сеансах рабочих процессов / Issue нельзя сменить рабочую область",
   "chat.session.error.importHistoryFailed":
     "Не удалось импортировать историю предыдущего сеанса перед сменой рабочей области: {{error}}",
   "chat.session.error.runningCannotSwitchWorkspace":

@@ -31,7 +31,7 @@
 - SQLite 是唯一事实来源；`better-sqlite3` 同步 API，主进程单线程。
 - 领域模型 camelCase，库表 snake_case，时间戳 Unix 毫秒，结构化字段 TEXT JSON。
 - 结构变更走 `src/main/db/migrations/` 的有序增量迁移：记忆 3 张表由 `002-memory.ts` 创建，旧库原地升级、无需重建，不改已发布迁移；后续新列同样追加新迁移。当前 `MIGRATIONS` 已增至 9 个迁移（`001` ～ `009-group-charter`），其余迁移与记忆无关。
-- 记忆逻辑不能阻塞聊天 / 工作流 / 自动化运行，失败静默降级。
+- 记忆逻辑不能阻塞聊天 / 工作流 / Issues运行，失败静默降级。
 
 ### 1.4 存储总览
 
@@ -149,8 +149,8 @@
 | 团队群聊协调者（通用助手） | `project`（会话绑定了工作区时）> `global` |
 | 工作流节点（通用助手节点） | `project`（节点所属工作区）> `global` |
 | 工作流节点（数字员工节点） | `project`（节点所属工作区）> `employee`（节点员工）> `global` |
-| 自动化任务（未指定员工） | `project`（任务绑定工作区时）> `global` |
-| 自动化任务（指定员工） | `project`（任务绑定工作区时）> `employee`（任务员工）> `global` |
+| Issues（未指定员工） | `project`（任务绑定工作区时）> `global` |
+| Issues（指定员工） | `project`（任务绑定工作区时）> `employee`（任务员工）> `global` |
 
 **优先级声明**：写进提示词时明确「当前用户指令 > 代码/文档现状 > 项目记忆 > 员工记忆 > 全局记忆」；项目记忆段落写明「与当前用户指令或代码/文档现状冲突时，以当前信息为准；如与下方全局偏好冲突，以项目记忆为准」，员工记忆段落写明「与当前用户指令或代码/文档现状冲突时，以当前信息为准；如与下方全局偏好冲突，以员工记忆为准」，全局记忆段落写明「与当前用户指令或项目文件冲突时，以当前信息为准」。
 
@@ -365,7 +365,7 @@ flowchart LR
 | Русский | `с этого момента`、`впредь`、`отныне`、`запомни`、`не используй`、`не пиши`、`не делай`、`запрещено`、`предпочитаю`、`мне нравится`、`пожалуйста, используй`、`по-китайски`、`по-русски`、`по-английски`、`нужно всегда` |
 
 - **冷却门禁**：关键词命中后，同一会话在 `ARCHIVE_COOLDOWN_MS = 60_000`（60 秒）内再次命中直接跳过（`reason: 'cooldown'`），不推送构建状态、不读最近两轮、不调模型；冷却记录 `lastArchiveAt` 上限 200 条，超出时清理已过期项，若仍满则淘汰最旧一条。冷却在模型调用前就会登记，因此失败的归档同样进入本轮冷却。
-- **作用域范围**：`archiveChatTurn` 以 `session.source ?? 'chat'` 判断，**只处理 `chat` 与 `group`**；工作流会话（`workflow`）、自动化任务会话（`automation`）不触发（内容是产物 / 任务指令）。
+- **作用域范围**：`archiveChatTurn` 以 `session.source ?? 'chat'` 判断，**只处理 `chat` 与 `group`**；工作流会话（`workflow`）、Issues会话（`issue`）不触发（内容是产物 / 任务指令）。
 - **接入点**：复用 `AgentService` 已有的成功收尾回调 `onRunSucceeded({ sessionId, source })`；`ipc/index.ts` 中当 `source === "chat" || source === "group"` 时调用 `scheduleMemoryArchive(ctx, sessionId, { onChanged, onStatusChange })`（内部 `setImmediate` + 全量异常捕获，异步调用 `archiveChatTurn`）→ 归档入口校验会话来源、本轮内容与关键词（**不再判断 `memoryEnabled`**）→ 命中且未冷却后先置 `building=true` 再调模型、落库与重建；不阻塞主流程、失败不影响对话。
 - 跳过原因枚举：`no-content` / `not-chat` / `no-trigger` / `cooldown`（类型上保留 `disabled`，但当前没有代码返回它）。
 
@@ -471,7 +471,7 @@ Schema 仅为每个 item 要求 `required: ["op"]`；`scope`、`targetId`、`kin
   - 解析失败：同上，并把原始响应截断 500 字放入 `digest_md`；
   - 事务写入失败：按涉及作用域各写 failed job（`digest_md` 记全局 digest），`error` 截断 1000 字；
   - 未预料的异常在最外层统一收口并尽力写 failed job；
-  - 所有失败只记录控制台日志，不影响聊天、工作流、自动化与用量入账；下一轮命中关键词且不在冷却内时会重新尝试；
+  - 所有失败只记录控制台日志，不影响聊天、工作流、Issues与用量入账；下一轮命中关键词且不在冷却内时会重新尝试；
 - 构建状态：通过门禁后 `setArchiveActive(sessionId, true)`，由 `ipc/index.ts` 推送 `memory:archiveStatus`（`{ building, activeSessions }`）；`archive.ts` 用 `Map<sessionId, count>` 维护进行中的归档计数（同一会话并发重入也按计数处理），`activeSessions` 为当前正在归档的不同会话数；`building` 或会话数变化时推送；归档结束（成功、失败或跳过前已标记）在 `finally` 中递减计数；计数归零推送 `building=false, activeSessions=0`。
 
 ### 5.8 后续扩展（暂不纳入当前实现）
@@ -553,7 +553,7 @@ Schema 仅为每个 item 要求 `required: ["op"]`；`scope`、`targetId`、`kin
   - 员工：`~/.novastudio/runtime/<sessionId>/memory/employee/<employeeId>.md`
 - `resolveMemorySection(sessionId, employeeId?)` 按 `项目记忆 > 员工记忆 > 全局记忆` 依次调用 `resolveProjectMemorySection` / `resolveEmployeeMemorySection` / `resolveGlobalMemorySection`，每段内部经 `ensureScopeSection` 编译：**首次为该会话生成某作用域段落时，把编译结果原子写入对应快照并返回；同一会话后续轮次只要该作用域快照文件存在就直接读取并 `trim()`**，即使后台归档或手动修改写入了新记忆也不变（空段落同样会写成空文件，后续直接返回空串）。
   - 当前会话里用户刚纠正 / 说过的话已经在上下文中，不需要回灌；
-  - 新会话、新工作流节点、新自动化任务启动时读取最新已提交记忆；
+  - 新会话、新工作流节点、新Issues启动时读取最新已提交记忆；
   - 避免 `--append-system-prompt-file` 因记忆变化频繁改写系统提示词、打掉 `--resume` 的 prompt cache；
   - 员工切换 / 会话改绑工作区时对应快照路径不同，会按新作用域重新编译；旧快照文件留在运行时目录直到会话删除或刷新快照。
 - 路径安全：项目 / 员工快照文件名来自 id，`resolveProjectMemorySection` / `resolveEmployeeMemorySection` 要求 id 非空且匹配 `/^[A-Za-z0-9_-]+$/`，不匹配直接返回空串，避免路径穿越；全局快照不含外部 id。
@@ -630,7 +630,7 @@ Schema 仅为每个 item 要求 `required: ["op"]`；`scope`、`targetId`、`kin
 | `src/main/workflow/node-executor/attempt-chain.ts` | 每个节点每次尝试创建会话后调用 `resolveMemorySection(session.id, employee?.id ?? null)`，把 `memorySection` 与 `knowledge.promptSection` 一起传给 `buildSystemPrompt`；节点会话绑定 `workspaceId`，因此自动带上项目记忆，员工节点带上员工记忆 |
 | `src/main/workflow/prompts.ts` `buildSystemPrompt(employee, knowledgeSection, memorySection = "")` | 拼接顺序：身份 → 员工系统提示词（通用助手为空）→ 知识库 → 记忆 → 工作流协作约定；`memorySection` 缺省空串，兼容旧调用 |
 | `src/main/agents/types.ts` | `ChatRuntimeInput` / `AgentRunInput` 均未新增 `memorySection` 字段（由 provider / node-executor 内部解析） |
-| `src/main/automation/scheduler.ts` | 复用 `prepareSessionChatRun(session, employee)`，经由 `prepareClaudeChatRun` 自动获得记忆（未指定员工时取项目 + 全局，指定员工时取项目 + 员工 + 全局）；自动化会话不触发自动归档（`onRunSucceeded` 只在 chat / group 触发） |
+| `src/main/issues/scheduler.ts` | 复用 `prepareSessionChatRun(session, employee)`，经由 `prepareClaudeChatRun` 自动获得记忆（未指定员工时取项目 + 全局，指定员工时取项目 + 员工 + 全局）；Issue 会话不触发自动归档（`onRunSucceeded` 只在 chat / group 触发） |
 | `src/main/workflow/runner.ts` | 不传记忆参数；节点提示词构建集中在 `node-executor/attempt-chain.ts` |
 
 ---
@@ -671,7 +671,7 @@ Schema 仅为每个 item 要求 `required: ["op"]`；`scope`、`targetId`、`kin
 
 所有记忆写入 / 抽取 / 整理都是旁路：
 
-- 聊天 / 工作流 / 自动化主链路不 `await` 记忆任务（`scheduleMemoryArchive` 使用 `setImmediate`，`archiveChatTurn` 内部吞掉全部异常）；
+- 聊天 / 工作流 / Issues主链路不 `await` 记忆任务（`scheduleMemoryArchive` 使用 `setImmediate`，`archiveChatTurn` 内部吞掉全部异常）；
 - 记忆抽取失败只影响记忆更新，不影响本轮结果、通知与用量入账；
 - 读取注入（`resolveMemorySection` 及各作用域解析）任何异常都返回空串或跳过该作用域，不阻断运行；
 - 物化文件写入失败只记日志，数据库写入照常成功；写入经按路径串行队列避免乱序覆盖；
@@ -732,7 +732,7 @@ Schema 仅为每个 item 要求 `required: ["op"]`；`scope`、`targetId`、`kin
 | 写入规则 | `src/main/memory/rules.ts`：内容规范化、按码点长度、敏感信息过滤、按作用域分类 / 重要度规整、内容哈希 | 已实现 |
 | 物化文件 | `src/main/memory/store.ts`：`renderMemoryMarkdown`、`materializeGlobalMemory` / `materializeScopeMemory`（按路径串行队列 + 原子写入）、`memoryFilePath` / `globalMemoryFilePath`、`memoryKindOrderFor` / `memoryKindTitleFor`、`removeScopeMemoryFile` | 已实现 |
 | 读取与注入 | `src/main/memory/inject.ts`：`resolveMemorySection`（项目 > 员工 > 全局）、`resolveGlobalMemorySection` / `resolveProjectMemorySection` / `resolveEmployeeMemorySection`、按作用域独立冻结快照、`selectPromptItems`、`touchMemoriesUsed`、`clearAllMemorySnapshots` / `removeSessionMemorySnapshot` | 已实现 |
-| 提示词注入点 | `src/main/agents/claude/chat-runtime.ts`、`src/main/employees/runtime.ts`、`src/main/workflow/prompts.ts`、`src/main/workflow/node-executor/attempt-chain.ts`（自动化复用聊天链路） | 已实现 |
+| 提示词注入点 | `src/main/agents/claude/chat-runtime.ts`、`src/main/employees/runtime.ts`、`src/main/workflow/prompts.ts`、`src/main/workflow/node-executor/attempt-chain.ts`（Issues复用聊天链路） | 已实现 |
 | IPC / Handler | `src/shared/contracts/ipc.ts`、`src/main/ipc/handlers/memory.ts`、`src/main/ipc/index.ts`、`src/main/ipc/handlerRegistry.ts`、`src/renderer/lib/ipc.ts` | 已实现 |
 | 删除级联 / 会话清理 | `src/main/ipc/handlers/session.ts`（`session:deleteMany`）、`src/main/groups/service.ts`（`clearGroupHistory` / `deleteGroupWorkspace`）、`src/main/workflow/cleanup.ts`（`deleteWorkspaceData`）、`src/main/ipc/handlers/employee.ts`（`employees:delete`）、`src/main/ipc/handlers/project.ts`（`project:delete`） | 已实现 |
 | 渲染层 | `src/renderer/components/memory/MemoryView/`：`index.tsx`、`Overview.tsx`、`ScopeView.tsx`、`Rail.tsx`、`MemoryCard.tsx`、`EditorDialog.tsx`、`shared.ts`、`useMemoryData.ts`、`useMemoryEditor.ts`；`src/renderer/stores/memoryStatus.ts` 构建状态 store；`App.tsx` 订阅 `memory:archiveStatus`，`Sidebar.tsx` 显示构建中状态，`CommandPalette.tsx` 入口；七语言 `shared/i18n/locales/*/memory.ts` | 已实现 |
@@ -749,7 +749,7 @@ Schema 仅为每个 item 要求 `required: ["op"]`；`scope`、`targetId`、`kin
 ### P0 — 骨架可用（手动记忆 + 注入）【已实现】
 
 - `memories` 表、repository、类型、IPC CRUD（全局作用域起步，现已扩展为三类作用域）；
-- 全局记忆编译与注入（含会话快照、工作流节点、自动化）；
+- 全局记忆编译与注入（含会话快照、工作流节点、Issues）；
 - 手动新建 / 编辑 / 删除 / 置顶（恢复归档未实现）；
 - 物化文件 `global.md`（现已扩展项目 / 员工独立物化文件）；
 - 记忆管理页（侧栏「运行时」分组，「用量统计」上方）+ 七语言文案；
@@ -786,7 +786,7 @@ Schema 仅为每个 item 要求 `required: ["op"]`；`scope`、`targetId`、`kin
 
 - [ ] 三类作用域（`global` / `project` / `employee`）均按 `(scope_kind, scope_id)` 正确隔离；分类白名单分别对应 6+1 / 6+1 / 4+1，未知分类归一为 `other`。
 - [ ] 手动写入可按作用域落库并重建对应物化文件（`global.md` / `project/<id>.md` / `employee/<id>.md`）；当前会话快照不因此变化，新会话立即生效，点「刷新快照」后已开始会话下一轮生效。
-- [ ] 每轮聊天 / 团队群聊结束先做关键词匹配（剥离代码块 / 行内代码、7 语言）：未命中不读消息、不调模型、不读记忆、不写库、不推送状态；工作流 / 自动化会话不触发。
+- [ ] 每轮聊天 / 团队群聊结束先做关键词匹配（剥离代码块 / 行内代码、7 语言）：未命中不读消息、不调模型、不读记忆、不写库、不推送状态；工作流 / Issues会话不触发。
 - [ ] 命中后受同一会话 60 秒冷却限制；冷却期内不调模型、不推送构建状态。
 - [ ] 命中后输入为本轮问答 + 上一轮问答（截断）；不分析整段会话历史；附带当前可用作用域（全局 + 当前项目 + 当前员工）的已有 active 记忆（各最多 100 条）。
 - [ ] 模型输出按 `scope` 拆分；不可用作用域丢弃；绑定项目时提到项目名 / 目录名的 `global add` 被 reroute 为 `project`；`output` 等共享分类缺省 `scope` 无法安全推断时丢弃。
@@ -797,5 +797,5 @@ Schema 仅为每个 item 要求 `required: ["op"]`；`scope`、`targetId`、`kin
 - [ ] 注入段按「项目 > 员工 > 全局」拼接，各作用域独立预算（15/1400、12/1200、10/1000）、独立快照、各自有冲突优先级声明、排序稳定；同一会话同一作用域快照字节级稳定；首次编译快照时回写 `last_used_at` / `use_count`。
 - [ ] 物化文件可从 DB 重建、按路径串行写入；提示词中只出现存在的文件路径；Agent 不能直接改物化文件；员工 / 项目 id 非法时拒绝拼接快照路径。
 - [ ] 删除会话 / 清空群历史 / 删除群：保留记忆、置空 `source_session_id`、保留标题快照、清理水位线与会话运行时快照；删除工作区：清理项目作用域数据与 `project/<id>.md`，断开其会话来源引用并清理水位线；删除员工：清理员工作用域数据与 `employee/<id>.md`；全局记忆不随二者删除。
-- [ ] 记忆链路全部旁路：抽取 / 整理 / 注入失败不影响聊天、工作流、自动化与用量账本；多会合并发归档时 `memory:archiveStatus` 正确聚合 `activeSessions`，UI 最短展示 500ms。
+- [ ] 记忆链路全部旁路：抽取 / 整理 / 注入失败不影响聊天、工作流、Issues与用量账本；多会合并发归档时 `memory:archiveStatus` 正确聚合 `activeSessions`，UI 最短展示 500ms。
 - [ ] 七语言 i18n 键齐全；新增测试登记进 `npm test`；`npm run typecheck` 通过。

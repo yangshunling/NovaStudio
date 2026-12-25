@@ -462,14 +462,14 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.error.sessionNotFound": "工作階段不存在",
   "chat.session.error.nothingToExport": "該工作階段尚無可匯出的內容",
   "chat.session.error.cannotSetPermissionMode":
-    "工作流程 / 自動化工作階段不能修改權限模式",
-  "chat.session.error.automationCannotSetPermissionMode":
-    "自動化任務的工作階段不能修改權限模式",
+    "工作流程 / Issue 工作階段不能修改權限模式",
+  "chat.session.error.issueCannotSetPermissionMode":
+    "Issue 工作階段不能修改權限模式",
   "chat.session.error.permissionModeEmpty": "權限模式不能為空",
   "chat.session.error.permissionModeInvalid": "權限模式不合法",
-  "chat.session.error.cannotSetModel": "工作流程 / 自動化工作階段不能修改模型",
-  "chat.session.error.automationCannotSetModel": "自動化任務的工作階段不能修改模型",
-  "chat.session.error.cannotSwitchWorkspace": "工作流程 / 自動化工作階段不能切換工作區",
+  "chat.session.error.cannotSetModel": "工作流程 / Issue 工作階段不能修改模型",
+  "chat.session.error.issueCannotSetModel": "Issue 工作階段不能修改模型",
+  "chat.session.error.cannotSwitchWorkspace": "工作流程 / Issue 工作階段不能切換工作區",
   "chat.session.error.importHistoryFailed":
     "切換工作區前匯入舊工作階段歷史失敗：{{error}}",
   "chat.session.error.runningCannotSwitchWorkspace":

@@ -1,14 +1,16 @@
 /**
  * 删除确认按钮（Radix Popover）
  *
- * 统一处理删除二次确认：点击垃圾桶 → 弹出确认勾（2.5s 超时自动复位）→ 点击执行。
+ * 统一处理删除二次确认：点击垃圾桶 → 弹出确认条（2.5s 超时自动复位）→ 点击删除执行。
  * 外部点击 / Esc 关闭、定位与焦点由 Radix Popover 负责。
  */
 
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { useState, useEffect } from "react";
-import { Trash2, Check } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { IconButton } from "./IconButton";
+import { Button } from "./Button";
+import { cn } from "../../lib/cn";
 import { useT } from "../../i18n";
 
 interface ConfirmDeleteButtonProps {
@@ -18,6 +20,8 @@ interface ConfirmDeleteButtonProps {
   title?: string;
   className?: string;
   iconSize?: number;
+  /** 与 IconButton 的尺寸档位一致，默认 md */
+  size?: "2xs" | "xs" | "sm" | "md" | "icon";
 }
 
 export function ConfirmDeleteButton({
@@ -26,6 +30,7 @@ export function ConfirmDeleteButton({
   title,
   className = "",
   iconSize = 16,
+  size = "md",
 }: ConfirmDeleteButtonProps) {
   const t = useT();
   const [confirming, setConfirming] = useState(false);
@@ -40,11 +45,15 @@ export function ConfirmDeleteButton({
     <PopoverPrimitive.Root open={confirming} onOpenChange={setConfirming}>
       <PopoverPrimitive.Trigger asChild>
         <IconButton
+          size={size}
           icon={<Trash2 size={iconSize} />}
           label={title ?? t("common.delete")}
           tone="danger"
           onClick={(e) => e.stopPropagation()}
-          className={className}
+          className={cn(
+            "rounded-lg border border-transparent transition-[color,background-color,border-color,translate] hover:border-error/25",
+            className,
+          )}
         />
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>
@@ -53,18 +62,23 @@ export function ConfirmDeleteButton({
           align="end"
           sideOffset={6}
           collisionPadding={8}
-          className="ui-dropdown ui-glass-strong ui-ring z-[70] flex items-center gap-1 rounded-lg p-1 shadow-[var(--c-shadow)] outline-none"
+          className="ui-dropdown ui-glass-strong ui-ring z-[70] flex items-center gap-2 rounded-xl p-1 pl-2.5 shadow-[var(--c-shadow)] outline-none"
         >
-          <IconButton
-            icon={<Check size={iconSize} />}
-            label={t("shell.action.confirmDelete")}
-            className="text-error hover:bg-error-bg"
+          <span className="whitespace-nowrap ui-type-sub text-text-secondary">
+            {t("shell.action.confirmDelete")}
+          </span>
+          <Button
+            variant="danger"
+            size="xs"
+            icon={<Trash2 className="h-3.5 w-3.5" />}
             onClick={(e) => {
               e.stopPropagation();
               setConfirming(false);
               onConfirm();
             }}
-          />
+          >
+            {t("common.delete")}
+          </Button>
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>

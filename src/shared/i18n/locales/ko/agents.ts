@@ -103,7 +103,7 @@ export const agents: Record<keyof typeof zh, string> = {
   // 권한
   "agents.permission.title": "기본 권한",
   "agents.permission.desc":
-    "settings.json의 permissions.defaultMode에 기록되어 대화 새 세션의 초기값이 됩니다. 이미 시작된 세션은 입력창 도구 모음에서 세션별로 전환할 수 있으며, 전환 내용은 이 파일에 쓰이지 않습니다. 워크플로와 자동화는 무인 실행으로 bypassPermissions를 고정 사용하며 이 설정의 영향을 받지 않습니다.",
+    "settings.json의 permissions.defaultMode에 기록되어 대화 새 세션의 초기값이 됩니다. 이미 시작된 세션은 입력창 도구 모음에서 세션별로 전환할 수 있으며, 전환 내용은 이 파일에 쓰이지 않습니다. 워크플로와 Issue는 무인 실행으로 bypassPermissions를 고정 사용하며 이 설정의 영향을 받지 않습니다.",
   "agents.permission.modeLabel": "권한 모드",
 
   // 설정 파일

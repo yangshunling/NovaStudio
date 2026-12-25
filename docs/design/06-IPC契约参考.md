@@ -81,7 +81,7 @@ export function handle<C extends IpcInvokeChannel>(channel: C, handler: Handler<
 | `agent:upgrade:progress` | `{ agentId, chunk }` | 升级过程文本（已去除控制序列） | 立即 |
 | `app:unsaved:query` | `{ requestId }` | 关窗 / 退出前询问渲染层是否有未保存改动 | 立即 |
 | `app:unsaved:saveAll` | `{ requestId }` | 请求渲染层保存全部未保存改动 | 立即 |
-| `automation:updated` | `AutomationTask` | 任务状态变更 | 立即 |
+| `issues:updated` | `Issue` | 任务状态变更 | 立即 |
 | `terminal:data` | `{ id, data }` | PTY 输出 | 立即 |
 | `terminal:exit` | `{ id, exitCode, signal? }` | PTY 退出 | 立即 |
 | `workflow:run:event` | `WorkflowRunEvent` | 运行状态事件（已落库） | 立即 |
@@ -221,7 +221,7 @@ type SendAgentResult =
 | `session:setProject` | `{ sessionId, projectId: string \| null }` | `SessionProjectSwitch \| null` |
 | `session:defaultCwd` | — | `string` |
 
-`session:list` 只返回 `source = 'chat'` 的会话，并在返回前补齐缺失的 `permissionMode`（自动化会话按固定 `bypassPermissions`，其余回退 Agent 配置默认值）。
+`session:list` 只返回 `source = 'chat'` 的会话，并在返回前补齐缺失的 `permissionMode`（Issue 会话按固定 `bypassPermissions`，其余回退 Agent 配置默认值）。
 
 `session:get` 传 `limit` 时按页返回最近 N 条并给出 `hasMoreMessages`，更早消息用 `before` / `beforeId` 游标继续取。
 
@@ -272,15 +272,16 @@ type SendAgentResult =
 | `updater:download` | — | `boolean` |
 | `updater:install` | — | `boolean` |
 
-### 3.8 自动化任务（5）
+### 3.8 Issues（6）
 
 | 通道 | 参数 | 返回 |
 |---|---|---|
-| `automation:list` | — | `AutomationTask[]` |
-| `automation:create` | `{ prompt, projectId, agentId, employeeId? }` | `AutomationTask` |
-| `automation:delete` | `{ id }` | `boolean` |
-| `automation:retry` | `{ id }` | `boolean` |
-| `automation:stop` | `{ id }` | `boolean` |
+| `issues:list` | — | `Issue[]` |
+| `issues:create` | `{ prompt, projectId, agentId }` | `Issue`（`employeeId = null`，待指派，不触发执行） |
+| `issues:assign` | `{ id, employeeId }` | `boolean`（数字员工 id 或 `general-assistant`；写入执行人并立即开始执行） |
+| `issues:delete` | `{ id }` | `boolean` |
+| `issues:retry` | `{ id }` | `boolean` |
+| `issues:stop` | `{ id }` | `boolean` |
 
 ### 3.9 数字员工（4）
 
@@ -558,7 +559,7 @@ ping: (text: string) => call("demo:ping", { text }),
 | app | `src/main/ipc/handlers/app.ts` |
 | unsaved | `src/main/ipc/handlers/unsaved.ts` |
 | updater | `src/main/ipc/handlers/updater.ts` |
-| automation | `src/main/ipc/handlers/automation.ts` |
+| issues | `src/main/ipc/handlers/issues.ts` |
 | employee | `src/main/ipc/handlers/employee.ts` |
 | mcp | `src/main/ipc/handlers/mcp.ts` |
 | skill | `src/main/ipc/handlers/skill.ts` |

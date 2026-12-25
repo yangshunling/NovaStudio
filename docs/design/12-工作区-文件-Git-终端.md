@@ -75,10 +75,10 @@ return createProject(getDbContext(), trimmed, cwd);
 if (runner.hasActiveRunInWorkspace(id)) {
   throw new Error(t("workspaces.errors.projectActiveRuns"));
 }
-// 同步把该工作区的 pending 自动化任务置为失败，避免清理期间调度器又建会话
-for (const task of listAutomationTasks(getDbContext())) {
+// 同步把该工作区的 pending Issues置为失败，避免清理期间调度器又建会话
+for (const task of listIssues(getDbContext())) {
   if (task.projectId !== id || task.status !== "pending") continue;
-  updateAutomationTask(getDbContext(), task.id, {
+  updateIssue(getDbContext(), task.id, {
     status: "failed",
     error: t("workspaces.errors.projectDeletingTaskCancelled"),
     completedAt: Date.now(),

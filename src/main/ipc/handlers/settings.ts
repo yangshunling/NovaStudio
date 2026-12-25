@@ -29,8 +29,6 @@ const SETTING_CODECS: {
   fontSize: { encode: String, decode: (raw) => Number(raw) },
   chatFontSize: { encode: String, decode: (raw) => Number(raw) },
   fontFamily: { encode: String, decode: (raw) => raw },
-  automationConcurrency: { encode: String, decode: (raw) => Number(raw) },
-  automationPollIntervalSec: { encode: String, decode: (raw) => Number(raw) },
   agentTimeoutMinutes: { encode: String, decode: (raw) => Number(raw) },
   desktopNotifications: { encode: String, decode: (raw) => raw !== "false" },
   language: {
@@ -55,8 +53,6 @@ const SETTING_KEYS = Object.keys(SETTING_CODECS) as (keyof AppSettings)[];
 const INTEGER_LIMITS: Partial<Record<keyof AppSettings, [number, number]>> = {
   fontSize: [8, 64],
   chatFontSize: [8, 64],
-  automationConcurrency: [1, 10],
-  automationPollIntervalSec: [5, 600],
   agentTimeoutMinutes: [1, 1440],
 };
 

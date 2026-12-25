@@ -17,6 +17,7 @@ export type StatusDotStatus =
   | "inactive"
   | "streaming"
   | "success"
+  | "warning"
   | "error"
   | "muted"
   | "faint";
@@ -36,6 +37,7 @@ const statusClasses: Record<StatusDotStatus, string> = {
   inactive: "bg-border-strong",
   streaming: "bg-accent ui-breathe",
   success: "bg-success",
+  warning: "bg-warning",
   error: "bg-error",
   muted: "bg-text-muted",
   faint: "bg-text-faint",

@@ -37,7 +37,7 @@ export const shell: Record<keyof typeof zh, string> = {
     "Volver a la página de chat y enfocar el cuadro de entrada",
   "shell.commandPalette.openSettings.label": "Abrir configuración",
   "shell.commandPalette.openSettings.hint":
-    "General / Apariencia / Automatización / Acerca de y actualizaciones",
+    "General / Apariencia / Acerca de y actualizaciones",
   "shell.commandPalette.nav.chat.label": "Sesiones",
   "shell.commandPalette.nav.chat.hint": "Conversaciones e historial de sesiones",
   "shell.commandPalette.nav.todos.label": "Tareas pendientes",
@@ -48,8 +48,8 @@ export const shell: Record<keyof typeof zh, string> = {
   "shell.commandPalette.nav.workflow.hint": "Lienzo e historial de ejecuciones",
   "shell.commandPalette.nav.triggers.label": "Disparadores",
   "shell.commandPalette.nav.triggers.hint": "Programaciones y vinculaciones de eventos",
-  "shell.commandPalette.nav.automation.label": "Automatización",
-  "shell.commandPalette.nav.automation.hint": "Tablero e historial de ejecuciones",
+  "shell.commandPalette.nav.issues.label": "Issues",
+  "shell.commandPalette.nav.issues.hint": "Tablero e historial de ejecuciones",
   "shell.commandPalette.nav.employees.label": "Empleados digitales",
   "shell.commandPalette.nav.employees.hint":
     "Personalidad, skills y vinculaciones de capacidades",

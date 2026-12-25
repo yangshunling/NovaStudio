@@ -217,7 +217,7 @@ npm run package:linux # 打包 Linux AppImage / deb 到 release/
 | 数据与 IPC | [数据模型与数据库](../design/05-数据模型与数据库.md) · [IPC 契约参考](../design/06-IPC契约参考.md) |
 | 前端与运行时 | [前端架构与状态管理](../design/07-前端架构与状态管理.md) · [Agent 运行时抽象](../design/08-Agent运行时抽象.md) · [Claude Code 适配层](../design/09-Claude-Code适配层.md) |
 | 会话与团队 | [会话与聊天子系统](../design/10-会话与聊天子系统.md) · [待办、提示词与周报](../design/11-待办提示词与周报.md) · [AI 团队：群组协作](../design/26-AI团队-群组协作.md) |
-| 工作区与任务 | [工作区：文件、Git 与终端](../design/12-工作区-文件-Git-终端.md) · [任务中心与触发器](../design/16-任务中心与触发器.md) |
+| 工作区与任务 | [工作区：文件、Git 与终端](../design/12-工作区-文件-Git-终端.md) · [Issues与触发器](../design/16-Issues与触发器.md) |
 | 工作流 | [图模型与校验](../design/13-工作流-图模型与校验.md) · [调度与执行](../design/14-工作流-调度与执行.md) · [审核、续跑与产物](../design/15-工作流-审核续跑与产物.md) |
 | 数字员工 | [数字员工与能力绑定](../design/17-数字员工与能力绑定.md) |
 | 能力资产 | [MCP 服务管理](../design/18-MCP服务管理.md) · [Skill 技能管理](../design/19-Skill技能管理.md) · [知识库与全文检索](../design/20-知识库与全文检索.md) |

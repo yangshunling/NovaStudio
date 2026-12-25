@@ -3,7 +3,7 @@
  *
  * 布局：
  * - 左侧 Sidebar：全局功能入口
- * - 右侧 SessionsView / AutomationView 等：按 viewMode 切换
+ * - 右侧 SessionsView / IssuesView 等：按 viewMode 切换
  * - 会话页内部再分左右：扁平会话列表 + 对话区
  * - 设置弹框按需挂载
  *
@@ -15,7 +15,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { useChatStore } from "./stores/chat";
 import { useFileViewerStore } from "./stores/fileViewer";
 import { useTerminalStore } from "./stores/terminal";
-import { useAutomationStore } from "./stores/automation";
+import { useIssueStore } from "./stores/issues";
 import { preloadAssets } from "./stores/assets";
 import { initUpdaterSync } from "./stores/updater";
 import { useAgentStream } from "./hooks/useAgentStream";
@@ -56,9 +56,9 @@ const IS_WINDOWS = platform === "win32";
  * 代码何时下载/解析，不改变挂载语义。首屏只保留侧栏、会话、工作流（常驻）
  * 与工作区面板。
  */
-const AutomationView = lazy(() =>
-  import("./components/automation/AutomationView").then((m) => ({
-    default: m.AutomationView,
+const IssuesView = lazy(() =>
+  import("./components/issues/IssuesView").then((m) => ({
+    default: m.IssuesView,
   })),
 );
 const EmployeesView = lazy(() =>
@@ -228,7 +228,7 @@ export default function App() {
       groups: "app.views.groups",
       organization: "app.views.organization",
       todos: "app.views.todos",
-      automation: "app.views.automation",
+      issues: "app.views.issues",
       employees: "app.views.employees",
       workflow: "app.views.workflow",
       triggers: "app.views.triggers",
@@ -257,7 +257,7 @@ export default function App() {
   const loadSessions = useChatStore((s) => s.loadSessions);
   const loadProjects = useChatStore((s) => s.loadProjects);
   const showSettings = useChatStore((s) => s.showSettings);
-  const loadTasks = useAutomationStore((s) => s.loadTasks);
+  const loadIssues = useIssueStore((s) => s.loadIssues);
 
   /*
    * 四个「首次进入才挂载、之后常驻」的页面 / 弹窗：
@@ -298,9 +298,9 @@ export default function App() {
         toast.error(t("app.errors.loadWorkspaceOrSessions"), 5000);
       }
     });
-    loadTasks().catch((err) => {
+    loadIssues().catch((err) => {
       console.error("[nova] 自动化任务加载失败：", err);
-      toast.error(t("app.errors.loadAutomationTasks"), 5000);
+      toast.error(t("app.errors.loadIssues"), 5000);
     });
     /*
      * 资产目录扫描一次即可：后续页面切换读缓存，外部变更由刷新按钮触发重扫。
@@ -339,7 +339,7 @@ export default function App() {
       if (assetsIdleId !== null) window.cancelIdleCallback(assetsIdleId);
       if (assetsTimer !== null) clearTimeout(assetsTimer);
     };
-  }, [detectAgents, loadProjects, loadSessions, loadTasks]);
+  }, [detectAgents, loadProjects, loadSessions, loadIssues]);
 
   return (
     <ErrorBoundary>
@@ -355,8 +355,8 @@ export default function App() {
               <TodosView />
             ) : viewMode === "organization" ? (
               <OrganizationView />
-            ) : viewMode === "automation" ? (
-              <AutomationView />
+            ) : viewMode === "issues" ? (
+              <IssuesView />
             ) : viewMode === "employees" ? (
               <EmployeesView />
             ) : viewMode === "skills" ? (

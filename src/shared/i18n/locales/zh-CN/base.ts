@@ -17,7 +17,7 @@ export const base = {
   // 应用外壳
   // ---------------------------------------------------------------------------
   "app.views.todos": "待办事项",
-  "app.views.automation": "自动化任务",
+  "app.views.issues": "Issues",
   "app.views.employees": "数字员工",
   "app.views.workflow": "工作流",
   "app.views.triggers": "触发器",
@@ -31,11 +31,11 @@ export const base = {
   "app.views.usage": "用量统计",
   "app.errors.agentDetect": "Agent 检测失败，请检查本机 CLI 是否可用",
   "app.errors.loadWorkspaceOrSessions": "工作区或会话加载失败，请稍后重试",
-  "app.errors.loadAutomationTasks": "自动化任务加载失败，请稍后重试",
+  "app.errors.loadIssues": "Issues 加载失败，请稍后重试",
 
   "sidebar.groups.workbench": "个人",
   "sidebar.groups.org": "组织",
-  "sidebar.groups.automation": "自动化",
+  "sidebar.groups.orchestration": "自动化",
   "sidebar.groups.assets": "资产",
   "sidebar.groups.agent": "运行时",
   "sidebar.items.sessions": "会话管理",
@@ -43,7 +43,7 @@ export const base = {
   "sidebar.items.workspaces": "工作区",
   "sidebar.items.workflows": "工作流",
   "sidebar.items.triggers": "触发器",
-  "sidebar.items.automation": "自动化任务",
+  "sidebar.items.issues": "Issues",
   "sidebar.items.employees": "数字员工",
   "sidebar.items.mcp": "MCP",
   "sidebar.items.skills": "SKILL",
@@ -62,6 +62,7 @@ export const base = {
   "sidebar.hints.running": "{{count}} 个实例正在运行",
   "sidebar.hints.groupsRunning": "{{count}} 个数字团队正在运行",
   "sidebar.hints.sessionsRunning": "{{count}} 个会话正在运行",
+  "sidebar.hints.issuesRunning": "{{count}} 个 Issue 正在执行",
   "sidebar.badge.awaiting": "{{count}} 待审",
   "sidebar.badge.running": "{{count}} 运行",
   "sidebar.accessibleLabel": "{{label}}，{{hint}}",
@@ -83,7 +84,6 @@ export const base = {
   "settings.modal.sections.general": "通用",
   "settings.modal.sections.theme": "主题",
   "settings.modal.sections.font": "字体",
-  "settings.modal.sections.automation": "自动化",
   "settings.modal.sections.about": "关于",
 
   "settings.general.title": "通用",
@@ -96,7 +96,7 @@ export const base = {
   "settings.general.defaultAgent.none": "未检测到已安装的 Agent",
   "settings.general.defaultCwd.label": "默认工作目录",
   "settings.general.defaultCwd.hint":
-    "未设置时使用用户主目录；新会话与自动化任务都在此目录启动。",
+    "未设置时使用用户主目录；新会话与 Issue 都在此目录启动。",
   "settings.general.defaultCwd.userHome": "用户主目录",
   "settings.general.defaultCwd.choose": "选择",
   "settings.general.defaultCwd.clear": "清除",
@@ -129,23 +129,6 @@ export const base = {
   "settings.appearance.fontSize.globalHint": "界面整体缩放基准",
   "settings.appearance.fontSize.chat": "聊天记录",
   "settings.appearance.fontSize.chatHint": "只影响聊天记录区域",
-
-  "settings.automation.title": "自动化",
-  "settings.automation.description":
-    "自动化看板的任务执行与调度参数，修改后立即生效。",
-  "settings.automation.schedule.title": "调度",
-  "settings.automation.concurrency.label": "并发数",
-  "settings.automation.concurrency.hint":
-    "同时执行的任务数上限，默认 {{default}}。",
-  "settings.automation.concurrency.option": "{{count}} 个",
-  "settings.automation.poll.label": "看板扫描周期",
-  "settings.automation.poll.hint":
-    "默认 {{default}} 秒；间隔过短会增加性能开销。",
-  "settings.automation.timeout.label": "单次运行超时",
-  "settings.automation.timeout.hint":
-    "默认 {{default}} 分钟；超过后中断并记为失败。",
-  "settings.automation.unit.seconds": "秒",
-  "settings.automation.unit.minutes": "分钟",
 
   "settings.about.title": "关于",
   "settings.about.description": "产品信息、运行环境与版本更新。",
@@ -212,9 +195,9 @@ export const base = {
   "notify.permission.body":
     "Agent 请求使用工具「{{tool}}」，请回到 Nova 允许或拒绝。",
   "notify.runSucceeded.untitledSession": "未命名会话",
-  "notify.runSucceeded.automationTitle": "自动化任务执行成功",
+  "notify.runSucceeded.issueTitle": "Issue 执行成功",
   "notify.runSucceeded.chatTitle": "会话回复完成",
-  "notify.runSucceeded.subjectAutomation": "任务",
+  "notify.runSucceeded.subjectIssue": "Issue",
   "notify.runSucceeded.subjectChat": "会话",
   "notify.runSucceeded.bodyWithDuration":
     "{{subject}}「{{name}}」已成功完成，用时 {{duration}}。",

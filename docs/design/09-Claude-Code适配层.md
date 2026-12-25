@@ -66,9 +66,9 @@ claude -p --resume <session_id> \
 ### 2.4 不传的参数
 
 - **`--model` 仅在会话显式选择模型时传**：未选择时不传，模型由 `~/.claude/settings.json` 的 `ANTHROPIC_MODEL` / 别名决定；空字符串清洗后视同未选择。
-- **`--permission-mode` 能映射就传**：会话级快照优先于 `permissions.defaultMode`；`permission.ts` 的 `toCliPermissionMode` 只放行 `manual` / `auto` / `acceptEdits` / `plan` / `dontAsk` / `bypassPermissions`，其中 settings 名 `default` 映射为 CLI 名 `manual`，其余无法识别的值才不传、退回本机配置。工作流与自动化固定传 `bypassPermissions`。
+- **`--permission-mode` 能映射就传**：会话级快照优先于 `permissions.defaultMode`；`permission.ts` 的 `toCliPermissionMode` 只放行 `manual` / `auto` / `acceptEdits` / `plan` / `dontAsk` / `bypassPermissions`，其中 settings 名 `default` 映射为 CLI 名 `manual`，其余无法识别的值才不传、退回本机配置。工作流与 Issues固定传 `bypassPermissions`。
 - **会话运行不传 `--no-session-persistence`**：人工审核「要求修改」需要在同一 CLI 会话里续聊。一次性 `complete()` 生成（标题 / 提交信息 / 周报）会传该开关，避免留下临时会话。
-- **`--permission-prompt-tool stdio` 仅在 `allowPermissionPrompts === true` 时传**：聊天入口传 true；工作流与自动化无人值守，保持 false，CLI 按自身权限规则处理。该开关同时让 CLI 把 `AskUserQuestion` 工具暴露给模型并经控制通道发来问卷。
+- **`--permission-prompt-tool stdio` 仅在 `allowPermissionPrompts === true` 时传**：聊天入口传 true；工作流与 Issues无人值守，保持 false，CLI 按自身权限规则处理。该开关同时让 CLI 把 `AskUserQuestion` 工具暴露给模型并经控制通道发来问卷。
 
 ### 2.4.1 一次性文本生成（`complete`）
 
@@ -704,7 +704,7 @@ if (input.mode !== "workflow" || !input.employee) return {};
 └── mcp.json                 # 只包含员工选中的 MCP
 ```
 
-聊天会话的 home 位于 `<DATA_DIR>/runtime/<sessionId>/` 下：普通会话 / 通用助手用 `claude-home/`（base home），团队群聊成员用 `employees/<employeeId>/claude-home/`；会话根目录下另有共享的 `projects/`。**聊天会话的这些 home** 的 `projects/` 是指向共享 `runtime/<sessionId>/projects/` 的目录链接（junction / dir link），因此 `--resume` 能贯穿群成员；工作流 / 自动化使用的员工共享 home（`~/.novastudio/runtime/<employeeId>/claude-home/`）的 `projects/` 由 CLI 直接写入，作为该员工的持久化会话凭据，不是链接。base home 还会把 `<configDir>`（`$CLAUDE_CONFIG_DIR` 或 `~/.claude`）下的 `skills` / `plugins` / `agents` / `commands` / `output-styles` 目录链接进来并复制全局 `CLAUDE.md`，其 `mcp.json` 写入全局 `mcpServers` 且**不传** `--strict-mcp-config`（保留项目级 `.mcp.json` 加载）；聊天员工 home 不链接上述全局目录，只同步 settings / 凭证并叠加该员工的技能 / MCP，且传 `--strict-mcp-config`。聊天 base / 员工 home 都会返回 `systemPrompt`（通用助手 / 员工人设 + 知识库 + 记忆段）。`purpose === "warmup"` 仅由 `ensureSessionBaseRuntime` 以 `employee = null` 调用，因此只走 base 分支并跳过群上下文与记忆扫描；员工路径每次 send 都会解析知识库与记忆。
+聊天会话的 home 位于 `<DATA_DIR>/runtime/<sessionId>/` 下：普通会话 / 通用助手用 `claude-home/`（base home），团队群聊成员用 `employees/<employeeId>/claude-home/`；会话根目录下另有共享的 `projects/`。**聊天会话的这些 home** 的 `projects/` 是指向共享 `runtime/<sessionId>/projects/` 的目录链接（junction / dir link），因此 `--resume` 能贯穿群成员；工作流 / Issues使用的员工共享 home（`~/.novastudio/runtime/<employeeId>/claude-home/`）的 `projects/` 由 CLI 直接写入，作为该员工的持久化会话凭据，不是链接。base home 还会把 `<configDir>`（`$CLAUDE_CONFIG_DIR` 或 `~/.claude`）下的 `skills` / `plugins` / `agents` / `commands` / `output-styles` 目录链接进来并复制全局 `CLAUDE.md`，其 `mcp.json` 写入全局 `mcpServers` 且**不传** `--strict-mcp-config`（保留项目级 `.mcp.json` 加载）；聊天员工 home 不链接上述全局目录，只同步 settings / 凭证并叠加该员工的技能 / MCP，且传 `--strict-mcp-config`。聊天 base / 员工 home 都会返回 `systemPrompt`（通用助手 / 员工人设 + 知识库 + 记忆段）。`purpose === "warmup"` 仅由 `ensureSessionBaseRuntime` 以 `employee = null` 调用，因此只走 base 分支并跳过群上下文与记忆扫描；员工路径每次 send 都会解析知识库与记忆。
 
 ### 9.3 同步规则
 

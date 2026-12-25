@@ -20,11 +20,7 @@ export interface AppSettings {
    * 空字符串表示系统默认。
    */
   fontFamily: string;
-  /** 自动化看板同时执行的任务数上限 */
-  automationConcurrency: number;
-  /** 自动化看板扫描待执行任务的间隔（秒） */
-  automationPollIntervalSec: number;
-  /** 单次运行超时（分钟）：超过后中断并记为失败 */
+  /** 单次运行超时（分钟）：超过后中断并记为失败（主进程内部使用，不提供界面配置） */
   agentTimeoutMinutes: number;
   /** 会话需要人工授权 / 任务执行成功时发送操作系统级通知 */
   desktopNotifications: boolean;
@@ -39,8 +35,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   fontSize: 12,
   chatFontSize: 12,
   fontFamily: "",
-  automationConcurrency: 3,
-  automationPollIntervalSec: 30,
   agentTimeoutMinutes: 30,
   desktopNotifications: true,
   language: DEFAULT_LOCALE,

@@ -113,6 +113,12 @@ export function CommandPalette({
         "todos",
       ],
       [
+        "shell.commandPalette.nav.issues.label",
+        "shell.commandPalette.nav.issues.hint",
+        Workflow,
+        "issues",
+      ],
+      [
         "shell.commandPalette.nav.workflow.label",
         "shell.commandPalette.nav.workflow.hint",
         Waypoints,
@@ -123,12 +129,6 @@ export function CommandPalette({
         "shell.commandPalette.nav.triggers.hint",
         AlarmClock,
         "triggers",
-      ],
-      [
-        "shell.commandPalette.nav.automation.label",
-        "shell.commandPalette.nav.automation.hint",
-        Workflow,
-        "automation",
       ],
       [
         "shell.commandPalette.nav.mcp.label",

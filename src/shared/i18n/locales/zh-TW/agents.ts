@@ -96,7 +96,7 @@ export const agents: Record<keyof typeof zh, string> = {
 
   // 權限
   "agents.permission.title": "預設權限",
-  "agents.permission.desc": "寫入 settings.json 的 permissions.defaultMode，作為聊天新工作階段的初始值；已開啟的工作階段可在輸入框工具列按工作階段切換，切換不會寫回本檔案。工作流程與自動化為無人值守執行，固定使用 bypassPermissions，不受此設定影響。",
+  "agents.permission.desc": "寫入 settings.json 的 permissions.defaultMode，作為聊天新工作階段的初始值；已開啟的工作階段可在輸入框工具列按工作階段切換，切換不會寫回本檔案。工作流程與 Issue 為無人值守執行，固定使用 bypassPermissions，不受此設定影響。",
   "agents.permission.modeLabel": "權限模式",
 
   // 設定檔

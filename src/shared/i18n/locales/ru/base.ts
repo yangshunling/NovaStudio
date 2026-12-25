@@ -8,7 +8,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "common.retry": "Повторить",
 
   "app.views.todos": "Задачи",
-  "app.views.automation": "Автоматизация",
+  "app.views.issues": "Issues",
   "app.views.employees": "Цифровые сотрудники",
   "app.views.workflow": "Рабочие процессы",
   "app.views.triggers": "Триггеры",
@@ -24,12 +24,12 @@ export const base: Record<BaseTranslationKey, string> = {
     "Не удалось обнаружить агента. Проверьте доступность локального CLI.",
   "app.errors.loadWorkspaceOrSessions":
     "Не удалось загрузить рабочие области или сеансы. Повторите попытку позже.",
-  "app.errors.loadAutomationTasks":
-    "Не удалось загрузить задачи автоматизации. Повторите попытку позже.",
+  "app.errors.loadIssues":
+    "Не удалось загрузить Issues. Повторите попытку позже.",
 
   "sidebar.groups.workbench": "Личное",
   "sidebar.groups.org": "Организация",
-  "sidebar.groups.automation": "Автоматизация",
+  "sidebar.groups.orchestration": "Автоматизация",
   "sidebar.groups.assets": "Ресурсы",
   "sidebar.groups.agent": "Среда выполнения",
   "sidebar.items.sessions": "Сеансы",
@@ -37,7 +37,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.items.workspaces": "Рабочая область",
   "sidebar.items.workflows": "Рабочие процессы",
   "sidebar.items.triggers": "Триггеры",
-  "sidebar.items.automation": "Автоматизация",
+  "sidebar.items.issues": "Issues",
   "sidebar.items.employees": "Цифровые сотрудники",
   "sidebar.items.mcp": "MCP",
   "sidebar.items.skills": "SKILL",
@@ -56,6 +56,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.hints.running": "Выполняется запусков: {{count}}",
   "sidebar.hints.groupsRunning": "Выполняется цифровых команд: {{count}}",
   "sidebar.hints.sessionsRunning": "Выполняется сессий: {{count}}",
+  "sidebar.hints.issuesRunning": "Выполняется Issue: {{count}}",
   "sidebar.badge.awaiting": "{{count}} на проверке",
   "sidebar.badge.running": "{{count}} выполняется",
   "sidebar.accessibleLabel": "{{label}}, {{hint}}",
@@ -75,7 +76,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.modal.sections.general": "Общие",
   "settings.modal.sections.theme": "Тема",
   "settings.modal.sections.font": "Шрифт",
-  "settings.modal.sections.automation": "Автоматизация",
   "settings.modal.sections.about": "О программе",
 
   "settings.general.title": "Общие",
@@ -88,7 +88,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.general.defaultAgent.none": "Установленные агенты не обнаружены",
   "settings.general.defaultCwd.label": "Рабочий каталог по умолчанию",
   "settings.general.defaultCwd.hint":
-    "Если не задан, используется домашний каталог. В нём запускаются новые сеансы и задачи автоматизации.",
+    "Если не задан, используется домашний каталог. В нём запускаются новые сеансы и Issues.",
   "settings.general.defaultCwd.userHome": "Домашний каталог",
   "settings.general.defaultCwd.choose": "Выбрать",
   "settings.general.defaultCwd.clear": "Очистить",
@@ -123,23 +123,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.appearance.fontSize.globalHint": "Общая базовая шкала масштабирования интерфейса",
   "settings.appearance.fontSize.chat": "История чата",
   "settings.appearance.fontSize.chatHint": "Влияет только на область истории чата",
-
-  "settings.automation.title": "Автоматизация",
-  "settings.automation.description":
-    "Параметры выполнения и планирования задач на доске автоматизации. Изменения вступают в силу сразу.",
-  "settings.automation.schedule.title": "Планирование",
-  "settings.automation.concurrency.label": "Параллельность",
-  "settings.automation.concurrency.hint":
-    "Максимальное число одновременно выполняемых задач. По умолчанию: {{default}}.",
-  "settings.automation.concurrency.option": "{{count}}",
-  "settings.automation.poll.label": "Интервал сканирования доски",
-  "settings.automation.poll.hint":
-    "По умолчанию: {{default}} с. Более короткие интервалы увеличивают нагрузку.",
-  "settings.automation.timeout.label": "Тайм-аут выполнения",
-  "settings.automation.timeout.hint":
-    "По умолчанию: {{default}} мин. При превышении запуск прерывается и помечается как неудавшийся.",
-  "settings.automation.unit.seconds": "с",
-  "settings.automation.unit.minutes": "мин",
 
   "settings.about.title": "О программе",
   "settings.about.description": "Информация о продукте, среде выполнения и обновлениях.",
@@ -207,9 +190,9 @@ export const base: Record<BaseTranslationKey, string> = {
   "notify.permission.body":
     "Агент запрашивает использование инструмента «{{tool}}». Вернитесь в Nova, чтобы разрешить или отклонить.",
   "notify.runSucceeded.untitledSession": "Сеанс без названия",
-  "notify.runSucceeded.automationTitle": "Задача автоматизации выполнена",
+  "notify.runSucceeded.issueTitle": "Issue выполнен",
   "notify.runSucceeded.chatTitle": "Ответ сеанса готов",
-  "notify.runSucceeded.subjectAutomation": "Задача",
+  "notify.runSucceeded.subjectIssue": "Issue",
   "notify.runSucceeded.subjectChat": "Сеанс",
   "notify.runSucceeded.bodyWithDuration":
     "{{subject}} «{{name}}» успешно выполнен за {{duration}}.",

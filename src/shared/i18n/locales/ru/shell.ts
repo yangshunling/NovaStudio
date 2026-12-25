@@ -37,7 +37,7 @@ export const shell: Record<keyof typeof zh, string> = {
     "Вернуться на страницу чата и установить фокус в поле ввода",
   "shell.commandPalette.openSettings.label": "Открыть настройки",
   "shell.commandPalette.openSettings.hint":
-    "Общие / Оформление / Автоматизация / О программе и обновления",
+    "Общие / Оформление / О программе и обновления",
   "shell.commandPalette.nav.chat.label": "Сеансы",
   "shell.commandPalette.nav.chat.hint": "Диалоги и история сеансов",
   "shell.commandPalette.nav.todos.label": "Задачи",
@@ -48,8 +48,8 @@ export const shell: Record<keyof typeof zh, string> = {
   "shell.commandPalette.nav.workflow.hint": "Холст и история запусков",
   "shell.commandPalette.nav.triggers.label": "Триггеры",
   "shell.commandPalette.nav.triggers.hint": "Расписания и привязка событий",
-  "shell.commandPalette.nav.automation.label": "Автоматизация",
-  "shell.commandPalette.nav.automation.hint": "Доска и история выполнения",
+  "shell.commandPalette.nav.issues.label": "Issues",
+  "shell.commandPalette.nav.issues.hint": "Доска и история выполнения",
   "shell.commandPalette.nav.employees.label": "Цифровые сотрудники",
   "shell.commandPalette.nav.employees.hint":
     "Персона, навыки и привязки возможностей",

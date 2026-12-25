@@ -13,7 +13,7 @@ export const usage: Record<keyof typeof zh, string> = {
   "usage.range.allTime": "全部時間",
   "usage.source.chat": "對話",
   "usage.source.workflow": "工作流程",
-  "usage.source.automation": "自動化",
+  "usage.source.issue": "Issues",
   "usage.source.group": "數位團隊",
   "usage.model.default": "預設模型",
   "usage.granularity.hour": "每小時",
@@ -92,7 +92,7 @@ export const usage: Record<keyof typeof zh, string> = {
   "usage.topSessions.note": "費用為該工作階段在區間內的合計",
   "usage.rank.sortByTokens": "按區間 token 總量排序",
   "usage.rank.source.title": "來源分布",
-  "usage.rank.source.subtitle": "對話 / 工作流程 / 自動化",
+  "usage.rank.source.subtitle": "對話 / 工作流程 / Issues",
   "usage.rank.source.empty": "目前篩選下沒有來源資料",
   "usage.rank.employee.title": "數位員工用量",
   "usage.rank.employee.empty": "目前篩選下沒有員工資料",
@@ -134,7 +134,7 @@ export const usage: Record<keyof typeof zh, string> = {
   "usage.empty.title": "還沒有用量資料",
   "usage.empty.filteredDesc": "換一個時間範圍或篩選條件試試。",
   "usage.empty.desc":
-    "發起一次對話、執行工作流程或自動化任務後，這裡會開始累計；升級前的歷史工作階段不會回溯補錄。",
+    "發起一次對話、執行工作流程或 Issue 後，這裡會開始累計；升級前的歷史工作階段不會回溯補錄。",
   "usage.clearFilters": "清除篩選",
   "usage.refreshFailed": "重新整理失敗：{{error}}",
 

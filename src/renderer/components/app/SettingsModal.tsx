@@ -11,7 +11,6 @@ import {
   Palette,
   SlidersHorizontal,
   Type,
-  Workflow,
 } from "lucide-react";
 import { Modal, ModalHeader } from "../ui/Modal";
 import { Tooltip } from "../ui/Tooltip";
@@ -23,14 +22,12 @@ import type { TranslationKey } from "@shared/i18n";
 import { GeneralPanel } from "../settings/GeneralPanel";
 import { ThemePanel } from "../settings/ThemePanel";
 import { FontPanel } from "../settings/FontPanel";
-import { AutomationPanel } from "../settings/AutomationPanel";
 import { AboutPanel } from "../settings/AboutPanel";
 
 type SettingsSection =
   | "general"
   | "theme"
   | "font"
-  | "automation"
   | "about";
 
 /** 左侧菜单项：新增设置分组只需在这里加一行 */
@@ -42,7 +39,6 @@ const SETTINGS_SECTIONS: Array<{
   { id: "general", labelKey: "settings.modal.sections.general", Icon: SlidersHorizontal },
   { id: "theme", labelKey: "settings.modal.sections.theme", Icon: Palette },
   { id: "font", labelKey: "settings.modal.sections.font", Icon: Type },
-  { id: "automation", labelKey: "settings.modal.sections.automation", Icon: Workflow },
   { id: "about", labelKey: "settings.modal.sections.about", Icon: Info },
 ];
 
@@ -130,7 +126,6 @@ export function SettingsModal({ open = true }: { open?: boolean }) {
           {section === "general" && <GeneralPanel />}
           {section === "theme" && <ThemePanel />}
           {section === "font" && <FontPanel />}
-          {section === "automation" && <AutomationPanel />}
           {section === "about" && <AboutPanel />}
         </div>
       </div>

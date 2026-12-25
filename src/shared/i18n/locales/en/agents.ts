@@ -96,7 +96,7 @@ export const agents: Record<keyof typeof zh, string> = {
 
   // Permissions
   "agents.permission.title": "Default permissions",
-  "agents.permission.desc": "Writes permissions.defaultMode in settings.json as the initial value for new chat sessions. Open sessions can switch per session from the input toolbar without writing back to this file. Workflows and automation run unattended and always use bypassPermissions, unaffected by this setting.",
+  "agents.permission.desc": "Writes permissions.defaultMode in settings.json as the initial value for new chat sessions. Open sessions can switch per session from the input toolbar without writing back to this file. Workflows and issues run unattended and always use bypassPermissions, unaffected by this setting.",
   "agents.permission.modeLabel": "Permission mode",
 
   // Config file

@@ -8,7 +8,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "common.retry": "再試行",
 
   "app.views.todos": "ToDo",
-  "app.views.automation": "自動化タスク",
+  "app.views.issues": "Issues",
   "app.views.employees": "デジタル社員",
   "app.views.workflow": "ワークフロー",
   "app.views.triggers": "トリガー",
@@ -24,12 +24,12 @@ export const base: Record<BaseTranslationKey, string> = {
     "Agent の検出に失敗しました。ローカル CLI が利用可能か確認してください",
   "app.errors.loadWorkspaceOrSessions":
     "ワークスペースまたはセッションの読み込みに失敗しました。しばらくしてから再試行してください",
-  "app.errors.loadAutomationTasks":
-    "自動化タスクの読み込みに失敗しました。しばらくしてから再試行してください",
+  "app.errors.loadIssues":
+    "Issues の読み込みに失敗しました。しばらくしてから再試行してください",
 
   "sidebar.groups.workbench": "個人",
   "sidebar.groups.org": "組織",
-  "sidebar.groups.automation": "自動化",
+  "sidebar.groups.orchestration": "自動化",
   "sidebar.groups.assets": "アセット",
   "sidebar.groups.agent": "ランタイム",
   "sidebar.items.sessions": "セッション管理",
@@ -37,7 +37,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.items.workspaces": "ワークスペース",
   "sidebar.items.workflows": "ワークフロー",
   "sidebar.items.triggers": "トリガー",
-  "sidebar.items.automation": "自動化タスク",
+  "sidebar.items.issues": "Issues",
   "sidebar.items.employees": "デジタル社員",
   "sidebar.items.mcp": "MCP",
   "sidebar.items.skills": "SKILL",
@@ -56,6 +56,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.hints.running": "{{count}} 件のインスタンスが実行中",
   "sidebar.hints.groupsRunning": "{{count}} 個のデジタルチームが実行中",
   "sidebar.hints.sessionsRunning": "{{count}} 個のセッションが実行中",
+  "sidebar.hints.issuesRunning": "{{count}} 件の Issue が実行中",
   "sidebar.badge.awaiting": "{{count}} レビュー待ち",
   "sidebar.badge.running": "{{count}} 実行中",
   "sidebar.accessibleLabel": "{{label}}、{{hint}}",
@@ -75,7 +76,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.modal.sections.general": "一般",
   "settings.modal.sections.theme": "テーマ",
   "settings.modal.sections.font": "フォント",
-  "settings.modal.sections.automation": "自動化",
   "settings.modal.sections.about": "アプリ情報",
 
   "settings.general.title": "一般",
@@ -88,7 +88,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.general.defaultAgent.none": "インストール済みの Agent が検出されませんでした",
   "settings.general.defaultCwd.label": "既定の作業ディレクトリ",
   "settings.general.defaultCwd.hint":
-    "未設定時はユーザーのホームディレクトリを使用します。新しいセッションと自動化タスクはこのディレクトリで開始されます。",
+    "未設定時はユーザーのホームディレクトリを使用します。新しいセッションと Issue はこのディレクトリで開始されます。",
   "settings.general.defaultCwd.userHome": "ユーザーホーム",
   "settings.general.defaultCwd.choose": "選択",
   "settings.general.defaultCwd.clear": "クリア",
@@ -123,23 +123,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.appearance.fontSize.globalHint": "画面全体の拡大基準",
   "settings.appearance.fontSize.chat": "チャット履歴",
   "settings.appearance.fontSize.chatHint": "チャット履歴領域のみに影響します",
-
-  "settings.automation.title": "自動化",
-  "settings.automation.description":
-    "自動化ボードのタスク実行とスケジュールパラメーターです。変更は即座に反映されます。",
-  "settings.automation.schedule.title": "スケジュール",
-  "settings.automation.concurrency.label": "同時実行数",
-  "settings.automation.concurrency.hint":
-    "同時に実行するタスクの上限です。既定値は {{default}}。",
-  "settings.automation.concurrency.option": "{{count}} 件",
-  "settings.automation.poll.label": "ボードのスキャン間隔",
-  "settings.automation.poll.hint":
-    "既定値は {{default}} 秒です。間隔が短すぎるとパフォーマンスの負荷が増えます。",
-  "settings.automation.timeout.label": "1 回の実行タイムアウト",
-  "settings.automation.timeout.hint":
-    "既定値は {{default}} 分です。超過すると中断され、失敗として扱われます。",
-  "settings.automation.unit.seconds": "秒",
-  "settings.automation.unit.minutes": "分",
   "settings.about.title": "アプリ情報",
   "settings.about.description": "製品情報、実行環境、バージョン更新。",
   "settings.about.tagline": "AI エージェント CLI のデスクトップ GUI クライアント",
@@ -204,9 +187,9 @@ export const base: Record<BaseTranslationKey, string> = {
   "notify.permission.body":
     "Agent がツール「{{tool}}」の使用を要求しています。Nova に戻って許可または拒否してください。",
   "notify.runSucceeded.untitledSession": "無題のセッション",
-  "notify.runSucceeded.automationTitle": "自動化タスクが成功しました",
+  "notify.runSucceeded.issueTitle": "Issue が成功しました",
   "notify.runSucceeded.chatTitle": "セッションの応答が完了しました",
-  "notify.runSucceeded.subjectAutomation": "タスク",
+  "notify.runSucceeded.subjectIssue": "Issue",
   "notify.runSucceeded.subjectChat": "セッション",
   "notify.runSucceeded.bodyWithDuration":
     "{{subject}}「{{name}}」が正常に完了しました。所要時間 {{duration}}。",

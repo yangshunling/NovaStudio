@@ -21,10 +21,10 @@ export interface Project {
  * 会话来源：
  * - chat：用户主动发起的对话，出现在会话列表里；
  * - workflow：工作流节点执行，只服务运行详情；
- * - automation：自动化任务执行，只服务任务详情，不进入会话列表；
+ * - issue：Issue 执行，只服务 Issue 详情，不进入会话列表；
  * - group：AI 团队群聊，一个群对应一条会话，不出现在普通会话列表。
  */
-export type SessionSource = "chat" | "workflow" | "automation" | "group";
+export type SessionSource = "chat" | "workflow" | "issue" | "group";
 
 /**
  * 会话可选地绑定一个项目（工作目录）。

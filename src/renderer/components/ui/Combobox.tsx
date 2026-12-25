@@ -67,6 +67,8 @@ interface ComboboxProps {
   optionStyle?: (option: ComboboxOption) => CSSProperties;
   /** 输入框文字样式（跟随当前选中字体） */
   inputStyle?: CSSProperties;
+  /** 挂载后自动聚焦输入框（只读下拉会直接展开并进入搜索） */
+  autoFocus?: boolean;
   "aria-label"?: string;
   /** Field cloneElement 注入：把外层 label / 说明关联到输入框 */
   id?: string;
@@ -86,6 +88,7 @@ function ComboboxInput({
   ariaLabel,
   ariaLabelledBy,
   ariaDescribedBy,
+  autoFocus,
   onChangeValue,
   onFocus,
   onClick,
@@ -102,6 +105,7 @@ function ComboboxInput({
   ariaLabel?: string;
   ariaLabelledBy?: string;
   ariaDescribedBy?: string;
+  autoFocus?: boolean;
   onChangeValue: (next: string) => void;
   onFocus: () => void;
   onClick: () => void;
@@ -129,6 +133,7 @@ function ComboboxInput({
       aria-controls={open ? listboxId : undefined}
       aria-activedescendant={open ? activeOptionId : undefined}
       aria-autocomplete="list"
+      autoFocus={autoFocus}
       onChange={(event) => onChangeValue(event.target.value)}
       onFocus={onFocus}
       onClick={onClick}
@@ -150,6 +155,7 @@ export function Combobox({
   freeText = true,
   optionStyle,
   inputStyle,
+  autoFocus = false,
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
@@ -271,6 +277,7 @@ export function Combobox({
               ariaLabel={ariaLabel}
               ariaLabelledBy={ariaLabelledBy}
               ariaDescribedBy={ariaDescribedBy}
+              autoFocus={autoFocus}
               onChangeValue={handleValueChange}
               onFocus={() => {
                 // 只读下拉：聚焦即展开，输入框已清空，直接输入就是搜索关键字

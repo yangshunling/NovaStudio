@@ -508,17 +508,17 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.error.nothingToExport":
     "This session has no content to export yet",
   "chat.session.error.cannotSetPermissionMode":
-    "Workflow / automation sessions cannot change permission mode",
-  "chat.session.error.automationCannotSetPermissionMode":
-    "Automation session cannot change permission mode",
+    "Workflow / issue sessions cannot change permission mode",
+  "chat.session.error.issueCannotSetPermissionMode":
+    "Issue sessions cannot change permission mode",
   "chat.session.error.permissionModeEmpty": "Permission mode cannot be empty",
   "chat.session.error.permissionModeInvalid": "Invalid permission mode",
   "chat.session.error.cannotSetModel":
-    "Workflow / automation sessions cannot change the model",
-  "chat.session.error.automationCannotSetModel":
-    "Automation session cannot change the model",
+    "Workflow / issue sessions cannot change the model",
+  "chat.session.error.issueCannotSetModel":
+    "Issue sessions cannot change the model",
   "chat.session.error.cannotSwitchWorkspace":
-    "Workflow / automation sessions cannot switch workspaces",
+    "Workflow / issue sessions cannot switch workspaces",
   "chat.session.error.importHistoryFailed":
     "Failed to import previous session history before switching workspaces: {{error}}",
   "chat.session.error.runningCannotSwitchWorkspace":

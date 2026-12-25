@@ -8,7 +8,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "common.retry": "Retry",
 
   "app.views.todos": "To-dos",
-  "app.views.automation": "Automation",
+  "app.views.issues": "Issues",
   "app.views.employees": "Digital Employees",
   "app.views.workflow": "Workflows",
   "app.views.triggers": "Triggers",
@@ -24,12 +24,12 @@ export const base: Record<BaseTranslationKey, string> = {
     "Agent detection failed. Check that the local CLI is available.",
   "app.errors.loadWorkspaceOrSessions":
     "Failed to load workspaces or sessions. Please try again later.",
-  "app.errors.loadAutomationTasks":
-    "Failed to load automation tasks. Please try again later.",
+  "app.errors.loadIssues":
+    "Failed to load issues. Please try again later.",
 
   "sidebar.groups.workbench": "Personal",
   "sidebar.groups.org": "Organization",
-  "sidebar.groups.automation": "Automation",
+  "sidebar.groups.orchestration": "Automation",
   "sidebar.groups.assets": "Assets",
   "sidebar.groups.agent": "Runtime",
   "sidebar.items.sessions": "Sessions",
@@ -37,7 +37,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.items.workspaces": "Workspace",
   "sidebar.items.workflows": "Workflows",
   "sidebar.items.triggers": "Triggers",
-  "sidebar.items.automation": "Automation",
+  "sidebar.items.issues": "Issues",
   "sidebar.items.employees": "Digital Employees",
   "sidebar.items.mcp": "MCP",
   "sidebar.items.skills": "SKILL",
@@ -56,6 +56,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.hints.running": "{{count}} runs in progress",
   "sidebar.hints.groupsRunning": "{{count}} digital teams running",
   "sidebar.hints.sessionsRunning": "{{count}} sessions running",
+  "sidebar.hints.issuesRunning": "{{count}} issues running",
   "sidebar.badge.awaiting": "{{count}} review",
   "sidebar.badge.running": "{{count}} running",
   "sidebar.accessibleLabel": "{{label}}, {{hint}}",
@@ -75,7 +76,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.modal.sections.general": "General",
   "settings.modal.sections.theme": "Theme",
   "settings.modal.sections.font": "Font",
-  "settings.modal.sections.automation": "Automation",
   "settings.modal.sections.about": "About",
 
   "settings.general.title": "General",
@@ -88,7 +88,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.general.defaultAgent.none": "No installed Agent detected",
   "settings.general.defaultCwd.label": "Default Working Directory",
   "settings.general.defaultCwd.hint":
-    "Uses your home directory when unset. New sessions and automation tasks start here.",
+    "Uses your home directory when unset. New sessions and issues start here.",
   "settings.general.defaultCwd.userHome": "Home directory",
   "settings.general.defaultCwd.choose": "Choose",
   "settings.general.defaultCwd.clear": "Clear",
@@ -123,23 +123,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.appearance.fontSize.globalHint": "Overall interface scaling baseline",
   "settings.appearance.fontSize.chat": "Chat History",
   "settings.appearance.fontSize.chatHint": "Affects the chat history area only",
-
-  "settings.automation.title": "Automation",
-  "settings.automation.description":
-    "Task execution and scheduling parameters for the automation board. Changes take effect immediately.",
-  "settings.automation.schedule.title": "Scheduling",
-  "settings.automation.concurrency.label": "Concurrency",
-  "settings.automation.concurrency.hint":
-    "Maximum number of tasks running at once. Default: {{default}}.",
-  "settings.automation.concurrency.option": "{{count}}",
-  "settings.automation.poll.label": "Board Scan Interval",
-  "settings.automation.poll.hint":
-    "Default: {{default}} seconds. Shorter intervals add overhead.",
-  "settings.automation.timeout.label": "Run Timeout",
-  "settings.automation.timeout.hint":
-    "Default: {{default}} minutes. Runs are interrupted and marked failed beyond this limit.",
-  "settings.automation.unit.seconds": "s",
-  "settings.automation.unit.minutes": "min",
 
   "settings.about.title": "About",
   "settings.about.description": "Product information, runtime environment, and updates.",
@@ -207,9 +190,9 @@ export const base: Record<BaseTranslationKey, string> = {
   "notify.permission.body":
     "Agent is requesting to use tool “{{tool}}”. Return to Nova to allow or deny.",
   "notify.runSucceeded.untitledSession": "Untitled session",
-  "notify.runSucceeded.automationTitle": "Automation task succeeded",
+  "notify.runSucceeded.issueTitle": "Issue succeeded",
   "notify.runSucceeded.chatTitle": "Session reply complete",
-  "notify.runSucceeded.subjectAutomation": "Task",
+  "notify.runSucceeded.subjectIssue": "Issue",
   "notify.runSucceeded.subjectChat": "Session",
   "notify.runSucceeded.bodyWithDuration":
     "{{subject}} “{{name}}” completed successfully in {{duration}}.",

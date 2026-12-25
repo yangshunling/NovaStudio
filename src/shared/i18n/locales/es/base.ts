@@ -8,7 +8,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "common.retry": "Reintentar",
 
   "app.views.todos": "Tareas pendientes",
-  "app.views.automation": "Automatización",
+  "app.views.issues": "Issues",
   "app.views.employees": "Empleados digitales",
   "app.views.workflow": "Flujos de trabajo",
   "app.views.triggers": "Disparadores",
@@ -24,12 +24,12 @@ export const base: Record<BaseTranslationKey, string> = {
     "No se pudo detectar el agente. Comprueba que la CLI local esté disponible.",
   "app.errors.loadWorkspaceOrSessions":
     "No se pudieron cargar los espacios de trabajo ni las sesiones. Inténtalo de nuevo más tarde.",
-  "app.errors.loadAutomationTasks":
-    "No se pudieron cargar las tareas de automatización. Inténtalo de nuevo más tarde.",
+  "app.errors.loadIssues":
+    "No se pudieron cargar los Issues. Inténtalo de nuevo más tarde.",
 
   "sidebar.groups.workbench": "Personal",
   "sidebar.groups.org": "Organización",
-  "sidebar.groups.automation": "Automatización",
+  "sidebar.groups.orchestration": "Automatización",
   "sidebar.groups.assets": "Recursos",
   "sidebar.groups.agent": "Entorno de ejecución",
   "sidebar.items.sessions": "Sesiones",
@@ -37,7 +37,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.items.workspaces": "Espacio de trabajo",
   "sidebar.items.workflows": "Flujos de trabajo",
   "sidebar.items.triggers": "Disparadores",
-  "sidebar.items.automation": "Automatización",
+  "sidebar.items.issues": "Issues",
   "sidebar.items.employees": "Empleados digitales",
   "sidebar.items.mcp": "MCP",
   "sidebar.items.skills": "SKILL",
@@ -56,6 +56,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.hints.running": "{{count}} ejecuciones en curso",
   "sidebar.hints.groupsRunning": "{{count}} equipos digitales en ejecución",
   "sidebar.hints.sessionsRunning": "{{count}} sesiones en ejecución",
+  "sidebar.hints.issuesRunning": "{{count}} issues en ejecución",
   "sidebar.badge.awaiting": "{{count}} por revisar",
   "sidebar.badge.running": "{{count}} en curso",
   "sidebar.accessibleLabel": "{{label}}, {{hint}}",
@@ -75,7 +76,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.modal.sections.general": "General",
   "settings.modal.sections.theme": "Tema",
   "settings.modal.sections.font": "Fuente",
-  "settings.modal.sections.automation": "Automatización",
   "settings.modal.sections.about": "Acerca de",
 
   "settings.general.title": "General",
@@ -88,7 +88,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.general.defaultAgent.none": "No se detectó ningún agente instalado",
   "settings.general.defaultCwd.label": "Directorio de trabajo predeterminado",
   "settings.general.defaultCwd.hint":
-    "Si no se establece, se usa tu directorio de inicio. Las nuevas sesiones y tareas de automatización comienzan aquí.",
+    "Si no se establece, se usa tu directorio de inicio. Las nuevas sesiones e Issues comienzan aquí.",
   "settings.general.defaultCwd.userHome": "Directorio de inicio",
   "settings.general.defaultCwd.choose": "Elegir",
   "settings.general.defaultCwd.clear": "Borrar",
@@ -123,23 +123,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.appearance.fontSize.globalHint": "Base de escalado general de la interfaz",
   "settings.appearance.fontSize.chat": "Historial de chat",
   "settings.appearance.fontSize.chatHint": "Solo afecta al área del historial de chat",
-
-  "settings.automation.title": "Automatización",
-  "settings.automation.description":
-    "Parámetros de ejecución y programación de tareas del tablero de automatización. Los cambios surten efecto de inmediato.",
-  "settings.automation.schedule.title": "Programación",
-  "settings.automation.concurrency.label": "Simultaneidad",
-  "settings.automation.concurrency.hint":
-    "Número máximo de tareas que se ejecutan a la vez. Valor predeterminado: {{default}}.",
-  "settings.automation.concurrency.option": "{{count}}",
-  "settings.automation.poll.label": "Intervalo de escaneo del tablero",
-  "settings.automation.poll.hint":
-    "Valor predeterminado: {{default}} segundos. Los intervalos más cortos añaden sobrecarga.",
-  "settings.automation.timeout.label": "Tiempo de espera de ejecución",
-  "settings.automation.timeout.hint":
-    "Valor predeterminado: {{default}} minutos. Las ejecuciones se interrumpen y se marcan como fallidas al superar este límite.",
-  "settings.automation.unit.seconds": "s",
-  "settings.automation.unit.minutes": "min",
 
   "settings.about.title": "Acerca de",
   "settings.about.description": "Información del producto, entorno de ejecución y actualizaciones.",
@@ -207,9 +190,9 @@ export const base: Record<BaseTranslationKey, string> = {
   "notify.permission.body":
     "El agente solicita usar la herramienta “{{tool}}”. Vuelve a Nova para permitir o denegar.",
   "notify.runSucceeded.untitledSession": "Sesión sin título",
-  "notify.runSucceeded.automationTitle": "Tarea de automatización completada",
+  "notify.runSucceeded.issueTitle": "Issue completado",
   "notify.runSucceeded.chatTitle": "Respuesta de la sesión completada",
-  "notify.runSucceeded.subjectAutomation": "Tarea",
+  "notify.runSucceeded.subjectIssue": "Issue",
   "notify.runSucceeded.subjectChat": "Sesión",
   "notify.runSucceeded.bodyWithDuration":
     "{{subject}} “{{name}}” se completó correctamente en {{duration}}.",

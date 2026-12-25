@@ -236,112 +236,151 @@ export const todos: Record<keyof typeof zh, string> = {
   // ---------------------------------------------------------------------------
   // Board
   // ---------------------------------------------------------------------------
-  "automation.title": "Automation Tasks",
-  "automation.countSuffix": " tasks",
-  "automation.stopConfirm.title": "Stop this task?",
-  "automation.stopConfirm.message":
-    "Stopping interrupts the current run. The task moves to “Needs attention”, where you can retry it manually.",
-  "automation.stopConfirm.confirm": "Stop task",
-  "automation.refreshTitle": "Refresh task list",
-  "automation.refresh": "Refresh",
-  "automation.newTask": "New task",
-  "automation.loading": "Loading tasks",
-  "automation.loadFailed": "Failed to load tasks",
-  "automation.column.pending": "Queued",
-  "automation.column.running": "Running",
-  "automation.column.failed": "Needs attention",
-  "automation.column.done": "Completed",
-  "automation.empty.pending": "No queued tasks",
-  "automation.empty.running": "No running tasks",
-  "automation.empty.failed": "No failed tasks",
-  "automation.empty.done": "No completed tasks yet",
-  "automation.loadMore": "Load more ({{count}} left)",
+  "issues.title": "Issues",
+  "issues.countSuffix": " issues",
+  "issues.stopConfirm.title": "Stop this issue?",
+  "issues.stopConfirm.message":
+    "Stopping interrupts the current run. The issue moves to “Needs attention”, where you can retry it manually.",
+  "issues.stopConfirm.confirm": "Stop issue",
+  "issues.refreshTitle": "Refresh issue list",
+  "issues.refresh": "Refresh",
+  "issues.newIssue": "New Issue",
+  "issues.loading": "Loading issues",
+  "issues.loadFailed": "Failed to load issues",
+  "issues.column.pending": "Unassigned",
+  "issues.column.running": "Running",
+  "issues.column.failed": "Pending",
+  "issues.column.done": "Completed",
+  "issues.empty.pending": "No unassigned issues",
+  "issues.empty.running": "No running issues",
+  "issues.empty.failed": "No pending issues",
+  "issues.empty.done": "No completed issues yet",
+  "issues.loadMore": "Load more ({{count}} left)",
 
   // ---------------------------------------------------------------------------
-  // Task card
+  // Issue card
   // ---------------------------------------------------------------------------
-  "automation.card.viewDetailAria": "View task details: {{prompt}}",
-  "automation.card.statusRunning": "Running · {{time}}",
-  "automation.card.statusCompleted": "Completed · {{time}}",
-  "automation.card.statusFailed": "Failed · {{time}}",
-  "automation.card.retrying": "Retrying",
-  "automation.card.rerun": "Run task again",
-  "automation.card.retry": "Retry task",
-  "automation.card.stopping": "Stopping",
-  "automation.card.stop": "Stop task",
+  "issues.card.viewDetailAria": "View issue details: {{prompt}}",
+  "issues.card.retrying": "Retrying",
+  "issues.card.rerun": "Run issue again",
+  "issues.card.retry": "Retry issue",
+  "issues.card.verify": "Verify",
+  "issues.card.stopping": "Stopping",
+  "issues.card.stop": "Stop",
+  "issues.card.edit": "Edit issue",
 
   // ---------------------------------------------------------------------------
-  // Create task
+  // Create issue
   // ---------------------------------------------------------------------------
-  "automation.create.employeeDefaultDesc": "Digital employee",
-  "automation.create.promptRequired": "Please enter a task description",
-  "automation.create.projectRequired": "Please select a workspace first",
-  "automation.create.discardTitle": "Discard this unsubmitted task?",
-  "automation.create.discardMessage":
-    "The task description hasn't been submitted and will be lost when closed.",
-  "automation.create.discardConfirm": "Discard",
-  "automation.create.title": "New automation task",
-  "automation.create.promptLabel": "Task description",
-  "automation.create.promptHint":
-    "Describe the task goal and expected output; Ctrl/Cmd + Enter submits.",
-  "automation.create.promptPlaceholder": "Describe the task",
-  "automation.create.projectLabel": "Workspace",
-  "automation.create.projectEmptyHint":
+  "issues.create.promptRequired": "Please enter a issue description",
+  "issues.create.projectRequired": "Please select a workspace first",
+  "issues.create.discardTitle": "Discard this unsubmitted issue?",
+  "issues.create.discardMessage":
+    "The issue description hasn't been submitted and will be lost when closed.",
+  "issues.create.discardConfirm": "Discard",
+  "issues.edit.title": "Edit Issue",
+  "issues.edit.submit": "Save changes",
+  "issues.edit.discardTitle": "Discard changes?",
+  "issues.edit.discardMessage":
+    "Your edits haven't been saved and will be lost when closed.",
+  "issues.edit.discardConfirm": "Discard",
+  "issues.toast.updateUnavailable":
+    "The issue has been assigned or its state changed, so it cannot be edited",
+  "issues.create.title": "New Issue",
+  "issues.create.promptLabel": "Issue description",
+  "issues.create.promptHint":
+    "Describe the issue goal and expected output. You can assign a digital employee now or later on the board.",
+  "issues.create.promptPlaceholder": "Describe the issue",
+  "issues.create.projectLabel": "Workspace",
+  "issues.create.projectEmptyHint":
     "No workspace yet. Create one in “Workspace” first.",
-  "automation.create.projectNoOptions": "No workspace available",
-  "automation.create.projectPlaceholder": "Select a workspace",
-  "automation.create.employeeLabel": "Executor",
-  "automation.create.submit": "Submit task",
+  "issues.create.projectNoOptions": "No workspace available",
+  "issues.create.projectPlaceholder": "Select a workspace",
+  "issues.create.assigneeLabel": "Assign a digital employee",
+  "issues.create.assigneeHint":
+    "Optional. If left unassigned, the issue stays in the Unassigned column until assigned on the board.",
+  "issues.create.assigneePlaceholder": "Select a digital employee",
+  "issues.create.assigneeNone": "Unassigned",
+  "issues.create.assigneeNoneHint": "Stays in the Unassigned column",
+  "issues.create.submit": "Create issue",
 
   // ---------------------------------------------------------------------------
-  // Task details
+  // Issue details
   // ---------------------------------------------------------------------------
-  "automation.detail.deleteConfirm.title": "Delete this task?",
-  "automation.detail.deleteConfirm.message":
-    "The task record and execution session will be deleted permanently.",
-  "automation.detail.deleteConfirm.confirm": "Delete",
-  "automation.detail.title": "Task execution details",
-  "automation.detail.live": "Live",
-  "automation.detail.startedAt": "Started: {{time}}",
-  "automation.detail.completedAt": "Completed: {{time}}",
-  "automation.detail.failedAt": "Failed: {{time}}",
-  "automation.detail.stop": "Stop",
-  "automation.detail.loading": "Loading",
-  "automation.detail.loadErrorTitle": "Failed to load execution log",
-  "automation.detail.noRecords": "No execution records yet",
-  "automation.detail.notStarted": "This task hasn't run or has no session yet",
-  "automation.detail.backToLatest": "Jump to latest",
+  "issues.detail.title": "Issue execution details",
+  "issues.detail.totalDurationLabel": "Total time",
+  "issues.detail.live": "Live",
+  "issues.detail.loading": "Loading",
+  "issues.detail.loadErrorTitle": "Failed to load execution log",
+  "issues.detail.noRecords": "No execution records yet",
+  "issues.detail.notStarted": "This issue hasn't run or has no session yet",
+  "issues.timeline.empty": "No lifecycle records yet",
+  "issues.timeline.loadFailed": "Failed to load lifecycle",
+  "issues.timeline.created": "Created issue",
+  "issues.timeline.updated": "Updated issue",
+  "issues.timeline.assigned": "Assigned assignee",
+  "issues.timeline.reassigned": "Reassigned assignee",
+  "issues.timeline.started": "Started execution",
+  "issues.timeline.completed": "Task completed",
+  "issues.timeline.failed": "Execution failed",
+  "issues.timeline.stopped": "Stopped execution",
+  "issues.timeline.retried": "Re-ran issue",
+  "issues.timeline.actor.user": "User",
+  "issues.timeline.actor.system": "System",
+  "issues.timeline.actor.unknown": "Unknown employee",
+  "issues.timeline.field.prompt": "Description",
+  "issues.timeline.field.project": "Workspace",
+  "issues.timeline.field.employee": "Assignee",
+  "issues.timeline.unassigned": "Unassigned",
+  "issues.timeline.duration": "Duration {{duration}}",
+  "issues.timeline.exitCode": "Exit code {{code}}",
+  "issues.timeline.commented": "Commented",
+  "issues.timeline.verified": "Verified and archived",
+  "issues.comments.title": "Comments",
+  "issues.comments.placeholder": "Point out what needs fixing; the employee will rework it with full context…",
+  "issues.comments.submit": "Post comment",
+  "issues.toast.commentUnavailable": "Comments are only available after execution ends",
+  "issues.error.commentEmpty": "Comment cannot be empty",
 
   // ---------------------------------------------------------------------------
   // Status toasts
   // ---------------------------------------------------------------------------
-  "automation.toast.deleteUnavailable":
-    "The task is running or its state changed, so it cannot be deleted right now",
-  "automation.toast.retryUnavailable":
-    "The task state changed and it cannot be retried",
-  "automation.toast.stopUnavailable":
-    "The task has ended or its state changed and cannot be stopped",
+  "issues.toast.deleteUnavailable":
+    "The issue is running or its state changed, so it cannot be deleted right now",
+  "issues.toast.retryUnavailable":
+    "The issue state changed and it cannot be retried",
+  "issues.toast.verifyUnavailable": "The issue state changed and it cannot be verified",
+  "issues.toast.stopUnavailable":
+    "The issue has ended or its state changed and cannot be stopped",
 
   // ---------------------------------------------------------------------------
   // Main process / IPC errors
   // ---------------------------------------------------------------------------
-  "automation.error.stopped": "Stopped manually",
-  "automation.error.appExited": "App exited; execution was interrupted",
-  "automation.error.projectNotFound": "Project not found",
-  "automation.error.employeeMissing":
-    "The digital employee assigned to this task no longer exists. Please recreate the task.",
-  "automation.error.employeeDisabled":
-    "The digital employee “{{name}}” assigned to this task is disabled. Enable it and try again.",
-  "automation.error.runtimePrepareFailed":
+  "issues.error.stopped": "Stopped manually",
+  "issues.error.aborted": "Execution interrupted",
+  "issues.error.appExited": "App exited; execution was interrupted",
+  "issues.error.projectNotFound": "Project not found",
+  "issues.error.employeeMissing":
+    "The assigned digital employee no longer exists. Please assign again.",
+  "issues.error.employeeDisabled":
+    "The digital employee “{{name}}” assigned to this issue is disabled. Enable it and try again.",
+  "issues.error.runtimePrepareFailed":
     "Failed to prepare the session runtime: {{error}}",
-  "automation.error.runFailed": "Run failed",
-  "automation.error.exitCode": "Exit code {{code}}",
-  "automation.error.promptEmpty": "Task prompt cannot be empty",
-  "automation.error.projectRequired":
-    "A task must be bound to an existing workspace",
-  "automation.error.unknownAgent": "Unknown agent: {{agentId}}",
-  "automation.error.employeeNotFound":
+  "issues.error.runFailed": "Run failed",
+  "issues.error.exitCode": "Exit code {{code}}",
+  "issues.error.promptEmpty": "Issue prompt cannot be empty",
+  "issues.error.projectRequired":
+    "A issue must be bound to an existing workspace",
+  "issues.error.unknownAgent": "Unknown agent: {{agentId}}",
+  "issues.error.employeeNotFound":
     "The selected digital employee does not exist. Please choose again.",
-  "automation.error.employeeDisabledSelect":
-    "The digital employee “{{name}}” is disabled. Enable it before submitting the task.",
+  "issues.error.employeeDisabledSelect":
+    "The digital employee “{{name}}” is disabled. Enable it before assigning the issue.",
+  "issues.assign.action": "Assign",
+  "issues.assign.title": "Assign a digital employee",
+  "issues.assign.empty": "No digital employees yet. Create one under “Digital Employees” first.",
+  "issues.toast.assignUnavailable": "The issue state changed and it cannot be assigned",
+  "issues.error.employeeRequired": "Please select a digital employee",
+  "issues.assign.reassign": "Reassign",
+  "issues.assign.searchPlaceholder": "Search name / role / department",
 };

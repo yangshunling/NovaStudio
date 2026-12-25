@@ -247,7 +247,7 @@ export interface PreparedChatRun extends PreparedAgentRun {
 
 传 `jsonSchema` 时，支持结构化输出的 provider（Claude CLI：`--output-format json --json-schema`）会把结果约束成符合 schema 的对象，并让 `complete()` 返回该对象的 JSON 字符串（优先取 `structured_output`，缺失时回退 `result`；诊断信息混入时从后往前找最后一个可解析对象）。不支持的 provider 按纯文本返回，调用方需兼容两种形态。
 
-`src/main/agents/chat-identity.ts` 导出两个宿主身份常量：`BASE_CHAT_NAME`（「通用助手」，普通会话 / 自动化的默认回答者文案）与 `GROUP_ASSISTANT_NAME`（「Claude」，团队群聊中协调者的成员名）。它们属于宿主概念，不属于任何具体 CLI，聊天运行时、群协议与 IPC 共用，避免反向依赖会话模块。
+`src/main/agents/chat-identity.ts` 导出两个宿主身份常量：`BASE_CHAT_NAME`（「通用助手」，普通会话 / Issues 的默认回答者文案）与 `GROUP_ASSISTANT_NAME`（「Claude」，团队群聊中协调者的成员名）。它们属于宿主概念，不属于任何具体 CLI，聊天运行时、群协议与 IPC 共用，避免反向依赖会话模块。
 
 ---
 

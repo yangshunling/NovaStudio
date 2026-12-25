@@ -2,7 +2,7 @@
  * IPC 注册入口
  *
  * 职责：装配 AgentService，按域注册各 handler，启动自动化轮询。
- * 具体业务逻辑全部在 engine / automation / db，本目录只做「接线」。
+ * 具体业务逻辑全部在 engine / issues / db，本目录只做「接线」。
  */
 
 import { BrowserWindow } from "electron";
@@ -16,7 +16,8 @@ import {
   createWorkflowRunner,
   type WorkflowRunner,
 } from "../workflow/runner";
-import { createScheduler, type AutomationScheduler } from "../automation/scheduler";
+import { createIssueRunner, type IssueRunner } from "../issues/runner";
+import { createIssueService } from "../issues/service";
 import {
   createTerminalManager,
   type TerminalManager,
@@ -36,7 +37,7 @@ import { registerSettingsHandlers } from "./handlers/settings";
 import { registerDialogHandlers } from "./handlers/dialog";
 import { registerFileHandlers } from "./handlers/file";
 import { configureWorkspaceWatcher } from "../files/watcher";
-import { registerAutomationHandlers } from "./handlers/automation";
+import { registerIssueHandlers } from "./handlers/issues";
 import { registerTerminalHandlers } from "./handlers/terminal";
 import { registerEmployeeHandlers } from "./handlers/employee";
 import { registerMcpHandlers } from "./handlers/mcp";
@@ -67,8 +68,8 @@ import {
   notifyWorkflowSucceeded,
 } from "../system/notifications";
 
-/** 自动化轮询器实例；由本层（装配层）持有其生命周期 */
-let scheduler: AutomationScheduler | null = null;
+/** Issue 执行器；由本层（装配层）持有其生命周期 */
+let issueRunner: IssueRunner | null = null;
 
 /** 工作流运行器；应用退出时需要中断运行中的节点 */
 let workflowRunner: WorkflowRunner | null = null;
@@ -136,10 +137,10 @@ export function initIpcHandlers(window: BrowserWindow): void {
     onPermissionSettled: ({ sessionId, requestId }) => {
       dismissPermissionNotification(sessionId, requestId);
     },
-    // 聊天 / 自动化运行成功：工作流由下方运行事件统一汇报
+    // 聊天 / Issue 运行成功：工作流由下方运行事件统一汇报
     onRunSucceeded: ({ sessionId, source, title, durationMs }) => {
       notifyRunSucceeded({
-        source: source === "automation" ? "automation" : "chat",
+        source: source === "issue" ? "issue" : "chat",
         title,
         durationMs,
       });
@@ -243,10 +244,16 @@ export function initIpcHandlers(window: BrowserWindow): void {
   registerWindowHandlers();
   registerUnsavedHandlers();
 
-  // 调度器先于 handler 创建：停止任务的 handler 需要拿到调度器实例
-  scheduler = createScheduler(service, { emit: push, flushEvents }, ctx);
-  registerAutomationHandlers(service, scheduler);
-  scheduler.start();
+  // 执行器与领域服务：handler 只转发；启动时恢复遗留状态并补跑已指派的 Issue
+  issueRunner = createIssueRunner(service, { emit: push, flushEvents }, ctx);
+  const issueService = createIssueService({
+    ctx,
+    agentService: service,
+    runner: issueRunner,
+    emit: push,
+  });
+  registerIssueHandlers(issueService);
+  issueRunner.start();
 
   // 触发器调度器依赖工作流运行器；启动时会把下次触发时间重算到未来
   triggerScheduler = createTriggerScheduler({
@@ -261,7 +268,7 @@ export function initIpcHandlers(window: BrowserWindow): void {
    * order 决定顺序 —— 先停调度与触发器，再中断运行、回收终端，
    * 最后等 Agent 收尾落库（它可能写 messages / 更新会话引用）。
    */
-  appLifecycle.register({ name: "automation", order: 20, run: stopAutomation });
+  appLifecycle.register({ name: "issues", order: 20, run: stopIssues });
   appLifecycle.register({ name: "triggers", order: 30, run: stopTriggers });
   appLifecycle.register({
     name: "workflows",
@@ -283,17 +290,17 @@ export function initIpcHandlers(window: BrowserWindow): void {
   });
 }
 
-/** 是否仍有需要保持全速运行的后台工作（聊天 / 自动化 / 工作流） */
+/** 是否仍有需要保持全速运行的后台工作（聊天 / Issue / 工作流） */
 export function hasActiveBackgroundWork(): boolean {
   return Boolean(
     agentService?.hasRunningSessions() || workflowRunner?.hasActiveRuns(),
   );
 }
 
-/** 停止后台任务（应用退出时调用，避免遗留定时器） */
-function stopAutomation(): void {
-  scheduler?.stop();
-  scheduler = null;
+/** 停止 Issues 执行器（应用退出时中断执行中的 Issue） */
+function stopIssues(): void {
+  issueRunner?.stop();
+  issueRunner = null;
 }
 
 /** 中断所有运行中的工作流，并等待节点任务收尾（避免关库后仍在写库） */

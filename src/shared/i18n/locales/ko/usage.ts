@@ -13,7 +13,7 @@ export const usage: Record<keyof typeof zh, string> = {
   "usage.range.allTime": "전체 기간",
   "usage.source.chat": "대화",
   "usage.source.workflow": "워크플로",
-  "usage.source.automation": "자동화",
+  "usage.source.issue": "Issues",
   "usage.source.group": "디지털 팀",
   "usage.model.default": "기본 모델",
   "usage.granularity.hour": "시간별",
@@ -94,7 +94,7 @@ export const usage: Record<keyof typeof zh, string> = {
    "usage.topSessions.note": "비용은 해당 세션의 구간 내 합계입니다",
   "usage.rank.sortByTokens": "구간 토큰 총량순 정렬",
   "usage.rank.source.title": "출처 분포",
-  "usage.rank.source.subtitle": "대화 / 워크플로 / 자동화",
+  "usage.rank.source.subtitle": "대화 / 워크플로 / Issues",
   "usage.rank.source.empty": "현재 필터에 출처 데이터가 없습니다",
   "usage.rank.employee.title": "디지털 직원 사용량",
   "usage.rank.employee.empty": "현재 필터에 직원 데이터가 없습니다",
@@ -135,7 +135,7 @@ export const usage: Record<keyof typeof zh, string> = {
   "usage.empty.title": "아직 사용량 데이터가 없습니다",
   "usage.empty.filteredDesc": "다른 시간 범위나 필터 조건을 시도해 보세요.",
   "usage.empty.desc":
-    "대화를 시작하거나 워크플로 또는 자동화 작업을 실행하면 여기에 누적되기 시작합니다. 업그레이드 전 세션 기록은 소급되지 않습니다.",
+    "대화를 시작하거나 워크플로 또는 Issue를 실행하면 여기에 누적되기 시작합니다. 업그레이드 전 세션 기록은 소급되지 않습니다.",
   "usage.clearFilters": "필터 지우기",
   "usage.refreshFailed": "새로 고침 실패: {{error}}",
 

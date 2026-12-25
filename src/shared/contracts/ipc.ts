@@ -15,7 +15,9 @@ import type {
   AgentEvent,
   AppInfo,
   AppSettings,
-  AutomationTask,
+  Issue,
+  IssueComment,
+  IssueEvent,
   DigitalEmployee,
   DigitalEmployeeDraft,
   DisplayReference,
@@ -653,23 +655,49 @@ interface IpcInvokeMap {
   "updater:download": { args: []; result: boolean };
   "updater:install": { args: []; result: boolean };
 
-  "automation:list": { args: []; result: AutomationTask[] };
-  "automation:create": {
+  "issues:list": { args: []; result: Issue[] };
+  /** 某个 Issue 的完整生命周期事件（按发生顺序） */
+  "issues:events": { args: [{ id: string }]; result: IssueEvent[] };
+  /** 某个 Issue 的评论列表 */
+  "issues:comments": { args: [{ id: string }]; result: IssueComment[] };
+  /** 发表评论：执行结束且已指派时写入并自动继续执行；不可评论返回 null */
+  "issues:comment": {
+    args: [{ id: string; content: string }];
+    result: IssueComment | null;
+  };
+  "issues:create": {
     args: [
       {
         prompt: string;
         projectId: string;
         agentId: string;
-        /** 指定执行的数字员工；null / 缺省表示通用助手 */
+        /** 选填：创建时直接指定的执行人（数字员工 id 或通用助手保留值）；不传 / null 则待指派 */
         employeeId?: string | null;
       },
     ];
-    result: AutomationTask;
+    result: Issue;
   };
-  "automation:delete": { args: [{ id: string }]; result: boolean };
-  "automation:retry": { args: [{ id: string }]; result: boolean };
+  /** 编辑待指派 Issue 的描述、工作区与执行人；仅 pending 且未指派时允许，不可编辑返回 null */
+  "issues:update": {
+    args: [
+      {
+        id: string;
+        prompt: string;
+        projectId: string;
+        /** 选填：编辑时指定的执行人；不传 / null 表示保持未指派 */
+        employeeId?: string | null;
+      },
+    ];
+    result: Issue | null;
+  };
+  /** 指派数字员工：指派成功后 Issue 立即开始执行 */
+  "issues:assign": { args: [{ id: string; employeeId: string }]; result: boolean };
+  "issues:delete": { args: [{ id: string }]; result: boolean };
+  "issues:retry": { args: [{ id: string }]; result: boolean };
   /** 手动停止一个执行中的任务 */
-  "automation:stop": { args: [{ id: string }]; result: boolean };
+  "issues:stop": { args: [{ id: string }]; result: boolean };
+  /** 验证通过：待处理（review）归档为已完成，此后不可再修改 */
+  "issues:verify": { args: [{ id: string }]; result: boolean };
 
   /** 数字员工：列表 / 新建 / 更新 / 删除 */
   "employees:list": { args: []; result: DigitalEmployee[] };
@@ -1031,8 +1059,12 @@ export interface IpcPushMap {
   "agent:install:progress": { agentId: string; chunk: string };
   /** 升级过程输出（已去除终端控制序列），供设置页实时展示 */
   "agent:upgrade:progress": { agentId: string; chunk: string };
-  /** 自动化任务状态变更（轮询器拾取 / 完成 / 失败时触发） */
-  "automation:updated": AutomationTask;
+  /** Issue 状态变更（指派 / 拾取 / 完成 / 失败时触发） */
+  "issues:updated": Issue;
+  /** Issue 生命周期新增一条事件（创建 / 修改 / 指派 / 执行 / 完成等） */
+  "issues:event": IssueEvent;
+  /** Issue 新增一条评论 */
+  "issues:comment:added": IssueComment;
   "terminal:data": TerminalDataPayload;
   "terminal:exit": TerminalExitPayload;
   /** 工作流运行的实时状态事件（同时已落库，可断线重放） */

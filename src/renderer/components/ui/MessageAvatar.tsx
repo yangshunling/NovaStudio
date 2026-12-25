@@ -13,6 +13,7 @@ import claudeAvatarUrl from "../../assets/claude.png";
 import logoAvatarUrl from "../../assets/logo-avatar.png";
 import { agentTone, getAgentName } from "../../lib/utils";
 import { avatarInitialTone } from "../../lib/avatar-tone";
+import { cn } from "../../lib/cn";
 import { Tooltip } from "./Tooltip";
 import type { AgentInfo } from "@shared/contracts/agent";
 
@@ -120,7 +121,13 @@ export function NovaAvatar({ className = "" }: { className?: string }) {
 }
 
 /** 通用助手品牌小图标（下拉选项 / 表单里使用，尺寸由调用方指定） */
-export function AssistantIcon({ size = 20 }: { size?: number }) {
+export function AssistantIcon({
+  size = 20,
+  className = "",
+}: {
+  size?: number;
+  className?: string;
+}) {
   return (
     <img
       src={claudeAvatarUrl}
@@ -128,7 +135,7 @@ export function AssistantIcon({ size = 20 }: { size?: number }) {
       width={size}
       height={size}
       draggable={false}
-      className="rounded-lg object-cover"
+      className={cn("rounded-lg object-cover", className)}
     />
   );
 }

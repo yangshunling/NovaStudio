@@ -2,6 +2,57 @@
 
 本文件记录 Nova Studio 各版本的功能变更。版本号遵循 `MAJOR.MINOR.PATCH`。
 
+## v1.5.0 — 2026-12-25
+
+### 新增功能
+
+**Issues 全面重构**
+
+- 原「自动化 / 任务中心」升级为 Issues：迁移 015 将 `automation_tasks` 改名为 `issues` 并同步回填 `sessions` / `usage_events` 的 `source`（`automation` → `issue`），清理旧自动化调度设置；迁移 016 新增递增工单号 `number` 并按创建时间回填、建立唯一索引。
+- 新建 Issue 支持可选执行人：指定数字员工或通用助手后创建即执行；不指派则留在「待指派」列。编辑待指派 Issue 可修改描述、工作区与执行人。
+- 四列看板：待指派 / 执行中 / 待处理 / 已完成；待处理列聚合 `review`（执行完成待验证）与 `failed`（失败 / 被停止）。
+- 移除旧定时轮询调度器，改为 `shared/issue-policy` 状态规则 + `main/issues/service` 领域服务 + `main/issues/runner` 执行器：创建、编辑、指派、重试后立即执行；应用启动仅恢复遗留 `running` 状态并补跑已指派的 `pending` Issue。
+- 执行人姓名快照：迁移 018 新增 `issues.employee_name`，指派 / 创建时写入、执行开始时刷新；迁移 017 将历史 `completed / failed / running` 且 `employee_id` 为空的自动化任务回填为通用助手。
+- 指派交互改为锚定卡片标签的可搜索浮层，与新建 Issue 共用候选项（通用助手 + 已启用数字员工，内部优先并展示部门 · 职位）。
+
+**生命周期时间线与执行过程**
+
+- 迁移 019 新增 `issue_events` 表（`seq` 自增、`type`、`actor_type / actor_id / actor_name`、`payload_json`、`created_at`），只追加记录 `created / updated / assigned / started / completed / failed / stopped / retried / commented / verified`；历史 Issue 按 `created_at / started_at / completed_at` 回填最小链路。
+- 详情抽屉改为生命周期时间线：每条展示时间、操作方与修改前后内容；有内容节点整行点击展开 / 收起；修改记录以 `- / +` 展示描述前后值，指派展示执行人变化，失败展示原因 / 退出码 / 耗时。
+- 执行过程中「开始执行」节点默认展开实时流式输出；执行结束后在结束节点内联展示对应轮次执行过程（按同会话最近一次 `started` 时间过滤消息区间，不混入上一轮），支持历史读盘与过程分析折叠。
+- 详情顶部以「总耗时」替代开始 / 结束时间（执行中实时递增）；任务完成节点直接展示强调色耗时标签。
+- 侧栏 Issues 菜单在有 `running` Issue 时显示动态运行指示（展开三柱脉冲 / 收起呼吸点）。
+
+**待处理、评论续跑与验证归档**
+
+- 执行成功进入 `review`（待处理待验证）；待处理与失败态可评论，发表评论后 Issue 回到 `pending`，执行器续用原会话 `sessionId` 基于完整上下文继续修改；旧会话缺失时退回新会话合并原任务与评论。
+- 迁移 020 新增 `issue_comments` 表（`consumed_at` 标记评论已被续跑消费），详情底部固定紧凑评论输入条（`Enter` 发送 / `Shift+Enter` 换行）。
+- `review` 可重新执行（清理旧会话）或验证通过归档为 `completed`；验证通过记录 `verified` 事件并推送。`completed` 归档后禁止编辑、指派、重试、评论，仅保留查看与删除。
+- 删除 Issue 同步清理关联会话、CLI 侧数据、运行时目录、`issue_events` 与 `issue_comments`。
+- 验证通过或发表评论成功后自动关闭执行详情抽屉。
+
+### 变更与优化
+
+- Store 操作统一以主进程推送为权威状态，仅在操作被拒绝 / 失败时 `listIssues` 回填；删除成功做本地移除；抽取 `runBooleanAction` 收敛 assign / delete / retry / stop / verify 收尾逻辑。
+- 抽取 `issueTimelineHelpers` 纯函数（事件合并、多轮开始时间映射、实时节点与内容判定）并新增 `tests/issue-timeline.test.ts`；看板列改为配置化渲染；执行人候选项 hook 共享；清理失效 i18n key 与旧列 tone 样式。
+- Issue 卡片工作区与执行人改为标签样式，头像缩小至 14px；工单号字号加大加粗；删除确认改为原地「取消 / 确定」；执行详情右上角提供重新执行 / 验证通过操作。
+- 全局图标统一使用 lucide-react；执行详情头部与元信息固定、评论区固定底部，仅中央时间线滚动；过程分析内容区间距收紧；耗时使用强调色展示。
+- Sidebar 的 Issues 菜单图标与页头统一为 `ListChecks`；`StatusDot` 新增 `warning` 语义用于待处理状态。
+
+### 修复
+
+- 修复完成态 Issue 不展示执行员工、被渲染为「重新指派」的问题（补充执行人快照与历史执行人回填）。
+- 修复已完成 Issue 删除返回「状态已变化」提示的问题（清理会话后复核状态再删除）。
+- 修复时间线耗时复用 `formatDuration(0, …)` 返回占位符的问题，改为独立毫秒格式化。
+- 修复评论续跑后执行过程混入上一轮记录的问题（按轮次开始时间过滤）。
+- 修复详情中通用助手显示岗位信息、删除确认按钮多余图标等交互细节。
+
+### 升级说明
+
+- 新增迁移 015–020：`issues` 表改名、工单号 `number` 回填、历史执行人回填、`employee_name` 快照、`issue_events` 生命周期事件、`issue_comments` 评论表；启动后自动执行。
+- 历史自动化任务保留为 Issues 数据；历史已完成 Issue 视为已归档只读。
+- Issues 不再使用定时轮询，仅在被指派或状态流转后立即执行；启动时恢复遗留运行状态并补跑已指派的待执行 Issue。
+
 ## v1.4.2 — 2026-12-25
 
 ### 新增功能

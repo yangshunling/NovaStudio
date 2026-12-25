@@ -19,6 +19,12 @@ import { dropDefaultOrgMigration } from "./011-drop-default-org";
 import { defaultCompanyMigration } from "./012-default-company";
 import { groupPinnedMigration } from "./013-group-pinned";
 import { groupTypeMigration } from "./014-group-type";
+import { renameIssuesMigration } from "./015-rename-automation-to-issues";
+import { issueNumberMigration } from "./016-issue-number";
+import { legacyIssueEmployeeMigration } from "./017-legacy-issue-employee";
+import { issueEmployeeNameMigration } from "./018-issue-employee-name";
+import { issueEventsMigration } from "./019-issue-events";
+import { issueCommentsMigration } from "./020-issue-comments";
 import type { Migration } from "./types";
 
 export const MIGRATIONS: readonly Migration[] = [
@@ -36,6 +42,12 @@ export const MIGRATIONS: readonly Migration[] = [
   defaultCompanyMigration,
   groupPinnedMigration,
   groupTypeMigration,
+  renameIssuesMigration,
+  issueNumberMigration,
+  legacyIssueEmployeeMigration,
+  issueEmployeeNameMigration,
+  issueEventsMigration,
+  issueCommentsMigration,
 ];
 
 export { runMigrations } from "./runner";

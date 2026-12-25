@@ -207,7 +207,7 @@ export function ProcessAnalysisCard({
       </button>
       <Collapsible open={!collapsed}>
         <ProcessPanelContext.Provider value={true}>
-          <div className="ui-well flex flex-col gap-2 border-t border-border p-3">
+          <div className="ui-well flex flex-col gap-1 border-t border-border p-2">
             {indices.map((index) => (
               <MessagePrimitive.PartByIndex
                 key={`process-${index}`}

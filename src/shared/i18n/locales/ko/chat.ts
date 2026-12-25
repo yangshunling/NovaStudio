@@ -460,14 +460,14 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.error.sessionNotFound": "세션이 존재하지 않습니다",
   "chat.session.error.nothingToExport": "이 세션에는 아직 내보낼 내용이 없습니다",
   "chat.session.error.cannotSetPermissionMode":
-    "워크플로 / 자동화 세션에서는 권한 모드를 수정할 수 없습니다",
-  "chat.session.error.automationCannotSetPermissionMode":
-    "자동화 작업 세션에서는 권한 모드를 수정할 수 없습니다",
+    "워크플로 / Issue 세션에서는 권한 모드를 수정할 수 없습니다",
+  "chat.session.error.issueCannotSetPermissionMode":
+    "Issue 세션에서는 권한 모드를 수정할 수 없습니다",
   "chat.session.error.permissionModeEmpty": "권한 모드는 비울 수 없습니다",
   "chat.session.error.permissionModeInvalid": "잘못된 권한 모드",
-  "chat.session.error.cannotSetModel": "워크플로 / 자동화 세션에서는 모델을 수정할 수 없습니다",
-  "chat.session.error.automationCannotSetModel": "자동화 작업 세션에서는 모델을 수정할 수 없습니다",
-  "chat.session.error.cannotSwitchWorkspace": "워크플로 / 자동화 세션에서는 워크스페이스를 전환할 수 없습니다",
+  "chat.session.error.cannotSetModel": "워크플로 / Issue 세션에서는 모델을 수정할 수 없습니다",
+  "chat.session.error.issueCannotSetModel": "Issue 세션에서는 모델을 수정할 수 없습니다",
+  "chat.session.error.cannotSwitchWorkspace": "워크플로 / Issue 세션에서는 워크스페이스를 전환할 수 없습니다",
   "chat.session.error.importHistoryFailed":
     "워크스페이스를 전환하기 전에 이전 세션 기록을 가져오지 못했습니다: {{error}}",
   "chat.session.error.runningCannotSwitchWorkspace":

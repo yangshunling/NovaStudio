@@ -13,7 +13,7 @@ export const usage: Record<keyof typeof zh, string> = {
   "usage.range.allTime": "За всё время",
   "usage.source.chat": "Чат",
   "usage.source.workflow": "Рабочий процесс",
-  "usage.source.automation": "Автоматизация",
+  "usage.source.issue": "Issues",
   "usage.source.group": "Цифровая команда",
   "usage.model.default": "Модель по умолчанию",
   "usage.granularity.hour": "По часам",
@@ -95,7 +95,7 @@ export const usage: Record<keyof typeof zh, string> = {
   "usage.topSessions.note": "Стоимость — сумма по сеансу за период",
   "usage.rank.sortByTokens": "Сортировка по общему числу токенов за период",
   "usage.rank.source.title": "Использование по источникам",
-  "usage.rank.source.subtitle": "Чат / Рабочий процесс / Автоматизация",
+  "usage.rank.source.subtitle": "Чат / Рабочий процесс / Issues",
   "usage.rank.source.empty": "Нет данных об источниках при текущих фильтрах",
   "usage.rank.employee.title": "Использование по цифровым сотрудникам",
   "usage.rank.employee.empty": "Нет данных о сотрудниках при текущих фильтрах",
@@ -137,7 +137,7 @@ export const usage: Record<keyof typeof zh, string> = {
   "usage.empty.title": "Данных об использовании пока нет",
   "usage.empty.filteredDesc": "Попробуйте другой временной диапазон или фильтр.",
   "usage.empty.desc":
-    "Начните чат, запустите рабочий процесс или задачу автоматизации — и использование начнёт накапливаться здесь; сеансы, созданные до обновления, не восстанавливаются.",
+    "Начните чат, запустите рабочий процесс или Issue — и использование начнёт накапливаться здесь; сеансы, созданные до обновления, не восстанавливаются.",
   "usage.clearFilters": "Сбросить фильтры",
   "usage.refreshFailed": "Ошибка обновления: {{error}}",
 

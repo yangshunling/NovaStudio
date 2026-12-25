@@ -47,7 +47,7 @@ const USAGE_ENTITY_COLORS = [
 const USAGE_SOURCE_COLORS: Record<string, string> = {
   chat: "var(--c-hue-sky)",
   workflow: "var(--c-hue-teal)",
-  automation: "var(--c-hue-moss)",
+  issue: "var(--c-hue-moss)",
   group: "var(--c-hue-amber)",
 };
 

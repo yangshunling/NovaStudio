@@ -11,7 +11,7 @@ export const usage = {
   "usage.range.allTime": "全部时间",
   "usage.source.chat": "对话",
   "usage.source.workflow": "工作流",
-  "usage.source.automation": "自动化",
+  "usage.source.issue": "Issues",
   "usage.source.group": "数字团队",
   "usage.model.default": "默认模型",
   "usage.granularity.hour": "每小时",
@@ -90,7 +90,7 @@ export const usage = {
   "usage.topSessions.note": "费用为该会话在区间内的合计",
   "usage.rank.sortByTokens": "按区间 token 总量排序",
   "usage.rank.source.title": "来源分布",
-  "usage.rank.source.subtitle": "对话 / 工作流 / 自动化",
+  "usage.rank.source.subtitle": "对话 / 工作流 / Issues",
   "usage.rank.source.empty": "当前筛选下没有来源数据",
   "usage.rank.employee.title": "数字员工用量",
   "usage.rank.employee.empty": "当前筛选下没有员工数据",
@@ -132,7 +132,7 @@ export const usage = {
   "usage.empty.title": "还没有用量数据",
   "usage.empty.filteredDesc": "换一个时间范围或筛选条件试试。",
   "usage.empty.desc":
-    "发起一次对话、运行工作流或自动化任务后，这里会开始累计；升级前的历史会话不会回溯补录。",
+    "发起一次对话、运行工作流或 Issue 后，这里会开始累计；升级前的历史会话不会回溯补录。",
   "usage.clearFilters": "清除筛选",
   "usage.refreshFailed": "刷新失败：{{error}}",
 
