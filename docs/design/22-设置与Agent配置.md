@@ -4,7 +4,7 @@
 
 本层覆盖两类配置：
 
-1. **应用设置**：字号、字体、皮肤、界面语言、默认 Agent / 工作目录、自动化并发 / 轮询 / 超时、桌面通知；
+1. **应用设置**：字号、字体、皮肤、界面语言、默认 Agent / 工作目录、Issues 并发 / 轮询 / 超时、桌面通知；
 2. **Agent 本机配置**：直接编辑 `~/.claude/settings.json` 的接入、模型、权限、网络与运行限制。
 
 不包含：
@@ -30,8 +30,6 @@ export interface AppSettings {
   fontSize: number;
   chatFontSize: number;
   fontFamily: string;
-  automationConcurrency: number;
-  automationPollIntervalSec: number;
   agentTimeoutMinutes: number;
   desktopNotifications: boolean;
   language: Locale;
@@ -44,8 +42,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   fontSize: 12,
   chatFontSize: 12,
   fontFamily: "",
-  automationConcurrency: 3,
-  automationPollIntervalSec: 30,
   agentTimeoutMinutes: 30,
   desktopNotifications: true,
   language: DEFAULT_LOCALE, // "zh-CN"
@@ -73,8 +69,6 @@ const SETTING_CODECS: {
   fontSize: { encode: String, decode: raw => Number(raw) },
   chatFontSize: { encode: String, decode: raw => Number(raw) },
   fontFamily: { encode: String, decode: raw => raw },
-  automationConcurrency: { encode: String, decode: raw => Number(raw) },
-  automationPollIntervalSec: { encode: String, decode: raw => Number(raw) },
   agentTimeoutMinutes: { encode: String, decode: raw => Number(raw) },
   desktopNotifications: { encode: String, decode: raw => raw !== "false" },
   language: { encode: String, decode: raw => normalizeLocale(raw) },
@@ -97,8 +91,6 @@ const BOOLEAN_KEYS = new Set<keyof AppSettings>(["desktopNotifications"]);
 const INTEGER_LIMITS: Partial<Record<keyof AppSettings, [number, number]>> = {
   fontSize: [8, 64],
   chatFontSize: [8, 64],
-  automationConcurrency: [1, 10],
-  automationPollIntervalSec: [5, 600],
   agentTimeoutMinutes: [1, 1440],
 };
 ```
@@ -197,15 +189,14 @@ handle("window:editCommand", ({ command }) => {
 | 通用 | `GeneralPanel.tsx` | 默认 Agent（已安装 Agent 下拉）、默认工作目录（选择目录 / 清空）、界面语言（`LOCALE_OPTIONS` 下拉）、桌面通知（开关） |
 | 主题 | `ThemePanel.tsx` | 皮肤卡片网格（双列缩略预览，点击即切换并高亮当前皮肤） |
 | 字体 | `FontPanel.tsx` | 界面字体（Combobox：系统默认 / 等宽 / 系统字体列表，枚举失败回退内置预设，带字体预览）、界面字号、聊天字号（均为 12 / 13 / 14 / 15 / 16px 分段按钮） |
-| 自动化 | `AutomationPanel.tsx` | 并发数 1–10（下拉）、轮询间隔 5–600 秒、单次超时 1–1440 分钟（数字输入，失焦 / 回车提交，非法值回退上次保存值，超界夹紧） |
 | 关于与更新 | `AboutPanel.tsx` | 品牌区、版本 / 运行时信息（版本、Electron、Chromium、Node.js、系统与架构）、应用更新卡片（检查 / 下载 / 重启安装） |
 
 - 布局统一为 `SettingsPage` + `SettingsCard` + `SettingsRow`（字体 / 字号分段按钮用 `OptionButton`，均定义在 `settings/SettingsLayout.tsx`）：页头说明分组，卡片内按行排列，左侧名称与提示、右侧控件；
-- 运行类设置（默认目录、自动化、桌面通知、语言）由 `useAppSettingsStore`（`hooks/useAppSettings.ts`）统一读取并乐观更新，失败时回读主进程并提示；切换语言前先按需加载目标词典；
+- 运行类设置（默认目录、桌面通知、语言）由 `useAppSettingsStore`（`hooks/useAppSettings.ts`）统一读取并乐观更新，失败时回读主进程并提示；切换语言前先按需加载目标词典；
 - 皮肤 / 字体 / 字号写入 `useThemeStore`，立即应用并持久化，写主进程失败时回滚界面与缓存并提示；字体候选来自 `settings:fonts`；
 - 默认 Agent 读写 chat store 的 `selectedAgentId`（`selectAgent` 持久化 `defaultAgent`）；
 - 皮肤切换在「主题」面板（侧栏不再有昼夜按钮）；
-- 并发 / 轮询 / 超时读写主进程设置；
+- 单次运行超时由主进程内部读取（无界面配置）；
 - 更新状态：App 启动时调用 `initUpdaterSync()` 读取初始快照并订阅 `updater:changed`（`useUpdaterStore`），`AboutPanel` 直接读取该 store，不重复订阅；左侧「关于」分组在有可用新版本 / 下载中 / 待安装时显示红点；
 - 关于信息来自 `app:info`。
 
@@ -216,13 +207,11 @@ handle("window:editCommand", ({ command }) => {
 | 设置 | 使用位置 |
 |---|---|
 | `defaultAgent` | 渲染层 `detectAgents` 恢复上次选择（已安装才恢复）、`selectAgent` 写回；工作流 `resolveAgentId` 取第一个 provider；一次性生成 `resolveCompletionProvider` 优先使用（所配置 provider 不支持 `complete` 时报错，未配置时取第一个支持 `complete` 的 provider） |
-| `defaultCwd` | `session:create` / `chat-send` / `automation` / 记忆归档 / 周报的路径回退 |
+| `defaultCwd` | `session:create` / `chat-send` / `issue` / 记忆归档 / 周报的路径回退 |
 | `theme` | 启动时 `loadSkinSettings`（`useThemeStore`） |
 | `fontSize` | `useTheme` 的 `applyFontSize` |
 | `chatFontSize` | `useTheme` 的 `applyChatFontSize` |
 | `fontFamily` | `useTheme` 的 `applyFontFamily` |
-| `automationConcurrency` | `scheduler.concurrencyLimit` |
-| `automationPollIntervalSec` | `scheduler.pollIntervalMs` |
 | `agentTimeoutMinutes` | `AgentService.resolveTimeoutMs` + 工作流 `node-executor` 超时计算 |
 | `desktopNotifications` | `system/notifications.ts` 通知开关 |
 | `language` | 主进程启动 `setMainLocale`；渲染层 `document.documentElement.lang`、日期 / 数字格式化与导出 |
@@ -407,7 +396,7 @@ Claude 检测：`probeVersion("claude")` 执行 `claude --version`，10 秒超�
 | 设置 IPC | `src/main/ipc/handlers/settings.ts` |
 | 窗口控制 IPC | `src/main/ipc/handlers/window.ts` |
 | 设置弹框 | `src/renderer/components/app/SettingsModal.tsx` |
-| 设置面板 | `src/renderer/components/settings/{General,Theme,Font,Automation,About}Panel.tsx` |
+| 设置面板 | `src/renderer/components/settings/{General,Theme,Font,About}Panel.tsx` |
 | 设置面板布局 | `src/renderer/components/settings/SettingsLayout.tsx` |
 | 运行设置 store | `src/renderer/hooks/useAppSettings.ts` |
 | 主题 hook | `src/renderer/hooks/useTheme.ts` |

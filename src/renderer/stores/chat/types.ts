@@ -20,7 +20,7 @@ type ViewMode =
   | "groups"
   | "organization"
   | "todos"
-  | "automation"
+  | "issues"
   | "employees"
   | "workflow"
   | "triggers"

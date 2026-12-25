@@ -59,7 +59,7 @@ export function deleteProject(ctx: DbContext, id: string): void {
   // 删除会话、自动化任务与项目包在同一个事务里，保证原子性（任一失败则整体回滚）。
   // 任务不同步清理的话，轮询器之后会对着已不存在的项目反复失败。
   ctx.transaction(() => {
-    ctx.prepare("DELETE FROM automation_tasks WHERE project_id = ?").run(id);
+    ctx.prepare("DELETE FROM issues WHERE project_id = ?").run(id);
     ctx.prepare("DELETE FROM sessions WHERE project_id = ?").run(id);
     ctx.prepare("DELETE FROM projects WHERE id = ?").run(id);
   });

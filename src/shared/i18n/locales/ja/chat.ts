@@ -470,16 +470,16 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.error.sessionNotFound": "セッションが存在しません",
   "chat.session.error.nothingToExport": "このセッションにはエクスポートできる内容がまだありません",
   "chat.session.error.cannotSetPermissionMode":
-    "ワークフロー / 自動化セッションでは権限モードを変更できません",
-  "chat.session.error.automationCannotSetPermissionMode":
-    "自動化タスクのセッションでは権限モードを変更できません",
+    "ワークフロー / Issueセッションでは権限モードを変更できません",
+  "chat.session.error.issueCannotSetPermissionMode":
+    "Issue セッションでは権限モードを変更できません",
   "chat.session.error.permissionModeEmpty": "権限モードは空にできません",
   "chat.session.error.permissionModeInvalid": "権限モードが不正です",
-  "chat.session.error.cannotSetModel": "ワークフロー / 自動化セッションではモデルを変更できません",
-  "chat.session.error.automationCannotSetModel":
-    "自動化タスクのセッションではモデルを変更できません",
+  "chat.session.error.cannotSetModel": "ワークフロー / Issueセッションではモデルを変更できません",
+  "chat.session.error.issueCannotSetModel":
+    "Issue セッションではモデルを変更できません",
   "chat.session.error.cannotSwitchWorkspace":
-    "ワークフロー / 自動化セッションではワークスペースを切り替えられません",
+    "ワークフロー / Issueセッションではワークスペースを切り替えられません",
   "chat.session.error.importHistoryFailed":
     "ワークスペース切り替え前に以前のセッション履歴をインポートできませんでした：{{error}}",
   "chat.session.error.runningCannotSwitchWorkspace":

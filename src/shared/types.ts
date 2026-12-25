@@ -3,7 +3,7 @@
  *
  * 分层约定：
  * - 本文件：领域模型的统一 re-export 门面，具体定义按领域拆到 ./types/ 下
- *   （agent-events / session / workspace / automation / employee / assets /
+ *   （agent-events / session / workspace / issue / employee / assets /
  *    workflow / triggers / workflow-run / settings / todos / prompts / misc）
  * - contracts/agent.ts：Agent 元数据契约（manifest / capabilities / status）
  * - contracts/skin.ts：皮肤契约
@@ -18,7 +18,7 @@ export * from "./types/session";
 export * from "./types/group";
 export * from "./types/org";
 export * from "./types/workspace";
-export * from "./types/automation";
+export * from "./types/issue";
 export * from "./types/assets";
 export * from "./types/employee";
 export * from "./types/workflow";

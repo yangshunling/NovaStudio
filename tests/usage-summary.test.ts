@@ -220,7 +220,7 @@ dbTest("今日用量：总量 / 时间桶 / 热力图 / 来源分布口径正确
     const sourceMap = new Map(summary.bySource.map((row) => [row.id, row.tokens]));
     assert.equal(sourceMap.get("chat"), 155);
     assert.equal(sourceMap.get("workflow"), 200);
-    assert.equal(sourceMap.get("automation"), 0);
+    assert.equal(sourceMap.get("issue"), 0);
     assert.equal(sourceMap.get("group"), 0);
 
     assert.equal(summary.topSessions[0]?.id, sessionA.id);

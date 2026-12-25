@@ -51,7 +51,7 @@ export interface SubagentGroupItem {
   runs: SubagentRun[];
 }
 
-type RenderItem =
+export type RenderItem =
   | ToolGroupItem
   | StandaloneResultItem
   | PlainEventItem

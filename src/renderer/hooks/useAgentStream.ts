@@ -8,7 +8,7 @@
 import { useEffect } from "react";
 import { ipc } from "../lib/ipc";
 import { useChatStore } from "../stores/chat";
-import { useAutomationStore } from "../stores/automation";
+import { useIssueStore } from "../stores/issues";
 import { usePermissionPromptStore } from "../stores/permissionPrompt";
 import { useGroupsStore } from "../stores/groups";
 
@@ -21,7 +21,7 @@ export function useAgentStream(): void {
   const _onGroupTurn = useChatStore((s) => s._onGroupTurn);
   const _onGroupChain = useChatStore((s) => s._onGroupChain);
   // 用 selector 取 action，保证依赖稳定且绕开 getState 的非响应式调用
-  const _onTaskUpdated = useAutomationStore((s) => s._onTaskUpdated);
+  const _onIssueUpdated = useIssueStore((s) => s._onIssueUpdated);
 
   useEffect(() => {
     const unsubs: Array<() => void> = [];
@@ -55,7 +55,7 @@ export function useAgentStream(): void {
         useChatStore.setState({ agents });
       }),
     );
-    unsubs.push(ipc.on.automationUpdated((task) => _onTaskUpdated(task)));
+    unsubs.push(ipc.on.issuesUpdated((issue) => _onIssueUpdated(issue)));
 
     // 工具授权询问：先订阅再拉取，避免重载期间漏掉已经挂起的请求
     unsubs.push(
@@ -78,5 +78,5 @@ export function useAgentStream(): void {
     return () => {
       unsubs.forEach((unsub) => unsub());
     };
-  }, [_onEvent, _onDone, _onAborted, _onTaskUpdated, _onSessionTitle, _onGroupRouting, _onGroupTurn, _onGroupChain]);
+  }, [_onEvent, _onDone, _onAborted, _onIssueUpdated, _onSessionTitle, _onGroupRouting, _onGroupTurn, _onGroupChain]);
 }

@@ -14,7 +14,7 @@ export const base: Record<BaseTranslationKey, string> = {
   // 앱 셸
   // ---------------------------------------------------------------------------
   "app.views.todos": "할 일",
-  "app.views.automation": "자동화 작업",
+  "app.views.issues": "Issues",
   "app.views.employees": "디지털 직원",
   "app.views.workflow": "워크플로",
   "app.views.triggers": "트리거",
@@ -30,12 +30,12 @@ export const base: Record<BaseTranslationKey, string> = {
     "Agent 감지에 실패했습니다. 로컬 CLI를 사용할 수 있는지 확인하세요.",
   "app.errors.loadWorkspaceOrSessions":
     "워크스페이스 또는 세션을 불러오지 못했습니다. 잠시 후 다시 시도하세요.",
-  "app.errors.loadAutomationTasks":
-    "자동화 작업을 불러오지 못했습니다. 잠시 후 다시 시도하세요.",
+  "app.errors.loadIssues":
+    "Issues를 불러오지 못했습니다. 잠시 후 다시 시도하세요.",
 
   "sidebar.groups.workbench": "개인",
   "sidebar.groups.org": "조직",
-  "sidebar.groups.automation": "자동화",
+  "sidebar.groups.orchestration": "자동화",
   "sidebar.groups.assets": "자산",
   "sidebar.groups.agent": "런타임",
   "sidebar.items.sessions": "세션 관리",
@@ -43,7 +43,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.items.workspaces": "워크스페이스",
   "sidebar.items.workflows": "워크플로",
   "sidebar.items.triggers": "트리거",
-  "sidebar.items.automation": "자동화 작업",
+  "sidebar.items.issues": "Issues",
   "sidebar.items.employees": "디지털 직원",
   "sidebar.items.mcp": "MCP",
   "sidebar.items.skills": "SKILL",
@@ -62,6 +62,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.hints.running": "실행 중인 인스턴스 {{count}}개",
   "sidebar.hints.groupsRunning": "실행 중인 디지털 팀 {{count}}개",
   "sidebar.hints.sessionsRunning": "실행 중인 세션 {{count}}개",
+  "sidebar.hints.issuesRunning": "실행 중인 Issue {{count}}개",
   "sidebar.badge.awaiting": "{{count}} 검토 대기",
   "sidebar.badge.running": "{{count}} 실행 중",
   "sidebar.accessibleLabel": "{{label}}, {{hint}}",
@@ -84,7 +85,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.modal.sections.general": "일반",
   "settings.modal.sections.theme": "테마",
   "settings.modal.sections.font": "글꼴",
-  "settings.modal.sections.automation": "자동화",
   "settings.modal.sections.about": "정보",
 
   "settings.general.title": "일반",
@@ -97,7 +97,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.general.defaultAgent.none": "설치된 Agent를 찾을 수 없습니다",
   "settings.general.defaultCwd.label": "기본 작업 디렉터리",
   "settings.general.defaultCwd.hint":
-    "설정하지 않으면 사용자 홈 디렉터리를 사용합니다. 새 세션과 자동화 작업 모두 이 디렉터리에서 시작합니다.",
+    "설정하지 않으면 사용자 홈 디렉터리를 사용합니다. 새 세션과 Issue 모두 이 디렉터리에서 시작합니다.",
   "settings.general.defaultCwd.userHome": "사용자 홈 디렉터리",
   "settings.general.defaultCwd.choose": "선택",
   "settings.general.defaultCwd.clear": "지우기",
@@ -132,23 +132,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.appearance.fontSize.globalHint": "인터페이스 전체 확대 기준",
   "settings.appearance.fontSize.chat": "채팅 기록",
   "settings.appearance.fontSize.chatHint": "채팅 기록 영역에만 적용됩니다",
-
-  "settings.automation.title": "자동화",
-  "settings.automation.description":
-    "자동화 보드의 작업 실행과 스케줄링 매개변수입니다. 변경하면 즉시 적용됩니다.",
-  "settings.automation.schedule.title": "스케줄링",
-  "settings.automation.concurrency.label": "동시 실행 수",
-  "settings.automation.concurrency.hint":
-    "동시에 실행할 수 있는 작업 수의 상한입니다. 기본값 {{default}}.",
-  "settings.automation.concurrency.option": "{{count}}개",
-  "settings.automation.poll.label": "보드 검색 주기",
-  "settings.automation.poll.hint":
-    "기본값 {{default}}초. 간격이 너무 짧으면 성능 부하가 커집니다.",
-  "settings.automation.timeout.label": "단일 실행 시간 제한",
-  "settings.automation.timeout.hint":
-    "기본값 {{default}}분. 초과하면 중단하고 실패로 기록합니다.",
-  "settings.automation.unit.seconds": "초",
-  "settings.automation.unit.minutes": "분",
 
   "settings.about.title": "정보",
   "settings.about.description": "제품 정보, 실행 환경, 버전 업데이트입니다.",
@@ -218,9 +201,9 @@ export const base: Record<BaseTranslationKey, string> = {
   "notify.permission.body":
     "Agent가 도구 “{{tool}}” 사용을 요청했습니다. Nova로 돌아가 허용하거나 거부하세요.",
   "notify.runSucceeded.untitledSession": "제목 없는 세션",
-  "notify.runSucceeded.automationTitle": "자동화 작업 실행 성공",
+  "notify.runSucceeded.issueTitle": "Issue 실행 성공",
   "notify.runSucceeded.chatTitle": "세션 응답 완료",
-  "notify.runSucceeded.subjectAutomation": "작업",
+  "notify.runSucceeded.subjectIssue": "Issue",
   "notify.runSucceeded.subjectChat": "세션",
   "notify.runSucceeded.bodyWithDuration":
     "{{subject}} “{{name}}”이(가) 성공적으로 완료되었습니다. 소요 시간: {{duration}}.",

@@ -114,7 +114,7 @@ test("行聚合按天归入桶，并把来源拆开", () => {
     },
     {
       bucket: day1,
-      source: "automation",
+      source: "issue",
       input: 7,
       cacheRead: 3,
       cacheWrite: 1,
@@ -151,11 +151,11 @@ test("行聚合按天归入桶，并把来源拆开", () => {
   assert.deepEqual(buckets[0].sources, {
     chat: 165,
     workflow: 32,
-    automation: 0,
+    issue: 0,
     group: 0,
   });
   assert.equal(buckets[1].tokens.total, 18);
-  assert.equal(buckets[1].sources.automation, 12);
+  assert.equal(buckets[1].sources.issue, 12);
   assert.equal(buckets[1].sources.group, 6);
 });
 
@@ -220,7 +220,7 @@ test("来源汇总固定返回四个来源并保留顺序", () => {
   const result = aggregateUsageBySource(rows);
   assert.deepEqual(
     result.map((row) => row.label),
-    ["对话", "数字团队", "自动化", "工作流"],
+    ["对话", "数字团队", "Issues", "工作流"],
   );
   assert.equal(result[1].tokens, 10);
   assert.equal(result[0].tokens, 0);

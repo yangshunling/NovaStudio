@@ -236,112 +236,151 @@ export const todos: Record<keyof typeof zh, string> = {
   // ---------------------------------------------------------------------------
   // Board
   // ---------------------------------------------------------------------------
-  "automation.title": "Задачи автоматизации",
-  "automation.countSuffix": " задач",
-  "automation.stopConfirm.title": "Остановить эту задачу?",
-  "automation.stopConfirm.message":
-    "Остановка прервёт текущее выполнение. Задача переместится в «Требует внимания», где её можно будет повторить вручную.",
-  "automation.stopConfirm.confirm": "Остановить задачу",
-  "automation.refreshTitle": "Обновить список задач",
-  "automation.refresh": "Обновить",
-  "automation.newTask": "Новая задача",
-  "automation.loading": "Загрузка задач",
-  "automation.loadFailed": "Не удалось загрузить задачи",
-  "automation.column.pending": "В очереди",
-  "automation.column.running": "Выполняется",
-  "automation.column.failed": "Требует внимания",
-  "automation.column.done": "Выполнено",
-  "automation.empty.pending": "Нет задач в очереди",
-  "automation.empty.running": "Нет выполняющихся задач",
-  "automation.empty.failed": "Нет задач с ошибкой",
-  "automation.empty.done": "Выполненных задач пока нет",
-  "automation.loadMore": "Загрузить ещё (осталось {{count}})",
+  "issues.title": "Issues",
+  "issues.countSuffix": " Issues",
+  "issues.stopConfirm.title": "Остановить этот Issue?",
+  "issues.stopConfirm.message":
+    "Остановка прервёт текущее выполнение. Issue переместится в «Требует внимания», где его можно будет повторить вручную.",
+  "issues.stopConfirm.confirm": "Остановить Issue",
+  "issues.refreshTitle": "Обновить список Issues",
+  "issues.refresh": "Обновить",
+  "issues.newIssue": "Новый Issue",
+  "issues.loading": "Загрузка Issues",
+  "issues.loadFailed": "Не удалось загрузить Issues",
+  "issues.column.pending": "Ожидает назначения",
+  "issues.column.running": "Выполняется",
+  "issues.column.failed": "Ожидают обработки",
+  "issues.column.done": "Выполнено",
+  "issues.empty.pending": "Нет Issues, ожидающих назначения",
+  "issues.empty.running": "Нет выполняющихся Issues",
+  "issues.empty.failed": "Нет Issue, ожидающих обработки",
+  "issues.empty.done": "Выполненных Issues пока нет",
+  "issues.loadMore": "Загрузить ещё (осталось {{count}})",
 
   // ---------------------------------------------------------------------------
-  // Task card
+  // Issue card
   // ---------------------------------------------------------------------------
-  "automation.card.viewDetailAria": "Просмотреть детали задачи: {{prompt}}",
-  "automation.card.statusRunning": "Выполняется · {{time}}",
-  "automation.card.statusCompleted": "Выполнено · {{time}}",
-  "automation.card.statusFailed": "Ошибка · {{time}}",
-  "automation.card.retrying": "Повторная попытка",
-  "automation.card.rerun": "Запустить задачу заново",
-  "automation.card.retry": "Повторить задачу",
-  "automation.card.stopping": "Остановка",
-  "automation.card.stop": "Остановить задачу",
+  "issues.card.viewDetailAria": "Просмотреть детали Issue: {{prompt}}",
+  "issues.card.retrying": "Повторная попытка",
+  "issues.card.rerun": "Запустить Issue заново",
+  "issues.card.retry": "Повторить Issue",
+  "issues.card.verify": "Принять",
+  "issues.card.stopping": "Остановка",
+  "issues.card.stop": "Остановить",
+  "issues.card.edit": "Редактировать Issue",
 
   // ---------------------------------------------------------------------------
-  // Create task
+  // Create Issue
   // ---------------------------------------------------------------------------
-  "automation.create.employeeDefaultDesc": "Цифровой сотрудник",
-  "automation.create.promptRequired": "Введите описание задачи",
-  "automation.create.projectRequired": "Сначала выберите рабочую область",
-  "automation.create.discardTitle": "Отменить неотправленную задачу?",
-  "automation.create.discardMessage":
-    "Описание задачи не отправлено и будет потеряно после закрытия.",
-  "automation.create.discardConfirm": "Отменить",
-  "automation.create.title": "Новая задача автоматизации",
-  "automation.create.promptLabel": "Описание задачи",
-  "automation.create.promptHint":
-    "Опишите цель задачи и ожидаемый результат; для отправки нажмите Ctrl/Cmd + Enter.",
-  "automation.create.promptPlaceholder": "Опишите задачу",
-  "automation.create.projectLabel": "Рабочая область",
-  "automation.create.projectEmptyHint":
+  "issues.create.promptRequired": "Введите описание Issue",
+  "issues.create.projectRequired": "Сначала выберите рабочую область",
+  "issues.create.discardTitle": "Отменить неотправленный Issue?",
+  "issues.create.discardMessage":
+    "Описание Issue не отправлено и будет потеряно после закрытия.",
+  "issues.create.discardConfirm": "Отменить",
+  "issues.edit.title": "Редактировать Issue",
+  "issues.edit.submit": "Сохранить изменения",
+  "issues.edit.discardTitle": "Отменить изменения?",
+  "issues.edit.discardMessage":
+    "Изменения Issue не сохранены и будут потеряны при закрытии.",
+  "issues.edit.discardConfirm": "Отменить",
+  "issues.toast.updateUnavailable":
+    "Issue уже назначен или его состояние изменилось, поэтому его нельзя редактировать",
+  "issues.create.title": "Новый Issue",
+  "issues.create.promptLabel": "Описание Issue",
+  "issues.create.promptHint":
+    "Опишите цель Issue и ожидаемый результат. Вы можете назначить цифрового сотрудника сразу или позже на доске.",
+  "issues.create.promptPlaceholder": "Опишите Issue",
+  "issues.create.projectLabel": "Рабочая область",
+  "issues.create.projectEmptyHint":
     "Рабочих областей пока нет. Сначала создайте её в разделе «Рабочая область».",
-  "automation.create.projectNoOptions": "Нет доступных рабочих областей",
-  "automation.create.projectPlaceholder": "Выберите рабочую область",
-  "automation.create.employeeLabel": "Исполнитель",
-  "automation.create.submit": "Отправить задачу",
+  "issues.create.projectNoOptions": "Нет доступных рабочих областей",
+  "issues.create.projectPlaceholder": "Выберите рабочую область",
+  "issues.create.assigneeLabel": "Назначить цифрового сотрудника",
+  "issues.create.assigneeHint":
+    "Необязательно. Без назначения Issue останется в колонке «Ожидает назначения», пока вы не назначите исполнителя на доске.",
+  "issues.create.assigneePlaceholder": "Выберите цифрового сотрудника",
+  "issues.create.assigneeNone": "Не назначать",
+  "issues.create.assigneeNoneHint": "Остаётся в колонке «Ожидает назначения»",
+  "issues.create.submit": "Создать Issue",
 
   // ---------------------------------------------------------------------------
-  // Task details
+  // Issue details
   // ---------------------------------------------------------------------------
-  "automation.detail.deleteConfirm.title": "Удалить эту задачу?",
-  "automation.detail.deleteConfirm.message":
-    "Запись о задаче и сеанс выполнения будут удалены безвозвратно.",
-  "automation.detail.deleteConfirm.confirm": "Удалить",
-  "automation.detail.title": "Детали выполнения задачи",
-  "automation.detail.live": "В реальном времени",
-  "automation.detail.startedAt": "Начало: {{time}}",
-  "automation.detail.completedAt": "Завершено: {{time}}",
-  "automation.detail.failedAt": "Ошибка: {{time}}",
-  "automation.detail.stop": "Остановить",
-  "automation.detail.loading": "Загрузка",
-  "automation.detail.loadErrorTitle": "Не удалось загрузить журнал выполнения",
-  "automation.detail.noRecords": "Записей о выполнении пока нет",
-  "automation.detail.notStarted": "Эта задача ещё не выполнялась или у неё нет сеанса",
-  "automation.detail.backToLatest": "Перейти к последнему",
+  "issues.detail.title": "Детали выполнения Issue",
+  "issues.detail.totalDurationLabel": "Общее время",
+  "issues.detail.live": "В реальном времени",
+  "issues.detail.loading": "Загрузка",
+  "issues.detail.loadErrorTitle": "Не удалось загрузить журнал выполнения",
+  "issues.detail.noRecords": "Записей о выполнении пока нет",
+  "issues.detail.notStarted": "Этот Issue ещё не выполнялся или у него нет сеанса",
+  "issues.timeline.empty": "Записей жизненного цикла пока нет",
+  "issues.timeline.loadFailed": "Не удалось загрузить жизненный цикл",
+  "issues.timeline.created": "Issue создан",
+  "issues.timeline.updated": "Issue изменён",
+  "issues.timeline.assigned": "Исполнитель назначен",
+  "issues.timeline.reassigned": "Исполнитель переназначен",
+  "issues.timeline.started": "Выполнение начато",
+  "issues.timeline.completed": "Задача выполнена",
+  "issues.timeline.failed": "Выполнение не удалось",
+  "issues.timeline.stopped": "Выполнение остановлено вручную",
+  "issues.timeline.retried": "Issue перезапущен",
+  "issues.timeline.actor.user": "Пользователь",
+  "issues.timeline.actor.system": "Система",
+  "issues.timeline.actor.unknown": "Неизвестный сотрудник",
+  "issues.timeline.field.prompt": "Описание",
+  "issues.timeline.field.project": "Рабочая область",
+  "issues.timeline.field.employee": "Исполнитель",
+  "issues.timeline.unassigned": "Не назначен",
+  "issues.timeline.duration": "Длительность {{duration}}",
+  "issues.timeline.exitCode": "Код выхода {{code}}",
+  "issues.timeline.commented": "Оставлен комментарий",
+  "issues.timeline.verified": "Проверено и заархивировано",
+  "issues.comments.title": "Комментарии",
+  "issues.comments.placeholder": "Укажите, что нужно исправить; сотрудник переделает задачу с учётом контекста…",
+  "issues.comments.submit": "Отправить комментарий",
+  "issues.toast.commentUnavailable": "Комментировать можно только после завершения выполнения",
+  "issues.error.commentEmpty": "Комментарий не может быть пустым",
 
   // ---------------------------------------------------------------------------
   // Status toasts
   // ---------------------------------------------------------------------------
-  "automation.toast.deleteUnavailable":
-    "Задача выполняется или её состояние изменилось, поэтому сейчас её нельзя удалить",
-  "automation.toast.retryUnavailable":
-    "Состояние задачи изменилось, и её нельзя повторить",
-  "automation.toast.stopUnavailable":
-    "Задача завершилась или её состояние изменилось, и её нельзя остановить",
+  "issues.toast.deleteUnavailable":
+    "Issue выполняется или его состояние изменилось, поэтому сейчас её нельзя удалить",
+  "issues.toast.retryUnavailable":
+    "Состояние Issue изменилось, и его нельзя повторить",
+  "issues.toast.verifyUnavailable": "Состояние Issue изменилось, и его нельзя принять",
+  "issues.toast.stopUnavailable":
+    "Issue завершился или его состояние изменилось, и его нельзя остановить",
 
   // ---------------------------------------------------------------------------
   // Main process / IPC errors
   // ---------------------------------------------------------------------------
-  "automation.error.stopped": "Остановлено вручную",
-  "automation.error.appExited": "Приложение завершилось; выполнение было прервано",
-  "automation.error.projectNotFound": "Проект не найден",
-  "automation.error.employeeMissing":
-    "Цифровой сотрудник, назначенный на эту задачу, больше не существует. Создайте задачу заново.",
-  "automation.error.employeeDisabled":
-    "Цифровой сотрудник «{{name}}», назначенный на эту задачу, отключён. Включите его и повторите попытку.",
-  "automation.error.runtimePrepareFailed":
+  "issues.error.stopped": "Остановлено вручную",
+  "issues.error.aborted": "Выполнение прервано",
+  "issues.error.appExited": "Приложение завершилось; выполнение было прервано",
+  "issues.error.projectNotFound": "Проект не найден",
+  "issues.error.employeeMissing":
+    "Цифровой сотрудник, назначенный на Issue, больше не существует. Назначьте снова.",
+  "issues.error.employeeDisabled":
+    "Цифровой сотрудник «{{name}}», назначенный на этот Issue, отключён. Включите его и повторите попытку.",
+  "issues.error.runtimePrepareFailed":
     "Не удалось подготовить среду выполнения сеанса: {{error}}",
-  "automation.error.runFailed": "Выполнение не удалось",
-  "automation.error.exitCode": "Код выхода {{code}}",
-  "automation.error.promptEmpty": "Текст задачи не может быть пустым",
-  "automation.error.projectRequired":
-    "Задача должна быть привязана к существующей рабочей области",
-  "automation.error.unknownAgent": "Неизвестный агент: {{agentId}}",
-  "automation.error.employeeNotFound":
+  "issues.error.runFailed": "Выполнение не удалось",
+  "issues.error.exitCode": "Код выхода {{code}}",
+  "issues.error.promptEmpty": "Текст Issue не может быть пустым",
+  "issues.error.projectRequired":
+    "Issue должен быть привязан к существующей рабочей области",
+  "issues.error.unknownAgent": "Неизвестный агент: {{agentId}}",
+  "issues.error.employeeNotFound":
     "Выбранный цифровой сотрудник не существует. Выберите снова.",
-  "automation.error.employeeDisabledSelect":
-    "Цифровой сотрудник «{{name}}» отключён. Включите его перед отправкой задачи.",
+  "issues.error.employeeDisabledSelect":
+    "Цифровой сотрудник «{{name}}» отключён. Включите его перед назначением Issue.",
+  "issues.assign.action": "Назначить",
+  "issues.assign.title": "Назначить цифрового сотрудника",
+  "issues.assign.empty": "Цифровых сотрудников пока нет. Сначала создайте его в разделе «Цифровые сотрудники».",
+  "issues.toast.assignUnavailable": "Состояние Issue изменилось, и его нельзя назначить",
+  "issues.error.employeeRequired": "Выберите цифрового сотрудника",
+  "issues.assign.reassign": "Переназначить",
+  "issues.assign.searchPlaceholder": "Поиск по имени / должности / отделу",
 };

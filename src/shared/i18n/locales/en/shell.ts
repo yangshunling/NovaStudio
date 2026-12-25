@@ -37,7 +37,7 @@ export const shell: Record<keyof typeof zh, string> = {
     "Go back to the chat page and focus the input",
   "shell.commandPalette.openSettings.label": "Open settings",
   "shell.commandPalette.openSettings.hint":
-    "General / Appearance / Automation / About & Updates",
+    "General / Appearance / About & Updates",
   "shell.commandPalette.nav.chat.label": "Sessions",
   "shell.commandPalette.nav.chat.hint": "Conversations and session history",
   "shell.commandPalette.nav.todos.label": "To-dos",
@@ -48,8 +48,8 @@ export const shell: Record<keyof typeof zh, string> = {
   "shell.commandPalette.nav.workflow.hint": "Canvas and run history",
   "shell.commandPalette.nav.triggers.label": "Triggers",
   "shell.commandPalette.nav.triggers.hint": "Schedules and event bindings",
-  "shell.commandPalette.nav.automation.label": "Automation",
-  "shell.commandPalette.nav.automation.hint": "Board and execution history",
+  "shell.commandPalette.nav.issues.label": "Issues",
+  "shell.commandPalette.nav.issues.hint": "Board and execution history",
   "shell.commandPalette.nav.employees.label": "Digital Employees",
   "shell.commandPalette.nav.employees.hint":
     "Persona, skills, and capability bindings",

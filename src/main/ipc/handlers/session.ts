@@ -12,9 +12,9 @@ import type { AgentService } from "../../agents/agent-service";
 import { getProvider } from "../../agents/registry";
 import { getDbContext } from "../../db/default-context";
 import {
-  getAutomationTaskBySessionId,
-  listAutomationSessionIds,
-} from "../../db/repositories/automation";
+  getIssueBySessionId,
+  listIssueSessionIds,
+} from "../../db/repositories/issues";
 import { getDigitalEmployee } from "../../db/repositories/employees";
 import { getProject } from "../../db/repositories/projects";
 import { createSession, deleteSession, getSession, listSessions, setSessionConfigDir, setSessionModel, setSessionPermissionMode, setSessionPinned, setSessionTitle } from "../../db/repositories/sessions";
@@ -44,21 +44,21 @@ import { getMainLocale, t } from "../../i18n";
 function withEffectivePermissionMode(
   session: Session,
   resolve?: {
-    automationSessionIds?: ReadonlySet<string>;
+    issueSessionIds?: ReadonlySet<string>;
     defaultModeFor?: (agentId: string) => string;
   },
 ): Session {
   if (session.permissionMode) return session;
-  // 自动化任务的会话落库时 permission_mode 为 NULL，运行固定 bypass，
+  // Issue 会话落库时 permission_mode 为 NULL，运行固定 bypass，
   // 展示必须与行为一致。
-  if (session.source === "automation") {
+  if (session.source === "issue") {
     return { ...session, permissionMode: HEADLESS_PERMISSION_MODE };
   }
-  // 旧数据：升级前创建的自动化会话 source 仍是 chat，按任务表反查兜底。
-  const isAutomation = resolve?.automationSessionIds
-    ? resolve.automationSessionIds.has(session.id)
-    : Boolean(getAutomationTaskBySessionId(getDbContext(), session.id));
-  if (isAutomation) {
+  // 旧数据：升级前创建的 Issue 会话 source 仍是 chat，按 Issue 表反查兜底。
+  const isIssue = resolve?.issueSessionIds
+    ? resolve.issueSessionIds.has(session.id)
+    : Boolean(getIssueBySessionId(getDbContext(), session.id));
+  if (isIssue) {
     return { ...session, permissionMode: HEADLESS_PERMISSION_MODE };
   }
   return {
@@ -139,8 +139,8 @@ export function registerSessionHandlers(service: AgentService): void {
 
   handle("session:list", () => {
     const ctx = getDbContext();
-    // 列表批量解析：automation 会话一次查全，Agent 默认权限每个 Agent 只读一次
-    const automationSessionIds = listAutomationSessionIds(ctx);
+    // 列表批量解析：issue 会话一次查全，Agent 默认权限每个 Agent 只读一次
+    const issueSessionIds = listIssueSessionIds(ctx);
     const defaultModeByAgent = new Map<string, string>();
     const defaultModeFor = (agentId: string): string => {
       let mode = defaultModeByAgent.get(agentId);
@@ -154,7 +154,7 @@ export function registerSessionHandlers(service: AgentService): void {
     };
     return listSessions(ctx).map((session) =>
       withEffectivePermissionMode(session, {
-        automationSessionIds,
+        issueSessionIds,
         defaultModeFor,
       }),
     );
@@ -329,9 +329,9 @@ export function registerSessionHandlers(service: AgentService): void {
      * 旧数据的自动化会话 source 仍是 chat，只能通过任务表反查。
      * 它的运行固定 bypass，允许在这里改权限只会让工具栏展示与真实行为不一致。
      */
-    if (getAutomationTaskBySessionId(getDbContext(), sessionId)) {
+    if (getIssueBySessionId(getDbContext(), sessionId)) {
       throw new Error(
-        t("chat.session.error.automationCannotSetPermissionMode"),
+        t("chat.session.error.issueCannotSetPermissionMode"),
       );
     }
     const next = permissionMode.trim();
@@ -356,8 +356,8 @@ export function registerSessionHandlers(service: AgentService): void {
     if (session.source !== "chat") {
       throw new Error(t("chat.session.error.cannotSetModel"));
     }
-    if (getAutomationTaskBySessionId(getDbContext(), sessionId)) {
-      throw new Error(t("chat.session.error.automationCannotSetModel"));
+    if (getIssueBySessionId(getDbContext(), sessionId)) {
+      throw new Error(t("chat.session.error.issueCannotSetModel"));
     }
 
     setSessionModel(getDbContext(), sessionId, normalizeSessionModel(model));

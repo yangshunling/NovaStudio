@@ -23,6 +23,8 @@ const iconButtonVariants = cva(
   {
     variants: {
       size: {
+        /** 超紧凑（卡片内操作）：24px 热区 + 14px 图标 */
+        "2xs": "size-6 [&>svg]:size-3.5",
         xs: "size-control-sm [&>svg]:size-[18px]",
         sm: "size-control [&>svg]:size-5",
         md: "size-control-lg [&>svg]:size-5",

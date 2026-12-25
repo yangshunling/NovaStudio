@@ -347,17 +347,30 @@ export const ipc = {
   downloadUpdate: () => call("updater:download"),
   installUpdate: () => call("updater:install"),
 
-  // === 自动化任务 ===
-  listAutomationTasks: () => call("automation:list"),
-  createAutomationTask: (
+  // === Issues ===
+  listIssues: () => call("issues:list"),
+  listIssueEvents: (id: string) => call("issues:events", { id }),
+  listIssueComments: (id: string) => call("issues:comments", { id }),
+  addIssueComment: (id: string, content: string) =>
+    call("issues:comment", { id, content }),
+  createIssue: (
     prompt: string,
     projectId: string,
     agentId: string,
-    employeeId: string | null = null,
-  ) => call("automation:create", { prompt, projectId, agentId, employeeId }),
-  deleteAutomationTask: (id: string) => call("automation:delete", { id }),
-  retryAutomationTask: (id: string) => call("automation:retry", { id }),
-  stopAutomationTask: (id: string) => call("automation:stop", { id }),
+    employeeId?: string | null,
+  ) => call("issues:create", { prompt, projectId, agentId, employeeId }),
+  updateIssue: (
+    id: string,
+    prompt: string,
+    projectId: string,
+    employeeId?: string | null,
+  ) => call("issues:update", { id, prompt, projectId, employeeId }),
+  assignIssue: (id: string, employeeId: string) =>
+    call("issues:assign", { id, employeeId }),
+  deleteIssue: (id: string) => call("issues:delete", { id }),
+  retryIssue: (id: string) => call("issues:retry", { id }),
+  stopIssue: (id: string) => call("issues:stop", { id }),
+  verifyIssue: (id: string) => call("issues:verify", { id }),
 
   // === 数字员工 ===
   listEmployees: () => call("employees:list"),
@@ -580,8 +593,13 @@ export const ipc = {
     agentUpgradeProgress: (
       cb: (payload: IpcPushMap["agent:upgrade:progress"]) => void,
     ) => on("agent:upgrade:progress", cb),
-    automationUpdated: (cb: (payload: IpcPushMap["automation:updated"]) => void) =>
-      on("automation:updated", cb),
+    issuesUpdated: (cb: (payload: IpcPushMap["issues:updated"]) => void) =>
+      on("issues:updated", cb),
+    issuesEvent: (cb: (payload: IpcPushMap["issues:event"]) => void) =>
+      on("issues:event", cb),
+    issueCommentAdded: (
+      cb: (payload: IpcPushMap["issues:comment:added"]) => void,
+    ) => on("issues:comment:added", cb),
     terminalData: (cb: (payload: IpcPushMap["terminal:data"]) => void) =>
       on("terminal:data", cb),
     terminalExit: (cb: (payload: IpcPushMap["terminal:exit"]) => void) =>

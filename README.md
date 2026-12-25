@@ -142,7 +142,7 @@ A persistent file tree, Git status, and terminal on the right—without leaving 
 
 ## 08 · Usage Statistics
 
-Every chat, workflow, and automation run is recorded in a local usage ledger.
+Every chat, workflow, and issue run is recorded in a local usage ledger.
 
 <p align="center"><a href="resources/preview/用量统计.png"><img src="resources/preview/用量统计.png" alt="Usage statistics: overview metrics, stacked token consumption chart, token composition, time-of-day heatmap, and top sessions" width="100%"></a></p>
 
@@ -217,7 +217,7 @@ npm run package:linux # Package the Linux AppImage / deb into release/
 | Data & IPC | [Data Model and Database](docs/design/05-数据模型与数据库.md) · [IPC Contract Reference](docs/design/06-IPC契约参考.md) |
 | Frontend & runtime | [Frontend Architecture and State Management](docs/design/07-前端架构与状态管理.md) · [Agent Runtime Abstraction](docs/design/08-Agent运行时抽象.md) · [Claude Code Adapter Layer](docs/design/09-Claude-Code适配层.md) |
 | Sessions & teams | [Sessions and Chat Subsystem](docs/design/10-会话与聊天子系统.md) · [To-dos, Prompts, and Weekly Reports](docs/design/11-待办提示词与周报.md) · [AI Team: Group Collaboration](docs/design/26-AI团队-群组协作.md) |
-| Workspace & tasks | [Workspace: Files, Git, and Terminal](docs/design/12-工作区-文件-Git-终端.md) · [Task Center and Triggers](docs/design/16-任务中心与触发器.md) |
+| Workspace & tasks | [Workspace: Files, Git, and Terminal](docs/design/12-工作区-文件-Git-终端.md) · [Task Center and Triggers](docs/design/16-Issues与触发器.md) |
 | Workflows | [Graph Model and Validation](docs/design/13-工作流-图模型与校验.md) · [Scheduling and Execution](docs/design/14-工作流-调度与执行.md) · [Review, Resumption, and Artifacts](docs/design/15-工作流-审核续跑与产物.md) |
 | Digital employees | [Digital Employees and Capability Binding](docs/design/17-数字员工与能力绑定.md) |
 | Capability assets | [MCP Service Management](docs/design/18-MCP服务管理.md) · [Skill Management](docs/design/19-Skill技能管理.md) · [Knowledge Base and Full-Text Search](docs/design/20-知识库与全文检索.md) |

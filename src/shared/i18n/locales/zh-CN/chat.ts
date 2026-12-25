@@ -460,14 +460,14 @@ export const chat = {
   "chat.session.error.sessionNotFound": "会话不存在",
   "chat.session.error.nothingToExport": "该会话还没有可导出的内容",
   "chat.session.error.cannotSetPermissionMode":
-    "工作流 / 自动化会话不能修改权限模式",
-  "chat.session.error.automationCannotSetPermissionMode":
-    "自动化任务的会话不能修改权限模式",
+    "工作流 / Issue 会话不能修改权限模式",
+  "chat.session.error.issueCannotSetPermissionMode":
+    "Issue 会话不能修改权限模式",
   "chat.session.error.permissionModeEmpty": "权限模式不能为空",
   "chat.session.error.permissionModeInvalid": "权限模式不合法",
-  "chat.session.error.cannotSetModel": "工作流 / 自动化会话不能修改模型",
-  "chat.session.error.automationCannotSetModel": "自动化任务的会话不能修改模型",
-  "chat.session.error.cannotSwitchWorkspace": "工作流 / 自动化会话不能切换工作区",
+  "chat.session.error.cannotSetModel": "工作流 / Issue 会话不能修改模型",
+  "chat.session.error.issueCannotSetModel": "Issue 会话不能修改模型",
+  "chat.session.error.cannotSwitchWorkspace": "工作流 / Issue 会话不能切换工作区",
   "chat.session.error.importHistoryFailed":
     "切换工作区前导入旧会话历史失败：{{error}}",
   "chat.session.error.runningCannotSwitchWorkspace":

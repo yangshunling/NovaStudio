@@ -236,112 +236,151 @@ export const todos: Record<keyof typeof zh, string> = {
   // ---------------------------------------------------------------------------
   // Board
   // ---------------------------------------------------------------------------
-  "automation.title": "Tareas de automatización",
-  "automation.countSuffix": " tareas",
-  "automation.stopConfirm.title": "¿Detener esta tarea?",
-  "automation.stopConfirm.message":
-    "Detenerla interrumpe la ejecución actual. La tarea pasa a “Requiere atención”, donde puedes reintentarla manualmente.",
-  "automation.stopConfirm.confirm": "Detener tarea",
-  "automation.refreshTitle": "Actualizar lista de tareas",
-  "automation.refresh": "Actualizar",
-  "automation.newTask": "Nueva tarea",
-  "automation.loading": "Cargando tareas",
-  "automation.loadFailed": "No se pudieron cargar las tareas",
-  "automation.column.pending": "En cola",
-  "automation.column.running": "En ejecución",
-  "automation.column.failed": "Requiere atención",
-  "automation.column.done": "Completadas",
-  "automation.empty.pending": "No hay tareas en cola",
-  "automation.empty.running": "No hay tareas en ejecución",
-  "automation.empty.failed": "No hay tareas fallidas",
-  "automation.empty.done": "Aún no hay tareas completadas",
-  "automation.loadMore": "Cargar más (quedan {{count}})",
+  "issues.title": "Issues",
+  "issues.countSuffix": " Issues",
+  "issues.stopConfirm.title": "¿Detener este Issue?",
+  "issues.stopConfirm.message":
+    "Detenerla interrumpe la ejecución actual. El Issue pasa a “Requiere atención”, donde puedes reintentarlo manualmente.",
+  "issues.stopConfirm.confirm": "Detener Issue",
+  "issues.refreshTitle": "Actualizar lista de Issues",
+  "issues.refresh": "Actualizar",
+  "issues.newIssue": "Nuevo Issue",
+  "issues.loading": "Cargando Issues",
+  "issues.loadFailed": "No se pudieron cargar los Issues",
+  "issues.column.pending": "Sin asignar",
+  "issues.column.running": "En ejecución",
+  "issues.column.failed": "Pendientes",
+  "issues.column.done": "Completados",
+  "issues.empty.pending": "No hay Issues sin asignar",
+  "issues.empty.running": "No hay Issues en ejecución",
+  "issues.empty.failed": "No hay Issues pendientes",
+  "issues.empty.done": "Aún no hay Issues completados",
+  "issues.loadMore": "Cargar más (quedan {{count}})",
 
   // ---------------------------------------------------------------------------
-  // Task card
+  // Issue card
   // ---------------------------------------------------------------------------
-  "automation.card.viewDetailAria": "Ver detalles de la tarea: {{prompt}}",
-  "automation.card.statusRunning": "En ejecución · {{time}}",
-  "automation.card.statusCompleted": "Completada · {{time}}",
-  "automation.card.statusFailed": "Fallida · {{time}}",
-  "automation.card.retrying": "Reintentando",
-  "automation.card.rerun": "Volver a ejecutar la tarea",
-  "automation.card.retry": "Reintentar tarea",
-  "automation.card.stopping": "Deteniendo",
-  "automation.card.stop": "Detener tarea",
+  "issues.card.viewDetailAria": "Ver detalles del Issue: {{prompt}}",
+  "issues.card.retrying": "Reintentando",
+  "issues.card.rerun": "Volver a ejecutar el Issue",
+  "issues.card.retry": "Reintentar Issue",
+  "issues.card.verify": "Verificar",
+  "issues.card.stopping": "Deteniendo",
+  "issues.card.stop": "Detener",
+  "issues.card.edit": "Editar Issue",
 
   // ---------------------------------------------------------------------------
-  // Create task
+  // Create Issue
   // ---------------------------------------------------------------------------
-  "automation.create.employeeDefaultDesc": "Empleado digital",
-  "automation.create.promptRequired": "Introduce una descripción de la tarea",
-  "automation.create.projectRequired": "Selecciona primero un espacio de trabajo",
-  "automation.create.discardTitle": "¿Descartar esta tarea no enviada?",
-  "automation.create.discardMessage":
-    "La descripción de la tarea no se ha enviado y se perderá al cerrar.",
-  "automation.create.discardConfirm": "Descartar",
-  "automation.create.title": "Nueva tarea de automatización",
-  "automation.create.promptLabel": "Descripción de la tarea",
-  "automation.create.promptHint":
-    "Describe el objetivo de la tarea y el resultado esperado; Ctrl/Cmd + Enter envía.",
-  "automation.create.promptPlaceholder": "Describe la tarea",
-  "automation.create.projectLabel": "Espacio de trabajo",
-  "automation.create.projectEmptyHint":
+  "issues.create.promptRequired": "Introduce una descripción del Issue",
+  "issues.create.projectRequired": "Selecciona primero un espacio de trabajo",
+  "issues.create.discardTitle": "¿Descartar este Issue no enviado?",
+  "issues.create.discardMessage":
+    "La descripción del Issue no se ha enviado y se perderá al cerrar.",
+  "issues.create.discardConfirm": "Descartar",
+  "issues.edit.title": "Editar Issue",
+  "issues.edit.submit": "Guardar cambios",
+  "issues.edit.discardTitle": "¿Descartar cambios?",
+  "issues.edit.discardMessage":
+    "Los cambios no se han guardado y se perderán al cerrar.",
+  "issues.edit.discardConfirm": "Descartar",
+  "issues.toast.updateUnavailable":
+    "El Issue ya fue asignado o su estado cambió, por lo que no se puede editar",
+  "issues.create.title": "Nuevo Issue",
+  "issues.create.promptLabel": "Descripción del Issue",
+  "issues.create.promptHint":
+    "Describe el objetivo del Issue y el resultado esperado. Puedes asignar un empleado digital ahora o más tarde en el tablero.",
+  "issues.create.promptPlaceholder": "Describe el Issue",
+  "issues.create.projectLabel": "Espacio de trabajo",
+  "issues.create.projectEmptyHint":
     "Aún no hay espacios de trabajo. Crea uno primero en “Espacio de trabajo”.",
-  "automation.create.projectNoOptions": "No hay espacios de trabajo disponibles",
-  "automation.create.projectPlaceholder": "Selecciona un espacio de trabajo",
-  "automation.create.employeeLabel": "Ejecutor",
-  "automation.create.submit": "Enviar tarea",
+  "issues.create.projectNoOptions": "No hay espacios de trabajo disponibles",
+  "issues.create.projectPlaceholder": "Selecciona un espacio de trabajo",
+  "issues.create.assigneeLabel": "Asignar un empleado digital",
+  "issues.create.assigneeHint":
+    "Opcional. Si no asignas ninguno, el Issue queda en la columna Sin asignar hasta que lo asignes en el tablero.",
+  "issues.create.assigneePlaceholder": "Selecciona un empleado digital",
+  "issues.create.assigneeNone": "Sin asignar",
+  "issues.create.assigneeNoneHint": "Queda en la columna Sin asignar",
+  "issues.create.submit": "Crear Issue",
 
   // ---------------------------------------------------------------------------
-  // Task details
+  // Issue details
   // ---------------------------------------------------------------------------
-  "automation.detail.deleteConfirm.title": "¿Eliminar esta tarea?",
-  "automation.detail.deleteConfirm.message":
-    "El registro de la tarea y la sesión de ejecución se eliminarán de forma permanente.",
-  "automation.detail.deleteConfirm.confirm": "Eliminar",
-  "automation.detail.title": "Detalles de ejecución de la tarea",
-  "automation.detail.live": "En directo",
-  "automation.detail.startedAt": "Inicio: {{time}}",
-  "automation.detail.completedAt": "Completada: {{time}}",
-  "automation.detail.failedAt": "Fallida: {{time}}",
-  "automation.detail.stop": "Detener",
-  "automation.detail.loading": "Cargando",
-  "automation.detail.loadErrorTitle": "No se pudo cargar el registro de ejecución",
-  "automation.detail.noRecords": "Aún no hay registros de ejecución",
-  "automation.detail.notStarted": "Esta tarea no se ha ejecutado o aún no tiene sesión",
-  "automation.detail.backToLatest": "Ir al más reciente",
+  "issues.detail.title": "Detalles de ejecución del Issue",
+  "issues.detail.totalDurationLabel": "Tiempo total",
+  "issues.detail.live": "En directo",
+  "issues.detail.loading": "Cargando",
+  "issues.detail.loadErrorTitle": "No se pudo cargar el registro de ejecución",
+  "issues.detail.noRecords": "Aún no hay registros de ejecución",
+  "issues.detail.notStarted": "Este Issue no se ha ejecutado o aún no tiene sesión",
+  "issues.timeline.empty": "Aún no hay registros del ciclo de vida",
+  "issues.timeline.loadFailed": "No se pudo cargar el ciclo de vida",
+  "issues.timeline.created": "Issue creado",
+  "issues.timeline.updated": "Issue actualizado",
+  "issues.timeline.assigned": "Se asignó un responsable",
+  "issues.timeline.reassigned": "Se reasignó el responsable",
+  "issues.timeline.started": "Se inició la ejecución",
+  "issues.timeline.completed": "Tarea completada",
+  "issues.timeline.failed": "La ejecución falló",
+  "issues.timeline.stopped": "Se detuvo la ejecución manualmente",
+  "issues.timeline.retried": "Issue reejecutado",
+  "issues.timeline.actor.user": "Usuario",
+  "issues.timeline.actor.system": "Sistema",
+  "issues.timeline.actor.unknown": "Empleado desconocido",
+  "issues.timeline.field.prompt": "Descripción",
+  "issues.timeline.field.project": "Espacio de trabajo",
+  "issues.timeline.field.employee": "Responsable",
+  "issues.timeline.unassigned": "Sin asignar",
+  "issues.timeline.duration": "Duración {{duration}}",
+  "issues.timeline.exitCode": "Código de salida {{code}}",
+  "issues.timeline.commented": "Comentó",
+  "issues.timeline.verified": "Verificado y archivado",
+  "issues.comments.title": "Comentarios",
+  "issues.comments.placeholder": "Indica qué hay que corregir; el empleado lo rehará con todo el contexto…",
+  "issues.comments.submit": "Publicar comentario",
+  "issues.toast.commentUnavailable": "Solo se puede comentar cuando la ejecución ha terminado",
+  "issues.error.commentEmpty": "El comentario no puede estar vacío",
 
   // ---------------------------------------------------------------------------
   // Status toasts
   // ---------------------------------------------------------------------------
-  "automation.toast.deleteUnavailable":
-    "La tarea está en ejecución o su estado cambió, por lo que no se puede eliminar ahora",
-  "automation.toast.retryUnavailable":
-    "El estado de la tarea cambió y no se puede reintentar",
-  "automation.toast.stopUnavailable":
-    "La tarea ya terminó o su estado cambió y no se puede detener",
+  "issues.toast.deleteUnavailable":
+    "El Issue está en ejecución o su estado cambió, por lo que no se puede eliminar ahora",
+  "issues.toast.retryUnavailable":
+    "El estado del Issue cambió y no se puede reintentar",
+  "issues.toast.verifyUnavailable": "El estado del Issue cambió y no se puede verificar",
+  "issues.toast.stopUnavailable":
+    "El Issue ya terminó o su estado cambió y no se puede detener",
 
   // ---------------------------------------------------------------------------
   // Main process / IPC errors
   // ---------------------------------------------------------------------------
-  "automation.error.stopped": "Detenida manualmente",
-  "automation.error.appExited": "La aplicación se cerró; la ejecución se interrumpió",
-  "automation.error.projectNotFound": "Proyecto no encontrado",
-  "automation.error.employeeMissing":
-    "El empleado digital asignado a esta tarea ya no existe. Vuelve a crear la tarea.",
-  "automation.error.employeeDisabled":
-    "El empleado digital “{{name}}” asignado a esta tarea está deshabilitado. Habilítalo e inténtalo de nuevo.",
-  "automation.error.runtimePrepareFailed":
+  "issues.error.stopped": "Detenida manualmente",
+  "issues.error.aborted": "Ejecución interrumpida",
+  "issues.error.appExited": "La aplicación se cerró; la ejecución se interrumpió",
+  "issues.error.projectNotFound": "Proyecto no encontrado",
+  "issues.error.employeeMissing":
+    "El empleado digital asignado al Issue ya no existe. Vuelve a asignar.",
+  "issues.error.employeeDisabled":
+    "El empleado digital “{{name}}” asignado a este Issue está deshabilitado. Habilítalo e inténtalo de nuevo.",
+  "issues.error.runtimePrepareFailed":
     "No se pudo preparar el entorno de ejecución de la sesión: {{error}}",
-  "automation.error.runFailed": "La ejecución falló",
-  "automation.error.exitCode": "Código de salida {{code}}",
-  "automation.error.promptEmpty": "El prompt de la tarea no puede estar vacío",
-  "automation.error.projectRequired":
-    "Una tarea debe estar vinculada a un espacio de trabajo existente",
-  "automation.error.unknownAgent": "Agente desconocido: {{agentId}}",
-  "automation.error.employeeNotFound":
+  "issues.error.runFailed": "La ejecución falló",
+  "issues.error.exitCode": "Código de salida {{code}}",
+  "issues.error.promptEmpty": "El prompt del Issue no puede estar vacío",
+  "issues.error.projectRequired":
+    "Un Issue debe estar vinculado a un espacio de trabajo existente",
+  "issues.error.unknownAgent": "Agente desconocido: {{agentId}}",
+  "issues.error.employeeNotFound":
     "El empleado digital seleccionado no existe. Vuelve a elegir.",
-  "automation.error.employeeDisabledSelect":
-    "El empleado digital “{{name}}” está deshabilitado. Habilítalo antes de enviar la tarea.",
+  "issues.error.employeeDisabledSelect":
+    "El empleado digital “{{name}}” está deshabilitado. Habilítalo antes de asignar el Issue.",
+  "issues.assign.action": "Asignar",
+  "issues.assign.title": "Asignar un empleado digital",
+  "issues.assign.empty": "Aún no hay empleados digitales. Crea uno primero en “Empleados digitales”.",
+  "issues.toast.assignUnavailable": "El estado del Issue cambió y no se puede asignar",
+  "issues.error.employeeRequired": "Selecciona un empleado digital",
+  "issues.assign.reassign": "Reasignar",
+  "issues.assign.searchPlaceholder": "Buscar nombre / puesto / departamento",
 };

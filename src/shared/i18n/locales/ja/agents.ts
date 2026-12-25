@@ -105,7 +105,7 @@ export const agents: Record<keyof typeof zh, string> = {
   // 権限
   "agents.permission.title": "デフォルト権限",
   "agents.permission.desc":
-    "settings.json の permissions.defaultMode に書き込み、会話の新規セッションの初期値として使用します。既存のセッションは入力欄のツールバーからセッションごとに切り替えられ、切り替え内容はこのファイルに書き戻されません。ワークフローと自動化は無人で実行されるため、常に bypassPermissions を使用し、この設定の影響を受けません。",
+    "settings.json の permissions.defaultMode に書き込み、会話の新規セッションの初期値として使用します。既存のセッションは入力欄のツールバーからセッションごとに切り替えられ、切り替え内容はこのファイルに書き戻されません。ワークフローと Issue は無人で実行されるため、常に bypassPermissions を使用し、この設定の影響を受けません。",
   "agents.permission.modeLabel": "権限モード",
 
   // 設定ファイル

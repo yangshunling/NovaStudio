@@ -14,7 +14,7 @@ export const base: Record<BaseTranslationKey, string> = {
   // 應用程式外殼
   // ---------------------------------------------------------------------------
   "app.views.todos": "待辦事項",
-  "app.views.automation": "自動化任務",
+  "app.views.issues": "Issues",
   "app.views.employees": "數位員工",
   "app.views.workflow": "工作流程",
   "app.views.triggers": "觸發器",
@@ -28,11 +28,11 @@ export const base: Record<BaseTranslationKey, string> = {
   "app.views.usage": "用量統計",
   "app.errors.agentDetect": "Agent 偵測失敗，請檢查本機 CLI 是否可用",
   "app.errors.loadWorkspaceOrSessions": "工作區或工作階段載入失敗，請稍後重試",
-  "app.errors.loadAutomationTasks": "自動化任務載入失敗，請稍後重試",
+  "app.errors.loadIssues": "Issues 載入失敗，請稍後重試",
 
   "sidebar.groups.workbench": "個人",
   "sidebar.groups.org": "組織",
-  "sidebar.groups.automation": "自動化",
+  "sidebar.groups.orchestration": "自動化",
   "sidebar.groups.assets": "資產",
   "sidebar.groups.agent": "運行時",
   "sidebar.items.sessions": "工作階段管理",
@@ -40,7 +40,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.items.workspaces": "工作區",
   "sidebar.items.workflows": "工作流程",
   "sidebar.items.triggers": "觸發器",
-  "sidebar.items.automation": "自動化任務",
+  "sidebar.items.issues": "Issues",
   "sidebar.items.employees": "數位員工",
   "sidebar.items.mcp": "MCP",
   "sidebar.items.skills": "SKILL",
@@ -59,6 +59,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "sidebar.hints.running": "{{count}} 個執行個體正在執行",
   "sidebar.hints.groupsRunning": "{{count}} 個數位團隊正在運行",
   "sidebar.hints.sessionsRunning": "{{count}} 個會話正在運行",
+  "sidebar.hints.issuesRunning": "{{count}} 個 Issue 正在執行",
   "sidebar.badge.awaiting": "{{count}} 待審",
   "sidebar.badge.running": "{{count}} 執行中",
   "sidebar.accessibleLabel": "{{label}}，{{hint}}",
@@ -80,7 +81,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.modal.sections.general": "一般",
   "settings.modal.sections.theme": "主題",
   "settings.modal.sections.font": "字型",
-  "settings.modal.sections.automation": "自動化",
   "settings.modal.sections.about": "關於",
 
   "settings.general.title": "一般",
@@ -93,7 +93,7 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.general.defaultAgent.none": "未偵測到已安裝的 Agent",
   "settings.general.defaultCwd.label": "預設工作目錄",
   "settings.general.defaultCwd.hint":
-    "未設定時使用使用者主目錄；新工作階段與自動化任務都在此目錄啟動。",
+    "未設定時使用使用者主目錄；新工作階段與 Issue 都在此目錄啟動。",
   "settings.general.defaultCwd.userHome": "使用者主目錄",
   "settings.general.defaultCwd.choose": "選擇",
   "settings.general.defaultCwd.clear": "清除",
@@ -126,23 +126,6 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.appearance.fontSize.globalHint": "介面整體縮放基準",
   "settings.appearance.fontSize.chat": "聊天記錄",
   "settings.appearance.fontSize.chatHint": "只影響聊天記錄區域",
-
-  "settings.automation.title": "自動化",
-  "settings.automation.description":
-    "自動化看板的任務執行與排程參數，修改後立即生效。",
-  "settings.automation.schedule.title": "排程",
-  "settings.automation.concurrency.label": "並行數",
-  "settings.automation.concurrency.hint":
-    "同時執行的任務數上限，預設 {{default}}。",
-  "settings.automation.concurrency.option": "{{count}} 個",
-  "settings.automation.poll.label": "看板掃描週期",
-  "settings.automation.poll.hint":
-    "預設 {{default}} 秒；間隔過短會增加效能開銷。",
-  "settings.automation.timeout.label": "單次執行逾時",
-  "settings.automation.timeout.hint":
-    "預設 {{default}} 分鐘；超過後中斷並記為失敗。",
-  "settings.automation.unit.seconds": "秒",
-  "settings.automation.unit.minutes": "分鐘",
 
   "settings.about.title": "關於",
   "settings.about.description": "產品資訊、執行環境與版本更新。",
@@ -209,9 +192,9 @@ export const base: Record<BaseTranslationKey, string> = {
   "notify.permission.body":
     "Agent 請求使用工具「{{tool}}」，請回到 Nova 允許或拒絕。",
   "notify.runSucceeded.untitledSession": "未命名工作階段",
-  "notify.runSucceeded.automationTitle": "自動化任務執行成功",
+  "notify.runSucceeded.issueTitle": "Issue 執行成功",
   "notify.runSucceeded.chatTitle": "工作階段回覆完成",
-  "notify.runSucceeded.subjectAutomation": "任務",
+  "notify.runSucceeded.subjectIssue": "Issue",
   "notify.runSucceeded.subjectChat": "工作階段",
   "notify.runSucceeded.bodyWithDuration":
     "{{subject}}「{{name}}」已成功完成，用時 {{duration}}。",

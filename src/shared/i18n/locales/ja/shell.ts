@@ -39,7 +39,7 @@ export const shell: Record<keyof typeof zh, string> = {
     "会話ページに戻り、入力欄にフォーカスします",
   "shell.commandPalette.openSettings.label": "設定を開く",
   "shell.commandPalette.openSettings.hint":
-    "一般 / 外観 / 自動化 / アプリ情報と更新",
+    "一般 / 外観 / アプリ情報と更新",
   "shell.commandPalette.nav.chat.label": "セッション管理",
   "shell.commandPalette.nav.chat.hint": "会話と履歴セッション",
   "shell.commandPalette.nav.todos.label": "ToDo",
@@ -51,8 +51,8 @@ export const shell: Record<keyof typeof zh, string> = {
   "shell.commandPalette.nav.workflow.hint": "キャンバスと実行履歴",
   "shell.commandPalette.nav.triggers.label": "トリガー",
   "shell.commandPalette.nav.triggers.hint": "スケジュールとイベントバインド",
-  "shell.commandPalette.nav.automation.label": "自動化タスク",
-  "shell.commandPalette.nav.automation.hint": "ボードと実行履歴",
+  "shell.commandPalette.nav.issues.label": "Issues",
+  "shell.commandPalette.nav.issues.hint": "ボードと実行履歴",
   "shell.commandPalette.nav.employees.label": "デジタル社員",
   "shell.commandPalette.nav.employees.hint":
     "ペルソナ、スキル、能力バインド",

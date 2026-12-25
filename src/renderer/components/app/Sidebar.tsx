@@ -22,6 +22,7 @@ import { hasUpdateNotice, useUpdaterStore } from "../../stores/updater";
 import { toast } from "../../stores/toast";
 import { usePermissionPromptStore } from "../../stores/permissionPrompt";
 import { useMemoryStatusStore } from "../../stores/memoryStatus";
+import { useIssueStore } from "../../stores/issues";
 import { Spinner } from "../ui/Spinner";
 import type { WorkflowRun } from "@shared/types";
 import { IconButton } from "../ui/IconButton";
@@ -37,6 +38,7 @@ import {
   ChartNoAxesCombined,
   Library,
   FolderKanban,
+  ListChecks,
   ListTodo,
   MessageSquare,
   MessagesSquare,
@@ -49,7 +51,6 @@ import {
   Sparkles,
   Users,
   Waypoints,
-  Workflow,
 } from "lucide-react";
 
 /** 导航项字号 */
@@ -250,6 +251,14 @@ export function Sidebar({
       if (session.source === "group" && s.streamingBySession[session.id]) {
         count += 1;
       }
+    }
+    return count;
+  });
+  /** 正在执行的 Issue 数量：切到别的页面后仍在后台跑，菜单上也要有运行指示 */
+  const runningIssueCount = useIssueStore((s) => {
+    let count = 0;
+    for (const issue of s.issues) {
+      if (issue.status === "running") count += 1;
     }
     return count;
   });
@@ -647,13 +656,28 @@ export function Sidebar({
 
         {/* 自动化分组：编排与无人值守执行 */}
         <SidebarGroup
-          label={tr("sidebar.groups.automation")}
+          label={tr("sidebar.groups.orchestration")}
           color="bg-accent"
           collapsed={collapsed}
         />
         <div
           className={`space-y-0.5 pb-1.5 ${PAD_TRANSITION} ${navPad}`}
         >
+          <SidebarItem
+            icon={<ListChecks className="h-4 w-4 shrink-0" />}
+            label={tr("sidebar.items.issues")}
+            collapsed={collapsed}
+            active={viewMode === "issues"}
+            onClick={() => setViewMode("issues")}
+            running={runningIssueCount > 0}
+            hint={
+              runningIssueCount > 0
+                ? tr("sidebar.hints.issuesRunning", {
+                    count: runningIssueCount,
+                  })
+                : undefined
+            }
+          />
           <SidebarItem
             icon={<Waypoints className="h-4 w-4 shrink-0" />}
             label={tr("sidebar.items.workflows")}
@@ -689,13 +713,6 @@ export function Sidebar({
             collapsed={collapsed}
             active={viewMode === "triggers"}
             onClick={() => setViewMode("triggers")}
-          />
-          <SidebarItem
-            icon={<Workflow className="h-4 w-4 shrink-0" />}
-            label={tr("sidebar.items.automation")}
-            collapsed={collapsed}
-            active={viewMode === "automation"}
-            onClick={() => setViewMode("automation")}
           />
         </div>
 

@@ -208,11 +208,11 @@ export function dismissPermissionNotification(
 }
 
 /**
- * 聊天 / 自动化运行成功收尾。
+ * 聊天 / Issue 运行成功收尾。
  * 工作流节点不在这里通知：由运行结束事件统一汇报，避免每节点一条。
  */
 export function notifyRunSucceeded(input: {
-  source: "chat" | "automation";
+  source: "chat" | "issue";
   title: string;
   durationMs: number;
 }): void {
@@ -221,15 +221,15 @@ export function notifyRunSucceeded(input: {
     40,
   );
   const duration = durationLabel(input.durationMs);
-  const isAutomation = input.source === "automation";
+  const isIssue = input.source === "issue";
   const title = t(
-    isAutomation
-      ? "notify.runSucceeded.automationTitle"
+    isIssue
+      ? "notify.runSucceeded.issueTitle"
       : "notify.runSucceeded.chatTitle",
   );
   const subject = t(
-    isAutomation
-      ? "notify.runSucceeded.subjectAutomation"
+    isIssue
+      ? "notify.runSucceeded.subjectIssue"
       : "notify.runSucceeded.subjectChat",
   );
 

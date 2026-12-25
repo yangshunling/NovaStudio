@@ -14,12 +14,12 @@ import {
 import { splitModelContext } from "./model-context.ts";
 
 /** 用量来源：与 SessionSource 对齐（workflow 节点也走同一个账本） */
-export type UsageSource = "chat" | "workflow" | "automation" | "group";
+export type UsageSource = "chat" | "workflow" | "issue" | "group";
 
 /** 把账本里读到的 source 归一为已知来源；未知值回退到 chat */
 export function normalizeUsageSource(value: unknown): UsageSource {
   return value === "workflow" ||
-    value === "automation" ||
+    value === "issue" ||
     value === "group" ||
     value === "chat"
     ? value
@@ -35,14 +35,14 @@ export type UsageGranularity = "hour" | "day" | "week";
 export const USAGE_SOURCES: readonly UsageSource[] = [
   "chat",
   "group",
-  "automation",
+  "issue",
   "workflow",
 ];
 
 const USAGE_SOURCE_KEYS: Record<UsageSource, TranslationKey> = {
   chat: "usage.source.chat",
   workflow: "usage.source.workflow",
-  automation: "usage.source.automation",
+  issue: "usage.source.issue",
   group: "usage.source.group",
 };
 
@@ -432,7 +432,7 @@ export function aggregateUsageBuckets(
     const sources: Record<UsageSource, number> = {
       chat: 0,
       workflow: 0,
-      automation: 0,
+      issue: 0,
       group: 0,
     };
     let costUsd = 0;

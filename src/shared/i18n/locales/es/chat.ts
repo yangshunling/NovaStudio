@@ -508,17 +508,17 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.error.nothingToExport":
     "Esta sesión aún no tiene contenido para exportar",
   "chat.session.error.cannotSetPermissionMode":
-    "Las sesiones de flujo de trabajo / automatización no pueden cambiar el modo de permiso",
-  "chat.session.error.automationCannotSetPermissionMode":
-    "La sesión de automatización no puede cambiar el modo de permiso",
+    "Las sesiones de flujo de trabajo / Issue no pueden cambiar el modo de permiso",
+  "chat.session.error.issueCannotSetPermissionMode":
+    "La sesión de Issue no puede cambiar el modo de permiso",
   "chat.session.error.permissionModeEmpty": "El modo de permiso no puede estar vacío",
   "chat.session.error.permissionModeInvalid": "Modo de permiso no válido",
   "chat.session.error.cannotSetModel":
-    "Las sesiones de flujo de trabajo / automatización no pueden cambiar el modelo",
-  "chat.session.error.automationCannotSetModel":
-    "La sesión de automatización no puede cambiar el modelo",
+    "Las sesiones de flujo de trabajo / Issue no pueden cambiar el modelo",
+  "chat.session.error.issueCannotSetModel":
+    "La sesión de Issue no puede cambiar el modelo",
   "chat.session.error.cannotSwitchWorkspace":
-    "Las sesiones de flujo de trabajo / automatización no pueden cambiar de espacio de trabajo",
+    "Las sesiones de flujo de trabajo / Issue no pueden cambiar de espacio de trabajo",
   "chat.session.error.importHistoryFailed":
     "No se pudo importar el historial de la sesión anterior antes de cambiar de espacio de trabajo: {{error}}",
   "chat.session.error.runningCannotSwitchWorkspace":

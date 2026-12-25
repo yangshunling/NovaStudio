@@ -13,7 +13,7 @@ export const usage: Record<keyof typeof zh, string> = {
   "usage.range.allTime": "All time",
   "usage.source.chat": "Chat",
   "usage.source.workflow": "Workflow",
-  "usage.source.automation": "Automation",
+  "usage.source.issue": "Issues",
   "usage.source.group": "Digital Team",
   "usage.model.default": "Default model",
   "usage.granularity.hour": "Hourly",
@@ -95,7 +95,7 @@ export const usage: Record<keyof typeof zh, string> = {
   "usage.topSessions.note": "Cost is the session total in the range",
   "usage.rank.sortByTokens": "Sorted by total tokens in range",
   "usage.rank.source.title": "Usage by source",
-  "usage.rank.source.subtitle": "Chat / Workflow / Automation",
+  "usage.rank.source.subtitle": "Chat / Workflow / Issues",
   "usage.rank.source.empty": "No source data under the current filters",
   "usage.rank.employee.title": "Usage by digital employee",
   "usage.rank.employee.empty": "No employee data under the current filters",
@@ -137,7 +137,7 @@ export const usage: Record<keyof typeof zh, string> = {
   "usage.empty.title": "No usage data yet",
   "usage.empty.filteredDesc": "Try another time range or filter.",
   "usage.empty.desc":
-    "Start a chat, run a workflow, or run an automation task and usage will accumulate here; sessions from before the upgrade are not backfilled.",
+    "Start a chat, run a workflow, or run an issue and usage will accumulate here; sessions from before the upgrade are not backfilled.",
   "usage.clearFilters": "Clear filters",
   "usage.refreshFailed": "Refresh failed: {{error}}",
 

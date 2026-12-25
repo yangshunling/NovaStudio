@@ -13,7 +13,7 @@ export const usage: Record<keyof typeof zh, string> = {
   "usage.range.allTime": "Todo el tiempo",
   "usage.source.chat": "Chat",
   "usage.source.workflow": "Flujo de trabajo",
-  "usage.source.automation": "Automatización",
+  "usage.source.issue": "Issues",
   "usage.source.group": "Equipo digital",
   "usage.model.default": "Modelo predeterminado",
   "usage.granularity.hour": "Por hora",
@@ -95,7 +95,7 @@ export const usage: Record<keyof typeof zh, string> = {
   "usage.topSessions.note": "El coste es el total de la sesión en el rango",
   "usage.rank.sortByTokens": "Ordenado por total de tokens en el rango",
   "usage.rank.source.title": "Uso por fuente",
-  "usage.rank.source.subtitle": "Chat / Flujo de trabajo / Automatización",
+  "usage.rank.source.subtitle": "Chat / Flujo de trabajo / Issues",
   "usage.rank.source.empty": "No hay datos de fuentes con los filtros actuales",
   "usage.rank.employee.title": "Uso por empleado digital",
   "usage.rank.employee.empty": "No hay datos de empleados con los filtros actuales",
@@ -137,7 +137,7 @@ export const usage: Record<keyof typeof zh, string> = {
   "usage.empty.title": "Aún no hay datos de uso",
   "usage.empty.filteredDesc": "Prueba con otro rango de tiempo o filtro.",
   "usage.empty.desc":
-    "Inicia un chat, ejecuta un flujo de trabajo o ejecuta una tarea de automatización y el uso se acumulará aquí; las sesiones anteriores a la actualización no se rellenan retroactivamente.",
+    "Inicia un chat, ejecuta un flujo de trabajo o ejecuta un Issue y el uso se acumulará aquí; las sesiones anteriores a la actualización no se rellenan retroactivamente.",
   "usage.clearFilters": "Borrar filtros",
   "usage.refreshFailed": "Error al actualizar: {{error}}",
 

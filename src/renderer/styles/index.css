@@ -876,8 +876,9 @@ select.ui-ring:focus,
 .board-col[data-tone="running"] {
   --board-tone: var(--c-accent);
 }
-.board-col[data-tone="failed"] {
-  --board-tone: var(--c-error);
+/* 待处理列：成功执行待验证与失败都汇聚于此，用琥珀色提示需要人工处理 */
+.board-col[data-tone="attention"] {
+  --board-tone: var(--c-warning);
 }
 
 .board-col[data-tone="done"] {
@@ -886,7 +887,11 @@ select.ui-ring:focus,
 
 /* 顶部 2px 色条：列身份的唯一色块 */
 .board-col-rail {
-  background: var(--board-tone);
+  background: linear-gradient(
+    90deg,
+    var(--board-tone),
+    color-mix(in srgb, var(--board-tone) 30%, transparent)
+  );
 }
 
 /* 列头与计数保持中性文字 */

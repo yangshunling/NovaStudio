@@ -13,7 +13,7 @@ export const usage: Record<keyof typeof zh, string> = {
   "usage.range.allTime": "全期間",
   "usage.source.chat": "会話",
   "usage.source.workflow": "ワークフロー",
-  "usage.source.automation": "自動化",
+  "usage.source.issue": "Issues",
   "usage.source.group": "デジタルチーム",
   "usage.model.default": "既定モデル",
   "usage.granularity.hour": "時間別",
@@ -94,7 +94,7 @@ export const usage: Record<keyof typeof zh, string> = {
   "usage.topSessions.note": "費用は期間内のそのセッションの合計です",
   "usage.rank.sortByTokens": "期間内のトークン総量で並べ替え",
   "usage.rank.source.title": "ソース分布",
-  "usage.rank.source.subtitle": "会話 / ワークフロー / 自動化",
+  "usage.rank.source.subtitle": "会話 / ワークフロー / Issues",
   "usage.rank.source.empty":
     "現在のフィルターに一致するソースデータはありません",
   "usage.rank.employee.title": "デジタル社員の使用量",
@@ -143,7 +143,7 @@ export const usage: Record<keyof typeof zh, string> = {
   "usage.empty.filteredDesc":
     "時間範囲またはフィルター条件を変更してみてください。",
   "usage.empty.desc":
-    "会話を開始するか、ワークフローや自動化タスクを実行すると、ここに集計が始まります。アップグレード前の履歴セッションは遡って補完されません。",
+    "会話を開始するか、ワークフローや Issue を実行すると、ここに集計が始まります。アップグレード前の履歴セッションは遡って補完されません。",
   "usage.clearFilters": "フィルターをクリア",
   "usage.refreshFailed": "更新に失敗しました：{{error}}",
 

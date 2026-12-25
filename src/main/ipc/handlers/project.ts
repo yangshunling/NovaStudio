@@ -5,7 +5,9 @@
 import { existsSync, statSync } from "fs";
 import type { AgentService } from "../../agents/agent-service";
 import { getDbContext } from "../../db/default-context";
-import { listAutomationTasks, updateAutomationTask } from "../../db/repositories/automation";
+import { listIssues, updateIssue } from "../../db/repositories/issues";
+import { recordIssueEvent } from "../../issues/events";
+import { push } from "../push";
 import { createProject, getProject, listProjects, reorderProjects } from "../../db/repositories/projects";
 import { readGitStatus } from "../../git/status";
 import { deleteWorkspaceData } from "../../workflow/cleanup";
@@ -54,16 +56,25 @@ export function registerProjectHandlers(
     }
 
     /*
-     * 调度器只拾取 pending 任务。这里同步把它们置为失败，避免下面的清理
-     * await 期间轮询器又为这个工作区创建新会话（随后被级联删除）。
+     * 工作区删除前把尚未执行的 pending Issue 置为失败，避免清理期间
+     * 其它入口又为这个工作区创建新会话（随后被级联删除）。
      * 必须在第一个 await 之前完成。
      */
-    for (const task of listAutomationTasks(getDbContext())) {
+    const ctx = getDbContext();
+    const cancelledError = t("workspaces.errors.projectDeletingTaskCancelled");
+    const now = Date.now();
+    for (const task of listIssues(ctx)) {
       if (task.projectId !== id || task.status !== "pending") continue;
-      updateAutomationTask(getDbContext(), task.id, {
+      updateIssue(ctx, task.id, {
         status: "failed",
-        error: t("workspaces.errors.projectDeletingTaskCancelled"),
-        completedAt: Date.now(),
+        error: cancelledError,
+        completedAt: now,
+      });
+      recordIssueEvent(ctx, push, {
+        issueId: task.id,
+        type: "failed",
+        actorType: "system",
+        payload: { error: cancelledError, reason: "projectDeleting" },
       });
     }
 

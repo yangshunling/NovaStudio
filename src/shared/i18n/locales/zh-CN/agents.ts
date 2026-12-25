@@ -94,7 +94,7 @@ export const agents = {
 
   // 权限
   "agents.permission.title": "默认权限",
-  "agents.permission.desc": "写入 settings.json 的 permissions.defaultMode，作为聊天新会话的初始值；已开会话可在输入框工具栏按会话切换，切换不会写回本文件。工作流与自动化是无人值守运行，固定使用 bypassPermissions，不受此设置影响。",
+  "agents.permission.desc": "写入 settings.json 的 permissions.defaultMode，作为聊天新会话的初始值；已开会话可在输入框工具栏按会话切换，切换不会写回本文件。工作流与 Issues 是无人值守运行，固定使用 bypassPermissions，不受此设置影响。",
   "agents.permission.modeLabel": "权限模式",
 
   // 配置文件
