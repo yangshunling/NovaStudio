@@ -145,7 +145,7 @@ type SendAgentResult =
   | { ok: false; error: string };
 ```
 
-`employeeIds` 仅团队群聊使用：不传或空数组表示自动路由（协调者先承接）；元素 `null` 表示通用助手、员工 id 表示 @ 指定成员；多位成员按顺序串行，由宿主按发言者回复中的 @ 接力（步数上限 `MAX_GROUP_DISPATCHES = 8`）。普通会话忽略该字段，固定由默认回答者回复。`display` 为界面展示正文（缺省回退 `prompt`），`references` 只落库为 `reference` 事件，`images`（最多 8 张、base64 总量约 28MB 上限）落库时转为附件 ref。`skipUserRecord` + `userMessageId` 用于重试已有轮次：主进程先删除该用户消息之后的旧回复，不重复记录用户消息。
+`employeeIds` 仅团队群聊使用：不传或空数组表示自动路由（协调者先承接）；元素 `null` 表示通用助手、员工 id 表示 @ 指定成员；多位成员按 FIFO 顺序串行，由宿主解析发言者回复开头连续分派块（每行 `@完整姓名 任务`，正文 `@` 不触发）接力；全部模型轮次受 `MAX_GROUP_TURNS = 8` 预算约束（含复核并预留 1 轮总结），已发言成员需【返工】且每人最多 1 次。普通会话忽略该字段，固定由默认回答者回复。`display` 为界面展示正文（缺省回退 `prompt`），`references` 只落库为 `reference` 事件，`images`（最多 8 张、base64 总量约 28MB 上限）落库时转为附件 ref。`skipUserRecord` + `userMessageId` 用于重试已有轮次：主进程先删除该用户消息之后的旧回复，不重复记录用户消息。
 
 ### 3.2 项目 / 工作区（9）
 

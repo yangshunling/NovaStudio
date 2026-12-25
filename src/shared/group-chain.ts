@@ -12,12 +12,14 @@
 
 import type {
   GroupChainItem,
+  GroupChainItemStatus,
   GroupChainSnapshot,
   GroupChainSource,
 } from "./types/group";
 import {
-  MAX_GROUP_DISPATCHES,
-  parseMentionTargets,
+  MAX_GROUP_TURNS,
+  MAX_MEMBER_REWORKS,
+  parseDispatchDirectives,
 } from "./group-mentions.ts";
 
 export interface GroupChainHistoryAssignment {
@@ -40,7 +42,7 @@ export interface GroupChainHistoryTurn {
   /** 快照里的展示名 / 职位（成员被移除时仍可还原） */
   name?: string;
   role?: string;
-  /** 该条回复的正文（用于解析 @ 接力） */
+  /** 该条回复的正文（用于解析行首分派块） */
   text: string;
   /** 仍在流式输出中 */
   streaming?: boolean;
@@ -56,7 +58,7 @@ export interface GroupChainHistoryInput {
   /** 当前是否仍在运行本轮 */
   running: boolean;
   assistantNames?: readonly string[];
-  maxDispatches?: number;
+  maxTurns?: number;
 }
 
 interface QueueEntry {
@@ -65,18 +67,20 @@ interface QueueEntry {
   role: string;
   source: GroupChainSource;
   from: "user" | "assistant" | string;
+  fromOrder?: number;
 }
 
 export function deriveGroupChain(
   input: GroupChainHistoryInput,
 ): GroupChainSnapshot {
-  const maxDispatches = input.maxDispatches ?? MAX_GROUP_DISPATCHES;
+  const maxTurns = input.maxTurns ?? MAX_GROUP_TURNS;
   const memberById = new Map(input.roster.map((member) => [member.id, member]));
 
   const makeEntry = (
     employeeId: string | null,
     source: GroupChainSource,
     from: QueueEntry["from"],
+    fromOrder?: number,
   ): QueueEntry => {
     if (employeeId === null) {
       return {
@@ -85,6 +89,7 @@ export function deriveGroupChain(
         role: input.assistant.role,
         source,
         from,
+        ...(fromOrder !== undefined ? { fromOrder } : {}),
       };
     }
     const member = memberById.get(employeeId);
@@ -94,6 +99,7 @@ export function deriveGroupChain(
       role: member?.role ?? "",
       source,
       from,
+      ...(fromOrder !== undefined ? { fromOrder } : {}),
     };
   };
 
@@ -117,12 +123,14 @@ export function deriveGroupChain(
       }
     }
   }
+  const roundBudget = Math.max(maxTurns, queue.length + 1);
 
   const items: GroupChainItem[] = [];
-  let hop = 0;
   let order = 0;
   /** 上一位发言者；null 表示尚未有人发言 */
-  let previous: { employeeId: string | null } | null = null;
+  let previous: { employeeId: string | null; order: number } | null = null;
+  const spokenIds = new Set<string>();
+  const reworkCounts = new Map<string, number>();
 
   for (const turn of input.turns) {
     const actorId = turn.employeeId;
@@ -141,15 +149,16 @@ export function deriveGroupChain(
             ? makeEntry(null, "init", "user")
             : makeEntry(actorId, "user", "user");
       } else if (previous.employeeId === null) {
-        entry = makeEntry(actorId, "dispatch", "assistant");
+        entry = makeEntry(actorId, "dispatch", "assistant", previous.order);
       } else if (actorId === null) {
-        entry = makeEntry(null, "review", previous.employeeId);
+        entry = makeEntry(null, "review", previous.employeeId, previous.order);
       } else {
-        entry = makeEntry(actorId, "mention", previous.employeeId);
+        entry = makeEntry(actorId, "mention", previous.employeeId, previous.order);
       }
     }
 
     order += 1;
+    if (actorId !== null) spokenIds.add(actorId);
     const isAssistant = actorId === null;
     items.push({
       employeeId: actorId,
@@ -157,45 +166,84 @@ export function deriveGroupChain(
       role: isAssistant ? input.assistant.role : (turn.role ?? entry.role),
       source: entry.source,
       from: entry.from,
+      ...(entry.fromOrder !== undefined ? { fromOrder: entry.fromOrder } : {}),
       status: turn.streaming ? "running" : "done",
       order,
     });
 
     if (turn.streaming) {
-      previous = { employeeId: actorId };
+      previous = { employeeId: actorId, order };
       break;
     }
 
-    // 与 chat-send 相同的 @ 接力规则：只认启用成员，已在队列中的目标不重复入队。
-    const mentions = parseMentionTargets(turn.text ?? "", input.roster, {
-      excludeEmployeeId: actorId === null ? null : actorId,
-      ...(input.assistantNames ? { assistantNames: input.assistantNames } : {}),
-    });
-    const queuedIds = new Set<string | null>(
-      queue.map((item) => item.employeeId),
+    // 与 chat-send 相同的行首分派规则：FIFO、成员最多转交一位、
+    // 已发言成员需显式【返工】、轮次预算覆盖全部模型轮次并预留总结。
+    const allDirectives = parseDispatchDirectives(
+      turn.text ?? "",
+      input.roster,
+      {
+        excludeEmployeeId: actorId === null ? null : actorId,
+        ...(input.assistantNames ? { assistantNames: input.assistantNames } : {}),
+      },
     );
-    const nextEntries: QueueEntry[] = [];
-    for (const target of mentions) {
-      if (queuedIds.has(target.employeeId)) continue;
-      queuedIds.add(target.employeeId);
-      nextEntries.push(
+    let directives = allDirectives;
+    if (!isAssistant) {
+      const firstMemberDirective = allDirectives.find(
+        (directive) => directive.target.employeeId !== null,
+      );
+      directives = firstMemberDirective ? [firstMemberDirective] : [];
+    }
+
+    const queueIndexById = new Map<string | null, number>();
+    queue.forEach((item, index) => queueIndexById.set(item.employeeId, index));
+    let availableNew = Math.max(
+      0,
+      roundBudget - 1 - order - queue.length,
+    );
+    for (const directive of directives) {
+      const targetId = directive.target.employeeId;
+      if (targetId !== null) {
+        const member = memberById.get(targetId);
+        if (!member || !member.enabled) continue;
+      }
+      const existingIndex = queueIndexById.get(targetId);
+      if (existingIndex !== undefined) {
+        // 已在队列中：主进程会更新其待执行指令，队列条目保持不变
+        continue;
+      }
+      let needsRework = false;
+      if (targetId !== null && spokenIds.has(targetId)) {
+        if (!directive.target.rework) continue;
+        const used = reworkCounts.get(targetId) ?? 0;
+        if (used >= MAX_MEMBER_REWORKS) continue;
+        needsRework = true;
+      }
+      if (availableNew <= 0) continue;
+      availableNew -= 1;
+      if (needsRework && targetId !== null) {
+        reworkCounts.set(
+          targetId,
+          (reworkCounts.get(targetId) ?? 0) + 1,
+        );
+      }
+      queue.push(
         makeEntry(
-          target.employeeId,
-          actorId === null ? "dispatch" : "mention",
-          actorId === null ? "assistant" : actorId,
+          targetId,
+          isAssistant ? "dispatch" : "mention",
+          isAssistant ? "assistant" : (actorId as string),
+          order,
         ),
       );
-    }
-    if (nextEntries.length > 0 && hop + nextEntries.length <= maxDispatches) {
-      hop += nextEntries.length;
-      queue.unshift(...nextEntries);
+      queueIndexById.set(targetId, queue.length - 1);
     }
 
     // 成员回复完毕且无排队的下一棒：自动交接通用助手复核。
-    if (queue.length === 0 && actorId !== null) {
-      queue.push(makeEntry(null, "review", actorId));
+    if (queue.length === 0 && actorId !== null && order < roundBudget) {
+      queue.push(
+        makeEntry(null, "review", actorId, order),
+      );
     }
-    previous = { employeeId: actorId };
+    previous = { employeeId: actorId, order };
   }
 
   for (const entry of queue) {
@@ -205,6 +253,7 @@ export function deriveGroupChain(
       role: entry.role,
       source: entry.source,
       from: entry.from,
+      ...(entry.fromOrder !== undefined ? { fromOrder: entry.fromOrder } : {}),
       status: "queued",
     });
   }
@@ -224,4 +273,98 @@ export function deriveGroupChain(
     items,
     state,
   };
+}
+
+// ============================================================================
+// 协作链路树：每一棒独立成节点
+// ============================================================================
+
+export interface GroupChainTreeNode {
+  /** 节点唯一键：已执行 / 执行中的棒用 order，排队中的用序号，同一成员多次发言各自独立 */
+  key: string;
+  employeeId: string | null;
+  name: string;
+  role: string;
+  status: GroupChainItemStatus;
+  /** 实际执行顺序（从 1 开始）；排队中的节点没有 */
+  order?: number;
+  /** 排队序号（仅 queued 节点） */
+  queueIndex?: number;
+  source: GroupChainSource;
+  from: string;
+  parentKey: string | null;
+  children: GroupChainTreeNode[];
+}
+
+/**
+ * 把扁平的链路快照组装成树。
+ *
+ * 关键点：每一棒发言都是一个独立节点（A @ B、B @ A 得到 A → B → A 三个节点），
+ * 不再按 employeeId 合并，否则同一成员多次发言会互相覆盖、看不到过程。
+ * 父子关系优先按 `fromOrder` 精确定位到「发起这一棒的那次发言」；
+ * 旧快照没有 `fromOrder` 时退回按 `from` 取该成员最近一次已执行发言。
+ */
+export function buildGroupChainTree(
+  snapshot: GroupChainSnapshot,
+  assistant: { name: string; role: string },
+): GroupChainTreeNode[] {
+  const nodes: GroupChainTreeNode[] = [];
+  const byOrder = new Map<number, GroupChainTreeNode>();
+  /** 每位发言者（null 为通用助手）最近一次已执行 / 执行中的节点（兼容旧快照） */
+  const latestExecuted = new Map<string | null, GroupChainTreeNode>();
+  let queueCounter = 0;
+
+  for (const [index, item] of snapshot.items.entries()) {
+    const isAssistant = item.employeeId === null;
+    const executed = item.order !== undefined;
+    const key = executed ? `turn-${item.order}` : `queued-${index}`;
+    let queueIndex: number | undefined;
+    if (item.status === "queued") {
+      queueCounter += 1;
+      queueIndex = queueCounter;
+    }
+
+    let parentKey: string | null = null;
+    if (item.from === "user") {
+      parentKey = null;
+    } else if (item.fromOrder !== undefined) {
+      const parent = byOrder.get(item.fromOrder);
+      parentKey = parent && parent.key !== key ? parent.key : null;
+    } else if (item.from === "assistant") {
+      parentKey = latestExecuted.get(null)?.key ?? null;
+    } else {
+      const parent = latestExecuted.get(item.from);
+      parentKey = parent && parent.key !== key ? parent.key : null;
+    }
+
+    const node: GroupChainTreeNode = {
+      key,
+      employeeId: item.employeeId,
+      name: isAssistant ? assistant.name : item.name,
+      role: isAssistant ? assistant.role : item.role,
+      status: item.status,
+      ...(item.order !== undefined ? { order: item.order } : {}),
+      ...(queueIndex !== undefined ? { queueIndex } : {}),
+      source: item.source,
+      from: item.from,
+      parentKey,
+      children: [],
+    };
+    nodes.push(node);
+    if (executed) {
+      byOrder.set(item.order as number, node);
+      latestExecuted.set(item.employeeId, node);
+    }
+  }
+
+  const byKey = new Map(nodes.map((node) => [node.key, node]));
+  const roots: GroupChainTreeNode[] = [];
+  for (const node of nodes) {
+    if (node.parentKey === null) {
+      roots.push(node);
+    } else {
+      byKey.get(node.parentKey)?.children.push(node);
+    }
+  }
+  return roots;
 }

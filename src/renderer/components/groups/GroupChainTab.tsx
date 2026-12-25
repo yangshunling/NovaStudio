@@ -24,9 +24,9 @@ import {
   X,
 } from "lucide-react";
 import claudeAvatarUrl from "../../assets/claude.png";
-import { deriveGroupChain } from "@shared/group-chain";
+import { buildGroupChainTree, deriveGroupChain } from "@shared/group-chain";
+import type { GroupChainTreeNode } from "@shared/group-chain";
 import type {
-  GroupChainItem,
   GroupChainItemStatus,
   GroupChainSnapshot,
   GroupChainSource,
@@ -95,119 +95,12 @@ function lastTextOf(message: Message): string {
   return "";
 }
 
-interface ChainTreeNode {
-  key: string;
-  employeeId: string | null;
-  name: string;
-  role: string;
-  status: GroupChainItemStatus;
-  /** 首次执行顺序（用于稳定排序） */
-  order?: number;
-  /** 最近一棒的执行顺序（显示在顺序徽标上） */
-  displayOrder?: number;
-  queueIndex?: number;
-  source: GroupChainSource;
-  from: string;
-  parentKey: string | null;
-  children: ChainTreeNode[];
-  turns: GroupChainItem[];
-}
-
-function aggregateStatus(items: readonly GroupChainItem[]): GroupChainItemStatus {
-  if (items.some((item) => item.status === "running")) return "running";
-  if (items.some((item) => item.status === "failed")) return "failed";
-  if (items.some((item) => item.status === "stopped")) return "stopped";
-  if (items.some((item) => item.status === "queued")) return "queued";
-  return "done";
-}
-
-/** 把扁平的链路快照组装成以「所有发言者唯一节点」组成的树 */
-function buildChainTree(snapshot: GroupChainSnapshot): ChainTreeNode[] {
-  const byKey = new Map<string, ChainTreeNode>();
-  let queueCounter = 0;
-
-  for (const item of snapshot.items) {
-    const key = item.employeeId ?? "__assistant__";
-    let node = byKey.get(key);
-    if (!node) {
-      const isAssistant = item.employeeId === null;
-      node = {
-        key,
-        employeeId: item.employeeId,
-        name: isAssistant ? GROUP_ASSISTANT.name : item.name,
-        role: isAssistant ? GROUP_ASSISTANT.role : item.role,
-        status: item.status,
-        order: item.order,
-        source: item.source,
-        from: item.from,
-        parentKey: null,
-        children: [],
-        turns: [],
-      };
-      byKey.set(key, node);
-    }
-    node.turns.push(item);
-    if (node.order === undefined && item.order !== undefined) {
-      node.order = item.order;
-    }
-    if (item.status === "queued") {
-      queueCounter += 1;
-      if (node.queueIndex === undefined) node.queueIndex = queueCounter;
-    }
-  }
-
-  const roots: ChainTreeNode[] = [];
-  for (const node of byKey.values()) {
-    // 状态与展示来源合并同一发言者的多次发言
-    node.status = aggregateStatus(node.turns);
-    const activeTurn =
-      node.turns.find((turn) => turn.status === "running") ??
-      node.turns[node.turns.length - 1];
-    node.source = activeTurn?.source ?? node.source;
-    node.from = activeTurn?.from ?? node.from;
-    node.displayOrder = activeTurn?.order ?? node.order;
-
-    // 通用助手作为协调中枢始终挂在根下；成员按第一次接话的上游挂载
-    if (node.key === "__assistant__") {
-      node.parentKey = null;
-    } else {
-      const first = node.turns[0];
-      if (!first || first.from === "user") {
-        node.parentKey = null;
-      } else if (first.from === "assistant") {
-        node.parentKey = "__assistant__";
-      } else {
-        node.parentKey = byKey.has(first.from) && first.from !== node.key
-          ? first.from
-          : null;
-      }
-    }
-  }
-
-  const sortKey = (node: ChainTreeNode): number =>
-    node.order ?? 100000 + (node.queueIndex ?? 9999);
-
-  for (const node of byKey.values()) {
-    if (node.parentKey === null) {
-      roots.push(node);
-    } else {
-      byKey.get(node.parentKey)?.children.push(node);
-    }
-  }
-  const sortTree = (list: ChainTreeNode[]): void => {
-    list.sort((a, b) => sortKey(a) - sortKey(b));
-    for (const node of list) sortTree(node.children);
-  };
-  sortTree(roots);
-  return roots;
-}
-
 // ============================================================================
 // 树布局
 // ============================================================================
 
 interface LayoutNode {
-  node: ChainTreeNode;
+  node: GroupChainTreeNode;
   children: LayoutNode[];
   subtreeWidth: number;
   x: number;
@@ -236,8 +129,8 @@ function edgePath(sx: number, sy: number, ex: number, ey: number): string {
   return `M ${sx} ${sy} C ${sx} ${sy + dy}, ${ex} ${ey - dy}, ${ex} ${ey}`;
 }
 
-function layoutChainTree(roots: ChainTreeNode[]): TreeLayout {
-  const measure = (node: ChainTreeNode): LayoutNode => {
+function layoutChainTree(roots: GroupChainTreeNode[]): TreeLayout {
+  const measure = (node: GroupChainTreeNode): LayoutNode => {
     const children = node.children.map(measure);
     const childrenWidth =
       children.reduce((sum, child) => sum + child.subtreeWidth, 0) +
@@ -472,10 +365,9 @@ function ChainCanvas({
         const member = node.employeeId
           ? membersById.get(node.employeeId)
           : undefined;
-        const badge = coordinator
-          ? null
-          : node.displayOrder !== undefined
-            ? String(node.displayOrder)
+        const badge =
+          node.order !== undefined
+            ? String(node.order)
             : node.queueIndex !== undefined
               ? `#${node.queueIndex}`
               : null;
@@ -634,7 +526,13 @@ export function GroupChainTab({ sessionId }: { sessionId: string }) {
   }, [liveSnapshot, derivedSnapshot, lastUser]);
 
   const tree = useMemo(
-    () => (snapshot ? buildChainTree(snapshot) : []),
+    () =>
+      snapshot
+        ? buildGroupChainTree(snapshot, {
+            name: GROUP_ASSISTANT.name,
+            role: GROUP_ASSISTANT.role,
+          })
+        : [],
     [snapshot],
   );
   const layout = useMemo(

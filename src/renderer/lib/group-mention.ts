@@ -8,7 +8,7 @@
  */
 
 import type { GroupMemberSummary } from "@shared/types";
-import { AT_CHARS, isEmailAt } from "../../shared/mention-text.ts";
+import { AT_CHARS, isEmailAt, maskCode } from "../../shared/mention-text.ts";
 
 interface MentionCandidate {
   id: string | null;
@@ -29,7 +29,7 @@ export function resolveGroupMentions(
   members: Pick<GroupMemberSummary, "id" | "name" | "enabled">[],
   assistantName: string | readonly string[],
 ): Array<string | null> | undefined {
-  const body = text ?? "";
+  const body = maskCode(text ?? "");
   if (!body.includes("@") && !body.includes("＠")) return undefined;
 
   const candidates: MentionCandidate[] = members

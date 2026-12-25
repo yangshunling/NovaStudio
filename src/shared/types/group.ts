@@ -110,6 +110,8 @@ export interface GroupChainItem {
   source: GroupChainSource;
   /** 上游：user = 用户；assistant = 通用助手；其他为数字员工 id */
   from: "user" | "assistant" | string;
+  /** 上游发言的实际执行顺序（order）；用户指派没有。用于链路树精确挂载父节点 */
+  fromOrder?: number;
   status: GroupChainItemStatus;
   /** 实际执行顺序（从 1 开始）；仅已执行 / 执行中的项有值 */
   order?: number;
