@@ -36,7 +36,6 @@
   /* 行高量表：无单位，随字号等比缩放。
    * 组件只通过排版角色继承行高，不再散写 leading-*；
    * 徽标 / 紧凑条等确实需要固定行高的场景，才用工具类显式覆盖。 */
-  --c-leading-micro: 1.35;
   --c-leading-caption: 1.45;
   --c-leading-body: 1.55;
   --c-leading-prose: 1.7;
@@ -101,7 +100,6 @@
   --c-panel-bg: transparent;
 
   /* === 布局尺寸 === */
-  --c-layout-sidebar: 208px;
   --c-layout-session-list: 268px;
   --c-layout-workspace: clamp(240px, 28vw, 320px);
   --c-layout-drawer: 560px;
@@ -127,8 +125,6 @@
   --c-layout-chart: 240px;
   /* 聊天区单列最大宽度：空会话入口等单列排版 */
   --c-layout-chat-column: 760px;
-  /* 表单页单列最大宽度：设置 / 新建表单等 */
-  --c-layout-form: 640px;
 
   /* === 间距（皮肤可变层） ===
    *

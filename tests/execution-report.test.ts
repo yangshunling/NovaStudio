@@ -33,14 +33,12 @@ function baseInput(overrides: Partial<ExecutionReportInput> = {}): ExecutionRepo
       "默认模型": "deepseek-flash[1M]",
       "权限模式": "acceptEdits",
     },
-    runtimeDir: "C:\\userdata\\workflow-runs\\run1\\n1-attempt-1",
     prepared: {
       configDir: "C:\\userdata\\workflow-runs\\run1\\n1-attempt-1\\claude-home",
       env: {
         CLAUDE_CONFIG_DIR: "C:\\userdata\\workflow-runs\\run1\\n1-attempt-1\\claude-home",
         ANTHROPIC_API_KEY: "sk-secret-value",
       },
-      envRemove: ["ANTHROPIC_BASE_URL"],
       injected: { mcpServers: ["filesystem"], skills: ["pdf"] },
     },
     invocation: {
@@ -59,7 +57,6 @@ function baseInput(overrides: Partial<ExecutionReportInput> = {}): ExecutionRepo
         CLAUDE_CONFIG_DIR: "C:\\userdata\\workflow-runs\\run1\\n1-attempt-1\\claude-home",
         ANTHROPIC_API_KEY: "sk-secret-value",
       },
-      envRemove: ["ANTHROPIC_BASE_URL"],
       notes: ["prompt 通过 stdin 传入"],
     },
     knowledge: [
@@ -90,7 +87,6 @@ test("执行报告包含配置、注入清单、命令行与结果", () => {
   assert.match(report, /产品文档 — C:\\kb\\product（12 个文件）/);
   assert.match(report, /claude -p --output-format stream-json/);
   assert.match(report, /CLAUDE_CONFIG_DIR=C:\\userdata/);
-  assert.match(report, /ANTHROPIC_BASE_URL/);
   assert.match(report, /成功（exit 0，耗时 1 分 5 秒）/);
   assert.match(report, /你是需求工程师。/);
   assert.match(report, /请分析需求。/);

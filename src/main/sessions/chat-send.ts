@@ -46,13 +46,13 @@ import {
   isGroupMember,
   listGroupMembers,
 } from "../db/repositories/groups";
-import type { DispatchDirective } from "../groups/protocol";
+import { buildCoordinatorReviewPrompt } from "../groups/protocol";
 import {
-  buildCoordinatorReviewPrompt,
   MAX_GROUP_TURNS,
   MAX_MEMBER_REWORKS,
   parseDispatchDirectives,
-} from "../groups/protocol";
+  type DispatchDirective,
+} from "../../shared/group-mentions";
 import { HEADLESS_PERMISSION_MODE } from "../../shared/permission";
 import { t } from "../i18n";
 import {
@@ -633,7 +633,6 @@ export function createChatSender({
         // 沿用渲染层的乐观消息 id（重试轮次不落用户消息，无需传入）
         ...(isFirstTurn && userMessageId ? { userMessageId } : {}),
         ...(turnPrepared.env ? { env: turnPrepared.env } : {}),
-        ...(turnPrepared.envRemove ? { envRemove: turnPrepared.envRemove } : {}),
         extraArgs: turnPrepared.extraArgs,
         ...(turnPrepared.systemPrompt
           ? { opts: { systemPrompt: turnPrepared.systemPrompt } }

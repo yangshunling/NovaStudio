@@ -42,8 +42,6 @@ export interface RunParams {
   opts?: SessionOptions;
   /** 子进程追加环境变量（工作流节点的独立配置目录等） */
   env?: Record<string, string>;
-  /** 子进程需要剔除的环境变量（避免宿主环境污染隔离配置） */
-  envRemove?: string[];
   /** provider 额外命令行参数（工作流节点的 MCP / 会话持久化等） */
   extraArgs?: string[];
   /**

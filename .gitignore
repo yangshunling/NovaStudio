@@ -5,6 +5,7 @@ node_modules/
 out/
 dist/
 release/
+electron.vite.config.*.mjs
 
 # 日志
 *.log

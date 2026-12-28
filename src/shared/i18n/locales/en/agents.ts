@@ -78,7 +78,6 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.connection.apiKeyMissing": "API Key not configured",
   "agents.connection.hideKey": "Hide key",
   "agents.connection.showKey": "Show key",
-  "agents.connection.defaultModel": "Default model",
   "agents.connection.modelPlaceholder": "Select or enter a model name",
   "agents.connection.modelAria": "Default model name",
   "agents.connection.contextAria": "Default model context",
@@ -186,12 +185,10 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.error.canceled": "Canceled",
   "agents.error.baseUrlInvalid": "Base URL is invalid; enter a full http(s) address",
   "agents.error.baseUrlProtocol": "Base URL supports only http / https",
-  "agents.error.positiveInt": "{{label}} must be a positive integer (written to {{envKey}})",
   "agents.error.effortInvalid": "Invalid effort level: {{value}}",
   "agents.error.settingsParseFailed": "~/.claude/settings.json could not be parsed: {{error}}",
   "agents.error.settingsInvalid": "~/.claude/settings.json has an invalid format; write refused",
   "agents.error.unsupportedAgentSettings": "Only the local Claude Code configuration can be edited right now (received: {{agentId}})",
-  "agents.error.apiKeyHelperRequired": "When apiKeyHelper is selected, you must provide a command that outputs the API Key",
   "agents.error.modelsInvalidFormat": "Invalid model list response format",
   "agents.error.modelsMissingData": "Model list response is missing the data array",
   "agents.error.apiKeyRequired": "Enter an API Key before fetching the model list",
@@ -260,7 +257,6 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.runtimeConfig.hidden": "(hidden, length {{length}})",
   "agents.runtimeConfig.readFailed": "Failed to read configuration",
   "agents.invocation.stdinStreamJson": "Task input (stream-json user message; see the \"Task input\" section)",
-  "agents.invocation.stdinPrompt": "Task input (prompt passed via stdin; see the \"Task input\" section)",
   "agents.invocation.promptViaStdinNote": "The prompt is passed via stdin, not as a command-line argument (avoids Windows cmd.exe truncating newlines)",
   "agents.invocation.streamInputNote": "User messages are passed with --input-format stream-json",
   "agents.invocation.interactiveNote": "Interactive tool permissions enabled for this run: --permission-prompt-tool stdio (control responses written back to stdin)",
@@ -272,7 +268,4 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.invocation.effortFromSession": "Effort level from session config: {{effort}} (not written back to settings.json)",
 
   // Main process: config field labels
-  "agents.settings.label.apiTimeout": "API timeout",
-  "agents.settings.label.maxOutputTokens": "Max output tokens",
-  "agents.settings.label.maxThinkingTokens": "Max thinking tokens",
 };

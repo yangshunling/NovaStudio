@@ -204,7 +204,6 @@ function completeOnce(opts: CompleteOptions): Promise<string> {
       ],
       opts.cwd,
       undefined,
-      undefined,
       {
         onData: (chunk) => {
           stdout += chunk;
@@ -409,17 +408,10 @@ export const provider: AgentProvider = {
     if (interactive) args.push("--permission-prompt-tool", "stdio");
 
     /*
-     * stream-json 输入的两种触发条件：
-     * - 带图片：text 格式只能传纯文本，图片必须是 content block
-     * - 交互授权：控制应答要写回 stdin
-     * CLI 要求该输入格式与 stream-json 输出搭配（输出格式本来就是）。
-     */
-    /*
      * 统一使用 stream-json 输入并保持 stdin 打开：
      * 控制应答（权限询问）和中断控制请求（stop_task / interrupt）都要写回
      * 同一根 stdin；收到 result 行后仍由 line-run 关闭 stdin 让 CLI 正常退出。
      */
-    const streamInput = true;
     args.push("--input-format", "stream-json");
 
     // 系统提示词同样是多行文本，写入临时文件后用 --append-system-prompt-file
@@ -439,14 +431,11 @@ export const provider: AgentProvider = {
       command: BIN,
       args: [...args],
       cwd: opts.cwd,
-      stdin: streamInput
-        ? t("agents.invocation.stdinStreamJson")
-        : t("agents.invocation.stdinPrompt"),
+      stdin: t("agents.invocation.stdinStreamJson"),
       env: opts.env,
-      envRemove: opts.envRemove,
       notes: [
         t("agents.invocation.promptViaStdinNote"),
-        streamInput ? t("agents.invocation.streamInputNote") : "",
+        t("agents.invocation.streamInputNote"),
         interactive ? t("agents.invocation.interactiveNote") : "",
         systemPromptFile ? t("agents.invocation.systemPromptNote") : "",
         model
@@ -470,14 +459,11 @@ export const provider: AgentProvider = {
         // prompt 通过 stdin 传入，参数里只剩单行开关与路径，
         // Windows 下由 transport 显式经 cmd.exe 解析 .cmd 入口。
         // stream-json 本身逐行输出，不需要 TTY 也能实时流式。
-        stdin: buildUserInput(opts.prompt, opts.images, streamInput),
-        // stdin 保持打开以支持 control_request；收到 result 行再关闭
-        keepStdinOpen: true,
+        stdin: buildUserInput(opts.prompt, opts.images),
         abortControlLines: buildAbortControlLines,
         onControlMessage: opts.onControl,
         timeoutMs: opts.timeoutMs,
         env: opts.env,
-        envRemove: opts.envRemove,
         // 每次运行新建解码器：它记住本次运行内 tool_use id → 工具名，
         // 让随后到达的 tool_result 能补上工具名。
         // 所有工具（含 Bash 等命令类）都进入事件流，聊天、任务中心与

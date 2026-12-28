@@ -144,7 +144,6 @@ export const workflows: Record<keyof typeof zh, string> = {
   "workflows.report.cwd": "작업 디렉터리: {{cwd}}",
   "workflows.report.stdin": "stdin: {{value}}",
   "workflows.report.extraEnv": "추가 환경 변수:",
-  "workflows.report.removedEnv": "제거된 환경 변수:",
   "workflows.report.notes": "설명:",
   "workflows.report.noInvocation":
     "실제 명령줄을 아직 가져오지 못했습니다: CLI가 시작 전에 실패했거나 provider가 호출 정보를 콜백하지 않았습니다.",
@@ -319,7 +318,6 @@ export const workflows: Record<keyof typeof zh, string> = {
     "{{active}}개 실행 중 · {{awaiting}}개 검토 대기",
   "workflows.list.latestRun": "최근 실행 {{time}}",
   "workflows.list.neverRun": "아직 실행되지 않음",
-  "workflows.list.rightClickHint": "우클릭하여 더 보기",
   "workflows.list.menuMore": "더 많은 작업",
   "workflows.list.emptyTitle": "디지털 직원을 파이프라인으로 연결",
   "workflows.list.emptyDesc":
@@ -388,10 +386,6 @@ export const workflows: Record<keyof typeof zh, string> = {
   "workflows.editor.inspector.collapse": "접기",
   "workflows.editor.inspector.nodeName": "노드 이름",
   "workflows.editor.inspector.executor": "실행자",
-  "workflows.editor.inspector.searchExecutorPlaceholder":
-    "실행자 이름 또는 직책 검색…",
-  "workflows.editor.inspector.searchExecutor": "실행자 검색",
-  "workflows.editor.inspector.noMatchingExecutor": "일치하는 실행자가 없습니다",
   "workflows.editor.inspector.selectExecutor": "실행자 선택",
   "workflows.editor.inspector.employeeMissing":
     "선택한 디지털 직원이 더 이상 존재하지 않습니다. 실행자를 다시 선택해 주세요.",

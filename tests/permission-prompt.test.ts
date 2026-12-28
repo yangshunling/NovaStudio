@@ -32,7 +32,6 @@ const input = await loadModule<typeof import("../src/main/agents/claude/input.ts
 const permission = await loadModule<
   typeof import("../src/main/agents/claude/permission.ts")
 >("permission.ts");
-const shared = await import("../src/shared/permission.ts");
 
 const SESSION = "test-session";
 
@@ -115,27 +114,13 @@ test("permission: result 行标记 closeInput，且事件解码不受影响", ()
 });
 
 test("permission: stream-json 输入在无图片时也输出 NDJSON", () => {
-  assert.equal(input.usesStreamJsonInput(undefined, true), true);
-  const raw = input.buildUserInput("你好", undefined, true);
+  const raw = input.buildUserInput("你好");
   assert.ok(raw.endsWith("\n"));
   assert.equal(raw.trim().split("\n").length, 1);
   assert.deepEqual(JSON.parse(raw), {
     type: "user",
     message: { role: "user", content: [{ type: "text", text: "你好" }] },
   });
-  // 旧路径保持不变
-  assert.equal(input.buildUserInput("你好"), "你好");
-});
-
-test("permission: 只有可能 ask 的模式开启交互", () => {
-  assert.equal(shared.modeMayAsk("default"), true);
-  assert.equal(shared.modeMayAsk("manual"), true);
-  assert.equal(shared.modeMayAsk("auto"), true);
-  assert.equal(shared.modeMayAsk("acceptEdits"), true);
-  assert.equal(shared.modeMayAsk("plan"), false);
-  assert.equal(shared.modeMayAsk("dontAsk"), false);
-  assert.equal(shared.modeMayAsk("bypassPermissions"), false);
-  assert.equal(shared.modeMayAsk("something-new"), false);
 });
 
 test("permission: control_response 的 request_id 位于 response 内部", () => {

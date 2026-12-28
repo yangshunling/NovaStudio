@@ -83,7 +83,6 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.connection.apiKeyMissing": "API Key 未設定",
   "agents.connection.hideKey": "キーを隠す",
   "agents.connection.showKey": "キーを表示",
-  "agents.connection.defaultModel": "デフォルトモデル",
   "agents.connection.modelPlaceholder": "モデル名を選択または入力",
   "agents.connection.modelAria": "デフォルトモデル名",
   "agents.connection.contextAria": "デフォルトモデルのコンテキスト",
@@ -204,15 +203,12 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.error.baseUrlInvalid":
     "Base URL が不正です。完全な http(s) アドレスを入力してください",
   "agents.error.baseUrlProtocol": "Base URL は http / https のみ対応しています",
-  "agents.error.positiveInt": "{{label}} は正の整数である必要があります（{{envKey}} に書き込み）",
   "agents.error.effortInvalid": "無効な推論レベル：{{value}}",
   "agents.error.settingsParseFailed": "~/.claude/settings.json を解析できません：{{error}}",
   "agents.error.settingsInvalid":
     "~/.claude/settings.json の形式が正しくないため書き込みを拒否しました",
   "agents.error.unsupportedAgentSettings":
     "現在は Claude Code のローカル設定のみ編集できます（受信：{{agentId}}）",
-  "agents.error.apiKeyHelperRequired":
-    "apiKeyHelper を選択する場合は、API Key を出力するコマンドを入力する必要があります",
   "agents.error.modelsInvalidFormat": "モデル一覧のレスポンス形式が不正です",
   "agents.error.modelsMissingData": "モデル一覧のレスポンスに data 配列がありません",
   "agents.error.apiKeyRequired": "モデル一覧を取得する前に API Key を入力してください",
@@ -299,8 +295,6 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.runtimeConfig.readFailed": "設定の読み込みに失敗しました",
   "agents.invocation.stdinStreamJson":
     "タスク入力（stream-json ユーザーメッセージ。内容は「タスク入力」セクションを参照）",
-  "agents.invocation.stdinPrompt":
-    "タスク入力（prompt は stdin で渡され、内容は「タスク入力」セクションを参照）",
   "agents.invocation.promptViaStdinNote":
     "prompt は stdin で渡され、コマンドライン引数には含まれません（Windows cmd.exe での改行の切り詰めを回避）",
   "agents.invocation.streamInputNote": "--input-format stream-json でユーザーメッセージを渡します",
@@ -318,7 +312,4 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.invocation.effortFromSession": "推論レベルはセッション設定から：{{effort}}（settings.json には書き戻しません）",
 
   // メインプロセス：設定フィールドラベル
-  "agents.settings.label.apiTimeout": "API タイムアウト",
-  "agents.settings.label.maxOutputTokens": "最大出力 token",
-  "agents.settings.label.maxThinkingTokens": "最大思考 token",
 };

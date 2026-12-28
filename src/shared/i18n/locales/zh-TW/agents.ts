@@ -78,7 +78,6 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.connection.apiKeyMissing": "未設定 API Key",
   "agents.connection.hideKey": "隱藏金鑰",
   "agents.connection.showKey": "顯示金鑰",
-  "agents.connection.defaultModel": "預設模型",
   "agents.connection.modelPlaceholder": "選擇或輸入模型名稱",
   "agents.connection.modelAria": "預設模型名稱",
   "agents.connection.contextAria": "預設模型上下文",
@@ -186,12 +185,10 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.error.canceled": "已取消",
   "agents.error.baseUrlInvalid": "Base URL 不是合法位址，請填寫完整的 http(s) 位址",
   "agents.error.baseUrlProtocol": "Base URL 只支援 http / https",
-  "agents.error.positiveInt": "{{label}} 必須是正整數（寫入 {{envKey}}）",
   "agents.error.effortInvalid": "無效的推理檔位：{{value}}",
   "agents.error.settingsParseFailed": "~/.claude/settings.json 無法解析：{{error}}",
   "agents.error.settingsInvalid": "~/.claude/settings.json 格式不正確，已拒絕寫入",
   "agents.error.unsupportedAgentSettings": "目前僅支援編輯 Claude Code 的本機設定（收到：{{agentId}}）",
-  "agents.error.apiKeyHelperRequired": "選擇 apiKeyHelper 時必須填寫輸出 API Key 的命令",
   "agents.error.modelsInvalidFormat": "模型清單回應格式不正確",
   "agents.error.modelsMissingData": "模型清單回應缺少 data 陣列",
   "agents.error.apiKeyRequired": "請先填寫 API Key，再取得模型清單",
@@ -260,7 +257,6 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.runtimeConfig.hidden": "（已隱藏，長度 {{length}}）",
   "agents.runtimeConfig.readFailed": "設定讀取失敗",
   "agents.invocation.stdinStreamJson": "任務輸入（stream-json 使用者訊息；內容見「任務輸入」章節）",
-  "agents.invocation.stdinPrompt": "任務輸入（prompt 透過 stdin 傳入，內容見「任務輸入」章節）",
   "agents.invocation.promptViaStdinNote": "prompt 透過 stdin 傳入，不在命令列參數中（避免 Windows cmd.exe 截斷換行）",
   "agents.invocation.streamInputNote": "使用 --input-format stream-json 傳入使用者訊息",
   "agents.invocation.interactiveNote": "本輪啟用互動式工具授權：--permission-prompt-tool stdio（控制回應寫回 stdin）",
@@ -272,7 +268,4 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.invocation.effortFromSession": "推理檔位來自工作階段設定：{{effort}}（不寫回 settings.json）",
 
   // 主程序：設定欄位標籤
-  "agents.settings.label.apiTimeout": "API 逾時",
-  "agents.settings.label.maxOutputTokens": "最大輸出 token",
-  "agents.settings.label.maxThinkingTokens": "最大思考 token",
 };

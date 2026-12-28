@@ -78,7 +78,6 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.connection.apiKeyMissing": "API Key no configurada",
   "agents.connection.hideKey": "Ocultar clave",
   "agents.connection.showKey": "Mostrar clave",
-  "agents.connection.defaultModel": "Modelo predeterminado",
   "agents.connection.modelPlaceholder": "Selecciona o introduce un nombre de modelo",
   "agents.connection.modelAria": "Nombre del modelo predeterminado",
   "agents.connection.contextAria": "Contexto del modelo predeterminado",
@@ -186,12 +185,10 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.error.canceled": "Cancelado",
   "agents.error.baseUrlInvalid": "La Base URL no es válida; introduce una dirección http(s) completa",
   "agents.error.baseUrlProtocol": "La Base URL solo admite http / https",
-  "agents.error.positiveInt": "{{label}} debe ser un entero positivo (se escribe en {{envKey}})",
   "agents.error.effortInvalid": "Nivel de esfuerzo no válido: {{value}}",
   "agents.error.settingsParseFailed": "No se pudo analizar ~/.claude/settings.json: {{error}}",
   "agents.error.settingsInvalid": "~/.claude/settings.json tiene un formato no válido; escritura denegada",
   "agents.error.unsupportedAgentSettings": "Por ahora solo se puede editar la configuración local de Claude Code (recibido: {{agentId}})",
-  "agents.error.apiKeyHelperRequired": "Si se selecciona apiKeyHelper, debes proporcionar un comando que genere la API Key",
   "agents.error.modelsInvalidFormat": "Formato de respuesta de la lista de modelos no válido",
   "agents.error.modelsMissingData": "La respuesta de la lista de modelos carece del arreglo data",
   "agents.error.apiKeyRequired": "Introduce una API Key antes de obtener la lista de modelos",
@@ -260,7 +257,6 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.runtimeConfig.hidden": "(oculto, longitud {{length}})",
   "agents.runtimeConfig.readFailed": "No se pudo leer la configuración",
   "agents.invocation.stdinStreamJson": "Entrada de la tarea (mensaje de usuario stream-json; consulta la sección \"Entrada de la tarea\")",
-  "agents.invocation.stdinPrompt": "Entrada de la tarea (prompt pasado mediante stdin; consulta la sección \"Entrada de la tarea\")",
   "agents.invocation.promptViaStdinNote": "El prompt se pasa mediante stdin, no como argumento de la línea de comandos (evita que Windows cmd.exe trunque los saltos de línea)",
   "agents.invocation.streamInputNote": "Los mensajes de usuario se pasan con --input-format stream-json",
   "agents.invocation.interactiveNote": "Permisos interactivos de herramientas habilitados para esta ejecución: --permission-prompt-tool stdio (las respuestas de control se escriben de vuelta en stdin)",
@@ -272,7 +268,4 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.invocation.effortFromSession": "Nivel de esfuerzo de la sesión: {{effort}} (no se escribe en settings.json)",
 
   // Main process: config field labels
-  "agents.settings.label.apiTimeout": "Tiempo de espera de API",
-  "agents.settings.label.maxOutputTokens": "Tokens de salida máximos",
-  "agents.settings.label.maxThinkingTokens": "Tokens de razonamiento máximos",
 };

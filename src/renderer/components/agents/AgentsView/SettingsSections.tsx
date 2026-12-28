@@ -47,8 +47,6 @@ export function SettingsSections({
   patchDefaultModel,
   showKey,
   onToggleShowKey,
-  opening,
-  handleOpenConfig,
   upgrade,
 }: {
   selected: AgentInfo;
@@ -62,8 +60,6 @@ export function SettingsSections({
   patchDefaultModel: (patch: Partial<AgentModelEntry>) => void;
   showKey: boolean;
   onToggleShowKey: () => void;
-  opening: boolean;
-  handleOpenConfig: () => Promise<void>;
   upgrade: ReturnType<typeof useAgentUpgrade>;
 }) {
   const t = useT();
@@ -235,27 +231,14 @@ export function SettingsSections({
         description={t("agents.file.desc")}
         icon={FolderOpen}
       >
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-input-bg px-3 py-2.5 ui-type-sub text-text-muted">
-          <FolderOpen className="h-3.5 w-3.5 shrink-0" />
-          <span className="min-w-0 flex-1 break-all ui-type-code-sm">
+        <div className="ui-ring flex h-control items-center gap-2 rounded-input bg-input-bg px-inset">
+          <FolderOpen className="h-3.5 w-3.5 shrink-0 text-text-muted" />
+          <span
+            title={settings.settingsPath}
+            className="min-w-0 flex-1 select-text truncate ui-type-code-sm text-text"
+          >
             {settings.settingsPath}
           </span>
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={handleOpenConfig}
-            disabled={opening}
-            className="text-accent"
-            icon={
-              opening ? (
-                <Spinner className="h-3.5 w-3.5" />
-              ) : (
-                <FolderOpen className="h-3.5 w-3.5" />
-              )
-            }
-          >
-            {t("agents.file.openDir")}
-          </Button>
         </div>
         <p className="mt-2 ui-type-sub text-text-muted">
           {settings.exists

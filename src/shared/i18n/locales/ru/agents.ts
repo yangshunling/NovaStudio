@@ -78,7 +78,6 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.connection.apiKeyMissing": "API Key не настроен",
   "agents.connection.hideKey": "Скрыть ключ",
   "agents.connection.showKey": "Показать ключ",
-  "agents.connection.defaultModel": "Модель по умолчанию",
   "agents.connection.modelPlaceholder": "Выберите или введите имя модели",
   "agents.connection.modelAria": "Имя модели по умолчанию",
   "agents.connection.contextAria": "Контекст модели по умолчанию",
@@ -186,12 +185,10 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.error.canceled": "Отменено",
   "agents.error.baseUrlInvalid": "Недопустимый Base URL; укажите полный адрес http(s)",
   "agents.error.baseUrlProtocol": "Base URL поддерживает только http / https",
-  "agents.error.positiveInt": "{{label}} должно быть положительным целым числом (записывается в {{envKey}})",
   "agents.error.effortInvalid": "Недопустимый уровень усилия: {{value}}",
   "agents.error.settingsParseFailed": "Не удалось разобрать ~/.claude/settings.json: {{error}}",
   "agents.error.settingsInvalid": "~/.claude/settings.json имеет недопустимый формат; запись отклонена",
   "agents.error.unsupportedAgentSettings": "Сейчас можно редактировать только локальную конфигурацию Claude Code (получено: {{agentId}})",
-  "agents.error.apiKeyHelperRequired": "Если выбран apiKeyHelper, необходимо указать команду, выводящую API Key",
   "agents.error.modelsInvalidFormat": "Недопустимый формат ответа со списком моделей",
   "agents.error.modelsMissingData": "В ответе со списком моделей отсутствует массив data",
   "agents.error.apiKeyRequired": "Введите API Key перед получением списка моделей",
@@ -260,7 +257,6 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.runtimeConfig.hidden": "(скрыто, длина {{length}})",
   "agents.runtimeConfig.readFailed": "Не удалось прочитать конфигурацию",
   "agents.invocation.stdinStreamJson": "Входные данные задачи (пользовательское сообщение stream-json; см. раздел «Входные данные задачи»)",
-  "agents.invocation.stdinPrompt": "Входные данные задачи (промпт передан через stdin; см. раздел «Входные данные задачи»)",
   "agents.invocation.promptViaStdinNote": "Промпт передаётся через stdin, а не аргументом командной строки (чтобы Windows cmd.exe не обрезал переводы строк)",
   "agents.invocation.streamInputNote": "Пользовательские сообщения передаются с --input-format stream-json",
   "agents.invocation.interactiveNote": "Для этого запуска включены интерактивные разрешения инструментов: --permission-prompt-tool stdio (ответы управления записываются обратно в stdin)",
@@ -272,7 +268,4 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.invocation.effortFromSession": "Уровень усилия из настроек сессии: {{effort}} (не записывается в settings.json)",
 
   // Главный процесс: подписи полей конфигурации
-  "agents.settings.label.apiTimeout": "Тайм-аут API",
-  "agents.settings.label.maxOutputTokens": "Макс. выходных токенов",
-  "agents.settings.label.maxThinkingTokens": "Макс. токенов рассуждения",
 };

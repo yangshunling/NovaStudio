@@ -76,7 +76,6 @@ export const agents = {
   "agents.connection.apiKeyMissing": "未配置 API Key",
   "agents.connection.hideKey": "隐藏密钥",
   "agents.connection.showKey": "显示密钥",
-  "agents.connection.defaultModel": "默认模型",
   "agents.connection.modelPlaceholder": "选择或输入模型名",
   "agents.connection.modelAria": "默认模型名称",
   "agents.connection.contextAria": "默认模型上下文",
@@ -184,12 +183,10 @@ export const agents = {
   "agents.error.canceled": "已取消",
   "agents.error.baseUrlInvalid": "Base URL 不是合法地址，请填写完整的 http(s) 地址",
   "agents.error.baseUrlProtocol": "Base URL 只支持 http / https",
-  "agents.error.positiveInt": "{{label}} 必须是正整数（写入 {{envKey}}）",
   "agents.error.effortInvalid": "无效的推理档位：{{value}}",
   "agents.error.settingsParseFailed": "~/.claude/settings.json 无法解析：{{error}}",
   "agents.error.settingsInvalid": "~/.claude/settings.json 格式不正确，已拒绝写入",
   "agents.error.unsupportedAgentSettings": "当前仅支持编辑 Claude Code 的本机配置（收到：{{agentId}}）",
-  "agents.error.apiKeyHelperRequired": "选择 apiKeyHelper 时必须填写输出 API Key 的命令",
   "agents.error.modelsInvalidFormat": "模型列表响应格式不正确",
   "agents.error.modelsMissingData": "模型列表响应缺少 data 数组",
   "agents.error.apiKeyRequired": "请先填写 API Key，再获取模型列表",
@@ -258,7 +255,6 @@ export const agents = {
   "agents.runtimeConfig.hidden": "（已隐藏，长度 {{length}}）",
   "agents.runtimeConfig.readFailed": "配置读取失败",
   "agents.invocation.stdinStreamJson": "任务输入（stream-json 用户消息；内容见「任务输入」章节）",
-  "agents.invocation.stdinPrompt": "任务输入（prompt 通过 stdin 传入，内容见「任务输入」章节）",
   "agents.invocation.promptViaStdinNote": "prompt 通过 stdin 传入，不在命令行参数中（避免 Windows cmd.exe 截断换行）",
   "agents.invocation.streamInputNote": "使用 --input-format stream-json 传入用户消息",
   "agents.invocation.interactiveNote": "本轮启用交互式工具授权：--permission-prompt-tool stdio（控制应答写回 stdin）",
@@ -270,7 +266,4 @@ export const agents = {
   "agents.invocation.effortFromSession": "推理档位来自会话配置：{{effort}}（不写回 settings.json）",
 
   // 主进程：配置字段标签
-  "agents.settings.label.apiTimeout": "API 超时",
-  "agents.settings.label.maxOutputTokens": "最大输出 token",
-  "agents.settings.label.maxThinkingTokens": "最大思考 token",
 } as const;

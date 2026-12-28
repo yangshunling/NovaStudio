@@ -22,6 +22,12 @@ const parse = (await import(
   `data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString("base64")}`
 )) as typeof import("../src/main/agents/claude/parse.ts");
 
+/** 事件版解码器：只关心事件，忽略会话 id 与控制帧信息 */
+function createDecoder(options?: Parameters<typeof parse.createStreamDecoder>[0]) {
+  const decodeLine = parse.createStreamDecoder(options);
+  return (line: string) => decodeLine(line)?.event ?? null;
+}
+
 const SESSION = "test-session";
 
 function line(obj: unknown): string {
@@ -66,7 +72,7 @@ function messageStop(): string {
 
 /** 按解码 → 合并的真实链路累积成一条 assistant 消息的内容 */
 function reduce(lines: string[]): AgentEvent[] {
-  const decoder = parse.createDecoder();
+  const decoder = createDecoder();
   let content: AgentEvent[] = [];
   for (const input of lines) {
     const decoded = decoder(input);
@@ -144,7 +150,7 @@ test("Bash 等命令类工具同样进入消息流，正文既不重复也不丢
 });
 
 test("API 错误 assistant 事件解码成 error，而不是普通正文", () => {
-  const decoder = parse.createDecoder();
+  const decoder = createDecoder();
   const event = decoder(
     line({
       type: "assistant",
@@ -166,7 +172,7 @@ test("API 错误 assistant 事件解码成 error，而不是普通正文", () =>
 });
 
 test("API 错误没有正文时用 error 字段兜底", () => {
-  const decoder = parse.createDecoder();
+  const decoder = createDecoder();
   const event = decoder(
     line({
       type: "assistant",
@@ -208,7 +214,7 @@ test("tool_result 里的图片块转成 images，文本仍保留", () => {
 });
 
 test("system api_error 解码为 error", () => {
-  const decoder = parse.createDecoder();
+  const decoder = createDecoder();
   const event = decoder(
     line({
       type: "system",
@@ -223,7 +229,7 @@ test("system api_error 解码为 error", () => {
 });
 
 test("system informational 按 level 解码为 warning", () => {
-  const decoder = parse.createDecoder();
+  const decoder = createDecoder();
   const event = decoder(
     line({
       type: "system",
@@ -260,7 +266,7 @@ test("同一段内的增量仍由 message_end 收敛，不产生重复", () => {
 });
 
 test("result 行解析出本轮 token 用量与上下文窗口", () => {
-  const decoder = parse.createDecoder();
+  const decoder = createDecoder();
   const event = decoder(
     line({
       type: "result",
@@ -294,7 +300,7 @@ test("result 行解析出本轮 token 用量与上下文窗口", () => {
 });
 
 test("message_start 解析出单次 API 调用的上下文快照", () => {
-  const decoder = parse.createDecoder();
+  const decoder = createDecoder();
   const event = decoder(
     line({
       type: "stream_event",
@@ -325,7 +331,7 @@ test("message_start 解析出单次 API 调用的上下文快照", () => {
 });
 
 test("assistant 消息解析出单次 API 调用的上下文快照", () => {
-  const decoder = parse.createDecoder();
+  const decoder = createDecoder();
   const event = decoder(
     line({
       type: "assistant",
@@ -357,7 +363,7 @@ test("assistant 消息解析出单次 API 调用的上下文快照", () => {
 });
 
 test("失败的 result 同时上报 error 与 usage", () => {
-  const decoder = parse.createDecoder();
+  const decoder = createDecoder();
   const events = decoder(
     line({
       type: "result",
@@ -379,7 +385,7 @@ test("失败的 result 同时上报 error 与 usage", () => {
 });
 
 test("失败的 result 也收敛已累积的正文块", () => {
-  const decoder = parse.createDecoder();
+  const decoder = createDecoder();
   // 累积一段正文（尚未收到 message_stop）
   decoder(
     assistant([{ type: "text", text: "部分正文" }], "m2"),
@@ -406,7 +412,7 @@ test("失败的 result 也收敛已累积的正文块", () => {
 });
 
 test("缺少 usage 的 result 不产生用量事件", () => {
-  const decoder = parse.createDecoder();
+  const decoder = createDecoder();
   const event = decoder(
     line({ type: "result", subtype: "success", session_id: SESSION }),
   );
@@ -419,7 +425,7 @@ test("缺少 usage 的 result 不产生用量事件", () => {
 // ============================================================================
 
 test("Agent 工具调用归为 subagent 分类，target 取任务描述", () => {
-  const decoder = parse.createDecoder();
+  const decoder = createDecoder();
   const event = decoder(
     assistant([
       {
@@ -444,7 +450,7 @@ test("Agent 工具调用归为 subagent 分类，target 取任务描述", () => 
 test("Agent 异步回执携带 tool_use_result：产出 running 状态与 agentId", () => {
   const decoder = (() => {
     // 先注册工具名（模拟同一条流里先到 tool_use 再到回执）
-    const d = parse.createDecoder();
+    const d = createDecoder();
     d(
       assistant([
         {
@@ -495,7 +501,7 @@ test("Agent 异步回执携带 tool_use_result：产出 running 状态与 agentI
 });
 
 test("system task_started / task_notification 解码为 subagent_status", () => {
-  const decoder = parse.createDecoder();
+  const decoder = createDecoder();
   const started = decoder(
     line({
       type: "system",
@@ -532,7 +538,7 @@ test("system task_started / task_notification 解码为 subagent_status", () => 
 });
 
 test("task-notification 文本作为 user 消息时解码成状态，而不是用户正文", () => {
-  const decoder = parse.createDecoder();
+  const decoder = createDecoder();
   const event = decoder(
     line({
       type: "user",
@@ -552,7 +558,7 @@ test("task-notification 文本作为 user 消息时解码成状态，而不是�
 });
 
 test("带 parent_tool_use_id 的子代理消息包装为 subagent_event，不进入主正文", () => {
-  const decoder = parse.createDecoder();
+  const decoder = createDecoder();
   const event = decoder(
     assistant(
       [{ type: "text", text: "子代理在思考" }],

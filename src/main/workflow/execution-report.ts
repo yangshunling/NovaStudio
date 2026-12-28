@@ -60,7 +60,6 @@ export interface ExecutionReportInput {
   prepared: {
     configDir?: string | null;
     env?: Record<string, string>;
-    envRemove?: string[];
     extraArgs?: string[];
     injected?: { mcpServers: string[]; skills: string[] };
   } | null;
@@ -329,10 +328,6 @@ export function buildExecutionReport(
       t("workflows.report.extraEnv"),
       "",
       bullets(envLines, none),
-      "",
-      t("workflows.report.removedEnv"),
-      "",
-      bullets(invocation.envRemove ?? [], none),
       "",
     );
 

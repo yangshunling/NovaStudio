@@ -129,22 +129,14 @@ export function createLineBuffer() {
   };
 }
 
-/**
- * 合并宿主环境与本次覆盖值，并剔除需要屏蔽的键。
- *
- * `envRemove` 必须最后生效：否则 process.env 里的同名变量会在展开时
- * 重新出现，覆盖节点自己的隔离配置。
- */
+/** 合并宿主环境与本次覆盖值 */
 function buildEnv(
   overrides: Record<string, string> | undefined,
-  remove: string[] | undefined,
 ): Record<string, string> {
-  const env: Record<string, string> = {
+  return {
     ...(process.env as Record<string, string>),
     ...overrides,
   };
-  for (const key of remove ?? []) delete env[key];
-  return env;
 }
 
 /**
@@ -201,7 +193,6 @@ export function spawnChild(
   args: string[],
   cwd: string,
   envOverrides: Record<string, string> | undefined,
-  envRemove: string[] | undefined,
   handlers: TransportHandlers,
 ): Transport {
   const win = process.platform === "win32";
@@ -221,7 +212,7 @@ export function spawnChild(
   const child = spawn(file, argv, {
     cwd,
     windowsHide: true,
-    env: buildEnv(envOverrides, envRemove),
+    env: buildEnv(envOverrides),
     ...(win ? { windowsVerbatimArguments: true } : {}),
   });
 

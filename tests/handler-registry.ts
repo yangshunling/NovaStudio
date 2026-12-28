@@ -7,12 +7,13 @@
  * - 这里登记了契约里不存在的通道：多余属性报错；
  * - 重复登记同一通道：对象字面量重复属性报错。
  *
- * 本文件只有类型导入、不依赖 Electron，可被 node --test 直接加载。
- * tests/ipc-contract.test.ts 会把它与契约通道表、handler 源码中的
- * `handle()` 调用、registered 入口以及 preload / renderer 调用逐项核对。
+ * 只供测试使用（不参与生产运行），只有类型导入、不依赖 Electron，
+ * 可被 node --test 直接加载。tests/ipc-contract.test.ts 会把它与契约通道表、
+ * handler 源码中的 `handle()` 调用、registered 入口以及 preload / renderer
+ * 调用逐项核对。
  */
 
-import type { IpcInvokeChannel } from "../../shared/contracts/ipc";
+import type { IpcInvokeChannel } from "../src/shared/contracts/ipc.ts";
 
 export const HANDLER_REGISTRY = {
   "agent:detect": "agent",

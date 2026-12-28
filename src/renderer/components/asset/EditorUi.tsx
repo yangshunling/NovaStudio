@@ -13,8 +13,6 @@ import { useT } from "../../i18n";
 
 /** 编辑器文本域的默认最小高度 */
 const EDITOR_MIN_HEIGHT_CLASS = "min-h-[300px]";
-/** 抽屉内文档编辑器的最小高度 */
-export const EDITOR_DRAWER_MIN_HEIGHT_CLASS = "min-h-[420px]";
 
 /**
  * 编辑器顶部：左侧说明，右侧保存按钮。

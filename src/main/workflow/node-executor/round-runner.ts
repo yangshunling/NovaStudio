@@ -209,7 +209,6 @@ export async function runRound(
       employeeId: employee?.id ?? null,
       opts: chain.systemPrompt ? { systemPrompt: chain.systemPrompt } : {},
       env: chain.prepared.env,
-      envRemove: chain.prepared.envRemove,
       extraArgs: chain.prepared.extraArgs,
       // 用户消息一落库就记下本轮起点：运行中查看详情时也能正确切分轮次
       onUserMessage: (messageId) => {

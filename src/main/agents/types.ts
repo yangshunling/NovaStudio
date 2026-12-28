@@ -46,8 +46,6 @@ export interface AgentInvocationInfo {
   stdin?: string;
   /** 本次额外注入的环境变量（已脱敏由宿主负责） */
   env?: Record<string, string>;
-  /** 本次移除的环境变量名 */
-  envRemove?: string[];
   /** 无法体现在命令行中的说明 */
   notes?: string[];
 }
@@ -75,11 +73,6 @@ export interface RunOptions {
    * 工作流节点用它注入独立的 CLAUDE_CONFIG_DIR，普通会话不传。
    */
   env?: Record<string, string>;
-  /**
-   * 本次子进程需要剔除的环境变量。
-   * 用于工作流节点：避免宿主进程里的接入变量覆盖节点自己的配置。
-   */
-  envRemove?: string[];
   /** provider 额外拼到命令行末尾的参数（例如 --mcp-config / --no-session-persistence） */
   extraArgs?: string[];
   /**
@@ -138,13 +131,6 @@ export interface AgentRunInput {
   mode: "workflow" | "chat";
   sessionId: string;
   cwd: string;
-  /**
-   * 本次运行专用的可写临时目录（工作流节点使用）。
-   *
-   * Claude provider 已改用员工常驻运行时目录（与聊天共用），不再使用它；
-   * 保留该字段供其它 provider 放临时配置投影，运行结束由宿主删除。
-   */
-  runtimeDir?: string;
   /** 工作流节点绑定的数字员工 */
   employee?: DigitalEmployee;
   /** 宿主内部注入的运行参数（如工作流系统提示词） */
@@ -156,7 +142,6 @@ export interface PreparedAgentRun {
   /** 本次运行使用的 CLI 配置目录；null / undefined 表示使用 CLI 默认目录 */
   configDir?: string | null;
   env?: Record<string, string>;
-  envRemove?: string[];
   extraArgs?: string[];
   warnings?: string[];
   /** 本次实际注入的资产清单；供运行产物展示“加载了什么” */

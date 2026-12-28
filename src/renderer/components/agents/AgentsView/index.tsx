@@ -62,7 +62,6 @@ export function AgentsView() {
   const [saveState, setSaveState] = useState<
     "idle" | "saving" | "saved" | "error"
   >("saved");
-  const [opening, setOpening] = useState(false);
   const [showKey, setShowKey] = useState(false);
   /** 始终读取最新表单 / 已落盘快照，避免回调闭包过期 */
   const formRef = useRef<FormState | null>(null);
@@ -207,23 +206,6 @@ export function AgentsView() {
     const ok = await copyText(selected.installCommand);
     if (ok) toast.success(t("agents.toast.installCommandCopied"));
     else toast.error(t("agents.toast.copyFailed"));
-  };
-
-  const handleOpenConfig = async () => {
-    if (!selected) return;
-    if (!selected.configPath && !settings?.settingsPath) {
-      toast.error(t("agents.toast.noConfigDir"));
-      return;
-    }
-    setOpening(true);
-    try {
-      const opened = await ipc.openAgentConfigDir(selected.id);
-      if (!opened) toast.error(t("agents.toast.configDirFailed"));
-    } catch (err) {
-      toast.error(toMessage(err));
-    } finally {
-      setOpening(false);
-    }
   };
 
   const handleReload = async () => {
@@ -499,8 +481,6 @@ export function AgentsView() {
                     patchDefaultModel={patchDefaultModel}
                     showKey={showKey}
                     onToggleShowKey={() => setShowKey((value) => !value)}
-                    opening={opening}
-                    handleOpenConfig={handleOpenConfig}
                     upgrade={upgrade}
                   />
                 </>

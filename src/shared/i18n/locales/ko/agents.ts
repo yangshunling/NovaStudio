@@ -81,7 +81,6 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.connection.apiKeyMissing": "API Key 미설정",
   "agents.connection.hideKey": "키 숨기기",
   "agents.connection.showKey": "키 표시",
-  "agents.connection.defaultModel": "기본 모델",
   "agents.connection.modelPlaceholder": "모델명 선택 또는 입력",
   "agents.connection.modelAria": "기본 모델명",
   "agents.connection.contextAria": "기본 모델 컨텍스트",
@@ -192,12 +191,10 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.error.canceled": "취소됨",
   "agents.error.baseUrlInvalid": "Base URL이 올바른 주소가 아닙니다. 전체 http(s) 주소를 입력하세요",
   "agents.error.baseUrlProtocol": "Base URL은 http / https만 지원합니다",
-  "agents.error.positiveInt": "{{label}}은(는) 양의 정수여야 합니다 ({{envKey}}에 기록)",
   "agents.error.effortInvalid": "잘못된 추론 수준: {{value}}",
   "agents.error.settingsParseFailed": "~/.claude/settings.json을 파싱할 수 없습니다: {{error}}",
   "agents.error.settingsInvalid": "~/.claude/settings.json 형식이 올바르지 않아 쓰기를 거부했습니다",
   "agents.error.unsupportedAgentSettings": "현재는 Claude Code의 로컬 설정만 편집할 수 있습니다 (수신: {{agentId}})",
-  "agents.error.apiKeyHelperRequired": "apiKeyHelper를 선택하면 API Key를 출력하는 명령을 입력해야 합니다",
   "agents.error.modelsInvalidFormat": "모델 목록 응답 형식이 올바르지 않습니다",
   "agents.error.modelsMissingData": "모델 목록 응답에 data 배열이 없습니다",
   "agents.error.apiKeyRequired": "모델 목록을 가져오기 전에 API Key를 입력하세요",
@@ -270,7 +267,6 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.runtimeConfig.hidden": "(숨김, 길이 {{length}})",
   "agents.runtimeConfig.readFailed": "설정 읽기 실패",
   "agents.invocation.stdinStreamJson": "작업 입력 (stream-json 사용자 메시지; 내용은 「작업 입력」 장 참조)",
-  "agents.invocation.stdinPrompt": "작업 입력 (prompt가 stdin으로 전달됨; 내용은 「작업 입력」 장 참조)",
   "agents.invocation.promptViaStdinNote": "prompt는 명령줄 인수가 아닌 stdin으로 전달됩니다 (Windows cmd.exe의 줄바꿈 잘림 방지)",
   "agents.invocation.streamInputNote": "--input-format stream-json으로 사용자 메시지 전달",
   "agents.invocation.interactiveNote":
@@ -283,7 +279,4 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.invocation.effortFromSession": "세션 설정의 추론 수준: {{effort}} (settings.json에 기록하지 않음)",
 
   // 메인 프로세스: 설정 필드 레이블
-  "agents.settings.label.apiTimeout": "API 타임아웃",
-  "agents.settings.label.maxOutputTokens": "최대 출력 token",
-  "agents.settings.label.maxThinkingTokens": "최대 사고 token",
 } as const;

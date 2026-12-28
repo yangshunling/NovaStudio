@@ -332,7 +332,6 @@ export function createIssueRunner(
       employeeId: employee?.id ?? null,
       shouldCancel: () => stopped || stopping.has(issue.id),
       ...(run.env ? { env: run.env } : {}),
-      ...(run.envRemove ? { envRemove: run.envRemove } : {}),
       extraArgs: run.extraArgs,
       ...(run.systemPrompt
         ? { opts: { systemPrompt: run.systemPrompt } }

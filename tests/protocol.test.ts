@@ -60,24 +60,19 @@ function runNode(
         args: [process.execPath, "-e", script, ...(options.extraArgs ?? [])],
         cwd: process.cwd(),
         timeoutMs: 8000,
-        extractSessionId(line) {
+        decodeLine(line) {
+          let sessionId: string | null = null;
           try {
             const obj = JSON.parse(line) as { session_id?: unknown };
-            return typeof obj.session_id === "string" ? obj.session_id : null;
+            if (typeof obj.session_id === "string") sessionId = obj.session_id;
+            const event = options.decode
+              ? options.decode(line)
+              : { type: "text", content: "decoded" };
+            return { sessionId, event };
           } catch {
             return null;
           }
         },
-        decode:
-          options.decode ??
-          ((line) => {
-            try {
-              JSON.parse(line);
-              return { type: "text", content: "decoded" };
-            } catch {
-              return null;
-            }
-          }),
       },
       {
         onEvent(event) {
@@ -162,7 +157,7 @@ test("进程已 exit 但孙进程持有管道时，500ms 兜底收尾", async ()
 });
 
 test("result 错误子类型会上报为 error", () => {
-  const decoder = parse.createDecoder(false);
+  const decoder = parse.createStreamDecoder();
   const event = decoder(
     JSON.stringify({
       type: "result",
@@ -170,7 +165,7 @@ test("result 错误子类型会上报为 error", () => {
       is_error: true,
       errors: ["No conversation found with session ID: abc"],
     }),
-  );
+  )?.event;
   assert.deepEqual(event, {
     type: "error",
     message: "No conversation found with session ID: abc",
@@ -192,9 +187,10 @@ test("识别 resume 失效文案（用于清空旧会话引用）", () => {
 });
 
 test("result 成功子类型不产生事件", () => {
-  const decoder = parse.createDecoder(false);
+  const decoder = parse.createStreamDecoder();
   assert.equal(
-    decoder(JSON.stringify({ type: "result", subtype: "success", is_error: false })),
+    decoder(JSON.stringify({ type: "result", subtype: "success", is_error: false }))?.event ??
+      null,
     null,
   );
 });
@@ -241,7 +237,6 @@ test("line-run: 中断时经 stdin 通知子代理停止，进程优雅退出而
       args: [process.execPath, file],
       cwd: process.cwd(),
       timeoutMs: 8000,
-      extractSessionId: () => null,
       decodeLine(line) {
         try {
           const obj = JSON.parse(line) as { kind?: string; id?: string };
@@ -261,7 +256,6 @@ test("line-run: 中断时经 stdin 通知子代理停止，进程优雅退出而
         }
         return null;
       },
-      decode: () => null,
       abortControlLines(taskIds) {
         seenTaskIds = taskIds;
         return [
