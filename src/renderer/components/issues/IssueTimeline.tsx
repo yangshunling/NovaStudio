@@ -6,7 +6,7 @@
  * 展开该次执行过程；打开后实时订阅 issues:event 增量更新。
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   AlertCircle,
@@ -31,11 +31,8 @@ import {
   type IssueEventChange,
   type IssueEventType,
 } from "@shared/types";
-import { formatDateTime, pad2 } from "@shared/time";
-import { ipc } from "../../lib/ipc";
+import { formatDateTime } from "@shared/time";
 import { cn } from "../../lib/cn";
-import { toMessage } from "../../lib/utils";
-import { useIpcSubscription } from "../../hooks/useIpcSubscription";
 import { useEmployeesStore } from "../../stores/employees";
 import { GROUP_ASSISTANT } from "../../lib/default-assistant";
 import { EmployeeAvatar } from "../employees/EmployeeAvatar";
@@ -47,8 +44,8 @@ import {
   buildRunStarts,
   eventHasContent,
   executionSessionIdFor,
+  formatDurationMs,
   isLiveStartEvent,
-  mergeEvents,
 } from "./issueTimelineHelpers";
 import { useT } from "../../i18n";
 
@@ -135,16 +132,6 @@ function eventTitleKey(event: IssueEvent): TranslationKey {
     case "verified":
       return "issues.timeline.verified";
   }
-}
-
-function formatDurationMs(durationMs: number): string {
-  const total = Math.max(0, Math.floor(durationMs / 1000));
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const seconds = total % 60;
-  return hours > 0
-    ? `${hours}:${pad2(minutes)}:${pad2(seconds)}`
-    : `${minutes}:${pad2(seconds)}`;
 }
 
 function ActorBadge({
@@ -433,44 +420,21 @@ function TimelineItem({
   );
 }
 
-export function IssueTimeline({ issue }: { issue: Issue }) {
+export function IssueTimeline({
+  issue,
+  events,
+  loading,
+  error,
+  onRetry,
+}: {
+  issue: Issue;
+  events: IssueEvent[];
+  loading: boolean;
+  error: string | null;
+  onRetry: () => void;
+}) {
   const t = useT();
   const employees = useEmployeesStore((s) => s.employees);
-  const issueId = issue.id;
-  const [events, setEvents] = useState<IssueEvent[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const loadSeq = useRef(0);
-
-  const load = useCallback(async () => {
-    const requestId = ++loadSeq.current;
-    setLoading(true);
-    setError(null);
-    try {
-      const fetched = await ipc.listIssueEvents(issueId);
-      if (requestId !== loadSeq.current) return;
-      setEvents((prev) => mergeEvents(prev, fetched));
-    } catch (err) {
-      if (requestId !== loadSeq.current) return;
-      setError(toMessage(err));
-    } finally {
-      if (requestId === loadSeq.current) setLoading(false);
-    }
-  }, [issueId]);
-
-  useEffect(() => {
-    setEvents([]);
-    void load();
-    return () => {
-      loadSeq.current += 1;
-    };
-  }, [load]);
-
-  // 实时追加：执行器 / 服务写入新事件时立即出现在时间线里
-  useIpcSubscription("issues:event", (event) => {
-    if (event.issueId !== issueId) return;
-    setEvents((prev) => mergeEvents(prev, [event]));
-  });
 
   const runStartsByEvent = useMemo(
     () => buildRunStarts(events, issue.sessionId),
@@ -498,7 +462,7 @@ export function IssueTimeline({ issue }: { issue: Issue }) {
         </p>
         <button
           type="button"
-          onClick={() => void load()}
+          onClick={onRetry}
           className="rounded-md border border-border px-2.5 py-1 ui-type-sub text-text-secondary transition-colors hover:border-border-strong hover:text-text"
         >
           {t("common.retry")}

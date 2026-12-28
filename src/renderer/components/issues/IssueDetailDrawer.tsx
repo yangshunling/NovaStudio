@@ -5,7 +5,7 @@
  * 通过下拉展开详情，结束节点内联展开该次执行过程。
  */
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   AlertCircle,
   Check,
@@ -34,6 +34,11 @@ import type { Issue } from "@shared/types";
 import { issueStatusDotStatus, resolveIssueAssignee } from "./issueDisplay";
 import { IssueTimeline } from "./IssueTimeline";
 import { IssueComments } from "./IssueComments";
+import { useIssueEvents } from "./useIssueEvents";
+import {
+  formatDurationMs,
+  summarizeIssueDuration,
+} from "./issueTimelineHelpers";
 import { useT } from "../../i18n";
 
 export function IssueDetailDrawer({
@@ -59,6 +64,17 @@ export function IssueDetailDrawer({
   const canRetry = canRetryIssue(issue);
   const [verifying, setVerifying] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  /** 生命周期事件供头部总耗时与时间线共用一次加载结果 */
+  const {
+    events,
+    loading: eventsLoading,
+    error: eventsError,
+    reload: reloadEvents,
+  } = useIssueEvents(issue.id);
+  const { finishedMs, activeStartedAt } = useMemo(
+    () => summarizeIssueDuration(events, issue),
+    [events, issue],
+  );
 
   const handleVerify = async () => {
     if (verifying || retrying) return;
@@ -162,15 +178,25 @@ export function IssueDetailDrawer({
                 {employee.name}
               </Pill>
             ) : null}
-            {issue.startedAt && (
+            {issue.startedAt && !(eventsLoading && events.length === 0) && (
               <span className="inline-flex items-center gap-1 rounded-md border border-accent/25 bg-accent-soft/60 px-1.5 py-0.5 ui-type-sub text-accent">
                 <Clock className="h-3 w-3" />
                 {t("issues.detail.totalDurationLabel")}
-                <Elapsed
-                  startedAt={issue.startedAt}
-                  finishedAt={issue.completedAt}
-                  className="font-semibold tabular-nums"
-                />
+                {activeStartedAt !== null ? (
+                  /*
+                   * 进行中：把已结束轮次的耗时折进起点，复用 Elapsed 的秒级自计时，
+                   * 显示的就是「历史累计 + 本轮已用」。
+                   */
+                  <Elapsed
+                    startedAt={activeStartedAt - finishedMs}
+                    finishedAt={null}
+                    className="font-semibold tabular-nums"
+                  />
+                ) : (
+                  <span className="font-semibold tabular-nums">
+                    {formatDurationMs(finishedMs)}
+                  </span>
+                )}
               </span>
             )}
           </div>
@@ -184,7 +210,13 @@ export function IssueDetailDrawer({
 
         {/* 中央滚动区：生命周期时间线（节点原地下拉展开详情与执行过程） */}
         <DrawerBody className="px-4 py-3">
-          <IssueTimeline issue={issue} />
+          <IssueTimeline
+            issue={issue}
+            events={events}
+            loading={eventsLoading}
+            error={eventsError}
+            onRetry={() => void reloadEvents()}
+          />
         </DrawerBody>
 
         {/* 底部固定评论输入条：不随中央区域滚动 */}
