@@ -10,6 +10,8 @@ import { useMemo, useRef, useState } from "react";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { Command } from "cmdk";
 import { FORM_INPUT_CLASS } from "../ui/Field";
+import { FLOATING_SURFACE_CLASS } from "../ui/floatingStyles";
+import { cn } from "../../lib/cn";
 import { useIssueStore } from "../../stores/issues";
 import { useAssigneeOptions } from "./useAssigneeOptions";
 import type { Issue } from "@shared/types";
@@ -92,7 +94,10 @@ export function IssueAssignModal({
             event.preventDefault();
             if (anchor.isConnected) anchor.focus({ preventScroll: true });
           }}
-          className="ui-dropdown ui-glass-strong ui-ring ui-depth z-[60] w-80 max-w-[calc(100vw-16px)] overflow-hidden rounded-2xl p-1.5 outline-none"
+          className={cn(
+            FLOATING_SURFACE_CLASS,
+            "w-80 max-w-[calc(100vw-16px)] overflow-hidden p-1.5",
+          )}
         >
           <Command shouldFilter={false} loop>
             <div className="p-1 pb-1.5">

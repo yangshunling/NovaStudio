@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 /**
- * Claude Code 的 stdin 编码：无图走原始正文，有图走 stream-json 用户消息。
+ * Claude Code 的 stdin 编码：统一走 stream-json 用户消息。
  * 打包真实源码，避免测一份手抄的实现。
  */
 const bundled = await build({
@@ -23,16 +23,16 @@ const input = (await import(
 
 const IMAGE = { mediaType: "image/png", data: "aGVsbG8=" };
 
-test("image input: 无图片时保持纯文本 stdin", () => {
-  assert.equal(input.usesStreamJsonInput(), false);
-  assert.equal(input.usesStreamJsonInput([]), false);
-  assert.equal(input.buildUserInput("你好"), "你好");
-  assert.equal(input.buildUserInput("你好", []), "你好");
+test("image input: 无图片时仍生成单行 NDJSON 用户消息", () => {
+  const raw = input.buildUserInput("你好");
+  assert.ok(raw.endsWith("\n"));
+  assert.deepEqual(JSON.parse(raw), {
+    type: "user",
+    message: { role: "user", content: [{ type: "text", text: "你好" }] },
+  });
 });
 
 test("image input: 有图片时生成单行 NDJSON 用户消息", () => {
-  assert.equal(input.usesStreamJsonInput([IMAGE]), true);
-
   const raw = input.buildUserInput("这是什么", [IMAGE]);
   assert.ok(raw.endsWith("\n"));
   assert.equal(raw.trim().split("\n").length, 1, "必须是单行 NDJSON");

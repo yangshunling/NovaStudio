@@ -151,7 +151,6 @@ function runCommand(
       args,
       homedir(),
       undefined,
-      undefined,
       {
         onData: append,
         onStderr: append,

@@ -247,7 +247,6 @@ function probeStdio(
       [parsed.command, ...parsed.args],
       homedir(),
       envOverrides,
-      undefined,
       {
         onData(chunk) {
           consumeLines(lines.push(chunk));

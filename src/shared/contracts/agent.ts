@@ -136,17 +136,6 @@ export interface AgentInfo extends AgentManifest {
 export type AgentModelAlias = "fable" | "opus" | "sonnet" | "haiku";
 
 /**
- * Claude Code 的接入端点类型。
- *
- * 字段映射（settings.json → env）：
- * - anthropic → 不设 CLAUDE_CODE_USE_*，走 ANTHROPIC_BASE_URL
- * - bedrock   → CLAUDE_CODE_USE_BEDROCK = "1"
- * - vertex    → CLAUDE_CODE_USE_VERTEX = "1"
- * - foundry   → CLAUDE_CODE_USE_FOUNDRY = "1"
- */
-export type AgentProvider = "anthropic" | "bedrock" | "vertex" | "foundry";
-
-/**
  * API Key 的落点。Claude Code 认三个来源：
  * - api-key         → env.ANTHROPIC_API_KEY（请求头 x-api-key）
  * - auth-token      → env.ANTHROPIC_AUTH_TOKEN（请求头 Authorization: Bearer）
@@ -157,8 +146,8 @@ export type AgentAuthMode = "api-key" | "auth-token" | "api-key-helper";
 /**
  * 别名槽位的唯一来源。
  *
- * 新增 / 调整别名时只改这里：设置读写、模型设置页与环境变量命名都从这里推导，
- * 避免三处列表各自漏改导致“页面上能选、保存时被丢弃”。
+ * Nova 不再编辑别名（会话模型来源是手选完整 ID 或默认模型），
+ * 这里只用于读取本机 settings.json 中已有的别名配置。
  */
 export const AGENT_MODEL_ALIASES: readonly AgentModelAlias[] = [
   "fable",
@@ -196,9 +185,6 @@ export interface AgentSettingsView {
   hasApiKey: boolean;
   apiKeyHint: string;
 
-  // === 接入方式 ===
-  /** 由 env.CLAUDE_CODE_USE_BEDROCK / _VERTEX / _FOUNDRY 推导 */
-  provider: AgentProvider;
   /** 由实际存在的 key 槽位 / apiKeyHelper 推导 */
   authMode: AgentAuthMode;
   /** settings.json 顶层 apiKeyHelper（命令，输出 key 到 stdout） */
@@ -207,42 +193,17 @@ export interface AgentSettingsView {
   /** env.ANTHROPIC_CUSTOM_HEADERS，每行 `Name: Value` */
   customHeaders: string;
 
-  // === 网络 ===
-  /** env.HTTPS_PROXY */
-  httpsProxy: string;
-  /** env.NO_PROXY */
-  noProxy: string;
-  /** env.API_TIMEOUT_MS（毫秒） */
-  apiTimeoutMs: string;
-
-  // === 运行限制 ===
-  /** env.CLAUDE_CODE_MAX_OUTPUT_TOKENS */
-  maxOutputTokens: string;
-  /** env.MAX_THINKING_TOKENS */
-  maxThinkingTokens: string;
-  /** env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC */
-  disableNonessentialTraffic: boolean;
-
-  // === 云厂商专属 ===
-  /** env.AWS_REGION（Bedrock） */
-  bedrockRegion: string;
-  /** env.ANTHROPIC_BEDROCK_BASE_URL（Bedrock，可选） */
-  bedrockBaseUrl: string;
-  /** env.ANTHROPIC_VERTEX_PROJECT_ID（Vertex） */
-  vertexProjectId: string;
-  /** env.CLOUD_ML_REGION（Vertex） */
-  vertexRegion: string;
-  /** env.ANTHROPIC_VERTEX_BASE_URL（Vertex，可选） */
-  vertexBaseUrl: string;
-  /** env.ANTHROPIC_FOUNDRY_RESOURCE（Foundry） */
-  foundryResource: string;
-  /** env.ANTHROPIC_FOUNDRY_BASE_URL（Foundry，可选） */
-  foundryBaseUrl: string;
   defaultModel: AgentModelEntry;
-  /** 别名槽位 → 模型配置 */
+  /**
+   * settings.json 顶层 `effortLevel`（推理档位）：
+   * low / medium / high / xhigh / max；空串表示未设置，跟随模型推荐档位。
+   */
+  effortLevel: string;
+  /**
+   * 别名槽位 → 模型配置（只读）。
+   * Nova 不编辑也不清除这些配置，仅用于展示运行配置与补齐上下文后缀。
+   */
   modelAliases: Record<AgentModelAlias, AgentModelEntry>;
-  /** 去重后的模型数量（按基础模型名统计） */
-  modelCount: number;
   /**
    * Claude settings 的 permissions.defaultMode。
    *
@@ -280,26 +241,8 @@ export interface AgentSettingsDraft {
   baseUrl: string;
   /** undefined = 保持原值；"" = 清除；其他 = 更新 */
   apiKey?: string;
-  /** 不传时按 Base URL 自动推断，兼容旧调用方 */
-  authMode?: AgentAuthMode;
   defaultModel: AgentModelEntry;
-  modelAliases: Record<AgentModelAlias, AgentModelEntry>;
+  /** undefined = 保持原值；"" = 清除；其他 = 更新 */
+  effortLevel?: string;
   permissionMode: string;
-
-  provider?: AgentProvider;
-  apiKeyHelper?: string;
-  customHeaders?: string;
-  httpsProxy?: string;
-  noProxy?: string;
-  apiTimeoutMs?: string;
-  maxOutputTokens?: string;
-  maxThinkingTokens?: string;
-  disableNonessentialTraffic?: boolean;
-  bedrockRegion?: string;
-  bedrockBaseUrl?: string;
-  vertexProjectId?: string;
-  vertexRegion?: string;
-  vertexBaseUrl?: string;
-  foundryResource?: string;
-  foundryBaseUrl?: string;
 }

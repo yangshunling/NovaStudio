@@ -31,7 +31,7 @@ export const agents: Record<keyof typeof zh, string> = {
 
   // 섹션 탐색
   "agents.section.connection": "연결 설정",
-  "agents.section.models": "모델 설정",
+  "agents.section.model": "기본 모델",
   "agents.section.permission": "기본 권한",
   "agents.section.file": "설정 파일",
   "agents.section.upgrade": "버전 업그레이드",
@@ -58,7 +58,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.confirm.discardConfirm": "변경 취소",
   "agents.confirm.discardCancel": "계속 편집",
   "agents.clear.defaultModel": "기본 모델",
-  "agents.clear.modelAlias": "모델 별칭 {{label}}",
+  "agents.clear.effortLevel": "추론 수준",
 
   // 모델 드롭다운
   "agents.view.contextDefault": "기본",
@@ -68,11 +68,11 @@ export const agents: Record<keyof typeof zh, string> = {
     "모델 목록은 현재 Base URL과 API Key로 동적 조회되며, 사용자 지정 모델명을 직접 입력할 수도 있습니다.",
   "agents.view.permissionCustomDesc": "설정 파일의 사용자 지정 값",
   "agents.view.permissionCustomLabel": "{{mode}} (현재)",
+  "agents.view.effortCustomLabel": "{{value}} (현재)",
 
   // 연결 설정
   "agents.connection.title": "연결 설정",
-  "agents.connection.desc":
-    "로컬 Claude settings.json에 기록됩니다. Base URL과 Key는 Claude CLI와 Nova가 함께 사용합니다.",
+  "agents.connection.desc": "Claude CLI와 Nova가 공유하는 엔드포인트와 API Key. 로컬 settings.json에 기록합니다.",
   "agents.connection.baseUrlHint":
     "비워 두면 Anthropic 공식 엔드포인트를 사용합니다. 서드파티 호환 서비스를 사용할 경우 루트 주소를 입력하세요.",
   "agents.connection.apiKeyHint":
@@ -81,42 +81,32 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.connection.apiKeyMissing": "API Key 미설정",
   "agents.connection.hideKey": "키 숨기기",
   "agents.connection.showKey": "키 표시",
-  "agents.connection.defaultModel": "기본 모델",
-  "agents.connection.defaultModelHint": "ANTHROPIC_MODEL에 기록됨; {{hint}}",
   "agents.connection.modelPlaceholder": "모델명 선택 또는 입력",
   "agents.connection.modelAria": "기본 모델명",
   "agents.connection.contextAria": "기본 모델 컨텍스트",
 
-  // 모델 설정
-  "agents.models.title": "모델 설정",
-  "agents.models.desc":
-    "모델명과 컨텍스트를 각각 선택합니다. 컨텍스트(예: 1M)는 [1M] 형식으로 모델 ID 뒤에 추가됩니다.",
-  "agents.models.dedupeTitle": "기본 모델명 기준 중복 제거",
-  "agents.models.configuredCount": "모델 {{count}}개 설정됨",
-  "agents.models.aliasHint": "{{env}} · 모델명 / 컨텍스트",
-  "agents.models.aliasPlaceholder": "모델명",
-  "agents.models.aliasAria": "{{label}} 모델명",
-  "agents.models.aliasContextAria": "{{label}} 컨텍스트",
-  "agents.models.note":
-    "모델명은 _MODEL_NAME에 기록되고, 컨텍스트는 _MODEL에 추가됩니다(예: deepseek-flash[1M]). 비워 두면 해당 설정이 제거됩니다.",
+  // 기본 모델
+  "agents.model.title": "기본 모델",
+  "agents.model.desc": "새 세션에서 모델을 선택하지 않았을 때 사용하는 기본 모델.",
+  "agents.model.fieldLabel": "모델",
+  "agents.model.effortLabel": "추론 수준",
+  "agents.model.effortHint": "settings.json의 effortLevel에 기록합니다. 기본값은 모델 권장 수준을 따릅니다.",
 
   // 권한
   "agents.permission.title": "기본 권한",
-  "agents.permission.desc":
-    "settings.json의 permissions.defaultMode에 기록되어 대화 새 세션의 초기값이 됩니다. 이미 시작된 세션은 입력창 도구 모음에서 세션별로 전환할 수 있으며, 전환 내용은 이 파일에 쓰이지 않습니다. 워크플로와 Issue는 무인 실행으로 bypassPermissions를 고정 사용하며 이 설정의 영향을 받지 않습니다.",
+  "agents.permission.desc": "새 세션에서 기본으로 사용하는 권한 모드.",
   "agents.permission.modeLabel": "권한 모드",
 
   // 설정 파일
   "agents.file.title": "설정 파일",
-  "agents.file.desc": "Claude Code와 Nova는 같은 로컬 설정을 공유하며, 저장하면 해당 파일에 바로 기록됩니다.",
+  "agents.file.desc": "Claude Code와 Nova가 공유하는 로컬 설정 파일.",
   "agents.file.openDir": "포함 폴더 열기",
   "agents.file.exists": "변경 사항은 해당 파일에 바로 기록되며 Claude CLI와 Nova가 같은 설정을 공유합니다.",
   "agents.file.notCreated": "설정 파일이 아직 없으며 저장 시 자동으로 생성됩니다.",
 
   // 버전 업그레이드
   "agents.upgrade.title": "버전 업그레이드",
-  "agents.upgrade.desc":
-    "npm에서 최신 버전을 가져오며 Claude Code 내장 update 명령을 우선 사용하고, 적용되지 않으면 npm 전역 설치로 대체합니다.",
+  "agents.upgrade.desc": "로컬 Claude Code 버전을 확인하고 업그레이드합니다.",
   "agents.upgrade.available": "{{version}}(으)로 업그레이드 가능",
   "agents.upgrade.currentVersion": "현재 버전",
   "agents.upgrade.latestVersion": "최신 버전",
@@ -149,6 +139,8 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.statusCard.notConfigured": "미설정",
   "agents.statusCard.defaultModel": "기본 모델",
   "agents.statusCard.permissionMode": "권한 모드",
+  "agents.statusCard.effortLevel": "추론 수준",
+  "agents.statusCard.effortDefault": "기본",
 
   // 설치 안내
   "agents.install.doneTitle": "{{name}} 설치 완료",
@@ -199,11 +191,10 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.error.canceled": "취소됨",
   "agents.error.baseUrlInvalid": "Base URL이 올바른 주소가 아닙니다. 전체 http(s) 주소를 입력하세요",
   "agents.error.baseUrlProtocol": "Base URL은 http / https만 지원합니다",
-  "agents.error.positiveInt": "{{label}}은(는) 양의 정수여야 합니다 ({{envKey}}에 기록)",
+  "agents.error.effortInvalid": "잘못된 추론 수준: {{value}}",
   "agents.error.settingsParseFailed": "~/.claude/settings.json을 파싱할 수 없습니다: {{error}}",
   "agents.error.settingsInvalid": "~/.claude/settings.json 형식이 올바르지 않아 쓰기를 거부했습니다",
   "agents.error.unsupportedAgentSettings": "현재는 Claude Code의 로컬 설정만 편집할 수 있습니다 (수신: {{agentId}})",
-  "agents.error.apiKeyHelperRequired": "apiKeyHelper를 선택하면 API Key를 출력하는 명령을 입력해야 합니다",
   "agents.error.modelsInvalidFormat": "모델 목록 응답 형식이 올바르지 않습니다",
   "agents.error.modelsMissingData": "모델 목록 응답에 data 배열이 없습니다",
   "agents.error.apiKeyRequired": "모델 목록을 가져오기 전에 API Key를 입력하세요",
@@ -267,6 +258,8 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.runtimeConfig.defaultModel": "기본 모델",
   "agents.runtimeConfig.defaultModelUnset": "(미설정, CLI 기본값 사용)",
   "agents.runtimeConfig.permissionMode": "권한 모드",
+  "agents.runtimeConfig.effortLevel": "추론 수준",
+  "agents.runtimeConfig.effortLevelUnset": "(기본값, 모델 권장 수준 따름)",
   "agents.runtimeConfig.officialDefault": "(공식 기본)",
   "agents.runtimeConfig.notConfigured": "미설정",
   "agents.runtimeConfig.modelAlias": "모델 별칭 {{alias}}",
@@ -274,7 +267,6 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.runtimeConfig.hidden": "(숨김, 길이 {{length}})",
   "agents.runtimeConfig.readFailed": "설정 읽기 실패",
   "agents.invocation.stdinStreamJson": "작업 입력 (stream-json 사용자 메시지; 내용은 「작업 입력」 장 참조)",
-  "agents.invocation.stdinPrompt": "작업 입력 (prompt가 stdin으로 전달됨; 내용은 「작업 입력」 장 참조)",
   "agents.invocation.promptViaStdinNote": "prompt는 명령줄 인수가 아닌 stdin으로 전달됩니다 (Windows cmd.exe의 줄바꿈 잘림 방지)",
   "agents.invocation.streamInputNote": "--input-format stream-json으로 사용자 메시지 전달",
   "agents.invocation.interactiveNote":
@@ -284,9 +276,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.invocation.defaultModelNote": "--model 미전달: 모델은 로컬 Claude settings.json에 따라 결정됨",
   "agents.invocation.permissionFromSession": "세션 수준 설정의 권한 모드: {{mode}}",
   "agents.invocation.defaultPermissionNote": "--permission-mode 미전달: 권한은 로컬 Claude settings.json에 따라 결정됨",
+  "agents.invocation.effortFromSession": "세션 설정의 추론 수준: {{effort}} (settings.json에 기록하지 않음)",
 
   // 메인 프로세스: 설정 필드 레이블
-  "agents.settings.label.apiTimeout": "API 타임아웃",
-  "agents.settings.label.maxOutputTokens": "최대 출력 token",
-  "agents.settings.label.maxThinkingTokens": "최대 사고 token",
 } as const;

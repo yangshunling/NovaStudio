@@ -10,6 +10,7 @@
 import type { ReactNode } from "react";
 import { IssueCard } from "./IssueCard";
 import { EmptyState } from "../ui/EmptyState";
+import { cn } from "../../lib/cn";
 import type { Issue, Project } from "@shared/types";
 
 interface ColumnProps {
@@ -32,13 +33,17 @@ interface ColumnProps {
   emptyHint: string;
   /** issueId → 正在提交的操作；用于禁用按钮与显示进行中 */
   pendingByIssue?: Record<string, "retry" | "stop" | "delete">;
+  /** 正在播放删除退场动画的 Issue（卡片淡出收拢，动画结束后才真正删除） */
+  leavingIds?: ReadonlySet<string>;
+  /** 删除退场动画结束 */
+  onLeaveEnd: (id: string) => void;
   /** 列表分页 / 加载更多等列尾操作 */
   footer?: ReactNode;
 }
 
 export function BoardColumn({
   title, count, icon, tone, issues, projects,
-  onDelete, onRetry, onStop, onAssign, onEdit, onViewDetail, emptyHint, pendingByIssue, footer,
+  onDelete, onRetry, onStop, onAssign, onEdit, onViewDetail, emptyHint, pendingByIssue, leavingIds, onLeaveEnd, footer,
 }: ColumnProps) {
   return (
     <div
@@ -64,20 +69,45 @@ export function BoardColumn({
         {issues.length === 0 && (
           <EmptyState size="compact" icon={icon} title={emptyHint} />
         )}
-        {issues.map((issue) => (
-          <IssueCard
-            key={issue.id}
-            issue={issue}
-            project={projects.find((p) => p.id === issue.projectId)}
-            onDelete={() => onDelete(issue.id)}
-            onRetry={() => onRetry(issue.id)}
-            onStop={() => onStop(issue.id)}
-            onAssign={(anchor) => onAssign(issue.id, anchor)}
-            onEdit={() => onEdit(issue)}
-            onViewDetail={() => onViewDetail(issue)}
-            pending={pendingByIssue?.[issue.id] ?? null}
-          />
-        ))}
+        {issues.map((issue) => {
+          const leaving = leavingIds?.has(issue.id) ?? false;
+          return (
+            /* 退场容器：卡片淡出的同时行高收拢到 0，下方卡片随 grid 过渡平滑上移 */
+            <div
+              key={issue.id}
+              className={cn(
+                "grid transition-[grid-template-rows,opacity,margin-bottom] duration-[var(--c-motion-fast)]",
+                leaving
+                  ? "pointer-events-none mb-0 grid-rows-[0fr] opacity-0 ease-exit"
+                  : "grid-rows-[1fr] opacity-100 ease-enter",
+              )}
+              onTransitionEnd={(event) => {
+                if (
+                  leaving &&
+                  event.target === event.currentTarget &&
+                  event.propertyName === "grid-template-rows"
+                ) {
+                  onLeaveEnd(issue.id);
+                }
+              }}
+            >
+              {/* 仅在退场时裁切溢出、收起阴影，普通态不裁剪卡片 hover 上浮与投影 */}
+              <div className={cn("min-h-0", leaving && "overflow-hidden")}>
+                <IssueCard
+                  issue={issue}
+                  project={projects.find((p) => p.id === issue.projectId)}
+                  onDelete={() => onDelete(issue.id)}
+                  onRetry={() => onRetry(issue.id)}
+                  onStop={() => onStop(issue.id)}
+                  onAssign={(anchor) => onAssign(issue.id, anchor)}
+                  onEdit={() => onEdit(issue)}
+                  onViewDetail={() => onViewDetail(issue)}
+                  pending={pendingByIssue?.[issue.id] ?? null}
+                />
+              </div>
+            </div>
+          );
+        })}
         {footer}
       </div>
     </div>

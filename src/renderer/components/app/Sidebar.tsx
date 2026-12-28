@@ -59,7 +59,7 @@ const FONT_BODY = "ui-type-item";
 const COLLAPSED_KEY = "nova-sidebar-collapsed";
 /** 侧栏宽度持久化键 */
 const WIDTH_KEY = "nova-sidebar-width";
-/** 默认宽度：与 --c-layout-sidebar 保持一致 */
+/** 默认宽度 */
 const DEFAULT_WIDTH = 208;
 /** 收起后的图标栏宽度（w-16） */
 const COLLAPSED_WIDTH = 64;

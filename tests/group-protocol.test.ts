@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   MAX_GROUP_TURNS,
-  buildCoordinatorReviewPrompt,
   parseDispatchDirectives,
   parseDispatchMentions,
   parseMentionTargets,
-} from "../src/main/groups/protocol.ts";
+} from "../src/shared/group-mentions.ts";
+import { buildCoordinatorReviewPrompt } from "../src/main/groups/protocol.ts";
 
 const members = [
   { id: "e-pm", name: "产品经理", role: "产品", description: "负责需求", avatar: null, enabled: true },

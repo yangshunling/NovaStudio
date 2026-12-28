@@ -160,10 +160,6 @@
   --color-btn-ghost-hover-border: var(--c-btn-ghost-hover-border);
   --color-btn-ghost-hover-bg: var(--c-btn-ghost-hover-bg);
   --color-btn-danger-text: var(--c-btn-danger-text);
-  --color-btn-round-border: var(--c-btn-round-border);
-  --color-btn-round-text: var(--c-btn-round-text);
-  --color-btn-round-hover-text: var(--c-btn-round-hover-text);
-  --color-btn-round-hover-border: var(--c-btn-round-hover-border);
 
   /* 字体族 */
   --font-sans: var(--c-font-sans);

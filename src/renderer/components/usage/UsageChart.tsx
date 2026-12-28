@@ -15,6 +15,8 @@ import type { TranslationKey } from "@shared/i18n";
 import { useT } from "../../i18n";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import { formatInt, formatMoney, formatTokens } from "./usageFormat";
+import { FLOATING_PANEL_CLASS } from "../ui/floatingStyles";
+import { cn } from "../../lib/cn";
 
 type SeriesKey = "cacheRead" | "input" | "cacheWrite" | "output";
 
@@ -374,7 +376,10 @@ export function UsageChart({ buckets, granularity, onSelect }: UsageChartProps) 
 
       {tipBucket && (
         <div
-          className="ui-glass-strong ui-ring ui-depth pointer-events-none absolute z-20 w-46 rounded-xl p-2.5"
+          className={cn(
+            FLOATING_PANEL_CLASS,
+            "pointer-events-none absolute z-20 w-46 p-2.5",
+          )}
           style={{ left: tipLeft, top: 8 }}
           role="status"
         >

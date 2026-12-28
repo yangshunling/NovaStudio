@@ -34,25 +34,6 @@ export const DEFAULT_PERMISSION_MODE = "bypassPermissions";
  */
 export const HEADLESS_PERMISSION_MODE = "bypassPermissions";
 
-/**
- * 该模式是否可能向用户发起工具授权询问。
- *
- * - default / auto / acceptEdits：需要人工回答（auto 在高风险时仍会问）
- * - plan：只读规划，不执行写操作
- * - dontAsk：直接拒绝，不询问
- * - bypassPermissions：全部放行
- * - 未知值：不假设，保持原行为（不传交互参数）
- */
-export function modeMayAsk(mode: string | null | undefined): boolean {
-  return (
-    mode === "default" ||
-    mode === "auto" ||
-    mode === "acceptEdits" ||
-    // CLI 的 settings 命名差异：manual 与 default 等价
-    mode === "manual"
-  );
-}
-
 const PERMISSION_DESCRIPTION_KEYS: Record<string, TranslationKey> = {
   default: "chat.permission.default.description",
   auto: "chat.permission.auto.description",

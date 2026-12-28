@@ -683,26 +683,7 @@ interface DecodedStreamLine {
 type StreamDecoder = (line: string) => DecodedStreamLine | null;
 
 /**
- * 事件版解码器（传统形态）：只返回事件。
- * 供测试与不需要 session_id 的场景使用；流式运行请用 createStreamDecoder。
- */
-export function createDecoder(options?: {
-  resolveLineStarts?: LineStartsResolver;
-}): (line: string) => AgentEvent | AgentEvent[] | null {
-  const names: CallNames = new Map();
-  const buffer: MessageBuffer = {
-    id: null,
-    blocks: [],
-    sawTextDelta: false,
-    sawThinkingDelta: false,
-  };
-  return (line) => decode(line, names, buffer, options?.resolveLineStarts);
-}
-
-/**
  * 流式解码器：一次 JSON.parse 同时取出会话 id 与事件。
- * 行缓冲先按 extractSessionId 解析一次、再交给 decode 解析第二次，等于每行
- * 做了两次 JSON.parse；合并成一次能省掉流式热路径上一半的解析开销。
  */
 export function createStreamDecoder(options?: {
   resolveLineStarts?: LineStartsResolver;
@@ -789,7 +770,6 @@ function decodeControlObject(
 
 /**
  * 把一行 JSON 解码为「会话 id + 事件」。
- * 事件分发逻辑与 decode 共用 decodeObject，行为完全一致。
  */
 function decodeStreamLine(
   line: string,
@@ -817,25 +797,6 @@ function decodeStreamLine(
   const event = decodeObject(obj, names, buffer, resolveLineStarts);
   // 运行层据此在 result 后关闭 stdin（stream-json 输入下进程才会退出）
   return { sessionId, event, closeInput: obj.type === "result" };
-}
-
-/** 把一行 JSON 解码为事件 */
-function decode(
-  line: string,
-  names: CallNames,
-  buffer: MessageBuffer,
-  resolveLineStarts?: LineStartsResolver,
-): AgentEvent | AgentEvent[] | null {
-  if (!line.trim()) return null;
-
-  let obj: Record<string, unknown>;
-  try {
-    obj = JSON.parse(line);
-  } catch {
-    return null; // 非 JSON 行（如 claude 自己打印的告警），忽略
-  }
-
-  return decodeObject(obj, names, buffer, resolveLineStarts);
 }
 
 /**

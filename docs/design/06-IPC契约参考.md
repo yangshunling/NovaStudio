@@ -207,7 +207,7 @@ type SendAgentResult =
 
 | 通道 | 参数 | 返回 |
 |---|---|---|
-| `session:create` | `{ projectId: string \| null, agentId, permissionMode?, model? }` | `Session` |
+| `session:create` | `{ projectId: string \| null, agentId, permissionMode?, model?, effortLevel? }` | `Session` |
 | `session:list` | — | `Session[]` |
 | `session:get` | `{ id, limit?, before?, beforeId? }` | `Session \| null` |
 | `session:subagentTranscript` | `{ sessionId, agentId }` | `Message[] \| null` |
@@ -217,6 +217,7 @@ type SendAgentResult =
 | `session:deleteMany` | `{ ids: string[] }` | `{ deleted: string[]; failed: string[] }`（单条删除也走批量通道） |
 | `session:setPermissionMode` | `{ sessionId, permissionMode }` | `Session \| null` |
 | `session:setModel` | `{ sessionId, model: string \| null }` | `Session \| null` |
+| `session:setEffort` | `{ sessionId, effortLevel: string \| null }` | `Session \| null` |
 | `session:setPinned` | `{ id, pinned }` | `boolean` |
 | `session:setProject` | `{ sessionId, projectId: string \| null }` | `SessionProjectSwitch \| null` |
 | `session:defaultCwd` | — | `string` |

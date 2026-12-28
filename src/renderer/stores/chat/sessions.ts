@@ -317,6 +317,7 @@ export function createSessionActions(
           currentSessionId: null,
           currentProjectId: rememberedProjectId(state.projects),
           selectedModel: null,
+          selectedEffortLevel: null,
         };
         if (keepDraft || !(NEW_SESSION_DRAFT_KEY in state.draftsBySession)) {
           return cleared;

@@ -4,7 +4,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { HANDLER_REGISTRY } from "../src/main/ipc/handlerRegistry.ts";
+import { HANDLER_REGISTRY } from "./handler-registry.ts";
 
 /**
  * IPC 契约一致性测试。

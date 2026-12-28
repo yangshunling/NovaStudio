@@ -95,17 +95,11 @@ interface NotificationContent {
 
 /**
  * 发出通知；返回可被后续替换 / 关闭的句柄。
- * 调用方不关心失败原因，这里统一兜底。
- *
- * 默认在前台静默跳过；确需覆盖该行为的场景（例如未来「必须提醒」的通知）
- * 可传 allowForeground。
+ * 调用方不关心失败原因，这里统一兜底；应用在前台时静默跳过。
  */
-function show(
-  content: NotificationContent,
-  options: { allowForeground?: boolean } = {},
-): Notification | null {
+function show(content: NotificationContent): Notification | null {
   if (!notificationsEnabled() || !Notification.isSupported()) return null;
-  if (!options.allowForeground && appInForeground()) return null;
+  if (appInForeground()) return null;
 
   try {
     const notification = new Notification({

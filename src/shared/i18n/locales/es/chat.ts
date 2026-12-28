@@ -279,6 +279,8 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.model.followDefaultTitleWithName":
     "Seguir el modelo predeterminado del Agente: {{name}}",
   "chat.model.sessionMenuHeader": "Modelo para esta sesión",
+  "chat.model.listHeader": "Modelo",
+  "chat.effort.panelHeader": "Esfuerzo",
   "chat.model.error.listFailed": "No se pudo obtener la lista de modelos: {{error}}",
   "chat.model.loadingList": "Obteniendo la lista de modelos…",
   "chat.model.currentNotInList":
@@ -343,6 +345,19 @@ export const chat: Record<keyof typeof zh, string> = {
     "Este turno está en ejecución; los cambios de permiso se aplicarán en el siguiente turno",
   "chat.permission.currentTitle":
     "Permiso actual: {{label}} · {{description}}",
+  "chat.effort.default.label": "Predeterminado",
+  "chat.effort.default.description": "Sigue el nivel de esfuerzo predeterminado del Agent",
+  "chat.effort.low.label": "Bajo",
+  "chat.effort.low.description": "Respuesta más rápida para tareas simples",
+  "chat.effort.medium.label": "Medio",
+  "chat.effort.medium.description": "Equilibrio entre velocidad y profundidad",
+  "chat.effort.high.label": "Alto",
+  "chat.effort.high.description": "Razonamiento más profundo para tareas complejas",
+  "chat.effort.xhigh.label": "Muy alto",
+  "chat.effort.xhigh.description": "Razonamiento más profundo, más lento",
+  "chat.effort.max.label": "Máximo",
+  "chat.effort.max.description": "Máxima intensidad, más lento",
+  "chat.effort.customDescription": "Nivel personalizado",
   "chat.permission.sessionModeHeader": "Modo de permiso para esta sesión",
   "chat.permission.newSessionModeHeader":
     "Modo de permiso para nuevas sesiones (también se aplica a futuras sesiones nuevas)",
@@ -517,6 +532,9 @@ export const chat: Record<keyof typeof zh, string> = {
     "Las sesiones de flujo de trabajo / Issue no pueden cambiar el modelo",
   "chat.session.error.issueCannotSetModel":
     "La sesión de Issue no puede cambiar el modelo",
+  "chat.session.error.invalidEffortLevel": "Nivel de esfuerzo no válido: {{value}}",
+  "chat.session.error.cannotSetEffort": "Las sesiones de flujo / Issue no pueden cambiar el nivel de esfuerzo",
+  "chat.session.error.issueCannotSetEffort": "Las sesiones de Issue no pueden cambiar el nivel de esfuerzo",
   "chat.session.error.cannotSwitchWorkspace":
     "Las sesiones de flujo de trabajo / Issue no pueden cambiar de espacio de trabajo",
   "chat.session.error.importHistoryFailed":

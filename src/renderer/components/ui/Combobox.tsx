@@ -33,6 +33,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { FORM_INPUT_CLASS, inputClass } from "./Field";
 import { IconAction } from "./IconAction";
+import { FLOATING_SURFACE_CLASS } from "./floatingStyles";
 import { useT } from "../../i18n";
 
 export interface ComboboxOption {
@@ -338,7 +339,7 @@ export function Combobox({
             style={{
               width: `max(var(--radix-popover-trigger-width), ${minMenuWidth}px)`,
             }}
-            className="ui-dropdown ui-glass-strong ui-ring ui-depth z-[60] overflow-hidden rounded-2xl p-1.5 outline-none"
+            className={cn(FLOATING_SURFACE_CLASS, "overflow-hidden p-1.5")}
           >
             <Command.List
               ref={handleListRef}

@@ -226,8 +226,8 @@ Nova 不维护自己的 Agent 接入配置：
 
 - 登录、模型、权限全部复用 `~/.claude`；
 - 「Agent 配置」页直接编辑 `~/.claude/settings.json`；
-- 修改后显式保存写回（保存按钮或离开确认中选择保存，未保存修改会登记到未保存守卫），主要改 `env` 与 `permissions.defaultMode`，另会写 / 删顶层 `apiKeyHelper`；其余 hooks / plugins / statusLine 保留；
-- 当前配置页表单只编辑 Base URL、API Key、默认模型、四个模型别名与默认权限；`saveClaudeSettings` 另支持 `provider` / `authMode` / `apiKeyHelper` / `customHeaders` / 网络 / 运行限制 / 云厂商字段，页面不提交时这些键保持原值；
+- 修改后显式保存写回（保存按钮或离开确认中选择保存，未保存修改会登记到未保存守卫），主要改 `env`、`permissions.defaultMode` 与顶层 `effortLevel`，另会写 / 删顶层 `apiKeyHelper`；其余 hooks / plugins / statusLine 保留；
+- 当前配置页表单只编辑 Base URL、API Key、默认模型、推理档位与默认权限（不再编辑模型别名）；`saveClaudeSettings` 另支持 `provider` / `authMode` / `apiKeyHelper` / `customHeaders` / 网络 / 运行限制 / 云厂商字段，页面不提交时这些键保持原值；
 - 旧版 `~/.novastudio/agent-connections` 会在启动时迁移并归档。
 
 ---
@@ -259,7 +259,7 @@ Nova 不维护自己的 Agent 接入配置：
    - `api-key` → `ANTHROPIC_API_KEY`
    - `auth-token` → `ANTHROPIC_AUTH_TOKEN`
    - `api-key-helper` 模式不写 env；仅当 `draft.authMode` 显式传入且为 `api-key-helper` 时写入顶层 `apiKeyHelper`（必填，否则报错），显式传入非 helper 模式时删除顶层字段；表单不传 `authMode` 时保持现有 `apiKeyHelper` 不动；
-6. 默认模型 + 四个别名（`fable` / `opus` / `sonnet` / `haiku`：`ANTHROPIC_MODEL` / `ANTHROPIC_DEFAULT_<ALIAS>_MODEL` 存完整 ID，`_MODEL_NAME` 存基础名；模型名为空时删除对应键）；
+6. 默认模型与推理档位：`ANTHROPIC_MODEL`（模型名为空时删除）与顶层 `effortLevel`（取值 `low` / `medium` / `high` / `xhigh` / `max`；`undefined` 保持、空串清除、非法值报错）；模型别名键不编辑也不删除；
 7. 自定义请求头 / 网络 / 运行限制 / 云厂商字段（`undefined` 保持原值，空串删除）；
 8. `permissions.defaultMode`（保留 `permissions` 里的其它字段）；
 9. 原子写回并返回重新读取的视图。
@@ -326,17 +326,18 @@ function normalizePermissionMode(value) {
 入口为「Agent 配置」页（`viewMode = "agents"`，组件 `components/agents/AgentsView/`），顶部页头提供检测 / 放弃修改 / 保存修改 / 重新读取与保存状态，左侧为 Agent 列表（当前仅 Claude Code），右侧根据安装状态切换：
 
 - **未安装**：只渲染 `AgentInstallView`（一键安装、实时输出、重新检测、手动安装命令复制 / 文档提示），不出现任何配置项；
-- **已安装**：顶部 `AgentStatusCard` 概览端点（官方 / 自定义）、API Key 是否配置、默认模型、权限模式；下方锚点导航 + `SettingsSections` 的 5 个分区：
+- **已安装**：顶部 `AgentStatusCard` 概览端点（官方 / 自定义）、API Key 是否配置、默认模型、权限模式、推理档位；下方锚点导航 + `SettingsSections` 的 5 个分区：
 
 | 分区 | 内容 |
 |---|---|
-| 连接配置 | Base URL、API Key（password 输入 + 显隐开关，placeholder 提示是否已配置）、默认模型（模型名 Combobox + 上下文后缀 Select：默认 / 200K / 1M，当前配置的其它后缀自动追加） |
-| 模型配置 | `fable` / `opus` / `sonnet` / `haiku` 四个别名（来自 `AGENT_MODEL_ALIASES`），每项为模型名 Combobox + 上下文后缀 Select；标题右侧显示已配置模型数（按基础模型名去重） |
+| 连接配置 | Base URL、API Key（password 输入 + 显隐开关，placeholder 提示是否已配置） |
+| 默认模型 | 模型名 Combobox + 上下文后缀 Select（默认 / 200K / 1M，当前配置的其它后缀自动追加）；推理档位 Select（默认 / low / medium / high / xhigh / max）；新会话未在输入栏单独选择模型或档位时生效，写入 `ANTHROPIC_MODEL` 与 `effortLevel` |
 | 默认权限 | `permissions.defaultMode` 下拉，选项来自 `shared/permission.ts` 的 `getPermissionModeOptions`（含说明文案）；非预设值补自定义项 |
 | 配置文件 | 展示 `settings.json` 路径与是否存在，提供「打开配置目录」（`agent:openConfigDir`） |
 | 版本升级 | 当前版本 / 最新版本、状态文案、检查更新（选中且已安装时自动检查）、执行升级、实时输出日志（最多保留最近 12KB 文本）；已确认最新时禁用升级按钮 |
 
-- **显式保存**：表单修改不即时落盘；点击保存或离开确认中选择保存才调用 `agent:settings:save`，保存前若本次会清空已有 API Key / 默认模型 / 模型别名会弹确认框；未保存修改通过 `useUnsavedGuard` 登记；保存后把新视图写回 `useAgentSettingsStore`，读取 / 保存失败时展示错误并可重新读取；
+- 模型别名（`ANTHROPIC_DEFAULT_*_MODEL` / `_MODEL_NAME`）不提供编辑：Nova 会话的模型来源只有手选完整模型 ID（`--model`）或默认模型（`ANTHROPIC_MODEL`），别名仅在直接使用 `claude` CLI 时可能生效；保存配置时不修改、不删除本机已有的别名键，读取视图仍保留它们用于运行配置展示与上下文后缀补齐；
+- **显式保存**：表单修改不即时落盘；点击保存或离开确认中选择保存才调用 `agent:settings:save`，保存前若本次会清空已有 API Key / 默认模型 / 推理档位会弹确认框；未保存修改通过 `useUnsavedGuard` 登记；保存后把新视图写回 `useAgentSettingsStore`，读取 / 保存失败时展示错误并可重新读取；
 - **上下文后缀**：表单中模型名与上下文分开编辑，保存时拼成 `name[context]`；读取时再拆回 `{ name, context }`；聊天模型选择补齐上下文只对 1M 配置补 `[1m]`（`shared/model-context.ts`）。
 
 ---

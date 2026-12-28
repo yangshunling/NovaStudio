@@ -7,22 +7,10 @@
  * 通用助手（协调者）请出来复核：默认收束总结，确有待办才继续分派。
  *
  * 分派解析等纯函数放在 shared/group-mentions，渲染层协作链路共用同一套规则；
- * 这里保留主进程侧的协议导出与交接提示词。
+ * 这里只保留主进程侧的协调者交接提示词。
  */
 
 import { MAX_GROUP_TURNS } from "../../shared/group-mentions.ts";
-
-export {
-  MAX_GROUP_TURNS,
-  MAX_MEMBER_REWORKS,
-  parseDispatchDirectives,
-  parseDispatchMentions,
-  parseMentionTargets,
-} from "../../shared/group-mentions.ts";
-export type {
-  DispatchDirective,
-  MentionTarget,
-} from "../../shared/group-mentions.ts";
 
 export interface CoordinatorReviewInput {
   /** 刚完成工作的成员姓名 */

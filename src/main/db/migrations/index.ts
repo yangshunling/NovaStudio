@@ -25,6 +25,7 @@ import { legacyIssueEmployeeMigration } from "./017-legacy-issue-employee";
 import { issueEmployeeNameMigration } from "./018-issue-employee-name";
 import { issueEventsMigration } from "./019-issue-events";
 import { issueCommentsMigration } from "./020-issue-comments";
+import { sessionEffortMigration } from "./021-session-effort";
 import type { Migration } from "./types";
 
 export const MIGRATIONS: readonly Migration[] = [
@@ -48,6 +49,7 @@ export const MIGRATIONS: readonly Migration[] = [
   issueEmployeeNameMigration,
   issueEventsMigration,
   issueCommentsMigration,
+  sessionEffortMigration,
 ];
 
 export { runMigrations } from "./runner";

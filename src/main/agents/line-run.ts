@@ -49,23 +49,10 @@ interface LineRunConfig {
   timeoutMs?: number;
   /** 子进程追加的环境变量 */
   env?: Record<string, string>;
-  /** 子进程需要剔除的环境变量 */
-  envRemove?: string[];
   /** 通过 stdin 传给子进程的内容（含换行的 prompt 不能走命令行参数） */
   stdin?: string;
-  /**
-   * 保持 stdin 打开，等 result 行或进程结束再关闭。
-   *
-   * 双向控制通道（stream-json 输入 + 权限询问）必须打开：应答要写回
-   * 同一根 stdin。缺省 false，保持「写完即关」。
-   */
-  keepStdinOpen?: boolean;
   /** 控制通道消息（权限询问 / 取消）；不是聊天事件，由上层处理 */
   onControlMessage?: (control: AgentControlMessage) => void;
-  /** 从一行输出中提取会话 id；返回 null 表示该行不含会话信息。提供 decodeLine 时可选 */
-  extractSessionId?(line: string): string | null;
-  /** 把一行输出解码为事件（可返回多个）。提供 decodeLine 时可选 */
-  decode?(line: string): AgentEvent | AgentEvent[] | null;
   /**
    * 中断前写入 stdin 的控制行（例如 CLI 的 stop_task / interrupt）。
    * 返回空数组或未提供时直接强杀进程树。
@@ -74,9 +61,8 @@ interface LineRunConfig {
   abortControlLines?(taskIds: string[]): string[];
   /**
    * 一次解析同时给出会话 id 与事件（避免每行 JSON.parse 两次）。
-   * provider 提供时优先走它，extractSessionId / decode 只作兜底。
    */
-  decodeLine?(line: string): {
+  decodeLine(line: string): {
     sessionId: string | null;
     event: AgentEvent | AgentEvent[] | null;
     /** 控制通道消息：不进入事件流 */
@@ -182,30 +168,18 @@ export function startLineRun(
     if (!line) return;
 
     // 合并解析：一次 JSON.parse 同时拿到 session_id 与事件，省掉一半解析开销
-    if (config.decodeLine) {
-      const out = config.decodeLine(line);
-      if (!out) return;
-      if (out.sessionId) handlers.onSessionId(out.sessionId);
-      // 控制帧不进入对话事件：权限询问要由上层回答
-      if (out.control !== undefined) {
-        config.onControlMessage?.(out.control);
-        return;
-      }
-      // result 到达：本轮输入结束，关闭 stdin 让 -p 进程正常退出
-      if (out.closeInput) endInput();
-      if (!out.event) return;
-      for (const event of Array.isArray(out.event) ? out.event : [out.event]) {
-        emit(event);
-      }
+    const out = config.decodeLine(line);
+    if (!out) return;
+    if (out.sessionId) handlers.onSessionId(out.sessionId);
+    // 控制帧不进入对话事件：权限询问要由上层回答
+    if (out.control !== undefined) {
+      config.onControlMessage?.(out.control);
       return;
     }
-
-    if (!config.extractSessionId || !config.decode) return;
-    const sid = config.extractSessionId(line);
-    if (sid) handlers.onSessionId(sid);
-    const decoded = config.decode(line);
-    if (!decoded) return;
-    for (const event of Array.isArray(decoded) ? decoded : [decoded]) {
+    // result 到达：本轮输入结束，关闭 stdin 让 -p 进程正常退出
+    if (out.closeInput) endInput();
+    if (!out.event) return;
+    for (const event of Array.isArray(out.event) ? out.event : [out.event]) {
       emit(event);
     }
   };
@@ -231,14 +205,12 @@ export function startLineRun(
       config.args,
       config.cwd,
       config.env,
-      config.envRemove,
       transportHandlers,
     );
 
     if (transport && config.stdin !== undefined) {
-      // 双向控制通道要留着 stdin；其余场景写完就关，让 CLI 知道输入结束
-      if (config.keepStdinOpen) transport.write(config.stdin);
-      else transport.writeInput(config.stdin);
+      // stdin 保持打开：控制应答要写回同一根 stdin，等 result 行或进程结束再关闭
+      transport.write(config.stdin);
     }
   } catch (err) {
     const message = errorMessage(err);

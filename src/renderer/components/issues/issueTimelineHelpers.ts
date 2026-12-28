@@ -7,6 +7,72 @@
 
 import type { Issue, IssueEvent } from "@shared/types";
 
+function pad2(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+/** 毫秒耗时 → m:ss（超过 1 小时为 h:mm:ss） */
+export function formatDurationMs(durationMs: number): string {
+  const total = Math.max(0, Math.floor(durationMs / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  return hours > 0
+    ? `${hours}:${pad2(minutes)}:${pad2(seconds)}`
+    : `${minutes}:${pad2(seconds)}`;
+}
+
+/** Issue 累计耗时：已完成各轮耗时之和 + 正在执行轮次的起点 */
+export interface IssueDurationSummary {
+  /** 已结束轮次的耗时总和（毫秒） */
+  finishedMs: number;
+  /** 正在执行的轮次开始时间；没有进行中的轮次为 null */
+  activeStartedAt: number | null;
+}
+
+/**
+ * 汇总 Issue 的总耗时。
+ *
+ * 评论续跑 / 重试会产生多轮执行，总耗时必须是每一轮耗时之和，
+ * 不能只看最终一次 startedAt → completedAt 的跨度（那样只算到最后一轮）。
+ * 每轮按 started → completed / failed / stopped 配对；终态带 durationMs 时优先用它。
+ */
+export function summarizeIssueDuration(
+  events: readonly IssueEvent[],
+  issue: Pick<Issue, "status" | "startedAt">,
+): IssueDurationSummary {
+  let finishedMs = 0;
+  let runStart: number | null = null;
+  for (const event of events) {
+    if (event.type === "started") {
+      runStart = event.createdAt;
+      continue;
+    }
+    if (
+      event.type !== "completed" &&
+      event.type !== "failed" &&
+      event.type !== "stopped"
+    ) {
+      continue;
+    }
+    if (runStart !== null) {
+      finishedMs +=
+        event.payload.durationMs !== undefined
+          ? Math.max(0, event.payload.durationMs)
+          : Math.max(0, event.createdAt - runStart);
+      runStart = null;
+    } else if (event.payload.durationMs !== undefined) {
+      // 旧事件缺失 started 时退回事件自带的耗时，避免漏算
+      finishedMs += Math.max(0, event.payload.durationMs);
+    }
+  }
+  const activeStartedAt =
+    issue.status === "running"
+      ? (runStart ?? issue.startedAt ?? null)
+      : null;
+  return { finishedMs, activeStartedAt };
+}
+
 /** 合并并去重事件，按 seq 稳定排序 */
 export function mergeEvents(
   previous: readonly IssueEvent[],

@@ -61,7 +61,7 @@ export function AgentStatusCard({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-8 gap-y-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-1.5">
           <StatusMetric
             label={t("agents.statusCard.endpoint")}
             value={
@@ -87,6 +87,12 @@ export function AgentStatusCard({
             label={t("agents.statusCard.permissionMode")}
             value={form.permissionMode}
           />
+          <StatusMetric
+            label={t("agents.statusCard.effortLevel")}
+            value={
+              form.effortLevel.trim() || t("agents.statusCard.effortDefault")
+            }
+          />
         </div>
       </div>
     </section>
@@ -103,13 +109,13 @@ function StatusMetric({
   tone?: "default" | "success" | "muted";
 }) {
   return (
-    <div className="min-w-0">
-      <div className="ui-type-sub text-text-muted">{label}</div>
+    <div className="flex min-w-0 items-baseline gap-2">
+      <span className="shrink-0 ui-type-sub text-text-muted">{label}</span>
       <Tooltip content={value}>
         <div
           tabIndex={0}
           aria-label={value}
-          className={`mt-0.5 min-w-0 truncate ui-type-body font-medium ${
+          className={`min-w-0 truncate ui-type-note font-medium ${
             tone === "success"
               ? "text-success"
               : tone === "muted"

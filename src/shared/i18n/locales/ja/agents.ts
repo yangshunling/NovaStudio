@@ -32,7 +32,7 @@ export const agents: Record<keyof typeof zh, string> = {
 
   // セクションナビゲーション
   "agents.section.connection": "接続設定",
-  "agents.section.models": "モデル設定",
+  "agents.section.model": "デフォルトモデル",
   "agents.section.permission": "デフォルト権限",
   "agents.section.file": "設定ファイル",
   "agents.section.upgrade": "バージョンアップ",
@@ -60,7 +60,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.confirm.discardConfirm": "変更を破棄",
   "agents.confirm.discardCancel": "編集を続ける",
   "agents.clear.defaultModel": "デフォルトモデル",
-  "agents.clear.modelAlias": "モデルエイリアス {{label}}",
+  "agents.clear.effortLevel": "推論レベル",
 
   // モデルドロップダウン
   "agents.view.contextDefault": "デフォルト",
@@ -70,11 +70,11 @@ export const agents: Record<keyof typeof zh, string> = {
     "モデル一覧は現在の Base URL と API Key から動的に取得されます。カスタムのモデル名を直接入力することもできます。",
   "agents.view.permissionCustomDesc": "設定ファイル内のカスタム値",
   "agents.view.permissionCustomLabel": "{{mode}}（現在）",
+  "agents.view.effortCustomLabel": "{{value}} (現在)",
 
   // 接続設定
   "agents.connection.title": "接続設定",
-  "agents.connection.desc":
-    "ローカルの Claude settings.json に書き込みます。Base URL と Key は Claude CLI と Nova の両方で使用されます。",
+  "agents.connection.desc": "Claude CLI と Nova が共有する接続先と API Key。ローカルの settings.json に書き込みます。",
   "agents.connection.baseUrlHint":
     "空欄の場合は Anthropic 公式エンドポイントを使用します。サードパーティの互換サービスを使う場合は、そのルート URL を入力してください。",
   "agents.connection.apiKeyHint":
@@ -83,35 +83,25 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.connection.apiKeyMissing": "API Key 未設定",
   "agents.connection.hideKey": "キーを隠す",
   "agents.connection.showKey": "キーを表示",
-  "agents.connection.defaultModel": "デフォルトモデル",
-  "agents.connection.defaultModelHint": "ANTHROPIC_MODEL に書き込みます。{{hint}}",
   "agents.connection.modelPlaceholder": "モデル名を選択または入力",
   "agents.connection.modelAria": "デフォルトモデル名",
   "agents.connection.contextAria": "デフォルトモデルのコンテキスト",
 
-  // モデル設定
-  "agents.models.title": "モデル設定",
-  "agents.models.desc":
-    "モデル名とコンテキストを別々に選択します。コンテキスト（例：1M）は [1M] の形式でモデル ID に付加されます。",
-  "agents.models.dedupeTitle": "ベースモデル名で重複を排除",
-  "agents.models.configuredCount": "{{count}} 個のモデルを設定済み",
-  "agents.models.aliasHint": "{{env}} · モデル名 / コンテキスト",
-  "agents.models.aliasPlaceholder": "モデル名",
-  "agents.models.aliasAria": "{{label}} モデル名",
-  "agents.models.aliasContextAria": "{{label}} コンテキスト",
-  "agents.models.note":
-    "モデル名は _MODEL_NAME に書き込まれ、コンテキストは _MODEL に付加されます（例：deepseek-flash[1M]）。空欄にすると対応する設定が削除されます。",
+  // デフォルトモデル
+  "agents.model.title": "デフォルトモデル",
+  "agents.model.desc": "新しいセッションでモデルを選択していない場合に使うデフォルトモデル。",
+  "agents.model.fieldLabel": "モデル",
+  "agents.model.effortLabel": "推論レベル",
+  "agents.model.effortHint": "settings.json の effortLevel に書き込みます。デフォルトはモデル推奨レベルです。",
 
   // 権限
   "agents.permission.title": "デフォルト権限",
-  "agents.permission.desc":
-    "settings.json の permissions.defaultMode に書き込み、会話の新規セッションの初期値として使用します。既存のセッションは入力欄のツールバーからセッションごとに切り替えられ、切り替え内容はこのファイルに書き戻されません。ワークフローと Issue は無人で実行されるため、常に bypassPermissions を使用し、この設定の影響を受けません。",
+  "agents.permission.desc": "新しいセッションで使うデフォルトの権限モード。",
   "agents.permission.modeLabel": "権限モード",
 
   // 設定ファイル
   "agents.file.title": "設定ファイル",
-  "agents.file.desc":
-    "Claude Code と Nova は同じローカル設定を共有します。保存すると、このファイルに直接書き戻されます。",
+  "agents.file.desc": "Claude Code と Nova が共有するローカル設定ファイル。",
   "agents.file.openDir": "フォルダーを開く",
   "agents.file.exists":
     "変更はこのファイルに直接書き戻されます。Claude CLI と Nova は同じ設定を共有します。",
@@ -120,8 +110,7 @@ export const agents: Record<keyof typeof zh, string> = {
 
   // バージョンアップ
   "agents.upgrade.title": "バージョンアップ",
-  "agents.upgrade.desc":
-    "npm から最新のバージョン番号を取得し、Claude Code 標準の update コマンドを優先して使用します。反映されない場合は npm のグローバルインストールにフォールバックします。",
+  "agents.upgrade.desc": "ローカルの Claude Code のバージョンを確認・更新します。",
   "agents.upgrade.available": "{{version}} にアップグレード可能",
   "agents.upgrade.currentVersion": "現在のバージョン",
   "agents.upgrade.latestVersion": "最新バージョン",
@@ -158,6 +147,8 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.statusCard.notConfigured": "未設定",
   "agents.statusCard.defaultModel": "デフォルトモデル",
   "agents.statusCard.permissionMode": "権限モード",
+  "agents.statusCard.effortLevel": "推論レベル",
+  "agents.statusCard.effortDefault": "デフォルト",
 
   // インストールガイド
   "agents.install.doneTitle": "{{name}} のインストールが完了しました",
@@ -212,14 +203,12 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.error.baseUrlInvalid":
     "Base URL が不正です。完全な http(s) アドレスを入力してください",
   "agents.error.baseUrlProtocol": "Base URL は http / https のみ対応しています",
-  "agents.error.positiveInt": "{{label}} は正の整数である必要があります（{{envKey}} に書き込み）",
+  "agents.error.effortInvalid": "無効な推論レベル：{{value}}",
   "agents.error.settingsParseFailed": "~/.claude/settings.json を解析できません：{{error}}",
   "agents.error.settingsInvalid":
     "~/.claude/settings.json の形式が正しくないため書き込みを拒否しました",
   "agents.error.unsupportedAgentSettings":
     "現在は Claude Code のローカル設定のみ編集できます（受信：{{agentId}}）",
-  "agents.error.apiKeyHelperRequired":
-    "apiKeyHelper を選択する場合は、API Key を出力するコマンドを入力する必要があります",
   "agents.error.modelsInvalidFormat": "モデル一覧のレスポンス形式が不正です",
   "agents.error.modelsMissingData": "モデル一覧のレスポンスに data 配列がありません",
   "agents.error.apiKeyRequired": "モデル一覧を取得する前に API Key を入力してください",
@@ -296,6 +285,8 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.runtimeConfig.defaultModel": "デフォルトモデル",
   "agents.runtimeConfig.defaultModelUnset": "（未設定、CLI のデフォルトを使用）",
   "agents.runtimeConfig.permissionMode": "権限モード",
+  "agents.runtimeConfig.effortLevel": "推論レベル",
+  "agents.runtimeConfig.effortLevelUnset": "（デフォルト、モデル推奨に従う）",
   "agents.runtimeConfig.officialDefault": "（公式デフォルト）",
   "agents.runtimeConfig.notConfigured": "未設定",
   "agents.runtimeConfig.modelAlias": "モデルエイリアス {{alias}}",
@@ -304,8 +295,6 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.runtimeConfig.readFailed": "設定の読み込みに失敗しました",
   "agents.invocation.stdinStreamJson":
     "タスク入力（stream-json ユーザーメッセージ。内容は「タスク入力」セクションを参照）",
-  "agents.invocation.stdinPrompt":
-    "タスク入力（prompt は stdin で渡され、内容は「タスク入力」セクションを参照）",
   "agents.invocation.promptViaStdinNote":
     "prompt は stdin で渡され、コマンドライン引数には含まれません（Windows cmd.exe での改行の切り詰めを回避）",
   "agents.invocation.streamInputNote": "--input-format stream-json でユーザーメッセージを渡します",
@@ -320,9 +309,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.invocation.permissionFromSession": "権限モードはセッション単位の設定由来：{{mode}}",
   "agents.invocation.defaultPermissionNote":
     "--permission-mode 未指定：権限はローカルの Claude settings.json で決まります",
+  "agents.invocation.effortFromSession": "推論レベルはセッション設定から：{{effort}}（settings.json には書き戻しません）",
 
   // メインプロセス：設定フィールドラベル
-  "agents.settings.label.apiTimeout": "API タイムアウト",
-  "agents.settings.label.maxOutputTokens": "最大出力 token",
-  "agents.settings.label.maxThinkingTokens": "最大思考 token",
 };

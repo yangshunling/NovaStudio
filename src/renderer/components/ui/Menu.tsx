@@ -2,7 +2,7 @@
  * 右键 / 下拉菜单（Radix DropdownMenu）
  *
  * 全站只有这一套菜单尺寸与菜单项样式：
- * - 容器：200px 固定宽、圆角 xl、glass 背景、1.5 内边距、自动上下翻转/视口收拢
+ * - 容器：200px 固定宽、圆角 2xl、玻璃背景（外壳统一取自 floatingStyles）、1.5 内边距、自动上下翻转/视口收拢
  * - 项：圆角 md、ui-type-note、14px 图标，data-[highlighted] 统一反馈
  *
  * 菜单以「坐标锚点」方式使用：调用方给出视口坐标 (x, y)，MenuPanel 内部用
@@ -16,6 +16,7 @@ import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "../../lib/cn";
+import { FLOATING_ITEM_CLASS, FLOATING_SURFACE_CLASS } from "./floatingStyles";
 
 export const MENU_WIDTH = 200;
 
@@ -105,7 +106,7 @@ export function MenuPanel({
             }
           }}
           className={cn(
-            "ui-dropdown ui-glass-strong ui-ring ui-depth z-[60] rounded-2xl outline-none",
+            FLOATING_SURFACE_CLASS,
             horizontal
               ? "flex items-center gap-0.5 p-1"
               : "max-h-[min(70vh,340px)] overflow-y-auto p-1.5",
@@ -137,7 +138,7 @@ export function MenuItem({
       disabled={disabled}
       onSelect={onClick}
       className={cn(
-        "flex w-full cursor-pointer select-none items-center gap-2 rounded-md px-2.5 py-2 text-left ui-type-note outline-none transition-colors",
+        FLOATING_ITEM_CLASS,
         "data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
         danger
           ? "text-error data-[highlighted]:bg-error-bg"

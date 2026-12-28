@@ -575,7 +575,8 @@ export function isOfficialBaseUrl(baseUrl: string): boolean {
 | `foundryResource` | `env.ANTHROPIC_FOUNDRY_RESOURCE` |
 | `foundryBaseUrl` | `env.ANTHROPIC_FOUNDRY_BASE_URL` |
 | `defaultModel` | `env.ANTHROPIC_MODEL`（`name[context]` 拆分） |
-| `modelAliases.<alias>` | `env.ANTHROPIC_DEFAULT_<ALIAS>_MODEL` + `_NAME` |
+| `effortLevel` | settings 顶层 `effortLevel`（推理档位：`low` / `medium` / `high` / `xhigh` / `max`，空串表示未设置） |
+| `modelAliases.<alias>` | `env.ANTHROPIC_DEFAULT_<ALIAS>_MODEL` + `_NAME`（只读，Nova 不编辑） |
 | `modelCount` | 默认模型 + 四个别名按基础模型名去重计数 |
 | `permissionMode` | `permissions.defaultMode`（未配置或空串回退 `DEFAULT_PERMISSION_MODE`，`manual` 归一为 `default`） |
 
@@ -599,7 +600,7 @@ function formatModelEntry(entry) { ... }
 `saveClaudeSettings(draft)`：
 
 - 主要改动 `env` 与 `permissions.defaultMode`，另会写入 / 删除 settings 顶层 `apiKeyHelper`；其余 hooks / plugins / statusLine 保留；
-- 当前 Agent 配置页表单只提交 `baseUrl` / `apiKey` / `defaultModel` / `modelAliases` / `permissionMode`；其余草稿字段（`authMode` / `provider` / `apiKeyHelper` / `customHeaders` / 网络 / 运行限制 / 云厂商）由调用方按需传入，未传时保持原值；
+- 当前 Agent 配置页表单只提交 `baseUrl` / `apiKey` / `defaultModel` / `effortLevel` / `permissionMode`；其余草稿字段（`authMode` / `provider` / `apiKeyHelper` / `customHeaders` / 网络 / 运行限制 / 云厂商）由调用方按需传入，未传时保持原值；`effortLevel` 为 `undefined` 时保持、空串删除、非法值报错；`ANTHROPIC_DEFAULT_*_MODEL` / `_MODEL_NAME` 别名键不写入也不删除，原样保留；
 - 写完返回最新的 `getClaudeSettingsView()`；
 - `apiKey` 语义：`undefined` 保持、`""` 清除、其他更新；先删掉 `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` 再按落点写入；
 - `authMode` 缺省时按 `isOfficialBaseUrl(baseUrl)` 推导（官方 → `api-key`，第三方 → `auth-token`），决定落点：

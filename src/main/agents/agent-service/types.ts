@@ -42,8 +42,6 @@ export interface RunParams {
   opts?: SessionOptions;
   /** 子进程追加环境变量（工作流节点的独立配置目录等） */
   env?: Record<string, string>;
-  /** 子进程需要剔除的环境变量（避免宿主环境污染隔离配置） */
-  envRemove?: string[];
   /** provider 额外命令行参数（工作流节点的 MCP / 会话持久化等） */
   extraArgs?: string[];
   /**
@@ -61,6 +59,13 @@ export interface RunParams {
    * 沿用 CLI 本机配置的默认模型。
    */
   model?: string;
+  /**
+   * 本轮推理档位覆盖（low / medium / high / xhigh / max）。
+   *
+   * 缺省时取会话记录里的选择；两者都没有则不传 `--effort`，
+   * 沿用 CLI 本机配置的 effortLevel 或模型推荐档位。
+   */
+  effort?: string;
   /**
    * 本轮是否把工具授权询问交给宿主（弹出允许 / 拒绝）。
    *

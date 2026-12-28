@@ -7,6 +7,7 @@ import {
   executionSessionIdFor,
   isLiveStartEvent,
   mergeEvents,
+  summarizeIssueDuration,
 } from "../src/renderer/components/issues/issueTimelineHelpers.ts";
 
 function issue(overrides: Partial<Issue> = {}): Issue {
@@ -95,6 +96,49 @@ test("实时 started 节点仅在执行中且属于当前会话时可展开", ()
   );
   assert.equal(isLiveStartEvent(started, issue({ status: "review" })), false);
   assert.equal(executionSessionIdFor(started, issue({ status: "review" })), null);
+});
+
+test("总耗时汇总复盘：多次续跑的耗时相加，而不是只算最后一轮", () => {
+  const events = [
+    event(1, "created", 50),
+    event(2, "started", 1_000, { sessionId: "s1" }),
+    event(3, "completed", 23_000, { sessionId: "s1", durationMs: 22_000 }),
+    event(4, "commented", 30_000, { comment: "fix it" }),
+    event(5, "started", 40_000, { sessionId: "s1" }),
+    event(6, "completed", 47_000, { sessionId: "s1", durationMs: 7_000 }),
+  ];
+  const summary = summarizeIssueDuration(
+    events,
+    issue({ status: "review", completedAt: 47_000 }),
+  );
+  assert.equal(summary.finishedMs, 29_000);
+  assert.equal(summary.activeStartedAt, null);
+});
+
+test("总耗时在执行中把历史轮次累计折进本轮计时起点", () => {
+  const events = [
+    event(1, "started", 1_000, { sessionId: "s1" }),
+    event(2, "completed", 23_000, { sessionId: "s1", durationMs: 22_000 }),
+    event(3, "started", 40_000, { sessionId: "s1" }),
+  ];
+  const summary = summarizeIssueDuration(
+    events,
+    issue({ status: "running", startedAt: 40_000 }),
+  );
+  assert.equal(summary.finishedMs, 22_000);
+  assert.equal(summary.activeStartedAt, 40_000);
+});
+
+test("总耗时汇总：终态无 durationMs 时按 started → 终态时间计算", () => {
+  const events = [
+    event(1, "started", 1_000),
+    event(2, "failed", 6_500, { reason: "runtime", error: "boom" }),
+    event(3, "started", 10_000),
+    event(4, "stopped", 12_000, { error: "stopped" }),
+  ];
+  const summary = summarizeIssueDuration(events, issue({ status: "failed" }));
+  assert.equal(summary.finishedMs, 7_500);
+  assert.equal(summary.activeStartedAt, null);
 });
 
 test("节点内容判定：详情与执行过程", () => {

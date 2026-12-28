@@ -31,7 +31,7 @@ export const agents: Record<keyof typeof zh, string> = {
 
   // Section navigation
   "agents.section.connection": "Connection",
-  "agents.section.models": "Models",
+  "agents.section.model": "Default model",
   "agents.section.permission": "Default permissions",
   "agents.section.file": "Config file",
   "agents.section.upgrade": "Upgrade",
@@ -58,7 +58,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.confirm.discardConfirm": "Discard changes",
   "agents.confirm.discardCancel": "Keep editing",
   "agents.clear.defaultModel": "Default model",
-  "agents.clear.modelAlias": "Model alias {{label}}",
+  "agents.clear.effortLevel": "Effort level",
 
   // Model dropdown
   "agents.view.contextDefault": "Default",
@@ -67,48 +67,43 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.view.modelsHint": "The model list is fetched dynamically from the current Base URL and API Key; you can also type a custom model name.",
   "agents.view.permissionCustomDesc": "Custom value from the configuration file",
   "agents.view.permissionCustomLabel": "{{mode}} (current)",
+  "agents.view.effortCustomLabel": "{{value}} (current)",
 
   // Connection
   "agents.connection.title": "Connection",
-  "agents.connection.desc": "Writes to the local Claude settings.json; Base URL and Key are shared by Claude CLI and Nova.",
+  "agents.connection.desc": "Endpoint and API Key shared by Claude CLI and Nova; written to the local settings.json.",
   "agents.connection.baseUrlHint": "Leave blank to use the official Anthropic endpoint; for third-party compatible services, enter their root URL.",
   "agents.connection.apiKeyHint": "The official endpoint writes ANTHROPIC_API_KEY; custom endpoints write ANTHROPIC_AUTH_TOKEN. They are placed automatically based on endpoint type on save.",
   "agents.connection.apiKeyConfigured": "API Key configured",
   "agents.connection.apiKeyMissing": "API Key not configured",
   "agents.connection.hideKey": "Hide key",
   "agents.connection.showKey": "Show key",
-  "agents.connection.defaultModel": "Default model",
-  "agents.connection.defaultModelHint": "Writes to ANTHROPIC_MODEL; {{hint}}",
   "agents.connection.modelPlaceholder": "Select or enter a model name",
   "agents.connection.modelAria": "Default model name",
   "agents.connection.contextAria": "Default model context",
 
-  // Models
-  "agents.models.title": "Models",
-  "agents.models.desc": "Choose model name and context separately; context (such as 1M) is appended to the model ID as [1M].",
-  "agents.models.dedupeTitle": "Deduplicated by base model name",
-  "agents.models.configuredCount": "{{count}} models configured",
-  "agents.models.aliasHint": "{{env}} · model name / context",
-  "agents.models.aliasPlaceholder": "Model name",
-  "agents.models.aliasAria": "{{label}} model name",
-  "agents.models.aliasContextAria": "{{label}} context",
-  "agents.models.note": "The model name is written to _MODEL_NAME; context is appended to _MODEL, for example deepseek-flash[1M]. Leave blank to remove the corresponding setting.",
+  // Default model
+  "agents.model.title": "Default model",
+  "agents.model.desc": "Default model used when a new session has no model selected.",
+  "agents.model.fieldLabel": "Model",
+  "agents.model.effortLabel": "Effort level",
+  "agents.model.effortHint": "Writes effortLevel in settings.json; defaults to the model recommended level.",
 
   // Permissions
   "agents.permission.title": "Default permissions",
-  "agents.permission.desc": "Writes permissions.defaultMode in settings.json as the initial value for new chat sessions. Open sessions can switch per session from the input toolbar without writing back to this file. Workflows and issues run unattended and always use bypassPermissions, unaffected by this setting.",
+  "agents.permission.desc": "Default permission mode for new sessions.",
   "agents.permission.modeLabel": "Permission mode",
 
   // Config file
   "agents.file.title": "Config file",
-  "agents.file.desc": "Claude Code and Nova share the same local configuration; saving writes directly back to this file.",
+  "agents.file.desc": "Local configuration file shared by Claude Code and Nova.",
   "agents.file.openDir": "Open containing folder",
   "agents.file.exists": "Changes are written directly back to this file; Claude CLI and Nova share the same configuration.",
   "agents.file.notCreated": "The configuration file has not been created yet; it will be generated automatically on save.",
 
   // Upgrade
   "agents.upgrade.title": "Upgrade",
-  "agents.upgrade.desc": "Fetches the latest version from npm and prefers Claude Code's built-in update command; falls back to a global npm install if it does not take effect.",
+  "agents.upgrade.desc": "Check for updates and upgrade the local Claude Code.",
   "agents.upgrade.available": "Upgrade available: {{version}}",
   "agents.upgrade.currentVersion": "Current version",
   "agents.upgrade.latestVersion": "Latest version",
@@ -141,6 +136,8 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.statusCard.notConfigured": "Not configured",
   "agents.statusCard.defaultModel": "Default model",
   "agents.statusCard.permissionMode": "Permission mode",
+  "agents.statusCard.effortLevel": "Effort",
+  "agents.statusCard.effortDefault": "Default",
 
   // Install guide
   "agents.install.doneTitle": "{{name}} installed",
@@ -188,11 +185,10 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.error.canceled": "Canceled",
   "agents.error.baseUrlInvalid": "Base URL is invalid; enter a full http(s) address",
   "agents.error.baseUrlProtocol": "Base URL supports only http / https",
-  "agents.error.positiveInt": "{{label}} must be a positive integer (written to {{envKey}})",
+  "agents.error.effortInvalid": "Invalid effort level: {{value}}",
   "agents.error.settingsParseFailed": "~/.claude/settings.json could not be parsed: {{error}}",
   "agents.error.settingsInvalid": "~/.claude/settings.json has an invalid format; write refused",
   "agents.error.unsupportedAgentSettings": "Only the local Claude Code configuration can be edited right now (received: {{agentId}})",
-  "agents.error.apiKeyHelperRequired": "When apiKeyHelper is selected, you must provide a command that outputs the API Key",
   "agents.error.modelsInvalidFormat": "Invalid model list response format",
   "agents.error.modelsMissingData": "Model list response is missing the data array",
   "agents.error.apiKeyRequired": "Enter an API Key before fetching the model list",
@@ -252,6 +248,8 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.runtimeConfig.defaultModel": "Default model",
   "agents.runtimeConfig.defaultModelUnset": "(not set; uses CLI default)",
   "agents.runtimeConfig.permissionMode": "Permission mode",
+  "agents.runtimeConfig.effortLevel": "Effort level",
+  "agents.runtimeConfig.effortLevelUnset": "(default; follows model recommendation)",
   "agents.runtimeConfig.officialDefault": "(official default)",
   "agents.runtimeConfig.notConfigured": "Not configured",
   "agents.runtimeConfig.modelAlias": "Model alias {{alias}}",
@@ -259,7 +257,6 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.runtimeConfig.hidden": "(hidden, length {{length}})",
   "agents.runtimeConfig.readFailed": "Failed to read configuration",
   "agents.invocation.stdinStreamJson": "Task input (stream-json user message; see the \"Task input\" section)",
-  "agents.invocation.stdinPrompt": "Task input (prompt passed via stdin; see the \"Task input\" section)",
   "agents.invocation.promptViaStdinNote": "The prompt is passed via stdin, not as a command-line argument (avoids Windows cmd.exe truncating newlines)",
   "agents.invocation.streamInputNote": "User messages are passed with --input-format stream-json",
   "agents.invocation.interactiveNote": "Interactive tool permissions enabled for this run: --permission-prompt-tool stdio (control responses written back to stdin)",
@@ -268,9 +265,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.invocation.defaultModelNote": "No --model passed: the model is determined by the local Claude settings.json",
   "agents.invocation.permissionFromSession": "Permission mode from session configuration: {{mode}}",
   "agents.invocation.defaultPermissionNote": "No --permission-mode passed: permissions are determined by the local Claude settings.json",
+  "agents.invocation.effortFromSession": "Effort level from session config: {{effort}} (not written back to settings.json)",
 
   // Main process: config field labels
-  "agents.settings.label.apiTimeout": "API timeout",
-  "agents.settings.label.maxOutputTokens": "Max output tokens",
-  "agents.settings.label.maxThinkingTokens": "Max thinking tokens",
 };

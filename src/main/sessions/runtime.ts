@@ -62,8 +62,6 @@ interface SessionChatPreparation {
   configDir: string | null;
   /** 本轮子进程追加的环境变量（例如 CLAUDE_CONFIG_DIR） */
   env?: Record<string, string>;
-  /** 本轮子进程需要剔除的环境变量 */
-  envRemove?: string[];
   extraArgs: string[];
   /** 员工人设 + 知识库；base 轮次为通用助手提示词 */
   systemPrompt?: string;
@@ -108,7 +106,6 @@ export function prepareSessionChatRun(
     return {
       configDir: prepared.configDir,
       env: prepared.env,
-      envRemove: prepared.envRemove,
       extraArgs: prepared.extraArgs ?? [],
       systemPrompt: prepared.systemPrompt,
       warnings: prepared.warnings ?? [],

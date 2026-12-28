@@ -2,6 +2,35 @@
 
 本文件记录 Nova Studio 各版本的功能变更。版本号遵循 `MAJOR.MINOR.PATCH`。
 
+## v1.5.1 — 2026-12-28
+
+### 新增功能
+
+**会话级推理档位**
+
+- 输入框工具栏的模型选择面板改为左右两栏：左侧选模型，右侧选推理档位（`low / medium / high / xhigh / max` 与「默认」），一次展开即可选好两个运行参数。
+- 选择后不自动收起面板，由 `Esc` 或点击外部关闭并回到输入框；工具栏标签同时展示当前模型与档位。
+- 推理档位为会话级配置（迁移 021 为 `sessions` 新增 `effort_level` 列，NULL 表示跟随 Agent 默认），通过 `session:setEffort` 修改，不影响正在运行的进程；工作流 / Issue 会话不可修改。
+- Agent 配置页将「模型配置」与连接配置中的默认模型合并为「默认模型」分区，可设置新会话默认的模型与推理档位（写入 `settings.json` 的 `effortLevel`）；状态卡片改为流式元信息展示，新增推理档位一项。
+- 推理档位定义抽取到 `shared/effort`，Agent 配置页与聊天工具栏共用；补齐各语言 i18n 文案。
+
+### 变更与优化
+
+**浮层外观统一**
+
+- 新增 `ui/floatingStyles` 抽出一套浮层外壳与菜单项基座（`FLOATING_PANEL_CLASS` / `FLOATING_SURFACE_CLASS` / `FLOATING_ITEM_CLASS`），全站下拉菜单、右键菜单、提及选择器、Issue 指派浮层、用量图表悬浮卡等统一为玻璃底 + 细描边 + 浮起投影 + 大圆角与统一入场动效。
+- 清理冗余样式、已废弃组件（`ConfirmDeleteButton`、`AgentPill`）、无效 i18n key、CLI 适配层的旧解析 / 配置逻辑与临时构建配置。
+
+### 修复
+
+- 修复 Issue 经评论续跑或重试后总耗时只统计最后一轮的问题：`summarizeIssueDuration` 按每轮 `started` → `completed / failed / stopped` 配对累加（优先使用事件自带 `durationMs`），执行中把历史轮次耗时折入当前计时起点实时递增；详情头部与时间线共用一次事件加载结果，补充 `tests/issue-timeline.test.ts` 用例。
+- 修复清理冗余组件时误删导致的相关引用与测试问题。
+
+### 升级说明
+
+- 新增迁移 021：`sessions` 表新增 `effort_level` 列；启动后自动执行。
+- 既有会话推理档位为空，跟随 Agent 配置的默认档位。
+
 ## v1.5.0 — 2026-12-25
 
 ### 新增功能

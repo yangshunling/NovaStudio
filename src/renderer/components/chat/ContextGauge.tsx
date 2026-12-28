@@ -21,6 +21,8 @@ import { parseContextWindow, resolveModelContext } from "@shared/model-context";
 import { modelCatalogKey, useModelCatalogStore } from "../../stores/modelCatalog";
 import type { SessionUsage } from "../../stores/chat";
 import { useT } from "../../i18n";
+import { FLOATING_SURFACE_CLASS } from "../ui/floatingStyles";
+import { cn } from "../../lib/cn";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
 
 /** 紧凑计数：12400 → 12.4k，1500000 → 1.5m */
@@ -218,7 +220,7 @@ export function ContextGauge({
           align="end"
           sideOffset={8}
           collisionPadding={8}
-          className="ui-dropdown ui-ring ui-glass-strong ui-depth z-[60] w-72 rounded-xl p-3 shadow-[var(--c-shadow)] outline-none"
+          className={cn(FLOATING_SURFACE_CLASS, "w-72 p-3")}
         >
         <div className="flex items-baseline justify-between gap-2">
           <span className="ui-type-sub text-text-muted">

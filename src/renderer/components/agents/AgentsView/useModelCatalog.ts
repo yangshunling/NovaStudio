@@ -6,7 +6,7 @@ import type {
 import { ipc } from "../../../lib/ipc";
 import { toMessage } from "../../../lib/utils";
 import { useT } from "../../../i18n";
-import { CLAUDE_ID, MODEL_ALIASES } from "./form";
+import { CLAUDE_ID } from "./form";
 import type { FormState } from "./form";
 
 /** 模型列表拉取与候选项：接入点（Base URL / Key）变化时刷新 */
@@ -64,13 +64,8 @@ export function useModelCatalog(
       );
     }
     if (settings) {
-      for (const entry of [
-        settings.defaultModel,
-        ...MODEL_ALIASES.map(({ key }) => settings.modelAliases[key]),
-      ]) {
-        const name = entry.name.trim();
-        if (name && !options.has(name)) options.set(name, name);
-      }
+      const name = settings.defaultModel.name.trim();
+      if (name && !options.has(name)) options.set(name, name);
     }
     return Array.from(options, ([value, label]) => ({ value, label }));
   }, [remoteModels, settings]);

@@ -279,6 +279,8 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.model.followDefaultTitleWithName":
     "Follow the Agent default model: {{name}}",
   "chat.model.sessionMenuHeader": "Model for this session",
+  "chat.model.listHeader": "Model",
+  "chat.effort.panelHeader": "Effort",
   "chat.model.error.listFailed": "Failed to fetch model list: {{error}}",
   "chat.model.loadingList": "Fetching model list…",
   "chat.model.currentNotInList":
@@ -343,6 +345,19 @@ export const chat: Record<keyof typeof zh, string> = {
     "This turn is running; permission changes take effect from the next turn",
   "chat.permission.currentTitle":
     "Current permission: {{label}} · {{description}}",
+  "chat.effort.default.label": "Default",
+  "chat.effort.default.description": "Follow the Agent default effort level",
+  "chat.effort.low.label": "Low",
+  "chat.effort.low.description": "Fastest response for simple tasks",
+  "chat.effort.medium.label": "Medium",
+  "chat.effort.medium.description": "Balanced speed and depth",
+  "chat.effort.high.label": "High",
+  "chat.effort.high.description": "Deeper reasoning for complex tasks",
+  "chat.effort.xhigh.label": "XHigh",
+  "chat.effort.xhigh.description": "Deeper reasoning, slower",
+  "chat.effort.max.label": "Max",
+  "chat.effort.max.description": "Maximum effort, slowest",
+  "chat.effort.customDescription": "Custom level",
   "chat.permission.sessionModeHeader": "Permission mode for this session",
   "chat.permission.newSessionModeHeader":
     "Permission mode for new sessions (also applies to future new sessions)",
@@ -517,6 +532,9 @@ export const chat: Record<keyof typeof zh, string> = {
     "Workflow / issue sessions cannot change the model",
   "chat.session.error.issueCannotSetModel":
     "Issue sessions cannot change the model",
+  "chat.session.error.invalidEffortLevel": "Invalid effort level: {{value}}",
+  "chat.session.error.cannotSetEffort": "Workflow / Issue sessions cannot change effort level",
+  "chat.session.error.issueCannotSetEffort": "Issue sessions cannot change effort level",
   "chat.session.error.cannotSwitchWorkspace":
     "Workflow / issue sessions cannot switch workspaces",
   "chat.session.error.importHistoryFailed":

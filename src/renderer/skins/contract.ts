@@ -97,7 +97,6 @@ export const REQUIRED_TOKENS: readonly string[] = [
   // 字体
   "--c-font-size",
   // 行高量表：微字 / 辅助 / 正文 / 长文 / 标题
-  "--c-leading-micro",
   "--c-leading-caption",
   "--c-leading-body",
   "--c-leading-prose",
@@ -119,7 +118,6 @@ export const REQUIRED_TOKENS: readonly string[] = [
   "--c-btn-radius",
   "--c-progress-radius",
   // 布局
-  "--c-layout-sidebar",
   "--c-layout-session-list",
   "--c-layout-workspace",
   "--c-layout-drawer",
@@ -137,7 +135,6 @@ export const REQUIRED_TOKENS: readonly string[] = [
   // 用量图表高度与聊天单列最大宽度（与组件布局保持一致）
   "--c-layout-chart",
   "--c-layout-chat-column",
-  "--c-layout-form",
   // 间距（皮肤可变层）
   "--c-space-inset",
   "--c-space-row",
@@ -184,12 +181,6 @@ export const REQUIRED_TOKENS: readonly string[] = [
   "--c-btn-ghost-hover-text",
   "--c-btn-ghost-hover-border",
   "--c-btn-ghost-hover-bg",
-  "--c-btn-round-bg",
-  "--c-btn-round-border",
-  "--c-btn-round-text",
-  "--c-btn-round-shadow",
-  "--c-btn-round-hover-text",
-  "--c-btn-round-hover-border",
   // 芯片
   "--c-ring-border",
   "--c-ring-shadow",

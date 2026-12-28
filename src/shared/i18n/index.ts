@@ -62,10 +62,6 @@ export function registerLocaleDictionary(
   loadedDictionaries[locale] = dictionary;
 }
 
-export function isLocaleLoaded(locale: Locale): boolean {
-  return loadedDictionaries[locale] !== undefined;
-}
-
 /**
  * 确保指定语言的词典已加载。源语言始终可用；其余语言首次调用时动态
  * import 对应 chunk 并缓存。加载失败会抛错，调用方可回退到源语言。
