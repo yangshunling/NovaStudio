@@ -64,6 +64,7 @@ interface ChatQueueState {
   selectedAgentId: string;
   selectedPermissionMode: string;
   selectedModel: string | null;
+  selectedEffortLevel: string | null;
   currentProjectId: string | null;
   currentSessionId: string | null;
   pendingFirstMessage: {
@@ -508,6 +509,7 @@ export class QueueCoordinator {
           picked,
           state.selectedPermissionMode,
           state.selectedModel,
+          state.selectedEffortLevel,
         )
         .then((session) => {
           const sessionId = session.id;

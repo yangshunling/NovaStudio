@@ -62,6 +62,13 @@ export interface RunParams {
    */
   model?: string;
   /**
+   * 本轮推理档位覆盖（low / medium / high / xhigh / max）。
+   *
+   * 缺省时取会话记录里的选择；两者都没有则不传 `--effort`，
+   * 沿用 CLI 本机配置的 effortLevel 或模型推荐档位。
+   */
+  effort?: string;
+  /**
    * 本轮是否把工具授权询问交给宿主（弹出允许 / 拒绝）。
    *
    * 只有聊天入口传 true；工作流与自动化是无人值守运行，保持 false，

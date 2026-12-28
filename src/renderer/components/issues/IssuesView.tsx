@@ -19,7 +19,7 @@
  * - IssueDetailDrawer（Issue 详情抽屉）
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   Check,
@@ -54,6 +54,9 @@ import { issueColumnOf } from "@shared/issue-policy";
 
 /** 完成 / 待处理列可能无限增长，先各显示 30 条，按需加载更多 */
 const COLUMN_PAGE_SIZE = 30;
+
+/** 删除退场兜底时长：过渡事件未触发（如窗口隐藏）时仍按时执行删除 */
+const DELETE_EXIT_FALLBACK_MS = 400;
 
 interface BoardColumnConfig {
   key: string;
@@ -127,8 +130,37 @@ export function IssuesView() {
     void runIssueAction(id, "stop", () => stopIssue(id));
   };
 
+  /** 正在播放退场动画的 Issue：卡片先淡出收拢，动画结束后才真正删除 */
+  const [leavingIds, setLeavingIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const leaveTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+
+  const finalizeDelete = (id: string) => {
+    const timer = leaveTimersRef.current.get(id);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      leaveTimersRef.current.delete(id);
+    }
+    if (pendingRef.current[id]) return;
+    void runIssueAction(id, "delete", () => deleteIssue(id)).finally(() => {
+      // 删除失败时清掉退场态，卡片原地恢复展开
+      setLeavingIds((prev) => {
+        if (!prev.has(id)) return prev;
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    });
+  };
+
   const handleDelete = (id: string) => {
-    void runIssueAction(id, "delete", () => deleteIssue(id));
+    if (pendingRef.current[id] || leavingIds.has(id)) return;
+    setLeavingIds((prev) => new Set(prev).add(id));
+    leaveTimersRef.current.set(
+      id,
+      setTimeout(() => finalizeDelete(id), DELETE_EXIT_FALLBACK_MS),
+    );
   };
 
   const handleAssign = (id: string, anchor: HTMLElement) => {
@@ -315,6 +347,8 @@ export function IssuesView() {
                 onEdit={handleEdit}
                 onViewDetail={setDetailIssue}
                 pendingByIssue={pendingByIssue}
+                leavingIds={leavingIds}
+                onLeaveEnd={finalizeDelete}
               />
             ))
           )}

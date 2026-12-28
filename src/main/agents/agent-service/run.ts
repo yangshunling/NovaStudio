@@ -82,6 +82,11 @@ export async function run(
      * 选过模型的会话」这一预期。
      */
     const model = params.model?.trim() || session.model?.trim() || undefined;
+    /*
+     * 推理档位解析顺序与模型一致：调用方显式覆盖 → 会话记录 → 不传。
+     * 不传时由 CLI 读取 settings.json 的 effortLevel 或模型推荐档位。
+     */
+    const effort = params.effort?.trim() || session.effortLevel?.trim() || undefined;
 
     // 能力驱动：不支持多轮的 provider 永远按新会话发起
     const canResume =
@@ -134,6 +139,7 @@ export async function run(
         extraArgs,
         ...(permissionMode ? { permissionMode } : {}),
         ...(model ? { model } : {}),
+        ...(effort ? { effort } : {}),
         allowPermissionPrompts: params.interactivePermissions === true,
         onControl: (control) => {
           handlePermissionControl(

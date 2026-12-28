@@ -10,13 +10,11 @@ import {
 } from "lucide-react";
 import type {
   AgentInfo,
-  AgentModelAlias,
   AgentModelEntry,
   AgentSettingsView,
 } from "@shared/contracts/agent";
 import { Button } from "../../ui/Button";
 import { IconButton } from "../../ui/IconButton";
-import { Tooltip } from "../../ui/Tooltip";
 import { Combobox } from "../../ui/Combobox";
 import type { ComboboxOption } from "../../ui/Combobox";
 import { Field, FORM_INPUT_CLASS, TextInput } from "../../ui/Field";
@@ -24,18 +22,19 @@ import { Select } from "../../ui/Select";
 import type { SelectOption } from "../../ui/Select";
 import { Spinner } from "../../ui/Spinner";
 import { useT } from "../../../i18n";
+import { useAppSettingsStore } from "../../../hooks/useAppSettings";
+import { getEffortOptions } from "@shared/effort";
 import type { useAgentUpgrade } from "../useAgentUpgrade";
 import { SectionCard } from "./SectionCard";
 import { VersionTile } from "./VersionTile";
 import {
   LOG_MAX_HEIGHT_CLASS,
-  MODEL_ALIASES,
   SPLIT_INPUT_CLASS,
   contextOptions,
 } from "./form";
 import type { FormState } from "./form";
 
-/** 已安装态的配置分区：连接 / 模型 / 权限 / 配置文件 / 升级 */
+/** 已安装态的配置分区：连接 / 默认模型 / 权限 / 配置文件 / 升级 */
 export function SettingsSections({
   selected,
   form,
@@ -43,11 +42,9 @@ export function SettingsSections({
   modelNameOptions,
   modelListHint,
   refreshModelList,
-  liveModelCount,
   permissionOptions,
   patchForm,
   patchDefaultModel,
-  patchAlias,
   showKey,
   onToggleShowKey,
   opening,
@@ -60,11 +57,9 @@ export function SettingsSections({
   modelNameOptions: ReadonlyArray<ComboboxOption>;
   modelListHint: string;
   refreshModelList: () => Promise<void>;
-  liveModelCount: number;
   permissionOptions: SelectOption[];
   patchForm: (patch: Partial<FormState>) => void;
   patchDefaultModel: (patch: Partial<AgentModelEntry>) => void;
-  patchAlias: (key: AgentModelAlias, patch: Partial<AgentModelEntry>) => void;
   showKey: boolean;
   onToggleShowKey: () => void;
   opening: boolean;
@@ -72,6 +67,24 @@ export function SettingsSections({
   upgrade: ReturnType<typeof useAgentUpgrade>;
 }) {
   const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
+  const effortOptions = getEffortOptions(locale).map((option) => ({
+    value: option.value,
+    label: option.label,
+    description: option.description,
+  }));
+  const effortValue = form.effortLevel.trim();
+  const effortSelectOptions =
+    !effortValue || effortOptions.some((option) => option.value === effortValue)
+      ? effortOptions
+      : [
+          {
+            value: effortValue,
+            label: t("agents.view.effortCustomLabel", { value: effortValue }),
+            description: t("chat.effort.customDescription"),
+          },
+          ...effortOptions,
+        ];
 
   return (
     <>
@@ -136,12 +149,19 @@ export function SettingsSections({
               />
             </div>
           </Field>
+        </div>
+      </SectionCard>
 
+      <SectionCard
+        id="agent-model"
+        title={t("agents.model.title")}
+        description={t("agents.model.desc")}
+        icon={Sparkles}
+      >
+        <div className="space-y-4">
           <Field
-            label={t("agents.connection.defaultModel")}
-            hint={t("agents.connection.defaultModelHint", {
-              hint: modelListHint,
-            })}
+            label={t("agents.model.fieldLabel")}
+            hint={modelListHint}
           >
             <div className="flex items-center gap-2">
               <Combobox
@@ -168,74 +188,18 @@ export function SettingsSections({
               />
             </div>
           </Field>
-        </div>
-      </SectionCard>
-
-      <SectionCard
-        id="agent-models"
-        title={t("agents.models.title")}
-        description={t("agents.models.desc")}
-        icon={Sparkles}
-        action={
-          <Tooltip content={t("agents.models.dedupeTitle")}>
-            <span
-              tabIndex={0}
-              aria-label={t("agents.models.dedupeTitle")}
-              className="shrink-0 ui-type-sub tabular-nums text-text-muted"
-            >
-              {t("agents.models.configuredCount", {
-                count: liveModelCount,
-              })}
-            </span>
-          </Tooltip>
-        }
-      >
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {MODEL_ALIASES.map((alias) => (
-              <Field
-                key={alias.key}
-                label={alias.label}
-                hint={t("agents.models.aliasHint", {
-                  env: alias.hint,
-                })}
-              >
-                <div className="flex items-center gap-2">
-                  <Combobox
-                    value={form.modelAliases[alias.key].name}
-                    onChange={(name) =>
-                      patchAlias(alias.key, { name })
-                    }
-                    options={modelNameOptions}
-                    onOpen={refreshModelList}
-                    placeholder={t("agents.models.aliasPlaceholder")}
-                    aria-label={t("agents.models.aliasAria", {
-                      label: alias.label,
-                    })}
-                    className="min-w-0 flex-1"
-                  />
-                  <Select
-                    value={form.modelAliases[alias.key].context}
-                    onChange={(context) =>
-                      patchAlias(alias.key, { context })
-                    }
-                    options={contextOptions(
-                      form.modelAliases[alias.key].context,
-                      t("agents.view.contextDefault"),
-                    )}
-                    aria-label={t("agents.models.aliasContextAria", {
-                      label: alias.label,
-                    })}
-                    className={`${SPLIT_INPUT_CLASS} w-24 shrink-0`}
-                    minMenuWidth={120}
-                  />
-                </div>
-              </Field>
-            ))}
-          </div>
-          <p className="ui-type-sub text-text-muted">
-            {t("agents.models.note")}
-          </p>
+          <Field
+            label={t("agents.model.effortLabel")}
+            hint={t("agents.model.effortHint")}
+          >
+            <Select
+              value={form.effortLevel}
+              onChange={(value) => patchForm({ effortLevel: value })}
+              className={FORM_INPUT_CLASS}
+              minMenuWidth={300}
+              options={effortSelectOptions}
+            />
+          </Field>
         </div>
       </SectionCard>
 

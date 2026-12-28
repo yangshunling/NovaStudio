@@ -279,6 +279,8 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.model.followDefaultTitleWithName":
     "Использовать модель агента по умолчанию: {{name}}",
   "chat.model.sessionMenuHeader": "Модель для этого сеанса",
+  "chat.model.listHeader": "Модель",
+  "chat.effort.panelHeader": "Усилие",
   "chat.model.error.listFailed": "Не удалось получить список моделей: {{error}}",
   "chat.model.loadingList": "Получение списка моделей…",
   "chat.model.currentNotInList":
@@ -343,6 +345,19 @@ export const chat: Record<keyof typeof zh, string> = {
     "Текущий раунд выполняется; изменения разрешений вступят в силу со следующего раунда",
   "chat.permission.currentTitle":
     "Текущее разрешение: {{label}} · {{description}}",
+  "chat.effort.default.label": "По умолчанию",
+  "chat.effort.default.description": "Следовать уровню усилия из настроек Agent",
+  "chat.effort.low.label": "Низкое",
+  "chat.effort.low.description": "Быстрый ответ для простых задач",
+  "chat.effort.medium.label": "Среднее",
+  "chat.effort.medium.description": "Баланс скорости и глубины",
+  "chat.effort.high.label": "Высокое",
+  "chat.effort.high.description": "Более глубокие рассуждения для сложных задач",
+  "chat.effort.xhigh.label": "Очень высокое",
+  "chat.effort.xhigh.description": "Ещё глубже, медленнее",
+  "chat.effort.max.label": "Максимум",
+  "chat.effort.max.description": "Максимальное усилие, самый медленный",
+  "chat.effort.customDescription": "Пользовательский уровень",
   "chat.permission.sessionModeHeader": "Режим разрешений для этого сеанса",
   "chat.permission.newSessionModeHeader":
     "Режим разрешений для новых сеансов (также применяется к будущим новым сеансам)",
@@ -517,6 +532,9 @@ export const chat: Record<keyof typeof zh, string> = {
     "В сеансах рабочих процессов / Issue нельзя изменить модель",
   "chat.session.error.issueCannotSetModel":
     "В сеансе Issue нельзя изменить модель",
+  "chat.session.error.invalidEffortLevel": "Недопустимый уровень усилия: {{value}}",
+  "chat.session.error.cannotSetEffort": "В сессиях workflow / Issue нельзя изменить уровень усилия",
+  "chat.session.error.issueCannotSetEffort": "В сессиях Issue нельзя изменить уровень усилия",
   "chat.session.error.cannotSwitchWorkspace":
     "В сеансах рабочих процессов / Issue нельзя сменить рабочую область",
   "chat.session.error.importHistoryFailed":

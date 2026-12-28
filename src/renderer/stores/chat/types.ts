@@ -101,6 +101,13 @@ export interface ChatStateData {
    * 首条消息创建会话时随 session:create 一起落库。
    */
   selectedModel: string | null;
+  /**
+   * 新会话草稿的推理档位；null 表示跟随 Agent 配置的默认档位。
+   *
+   * 已开会话直接读写会话记录；这里只服务「还没创建会话」的输入框工具栏，
+   * 首条消息创建会话时随 session:create 一起落库。
+   */
+  selectedEffortLevel: string | null;
   /** 视图模式：会话 / 待办 / 任务中心 / 数字员工 / 工作流 …（终端在会话页内） */
   viewMode: ViewMode;
   /** 设置弹框是否展开 */
@@ -165,6 +172,13 @@ export interface ChatActions {
    * 传 null 恢复「跟随 Agent 默认模型」。
    */
   setModel: (model: string | null) => Promise<void>;
+
+  /**
+   * 切换会话推理档位（low / medium / high / xhigh / max）。
+   * 已开会话写会话记录（下一轮生效）；新会话只更新草稿。
+   * 传 null 恢复「跟随 Agent 默认档位」。
+   */
+  setEffortLevel: (effort: string | null) => Promise<void>;
 
   // 对话
   /**

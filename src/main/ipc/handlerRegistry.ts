@@ -73,6 +73,7 @@ export const HANDLER_REGISTRY = {
   "session:deleteMany": "session",
   "session:setPermissionMode": "session",
   "session:setModel": "session",
+  "session:setEffort": "session",
   "session:setPinned": "session",
   "session:setProject": "session",
   "session:defaultCwd": "session",

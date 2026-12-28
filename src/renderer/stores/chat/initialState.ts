@@ -28,6 +28,7 @@ export function createInitialState(): ChatStateData {
     selectedAgentId: "",
     selectedPermissionMode: DEFAULT_PERMISSION_MODE,
     selectedModel: null,
+    selectedEffortLevel: null,
     viewMode: "chat",
     showSettings: false,
     showWorkspace: readShowWorkspacePreference(),

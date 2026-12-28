@@ -3,7 +3,7 @@
  *
  * 「Agent 平台」直接编辑这份文件，Claude CLI 与 Nova 共用同一套配置：
  * - env.ANTHROPIC_BASE_URL / AUTH_TOKEN / API_KEY
- * - env.ANTHROPIC_MODEL + ANTHROPIC_DEFAULT_*_MODEL
+ * - env.ANTHROPIC_MODEL（ANTHROPIC_DEFAULT_*_MODEL 别名只读，原样保留）
  * - permissions.defaultMode（作为 Nova 新会话与工作流节点的默认值；
  *   会话工具栏可以按会话覆盖，覆盖值通过 --permission-mode 显式传入，
  *   不再写回本文件）
@@ -28,6 +28,7 @@ import {
   stripApiEndpoint,
 } from "./config";
 import { formatModelEntry } from "./models";
+import { isEffortLevel } from "../../../shared/effort";
 import { errorMessage } from "../../../shared/error";
 import { DEFAULT_PERMISSION_MODE } from "../../../shared/permission";
 import { t } from "../../i18n";
@@ -218,6 +219,8 @@ export function getClaudeSettingsView(): AgentSettingsView {
       : "";
 
   const defaultModel = parseModelEntry(env.ANTHROPIC_MODEL);
+  const effortLevel =
+    typeof settings.effortLevel === "string" ? settings.effortLevel.trim() : "";
 
   const modelAliases = Object.fromEntries(
     ALIASES.map((alias) => {
@@ -266,6 +269,7 @@ export function getClaudeSettingsView(): AgentSettingsView {
     foundryResource: readEnvString(env, "ANTHROPIC_FOUNDRY_RESOURCE"),
     foundryBaseUrl: readEnvString(env, "ANTHROPIC_FOUNDRY_BASE_URL"),
     defaultModel,
+    effortLevel,
     modelAliases,
     modelCount: uniqueModelCount([
       defaultModel,
@@ -344,22 +348,23 @@ export function saveClaudeSettings(
   if (defaultModel) env.ANTHROPIC_MODEL = defaultModel;
   else delete env.ANTHROPIC_MODEL;
 
-  // 别名映射：_MODEL 存完整 ID（含上下文），_MODEL_NAME 只存基础模型名
-  for (const alias of ALIASES) {
-    const upper = alias.toUpperCase();
-    const entry = draft.modelAliases[alias] ?? { name: "", context: "" };
-    const name = entry.name.trim();
-    const modelKey = `ANTHROPIC_DEFAULT_${upper}_MODEL`;
-    const nameKey = `ANTHROPIC_DEFAULT_${upper}_MODEL_NAME`;
-
-    if (name) {
-      env[modelKey] = formatModelEntry(entry);
-      env[nameKey] = name;
+  // 推理档位：settings.json 顶层 effortLevel；undefined 保持、"" 清除
+  if (draft.effortLevel !== undefined) {
+    const effort = draft.effortLevel.trim();
+    if (!effort) {
+      delete settings.effortLevel;
+    } else if (isEffortLevel(effort)) {
+      settings.effortLevel = effort;
     } else {
-      delete env[modelKey];
-      delete env[nameKey];
+      throw new Error(t("agents.error.effortInvalid", { value: effort }));
     }
   }
+
+  /*
+   * 别名槽位（ANTHROPIC_DEFAULT_*_MODEL / _MODEL_NAME）不由 Nova 编辑：
+   * 聊天会话的手选模型直接传完整 ID，未手选时走 ANTHROPIC_MODEL，
+   * 别名只在用户直接使用 claude CLI 时才可能生效，因此原样保留不动。
+   */
 
   // === 以下配置全部来自 Claude Code 自身的 env 约定 ===
   // 自定义请求头：每行一个 `Name: Value`，Claude Code 会原样附加到请求上

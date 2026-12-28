@@ -157,8 +157,8 @@ export type AgentAuthMode = "api-key" | "auth-token" | "api-key-helper";
 /**
  * 别名槽位的唯一来源。
  *
- * 新增 / 调整别名时只改这里：设置读写、模型设置页与环境变量命名都从这里推导，
- * 避免三处列表各自漏改导致“页面上能选、保存时被丢弃”。
+ * Nova 不再编辑别名（会话模型来源是手选完整 ID 或默认模型），
+ * 这里只用于读取本机 settings.json 中已有的别名配置。
  */
 export const AGENT_MODEL_ALIASES: readonly AgentModelAlias[] = [
   "fable",
@@ -239,7 +239,15 @@ export interface AgentSettingsView {
   /** env.ANTHROPIC_FOUNDRY_BASE_URL（Foundry，可选） */
   foundryBaseUrl: string;
   defaultModel: AgentModelEntry;
-  /** 别名槽位 → 模型配置 */
+  /**
+   * settings.json 顶层 `effortLevel`（推理档位）：
+   * low / medium / high / xhigh / max；空串表示未设置，跟随模型推荐档位。
+   */
+  effortLevel: string;
+  /**
+   * 别名槽位 → 模型配置（只读）。
+   * Nova 不编辑也不清除这些配置，仅用于展示运行配置与补齐上下文后缀。
+   */
   modelAliases: Record<AgentModelAlias, AgentModelEntry>;
   /** 去重后的模型数量（按基础模型名统计） */
   modelCount: number;
@@ -283,7 +291,8 @@ export interface AgentSettingsDraft {
   /** 不传时按 Base URL 自动推断，兼容旧调用方 */
   authMode?: AgentAuthMode;
   defaultModel: AgentModelEntry;
-  modelAliases: Record<AgentModelAlias, AgentModelEntry>;
+  /** undefined = 保持原值；"" = 清除；其他 = 更新 */
+  effortLevel?: string;
   permissionMode: string;
 
   provider?: AgentProvider;

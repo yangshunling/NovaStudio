@@ -421,6 +421,8 @@ interface IpcInvokeMap {
         permissionMode?: string | null;
         /** 会话级模型覆盖；缺省 / null 表示跟随 Agent 配置的默认模型 */
         model?: string | null;
+        /** 会话级推理档位覆盖；缺省 / null 表示跟随 Agent 配置的默认档位 */
+        effortLevel?: string | null;
       },
     ];
     result: Session;
@@ -486,6 +488,14 @@ interface IpcInvokeMap {
    */
   "session:setModel": {
     args: [{ sessionId: string; model: string | null }];
+    result: Session | null;
+  };
+  /**
+   * 改写会话级推理档位（low / medium / high / xhigh / max）；下一轮运行生效。
+   * 传 null 表示恢复「跟随 Agent 配置的默认档位」，不写回 settings.json。
+   */
+  "session:setEffort": {
+    args: [{ sessionId: string; effortLevel: string | null }];
     result: Session | null;
   };
   "session:setPinned": {

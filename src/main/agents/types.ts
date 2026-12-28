@@ -97,6 +97,13 @@ export interface RunOptions {
    * 自己的模型开关（Claude 为 `--model`），而不是改写配置文件。
    */
   model?: string;
+  /**
+   * 本次运行的推理档位覆盖（low / medium / high / xhigh / max）。
+   *
+   * 缺省表示不覆盖，沿用 CLI 本机配置的 effortLevel 或模型推荐档位。
+   * provider 应把它映射成自己的开关（Claude 为 `--effort`）。
+   */
+  effort?: string;
   /** CLI 配置目录；用于会话历史定位（没有则用用户默认目录） */
   configDir?: string | null;
   /** 事件回调。provider 保证事件已归一、语义正确 */

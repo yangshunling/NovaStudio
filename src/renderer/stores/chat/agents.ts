@@ -10,6 +10,7 @@ export function createAgentActions(
   | "selectAgent"
   | "setPermissionMode"
   | "setModel"
+  | "setEffortLevel"
 > {
   const { get, set } = deps;
 
@@ -109,6 +110,45 @@ export function createAgentActions(
           sessions: s.sessions.map((item) =>
             item.id === session.id
               ? { ...item, model: session.model ?? value }
+              : item,
+          ),
+        }));
+      } catch (err) {
+        try {
+          await get().loadSessions();
+        } catch {
+          // 忽略：下一次打开会话列表时会再同步
+        }
+        throw err;
+      }
+    },
+
+    setEffortLevel: async (effort) => {
+      const value = effort?.trim() || null;
+      const { currentSessionId } = get();
+
+      // 新会话：只更新草稿，首条消息创建会话时随 session:create 落库
+      if (!currentSessionId) {
+        set({ selectedEffortLevel: value });
+        return;
+      }
+
+      // 乐观更新，避免等主进程写库期间下拉又跳回旧值
+      set((s) => ({
+        selectedEffortLevel: value,
+        sessions: s.sessions.map((item) =>
+          item.id === currentSessionId
+            ? { ...item, effortLevel: value }
+            : item,
+        ),
+      }));
+      try {
+        const session = await ipc.setSessionEffort(currentSessionId, value);
+        if (!session) throw new Error(t("chat.session.error.sessionNotFound"));
+        set((s) => ({
+          sessions: s.sessions.map((item) =>
+            item.id === session.id
+              ? { ...item, effortLevel: session.effortLevel ?? value }
               : item,
           ),
         }));

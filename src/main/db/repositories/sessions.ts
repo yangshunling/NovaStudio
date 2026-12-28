@@ -29,13 +29,14 @@ export function createSession(ctx: DbContext,
   permissionMode?: string | null,
   model?: string | null,
   groupId?: string | null,
+  effortLevel?: string | null,
 ): Session {
   const id = randomUUID();
   const now = Date.now();
   const resolvedTitle = title || t("shell.main.db.newSessionTitle");
 
   ctx.prepare(
-    "INSERT INTO sessions (id, project_id, employee_id, agent_id, agent_session_id, title, cwd, config_dir, permission_mode, model, source, group_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO sessions (id, project_id, employee_id, agent_id, agent_session_id, title, cwd, config_dir, permission_mode, model, source, group_id, effort_level, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
   ).run(
     id,
     projectId,
@@ -49,6 +50,7 @@ export function createSession(ctx: DbContext,
     model ?? null,
     source,
     groupId ?? null,
+    effortLevel ?? null,
     now,
     now,
   );
@@ -63,6 +65,7 @@ export function createSession(ctx: DbContext,
     agentSessionId: null,
     permissionMode: permissionMode ?? null,
     model: model ?? null,
+    effortLevel: effortLevel ?? null,
     title: resolvedTitle,
     cwd,
     configDir: configDir ?? null,
@@ -144,6 +147,21 @@ export function setSessionModel(ctx: DbContext,
   model: string | null,
 ): void {
   ctx.prepare("UPDATE sessions SET model = ? WHERE id = ?").run(model, sessionId);
+}
+
+/**
+ * 改写会话级推理档位；null 表示恢复「跟随 Agent 默认档位」。
+ *
+ * 与模型 / 权限一样不影响 agent_session_id，也不更新 updated_at。
+ */
+export function setSessionEffortLevel(ctx: DbContext,
+  sessionId: string,
+  effortLevel: string | null,
+): void {
+  ctx.prepare("UPDATE sessions SET effort_level = ? WHERE id = ?").run(
+    effortLevel,
+    sessionId,
+  );
 }
 
 /**
@@ -516,6 +534,7 @@ function rowToSession(row: any): Session {
     agentSessionId: row.agent_session_id,
     permissionMode: row.permission_mode ?? null,
     model: row.model ?? null,
+    effortLevel: row.effort_level ?? null,
     title: row.title,
     cwd: row.cwd,
     configDir: row.config_dir ?? null,

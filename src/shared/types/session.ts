@@ -68,6 +68,14 @@ export interface Session {
    * 而是通过 `--model` 传给 CLI。
    */
   model?: string | null;
+  /**
+   * 会话级推理档位覆盖（low / medium / high / xhigh / max）。
+   *
+   * null 表示跟随 Agent 配置的默认档位（settings.json 的 effortLevel）；
+   * 只有用户在工具栏显式选过才落库，运行时通过 `--effort` 传给 CLI，
+   * 不写回 settings.json。
+   */
+  effortLevel?: string | null;
   title: string;
   cwd: string;
   createdAt: number;

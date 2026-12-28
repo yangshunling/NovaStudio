@@ -31,7 +31,7 @@ export const agents: Record<keyof typeof zh, string> = {
 
   // Навигация по разделам
   "agents.section.connection": "Подключение",
-  "agents.section.models": "Модели",
+  "agents.section.model": "Модель по умолчанию",
   "agents.section.permission": "Права по умолчанию",
   "agents.section.file": "Файл конфигурации",
   "agents.section.upgrade": "Обновление",
@@ -58,7 +58,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.confirm.discardConfirm": "Не сохранять изменения",
   "agents.confirm.discardCancel": "Продолжить редактирование",
   "agents.clear.defaultModel": "Модель по умолчанию",
-  "agents.clear.modelAlias": "Псевдоним модели {{label}}",
+  "agents.clear.effortLevel": "Уровень усилия",
 
   // Выпадающий список моделей
   "agents.view.contextDefault": "По умолчанию",
@@ -67,10 +67,11 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.view.modelsHint": "Список моделей динамически получается с текущих Base URL и API Key; можно также ввести имя модели вручную.",
   "agents.view.permissionCustomDesc": "Пользовательское значение из файла конфигурации",
   "agents.view.permissionCustomLabel": "{{mode}} (текущий)",
+  "agents.view.effortCustomLabel": "{{value}} (текущее)",
 
   // Подключение
   "agents.connection.title": "Подключение",
-  "agents.connection.desc": "Записывается в локальный Claude settings.json; Base URL и Key используются совместно Claude CLI и Nova.",
+  "agents.connection.desc": "Эндпоинт и API Key, общие для Claude CLI и Nova; записываются в локальный settings.json.",
   "agents.connection.baseUrlHint": "Оставьте пустым для официальной конечной точки Anthropic; для сторонних совместимых служб укажите их корневой URL.",
   "agents.connection.apiKeyHint": "Официальная конечная точка записывает ANTHROPIC_API_KEY; пользовательские — ANTHROPIC_AUTH_TOKEN. При сохранении они размещаются автоматически в зависимости от типа конечной точки.",
   "agents.connection.apiKeyConfigured": "API Key настроен",
@@ -78,37 +79,32 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.connection.hideKey": "Скрыть ключ",
   "agents.connection.showKey": "Показать ключ",
   "agents.connection.defaultModel": "Модель по умолчанию",
-  "agents.connection.defaultModelHint": "Записывается в ANTHROPIC_MODEL; {{hint}}",
   "agents.connection.modelPlaceholder": "Выберите или введите имя модели",
   "agents.connection.modelAria": "Имя модели по умолчанию",
   "agents.connection.contextAria": "Контекст модели по умолчанию",
 
-  // Модели
-  "agents.models.title": "Модели",
-  "agents.models.desc": "Имя модели и контекст выбираются отдельно; контекст (например, 1M) добавляется к ID модели как [1M].",
-  "agents.models.dedupeTitle": "Дубликаты удаляются по базовому имени модели",
-  "agents.models.configuredCount": "Настроено моделей: {{count}}",
-  "agents.models.aliasHint": "{{env}} · имя модели / контекст",
-  "agents.models.aliasPlaceholder": "Имя модели",
-  "agents.models.aliasAria": "Имя модели {{label}}",
-  "agents.models.aliasContextAria": "Контекст {{label}}",
-  "agents.models.note": "Имя модели записывается в _MODEL_NAME; контекст добавляется к _MODEL, например deepseek-flash[1M]. Оставьте пустым, чтобы удалить соответствующую настройку.",
+  // Модель по умолчанию
+  "agents.model.title": "Модель по умолчанию",
+  "agents.model.desc": "Модель по умолчанию, если в новой сессии модель не выбрана.",
+  "agents.model.fieldLabel": "Модель",
+  "agents.model.effortLabel": "Уровень усилия",
+  "agents.model.effortHint": "Записывает effortLevel в settings.json; по умолчанию — рекомендуемый уровень модели.",
 
   // Права
   "agents.permission.title": "Права по умолчанию",
-  "agents.permission.desc": "Записывает permissions.defaultMode в settings.json как начальное значение для новых сеансов чата. В открытых сеансах режим можно переключить для каждого сеанса на панели ввода, без записи в этот файл. Рабочие процессы и Issues запускаются без участия пользователя и всегда используют bypassPermissions, не завися от этой настройки.",
+  "agents.permission.desc": "Режим разрешений по умолчанию для новых сессий.",
   "agents.permission.modeLabel": "Режим прав",
 
   // Файл конфигурации
   "agents.file.title": "Файл конфигурации",
-  "agents.file.desc": "Claude Code и Nova используют одну и ту же локальную конфигурацию; сохранение записывает изменения напрямую в этот файл.",
+  "agents.file.desc": "Локальный файл конфигурации, общий для Claude Code и Nova.",
   "agents.file.openDir": "Открыть папку с файлом",
   "agents.file.exists": "Изменения записываются напрямую в этот файл; Claude CLI и Nova используют одну и ту же конфигурацию.",
   "agents.file.notCreated": "Файл конфигурации ещё не создан; он будет создан автоматически при сохранении.",
 
   // Обновление
   "agents.upgrade.title": "Обновление",
-  "agents.upgrade.desc": "Получает последнюю версию из npm и по возможности использует встроенную команду обновления Claude Code; если она не срабатывает, выполняется глобальная установка через npm.",
+  "agents.upgrade.desc": "Проверка и обновление локальной версии Claude Code.",
   "agents.upgrade.available": "Доступно обновление: {{version}}",
   "agents.upgrade.currentVersion": "Текущая версия",
   "agents.upgrade.latestVersion": "Последняя версия",
@@ -141,6 +137,8 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.statusCard.notConfigured": "Не настроено",
   "agents.statusCard.defaultModel": "Модель по умолчанию",
   "agents.statusCard.permissionMode": "Режим прав",
+  "agents.statusCard.effortLevel": "Усилие",
+  "agents.statusCard.effortDefault": "По умолчанию",
 
   // Инструкция по установке
   "agents.install.doneTitle": "{{name}} установлен",
@@ -189,6 +187,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.error.baseUrlInvalid": "Недопустимый Base URL; укажите полный адрес http(s)",
   "agents.error.baseUrlProtocol": "Base URL поддерживает только http / https",
   "agents.error.positiveInt": "{{label}} должно быть положительным целым числом (записывается в {{envKey}})",
+  "agents.error.effortInvalid": "Недопустимый уровень усилия: {{value}}",
   "agents.error.settingsParseFailed": "Не удалось разобрать ~/.claude/settings.json: {{error}}",
   "agents.error.settingsInvalid": "~/.claude/settings.json имеет недопустимый формат; запись отклонена",
   "agents.error.unsupportedAgentSettings": "Сейчас можно редактировать только локальную конфигурацию Claude Code (получено: {{agentId}})",
@@ -252,6 +251,8 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.runtimeConfig.defaultModel": "Модель по умолчанию",
   "agents.runtimeConfig.defaultModelUnset": "(не задано; используется значение CLI по умолчанию)",
   "agents.runtimeConfig.permissionMode": "Режим прав",
+  "agents.runtimeConfig.effortLevel": "Уровень усилия",
+  "agents.runtimeConfig.effortLevelUnset": "(по умолчанию; по рекомендации модели)",
   "agents.runtimeConfig.officialDefault": "(официальное значение по умолчанию)",
   "agents.runtimeConfig.notConfigured": "Не настроено",
   "agents.runtimeConfig.modelAlias": "Псевдоним модели {{alias}}",
@@ -268,6 +269,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.invocation.defaultModelNote": "--model не передан: модель определяется локальным Claude settings.json",
   "agents.invocation.permissionFromSession": "Режим прав из конфигурации сеанса: {{mode}}",
   "agents.invocation.defaultPermissionNote": "--permission-mode не передан: права определяются локальным Claude settings.json",
+  "agents.invocation.effortFromSession": "Уровень усилия из настроек сессии: {{effort}} (не записывается в settings.json)",
 
   // Главный процесс: подписи полей конфигурации
   "agents.settings.label.apiTimeout": "Тайм-аут API",

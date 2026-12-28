@@ -8,12 +8,16 @@
  * 候选项的键盘高亮、Enter 选择由 cmdk Command 负责。
  *
  * 只改会话记录，不写回 settings.json：全局默认仍然由 Agent 配置页维护。
+ *
+ * 面板分左右两栏：左侧选模型，右侧选推理档位（effort），
+ * 一次展开即可把两个运行参数一并选好；选择后不自动收起，
+ * 由 Esc / 点击外部关闭并回到输入框。
  */
 
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { Command } from "cmdk";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Boxes, Check } from "lucide-react";
+import { Boxes, Check, Gauge } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { requestComposerFocus } from "../../lib/chat-events";
 import { Input } from "../ui/Field";
@@ -34,7 +38,9 @@ import { toast } from "../../stores/toast";
 import { errorMessage } from "@shared/error";
 import type { AgentModelOption } from "@shared/contracts/agent";
 import { modelWithConfiguredContext } from "@shared/model-context";
+import { getEffortOptions } from "@shared/effort";
 import { useModelCatalogStore } from "../../stores/modelCatalog";
+import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import { useT } from "../../i18n";
 
 /** 设置里的模型条目 → CLI 认识的完整 ID */
@@ -45,11 +51,14 @@ function entryLabel(entry: { name: string; context: string } | null): string {
 
 export function ModelSelector() {
   const t = useT();
+  const locale = useAppSettingsStore((s) => s.language);
   const currentSessionId = useChatStore((s) => s.currentSessionId);
   const sessions = useChatStore((s) => s.sessions);
   const selectedAgentId = useChatStore((s) => s.selectedAgentId);
   const draftModel = useChatStore((s) => s.selectedModel);
   const setModel = useChatStore((s) => s.setModel);
+  const draftEffort = useChatStore((s) => s.selectedEffortLevel);
+  const setEffortLevel = useChatStore((s) => s.setEffortLevel);
 
   const session = currentSessionId
     ? sessions.find((item) => item.id === currentSessionId)
@@ -57,6 +66,10 @@ export function ModelSelector() {
   const agentId = session?.agentId ?? selectedAgentId;
   // 已开会话读会话记录；新会话读草稿
   const value = currentSessionId ? (session?.model ?? null) : draftModel;
+  const effortOptions = useMemo(() => getEffortOptions(locale), [locale]);
+  const effortValue = currentSessionId
+    ? (session?.effortLevel ?? "")
+    : (draftEffort ?? "");
 
   const [open, setOpen] = useState(false);
   // 默认模型名常驻工具栏：由共享快照驱动，配置保存后立即更新
@@ -151,7 +164,6 @@ export function ModelSelector() {
   }, [agentId, t]);
 
   const activate = async (next: string | null) => {
-    setOpen(false);
     setCustomOpen(false);
     setCustomValue("");
     const normalized = next === null ? null : normalizeModel(next);
@@ -162,8 +174,18 @@ export function ModelSelector() {
         toast.error(errorMessage(err));
       }
     }
-    // 选完模型回到输入框继续输入
-    requestComposerFocus();
+    // 不收起面板：用户还可以顺手在右侧切换推理档位
+  };
+
+  const activateEffort = async (next: string) => {
+    const resolved = next || null;
+    if (resolved !== (effortValue || null)) {
+      try {
+        await setEffortLevel(resolved);
+      } catch (err) {
+        toast.error(errorMessage(err));
+      }
+    }
   };
 
   /** 可选择的条目：模型列表 */
@@ -203,6 +225,19 @@ export function ModelSelector() {
     setSelectedOption(currentRowKey || `${rows[0].id}__0`);
   }, [open, rows, currentRowKey]);
 
+  const currentEffort = effortOptions.find(
+    (option) => option.value === effortValue,
+  );
+  const effortSuffix =
+    effortValue && currentEffort ? ` · ${currentEffort.label}` : "";
+  const baseTitle = effectiveValue
+    ? t("chat.model.sessionTitle", { value: effectiveValue })
+    : defaultLabel
+      ? t("chat.model.followDefaultTitleWithName", {
+          name: defaultLabel,
+        })
+      : t("chat.model.followDefaultTitle");
+
   return (
     <PopoverPrimitive.Root
       open={open}
@@ -216,19 +251,17 @@ export function ModelSelector() {
           setOpen(false);
           setCustomOpen(false);
           setCustomValue("");
+          // 面板收起后回到输入框继续输入（选择不再自动关闭）
+          requestComposerFocus();
         }
       }}
     >
       <PopoverPrimitive.Trigger asChild>
         <ToolbarChip
           title={
-            effectiveValue
-              ? t("chat.model.sessionTitle", { value: effectiveValue })
-              : defaultLabel
-                ? t("chat.model.followDefaultTitleWithName", {
-                    name: defaultLabel,
-                  })
-                : t("chat.model.followDefaultTitle")
+            effortValue && currentEffort
+              ? `${baseTitle} · ${t("agents.model.effortLabel")}：${currentEffort.label}`
+              : baseTitle
           }
           leading={
             /*
@@ -245,7 +278,7 @@ export function ModelSelector() {
               <Boxes className="h-icon-xs w-icon-xs" strokeWidth={2.2} />
             </span>
           }
-          label={currentLabel}
+          label={`${currentLabel}${effortSuffix}`}
           labelClassName="text-text"
           trailing={<SelectorChevron />}
         />
@@ -265,35 +298,46 @@ export function ModelSelector() {
             value={selectedOption}
             onValueChange={setSelectedOption}
             label={t("chat.model.sessionMenuHeader")}
-            className={cn(SELECTOR_MENU_CLASS, "w-dropdown-wide")}
+            className={cn(
+              SELECTOR_MENU_CLASS,
+              "w-[30rem] max-w-[calc(100vw-2rem)]",
+            )}
           >
             <SelectorMenuHeader
               title={t("chat.model.sessionMenuHeader")}
               hint={t("chat.selector.navHint")}
             />
 
-            {(error || note || loading) && (
-              <div className="px-2 pb-1">
-                {error && (
-                  <p className="ui-type-sub text-text-muted">
-                    {t("chat.model.error.listFailed", { error })}
-                  </p>
+            <div className="flex min-h-0">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1 px-2.5 pb-1 pt-0.5">
+                  <Boxes className="h-3 w-3 shrink-0 text-text-muted" />
+                  <span className="min-w-0 flex-1 truncate ui-type-sub text-text-muted">
+                    {t("chat.model.listHeader")}
+                  </span>
+                </div>
+                {(error || note || loading) && (
+                  <div className="px-2 pb-1">
+                    {error && (
+                      <p className="ui-type-sub text-text-muted">
+                        {t("chat.model.error.listFailed", { error })}
+                      </p>
+                    )}
+                    {note && !error && (
+                      <p className="ui-type-sub text-text-muted">{note}</p>
+                    )}
+                    {loading && (
+                      <p className="ui-type-sub text-text-muted">
+                        {t("chat.model.loadingList")}
+                      </p>
+                    )}
+                  </div>
                 )}
-                {note && !error && (
-                  <p className="ui-type-sub text-text-muted">{note}</p>
-                )}
-                {loading && (
-                  <p className="ui-type-sub text-text-muted">
-                    {t("chat.model.loadingList")}
-                  </p>
-                )}
-              </div>
-            )}
 
-            <Command.List
-              label={t("chat.model.sessionMenuHeader")}
-              className="max-h-[19rem] overflow-y-auto"
-            >
+                <Command.List
+                  label={t("chat.model.sessionMenuHeader")}
+                  className="max-h-[19rem] overflow-y-auto"
+                >
               {rows.map((row, index) => {
                 const active = row.id === currentModelId;
                 return (
@@ -340,47 +384,96 @@ export function ModelSelector() {
               )}
             </Command.List>
 
-            <div className="my-1 h-px bg-border" />
-            {customOpen ? (
-              <div className="px-1 pb-1">
-                <Input
-                  ref={customInputRef}
-                  autoFocus
-                  value={customValue}
-                  onChange={(e) => setCustomValue(e.target.value)}
-                  onKeyDown={(e) => {
-                    // 只截住方向键与回车，避免驱动上方列表；Esc 仍交给 Popover 关闭
-                    if (
-                      e.key === "ArrowDown" ||
-                      e.key === "ArrowUp" ||
-                      e.key === "Enter"
-                    ) {
-                      e.stopPropagation();
-                    }
-                    // 中文输入法选词的回车不能当提交
-                    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                    if (e.key === "Enter" && customValue.trim()) {
-                      void activate(customValue.trim());
-                    }
-                  }}
-                  placeholder={t("chat.model.modelIdPlaceholder")}
-                  className="w-full"
-                />
+                <div className="my-1 h-px bg-border" />
+                {customOpen ? (
+                  <div className="px-1 pb-1">
+                    <Input
+                      ref={customInputRef}
+                      autoFocus
+                      value={customValue}
+                      onChange={(e) => setCustomValue(e.target.value)}
+                      onKeyDown={(e) => {
+                        // 只截住方向键与回车，避免驱动上方列表；Esc 仍交给 Popover 关闭
+                        if (
+                          e.key === "ArrowDown" ||
+                          e.key === "ArrowUp" ||
+                          e.key === "Enter"
+                        ) {
+                          e.stopPropagation();
+                        }
+                        // 中文输入法选词的回车不能当提交
+                        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                        if (e.key === "Enter" && customValue.trim()) {
+                          void activate(customValue.trim());
+                        }
+                      }}
+                      placeholder={t("chat.model.modelIdPlaceholder")}
+                      className="w-full"
+                    />
+                  </div>
+                ) : (
+                  <Command.Item
+                    value="__use_custom__"
+                    onSelect={() => {
+                      setCustomOpen(true);
+                      setCustomValue("");
+                      requestAnimationFrame(() =>
+                        customInputRef.current?.focus(),
+                      );
+                    }}
+                    className="flex w-full cursor-pointer select-none items-center gap-2 rounded-md px-2.5 py-1.5 text-left ui-type-note text-text-secondary outline-none transition-colors data-[selected=true]:bg-surface-hover data-[selected=true]:text-text"
+                  >
+                    <Boxes className="h-4 w-4 shrink-0 text-text-muted" />
+                    {t("chat.model.useCustom")}
+                  </Command.Item>
+                )}
               </div>
-            ) : (
-              <Command.Item
-                value="__use_custom__"
-                onSelect={() => {
-                  setCustomOpen(true);
-                  setCustomValue("");
-                  requestAnimationFrame(() => customInputRef.current?.focus());
-                }}
-                className="flex w-full cursor-pointer select-none items-center gap-2 rounded-md px-2.5 py-1.5 text-left ui-type-note text-text-secondary outline-none transition-colors data-[selected=true]:bg-surface-hover data-[selected=true]:text-text"
+
+              <aside
+                aria-label={t("chat.effort.panelHeader")}
+                className="ml-1.5 w-36 shrink-0 border-l border-border pl-1.5"
               >
-                <Boxes className="h-4 w-4 shrink-0 text-text-muted" />
-                {t("chat.model.useCustom")}
-              </Command.Item>
-            )}
+                <div className="flex items-center gap-1 px-2.5 pb-1 pt-0.5">
+                  <Gauge className="h-3 w-3 shrink-0 text-text-muted" />
+                  <span className="min-w-0 flex-1 truncate ui-type-sub text-text-muted">
+                    {t("chat.effort.panelHeader")}
+                  </span>
+                </div>
+                <div
+                  role="radiogroup"
+                  aria-label={t("chat.effort.panelHeader")}
+                  className="max-h-[19rem] overflow-y-auto"
+                >
+                  {effortOptions.map((option) => {
+                    const active = option.value === effortValue;
+                    return (
+                      <button
+                        key={option.value || "__default"}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        title={option.description}
+                        onClick={() => void activateEffort(option.value)}
+                        className={cn(
+                          SELECTOR_ITEM_CLASS,
+                          "ui-type-note",
+                          active
+                            ? "bg-surface-active text-accent"
+                            : "text-text-secondary hover:bg-surface-hover hover:text-text",
+                        )}
+                      >
+                        <span className="min-w-0 flex-1 truncate font-medium">
+                          {option.label}
+                        </span>
+                        {active && (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-accent" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </aside>
+            </div>
           </Command>
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>

@@ -29,7 +29,7 @@ export const agents = {
 
   // 分区导航
   "agents.section.connection": "连接配置",
-  "agents.section.models": "模型配置",
+  "agents.section.model": "默认模型",
   "agents.section.permission": "默认权限",
   "agents.section.file": "配置文件",
   "agents.section.upgrade": "版本升级",
@@ -56,7 +56,7 @@ export const agents = {
   "agents.confirm.discardConfirm": "放弃修改",
   "agents.confirm.discardCancel": "继续编辑",
   "agents.clear.defaultModel": "默认模型",
-  "agents.clear.modelAlias": "模型别名 {{label}}",
+  "agents.clear.effortLevel": "推理档位",
 
   // 模型下拉
   "agents.view.contextDefault": "默认",
@@ -65,10 +65,11 @@ export const agents = {
   "agents.view.modelsHint": "模型列表按当前 Base URL 与 API Key 动态获取；也可直接输入自定义模型名。",
   "agents.view.permissionCustomDesc": "配置文件中的自定义值",
   "agents.view.permissionCustomLabel": "{{mode}} (当前)",
+  "agents.view.effortCustomLabel": "{{value}} (当前)",
 
   // 连接配置
   "agents.connection.title": "连接配置",
-  "agents.connection.desc": "写入 Claude 本机 settings.json；Base URL 与 Key 同时供 Claude CLI 与 Nova 使用。",
+  "agents.connection.desc": "配置 Claude 的接入端点与 API Key，写入本机 settings.json。",
   "agents.connection.baseUrlHint": "留空使用 Anthropic 官方端点；使用第三方兼容服务时填写其根地址。",
   "agents.connection.apiKeyHint": "官方端点写入 ANTHROPIC_API_KEY，自定义端点写入 ANTHROPIC_AUTH_TOKEN；保存时按端点类型自动归位。",
   "agents.connection.apiKeyConfigured": "已配置 API Key",
@@ -76,37 +77,32 @@ export const agents = {
   "agents.connection.hideKey": "隐藏密钥",
   "agents.connection.showKey": "显示密钥",
   "agents.connection.defaultModel": "默认模型",
-  "agents.connection.defaultModelHint": "写入 ANTHROPIC_MODEL；{{hint}}",
   "agents.connection.modelPlaceholder": "选择或输入模型名",
   "agents.connection.modelAria": "默认模型名称",
   "agents.connection.contextAria": "默认模型上下文",
 
-  // 模型配置
-  "agents.models.title": "模型配置",
-  "agents.models.desc": "模型名与上下文分列选择；上下文（如 1M）会以 [1M] 形式追加到模型 ID。",
-  "agents.models.dedupeTitle": "按基础模型名去重",
-  "agents.models.configuredCount": "已配置 {{count}} 个模型",
-  "agents.models.aliasHint": "{{env}} · 模型名 / 上下文",
-  "agents.models.aliasPlaceholder": "模型名",
-  "agents.models.aliasAria": "{{label}} 模型名称",
-  "agents.models.aliasContextAria": "{{label}} 上下文",
-  "agents.models.note": "模型名写入 _MODEL_NAME；上下文会追加到 _MODEL，例如 deepseek-flash[1M]。留空会移除对应配置。",
+  // 默认模型
+  "agents.model.title": "默认模型",
+  "agents.model.desc": "新会话未单独选择模型时使用的默认模型。",
+  "agents.model.fieldLabel": "模型",
+  "agents.model.effortLabel": "推理档位",
+  "agents.model.effortHint": "写入 settings.json 的 effortLevel；默认跟随模型推荐档位。",
 
   // 权限
   "agents.permission.title": "默认权限",
-  "agents.permission.desc": "写入 settings.json 的 permissions.defaultMode，作为聊天新会话的初始值；已开会话可在输入框工具栏按会话切换，切换不会写回本文件。工作流与 Issues 是无人值守运行，固定使用 bypassPermissions，不受此设置影响。",
+  "agents.permission.desc": "新会话默认使用的权限模式。",
   "agents.permission.modeLabel": "权限模式",
 
   // 配置文件
   "agents.file.title": "配置文件",
-  "agents.file.desc": "Claude Code 与 Nova 共用同一份本机配置；保存后会直接写回该文件。",
+  "agents.file.desc": "Claude Code 与 Nova 共用的本机配置文件。",
   "agents.file.openDir": "打开所在目录",
   "agents.file.exists": "修改会直接写回该文件；Claude CLI 与 Nova 共用同一份配置。",
   "agents.file.notCreated": "配置文件尚未创建，保存后会自动生成。",
 
   // 版本升级
   "agents.upgrade.title": "版本升级",
-  "agents.upgrade.desc": "从 npm 获取最新版本号，优先用 Claude Code 自带的 update 命令升级；未生效时回退到 npm 全局安装。",
+  "agents.upgrade.desc": "检查并升级本机 Claude Code 版本。",
   "agents.upgrade.available": "可升级到 {{version}}",
   "agents.upgrade.currentVersion": "当前版本",
   "agents.upgrade.latestVersion": "最新版本",
@@ -139,6 +135,8 @@ export const agents = {
   "agents.statusCard.notConfigured": "未配置",
   "agents.statusCard.defaultModel": "默认模型",
   "agents.statusCard.permissionMode": "权限模式",
+  "agents.statusCard.effortLevel": "推理档位",
+  "agents.statusCard.effortDefault": "默认",
 
   // 安装引导
   "agents.install.doneTitle": "{{name}} 安装完成",
@@ -187,6 +185,7 @@ export const agents = {
   "agents.error.baseUrlInvalid": "Base URL 不是合法地址，请填写完整的 http(s) 地址",
   "agents.error.baseUrlProtocol": "Base URL 只支持 http / https",
   "agents.error.positiveInt": "{{label}} 必须是正整数（写入 {{envKey}}）",
+  "agents.error.effortInvalid": "无效的推理档位：{{value}}",
   "agents.error.settingsParseFailed": "~/.claude/settings.json 无法解析：{{error}}",
   "agents.error.settingsInvalid": "~/.claude/settings.json 格式不正确，已拒绝写入",
   "agents.error.unsupportedAgentSettings": "当前仅支持编辑 Claude Code 的本机配置（收到：{{agentId}}）",
@@ -250,6 +249,8 @@ export const agents = {
   "agents.runtimeConfig.defaultModel": "默认模型",
   "agents.runtimeConfig.defaultModelUnset": "（未设置，使用 CLI 默认）",
   "agents.runtimeConfig.permissionMode": "权限模式",
+  "agents.runtimeConfig.effortLevel": "推理档位",
+  "agents.runtimeConfig.effortLevelUnset": "（默认，跟随模型推荐）",
   "agents.runtimeConfig.officialDefault": "（官方默认）",
   "agents.runtimeConfig.notConfigured": "未配置",
   "agents.runtimeConfig.modelAlias": "模型别名 {{alias}}",
@@ -266,6 +267,7 @@ export const agents = {
   "agents.invocation.defaultModelNote": "未传 --model：模型由本机 Claude settings.json 决定",
   "agents.invocation.permissionFromSession": "权限模式来自会话级配置：{{mode}}",
   "agents.invocation.defaultPermissionNote": "未传 --permission-mode：权限由本机 Claude settings.json 决定",
+  "agents.invocation.effortFromSession": "推理档位来自会话配置：{{effort}}（不写回 settings.json）",
 
   // 主进程：配置字段标签
   "agents.settings.label.apiTimeout": "API 超时",

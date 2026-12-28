@@ -31,7 +31,7 @@ export const agents: Record<keyof typeof zh, string> = {
 
   // Section navigation
   "agents.section.connection": "Conexión",
-  "agents.section.models": "Modelos",
+  "agents.section.model": "Modelo predeterminado",
   "agents.section.permission": "Permisos predeterminados",
   "agents.section.file": "Archivo de configuración",
   "agents.section.upgrade": "Actualización",
@@ -58,7 +58,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.confirm.discardConfirm": "Descartar cambios",
   "agents.confirm.discardCancel": "Seguir editando",
   "agents.clear.defaultModel": "Modelo predeterminado",
-  "agents.clear.modelAlias": "Alias de modelo {{label}}",
+  "agents.clear.effortLevel": "Nivel de esfuerzo",
 
   // Model dropdown
   "agents.view.contextDefault": "Predeterminado",
@@ -67,10 +67,11 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.view.modelsHint": "La lista de modelos se obtiene dinámicamente de la Base URL y la API Key actuales; también puedes escribir un nombre de modelo personalizado.",
   "agents.view.permissionCustomDesc": "Valor personalizado del archivo de configuración",
   "agents.view.permissionCustomLabel": "{{mode}} (actual)",
+  "agents.view.effortCustomLabel": "{{value}} (actual)",
 
   // Connection
   "agents.connection.title": "Conexión",
-  "agents.connection.desc": "Se escribe en el settings.json local de Claude; la Base URL y la Key son compartidas por la CLI de Claude y Nova.",
+  "agents.connection.desc": "Punto de conexión y API Key compartidos por Claude CLI y Nova; se escriben en el settings.json local.",
   "agents.connection.baseUrlHint": "Deja en blanco para usar el endpoint oficial de Anthropic; para servicios compatibles de terceros, introduce su URL raíz.",
   "agents.connection.apiKeyHint": "El endpoint oficial escribe ANTHROPIC_API_KEY; los endpoints personalizados escriben ANTHROPIC_AUTH_TOKEN. Se colocan automáticamente según el tipo de endpoint al guardar.",
   "agents.connection.apiKeyConfigured": "API Key configurada",
@@ -78,37 +79,32 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.connection.hideKey": "Ocultar clave",
   "agents.connection.showKey": "Mostrar clave",
   "agents.connection.defaultModel": "Modelo predeterminado",
-  "agents.connection.defaultModelHint": "Se escribe en ANTHROPIC_MODEL; {{hint}}",
   "agents.connection.modelPlaceholder": "Selecciona o introduce un nombre de modelo",
   "agents.connection.modelAria": "Nombre del modelo predeterminado",
   "agents.connection.contextAria": "Contexto del modelo predeterminado",
 
-  // Models
-  "agents.models.title": "Modelos",
-  "agents.models.desc": "Elige el nombre del modelo y el contexto por separado; el contexto (como 1M) se añade al ID del modelo como [1M].",
-  "agents.models.dedupeTitle": "Sin duplicados por nombre de modelo base",
-  "agents.models.configuredCount": "{{count}} modelos configurados",
-  "agents.models.aliasHint": "{{env}} · nombre del modelo / contexto",
-  "agents.models.aliasPlaceholder": "Nombre del modelo",
-  "agents.models.aliasAria": "Nombre del modelo {{label}}",
-  "agents.models.aliasContextAria": "Contexto de {{label}}",
-  "agents.models.note": "El nombre del modelo se escribe en _MODEL_NAME; el contexto se añade a _MODEL, por ejemplo, deepseek-flash[1M]. Déjalo en blanco para quitar la configuración correspondiente.",
+  // Modelo predeterminado
+  "agents.model.title": "Modelo predeterminado",
+  "agents.model.desc": "Modelo predeterminado cuando una sesión nueva no elige un modelo.",
+  "agents.model.fieldLabel": "Modelo",
+  "agents.model.effortLabel": "Nivel de esfuerzo",
+  "agents.model.effortHint": "Escribe effortLevel en settings.json; por defecto sigue el nivel recomendado del modelo.",
 
   // Permissions
   "agents.permission.title": "Permisos predeterminados",
-  "agents.permission.desc": "Escribe permissions.defaultMode en settings.json como valor inicial para las nuevas sesiones de chat. Las sesiones abiertas pueden cambiarlo por sesión desde la barra de herramientas de entrada sin escribirlo de vuelta en este archivo. Los flujos de trabajo y los Issues se ejecutan sin supervisión y siempre usan bypassPermissions, sin verse afectados por esta configuración.",
+  "agents.permission.desc": "Modo de permisos predeterminado para sesiones nuevas.",
   "agents.permission.modeLabel": "Modo de permisos",
 
   // Config file
   "agents.file.title": "Archivo de configuración",
-  "agents.file.desc": "Claude Code y Nova comparten la misma configuración local; al guardar se escribe directamente de vuelta en este archivo.",
+  "agents.file.desc": "Archivo de configuración local compartido por Claude Code y Nova.",
   "agents.file.openDir": "Abrir carpeta contenedora",
   "agents.file.exists": "Los cambios se escriben directamente de vuelta en este archivo; la CLI de Claude y Nova comparten la misma configuración.",
   "agents.file.notCreated": "El archivo de configuración aún no se ha creado; se generará automáticamente al guardar.",
 
   // Upgrade
   "agents.upgrade.title": "Actualización",
-  "agents.upgrade.desc": "Obtiene la última versión de npm y prioriza el comando de actualización integrado de Claude Code; si no surte efecto, recurre a una instalación global de npm.",
+  "agents.upgrade.desc": "Comprueba y actualiza la versión local de Claude Code.",
   "agents.upgrade.available": "Actualización disponible: {{version}}",
   "agents.upgrade.currentVersion": "Versión actual",
   "agents.upgrade.latestVersion": "Última versión",
@@ -141,6 +137,8 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.statusCard.notConfigured": "No configurado",
   "agents.statusCard.defaultModel": "Modelo predeterminado",
   "agents.statusCard.permissionMode": "Modo de permisos",
+  "agents.statusCard.effortLevel": "Esfuerzo",
+  "agents.statusCard.effortDefault": "Predeterminado",
 
   // Install guide
   "agents.install.doneTitle": "{{name}} instalado",
@@ -189,6 +187,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.error.baseUrlInvalid": "La Base URL no es válida; introduce una dirección http(s) completa",
   "agents.error.baseUrlProtocol": "La Base URL solo admite http / https",
   "agents.error.positiveInt": "{{label}} debe ser un entero positivo (se escribe en {{envKey}})",
+  "agents.error.effortInvalid": "Nivel de esfuerzo no válido: {{value}}",
   "agents.error.settingsParseFailed": "No se pudo analizar ~/.claude/settings.json: {{error}}",
   "agents.error.settingsInvalid": "~/.claude/settings.json tiene un formato no válido; escritura denegada",
   "agents.error.unsupportedAgentSettings": "Por ahora solo se puede editar la configuración local de Claude Code (recibido: {{agentId}})",
@@ -252,6 +251,8 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.runtimeConfig.defaultModel": "Modelo predeterminado",
   "agents.runtimeConfig.defaultModelUnset": "(no establecido; usa el valor predeterminado de la CLI)",
   "agents.runtimeConfig.permissionMode": "Modo de permisos",
+  "agents.runtimeConfig.effortLevel": "Nivel de esfuerzo",
+  "agents.runtimeConfig.effortLevelUnset": "(predeterminado; sigue la recomendación del modelo)",
   "agents.runtimeConfig.officialDefault": "(predeterminado oficial)",
   "agents.runtimeConfig.notConfigured": "No configurado",
   "agents.runtimeConfig.modelAlias": "Alias de modelo {{alias}}",
@@ -268,6 +269,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.invocation.defaultModelNote": "No se pasó --model: el modelo lo determina el Claude settings.json local",
   "agents.invocation.permissionFromSession": "Modo de permisos de la configuración de la sesión: {{mode}}",
   "agents.invocation.defaultPermissionNote": "No se pasó --permission-mode: los permisos los determina el Claude settings.json local",
+  "agents.invocation.effortFromSession": "Nivel de esfuerzo de la sesión: {{effort}} (no se escribe en settings.json)",
 
   // Main process: config field labels
   "agents.settings.label.apiTimeout": "Tiempo de espera de API",

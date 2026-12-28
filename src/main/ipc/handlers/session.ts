@@ -8,6 +8,7 @@ import {
   DEFAULT_PERMISSION_MODE,
   HEADLESS_PERMISSION_MODE,
 } from "../../../shared/permission";
+import { isEffortLevel } from "../../../shared/effort";
 import type { AgentService } from "../../agents/agent-service";
 import { getProvider } from "../../agents/registry";
 import { getDbContext } from "../../db/default-context";
@@ -17,7 +18,7 @@ import {
 } from "../../db/repositories/issues";
 import { getDigitalEmployee } from "../../db/repositories/employees";
 import { getProject } from "../../db/repositories/projects";
-import { createSession, deleteSession, getSession, listSessions, setSessionConfigDir, setSessionModel, setSessionPermissionMode, setSessionPinned, setSessionTitle } from "../../db/repositories/sessions";
+import { createSession, deleteSession, getSession, listSessions, setSessionConfigDir, setSessionEffortLevel, setSessionModel, setSessionPermissionMode, setSessionPinned, setSessionTitle } from "../../db/repositories/sessions";
 import {
   clearIngestionsForSession,
   detachSessionSource,
@@ -83,6 +84,20 @@ function normalizeSessionModel(
   return value;
 }
 
+/**
+ * 会话级推理档位允许为空（跟随 Agent 默认），非空值必须是 CLI 认识的档位。
+ */
+function normalizeSessionEffort(
+  raw: string | null | undefined,
+): string | null {
+  const value = raw?.trim();
+  if (!value) return null;
+  if (!isEffortLevel(value)) {
+    throw new Error(t("chat.session.error.invalidEffortLevel", { value }));
+  }
+  return value;
+}
+
 export function registerSessionHandlers(service: AgentService): void {
   /**
    * 预创建空会话。渲染进程在首条消息前调用，拿到 sessionId 后再 agent:send，
@@ -90,7 +105,7 @@ export function registerSessionHandlers(service: AgentService): void {
    *
    * projectId 可为 null：会话不强制绑定项目，未绑定时在默认目录运行。
    */
-  handle("session:create", async ({ projectId, agentId, permissionMode, model }) => {
+  handle("session:create", async ({ projectId, agentId, permissionMode, model, effortLevel }) => {
     if (!getProvider(agentId)) {
       throw new Error(t("chat.session.error.unknownAgent", { agentId }));
     }
@@ -120,6 +135,8 @@ export function registerSessionHandlers(service: AgentService): void {
       null,
       resolvedPermissionMode,
       normalizeSessionModel(model),
+      null,
+      normalizeSessionEffort(effortLevel),
     );
 
     /*
@@ -361,6 +378,31 @@ export function registerSessionHandlers(service: AgentService): void {
     }
 
     setSessionModel(getDbContext(), sessionId, normalizeSessionModel(model));
+    const updated = getSession(getDbContext(), sessionId);
+    return updated ? withEffectivePermissionMode(updated) : null;
+  });
+
+  /**
+   * 改写会话级推理档位；下一轮运行生效，不影响正在跑的进程。
+   *
+   * null 表示恢复「跟随 Agent 默认档位」。工作流 / Issue 会话不允许修改，
+   * 与模型、权限保持一致。
+   */
+  handle("session:setEffort", ({ sessionId, effortLevel }) => {
+    const session = getSession(getDbContext(), sessionId);
+    if (!session) return null;
+    if (session.source !== "chat") {
+      throw new Error(t("chat.session.error.cannotSetEffort"));
+    }
+    if (getIssueBySessionId(getDbContext(), sessionId)) {
+      throw new Error(t("chat.session.error.issueCannotSetEffort"));
+    }
+
+    setSessionEffortLevel(
+      getDbContext(),
+      sessionId,
+      normalizeSessionEffort(effortLevel),
+    );
     const updated = getSession(getDbContext(), sessionId);
     return updated ? withEffectivePermissionMode(updated) : null;
   });

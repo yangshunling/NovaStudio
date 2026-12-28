@@ -242,17 +242,21 @@ export const ipc = {
     agentId: string,
     permissionMode?: string | null,
     model?: string | null,
+    effortLevel?: string | null,
   ) =>
     call("session:create", {
       projectId,
       agentId,
       permissionMode,
       model,
+      effortLevel,
     }),
   setSessionPermissionMode: (sessionId: string, permissionMode: string) =>
     call("session:setPermissionMode", { sessionId, permissionMode }),
   setSessionModel: (sessionId: string, model: string | null) =>
     call("session:setModel", { sessionId, model }),
+  setSessionEffort: (sessionId: string, effortLevel: string | null) =>
+    call("session:setEffort", { sessionId, effortLevel }),
   listSessions: () => call("session:list"),
   getDefaultCwd: () => call("session:defaultCwd"),
   getSession: (

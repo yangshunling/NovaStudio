@@ -261,6 +261,8 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.model.followDefaultTitle": "Agent のデフォルトモデルに従う",
   "chat.model.followDefaultTitleWithName": "Agent のデフォルトモデルに従う：{{name}}",
   "chat.model.sessionMenuHeader": "このセッションのモデル",
+  "chat.model.listHeader": "モデル",
+  "chat.effort.panelHeader": "推論レベル",
   "chat.model.error.listFailed": "モデル一覧の取得に失敗しました：{{error}}",
   "chat.model.loadingList": "モデル一覧を取得中…",
   "chat.model.currentNotInList": "現在使用中：{{value}}（利用可能一覧にありません）",
@@ -314,6 +316,19 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.permission.runningSwitchHint":
     "このターンは実行中です。権限の切り替えは次のターンから反映されます",
  "chat.permission.currentTitle": "現在の権限：{{label}} · {{description}}",
+ "chat.effort.default.label": "デフォルト",
+ "chat.effort.default.description": "Agent 設定のデフォルト推論レベルに従う",
+ "chat.effort.low.label": "低",
+ "chat.effort.low.description": "高速応答、簡単なタスク向け",
+ "chat.effort.medium.label": "中",
+ "chat.effort.medium.description": "速度と深さのバランス",
+ "chat.effort.high.label": "高",
+ "chat.effort.high.description": "複雑なタスク向けの深い推論",
+ "chat.effort.xhigh.label": "極高",
+ "chat.effort.xhigh.description": "より深い推論、時間がかかる",
+ "chat.effort.max.label": "最高",
+ "chat.effort.max.description": "最大推論強度、最も時間がかかる",
+ "chat.effort.customDescription": "カスタムレベル",
   "chat.permission.sessionModeHeader": "このセッションの権限モード",
   "chat.permission.newSessionModeHeader":
     "新しいセッションの権限モード（今後の新しいセッションにも適用）",
@@ -478,6 +493,9 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.session.error.cannotSetModel": "ワークフロー / Issueセッションではモデルを変更できません",
   "chat.session.error.issueCannotSetModel":
     "Issue セッションではモデルを変更できません",
+  "chat.session.error.invalidEffortLevel": "無効な推論レベル：{{value}}",
+  "chat.session.error.cannotSetEffort": "ワークフロー / Issue セッションでは推論レベルを変更できません",
+  "chat.session.error.issueCannotSetEffort": "Issue セッションでは推論レベルを変更できません",
   "chat.session.error.cannotSwitchWorkspace":
     "ワークフロー / Issueセッションではワークスペースを切り替えられません",
   "chat.session.error.importHistoryFailed":

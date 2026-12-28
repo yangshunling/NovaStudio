@@ -31,7 +31,7 @@ export const agents: Record<keyof typeof zh, string> = {
 
   // 區段導覽
   "agents.section.connection": "連線設定",
-  "agents.section.models": "模型設定",
+  "agents.section.model": "預設模型",
   "agents.section.permission": "預設權限",
   "agents.section.file": "設定檔",
   "agents.section.upgrade": "版本升級",
@@ -58,7 +58,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.confirm.discardConfirm": "放棄修改",
   "agents.confirm.discardCancel": "繼續編輯",
   "agents.clear.defaultModel": "預設模型",
-  "agents.clear.modelAlias": "模型別名 {{label}}",
+  "agents.clear.effortLevel": "推理檔位",
 
   // 模型下拉
   "agents.view.contextDefault": "預設",
@@ -67,10 +67,11 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.view.modelsHint": "模型清單依目前 Base URL 與 API Key 動態取得；也可直接輸入自訂模型名稱。",
   "agents.view.permissionCustomDesc": "設定檔中的自訂值",
   "agents.view.permissionCustomLabel": "{{mode}}（目前）",
+  "agents.view.effortCustomLabel": "{{value}} (目前)",
 
   // 連線設定
   "agents.connection.title": "連線設定",
-  "agents.connection.desc": "寫入 Claude 本機 settings.json；Base URL 與 Key 同時供 Claude CLI 與 Nova 使用。",
+  "agents.connection.desc": "設定 Claude 的連線端點與 API Key，寫入本機 settings.json。",
   "agents.connection.baseUrlHint": "留空使用 Anthropic 官方端點；使用第三方相容服務時填寫其根位址。",
   "agents.connection.apiKeyHint": "官方端點寫入 ANTHROPIC_API_KEY，自訂端點寫入 ANTHROPIC_AUTH_TOKEN；儲存時依端點類型自動歸位。",
   "agents.connection.apiKeyConfigured": "已設定 API Key",
@@ -78,37 +79,32 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.connection.hideKey": "隱藏金鑰",
   "agents.connection.showKey": "顯示金鑰",
   "agents.connection.defaultModel": "預設模型",
-  "agents.connection.defaultModelHint": "寫入 ANTHROPIC_MODEL；{{hint}}",
   "agents.connection.modelPlaceholder": "選擇或輸入模型名稱",
   "agents.connection.modelAria": "預設模型名稱",
   "agents.connection.contextAria": "預設模型上下文",
 
-  // 模型設定
-  "agents.models.title": "模型設定",
-  "agents.models.desc": "模型名稱與上下文分欄選擇；上下文（如 1M）會以 [1M] 形式附加到模型 ID。",
-  "agents.models.dedupeTitle": "依基礎模型名稱去重",
-  "agents.models.configuredCount": "已設定 {{count}} 個模型",
-  "agents.models.aliasHint": "{{env}} · 模型名稱 / 上下文",
-  "agents.models.aliasPlaceholder": "模型名稱",
-  "agents.models.aliasAria": "{{label}} 模型名稱",
-  "agents.models.aliasContextAria": "{{label}} 上下文",
-  "agents.models.note": "模型名稱寫入 _MODEL_NAME；上下文會附加到 _MODEL，例如 deepseek-flash[1M]。留空會移除對應設定。",
+  // 預設模型
+  "agents.model.title": "預設模型",
+  "agents.model.desc": "新工作階段未單獨選擇模型時使用的預設模型。",
+  "agents.model.fieldLabel": "模型",
+  "agents.model.effortLabel": "推理檔位",
+  "agents.model.effortHint": "寫入 settings.json 的 effortLevel；預設跟隨模型推薦檔位。",
 
   // 權限
   "agents.permission.title": "預設權限",
-  "agents.permission.desc": "寫入 settings.json 的 permissions.defaultMode，作為聊天新工作階段的初始值；已開啟的工作階段可在輸入框工具列按工作階段切換，切換不會寫回本檔案。工作流程與 Issue 為無人值守執行，固定使用 bypassPermissions，不受此設定影響。",
+  "agents.permission.desc": "新工作階段預設使用的權限模式。",
   "agents.permission.modeLabel": "權限模式",
 
   // 設定檔
   "agents.file.title": "設定檔",
-  "agents.file.desc": "Claude Code 與 Nova 共用同一份本機設定；儲存後會直接寫回該檔案。",
+  "agents.file.desc": "Claude Code 與 Nova 共用的本機設定檔。",
   "agents.file.openDir": "開啟所在目錄",
   "agents.file.exists": "修改會直接寫回該檔案；Claude CLI 與 Nova 共用同一份設定。",
   "agents.file.notCreated": "設定檔尚未建立，儲存後會自動產生。",
 
   // 版本升級
   "agents.upgrade.title": "版本升級",
-  "agents.upgrade.desc": "從 npm 取得最新版本號，優先使用 Claude Code 內建的 update 命令升級；未生效時回退到 npm 全域安裝。",
+  "agents.upgrade.desc": "檢查並升級本機 Claude Code 版本。",
   "agents.upgrade.available": "可升級至 {{version}}",
   "agents.upgrade.currentVersion": "目前版本",
   "agents.upgrade.latestVersion": "最新版本",
@@ -141,6 +137,8 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.statusCard.notConfigured": "未設定",
   "agents.statusCard.defaultModel": "預設模型",
   "agents.statusCard.permissionMode": "權限模式",
+  "agents.statusCard.effortLevel": "推理檔位",
+  "agents.statusCard.effortDefault": "預設",
 
   // 安裝引導
   "agents.install.doneTitle": "{{name}} 安裝完成",
@@ -189,6 +187,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.error.baseUrlInvalid": "Base URL 不是合法位址，請填寫完整的 http(s) 位址",
   "agents.error.baseUrlProtocol": "Base URL 只支援 http / https",
   "agents.error.positiveInt": "{{label}} 必須是正整數（寫入 {{envKey}}）",
+  "agents.error.effortInvalid": "無效的推理檔位：{{value}}",
   "agents.error.settingsParseFailed": "~/.claude/settings.json 無法解析：{{error}}",
   "agents.error.settingsInvalid": "~/.claude/settings.json 格式不正確，已拒絕寫入",
   "agents.error.unsupportedAgentSettings": "目前僅支援編輯 Claude Code 的本機設定（收到：{{agentId}}）",
@@ -252,6 +251,8 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.runtimeConfig.defaultModel": "預設模型",
   "agents.runtimeConfig.defaultModelUnset": "（未設定，使用 CLI 預設）",
   "agents.runtimeConfig.permissionMode": "權限模式",
+  "agents.runtimeConfig.effortLevel": "推理檔位",
+  "agents.runtimeConfig.effortLevelUnset": "（預設，跟隨模型推薦）",
   "agents.runtimeConfig.officialDefault": "（官方預設）",
   "agents.runtimeConfig.notConfigured": "未設定",
   "agents.runtimeConfig.modelAlias": "模型別名 {{alias}}",
@@ -268,6 +269,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.invocation.defaultModelNote": "未傳 --model：模型由本機 Claude settings.json 決定",
   "agents.invocation.permissionFromSession": "權限模式來自工作階段層級設定：{{mode}}",
   "agents.invocation.defaultPermissionNote": "未傳 --permission-mode：權限由本機 Claude settings.json 決定",
+  "agents.invocation.effortFromSession": "推理檔位來自工作階段設定：{{effort}}（不寫回 settings.json）",
 
   // 主程序：設定欄位標籤
   "agents.settings.label.apiTimeout": "API 逾時",

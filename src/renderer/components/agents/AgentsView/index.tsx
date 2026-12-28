@@ -2,7 +2,7 @@
  * Agent 平台 — Agent 本机配置的统一入口
  *
  * 当前只支持 Claude Code：
- * - 显示 Base URL / API Key / 默认模型 / 模型别名 / 默认权限
+ * - 显示 Base URL / API Key / 默认模型 / 默认权限
  * - 修改直接写回 ~/.claude/settings.json，CLI 与 Nova 共用同一份配置
  * - 未安装时只展示安装引导：一键安装 + 实时日志 + 检测入口；
  *   先安装、后配置，未安装时不渲染任何配置项（URL / Key / 模型等）
@@ -10,7 +10,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
-  AgentModelAlias,
   AgentModelEntry,
   AgentSettingsDraft,
   AgentSettingsView,
@@ -41,7 +40,6 @@ import { useModelCatalog } from "./useModelCatalog";
 import { useSectionScroll } from "./useSectionScroll";
 import {
   CLAUDE_ID,
-  MODEL_ALIASES,
   SECTION_NAV,
   isSettingsDirty,
   toForm,
@@ -159,7 +157,7 @@ export function AgentsView() {
   }, [selected?.id, selected?.status.installed]);
 
   // 接入点变化（首次加载 / 保存了新的 Base URL 或 Key）时拉一次模型列表。
-  // 权限、模型别名等保存不应反复请求模型接口。
+  // 权限、默认模型等保存不应反复请求模型接口。
   useEffect(() => {
     if (!settings) return;
     const origin = `${settings.baseUrl}\u0000${settings.apiKey}`;
@@ -174,18 +172,6 @@ export function AgentsView() {
     () => (form && settings ? isSettingsDirty(form, settings) : false),
     [settings, form],
   );
-
-  const liveModelCount = useMemo(() => {
-    if (!form) return 0;
-    return new Set(
-      [
-        form.defaultModel.name,
-        ...Object.values(form.modelAliases).map((entry) => entry.name),
-      ]
-        .map((name) => name.trim())
-        .filter(Boolean),
-    ).size;
-  }, [form]);
 
   const permissionOptions = useMemo(() => {
     const base = getPermissionModeOptions(locale);
@@ -274,7 +260,7 @@ export function AgentsView() {
   /**
    * 显式保存：把当前表单写成 Claude 配置。
    *
-   * 不再边输入边落盘：API Key 与模型别名直接写 Claude CLI 共享的
+   * 不再边输入边落盘：API Key 与默认模型直接写 Claude CLI 共享的
    * settings.json，输入中的半截值或误清空会立即影响 CLI 会话。
    * 现在只在用户点击「保存修改」（或退出确认里选保存）时写入。
    */
@@ -298,7 +284,7 @@ export function AgentsView() {
           ? undefined
           : currentForm.apiKey,
       defaultModel: currentForm.defaultModel,
-      modelAliases: currentForm.modelAliases,
+      effortLevel: currentForm.effortLevel,
       permissionMode: currentForm.permissionMode,
     };
 
@@ -350,13 +336,11 @@ export function AgentsView() {
     ) {
       clears.push(t("agents.clear.defaultModel"));
     }
-    for (const alias of MODEL_ALIASES) {
-      if (
-        currentSettings.modelAliases[alias.key].name.trim() &&
-        !currentForm.modelAliases[alias.key].name.trim()
-      ) {
-        clears.push(t("agents.clear.modelAlias", { label: alias.label }));
-      }
+    if (
+      currentSettings.effortLevel.trim() &&
+      !currentForm.effortLevel.trim()
+    ) {
+      clears.push(t("agents.clear.effortLevel"));
     }
     return clears;
   }, [t]);
@@ -423,19 +407,6 @@ export function AgentsView() {
         ? {
             ...current,
             defaultModel: { ...current.defaultModel, ...patch },
-          }
-        : current,
-    );
-
-  const patchAlias = (key: AgentModelAlias, patch: Partial<AgentModelEntry>) =>
-    setForm((current) =>
-      current
-        ? {
-            ...current,
-            modelAliases: {
-              ...current.modelAliases,
-              [key]: { ...current.modelAliases[key], ...patch },
-            },
           }
         : current,
     );
@@ -523,11 +494,9 @@ export function AgentsView() {
                     modelNameOptions={modelNameOptions}
                     modelListHint={modelListHint}
                     refreshModelList={refreshModelList}
-                    liveModelCount={liveModelCount}
                     permissionOptions={permissionOptions}
                     patchForm={patchForm}
                     patchDefaultModel={patchDefaultModel}
-                    patchAlias={patchAlias}
                     showKey={showKey}
                     onToggleShowKey={() => setShowKey((value) => !value)}
                     opening={opening}

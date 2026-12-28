@@ -47,6 +47,7 @@ import { getClaudeSettingsView } from "./settings";
 import { encodeControlResponse, toCliPermissionMode } from "./permission";
 import { DEFAULT_PERMISSION_MODE } from "../../../shared/permission";
 import { formatModelEntry } from "./models";
+import { isEffortLevel } from "../../../shared/effort";
 import { checkClaudeUpgrade, installClaude, upgradeClaude } from "./upgrade";
 import {
   deleteSession as deleteSessionFile,
@@ -297,6 +298,8 @@ export const provider: AgentProvider = {
         [t("agents.runtimeConfig.defaultModel")]:
           formatModelEntry(view.defaultModel) ||
           t("agents.runtimeConfig.defaultModelUnset"),
+        [t("agents.runtimeConfig.effortLevel")]:
+          view.effortLevel || t("agents.runtimeConfig.effortLevelUnset"),
         [t("agents.runtimeConfig.permissionMode")]: view.permissionMode,
         "Base URL": view.baseUrl || t("agents.runtimeConfig.officialDefault"),
         "API Key": view.hasApiKey
@@ -381,6 +384,16 @@ export const provider: AgentProvider = {
     }
 
     /*
+     * 会话级推理档位覆盖：只影响本次进程，不写回 settings.json。
+     * 未指定时不传，由 CLI 读取 settings.json 的 effortLevel 或按模型推荐档位决定。
+     */
+    const effort = opts.effort?.trim();
+    const cliEffort = effort && isEffortLevel(effort) ? effort : null;
+    if (cliEffort) {
+      args.push("--effort", cliEffort);
+    }
+
+    /*
      * 交互式工具授权与用户询问：只要带 UI 的聊天运行就启用。
      *
      * 不能再用 modeMayAsk 收窄：`bypassPermissions`（Nova 默认）下普通工具
@@ -439,6 +452,9 @@ export const provider: AgentProvider = {
         model
           ? t("agents.invocation.modelFromSession", { model })
           : t("agents.invocation.defaultModelNote"),
+        cliEffort
+          ? t("agents.invocation.effortFromSession", { effort: cliEffort })
+          : "",
         cliPermissionMode
           ? t("agents.invocation.permissionFromSession", {
               mode: cliPermissionMode,

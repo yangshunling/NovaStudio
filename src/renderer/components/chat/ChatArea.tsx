@@ -1148,7 +1148,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                   {/* 普通会话固定由默认回答者处理；多员工协作在「数字团队」里使用 */}
                   {/* 权限模式：按任务切换，下一轮运行生效 */}
                   <PermissionSelector />
-                  {/* 模型：按任务切换，只作用于本会话，不写回 settings.json */}
+                  {/* 模型与推理档位：面板内左右分栏一并选择，只作用于本会话 */}
                   <ModelSelector />
                   {/* 图片输入走粘贴 / 拖入，工具栏不再放选择器 */}
                   {/* 有多个可用 Agent 时才需要选择；否则自动使用唯一的那个 */}
