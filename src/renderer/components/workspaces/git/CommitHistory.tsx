@@ -25,6 +25,8 @@ import { ipc } from "../../../lib/ipc";
 import { timeAgo, toMessage } from "../../../lib/utils";
 import { useT } from "../../../i18n";
 import { Spinner } from "../../ui/Spinner";
+import { FLOATING_SURFACE_CLASS } from "../../ui/floatingStyles";
+import { cn } from "../../../lib/cn";
 import { GIT_STATUS_META } from "../gitUi";
 import { parentPath } from "./pathSets";
 import type { CommitFileSelection } from "./types";
@@ -291,7 +293,7 @@ function CommitGraph({
                 align="start"
                 sideOffset={12}
                 collisionPadding={12}
-                className="ws-commit-card ui-dropdown z-[70]"
+                className={cn(FLOATING_SURFACE_CLASS, "ws-commit-card z-[70]")}
               >
                 <div className="ws-commit-card-head">
                   <span className="ws-commit-card-kicker" data-tone={tone}>

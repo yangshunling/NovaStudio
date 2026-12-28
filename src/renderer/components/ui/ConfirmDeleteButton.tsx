@@ -9,6 +9,7 @@ import { Popover as PopoverPrimitive } from "radix-ui";
 import { useState, useEffect } from "react";
 import { Trash2 } from "lucide-react";
 import { IconButton } from "./IconButton";
+import { FLOATING_SURFACE_CLASS } from "./floatingStyles";
 import { Button } from "./Button";
 import { cn } from "../../lib/cn";
 import { useT } from "../../i18n";
@@ -62,7 +63,10 @@ export function ConfirmDeleteButton({
           align="end"
           sideOffset={6}
           collisionPadding={8}
-          className="ui-dropdown ui-glass-strong ui-ring z-[70] flex items-center gap-2 rounded-xl p-1 pl-2.5 shadow-[var(--c-shadow)] outline-none"
+          className={cn(
+            FLOATING_SURFACE_CLASS,
+            "z-[70] flex items-center gap-2 p-1 pl-2.5",
+          )}
         >
           <span className="whitespace-nowrap ui-type-sub text-text-secondary">
             {t("shell.action.confirmDelete")}

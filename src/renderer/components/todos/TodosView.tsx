@@ -41,6 +41,8 @@ import { SearchInput } from "../ui/SearchInput";
 import { OptionChips } from "../ui/OptionChips";
 import { IconAction } from "../ui/IconAction";
 import { MenuItem, MenuPanel, MENU_WIDTH } from "../ui/Menu";
+import { FLOATING_SURFACE_CLASS } from "../ui/floatingStyles";
+import { cn } from "../../lib/cn";
 import { TextButton } from "../ui/TextButton";
 import { AccentIconTile, ACCENT_TONES } from "../ui/AccentSurface";
 import { EmptyBlock, ErrorState, LoadingState } from "../ui/EmptyState";
@@ -475,7 +477,7 @@ export function TodosView() {
                   align="end"
                   sideOffset={8}
                   collisionPadding={8}
-                  className="ui-dropdown ui-glass-strong ui-ring z-[60] rounded-2xl p-4 shadow-[var(--c-shadow)] outline-none"
+                  className={cn(FLOATING_SURFACE_CLASS, "p-4")}
                 >
                   <TodoCalendar
                     todos={todos}

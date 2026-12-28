@@ -11,6 +11,7 @@ import { Select as SelectPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 import { SelectorChevron } from "./SelectorMenu";
+import { FLOATING_SURFACE_CLASS } from "./floatingStyles";
 import { cn } from "../../lib/cn";
 import { useT } from "../../i18n";
 
@@ -133,7 +134,7 @@ export function Select({
           style={{
             width: `max(var(--radix-select-trigger-width), ${minMenuWidth}px)`,
           }}
-          className="ui-dropdown ui-glass-strong ui-ring ui-depth z-[60] overflow-hidden rounded-2xl p-1.5"
+          className={cn(FLOATING_SURFACE_CLASS, "overflow-hidden p-1.5")}
         >
           <SelectPrimitive.Viewport className="max-h-80 overflow-y-auto">
             {header && (

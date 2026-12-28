@@ -83,6 +83,8 @@ import { IconAction } from "../ui/IconAction";
 import { StatusDot } from "../ui/StatusDot";
 import { TextButton } from "../ui/TextButton";
 import { Tooltip } from "../ui/Tooltip";
+import { FLOATING_SURFACE_CLASS } from "../ui/floatingStyles";
+import { cn } from "../../lib/cn";
 import { toast } from "../../stores/toast";
 import { useT } from "../../i18n";
 import { toMessage } from "../../lib/utils";
@@ -1180,7 +1182,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                         align="start"
                         sideOffset={8}
                         collisionPadding={8}
-                        className="ui-dropdown ui-glass-strong ui-ring z-[60] w-72 rounded-xl p-3 shadow-[var(--c-shadow)] outline-none"
+                        className={cn(FLOATING_SURFACE_CLASS, "w-72 p-3")}
                       >
                         <p className="mb-2 ui-type-sub font-medium text-text-secondary">
                           {t("chat.composer.shortcutsHeading")}

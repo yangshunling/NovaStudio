@@ -24,6 +24,8 @@
  */
 
 import { useState, useEffect, useRef, useMemo, useCallback, } from "react";
+import { cn } from "../../lib/cn";
+import { FLOATING_ITEM_CLASS, FLOATING_PANEL_CLASS } from "../ui/floatingStyles";
 import type { LucideIcon } from "lucide-react";
 import {
   ChevronLeft,
@@ -1199,7 +1201,10 @@ export function MentionPopup({
           ? t("chat.mention.header.chooseCategory")
           : t("chat.mention.header.chooseEntry")
       }
-      className="ui-ring ui-glass-strong ui-depth max-h-72 w-dropdown max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl p-1.5 shadow-[var(--c-shadow)]"
+      className={cn(
+        FLOATING_PANEL_CLASS,
+        "max-h-72 w-dropdown max-w-[calc(100vw-2rem)] overflow-y-auto p-1.5",
+      )}
     >
       {/* 标题栏：类型层显示说明，条目层显示返回 + 分类路径 */}
       <SelectorMenuHeader
@@ -1237,9 +1242,10 @@ export function MentionPopup({
             onMouseEnter={() => onHover(i)}
             onClick={() => onSelect(entry)}
             title={entry.detail ? `${entry.name} · ${entry.detail}` : entry.name}
-            className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors ${
-              i === hoverIdx ? "bg-surface-hover" : ""
-            }`}
+            className={cn(
+              FLOATING_ITEM_CLASS,
+              i === hoverIdx ? "bg-surface-hover" : "",
+            )}
           >
             <EntryIcon entry={entry} />
             <span className="flex min-w-0 flex-1 items-baseline gap-2">

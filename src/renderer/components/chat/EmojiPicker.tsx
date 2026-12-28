@@ -9,6 +9,7 @@ import { Tabs } from "radix-ui";
 import { useMemo, useRef, useState } from "react";
 import { cn } from "../../lib/cn";
 import { SearchInput } from "../ui/SearchInput";
+import { FLOATING_PANEL_CLASS } from "../ui/floatingStyles";
 import {
   EMOJI_CATEGORIES,
   type EmojiCategoryId,
@@ -69,7 +70,8 @@ export function EmojiPicker({
       value={category}
       onValueChange={(next) => selectCategory(next as EmojiCategoryId)}
       className={cn(
-        "ui-ring ui-glass-strong ui-depth flex w-80 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl shadow-[var(--c-shadow)]",
+        FLOATING_PANEL_CLASS,
+        "flex w-80 max-w-[calc(100vw-2rem)] flex-col overflow-hidden",
         className,
       )}
     >

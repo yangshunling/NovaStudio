@@ -7,14 +7,16 @@
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "../../lib/cn";
+import { FLOATING_ITEM_CLASS, FLOATING_SURFACE_CLASS } from "./floatingStyles";
 
 /** 聊天选择器下拉菜单容器的统一外观（宽度由调用方通过 className 追加） */
-export const SELECTOR_MENU_CLASS =
-  "ui-dropdown ui-glass-strong ui-ring z-[60] max-w-[calc(100vw-2rem)] rounded-2xl p-1.5 shadow-[var(--c-shadow)] outline-none";
+export const SELECTOR_MENU_CLASS = cn(
+  FLOATING_SURFACE_CLASS,
+  "max-w-[calc(100vw-2rem)] p-1.5",
+);
 
 /** 下拉选项行的统一基座：高亮 / 选中态由调用方用 data-[*] 变体追加 */
-export const SELECTOR_ITEM_CLASS =
-  "flex w-full cursor-pointer select-none items-center gap-2 rounded-md px-2.5 py-1.5 text-left outline-none transition-colors";
+export const SELECTOR_ITEM_CLASS = FLOATING_ITEM_CLASS;
 
 export function SelectorMenuHeader({
   title,

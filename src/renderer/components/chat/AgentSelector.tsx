@@ -14,6 +14,7 @@
 import { DropdownMenu } from "radix-ui";
 import { Bot, Check, Lock, AlertCircle } from "lucide-react";
 import { SELECTOR_MENU_CLASS, SelectorChevron } from "../ui/SelectorMenu";
+import { FLOATING_ITEM_CLASS } from "../ui/floatingStyles";
 import { ToolbarChip } from "../ui/ToolbarChip";
 import { cn } from "../../lib/cn";
 import { requestComposerFocus } from "../../lib/chat-events";
@@ -112,9 +113,11 @@ export function AgentSelector({
                       ? t("chat.agentSelector.chooseTitle")
                       : t("chat.agentSelector.notInstalled")
                   }
-                  className={`relative flex w-full cursor-pointer select-none items-center gap-2 rounded-md px-2.5 py-2 text-left outline-none transition-colors data-[disabled]:cursor-not-allowed data-[disabled]:opacity-55 data-[highlighted]:bg-surface-hover ${
-                    active ? "bg-surface-active" : ""
-                  }`}
+                  className={cn(
+                    FLOATING_ITEM_CLASS,
+                    "relative data-[disabled]:cursor-not-allowed data-[disabled]:opacity-55 data-[highlighted]:bg-surface-hover",
+                    active ? "bg-surface-active" : "",
+                  )}
                 >
                   <span
                     className={`flex size-avatar shrink-0 items-center justify-center rounded-md ${tone.soft} ${tone.fg}`}
