@@ -105,6 +105,8 @@ export function deriveGroupChain(
 
   // 初始队列：用户显式 @ 的目标，或未 @ 时交给通用助手承接。
   const queue: QueueEntry[] = [];
+  /** 用户显式 @ 成员（未 @ 通用助手）：直接问答，成员末尾不再自动交接协调者复核 */
+  let directUserMention = false;
   if (!input.assignment) {
     queue.push(makeEntry(null, "init", "user"));
   } else {
@@ -113,6 +115,11 @@ export function deriveGroupChain(
       assignment.targetEmployeeIds && assignment.targetEmployeeIds.length > 0
         ? assignment.targetEmployeeIds
         : [assignment.targetEmployeeId];
+    directUserMention =
+      assignment.routedBy === "mention" &&
+      (assignment.mode ??
+        (targets.every((target) => target !== null) ? "direct" : "coordinate")) ===
+        "direct";
     for (const target of targets) {
       if (assignment.routedBy === "mention") {
         queue.push(makeEntry(target, "user", "user"));
@@ -237,8 +244,14 @@ export function deriveGroupChain(
       queueIndexById.set(targetId, queue.length - 1);
     }
 
-    // 成员回复完毕且无排队的下一棒：自动交接通用助手复核。
-    if (queue.length === 0 && actorId !== null && order < roundBudget) {
+    // 成员回复完毕且无排队的下一棒：协调者模式下自动交接通用助手复核；
+    // 用户显式 @ 成员的直接问答到此结束。
+    if (
+      !directUserMention &&
+      queue.length === 0 &&
+      actorId !== null &&
+      order < roundBudget
+    ) {
       queue.push(
         makeEntry(null, "review", actorId, order),
       );

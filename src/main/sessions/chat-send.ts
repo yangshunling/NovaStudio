@@ -224,6 +224,12 @@ export function createChatSender({
     let initialGroupTargets: Array<DigitalEmployee | null> = [];
     /** 仅写入用户消息 meta，记录本轮最初的路由来源 */
     let routeMode: "direct" | "coordinate" = "coordinate";
+    /**
+     * 用户显式 @ 成员（且未 @ 通用助手）：整轮是直接问答，成员回复没有
+     * 分派块时直接结束，不自动唤醒通用助手复核；@ 多人 / 成员转交后的
+     * 末端同样适用。
+     */
+    let directUserMention = false;
     /** 自动路由：待推送 routing end 的用户消息 id（确定发言者后再推） */
     let routingEndUserMessageId: string | null = null;
     /** 推一次 routing end（已推过或不是自动路由时为 no-op） */
@@ -301,6 +307,7 @@ export function createChatSender({
         routeMode = resolved.some((item) => item.id === null)
           ? "coordinate"
           : "direct";
+        directUserMention = routeMode === "direct";
         employee = first.employee;
         initialGroupTargets = resolved.map((item) => item.employee);
         // 身份快照随指派结论一起固化：渲染层不再强依赖员工目录即可显示 @成员
@@ -435,9 +442,10 @@ export function createChatSender({
 
     /*
      * 团队群聊的多轮协作循环（统一 @ 触发状态机）：
-     * - 任何发言者的回复里出现 @启用成员 / @协调者 → 被 @ 的人直接接话；
-     * - 成员回复里没有任何 @ → 请协调者（通用助手）接手分析下一步或总结；
-     * - 协调者回复里没有任何 @ → 作为最终答复结束本轮。
+     * - 任何发言者的回复开头分派块里 @ 启用成员 → 被 @ 的人直接接话；
+     * - 用户显式 @ 成员的直接问答：成员回复没有分派块即作为最终答复结束；
+     * - 协调者模式下成员回复没有有效分派块 → 请协调者（通用助手）接手复核；
+     * - 协调者回复里没有任何有效分派块 → 作为最终答复结束本轮。
      * 普通会话只跑一轮，与原有行为一致。
      */
     interface GroupTurnEntry {
@@ -786,8 +794,13 @@ export function createChatSender({
 
       if (finishedActor) {
         /*
-         * 成员回复里没有有效分派目标，且没有排队的后续目标：
-         * 请通用助手接手复核（默认总结；确有待办才继续分派）。
+         * 用户显式 @ 成员的直接问答：成员回复没有有效分派目标、队列也空了，
+         * 直接作为本轮最终答复结束，不再唤醒通用助手复核。
+         */
+        if (directUserMention) break;
+        /*
+         * 协调者模式（未 @ 或 @ 了通用助手）：成员回复里没有有效分派目标，
+         * 且没有排队的后续目标，请通用助手接手复核（默认总结；确有待办才继续分派）。
          */
         if (turnsUsed >= roundBudget) break;
         const canDispatch = roundBudget - turnsUsed >= 3;

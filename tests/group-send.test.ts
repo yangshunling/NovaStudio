@@ -413,7 +413,7 @@ dbTest("协调者直接回答（未 @ 成员）时只运行一轮", async () => 
   }
 });
 
-dbTest("@ 直接指派：成员直接回答，无 @ 时协调者接手总结；非群成员被拒绝", async () => {
+dbTest("@ 直接指派：成员直接回答，答完即结束不请协调者复核；非群成员被拒绝", async () => {
   const h = makeHarness();
   try {
     h.setRun(async (params) => {
@@ -428,10 +428,10 @@ dbTest("@ 直接指派：成员直接回答，无 @ 时协调者接手总结；�
       userMessageId: "u4",
     });
     assert.equal(direct.ok, true);
-    // 测试工程师直接回答；回复里没有 @，由通用助手接手总结
+    // 测试工程师直接回答；回复里没有分派块，本轮即结束，不自动唤醒通用助手复核
     assert.deepEqual(
       h.runs.map((run) => run.employeeId),
-      ["e-qa", null],
+      ["e-qa"],
     );
     assert.equal(
       h.runs[0].contextPrompt,
@@ -456,8 +456,6 @@ dbTest("@ 直接指派：成员直接回答，无 @ 时协调者接手总结；�
         role: "测试",
       },
     });
-    assert.match(String(h.runs[1].contextPrompt), /^【协作交接】/);
-    assert.equal(String(h.runs[1].contextPrompt).includes("@Claude"), false);
     assert.equal(
       h.pushes.filter((item) => item.channel === "group:routing").length,
       0,
@@ -465,7 +463,7 @@ dbTest("@ 直接指派：成员直接回答，无 @ 时协调者接手总结；�
     const turns = h.pushes
       .filter((item) => item.channel === "group:turn")
       .map((item) => (item.payload as { employeeId: string | null }).employeeId);
-    assert.deepEqual(turns, ["e-qa", null]);
+    assert.deepEqual(turns, ["e-qa"]);
 
     // @通用助手：直接由通用助手处理，无 @成员 时结束
     h.setRun(async (params) => okOutcome(params, "好的，已汇总。"));
@@ -477,12 +475,12 @@ dbTest("@ 直接指派：成员直接回答，无 @ 时协调者接手总结；�
       userMessageId: "u5",
     });
     assert.equal(base.ok, true);
-    assert.equal(h.runs[2].employeeId, null);
+    assert.equal(h.runs[1].employeeId, null);
     assert.equal(
-      h.runs[2].contextPrompt,
+      h.runs[1].contextPrompt,
       "【指派给：Claude】@通用助手 帮我总结一下",
     );
-    assert.deepEqual(h.runs[2].userMessageMeta, {
+    assert.deepEqual(h.runs[1].userMessageMeta, {
       groupAssignment: {
         targetEmployeeId: null,
         routedBy: "mention",
@@ -498,7 +496,7 @@ dbTest("@ 直接指派：成员直接回答，无 @ 时协调者接手总结；�
       userMessageId: "u6",
     });
     assert.equal(outsider.ok, false);
-    assert.equal(h.runs.length, 3);
+    assert.equal(h.runs.length, 2);
   } finally {
     h.ctx.close();
   }
@@ -575,39 +573,48 @@ dbTest("已发言成员默认不再分派；重复【返工】超过上限后被
   const h = makeHarness();
   try {
     let coordinatorCalls = 0;
+    let pmCalls = 0;
     h.setRun(async (params) => {
-      if (params.employeeId === "e-pm") return okOutcome(params, "需求已整理。");
+      if (params.employeeId === "e-pm") {
+        pmCalls += 1;
+        return okOutcome(
+          params,
+          pmCalls === 1 ? "需求已整理。" : "细节已补充。",
+        );
+      }
       coordinatorCalls += 1;
-      if (coordinatorCalls <= 2) {
+      if (coordinatorCalls === 1) {
+        return okOutcome(params, "@产品经理 梳理需求。");
+      }
+      if (coordinatorCalls <= 3) {
         return okOutcome(params, "@产品经理【返工】 请补充细节。");
       }
       return okOutcome(params, "总结：已完成。");
     });
     const result = await h.sender.send({
       sessionId: h.session.id,
-      prompt: "@产品经理 梳理需求",
-      employeeIds: ["e-pm"],
+      prompt: "梳理需求",
       userMessageId: "u-rework-limit",
     });
     assert.equal(result.ok, true);
     // 第 1 次返工被接受；第 2 次复核再写【返工】被忽略，作为协调者最终答复结束
     assert.deepEqual(
       h.runs.map((run) => run.employeeId),
-      ["e-pm", null, "e-pm", null],
+      [null, "e-pm", null, "e-pm", null],
     );
     assert.ok(
-      String(h.runs[2].contextPrompt).includes("（返工）"),
+      String(h.runs[3].contextPrompt).includes("（返工）"),
     );
-    assert.equal(String(h.runs[3].contextPrompt).includes("返工"), true);
+    assert.equal(String(h.runs[4].contextPrompt).includes("返工"), true);
     assert.ok(
-      String(h.runs[3].contextPrompt).includes("产品经理"),
+      String(h.runs[4].contextPrompt).includes("产品经理"),
     );
   } finally {
     h.ctx.close();
   }
 });
 
-dbTest("一条消息 @ 多位成员：按顺序直接回答，中间不经过协调者，无 @ 后才总结", async () => {
+dbTest("一条消息 @ 多位成员：按顺序直接回答，中间不经过协调者，答完即结束", async () => {
   const h = makeHarness();
   try {
     h.setRun(async (params) => {
@@ -623,10 +630,10 @@ dbTest("一条消息 @ 多位成员：按顺序直接回答，中间不经过协
       userMessageId: "u9",
     });
     assert.equal(result.ok, true);
-    // 两位被 @ 的成员连续作答，最后一位没有 @ 才由通用助手接手总结
+    // 两位被 @ 的成员连续作答，最后一位答完本轮即结束，不再请通用助手复核
     assert.deepEqual(
       h.runs.map((run) => run.employeeId),
-      ["e-pm", "e-front", null],
+      ["e-pm", "e-front"],
     );
     assert.equal(
       h.runs[0].contextPrompt,
@@ -651,16 +658,14 @@ dbTest("一条消息 @ 多位成员：按顺序直接回答，中间不经过协
     assert.ok(String(h.runs[1].contextPrompt).includes("梳理需求"));
     assert.equal(h.runs[1].recordUserMessage, false);
     assert.equal(h.runs[1].userMessageMeta, undefined);
-    assert.match(String(h.runs[2].contextPrompt), /^【协作交接】/);
-    assert.ok(String(h.runs[2].contextPrompt).includes("产品经理"));
     assert.deepEqual(
       h.runs.map((run) => run.userMessageMeta),
-      [h.runs[0].userMessageMeta, undefined, undefined],
+      [h.runs[0].userMessageMeta, undefined],
     );
     const turns = h.pushes
       .filter((item) => item.channel === "group:turn")
       .map((item) => (item.payload as { employeeId: string | null }).employeeId);
-    assert.deepEqual(turns, ["e-pm", "e-front", null]);
+    assert.deepEqual(turns, ["e-pm", "e-front"]);
     assert.equal(
       h.pushes.filter((item) => item.channel === "group:routing").length,
       0,
@@ -697,10 +702,10 @@ dbTest("成员回复走行首分派块直接接力；已在队列中的目标更
     });
     assert.equal(result.ok, true);
     // 用户同时 @ 两位：产品经理先答，其分派块指向已在队列的前端工程师 → 更新其待执行指令；
-    // 前端工程师带【返工】把发言权交回产品经理，最后产品经理没有分派块才由协调者总结
+    // 前端工程师带【返工】把发言权交回产品经理，产品经理答完即结束本轮（直接问答不请协调者复核）
     assert.deepEqual(
       h.runs.map((run) => run.employeeId),
-      ["e-pm", "e-front", "e-pm", null],
+      ["e-pm", "e-front", "e-pm"],
     );
     // 前端原本在用户队列里，收到的是产品经理分派块里的定向任务
     assert.match(String(h.runs[1].contextPrompt), /^【协作指派】/);
@@ -709,18 +714,16 @@ dbTest("成员回复走行首分派块直接接力；已在队列中的目标更
     assert.match(String(h.runs[2].contextPrompt), /^【协作指派】/);
     assert.ok(String(h.runs[2].contextPrompt).includes("请回应"));
     assert.ok(String(h.runs[2].contextPrompt).includes("（返工）"));
-    assert.match(String(h.runs[3].contextPrompt), /^【协作交接】/);
-    assert.ok(String(h.runs[3].contextPrompt).includes("产品经理"));
     const turns = h.pushes
       .filter((item) => item.channel === "group:turn")
       .map((item) => (item.payload as { employeeId: string | null }).employeeId);
-    assert.deepEqual(turns, ["e-pm", "e-front", "e-pm", null]);
+    assert.deepEqual(turns, ["e-pm", "e-front", "e-pm"]);
   } finally {
     h.ctx.close();
   }
 });
 
-dbTest("成员互相返工最多一次：超限后成员回复收束给协调者总结", async () => {
+dbTest("成员互相返工最多一次：超限后确认接力目标被忽略并结束本轮", async () => {
   const h = makeHarness();
   try {
     let pmCalls = 0;
@@ -749,18 +752,13 @@ dbTest("成员互相返工最多一次：超限后成员回复收束给协调者
     });
     assert.equal(result.ok, true);
     // 产品经理 → 前端（正常）→ 产品经理（返工，第 1 次）→ 前端（返工，第 1 次）
-    // 前端再要求产品经理返工超过上限被忽略 → 协调者总结
+    // 前端再要求产品经理返工超过上限被忽略；用户直接 @ 的轮次到此结束，不请协调者复核
     assert.deepEqual(
       h.runs.map((run) => run.employeeId),
-      ["e-pm", "e-front", "e-pm", "e-front", null],
+      ["e-pm", "e-front", "e-pm", "e-front"],
     );
     assert.equal(pmCalls, 2);
     assert.equal(frontCalls, 2);
-    const summary = h.runs[h.runs.length - 1];
-    assert.equal(summary.employeeId, null);
-    assert.match(String(summary.contextPrompt), /^【协作交接】/);
-    assert.ok(String(summary.contextPrompt).includes("产品经理"));
-    assert.ok(String(summary.contextPrompt).includes("前端工程师"));
   } finally {
     h.ctx.close();
   }
@@ -843,10 +841,10 @@ dbTest("协作链路快照：推送每棒来源、执行顺序与等待队列", 
       userMessageId: "u-chain",
     });
     assert.equal(result.ok, true);
-    // FIFO：用户 @ 的测试工程师先于产品经理新分派的前端工程师执行
+    // FIFO：用户 @ 的测试工程师先于产品经理新分派的前端工程师执行；直接问答答完即结束
     assert.deepEqual(
       h.runs.map((run) => run.employeeId),
-      ["e-pm", "e-qa", "e-front", null],
+      ["e-pm", "e-qa", "e-front"],
     );
 
     const snapshots = h.pushes
@@ -891,7 +889,6 @@ dbTest("协作链路快照：推送每棒来源、执行顺序与等待队列", 
         ["e-pm", "done", 1, "user"],
         ["e-qa", "done", 2, "user"],
         ["e-front", "done", 3, "mention"],
-        [null, "done", 4, "review"],
       ],
     );
     // 前端工程师这一棒记录了精确上游（产品经理第 1 棒）
@@ -901,7 +898,7 @@ dbTest("协作链路快照：推送每棒来源、执行顺序与等待队列", 
   }
 });
 
-dbTest("成员回复开头分派块有多行时只接受第一位成员，第二位交给协调者复核安排", async () => {
+dbTest("成员回复开头分派块有多行时只接受第一位成员，第二位不会触发接话", async () => {
   const h = makeHarness();
   try {
     h.setRun(async (params) => {
@@ -922,15 +919,14 @@ dbTest("成员回复开头分派块有多行时只接受第一位成员，第二
       userMessageId: "u-multi-relay",
     });
     assert.equal(result.ok, true);
-    // 成员只能直接转交一位：测试工程师不会被直接分派，前端完成后由协调者复核总结
+    // 成员只能直接转交一位：测试工程师不会被直接分派；前端完成后直接问答结束
     assert.deepEqual(
       h.runs.map((run) => run.employeeId),
-      ["e-pm", "e-front", null],
+      ["e-pm", "e-front"],
     );
     // 定向指令只包含发给前端工程师的那一行任务
     assert.ok(String(h.runs[1].contextPrompt).includes("请完成页面改造"));
     assert.equal(String(h.runs[1].contextPrompt).includes("请同步准备回归用例"), false);
-    assert.match(String(h.runs[2].contextPrompt), /^【协作交接】/);
   } finally {
     h.ctx.close();
   }
@@ -979,7 +975,7 @@ dbTest("协调者开头可多行分派多位成员：按行串行、每行只投
   }
 });
 
-dbTest("正文只写成员姓名或非行首 @ 不再触发分派，也不产生漏派提醒", async () => {
+dbTest("正文只写成员姓名或非行首 @ 不触发分派；直接 @ 的回复无分派块即结束", async () => {
   const h = makeHarness();
   try {
     let coordinatorCalls = 0;
@@ -1001,15 +997,11 @@ dbTest("正文只写成员姓名或非行首 @ 不再触发分派，也不产生
       userMessageId: "u-bare-mention",
     });
     assert.equal(result.ok, true);
-    assert.equal(coordinatorCalls, 1);
+    assert.equal(coordinatorCalls, 0);
     assert.deepEqual(
       h.runs.map((run) => run.employeeId),
-      ["e-pm", null],
+      ["e-pm"],
     );
-    const reviewPrompt = String(h.runs[1].contextPrompt);
-    assert.ok(reviewPrompt.includes("默认做法"));
-    assert.equal(reviewPrompt.includes("没有用 @ 分派"), false);
-    assert.equal(reviewPrompt.includes("前端工程师"), false);
   } finally {
     h.ctx.close();
   }
