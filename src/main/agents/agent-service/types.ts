@@ -60,12 +60,21 @@ export interface RunParams {
    */
   model?: string;
   /**
-   * 本轮推理档位覆盖（low / medium / high / xhigh / max）。
+  /**
+   * 本轮推理档位覆盖（low / medium / high / xhigh / max；`shared/effort.ts`）。
    *
    * 缺省时取会话记录里的选择；两者都没有则不传 `--effort`，
    * 沿用 CLI 本机配置的 effortLevel 或模型推荐档位。
    */
   effort?: string;
+  /**
+   * 本轮 Agent 执行器覆盖（provider id）。
+   *
+   * 缺省取会话记录的 agentId（团队主 Agent / 普通会话的执行器在会话上）。
+   * 团队群聊里数字员工发言时传入员工自己的执行器：子 Agent 的执行器
+   * 跟随员工运行时定义，与团队主 Agent 互不覆盖。
+   */
+  agentId?: string;
   /**
    * 本轮是否把工具授权询问交给宿主（弹出允许 / 拒绝）。
    *

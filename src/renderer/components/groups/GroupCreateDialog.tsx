@@ -7,7 +7,9 @@
  * - 内部群：自由选择成员。
  *
  * 通用助手固定在场，不出现在成员候选里；成员只列已启用的数字员工。
- * 团队必须绑定一个工作区，成员的产物写入该目录；权限固定最高，模型跟随 Claude 默认。
+ * 团队必须绑定一个工作区，成员的产物写入该目录；权限固定最高；团队绑定的
+ * Agent 是主 Agent（协调者）的执行器，数字员工（子 Agent）的执行器 / 模型 /
+ * 推理档位由员工自己的运行时定义决定。
  * 成员选择交互由 GroupMemberPicker 统一承载（与团队设置共用）。
  */
 
@@ -15,6 +17,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Users } from "lucide-react";
 import { useT } from "../../i18n";
 import { toMessage } from "../../lib/utils";
+import { groupAssistantName } from "../../lib/default-assistant";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { useChatStore } from "../../stores/chat";
 import { useGroupsStore } from "../../stores/groups";
@@ -43,6 +46,14 @@ export function GroupCreateDialog({
   const { employees, loading: employeesLoading } = useEmployeesCatalog();
   const agents = useChatStore((s) => s.agents);
   const selectedAgentId = useChatStore((s) => s.selectedAgentId);
+  /*
+   * 通用助手（协调者）的执行器 = 建群时的默认 Agent 执行器
+   * （聊天选中态与「Agent 配置 → 默认 Agent」是同一份 defaultAgent 设置），
+   * 展示名随执行器走：Claude 沿用 Claude，其它用其显示名。
+   */
+  const assistantAgentId =
+    selectedAgentId || agents.find((agent) => agent.status.installed)?.id || "";
+  const assistantName = groupAssistantName(assistantAgentId, agents);
   const createGroup = useGroupsStore((s) => s.createGroup);
   const orgSummary = useOrgStore((s) => s.summary);
   const orgLoading = useOrgStore((s) => s.loading);
@@ -151,8 +162,7 @@ export function GroupCreateDialog({
     if (saving) return;
     const trimmed = name.trim();
     if (!trimmed || !projectId) return;
-    const agentId =
-      selectedAgentId || agents.find((agent) => agent.status.installed)?.id || "";
+    const agentId = assistantAgentId;
     if (!agentId) {
       toast.error(t("groups.create.noAgent"), 5000);
       return;
@@ -258,6 +268,7 @@ export function GroupCreateDialog({
           selectedMembers={selectedMembers}
           onToggle={toggleMember}
           onClear={() => setSelected(new Set())}
+          assistantName={assistantName}
         />
       </div>
     </Dialog>

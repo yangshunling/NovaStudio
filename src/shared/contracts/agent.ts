@@ -221,6 +221,11 @@ export interface AgentModelOption {
   displayName?: string;
   /** 服务端模型列表报告的最大上下文窗口（tokens）；缺失或为 null 时省略 */
   contextWindow?: number;
+  /**
+   * 该模型支持的推理档位（shared/effort 的取值子集）。
+   * 缺省表示能力未知（不约束档位选择）；空数组表示模型不支持推理档位。
+   */
+  reasoningEfforts?: string[];
 }
 
 /**

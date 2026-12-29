@@ -11,7 +11,7 @@
  */
 
 import type { GroupMemberSummary, Session } from "../../shared/types";
-import { GROUP_ASSISTANT_NAME } from "../agents/chat-identity";
+import { coordinatorAssistantName } from "../agents/coordinator-name";
 import { getDbContext } from "../db/default-context";
 import { getGroup, listGroupMembers } from "../db/repositories/groups";
 
@@ -26,10 +26,14 @@ function memberLine(member: GroupMemberSummary): string {
   return `- ${member.name}${role}${status}${shortDesc ? `：${shortDesc}` : ""}`;
 }
 
-function rosterOf(members: GroupMemberSummary[], includeCoordinator: boolean): string {
+function rosterOf(
+  members: GroupMemberSummary[],
+  includeCoordinator: boolean,
+  coordinatorName: string,
+): string {
   const lines = members.map(memberLine);
   if (includeCoordinator) {
-    lines.unshift(`- ${GROUP_ASSISTANT_NAME}（通用助手，协调者，你）`);
+    lines.unshift(`- ${coordinatorName}（通用助手，协调者，你）`);
   }
   return lines.length > 0 ? lines.join("\n") : "- （暂无成员）";
 }
@@ -50,12 +54,13 @@ function composeCoordinatorSection(
   groupName: string,
   members: GroupMemberSummary[],
   charter: string,
+  coordinatorName: string,
 ): string {
   return [
-    `你正在「${groupName}」中担任通用助手（协调者），你的名字是 ${GROUP_ASSISTANT_NAME}，这是一个由用户和多位数字员工组成的 AI 团队群聊。`,
+    `你正在「${groupName}」中担任通用助手（协调者），你的名字是 ${coordinatorName}，这是一个由用户和多位数字员工组成的 AI 团队群聊。`,
     "",
     "【当前群成员】",
-    rosterOf(members, true),
+    rosterOf(members, true, coordinatorName),
     "",
     "【协调者规则】",
     "你是团队的调度中枢，负责匹配、分派、衔接与汇总，不亲自完成成员职责范围内的专业工作：",
@@ -88,15 +93,16 @@ function composeMemberSection(
   members: GroupMemberSummary[],
   employeeName: string,
   charter: string,
+  coordinatorName: string,
 ): string {
   return [
     `你正在「${groupName}」中作为数字员工「${employeeName}」参与团队协作，这是一个由用户和多位数字员工组成的 AI 团队群聊。`,
     "",
     "【当前群成员】",
-    rosterOf(members, true),
+    rosterOf(members, true, coordinatorName),
     "",
     "【成员协作规则】",
-    `1. 你的任务来自 ${GROUP_ASSISTANT_NAME}（通用助手，协调者）、用户的 @你 指派，或其他成员回复开头分派块里对你的 @；未指派给你的消息不要抢答，也不要替其他成员完成工作。`,
+    `1. 你的任务来自 ${coordinatorName}（通用助手，协调者）、用户的 @你 指派，或其他成员回复开头分派块里对你的 @；未指派给你的消息不要抢答，也不要替其他成员完成工作。`,
     "2. 用户消息里直接 @你 时，说明用户点名让你回答，请直接、完整地作答，不需要等待协调者分派；同一条消息 @ 了多位成员时，每人各自回答自己的部分，不要替别人抢答，也不要替用户做汇总。",
     "3. 收到分派后，在自己的职责范围内独立、完整地完成工作，并清晰汇报结果：做了什么、产物位置、关键结论、需要协调者继续安排的事项。",
     "4. 需要请**一位**其他成员接话、反驳、继续或承接下一步工作时，在回复最开头用分派块转交：第一行直接写 `@对方姓名 任务`（姓名与成员清单完全一致，姓名后跟一个空格），一次回复最多分派一位成员。分派块必须从回复第一行开始，正文里的 @ 只是提及、不会触发接话；不需要转交时，回复不要以 @姓名 开头。",
@@ -118,13 +124,20 @@ function composeMemberSection(
 function composeGroupSection(
   groupName: string,
   members: GroupMemberSummary[],
-  role: GroupPromptRole = "coordinator",
-  employeeName = "",
-  charter = "",
+  role: GroupPromptRole,
+  employeeName: string,
+  charter: string,
+  coordinatorName: string,
 ): string {
   return role === "member"
-    ? composeMemberSection(groupName, members, employeeName || "成员", charter)
-    : composeCoordinatorSection(groupName, members, charter);
+    ? composeMemberSection(
+        groupName,
+        members,
+        employeeName || "成员",
+        charter,
+        coordinatorName,
+      )
+    : composeCoordinatorSection(groupName, members, charter, coordinatorName);
 }
 
 /** 群会话的系统提示段；非群会话返回空串 */
@@ -142,8 +155,10 @@ export function resolveGroupSection(
       group.name,
       listGroupMembers(ctx, session.groupId),
       role,
-      employeeName,
+      employeeName ?? "",
       group.charter,
+      // 协调者名字随团队绑定的 Agent 执行器走（Claude → Claude，其它 → 显示名）
+      coordinatorAssistantName(session.agentId),
     );
   } catch (err) {
     console.warn("[groups] 读取群上下文失败：", err);

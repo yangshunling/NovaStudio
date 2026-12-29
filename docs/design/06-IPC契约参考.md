@@ -120,13 +120,14 @@ const BATCH_WINDOWS = {
 
 > 共 172 个 invoke 通道、27 个 push 通道。下表按业务域分组。参数列写对象形状；无参写 `—`。
 
-### 3.1 Agent（12）
+### 3.1 Agent（13）
 
 | 通道 | 参数 | 返回 |
 |---|---|---|
 | `agent:detect` | — | `AgentInfo[]` |
 | `agent:openConfigDir` | `{ agentId }` | `boolean` |
-| `agent:settings:get` | `{ agentId }` | `AgentSettingsView` |
+| `agent:runtimeConfig` | `{ agentId }` | `Record<string, string>`（`provider.describeRuntimeConfig()`；未实现返回 `{}`） |
+| `agent:settings:get` | `{ agentId }` | `AgentSettingsView \| null`（仅 Claude 有可编辑配置视图；其它 Agent 返回 `null`，不抛错） |
 | `agent:settings:save` | `{ draft: AgentSettingsDraft }` | `AgentSettingsView` |
 | `agent:models:list` | `{ agentId, baseUrl, apiKey, authMode?, customHeaders? }` | `AgentModelListResult` |
 | `agent:install:run` | `{ agentId }` | `AgentInstallResult` |
@@ -136,6 +137,11 @@ const BATCH_WINDOWS = {
 | `agent:abort` | `{ sessionId }` | `boolean` |
 | `agent:permission:respond` | `{ sessionId, requestId, decision }` | `PermissionRespondResult` |
 | `agent:permission:list` | — | `PermissionPromptView[]` |
+
+- `agent:runtimeConfig`：只读运行配置摘要（Agent 配置页只读信息窗展示），未实现 `describeRuntimeConfig` 的 provider 返回空对象；
+- `agent:settings:get` 对非 Claude 返回 `null` 而非抛错：模型选择器 / 上下文仪表 / 员工运行时等通用读取对每个 Agent 都会调，抛错会往主进程日志刷 `Error occurred in handler` 的无关异常栈；`agent:settings:save` 对非 Claude 仍显式拒绝；
+- `agent:models:list`：`claude` 走 `listClaudeModels(...)`（远端 `/v1/models`）；其它 Agent 找 provider 并调用 `provider.listModels()`（DeepSeek Harness 返回内置官方目录 + 桌面客户端 `llm-pi-ai` providers 模型 + 当前默认模型，条目可带 `reasoningEfforts` 能力），provider 未实现 `listModels` 时报 `unsupportedListModels`；
+- 模型选项 `AgentModelOption` 新增 `reasoningEfforts?: string[]`（`shared/effort.ts` 取值子集；缺省 = 能力未知不约束，空数组 = 不支持推理档位）。
 
 `SendAgentResult`：
 

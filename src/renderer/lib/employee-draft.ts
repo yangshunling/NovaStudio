@@ -22,5 +22,8 @@ export function toEmployeeDraft(
     enabled: employee.enabled,
     orgUnitId: employee.orgUnitId ?? null,
     managerId: employee.managerId ?? null,
+    agentId: employee.agentId ?? "",
+    model: employee.model ?? "",
+    reasoningEffort: employee.reasoningEffort ?? "",
   };
 }

@@ -30,7 +30,8 @@ export async function createAttemptChain(
 ): Promise<AttemptChain> {
   const { ctx } = deps;
   const nodeRun = nodeRunOf(ctx, active, node.id);
-  const agentId = deps.resolveAgentId();
+  // 节点绑定的数字员工执行器优先（空则取 Agent 配置第一个），与聊天里的口径一致
+  const agentId = employee?.agentId?.trim() || deps.resolveAgentId();
   const provider = getProvider(agentId);
   if (!provider) {
     throw new Error(t("workflows.runner.agentNotFound", { agentId }));

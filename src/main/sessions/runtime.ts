@@ -18,6 +18,7 @@ import { assertId } from "../utils/ids";
 import { createSerialQueue } from "../utils/serial-queue";
 import { RUNTIME_ROOT } from "../utils/runtime-paths";
 import { getProvider } from "../agents/registry";
+import { defaultAgentId } from "../agents/default-agent";
 import type { AgentProvider, ChatRuntimePaths } from "../agents/types";
 import { t } from "../i18n";
 
@@ -86,7 +87,16 @@ export function prepareSessionChatRun(
   employee: DigitalEmployee | null,
 ): Promise<SessionChatPreparation> {
   return enqueueSession(session.id, async () => {
-    const provider = providerFor(session.agentId);
+    /*
+     * 执行器归属：
+     * - 通用助手（employee = null，含团队主 Agent / 协调者）：跟随会话绑定的 Agent；
+     * - 数字员工（子 Agent）：跟随员工运行时定义，未配置时取默认 Agent 执行器
+     *   （设置 defaultAgent；未设置时回退 Agent 配置列表第一个）。
+     */
+    const agentId = employee
+      ? employee.agentId?.trim() || defaultAgentId()
+      : session.agentId;
+    const provider = providerFor(agentId);
     if (!provider.prepareChatRun) {
       // 不需要会话级运行时的 Agent：沿用 CLI 默认配置
       return {

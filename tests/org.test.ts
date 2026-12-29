@@ -290,6 +290,9 @@ dbTest("新建员工：移出组织时不能设置上级，且不会留下半成
         enabled: true,
         orgUnitId: null,
         managerId: "e-pd",
+        agentId: "",
+        model: "",
+        reasoningEffort: "",
       }),
     /移出组织架构时不能设置上级/,
   );

@@ -33,3 +33,17 @@ export const GROUP_ASSISTANT: {
     return t("groups.members.fixedRole");
   },
 };
+
+/**
+ * 团队群聊里协调者（通用助手）的展示名，随团队绑定的 Agent 执行器走：
+ * Claude 执行器沿用「Claude」（与既有群聊一致），其它执行器用其显示名
+ * （如 DeepSeek Harness）。与主进程 coordinatorAssistantName 保持同一口径。
+ */
+export function groupAssistantName(
+  agentId: string | null | undefined,
+  agents: ReadonlyArray<{ id: string; displayName: string }>,
+): string {
+  const id = agentId?.trim();
+  if (!id || id === "claude") return GROUP_ASSISTANT.name;
+  return agents.find((agent) => agent.id === id)?.displayName ?? GROUP_ASSISTANT.name;
+}

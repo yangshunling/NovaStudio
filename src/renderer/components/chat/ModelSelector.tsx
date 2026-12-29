@@ -130,20 +130,21 @@ export function ModelSelector() {
         .getState()
         .load(agentId, { force: true });
       if (requestId !== requestRef.current) return;
-      if (!view) {
-        throw new Error(
-          useAgentSettingsStore.getState().error[agentId] ??
-            t("chat.model.error.loadAgentConfigFailed"),
-        );
-      }
       try {
-        const result = await ipc.listAgentModels({
-          agentId,
-          baseUrl: view.baseUrl,
-          apiKey: view.apiKey,
-          authMode: view.authMode,
-          customHeaders: view.customHeaders,
-        });
+        /*
+         * Claude 用本机 settings 的接入点参数拉 /v1/models；
+         * 其它 Agent（如 dsh）没有 Claude 形设置，走 provider 自带模型目录，
+         * 传入空接入点即可。
+         */
+        const result = view
+          ? await ipc.listAgentModels({
+              agentId,
+              baseUrl: view.baseUrl,
+              apiKey: view.apiKey,
+              authMode: view.authMode,
+              customHeaders: view.customHeaders,
+            })
+          : await ipc.listAgentModels({ agentId, baseUrl: "", apiKey: "" });
         if (requestId !== requestRef.current) return;
         setModels(result.models);
         // 记住服务端报告的上下文窗口，ContextGauge 选中该模型后即可使用
@@ -161,7 +162,7 @@ export function ModelSelector() {
     } finally {
       if (requestId === requestRef.current) setLoading(false);
     }
-  }, [agentId, t]);
+  }, [agentId]);
 
   const activate = async (next: string | null) => {
     setCustomOpen(false);

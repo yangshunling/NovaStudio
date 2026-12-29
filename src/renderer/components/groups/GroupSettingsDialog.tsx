@@ -11,6 +11,7 @@ import { Eraser, Trash2 } from "lucide-react";
 import type { GroupSummary } from "@shared/types";
 import { useT } from "../../i18n";
 import { toMessage } from "../../lib/utils";
+import { groupAssistantName } from "../../lib/default-assistant";
 import { switchWorkspace } from "../../lib/workspace-switch";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { useChatStore } from "../../stores/chat";
@@ -38,6 +39,9 @@ export function GroupSettingsDialog({
 }) {
   const t = useT();
   const { employees } = useEmployeesCatalog();
+  const agents = useChatStore((s) => s.agents);
+  /** 协调者展示名随团队绑定的 Agent 执行器走 */
+  const assistantName = groupAssistantName(group.agentId, agents);
   const sessionProjectId = useChatStore(
     (s) =>
       s.sessions.find((item) => item.id === group.session.id)?.projectId ??
@@ -295,6 +299,7 @@ export function GroupSettingsDialog({
           selectedIds={selectedMemberIds}
           selectedMembers={selectedMembers}
           onToggle={handleToggleMember}
+          assistantName={assistantName}
         />
 
         {/* 危险操作 */}

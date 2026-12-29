@@ -11,6 +11,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.action.refresh": "重新整理設定",
   "agents.action.reload": "重新讀取",
   "agents.status.notInstalled": "未安裝",
+  "agents.status.detecting": "正在偵測本機 Agent…",
   "agents.status.loading": "讀取中…",
   "agents.status.saveFailedRetry": "儲存失敗 · 重試",
   "agents.status.saving": "儲存中…",
@@ -19,6 +20,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.list.installedWithVersion": "已安裝 · {{version}}",
   "agents.list.installed": "已安裝",
   "agents.list.notInstalled": "未安裝",
+  "agents.list.defaultBadge": "預設",
 
   // 空狀態 / 載入 / 錯誤
   "agents.empty.title": "尚未偵測到 Claude Code",
@@ -268,4 +270,23 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.invocation.effortFromSession": "推理檔位來自工作階段設定：{{effort}}（不寫回 settings.json）",
 
   // 主程序：設定欄位標籤
+
+  // 唯讀 Agent 資訊頁（本機設定由 Agent 自身管理）
+  "agents.readonly.versionMeta": "版本 {{version}}",
+  "agents.readonly.localTitle": "本機設定",
+  "agents.readonly.desc": "{{name}} 的模型、憑證與權限由它自身管理；Nova 直接沿用本機已安裝的設定，此處僅以唯讀方式顯示。",
+  "agents.readonly.configPath": "設定位置",
+  "agents.readonly.configNote": "設定來源",
+  "agents.readonly.capabilities": "已支援能力",
+  "agents.readonly.capUnsupported": "尚未支援",
+  "agents.readonly.capResume": "多輪會話",
+  "agents.readonly.capSessionCleanup": "會話清理",
+  "agents.readonly.capSkills": "技能",
+  "agents.readonly.capMcp": "MCP 服務",
+  "agents.readonly.none": "無",
+  "agents.readonly.runtimeTitle": "執行設定摘要",
+  "agents.readonly.runtimeDesc": "Nova 驅動該 Agent 時實際使用的本機設定快照（唯讀）。",
+  "agents.readonly.runtimeLoading": "正在讀取執行設定…",
+  "agents.readonly.runtimeEmpty": "沒有可顯示的執行設定。",
+  "agents.readonly.runtimeError": "讀取執行設定失敗：{{error}}",
 };

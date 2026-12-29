@@ -2,7 +2,8 @@
  * 右侧抽屉骨架（Radix Dialog）
  *
  * 统一处理：遮罩层 → 右侧面板 → Esc 关闭 → 焦点进入/归还/陷阱。
- * 点击遮罩不关闭（避免误触丢失正在编辑的内容），只能通过关闭按钮 / Esc 退出。
+ * 点击遮罩缺省不关闭（避免误触丢失正在编辑的内容），只能通过关闭按钮 / Esc 退出；
+ * 需要「点遮罩等同取消」的抽屉传 closeOnOverlayClick。
  * 全部由 Radix Dialog 负责；头部 / 正文 / 页脚由调用方按需组合：
  *
  *   <Drawer onClose={...} ariaLabel="MCP 服务">
@@ -33,6 +34,8 @@ interface DrawerProps {
   onClose: () => void;
   /** 用户主动关闭（关闭按钮 / Esc）；缺省等于 onClose。编辑类抽屉传带确认的实现 */
   requestClose?: () => void;
+  /** 点击遮罩收起抽屉（走 requestClose / onClose，语义与取消按钮一致）；缺省不关闭 */
+  closeOnOverlayClick?: boolean;
   /** 抽屉的可读名称 */
   ariaLabel: string;
   /** 宽度档位；优先于 widthClass */
@@ -47,6 +50,7 @@ interface DrawerProps {
 export function Drawer({
   onClose,
   requestClose,
+  closeOnOverlayClick = false,
   ariaLabel,
   width = "sm",
   widthClass,
@@ -68,6 +72,11 @@ export function Drawer({
         <DialogPrimitive.Overlay
           data-slot="drawer-overlay"
           className="ui-overlay fixed inset-0 z-50 bg-scrim backdrop-blur-[2px]"
+          // 显式挂点击回调而不是放开 Radix 的外部点击关闭：
+          // 起止点都在遮罩上的单击才算，拖选文字松手落到遮罩上不会误触
+          {...(closeOnOverlayClick
+            ? { onClick: () => handleRequestClose() }
+            : {})}
         />
         <DialogPrimitive.Content
           ref={contentRef}

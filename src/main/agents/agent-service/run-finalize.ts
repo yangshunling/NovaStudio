@@ -209,7 +209,8 @@ export function recordRunUsage(
       projectId: session.projectId,
       source: normalizeUsageSource(session.source),
       employeeId: params.employeeId ?? session.employeeId ?? null,
-      agentId: session.agentId,
+      // 本轮实际执行器：员工覆盖的优先级与会话绑定一致（见 run.ts）
+      agentId: params.agentId?.trim() || session.agentId,
       model: finalUsage.model ?? model ?? session.model ?? null,
       tokens: {
         input: finalUsage.inputTokens,

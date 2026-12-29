@@ -11,6 +11,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.action.refresh": "설정 새로 고침",
   "agents.action.reload": "다시 읽기",
   "agents.status.notInstalled": "미설치",
+  "agents.status.detecting": "로컬 Agent 감지 중…",
   "agents.status.loading": "읽는 중…",
   "agents.status.saveFailedRetry": "저장 실패 · 다시 시도",
   "agents.status.saving": "저장 중…",
@@ -19,6 +20,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.list.installedWithVersion": "설치됨 · {{version}}",
   "agents.list.installed": "설치됨",
   "agents.list.notInstalled": "미설치",
+  "agents.list.defaultBadge": "기본",
 
   // 빈 상태 / 로딩 / 오류
   "agents.empty.title": "아직 Claude Code가 감지되지 않았습니다",
@@ -279,4 +281,23 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.invocation.effortFromSession": "세션 설정의 추론 수준: {{effort}} (settings.json에 기록하지 않음)",
 
   // 메인 프로세스: 설정 필드 레이블
+
+  // 읽기 전용 Agent 정보 페이지(로컬 설정은 Agent 자체에서 관리)
+  "agents.readonly.versionMeta": "버전 {{version}}",
+  "agents.readonly.localTitle": "로컬 설정",
+  "agents.readonly.desc": "{{name}}의 모델, 자격 증명, 권한은 자체에서 관리합니다. Nova는 설치된 로컬 설정을 그대로 사용하며 여기서는 읽기 전용으로 표시합니다.",
+  "agents.readonly.configPath": "설정 위치",
+  "agents.readonly.configNote": "설정 출처",
+  "agents.readonly.capabilities": "지원 기능",
+  "agents.readonly.capUnsupported": "미지원",
+  "agents.readonly.capResume": "멀티턴 대화",
+  "agents.readonly.capSessionCleanup": "세션 정리",
+  "agents.readonly.capSkills": "스킬",
+  "agents.readonly.capMcp": "MCP 서버",
+  "agents.readonly.none": "없음",
+  "agents.readonly.runtimeTitle": "실행 설정 요약",
+  "agents.readonly.runtimeDesc": "Nova가 이 Agent를 구동할 때 실제로 사용하는 로컬 설정 스냅샷(읽기 전용).",
+  "agents.readonly.runtimeLoading": "실행 설정을 불러오는 중…",
+  "agents.readonly.runtimeEmpty": "표시할 실행 설정이 없습니다.",
+  "agents.readonly.runtimeError": "실행 설정을 불러오지 못했습니다: {{error}}",
 } as const;

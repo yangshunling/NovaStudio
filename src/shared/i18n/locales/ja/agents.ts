@@ -11,6 +11,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.action.refresh": "設定を更新",
   "agents.action.reload": "再読み込み",
   "agents.status.notInstalled": "未インストール",
+  "agents.status.detecting": "ローカルの Agent を検出中…",
   "agents.status.loading": "読み込み中…",
   "agents.status.saveFailedRetry": "保存に失敗 · 再試行",
   "agents.status.saving": "保存中…",
@@ -19,6 +20,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.list.installedWithVersion": "インストール済み · {{version}}",
   "agents.list.installed": "インストール済み",
   "agents.list.notInstalled": "未インストール",
+  "agents.list.defaultBadge": "既定",
 
   // 空状態 / 読み込み / エラー
   "agents.empty.title": "Claude Code がまだ検出されていません",
@@ -312,4 +314,23 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.invocation.effortFromSession": "推論レベルはセッション設定から：{{effort}}（settings.json には書き戻しません）",
 
   // メインプロセス：設定フィールドラベル
+
+  // 読み取り専用 Agent 情報ページ（ローカル設定は Agent 自身が管理）
+  "agents.readonly.versionMeta": "バージョン {{version}}",
+  "agents.readonly.localTitle": "ローカル設定",
+  "agents.readonly.desc": "{{name}} のモデル・認証情報・権限は自身が管理します。Nova はインストール済みのローカル設定をそのまま利用し、ここでは読み取り専用で表示します。",
+  "agents.readonly.configPath": "設定の場所",
+  "agents.readonly.configNote": "設定の取得元",
+  "agents.readonly.capabilities": "対応機能",
+  "agents.readonly.capUnsupported": "未対応",
+  "agents.readonly.capResume": "複数ターンの会話",
+  "agents.readonly.capSessionCleanup": "セッションのクリーンアップ",
+  "agents.readonly.capSkills": "スキル",
+  "agents.readonly.capMcp": "MCP サーバー",
+  "agents.readonly.none": "なし",
+  "agents.readonly.runtimeTitle": "実行時設定のスナップショット",
+  "agents.readonly.runtimeDesc": "Nova がこの Agent を駆動する際に実際に使うローカル設定の読み取り専用スナップショット。",
+  "agents.readonly.runtimeLoading": "実行時設定を読み込み中…",
+  "agents.readonly.runtimeEmpty": "表示できる実行時設定はありません。",
+  "agents.readonly.runtimeError": "実行時設定の読み込みに失敗しました：{{error}}",
 };

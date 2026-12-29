@@ -28,6 +28,7 @@ import { cn } from "../../lib/cn";
 import { FLOATING_ITEM_CLASS, FLOATING_PANEL_CLASS } from "../ui/floatingStyles";
 import type { LucideIcon } from "lucide-react";
 import {
+  Bot,
   ChevronLeft,
   ChevronRight,
   FilePlus2,
@@ -47,7 +48,7 @@ import {
 import { useChatStore } from "../../stores/chat";
 import { useGroupsStore } from "../../stores/groups";
 import { useComposerDraftsStore } from "../../stores/composerDrafts";
-import { GROUP_ASSISTANT } from "../../lib/default-assistant";
+import { GROUP_ASSISTANT, groupAssistantName } from "../../lib/default-assistant";
 import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { toast } from "../../stores/toast";
@@ -341,6 +342,11 @@ export function useMention({
   const currentGroup = useGroupsStore(
     (s) => s.groups.find((item) => item.id === currentSession?.groupId) ?? null,
   );
+  const agents = useChatStore((s) => s.agents);
+  /** 协调者展示名随团队绑定的 Agent 执行器走（Claude 沿用 Claude） */
+  const coordinatorName = currentGroup
+    ? groupAssistantName(currentGroup.agentId, agents)
+    : GROUP_ASSISTANT.name;
   /** 群聊会话：`@` 列出本群成员，在正文里插入 @成员 做本轮直接指派 */
   const groupMode = currentSession?.source === "group" && Boolean(currentGroup);
   /** 群聊里 `@` 才调用成员；普通会话的 `@` 与群聊的 `#` 都走引用内容 */
@@ -530,7 +536,7 @@ export function useMention({
           }));
         if (
           hit(
-            GROUP_ASSISTANT.name,
+            coordinatorName,
             GROUP_ASSISTANT.role,
             t("chat.mention.defaultAliasAssistant"),
             t("chat.mention.defaultAliasDefault"),
@@ -540,7 +546,7 @@ export function useMention({
           members.push({
             key: "member:default",
             category: "groupMember",
-            name: GROUP_ASSISTANT.name,
+            name: coordinatorName,
             detail: GROUP_ASSISTANT.role,
             employeeId: null,
           });
@@ -673,6 +679,7 @@ export function useMention({
     parsed,
     isMemberTrigger,
     currentGroup,
+    coordinatorName,
     fileItems,
     sessions,
     currentSessionId,
@@ -1129,18 +1136,22 @@ export function useMention({
 /** 条目图标：文件按扩展名，其余按引用类型 */
 function EntryIcon({ entry }: { entry: MentionEntry }) {
   if (entry.category === "groupMember") {
-    // 默认项（通用助手）用 Claude 头像，与消息区左侧保持一致
+    // 协调者（通用助手）：Claude 执行器用 Claude 头像（与消息区左侧一致），
+    // 其它执行器用通用图标
     if (!entry.employeeId) {
-      return (
-        <img
-          src={claudeAvatarUrl}
-          alt={entry.name}
-          width={16}
-          height={16}
-          draggable={false}
-          className="h-4 w-4 shrink-0 rounded-lg object-cover"
-        />
-      );
+      if (entry.name === GROUP_ASSISTANT.name) {
+        return (
+          <img
+            src={claudeAvatarUrl}
+            alt={entry.name}
+            width={16}
+            height={16}
+            draggable={false}
+            className="h-4 w-4 shrink-0 rounded-lg object-cover"
+          />
+        );
+      }
+      return <Bot className="h-4 w-4 shrink-0 text-text-muted" />;
     }
     return (
       <EmployeeAvatar

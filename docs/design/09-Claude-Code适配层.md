@@ -61,11 +61,13 @@ claude -p --resume <session_id> \
 | `--forward-subagent-text` | 把子代理文本 / 思考 / 工具调用带 `parent_tool_use_id` 转发到主事件流 | 新版本能力；detect 时用 `claude --help` 探测一次并缓存，旧版本不传 |
 | `--append-system-prompt-file <path>` | 追加系统提示词 | 多行文本不能走命令行 |
 | `--mcp-config` / `--strict-mcp-config` | 员工 MCP 投影 | 隔离全局 MCP（base home 不传 `--strict-mcp-config`） |
-| `--system-prompt-snapshot off` | 每轮重新渲染系统提示词 | 聊天运行通过 `extraArgs` 传入；群聊切换回答者时提示词必须跟着变 |
+| `--effort <level>` | 推理档位（会话 / 员工级覆盖） | 仅当 `RunOptions.effort` 是合法档位（`shared/effort` 的 `low` / `medium` / `high` / `xhigh` / `max`）时传；未知值不传 |
+| `--system-prompt-snapshot off` | 每轮重新渲染系统提示词 | 聊天运行通过 `extraArgs` 传入；群聊切换回答者时提示词必须跟着变。**较新 CLI 才有的开关**：先经 `claudeSupportsOption` 探测，支持才传（见 2.9） |
 
 ### 2.4 不传的参数
 
 - **`--model` 仅在会话显式选择模型时传**：未选择时不传，模型由 `~/.claude/settings.json` 的 `ANTHROPIC_MODEL` / 别名决定；空字符串清洗后视同未选择。
+- **`--effort` 仅在 `effort` 合法时传**：取值来自 `shared/effort.ts` 的 `EFFORT_LEVELS`（`low` / `medium` / `high` / `xhigh` / `max`）；未知值清洗后不传，退回 `settings.json` 的 `effortLevel` 或模型推荐档位。
 - **`--permission-mode` 能映射就传**：会话级快照优先于 `permissions.defaultMode`；`permission.ts` 的 `toCliPermissionMode` 只放行 `manual` / `auto` / `acceptEdits` / `plan` / `dontAsk` / `bypassPermissions`，其中 settings 名 `default` 映射为 CLI 名 `manual`，其余无法识别的值才不传、退回本机配置。工作流与 Issues固定传 `bypassPermissions`。
 - **会话运行不传 `--no-session-persistence`**：人工审核「要求修改」需要在同一 CLI 会话里续聊。一次性 `complete()` 生成（标题 / 提交信息 / 周报）会传该开关，避免留下临时会话。
 - **`--permission-prompt-tool stdio` 仅在 `allowPermissionPrompts === true` 时传**：聊天入口传 true；工作流与 Issues无人值守，保持 false，CLI 按自身权限规则处理。该开关同时让 CLI 把 `AskUserQuestion` 工具暴露给模型并经控制通道发来问卷。
@@ -120,6 +122,7 @@ if (systemPromptFile) {
   ...(forwardSubagentText ? ["--forward-subagent-text"] : []),
   ...(cliPermissionMode ? ["--permission-mode", cliPermissionMode] : []),
   ...(model ? ["--model", model] : []),
+  ...(effort ? ["--effort", effort] : []),
   ...(interactive ? ["--permission-prompt-tool", "stdio"] : []),
   "--input-format", "stream-json",
   ...(systemPromptFile ? ["--append-system-prompt-file", path] : []),
@@ -156,6 +159,18 @@ prompt 通过 stdin 传入，不在参数里。`interactive = opts.allowPermissi
   ],
 }
 ```
+
+### 2.9 开关能力探测（`features.ts`）
+
+文件：`src/main/agents/claude/features.ts`（`claudeSupportsOption(option)`）
+
+适配层按较新版本（claude 2.1.316）的开关集编写，旧版 CLI（如 2.1.234）不认识新开关：一旦传了未知选项，CLI 在参数解析阶段就报 `unknown option` 直接退出。
+
+- **不能用 `--help` 判断**：部分开关是隐藏选项（如 `--permission-prompt-tool`），帮助文本里没有但 CLI 照样认；
+- 用 `claude <开关...> mcp` 的真实调用做参数解析校验：未知选项在解析阶段即报错退出，已知选项则进入 `mcp` 子命令的帮助输出，全程不触达模型、不发 LLM 请求；
+- 输出含 `/unknown option/i` 视为不支持；10 秒超时按不支持处理；结果按开关缓存（进程内只探测一次）；
+- `detect()` 已安装时后台预热 `["--system-prompt-snapshot", "off"]` 的探测，首次聊天发送前就绪；
+- 目前消费方：`chat-runtime.ts` 的 `snapshotArgs` —— 支持才把 `--system-prompt-snapshot off` 拼进 base / 员工 home 的 `extraArgs`；不支持时省掉该开关，换人后提示词快照可能沿用首轮（可接受的降级）。
 
 ---
 
@@ -728,8 +743,9 @@ if (input.mode !== "workflow" || !input.employee) return {};
 }
 
 // 聊天（prepareClaudeChatRun）另带 systemPrompt，返回完整 PreparedChatRun；
-// 员工 home 的 extraArgs 为 ["--mcp-config", "<home>/mcp.json", "--strict-mcp-config", "--system-prompt-snapshot", "off"]，
-// base home 为 ["--mcp-config", "<home>/mcp.json", "--system-prompt-snapshot", "off"]；
+// snapshotArgs = (await claudeSupportsOption(["--system-prompt-snapshot", "off"])) ? ["--system-prompt-snapshot", "off"] : []
+// 员工 home 的 extraArgs 为 ["--mcp-config", "<home>/mcp.json", "--strict-mcp-config", ...snapshotArgs]，
+// base home 为 ["--mcp-config", "<home>/mcp.json", ...snapshotArgs]；
 // purpose === "warmup" 仍返回同一结构（含 base home 的 extraArgs / 通用助手 systemPrompt），
 // 只是跳过群上下文与记忆扫描，宿主 ensureSessionBaseRuntime 仅取其中的 configDir。
 ```
@@ -786,12 +802,16 @@ function inlineMcpDefinition(ref) {
 ```ts
 detect: async () => {
   const status = await probeVersion("claude");
-  if (status.installed) probeForwardSubagentText(); // claude --help，5 秒超时，缓存结果
+  if (status.installed) {
+    probeForwardSubagentText(); // claude --help，5 秒超时，缓存结果
+    // 预热开关探测（结果有缓存）：首次聊天发送前就绪，不额外阻塞
+    void claudeSupportsOption(["--system-prompt-snapshot", "off"]);
+  }
   return status;
 }
 ```
 
-执行 `claude --version`，10 秒超时，失败视为未安装。
+执行 `claude --version`（`probeVersion`：单次 20 秒超时、超时类失败重试一次，见 08 §8），失败视为未安装；已安装时后台预热 `--forward-subagent-text` 与 `--system-prompt-snapshot off` 的能力探测。
 
 升级相关（`upgrade.ts`）：
 
@@ -804,7 +824,7 @@ detect: async () => {
 
 ## 12. 已知边界
 
-1. **只支持 Claude Code**：`resolveAgentId()` 取第一个 provider。
+1. **多 Agent**：当前已接入 Claude Code 与 DeepSeek Harness 两个 provider（见 `28-DeepSeek-Harness适配层`）；工作流节点 / 员工未显式配置执行器时取默认 Agent 执行器（`defaultAgentId()`，未设置回退第一个 provider）。
 2. **stream-json 协议随 CLI 版本变化**：解码器只覆盖当前已知字段；未知行忽略。
 3. **会话目录大小写不稳定**：依赖全量扫描兜底。
 4. **`--include-partial-messages` 可能增加事件量**：靠主进程 16ms 批量与前端合批（文本 48ms，结构事件立即 flush）消化。

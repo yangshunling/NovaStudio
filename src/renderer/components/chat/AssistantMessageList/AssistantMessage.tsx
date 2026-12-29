@@ -5,7 +5,8 @@ import type {
   GroupMemberSnapshot,
 } from "@shared/types";
 import { selectEffectiveAgentId, useChatStore } from "../../../stores/chat";
-import { GROUP_ASSISTANT } from "../../../lib/default-assistant";
+import { useGroupsStore } from "../../../stores/groups";
+import { GROUP_ASSISTANT, groupAssistantName } from "../../../lib/default-assistant";
 import { useGroupMemberResolver } from "../../../hooks/useGroupMemberResolver";
 import { useGroupMentionNames } from "../../../hooks/useGroupMentionNames";
 import { RolePill } from "../../ui/RolePill";
@@ -105,6 +106,14 @@ export function AssistantMessage() {
   });
   /** 群聊里给每条回复标出发言者姓名（IM 式身份标识） */
   const { isGroupChat, groupId: currentGroupId } = useChatThread();
+  /** 协调者（通用助手）展示名随团队绑定的 Agent 执行器走 */
+  const groupAgents = useChatStore((s) => s.agents);
+  const currentGroup = useGroupsStore((s) =>
+    currentGroupId
+      ? s.groups.find((group) => group.id === currentGroupId)
+      : undefined,
+  );
+  const coordinatorName = groupAssistantName(currentGroup?.agentId, groupAgents);
   /** 正文高亮 @成员 用的姓名清单（含群聊固定成员 Claude，按姓名长度排序由插件处理） */
   const mentionNames = useGroupMentionNames(isGroupChat, currentGroupId);
   const member = useMemo(() => {
@@ -122,7 +131,7 @@ export function AssistantMessage() {
         ? t("chat.employee.loading")
         : member?.status === "missing"
           ? t("chat.employee.removed")
-          : GROUP_ASSISTANT.name;
+          : coordinatorName;
   const responderRole =
     member?.status === "resolved"
       ? member.role

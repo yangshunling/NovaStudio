@@ -91,6 +91,12 @@ const pushStub = `
 export function push() {}
 export function flushEvents() {}
 `;
+const defaultAgentStub = `
+export function defaultAgentId() { return "claude"; }
+`;
+const coordinatorNameStub = `
+export function coordinatorAssistantName() { return "Claude"; }
+`;
 
 const stubPlugin: Plugin = {
   name: "chat-send-stubs",
@@ -108,6 +114,8 @@ const stubPlugin: Plugin = {
       "sessions/chat-send.ts:./runtime": runtimeStub,
       "sessions/chat-send.ts:./title": titleStub,
       "sessions/chat-send.ts:../ipc/push": pushStub,
+      "sessions/chat-send.ts:../agents/default-agent": defaultAgentStub,
+      "sessions/chat-send.ts:../agents/coordinator-name": coordinatorNameStub,
     };
     const isChatSend = (importer: string) =>
       importer.replace(/\\/g, "/").endsWith("/sessions/chat-send.ts");
@@ -124,6 +132,16 @@ const stubPlugin: Plugin = {
     buildApi.onResolve({ filter: /^\.\.\/ipc\/push$/ }, (args) =>
       isChatSend(args.importer)
         ? { path: "sessions/chat-send.ts:../ipc/push", namespace: "stub" }
+        : null,
+    );
+    buildApi.onResolve({ filter: /^\.\.\/agents\/default-agent$/ }, (args) =>
+      isChatSend(args.importer)
+        ? { path: "sessions/chat-send.ts:../agents/default-agent", namespace: "stub" }
+        : null,
+    );
+    buildApi.onResolve({ filter: /^\.\.\/agents\/coordinator-name$/ }, (args) =>
+      isChatSend(args.importer)
+        ? { path: "sessions/chat-send.ts:../agents/coordinator-name", namespace: "stub" }
         : null,
     );
     buildApi.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({

@@ -89,6 +89,12 @@ const pushStub = `
 export function push() {}
 export function flushEvents() {}
 `;
+const defaultAgentStub = `
+export function defaultAgentId() { return "claude"; }
+`;
+const coordinatorNameStub = `
+export function coordinatorAssistantName() { return "Claude"; }
+`;
 
 const stubPlugin: Plugin = {
   name: "group-send-stubs",
@@ -105,6 +111,8 @@ const stubPlugin: Plugin = {
       "sessions/chat-send.ts:./runtime": runtimeStub,
       "sessions/chat-send.ts:./title": titleStub,
       "sessions/chat-send.ts:../ipc/push": pushStub,
+      "sessions/chat-send.ts:../agents/default-agent": defaultAgentStub,
+      "sessions/chat-send.ts:../agents/coordinator-name": coordinatorNameStub,
     };
     const isChatSend = (importer: string) =>
       importer.replace(/\\/g, "/").endsWith("/sessions/chat-send.ts");
@@ -112,6 +120,8 @@ const stubPlugin: Plugin = {
       [/^\.\/runtime$/, "sessions/chat-send.ts:./runtime"],
       [/^\.\/title$/, "sessions/chat-send.ts:./title"],
       [/^\.\.\/ipc\/push$/, "sessions/chat-send.ts:../ipc/push"],
+      [/^\.\.\/agents\/default-agent$/, "sessions/chat-send.ts:../agents/default-agent"],
+      [/^\.\.\/agents\/coordinator-name$/, "sessions/chat-send.ts:../agents/coordinator-name"],
     ];
     for (const [filter, path] of stubs) {
       buildApi.onResolve({ filter }, (args) =>

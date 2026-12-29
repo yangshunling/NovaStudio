@@ -90,6 +90,8 @@ export const ipc = {
   detectAgents: () => call("agent:detect"),
   openAgentConfigDir: (agentId: string) =>
     call("agent:openConfigDir", { agentId }),
+  getAgentRuntimeConfig: (agentId: string) =>
+    call("agent:runtimeConfig", { agentId }),
   getAgentSettings: (agentId: string) =>
     call("agent:settings:get", { agentId }),
   saveAgentSettings: (draft: AgentSettingsDraft) =>

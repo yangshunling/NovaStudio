@@ -1,11 +1,14 @@
 /**
  * Agent 平台 — Agent 本机配置的统一入口
  *
- * 当前只支持 Claude Code：
- * - 显示 Base URL / API Key / 默认模型 / 默认权限
+ * Claude Code 支持完整配置表单：
+ * - 显示 Base URL / API Key / 默认模型 / 默认推理档位 / 默认权限
  * - 修改直接写回 ~/.claude/settings.json，CLI 与 Nova 共用同一份配置
  * - 未安装时只展示安装引导：一键安装 + 实时日志 + 检测入口；
  *   先安装、后配置，未安装时不渲染任何配置项（URL / Key / 模型等）
+ *
+ * 其余 Agent（如 DeepSeek Harness）的本机配置由它自身管理，
+ * 已安装时以只读信息页（AgentReadonlyPane）展示配置位置与运行摘要。
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -34,6 +37,7 @@ import { AgentsPageHeader } from "./AgentsPageHeader";
 import { AgentListPane } from "./AgentListPane";
 import { AgentStatusCard } from "./AgentStatusCard";
 import { AgentInstallView } from "./AgentInstallView";
+import { AgentReadonlyPane } from "./AgentReadonlyPane";
 import { EmptyAgent } from "./EmptyAgent";
 import { SettingsSections } from "./SettingsSections";
 import { useModelCatalog } from "./useModelCatalog";
@@ -51,6 +55,8 @@ export function AgentsView() {
   const t = useT();
   const agents = useChatStore((state) => state.agents);
   const detectAgents = useChatStore((state) => state.detectAgents);
+  const selectedAgentId = useChatStore((state) => state.selectedAgentId);
+  const selectAgent = useChatStore((state) => state.selectAgent);
 
   const [selectedId, setSelectedId] = useState<string>("");
   const [settings, setSettings] = useState<AgentSettingsView | null>(null);
@@ -63,6 +69,7 @@ export function AgentsView() {
     "idle" | "saving" | "saved" | "error"
   >("saved");
   const [showKey, setShowKey] = useState(false);
+  const [opening, setOpening] = useState(false);
   /** 始终读取最新表单 / 已落盘快照，避免回调闭包过期 */
   const formRef = useRef<FormState | null>(null);
   formRef.current = form;
@@ -90,6 +97,26 @@ export function AgentsView() {
       agents.find((agent) => agent.id === CLAUDE_ID) ?? agents[0];
     setSelectedId(preferred.id);
   }, [agents, selectedId]);
+
+  /*
+   * 打开 Agent 配置页时兜底补检一次：启动检测还没出结果、或上次检测恰逢
+   * CLI 冷启动慢被误判「未安装」时，自动重新检测（主进程会合并并发探测），
+   * 不需要用户手动点「检测 Agent」。
+   */
+  const autoDetectRef = useRef(false);
+  useEffect(() => {
+    if (autoDetectRef.current) return;
+    if (agents.length > 0 && agents.some((agent) => agent.status.installed)) {
+      return;
+    }
+    autoDetectRef.current = true;
+    setDetecting(true);
+    detectAgents()
+      .catch(() => {
+        // 检测失败时仍展示未安装引导与手动检测入口
+      })
+      .finally(() => setDetecting(false));
+  }, [agents, detectAgents]);
 
   const selected = useMemo(
     () => agents.find((agent) => agent.id === selectedId) ?? agents[0],
@@ -133,6 +160,11 @@ export function AgentsView() {
       .getAgentSettings(CLAUDE_ID)
       .then((view) => {
         if (cancelled) return;
+        if (!view) {
+          throw new Error(
+            t("agents.error.unsupportedEditSettings", { agentId: CLAUDE_ID }),
+          );
+        }
         setSettings(view);
         setForm(toForm(view));
         setSaveState("saved");
@@ -208,6 +240,49 @@ export function AgentsView() {
     else toast.error(t("agents.toast.copyFailed"));
   };
 
+  const handleOpenConfig = async () => {
+    if (!selected) return;
+    if (!selected.configPath && !settings?.settingsPath) {
+      toast.error(t("agents.toast.noConfigDir"));
+      return;
+    }
+    setOpening(true);
+    try {
+      const opened = await ipc.openAgentConfigDir(selected.id);
+      if (!opened) toast.error(t("agents.toast.configDirFailed"));
+    } catch (err) {
+      toast.error(toMessage(err));
+    } finally {
+      setOpening(false);
+    }
+  };
+
+  /**
+   * 「默认 Agent」开关：
+   * - 打开：把选中的 Agent 设为默认执行器（写 defaultAgent）；
+   * - 关闭：清空默认，回退「Agent 配置列表第一个已安装的 Agent」。
+   * 同一份设置驱动：数字员工（子 Agent）未指定执行器时的执行器、工作流节点
+   * 默认执行器、Issues 执行人兜底，以及聊天新会话的初始选中项。
+   */
+  const handleToggleDefault = useCallback(
+    async (checked: boolean) => {
+      if (!selected) return;
+      if (checked) {
+        selectAgent(selected.id);
+        return;
+      }
+      try {
+        await ipc.setSettings({ defaultAgent: "" });
+        const fallback =
+          agents.find((agent) => agent.status.installed)?.id ?? "";
+        useChatStore.setState({ selectedAgentId: fallback });
+      } catch (err) {
+        toast.error(toMessage(err));
+      }
+    },
+    [agents, selectAgent, selected],
+  );
+
   const handleReload = async () => {
     if (selected?.id !== CLAUDE_ID) return;
     if (dirty) {
@@ -224,6 +299,11 @@ export function AgentsView() {
     setLoadError(null);
     try {
       const view = await ipc.getAgentSettings(CLAUDE_ID);
+      if (!view) {
+        throw new Error(
+          t("agents.error.unsupportedEditSettings", { agentId: CLAUDE_ID }),
+        );
+      }
       setSettings(view);
       setForm(toForm(view));
       setSaveState("saved");
@@ -393,6 +473,12 @@ export function AgentsView() {
         : current,
     );
 
+  const isDefaultAgent =
+    Boolean(selected) && selected?.id === selectedAgentId;
+  const defaultAgentName = agents.find(
+    (agent) => agent.id === selectedAgentId,
+  )?.displayName;
+
   return (
     <Page>
       <AgentsPageHeader
@@ -402,6 +488,7 @@ export function AgentsView() {
         saveState={saveState}
         detecting={detecting}
         installing={install.installing}
+        defaultAgentName={defaultAgentName}
         onDetect={refreshAgents}
         onDiscard={handleDiscard}
         onSave={handleSave}
@@ -412,6 +499,7 @@ export function AgentsView() {
         <AgentListPane
           agents={agents}
           selected={selected}
+          defaultAgentId={selectedAgentId}
           onSelect={setSelectedId}
         />
 
@@ -423,17 +511,42 @@ export function AgentsView() {
           >
             <div className="mx-auto w-full max-w-4xl space-y-stack p-page">
               {!selected ? (
-                <EmptyAgent />
+                detecting ? (
+                  <LoadingState
+                    text={t("agents.status.detecting")}
+                    className="h-60"
+                  />
+                ) : (
+                  <EmptyAgent />
+                )
               ) : !selected.status.installed ? (
-                <AgentInstallView
+                detecting ? (
+                  <LoadingState
+                    text={t("agents.status.detecting")}
+                    className="h-60"
+                  />
+                ) : (
+                  <AgentInstallView
+                    agent={selected}
+                    install={install}
+                    onDetect={async () => {
+                      install.reset();
+                      await refreshAgents();
+                    }}
+                    detecting={detecting}
+                    onCopy={handleCopyInstall}
+                  />
+                )
+              ) : selected.id !== CLAUDE_ID ? (
+                /* 非 Claude Agent：没有本机配置编辑表单，只读展示配置位置与运行摘要 */
+                <AgentReadonlyPane
                   agent={selected}
-                  install={install}
-                  onDetect={async () => {
-                    install.reset();
-                    await refreshAgents();
-                  }}
-                  detecting={detecting}
-                  onCopy={handleCopyInstall}
+                  opening={opening}
+                  onOpenConfig={handleOpenConfig}
+                  isDefault={isDefaultAgent}
+                  onDefaultChange={(checked) =>
+                    void handleToggleDefault(checked)
+                  }
                 />
               ) : loading ? (
                 <LoadingState text={t("agents.loading.settings")} className="h-60" />
@@ -452,6 +565,10 @@ export function AgentsView() {
                     agent={selected}
                     form={form}
                     hasApiKey={settings.hasApiKey}
+                    isDefault={isDefaultAgent}
+                    onDefaultChange={(checked) =>
+                      void handleToggleDefault(checked)
+                    }
                   />
 
                   <nav className="ui-glass-strong ui-ring sticky top-0 z-20 rounded-xl p-1">

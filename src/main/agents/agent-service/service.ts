@@ -40,23 +40,40 @@ export function createAgentService(
 ): AgentService {
   const context = createAgentServiceContext(emit, options);
 
+  /*
+   * 在途的 Agent 检测：并发调用共享同一次探测。
+   *
+   * 启动阶段开发期 StrictMode 会双调启动 effect，Agent 配置页也可能同时
+   * 自动补检；不合并就会同时拉起多组 CLI 版本探测进程，冷启动竞争下容易
+   * 互相拖过超时线被误判「未安装」。完成后立刻清空，手动「检测 Agent」
+   * 仍会重新探测。
+   */
+  let listAgentInfosInflight: Promise<AgentInfo[]> | null = null;
+
   return {
-    async listAgentInfos(): Promise<AgentInfo[]> {
-      const providers = listProviders();
-      const statuses = await Promise.all(
-        providers.map((p) => p.detect().catch(() => ({ installed: false }))),
-      );
-      return providers.map((p, i) => {
-        const config = p.configInfo?.() ?? {
-          configPath: null,
-          configExists: false,
-        };
-        return {
-          ...p.manifest,
-          status: statuses[i],
-          ...config,
-        };
-      });
+    listAgentInfos(): Promise<AgentInfo[]> {
+      if (!listAgentInfosInflight) {
+        listAgentInfosInflight = (async (): Promise<AgentInfo[]> => {
+          const providers = listProviders();
+          const statuses = await Promise.all(
+            providers.map((p) => p.detect().catch(() => ({ installed: false }))),
+          );
+          return providers.map((p, i) => {
+            const config = p.configInfo?.() ?? {
+              configPath: null,
+              configExists: false,
+            };
+            return {
+              ...p.manifest,
+              status: statuses[i],
+              ...config,
+            };
+          });
+        })().finally(() => {
+          listAgentInfosInflight = null;
+        });
+      }
+      return listAgentInfosInflight;
     },
 
     resolveCwd(...candidates) {

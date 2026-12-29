@@ -27,8 +27,8 @@ export interface EmployeeMcpServer {
 /**
  * 数字员工的可编辑字段；新建与更新共用。
  *
- * 员工不绑定 Agent：执行平台由工作流节点在选择员工时一并指定，
- * 这样同一位员工可以在不同工作流 / 节点里使用不同的 Agent。
+ * 运行时定义（执行器 / 模型 / 推理档位）挂在员工自己身上（子 Agent 执行器）：
+ * 团队/会话上的 Agent 配置的是主 Agent（协调者）的执行器，两者互不覆盖。
  */
 export interface DigitalEmployeeDraft {
   name: string;
@@ -46,6 +46,12 @@ export interface DigitalEmployeeDraft {
   orgUnitId: string | null;
   /** 直接上级员工 id；null 表示无上级（顶层） */
   managerId: string | null;
+  /** 运行时：Agent 执行器 id；空字符串表示跟随默认 Agent（设置 defaultAgent，未设置回退列表第一个） */
+  agentId: string;
+  /** 运行时：模型覆盖（完整模型 ID）；空字符串表示跟随 Agent 默认模型 */
+  model: string;
+  /** 运行时：推理档位（见 shared/effort）；空字符串表示不指定 */
+  reasoningEffort: string;
 }
 
 /** 持久化后的数字员工 */

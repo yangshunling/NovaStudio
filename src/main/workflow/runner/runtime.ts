@@ -7,7 +7,8 @@
  */
 
 import { join } from "path";
-import { getProvider, listProviders } from "../../agents/registry";
+import { getProvider } from "../../agents/registry";
+import { defaultAgentId } from "../../agents/default-agent";
 import type { DbContext } from "../../db/context";
 import { appendWorkflowRunEvent } from "../../db/repositories/workflow-runs";
 import type { WorkflowRunEventType } from "../../../shared/types";
@@ -85,15 +86,11 @@ export function createRunnerRuntime(deps: WorkflowRunnerDeps): RunnerRuntime {
   /**
    * 节点执行使用的 Agent。
    *
-   * 当前只有 Claude 一个 provider，节点不再单独选择 Agent。
-   * 注册表按 manifest.order 排序，将来新增 provider 时这里需要恢复节点级选择。
+   * 节点未绑定员工 / 员工未指定执行器时取默认 Agent 执行器
+   * （设置 defaultAgent；未设置时回退 Agent 配置列表第一个）。
    */
   function resolveAgentId(): string {
-    const provider = listProviders()[0];
-    if (!provider) {
-      throw new Error(t("workflows.runner.noAgentRegistered"));
-    }
-    return provider.manifest.id;
+    return defaultAgentId();
   }
 
   /**

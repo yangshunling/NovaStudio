@@ -207,6 +207,11 @@ export async function runRound(
       interactivePermissions: false,
       // 消息按本轮执行者归属；null 表示通用助手
       employeeId: employee?.id ?? null,
+      // 数字员工运行时定义：模型 / 推理档位跟随员工（空则沿用会话 / Agent 默认）
+      ...(employee?.model?.trim() ? { model: employee.model.trim() } : {}),
+      ...(employee?.reasoningEffort?.trim()
+        ? { effort: employee.reasoningEffort.trim() }
+        : {}),
       opts: chain.systemPrompt ? { systemPrompt: chain.systemPrompt } : {},
       env: chain.prepared.env,
       extraArgs: chain.prepared.extraArgs,

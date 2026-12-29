@@ -9,6 +9,7 @@
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import type { AgentService } from "../agents/agent-service";
+import { defaultAgentId } from "../agents/default-agent";
 import { getProvider } from "../agents/registry";
 import { HEADLESS_PERMISSION_MODE } from "../../shared/permission";
 import type {
@@ -164,6 +165,7 @@ interface CreateGroupInput {
   name: string;
   /** 必选：团队必须绑定工作区，成员的产物写入该目录 */
   projectId: string;
+  /** 主 Agent（协调者）执行器；空串时回退默认 Agent 执行器 */
   agentId: string;
   employeeIds: string[];
   /** 团队章程（选填） */
@@ -180,15 +182,22 @@ export async function createGroupWorkspace(
 ): Promise<GroupSummary> {
   const name = normalizeGroupName(input.name);
   const charter = normalizeGroupCharter(input.charter ?? "");
-  const provider = getProvider(input.agentId);
+  /*
+   * 团队绑定的 Agent 是主 Agent（协调者 / 通用助手）的执行器。
+   * 新建时默认跟随「默认 Agent 执行器」（设置 defaultAgent；未设置回退
+   * Agent 配置列表第一个），调用方未显式指定时由这里兜底。
+   */
+  const agentId = input.agentId.trim() || defaultAgentId();
+  const provider = getProvider(agentId);
   if (!provider) {
-    throw new Error(t("agents.error.unknownAgent", { agentId: input.agentId }));
+    throw new Error(t("agents.error.unknownAgent", { agentId }));
   }
 
   /*
    * 工作区必选：团队所有成员都在该目录下协作，产物写在这里。
-   * 权限固定为最高权限（bypassPermissions），模型跟随 Claude 默认
-   * （后续由数字员工自身绑定模型来决定）。
+   * 权限固定为最高权限（bypassPermissions）；团队绑定的 Agent 是主 Agent
+   * （协调者 / 通用助手）的执行器，数字员工（子 Agent）的执行器 / 模型 /
+   * 推理档位由员工自己的运行时定义决定。
    */
   if (!input.projectId) {
     throw new Error(t("groups.error.projectRequired"));
@@ -216,13 +225,13 @@ export async function createGroupWorkspace(
   const group = createGroupRow(ctx, {
     id: randomUUID(),
     name,
-    agentId: input.agentId,
+    agentId,
     charter,
     groupType: input.groupType ?? "internal",
   });
   const session = createSession(
     ctx,
-    input.agentId,
+    agentId,
     project.id,
     cwd,
     name,

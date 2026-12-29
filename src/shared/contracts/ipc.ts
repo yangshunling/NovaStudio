@@ -136,10 +136,22 @@ interface IpcInvokeMap {
   "agent:detect": { args: []; result: AgentInfo[] };
   /** 在文件管理器中打开某个 Agent 的本机配置目录 */
   "agent:openConfigDir": { args: [{ agentId: string }]; result: boolean };
-  /** 读取 / 保存 Agent 的本机配置（当前由 Claude Code 支持） */
+  /**
+   * 某个 Agent 的运行配置摘要（只读快照，provider.describeRuntimeConfig）。
+   * 未实现该能力的 provider 返回空对象。
+   */
+  "agent:runtimeConfig": {
+    args: [{ agentId: string }];
+    result: Record<string, string>;
+  };
+  /**
+   * 读取 / 保存 Agent 的本机配置（当前只有 Claude Code 有这套可编辑配置）。
+   * 非 Claude 的 Agent 没有该视图：读取返回 null（不支持不是错误，避免
+   * 用 Agent 无关的读取刷主进程 handler 异常日志），保存仍显式拒绝。
+   */
   "agent:settings:get": {
     args: [{ agentId: string }];
-    result: AgentSettingsView;
+    result: AgentSettingsView | null;
   };
   "agent:settings:save": {
     args: [{ draft: AgentSettingsDraft }];

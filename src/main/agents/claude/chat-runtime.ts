@@ -32,6 +32,7 @@ import { BASE_CHAT_NAME, GROUP_ASSISTANT_NAME } from "../chat-identity";
 import { t } from "../../i18n";
 import type { ChatRuntimeInput, ChatRuntimePaths, PreparedChatRun } from "../types";
 import { claudeConfigDir, readClaudeMcpServers } from "./config";
+import { claudeSupportsOption } from "./features";
 import { writeJsonFile } from "../../utils/fs";
 import { assertId } from "../../utils/ids";
 import { copySessionFileToProjects } from "./sessions";
@@ -221,6 +222,18 @@ export async function prepareClaudeChatRun(
   const { session, employee, paths } = input;
   const purpose = input.purpose ?? "send";
 
+  /*
+   * `--system-prompt-snapshot off`（群聊换人时重新渲染系统提示词，不复用首轮快照）
+   * 是较新 CLI 才有的开关：旧版会报 unknown option 直接退出。先探测再决定是否传；
+   * 不支持时省掉该开关，换人后提示词快照可能沿用首轮——可接受的降级。
+   */
+  const snapshotArgs = (await claudeSupportsOption([
+    "--system-prompt-snapshot",
+    "off",
+  ]))
+    ? ["--system-prompt-snapshot", "off"]
+    : [];
+
   await ensureSessionRuntime(session, paths.projectsDir);
   // 群聊：当前成员名单与协作约定（非群会话为空串）；
   // 通用助手用协调者规则，数字员工用成员规则
@@ -245,9 +258,7 @@ export async function prepareClaudeChatRun(
       extraArgs: [
         "--mcp-config",
         join(home, "mcp.json"),
-        // 群聊换人时需要重新渲染系统提示词，不能复用首轮快照
-        "--system-prompt-snapshot",
-        "off",
+        ...snapshotArgs,
       ],
       systemPrompt: [
         groupSection ? GROUP_COORDINATOR_PROMPT : BASE_CHAT_PROMPT,
@@ -271,8 +282,7 @@ export async function prepareClaudeChatRun(
       "--mcp-config",
       join(home, "mcp.json"),
       "--strict-mcp-config",
-      "--system-prompt-snapshot",
-      "off",
+      ...snapshotArgs,
     ],
     systemPrompt: composeEmployeeChatPrompt(
       employee,
