@@ -70,6 +70,13 @@ export const useChatStore = create<ChatState>((set, get) => {
     ...createComposerActions(deps),
     ...createViewActions(deps),
     ...createRuntimeActions(deps),
+    /*
+     * 本轮回答者查询：界面渲染流式消息 / 乐观占位时按当前回答者取身份。
+     * 协调器在 store 创建后才实例化，调用发生在渲染期，届时已就绪。
+     */
+    getActiveEmployeeId: (sessionId) => coordinator.getActiveEmployeeId(sessionId),
+    getActiveEmployeeSnapshot: (sessionId) =>
+      coordinator.getActiveEmployeeSnapshot(sessionId),
   };
 });
 

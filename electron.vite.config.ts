@@ -250,10 +250,17 @@ export default defineConfig({
               return "file-viewer";
             }
             if (id.includes("@assistant-ui")) return "assistant-ui";
+            /*
+             * React 家族必须按「node_modules 下的完整包名」匹配，不能用
+             * 子串：`@floating-ui/react-dom` 的路径里同样含有 `/react-dom/`，
+             * 之前被误切进 react chunk，而它依赖的 core/dom 留在 vendor，形成
+             * react → vendor → react 的循环 chunk。vendor 顶层提前读取 React
+             * 对象拿到 undefined，生产包启动直接报错黑屏。
+             */
             if (
-              id.includes("/react/") ||
-              id.includes("/react-dom/") ||
-              id.includes("scheduler")
+              id.includes("/node_modules/react/") ||
+              id.includes("/node_modules/react-dom/") ||
+              id.includes("/node_modules/scheduler/")
             ) {
               return "react";
             }
