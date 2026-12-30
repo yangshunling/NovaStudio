@@ -109,7 +109,7 @@ test("流式中的最后一轮标记为 running，后续队列保持等待", () 
   assert.equal(running?.order, 1);
 });
 
-test("成员回复里正文中的 @ 只是提及：不触发接力，直接进入协调者复核", () => {
+test("成员回复里正文中的 @ 只是提及：用户直接 @ 的轮次不触发接力也不请协调者复核", () => {
   const snapshot = deriveGroupChain({
     sessionId: "s-ref",
     roster,
@@ -131,14 +131,11 @@ test("成员回复里正文中的 @ 只是提及：不触发接力，直接进�
   });
   assert.deepEqual(
     snapshot.items.map((item) => [item.employeeId, item.source]),
-    [
-      ["e-front", "user"],
-      [null, "review"],
-    ],
+    [["e-front", "user"]],
   );
 });
 
-test("已发言成员默认不再被分派：没有【返工】标记时 @ 被忽略并转入协调者复核", () => {
+test("已发言成员默认不再被分派：没有【返工】标记时 @ 被忽略，直接 @ 的轮次随之结束", () => {
   const snapshot = deriveGroupChain({
     sessionId: "s-rework",
     roster,
@@ -154,13 +151,12 @@ test("已发言成员默认不再被分派：没有【返工】标记时 @ 被�
     ],
     running: false,
   });
-  // 前端回复没有【返工】标记，@产品经理 被忽略 → 队列为空，直接由协调者复核
+  // 前端回复没有【返工】标记，@产品经理 被忽略 → 队列为空；直接问答到此结束，不请协调者复核
   assert.deepEqual(
     snapshot.items.map((item) => [item.employeeId, item.status, item.source]),
     [
       ["e-pm", "done", "user"],
       ["e-front", "done", "mention"],
-      [null, "queued", "review"],
     ],
   );
 });
@@ -199,11 +195,8 @@ test("协作链路树：A @ B、B【返工】@ A 产出独立节点", () => {
   const third = second.children[0]!;
   assert.equal(third.employeeId, "e-pm");
   assert.equal(third.order, 3);
-  // 末尾自动交接给协调者复核，同样独立成节点挂在第三棒下面
-  const review = third.children[0]!;
-  assert.equal(review.employeeId, null);
-  assert.equal(review.source, "review");
-  assert.equal(review.status, "queued");
+  // 用户直接 @ 的轮次到此结束，不再自动交接协调者复核
+  assert.equal(third.children.length, 0);
 });
 
 test("协作链路树：通用助手多次发言也按棒独立成节点", () => {

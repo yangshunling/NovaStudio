@@ -68,18 +68,24 @@ export function GroupAvatarGrid({
   members,
   size = 36,
   className = "",
+  assistantName,
+  assistantIsClaude = true,
 }: {
   /** 群成员（不含通用助手；助手由组件固定在首位） */
   members: readonly GridMember[];
   /** 整体边长（px） */
   size?: number;
   className?: string;
+  /** 通用助手（协调者）展示名：随团队绑定的 Agent 执行器走 */
+  assistantName?: string;
+  /** 协调者是否为 Claude 执行器（否则用首字兜底，不用 Claude 头像） */
+  assistantIsClaude?: boolean;
 }) {
   const items: AvatarItem[] = [
     {
       key: "__assistant__",
-      name: GROUP_ASSISTANT.name,
-      avatar: claudeAvatarUrl,
+      name: assistantName ?? GROUP_ASSISTANT.name,
+      avatar: assistantIsClaude ? claudeAvatarUrl : null,
     },
     ...members.map((member) => ({
       key: member.id,

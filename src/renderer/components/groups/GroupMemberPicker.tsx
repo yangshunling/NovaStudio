@@ -7,7 +7,7 @@
  */
 
 import { useMemo, useState } from "react";
-import { Check, Plus, Users, X } from "lucide-react";
+import { Bot, Check, Plus, Users, X } from "lucide-react";
 import { useT } from "../../i18n";
 import { useEmployeesCatalog } from "../../hooks/useEmployeesCatalog";
 import { GROUP_ASSISTANT } from "../../lib/default-assistant";
@@ -31,6 +31,7 @@ export function GroupMemberPicker({
   onToggle,
   onClear,
   busyId = null,
+  assistantName = GROUP_ASSISTANT.name,
 }: {
   /** 已选成员 id 集合（用于头像墙的选中态） */
   selectedIds: ReadonlySet<string>;
@@ -42,6 +43,8 @@ export function GroupMemberPicker({
   onClear?: () => void;
   /** 正在增删的成员 id：该成员显示加载态，并暂时禁用其他操作 */
   busyId?: string | null;
+  /** 通用助手（协调者）的展示名：随团队绑定的 Agent 执行器走 */
+  assistantName?: string;
 }) {
   const t = useT();
   const { employees, loading } = useEmployeesCatalog();
@@ -87,13 +90,19 @@ export function GroupMemberPicker({
       {/* 已选条：固定成员 + 已选数字员工 */}
       <div className="flex min-h-11 flex-wrap items-center gap-1.5 rounded-xl border border-border/70 bg-surface-2/40 p-2">
         <span className="inline-flex items-center gap-1.5 rounded-lg border border-accent/25 bg-accent-soft py-0.5 pl-0.5 pr-2 ui-type-sub text-text">
-          <img
-            src={claudeAvatarUrl}
-            alt=""
-            draggable={false}
-            className="h-5 w-5 rounded-md object-cover"
-          />
-          <span className="max-w-28 truncate">{GROUP_ASSISTANT.name}</span>
+          {assistantName === GROUP_ASSISTANT.name ? (
+            <img
+              src={claudeAvatarUrl}
+              alt=""
+              draggable={false}
+              className="h-5 w-5 rounded-md object-cover"
+            />
+          ) : (
+            <span className="flex h-5 w-5 items-center justify-center rounded-md bg-surface-hover text-text-muted">
+              <Bot className="h-3.5 w-3.5" />
+            </span>
+          )}
+          <span className="max-w-28 truncate">{assistantName}</span>
           <span className="rounded-full bg-accent/15 px-1.5 py-px text-accent">
             {t("groups.members.fixedBadge")}
           </span>

@@ -32,6 +32,11 @@ function employee(id: string, enabled = true): DigitalEmployee {
     skills: [],
     knowledgeBases: [],
     enabled,
+    orgUnitId: null,
+    managerId: null,
+    agentId: "",
+    model: "",
+    reasoningEffort: "",
     createdAt: 0,
     updatedAt: 0,
   };

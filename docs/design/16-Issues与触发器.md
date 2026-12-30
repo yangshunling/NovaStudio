@@ -195,6 +195,17 @@ async function execute(issue) {
     permissionMode: HEADLESS_PERMISSION_MODE,
     interactivePermissions: false,
     employeeId: employee?.id ?? null,
+    // 数字员工运行时定义：执行器 / 模型 / 推理档位跟随员工（空则沿用会话 / 默认 Agent）；
+    // 通用助手（employee 为空）不覆盖，沿用 Issue 会话绑定的 agentId
+    ...(employee
+      ? {
+          agentId: employee.agentId?.trim() || defaultAgentId(),
+          ...(employee.model?.trim() ? { model: employee.model.trim() } : {}),
+          ...(employee.reasoningEffort?.trim()
+            ? { effort: employee.reasoningEffort.trim() }
+            : {}),
+        }
+      : {}),
     shouldCancel: () => stopped || stopping.has(issue.id),
     ...(run.env ? { env: run.env } : {}),
     ...(run.envRemove ? { envRemove: run.envRemove } : {}),
@@ -341,7 +352,7 @@ stopIssue(issueId): boolean {
 `components/issues/IssuesView.tsx`：
 
 - 看板四列：待指派 / 执行中 / 待处理（执行成功待验证与失败 / 停止）/ 已完成（验证通过归档）；待处理列与完成列默认各显示 30 条，可「加载更多」；
-- 新建 / 编辑 Issue 弹框：Issue 描述、指定工作区、指派数字员工（选填，可选暂不指派 / 通用助手 / 已启用数字员工，支持搜索）；Agent 固定为 Claude Code（`AGENT_ID = "claude"`），不可选；不指派则创建后停留在「待指派」列，指派则立即开始执行；支持 `Ctrl/Cmd+Enter` 提交，有未保存内容时关闭会确认丢弃；
+- 新建 / 编辑 Issue 弹框：Issue 描述、指定工作区、指派数字员工（选填，可选暂不指派 / 通用助手 / 已启用数字员工，支持搜索）；Issue 记录的 Agent 固定为 `claude`（`ISSUE_AGENT_ID = "claude"`），不可选——实际执行时数字员工轮次按员工运行时定义覆盖执行器 / 模型 / 推理档位（为空取默认 Agent 执行器），通用助手沿用 `claude`；不指派则创建后停留在「待指派」列，指派则立即开始执行；支持 `Ctrl/Cmd+Enter` 提交，有未保存内容时关闭会确认丢弃；
 - 指派弹框（`IssueAssignModal`）：顶部固定展示通用助手（`Claude · 通用助手`），其后展示全部数字员工（内部 = `orgUnitId` 非空、外部 = `orgUnitId` 为空），内部员工附带所属部门名称；支持按姓名 / 职位 / 部门搜索（通用助手同样参与搜索）；停用员工展示但不可选；确认后调用 `issues:assign` 并立即开始执行；
 - Issue 卡片：顶部工单号与状态、错误、底栏工作区与执行人标签及时间；没有单独的「指派」按钮，点击待指派占位标签即可指派，仅失败态可点击执行人标签重新指派，已完成只展示执行人不可再指派；待指派（未指派）卡片顶栏提供编辑 / 删除；失败 / 已完成可重试；执行中可停止（停止前二次确认、显示旋转图标与停止按钮、不可删除）；可删除 / 查看详情；待指派（未指派）/ 完成 / 失败态的操作按钮常显；
 - 详情抽屉：展示 Issue 元信息（prompt / 项目 / Agent / 数字员工 / 时间 / 错误）与实时/历史消息回放；执行中或本次运行期间产生的消息从 chat store 消息桶读取并自动跟随（用户上翻后暂停），非本次运行期间的 Issue 回落 `ipc.getSession(sessionId)` 读盘并处理失败重试；抽屉内可直接重试 / 停止 / 删除；

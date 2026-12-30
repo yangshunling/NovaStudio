@@ -48,6 +48,8 @@ export interface AgentProvider {
 
   defaultPermissionMode?(): string;
 
+  listModels?(): Promise<AgentModelListResult>;
+
   prepareRun?(input: AgentRunInput): PreparedAgentRun | Promise<PreparedAgentRun>;
 
   prepareChatRun?(
@@ -86,6 +88,7 @@ export interface AgentProvider {
 | `configInfo` | 本机配置路径；缺省时 UI 不展示「打开目录」 |
 | `describeRuntimeConfig` | 运行产物的配置快照（模型 / 权限 / 接入地址） |
 | `defaultPermissionMode` | 新会话的初始权限快照；缺省表示没有权限档位概念 |
+| `listModels` | provider 自带模型目录（`agent:models:list` 非 Claude 分支调用）；缺省表示没有独立模型目录 |
 | `prepareRun` | 工作流节点的员工运行时准备（同步常驻目录，不做 attempt 级临时投影） |
 | `prepareChatRun` | 聊天会话的运行时 home（普通会话用 base home，团队群聊按成员切换 home、共享同一份会话数据） |
 | `complete` | 一次性文本生成（提交信息、标题、周报等） |
@@ -125,7 +128,7 @@ export interface AgentManifest {
 
 - `resume=false`：后续运行不按已存引用恢复，每次都是新会话（本轮仍可能记录 `agentSessionId`，但不会用于 `--resume`）。
 - `sessionCleanup=false`：删除会话时不调用 `deleteSession`。
-- `skills=false` / `mcp=false`：工作流运行前只记录告警，不会从员工配置里剥离绑定；员工配置仍会原样交给 `provider.prepareRun`，由 provider 自行忽略（当前 Claude 两项均为 true，该分支不会触发）。
+- `skills=false` / `mcp=false`：工作流 / 聊天准备前只记录告警，不会从员工配置里剥离绑定；员工配置仍会原样交给 `provider.prepareRun` / `prepareChatRun`，由 provider 自行忽略（当前 Claude 两项均为 true）。
 
 Claude 的 manifest：
 
@@ -150,6 +153,7 @@ export interface RunOptions {
   mode?: "chat" | "workflow";
   sessionRef: string | null;
   model?: string;                    // 本轮模型覆盖（完整 ID）
+  effort?: string;                   // 本轮推理档位覆盖（low / medium / high / xhigh / max）
   opts?: SessionOptions;             // 宿主内部注入，如 { systemPrompt }
   timeoutMs?: number;
   env?: Record<string, string>;      // 追加环境变量
@@ -168,6 +172,8 @@ export type AgentControlMessage =
   | { type: "permission_request"; request: PermissionPromptRequest }
   | { type: "permission_cancel"; requestId: string };
 ```
+
+`effort` 与 `model` 同属「本轮覆盖」：provider 自行映射成自己的开关（Claude 为 `--effort`），不写配置文件；取值来自 `shared/effort.ts` 的 `EFFORT_LEVELS`（`low` / `medium` / `high` / `xhigh` / `max`），未知值不传。
 
 ### 2.4 `RunSession` — 运行句柄
 
@@ -249,6 +255,8 @@ export interface PreparedChatRun extends PreparedAgentRun {
 
 `src/main/agents/chat-identity.ts` 导出两个宿主身份常量：`BASE_CHAT_NAME`（「通用助手」，普通会话 / Issues 的默认回答者文案）与 `GROUP_ASSISTANT_NAME`（「Claude」，团队群聊中协调者的成员名）。它们属于宿主概念，不属于任何具体 CLI，聊天运行时、群协议与 IPC 共用，避免反向依赖会话模块。
 
+**协调者成员名随团队绑定的执行器走**：`src/main/agents/coordinator-name.ts` 的 `coordinatorAssistantName(agentId)` —— `claude` / 空值返回 `GROUP_ASSISTANT_NAME`（「Claude」），其它 provider 返回其 `manifest.displayName`；独立成模块以避免 registry ↔ chat-identity 循环依赖。群聊系统提示、分派来源标签、协作链路快照都用它取协调者名（渲染层对应 `lib/default-assistant.ts` 的 `groupAssistantName(agentId, agents)`）。
+
 ---
 
 ## 3. Provider 注册表
@@ -281,13 +289,21 @@ export function getProvider(id: string): AgentProvider | undefined {
 - 展示顺序由 `manifest.order` 决定，与目录名无关；
 - 至少一个有效 provider，否则启动抛错。
 
+**默认 Agent 执行器**（`src/main/agents/default-agent.ts`）：`defaultAgentId()` 读取设置 `defaultAgent`（Agent 配置页「默认 Agent」开关 / 通用设置下拉维护），配置的 id 未注册时回退 `listProviders()[0]`。以下场景未显式配置执行器时都取它：
+
+- 数字员工运行时（员工 `agentId` 为空：聊天发送、工作流节点、Issues、发送前运行时准备）；
+- 新建团队群（`group:create` 未显式指定主 Agent 执行器时，绑定进 `groups.agent_id` / 会话 `agent_id`，之后不随默认切换回写）；
+- 工作流节点未绑定员工 / 员工未指定执行器的 `resolveAgentId()`；
+- 一次性生成 `resolveCompletionProvider` 的兜底选择。
+
 **新增 Agent 的步骤**：
 
 1. 新建 `src/main/agents/<id>/index.ts`，导出 `provider`；
 2. 在 `manifest.ts` 声明 id / 能力 / 安装命令；
 3. 实现 `start`（可复用 `startLineRun`）；
 4. 实现历史相关方法；
-5. 不需要改 registry、engine、IPC、UI。
+5. 需要自带模型目录时实现 `listModels`；
+6. 不需要改 registry、engine、IPC、UI。
 
 ---
 
@@ -741,8 +757,8 @@ sequenceDiagram
 
 补充约定：
 
-- `RunParams`（`agent-service/types.ts`）除 `RunOptions` 的透传字段外，还支持 `displayPrompt` / `displayReferences` / `contextPrompt` / `interactivePermissions` / `recordUserMessage` / `userMessageId` / `employeeId` / `userMessageMeta` / `assistantMessageMeta` / `onEvent`（宿主旁路监听）/ `onUserMessage` / `onInvocation` / `shouldCancel`；
-- 权限模式解析顺序：调用方覆盖 → 会话快照 → provider 默认；模型解析顺序：调用方覆盖 → 会话记录 → 不传；
+- `RunParams`（`agent-service/types.ts`）除 `RunOptions` 的透传字段外，还支持 `agentId?`（本轮执行器覆盖）/ `model?` / `effort?`（本轮模型与推理档位覆盖）/ `displayPrompt` / `displayReferences` / `contextPrompt` / `interactivePermissions` / `recordUserMessage` / `userMessageId` / `employeeId` / `userMessageMeta` / `assistantMessageMeta` / `onEvent`（宿主旁路监听）/ `onUserMessage` / `onInvocation` / `shouldCancel`；
+- 权限模式解析顺序：调用方覆盖 → 会话快照 → provider 默认；模型解析顺序：调用方覆盖 → 会话记录 → 不传；执行器解析顺序：调用方 `params.agentId`（员工子 Agent 执行器由调用方按员工运行时定义解析好传入）→ 会话绑定 `session.agentId`（`run.ts` 与收尾的 `recordRunUsage` 用同一口径）；推理档位解析顺序与模型一致：调用方覆盖（如员工运行时定义）→ 会话记录 `session.effortLevel` → 不传开关；
 - `provider.start` 抛错时返回 `failed`，并保留已落库用户消息的 `userMessageId` / `userMessagePersisted`；
 - 退出码为 0 但事件流中出现 `error` 且 `fatal: true` 也视为失败（`RunOutcome.ok=false`）；
 - 工作流会话（`source='workflow'`）不推送 `agent:event`，事件只经 `params.onEvent` 交给引擎。
@@ -912,8 +928,12 @@ export async function probeVersion(bin, args = ["--version"]): Promise<AgentStat
 - 执行 `<bin> --version`；
 - 失败即视为未安装；
 - 用 `/v?(\d+\.\d+\.\d+(?:[.-][A-Za-z0-9]+)?)/` 从输出提取版本号并取第一捕获组（结果不含前导 `v`，可带 `-beta` / `.123` 等后缀）；提取不到时退回整段输出；
-- 10 秒超时；
+- 单次 20 秒超时；**超时类瞬时失败**（`killed` / `SIGTERM` / `ETIMEDOUT`）间隔 600ms 重试一次（最多 2 次尝试），「命令不存在」这类快速失败直接判定未安装；
 - 异步执行，避免阻塞主进程启动。
+
+**为什么给足超时并重试**：应用启动瞬间可能同时有多个探测（开发期 StrictMode 双挂载、页面自动检测），再加冷启动本身较慢（Electron 形态的 CLI 尤甚），单次 10 秒容易被误判成「未安装」。
+
+`AgentService.listAgentInfos()` 对并发调用做**在途单飞**：同一时刻只有一次探测 Promise，后续并发调用共享它，完成后立刻清空（手动「检测 Agent」仍会重新探测）——避免多组并发探测互相拖过超时线。
 
 ---
 
@@ -928,6 +948,7 @@ export async function probeVersion(bin, args = ["--version"]): Promise<AgentStat
 - [ ] 聊天需要会话级 home 时实现 `prepareChatRun`；
 - [ ] 如需按员工注入 MCP/Skill，实现 `prepareRun`（工作流）与 `prepareChatRun`（聊天）；
 - [ ] 如需一次性文本生成，实现 `complete`（不建会话、禁用工具）；
+- [ ] 需要自带模型目录时实现 `listModels`（可选，供员工运行时 / 聊天模型选择器）；
 - [ ] 如需运行产物配置快照，实现 `describeRuntimeConfig`；
 - [ ] 如需宿主管理安装 / 升级，实现 `install` / `checkUpgrade` / `upgrade`；
 - [ ] 不需要改 registry / engine / IPC / UI。

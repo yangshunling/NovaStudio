@@ -1,7 +1,7 @@
 /**
  * 数字员工编辑抽屉
  *
- * 从右侧滑出，按「基本资料 / MCP / 技能 / 知识库」分标签编辑。
+ * 从右侧滑出，按「基本资料 / 运行时 / MCP / 技能 / 知识库」分标签编辑。
  * 系统提示词属于基本资料（不做单独标签页）。
  * 新建与编辑共用同一份草稿状态；保存时才写入 SQLite。
  *
@@ -11,6 +11,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Cpu,
   Eraser,
   Library,
   Plug,
@@ -40,6 +41,7 @@ import { isDescendant } from "../organization/OrgTreeModel";
 import { EmployeeAvatar } from "./EmployeeAvatar";
 import { KnowledgeTab } from "./knowledge/KnowledgeTab";
 import { McpTab } from "./mcp/McpTab";
+import { RuntimeTab } from "./RuntimeTab";
 import { SkillsTab } from "./skills/SkillsTab";
 import { toEmployeeDraft } from "../../lib/employee-draft";
 import type {
@@ -53,7 +55,7 @@ import { t as translate, useT } from "../../i18n";
 // 常量与类型
 // ============================================================================
 
-type TabId = "profile" | "mcp" | "skills" | "knowledge";
+type TabId = "profile" | "runtime" | "mcp" | "skills" | "knowledge";
 
 const TABS: ReadonlyArray<{
   id: TabId;
@@ -61,6 +63,7 @@ const TABS: ReadonlyArray<{
   icon: LucideIcon;
 }> = [
   { id: "profile", labelKey: "assets.emp.tabs.profile", icon: UserRound },
+  { id: "runtime", labelKey: "assets.emp.tabs.runtime", icon: Cpu },
   { id: "mcp", labelKey: "assets.emp.tabs.mcp", icon: Plug },
   { id: "skills", labelKey: "assets.emp.tabs.skills", icon: Sparkles },
   { id: "knowledge", labelKey: "assets.emp.tabs.knowledge", icon: Library },
@@ -85,6 +88,9 @@ function emptyDraft(): DigitalEmployeeDraft {
     enabled: true,
     orgUnitId: null,
     managerId: null,
+    agentId: "",
+    model: "",
+    reasoningEffort: "",
   };
 }
 
@@ -205,14 +211,14 @@ export function EmployeeDrawer({
     }
   };
 
-  // 员工本身不绑定 Agent，所有能力标签页始终可见；
-  // 运行时是否支持由工作流节点选择的 Agent 决定。
+  // 能力标签页始终可见；运行时是否支持由员工自己（子 Agent）的 Agent 执行器决定。
   const visibleTabs = TABS;
 
   return (
     <Drawer
       onClose={onClose}
       requestClose={requestClose}
+      closeOnOverlayClick
       ariaLabel={
         employee ? t("assets.emp.ariaEdit") : t("assets.emp.ariaCreate")
       }
@@ -273,6 +279,7 @@ export function EmployeeDrawer({
               onPickAvatar={() => avatarInputRef.current?.click()}
             />
           )}
+          {tab === "runtime" && <RuntimeTab draft={draft} update={update} />}
           {tab === "mcp" && (
             <McpTab
               servers={draft.mcpServers}

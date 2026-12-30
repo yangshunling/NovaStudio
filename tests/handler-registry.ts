@@ -18,6 +18,7 @@ import type { IpcInvokeChannel } from "../src/shared/contracts/ipc.ts";
 export const HANDLER_REGISTRY = {
   "agent:detect": "agent",
   "agent:openConfigDir": "agent",
+  "agent:runtimeConfig": "agent",
   "agent:settings:get": "agent",
   "agent:settings:save": "agent",
   "agent:models:list": "agent",

@@ -103,6 +103,9 @@ function rowToDigitalEmployee(row: any): DigitalEmployee {
     enabled: !!row.enabled,
     orgUnitId: row.org_unit_id ?? null,
     managerId: row.manager_id ?? null,
+    agentId: row.agent_id ?? "",
+    model: row.model ?? "",
+    reasoningEffort: row.reasoning_effort ?? "",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -122,6 +125,9 @@ function employeeParams(draft: DigitalEmployeeDraft): unknown[] {
     draft.enabled ? 1 : 0,
     draft.orgUnitId ?? null,
     draft.managerId ?? null,
+    draft.agentId?.trim() || null,
+    draft.model?.trim() || null,
+    draft.reasoningEffort?.trim() || null,
   ];
 }
 
@@ -144,8 +150,10 @@ export function createDigitalEmployee(ctx: DbContext, draft: DigitalEmployeeDraf
     `INSERT INTO digital_employees (
       id, name, role, description, avatar,
       system_prompt, mcp_servers_json, skills_json, knowledge_json,
-      enabled, org_unit_id, manager_id, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      enabled, org_unit_id, manager_id,
+      agent_id, model, reasoning_effort,
+      created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(id, ...employeeParams(draft), now, now);
   return getDigitalEmployee(ctx, id)!;
 }
@@ -159,7 +167,9 @@ export function updateDigitalEmployee(ctx: DbContext,
       `UPDATE digital_employees SET
         name = ?, role = ?, description = ?, avatar = ?,
         system_prompt = ?, mcp_servers_json = ?, skills_json = ?, knowledge_json = ?,
-        enabled = ?, org_unit_id = ?, manager_id = ?, updated_at = ?
+        enabled = ?, org_unit_id = ?, manager_id = ?,
+        agent_id = ?, model = ?, reasoning_effort = ?,
+        updated_at = ?
       WHERE id = ?`,
     )
     .run(...employeeParams(draft), Date.now(), id);

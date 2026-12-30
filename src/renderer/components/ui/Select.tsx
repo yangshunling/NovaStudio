@@ -8,10 +8,11 @@
  */
 
 import { Select as SelectPrimitive } from "radix-ui";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { SelectorChevron } from "./SelectorMenu";
 import { FLOATING_SURFACE_CLASS } from "./floatingStyles";
+import { useFloatingLayerOpen } from "./floatingLayer";
 import { cn } from "../../lib/cn";
 import { useT } from "../../i18n";
 
@@ -71,6 +72,8 @@ export function Select({
   "aria-describedby": ariaDescribedBy,
 }: SelectProps) {
   const t = useT();
+  const [open, setOpen] = useState(false);
+  useFloatingLayerOpen(open);
   const selected = options.find((option) => option.value === value);
   const placeholderText =
     placeholder ?? t("shell.select.placeholder");
@@ -79,6 +82,8 @@ export function Select({
     <SelectPrimitive.Root
       value={selected ? encodeValue(value) : undefined}
       onValueChange={(next) => onChange(decodeValue(next))}
+      open={open}
+      onOpenChange={setOpen}
       disabled={disabled}
     >
       <SelectPrimitive.Trigger

@@ -28,6 +28,3 @@ Thumbs.db
 # 安装包
 *.exe
 *.blockmap
-
-# 本地 Claude Code 配置
-.claude/

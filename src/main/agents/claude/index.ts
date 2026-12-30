@@ -36,6 +36,7 @@ import { startLineRun } from "../line-run";
 import { execCli, spawnChild, type Transport } from "../transport";
 import { trackChildProcess } from "../child-processes";
 import { probeVersion } from "../probe";
+import { claudeSupportsOption } from "./features";
 import { manifest } from "./manifest";
 import { createStreamDecoder } from "./parse";
 import { buildUserInput } from "./input";
@@ -268,7 +269,11 @@ export const provider: AgentProvider = {
 
   detect: async () => {
     const status = await probeVersion(BIN);
-    if (status.installed) probeForwardSubagentText();
+    if (status.installed) {
+      probeForwardSubagentText();
+      // 预热开关探测（结果有缓存）：首次聊天发送前就绪，不额外阻塞
+      void claudeSupportsOption(["--system-prompt-snapshot", "off"]);
+    }
     return status;
   },
 
@@ -383,8 +388,8 @@ export const provider: AgentProvider = {
     }
 
     /*
-     * 会话级推理档位覆盖：只影响本次进程，不写回 settings.json。
-     * 未指定时不传，由 CLI 读取 settings.json 的 effortLevel 或按模型推荐档位决定。
+     * 会话 / 员工级推理档位覆盖：只影响本次进程，不写回 settings.json。
+     * 未指定或不合法时不传，由 CLI 读取 settings.json 的 effortLevel 或按模型推荐档位决定。
      */
     const effort = opts.effort?.trim();
     const cliEffort = effort && isEffortLevel(effort) ? effort : null;

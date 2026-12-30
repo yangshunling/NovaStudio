@@ -53,8 +53,10 @@ export const useAgentSettingsStore = create<AgentSettingsState>((set, get) => ({
       .getAgentSettings(agentId)
       .then((view) => {
         set((state) => ({
-          byAgent: { ...state.byAgent, [agentId]: view },
+          // null = 该 Agent 没有可编辑的本机配置视图（非错误，不写快照也不置 error）
+          ...(view ? { byAgent: { ...state.byAgent, [agentId]: view } } : {}),
           loading: { ...state.loading, [agentId]: false },
+          error: { ...state.error, [agentId]: null },
         }));
         return view;
       })

@@ -24,6 +24,7 @@ import { HEADLESS_PERMISSION_MODE } from "../../shared/permission";
 import { errorMessage } from "../../shared/error";
 import type { Emit } from "../../shared/contracts/ipc";
 import type { AgentService } from "../agents/agent-service";
+import { defaultAgentId } from "../agents/default-agent";
 import { BASE_CHAT_NAME } from "../agents/chat-identity";
 import { prepareSessionChatRun } from "../sessions/runtime";
 import type { DbContext } from "../db/context";
@@ -330,6 +331,16 @@ export function createIssueRunner(
       permissionMode: HEADLESS_PERMISSION_MODE,
       interactivePermissions: false,
       employeeId: employee?.id ?? null,
+      // 数字员工运行时定义：执行器 / 模型 / 推理档位跟随员工（空则沿用会话 / 默认 Agent）
+      ...(employee
+        ? {
+            agentId: employee.agentId?.trim() || defaultAgentId(),
+            ...(employee.model?.trim() ? { model: employee.model.trim() } : {}),
+            ...(employee.reasoningEffort?.trim()
+              ? { effort: employee.reasoningEffort.trim() }
+              : {}),
+          }
+        : {}),
       shouldCancel: () => stopped || stopping.has(issue.id),
       ...(run.env ? { env: run.env } : {}),
       extraArgs: run.extraArgs,

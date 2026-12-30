@@ -2,6 +2,57 @@
 
 本文件记录 Nova Studio 各版本的功能变更。版本号遵循 `MAJOR.MINOR.PATCH`。
 
+## v1.5.2 — 2026-12-30
+
+### 新增功能
+
+**数字员工运行时**
+
+- 数字员工编辑抽屉新增「运行时」页签：执行器（只读展示当前默认 Agent）、模型（汇总 Agent 默认模型、模型别名与远端模型列表，支持自定义模型 ID，留空跟随默认）、推理档位（`EFFORT_LEVELS`，留空不指定）。
+- 模型与推理档位联动：按模型目录返回的 `reasoningEfforts` 过滤档位选项，不支持推理的模型禁用档位并清空已选值。
+- 迁移 022 为 `digital_employees` 新增 `agent_id / model / reasoning_effort` 列；员工服务归一化空串与非法档位。
+- 运行时定义在群聊、Issues 执行器与工作流节点中生效：`RunParams` 新增 `agentId` 覆盖，执行器 / 模型 / 推理档位按「调用方覆盖 → 会话记录 → 默认」解析；`prepareSessionChatRun`、`attempt-chain`、`round-runner`、`chat-send` 统一透传，用量记录归属本轮实际执行器。
+
+**默认 Agent 执行器**
+
+- 新增 `default-agent` 模块，统一「未单独指定执行器」各场景（数字员工、工作流节点、Issues 兜底、新建团队协调者）；未设置或失效时回退 Agent 配置列表第一个。
+- Agent 配置页顶部与状态卡展示当前默认 Agent 并支持设为 / 取消默认，列表行尾显示「默认」标记。
+- 非 Claude Agent 已安装时使用只读信息页 `AgentReadonlyPane`：状态卡、配置位置与「打开所在目录」、支持能力、`describeRuntimeConfig` 运行摘要；`agent:settings:get` 对非 Claude 返回 `null`，新增 `agent:runtimeConfig` IPC，`agent:models:list` 支持 provider 自带模型目录（`listModels`）。
+- 群聊协调者名称随团队绑定的 Agent 执行器走（`coordinatorAssistantName` / `groupAssistantName`）：Claude 沿用「Claude」，其它用其显示名；提示词、提及选择器、头像墙、协作链路、正文高亮、消息发送同步适配。
+
+**群聊直接 @ 成员直答**
+
+- 用户显式 `@` 成员（未 `@` 通用助手，`mode = "direct"`）时，被 `@` 的成员及接力末端回复完即作为本轮最终答复结束，不再唤醒协调者复核；协调者模式保持原复核流程。`shared/group-chain` 与 `chat-send` 同步更新，补充 `tests/group-send.test.ts`、`tests/chat-send.test.ts`、`tests/group-chain.test.ts` 用例。
+
+### 变更与优化
+
+**检测与兼容**
+
+- `probeVersion` 单次超时提升至 20 秒，超时类瞬时失败重试一次（间隔 600ms）；`listAgentInfos` 合并并发探测请求；Agent 配置页打开时若尚未检测到已安装 Agent 则自动补检一次。
+- 新增 `claudeSupportsOption` 通过 `claude <开关...> mcp` 真实参数解析探测 CLI 开关支持；`--system-prompt-snapshot off` 仅在支持时传入，旧版 CLI 不再因 unknown option 启动失败；检测完成后预热缓存。
+
+**交互细节**
+
+- `Drawer` 新增 `closeOnOverlayClick`，员工编辑抽屉支持点击遮罩关闭；新增 `floatingLayer` 登记打开中的内层浮层，避免点击外部时连带关闭抽屉。
+- 提及选择器、模型选择器、协作链路等适配非 Claude Agent；`ModelSelector` 在无 Claude 设置视图时改走 provider 模型目录。
+
+**移除**
+
+- 移除临时接入的 DeepSeek Harness 执行器（dsh）实现、测试与设计文档，保留默认 Agent 与数字员工运行时等通用能力。
+
+### 修复
+
+- 修复生产安装包在部分 Windows 系统启动黑屏的问题：`electron.vite.config.ts` 的 react chunk 匹配改为 `/node_modules/react/`、`/node_modules/react-dom/`、`/node_modules/scheduler/` 完整包名，避免 `@floating-ui/react-dom` 被误切进 react chunk 形成 react ↔ vendor 循环依赖。
+- 修复群聊发送后、目标成员首个事件到达前乐观占位消息闪现协调者头像与名称的问题：占位消息改用本轮已确定回答者的身份快照（`getActiveEmployeeId` / `getActiveEmployeeSnapshot`）。
+- 修复执行用量错误归属会话绑定 Agent 的问题，改为记录本轮实际执行器。
+- 修复 `agent:settings:get` 对非 Claude 抛出异常导致主进程日志刷异常栈的问题。
+
+### 升级说明
+
+- 新增迁移 022：`digital_employees` 表新增 `agent_id`、`model`、`reasoning_effort` 三列；启动后自动执行。
+- 既有数字员工三项运行时配置为空：执行器跟随默认 Agent，模型与推理档位跟随默认。
+- 既有团队绑定的执行器保持不变。
+
 ## v1.5.1 — 2026-12-28
 
 ### 新增功能

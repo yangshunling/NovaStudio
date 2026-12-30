@@ -25,12 +25,14 @@ import type {
 import { appendEvent } from "../../shared/agent-events";
 import { errorMessage } from "../../shared/error";
 import { lastAssistantText } from "../agents/agent-service/utils";
+import { defaultAgentId } from "../agents/default-agent";
 import {
   condenseSessionTitle,
   SESSION_TITLE_MAX_CHARS,
 } from "../../shared/session-title";
 import type { AgentService, RunOutcome } from "../agents/agent-service";
-import { BASE_CHAT_NAME, GROUP_ASSISTANT_NAME } from "../agents/chat-identity";
+import { BASE_CHAT_NAME } from "../agents/chat-identity";
+import { coordinatorAssistantName } from "../agents/coordinator-name";
 import type { DbContext } from "../db/context";
 import { getDigitalEmployee } from "../db/repositories/employees";
 import {
@@ -224,6 +226,12 @@ export function createChatSender({
     let initialGroupTargets: Array<DigitalEmployee | null> = [];
     /** 仅写入用户消息 meta，记录本轮最初的路由来源 */
     let routeMode: "direct" | "coordinate" = "coordinate";
+    /**
+     * 用户显式 @ 成员（且未 @ 通用助手）：整轮是直接问答，成员回复没有
+     * 分派块时直接结束，不自动唤醒通用助手复核；@ 多人 / 成员转交后的
+     * 末端同样适用。
+     */
+    let directUserMention = false;
     /** 自动路由：待推送 routing end 的用户消息 id（确定发言者后再推） */
     let routingEndUserMessageId: string | null = null;
     /** 推一次 routing end（已推过或不是自动路由时为 no-op） */
@@ -301,6 +309,7 @@ export function createChatSender({
         routeMode = resolved.some((item) => item.id === null)
           ? "coordinate"
           : "direct";
+        directUserMention = routeMode === "direct";
         employee = first.employee;
         initialGroupTargets = resolved.map((item) => item.employee);
         // 身份快照随指派结论一起固化：渲染层不再强依赖员工目录即可显示 @成员
@@ -422,10 +431,16 @@ export function createChatSender({
      * 哪句话由谁说出。普通会话只有默认回答者，原样送入 prompt 即可。
      * 落库与界面展示始终使用原始 prompt。
      */
+    /*
+     * 协调者（通用助手）名字随团队绑定的 Agent 执行器走：
+     * Claude 执行器沿用「Claude」，其它执行器用其显示名。
+     */
+    const coordinatorName = coordinatorAssistantName(session.agentId);
+
     /** 给某位回答者拼本轮上下文提示：用宿主标记注明处理者，避免强化正文 @ 风格 */
     const speakerPromptFor = (speaker: DigitalEmployee | null): string => {
       if (!isGroup) return prompt;
-      const speakerName = speaker?.name ?? GROUP_ASSISTANT_NAME;
+      const speakerName = speaker?.name ?? coordinatorName;
       const marker = `【指派给：${speakerName}】`;
       const trimmed = prompt.trim();
       // 纯图片提问没有正文：只留处理者标记，避免尾部多余空格进入上下文
@@ -435,9 +450,10 @@ export function createChatSender({
 
     /*
      * 团队群聊的多轮协作循环（统一 @ 触发状态机）：
-     * - 任何发言者的回复里出现 @启用成员 / @协调者 → 被 @ 的人直接接话；
-     * - 成员回复里没有任何 @ → 请协调者（通用助手）接手分析下一步或总结；
-     * - 协调者回复里没有任何 @ → 作为最终答复结束本轮。
+     * - 任何发言者的回复开头分派块里 @ 启用成员 → 被 @ 的人直接接话；
+     * - 用户显式 @ 成员的直接问答：成员回复没有分派块即作为最终答复结束；
+     * - 协调者模式下成员回复没有有效分派块 → 请协调者（通用助手）接手复核；
+     * - 协调者回复里没有任何有效分派块 → 作为最终答复结束本轮。
      * 普通会话只跑一轮，与原有行为一致。
      */
     interface GroupTurnEntry {
@@ -488,7 +504,7 @@ export function createChatSender({
       directive: DispatchDirective,
     ): string => {
       const task = directive.task.trim() || "请接手并回应上一条消息。";
-      const sourceLabel = source ? `成员「${source.name}」` : `协调者「${GROUP_ASSISTANT_NAME}」`;
+      const sourceLabel = source ? `成员「${source.name}」` : `协调者「${coordinatorName}」`;
       const reworkLabel = directive.target.rework ? "（返工）" : "";
       return `【协作指派】${sourceLabel}指派给「${directive.target.name}」${reworkLabel}：\n${task}`;
     };
@@ -508,7 +524,7 @@ export function createChatSender({
         ? { employeeId: member.id, name: member.name, role: member.role }
         : {
             employeeId: null,
-            name: GROUP_ASSISTANT_NAME,
+            name: coordinatorName,
             role: BASE_CHAT_NAME,
           };
     const pushChain = (state: GroupChainSnapshot["state"]): void => {
@@ -618,6 +634,20 @@ export function createChatSender({
         interactivePermissions: true,
         // 落库时记到本轮消息上：历史回复按当时的回答者显示头像
         employeeId: actor?.id ?? null,
+        /*
+         * 数字员工（子 Agent）的运行时定义：执行器 / 模型 / 推理档位跟随员工；
+         * 通用助手（actor 为空，含团队主 Agent / 协调者）沿用会话绑定。
+         * 员工未显式配置执行器时取默认 Agent 执行器。
+         */
+        ...(actor
+          ? {
+              agentId: actor.agentId?.trim() || defaultAgentId(),
+              ...(actor.model?.trim() ? { model: actor.model.trim() } : {}),
+              ...(actor.reasoningEffort?.trim()
+                ? { effort: actor.reasoningEffort.trim() }
+                : {}),
+            }
+          : {}),
         // 团队群聊：回答者都是数字员工，固定最高权限，不跟随会话/全局的降级配置
         ...(isGroup ? { permissionMode: HEADLESS_PERMISSION_MODE } : {}),
         // 群聊指派结论：随用户消息写入 meta_json（不参与普通会话）
@@ -786,8 +816,13 @@ export function createChatSender({
 
       if (finishedActor) {
         /*
-         * 成员回复里没有有效分派目标，且没有排队的后续目标：
-         * 请通用助手接手复核（默认总结；确有待办才继续分派）。
+         * 用户显式 @ 成员的直接问答：成员回复没有有效分派目标、队列也空了，
+         * 直接作为本轮最终答复结束，不再唤醒通用助手复核。
+         */
+        if (directUserMention) break;
+        /*
+         * 协调者模式（未 @ 或 @ 了通用助手）：成员回复里没有有效分派目标，
+         * 且没有排队的后续目标，请通用助手接手复核（默认总结；确有待办才继续分派）。
          */
         if (turnsUsed >= roundBudget) break;
         const canDispatch = roundBudget - turnsUsed >= 3;

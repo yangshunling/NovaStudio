@@ -26,6 +26,7 @@ import { toMessage } from "../../lib/utils";
 import { requestComposerFocus } from "../../lib/chat-events";
 import { useChatStore } from "../../stores/chat";
 import { useGroupsStore } from "../../stores/groups";
+import { groupAssistantName } from "../../lib/default-assistant";
 import { confirmDialog } from "../../stores/confirm";
 import { toast } from "../../stores/toast";
 import { useContextMenu } from "../../hooks/useContextMenu";
@@ -86,6 +87,7 @@ export function GroupListPanel({
   const deleteGroup = useGroupsStore((s) => s.deleteGroup);
   const setGroupPinned = useGroupsStore((s) => s.setGroupPinned);
   const streamingBySession = useChatStore((s) => s.streamingBySession);
+  const agents = useChatStore((s) => s.agents);
 
   const [query, setQuery] = useState("");
   const [createType, setCreateType] = useState<GroupCreateType | null>(null);
@@ -305,6 +307,8 @@ export function GroupListPanel({
                             <GroupAvatarGrid
                               members={group.members}
                               size={36}
+                              assistantName={groupAssistantName(group.agentId, agents)}
+                              assistantIsClaude={(group.agentId || "claude") === "claude"}
                             />
                           }
                           title={group.name}

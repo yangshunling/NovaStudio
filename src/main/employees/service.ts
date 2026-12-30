@@ -9,6 +9,7 @@
 
 import type { DbContext } from "../db/context";
 import type { DigitalEmployee, DigitalEmployeeDraft } from "../../shared/types";
+import { isEffortLevel } from "../../shared/effort";
 import {
   createDigitalEmployee,
   getDigitalEmployee,
@@ -35,7 +36,15 @@ function normalizeDraft(draft: DigitalEmployeeDraft): DigitalEmployeeDraft {
       );
     }
   }
-  return { ...draft, name };
+  // 运行时定义：空串表示跟随默认；未知推理档位直接清空（不传对应开关）
+  const effort = (draft.reasoningEffort ?? "").trim();
+  return {
+    ...draft,
+    name,
+    agentId: (draft.agentId ?? "").trim(),
+    model: (draft.model ?? "").trim(),
+    reasoningEffort: isEffortLevel(effort) ? effort : "",
+  };
 }
 
 /** 新建员工：先落档案（归属置空），再经 org/service 校验并写入归属 */

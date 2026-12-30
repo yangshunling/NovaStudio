@@ -28,6 +28,7 @@ import type {
   AgentInstallResult,
   AgentUpgradeCheck,
   AgentUpgradeResult,
+  AgentModelListResult,
 } from "../../shared/contracts/agent";
 
 /**
@@ -91,10 +92,10 @@ export interface RunOptions {
    */
   model?: string;
   /**
-   * 本次运行的推理档位覆盖（low / medium / high / xhigh / max）。
+   * 本次运行的推理档位覆盖（low / medium / high / xhigh / max；`shared/effort.ts`）。
    *
    * 缺省表示不覆盖，沿用 CLI 本机配置的 effortLevel 或模型推荐档位。
-   * provider 应把它映射成自己的开关（Claude 为 `--effort`）。
+   * provider 应把它映射成自己的开关（Claude 为 `--effort`），而不是改写配置文件。
    */
   effort?: string;
   /** CLI 配置目录；用于会话历史定位（没有则用用户默认目录） */
@@ -303,6 +304,15 @@ export interface AgentProvider {
    * 缺省表示该 provider 没有权限档位概念。
    */
   defaultPermissionMode?(): string;
+
+  /**
+   * 列出可选模型（供界面下拉；与 Claude 的设置页 /v1/models 列表无关）。
+   *
+   * 返回的模型 id 由宿主原样透传回 RunOptions.model，provider 负责解释
+   * 其格式（Claude 为模型 ID）。
+   * 缺省表示该 provider 没有独立模型目录。
+   */
+  listModels?(): Promise<AgentModelListResult>;
 
   /**
    * 为一次运行准备 provider 专属环境。

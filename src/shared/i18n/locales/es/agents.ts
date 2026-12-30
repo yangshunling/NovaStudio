@@ -11,6 +11,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.action.refresh": "Actualizar configuración",
   "agents.action.reload": "Recargar",
   "agents.status.notInstalled": "No instalado",
+  "agents.status.detecting": "Detectando agentes locales…",
   "agents.status.loading": "Cargando…",
   "agents.status.saveFailedRetry": "Error al guardar · Reintentar",
   "agents.status.saving": "Guardando…",
@@ -19,6 +20,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.list.installedWithVersion": "Instalado · {{version}}",
   "agents.list.installed": "Instalado",
   "agents.list.notInstalled": "No instalado",
+  "agents.list.defaultBadge": "Predeterminado",
 
   // Empty / loading / errors
   "agents.empty.title": "Aún no se ha detectado Claude Code",
@@ -268,4 +270,23 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.invocation.effortFromSession": "Nivel de esfuerzo de la sesión: {{effort}} (no se escribe en settings.json)",
 
   // Main process: config field labels
+
+  // Página de información de solo lectura del agente (la configuración local la gestiona el propio agente)
+  "agents.readonly.versionMeta": "Versión {{version}}",
+  "agents.readonly.localTitle": "Configuración local",
+  "agents.readonly.desc": "{{name}} gestiona sus propios modelos, credenciales y permisos; Nova reutiliza la configuración local instalada y aquí solo la muestra en modo de lectura.",
+  "agents.readonly.configPath": "Ubicación de la configuración",
+  "agents.readonly.configNote": "Origen de la configuración",
+  "agents.readonly.capabilities": "Compatibles",
+  "agents.readonly.capUnsupported": "No compatible",
+  "agents.readonly.capResume": "Conversación multiturno",
+  "agents.readonly.capSessionCleanup": "Limpieza de sesiones",
+  "agents.readonly.capSkills": "Skills",
+  "agents.readonly.capMcp": "Servidores MCP",
+  "agents.readonly.none": "Ninguna",
+  "agents.readonly.runtimeTitle": "Resumen de configuración de ejecución",
+  "agents.readonly.runtimeDesc": "Instantánea de solo lectura de la configuración local que Nova usa al ejecutar este agente.",
+  "agents.readonly.runtimeLoading": "Cargando configuración de ejecución…",
+  "agents.readonly.runtimeEmpty": "No hay configuración de ejecución que mostrar.",
+  "agents.readonly.runtimeError": "Error al cargar la configuración de ejecución: {{error}}",
 };

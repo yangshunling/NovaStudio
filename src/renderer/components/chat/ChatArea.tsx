@@ -64,7 +64,7 @@ import { warmEmojiAssets } from "../../lib/emoji-assets";
 import { useComposerDraftsStore } from "../../stores/composerDrafts";
 import { useGroupsStore } from "../../stores/groups";
 import { GroupHeaderActions } from "../groups/GroupHeaderActions";
-import { GROUP_ASSISTANT } from "../../lib/default-assistant";
+import { GROUP_ASSISTANT, groupAssistantName } from "../../lib/default-assistant";
 import { resolveGroupMentions } from "../../lib/group-mention";
 import { useUnsavedGuard } from "../../lib/unsaved-guard";
 import { newId } from "../../lib/utils";
@@ -614,7 +614,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
   /** 群聊：从正文里的 @成员 解析本轮全部 @ 目标（按顺序）；没有 @ 走自动路由 */
   const groupTargets = isGroupChat && currentGroup
     ? resolveGroupMentions(input, currentGroup.members, [
-        GROUP_ASSISTANT.name,
+        groupAssistantName(currentGroup.agentId, agents),
         GROUP_ASSISTANT.role,
       ])
     : undefined;

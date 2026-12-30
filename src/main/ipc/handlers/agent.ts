@@ -27,22 +27,30 @@ export function registerAgentHandlers(service: AgentService): void {
   });
 
   handle("agent:settings:get", ({ agentId }) => {
-    if (agentId !== "claude") {
-      throw new Error(t("agents.error.unsupportedEditSettings", { agentId }));
-    }
+    // 只有 Claude 有可编辑的本机配置视图；其它 Agent 返回 null 而不是抛错——
+    // 通用读取（模型选择器 / 上下文仪表 / 员工运行时）对每个 Agent 都会调，
+    // 抛错会在主进程日志里刷 "Error occurred in handler" 的无关异常栈。
+    if (agentId !== "claude") return null;
     return getClaudeSettingsView();
   });
 
   handle("agent:settings:save", ({ draft }) => saveClaudeSettings(draft));
 
-  /** 按当前 Base URL / API Key 拉取可用模型（仅 Claude 兼容端点） */
+  /** 按当前 Base URL / API Key 拉取可用模型（Claude 兼容端点）；其它 Agent 走 provider 自带模型目录 */
   handle(
     "agent:models:list",
     ({ agentId, baseUrl, apiKey, authMode, customHeaders }) => {
-      if (agentId !== "claude") {
+      if (agentId === "claude") {
+        return listClaudeModels(baseUrl, apiKey, authMode, customHeaders);
+      }
+      const provider = getProvider(agentId);
+      if (!provider) {
+        throw new Error(t("agents.error.unknownAgent", { agentId }));
+      }
+      if (!provider.listModels) {
         throw new Error(t("agents.error.unsupportedListModels", { agentId }));
       }
-      return listClaudeModels(baseUrl, apiKey, authMode, customHeaders);
+      return provider.listModels();
     },
   );
 
@@ -84,6 +92,15 @@ export function registerAgentHandlers(service: AgentService): void {
     if (!config?.configPath) return false;
 
     return revealPath(config.configPath);
+  });
+
+  /** 运行配置摘要（只读）：没有实现 describeRuntimeConfig 的 provider 返回空对象 */
+  handle("agent:runtimeConfig", ({ agentId }) => {
+    const provider = getProvider(agentId);
+    if (!provider) {
+      throw new Error(t("agents.error.unknownAgent", { agentId }));
+    }
+    return provider.describeRuntimeConfig?.() ?? {};
   });
 
   /**

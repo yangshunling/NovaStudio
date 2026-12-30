@@ -224,6 +224,10 @@ export interface ChatActions {
   consumePendingPrompt: () => string | null;
 
   // 内部
+  /** 该会话当前这一轮的回答者（群聊换人时更新；null 表示通用助手 / 默认回答者） */
+  getActiveEmployeeId: (sessionId: string) => string | null;
+  /** 该会话当前这一轮回答者的展示快照 */
+  getActiveEmployeeSnapshot: (sessionId: string) => GroupMemberSnapshot | null;
   _onEvent: (payload: { sessionId: string; event: AgentEvent }) => void;
   _onDone: (data: { sessionId: string }) => void;
   /** 中断的运行已真正收尾：复位运行态，但不自动消费暂存队列 */

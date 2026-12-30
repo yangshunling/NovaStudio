@@ -11,6 +11,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.action.refresh": "Обновить конфигурацию",
   "agents.action.reload": "Перезагрузить",
   "agents.status.notInstalled": "Не установлено",
+  "agents.status.detecting": "Проверка локальных агентов…",
   "agents.status.loading": "Загрузка…",
   "agents.status.saveFailedRetry": "Ошибка сохранения · Повторить",
   "agents.status.saving": "Сохранение…",
@@ -19,6 +20,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.list.installedWithVersion": "Установлено · {{version}}",
   "agents.list.installed": "Установлено",
   "agents.list.notInstalled": "Не установлено",
+  "agents.list.defaultBadge": "По умолчанию",
 
   // Пустое состояние / загрузка / ошибки
   "agents.empty.title": "Claude Code пока не обнаружен",
@@ -268,4 +270,23 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.invocation.effortFromSession": "Уровень усилия из настроек сессии: {{effort}} (не записывается в settings.json)",
 
   // Главный процесс: подписи полей конфигурации
+
+  // Страница только для чтения (локальной конфигурацией управляет сам агент)
+  "agents.readonly.versionMeta": "Версия {{version}}",
+  "agents.readonly.localTitle": "Локальная конфигурация",
+  "agents.readonly.desc": "{{name}} сам управляет моделями, учётными данными и разрешениями; Nova использует установленную локальную конфигурацию и показывает её здесь только для чтения.",
+  "agents.readonly.configPath": "Расположение конфигурации",
+  "agents.readonly.configNote": "Источник конфигурации",
+  "agents.readonly.capabilities": "Поддерживается",
+  "agents.readonly.capUnsupported": "Не поддерживается",
+  "agents.readonly.capResume": "Многоходовые сессии",
+  "agents.readonly.capSessionCleanup": "Очистка сессий",
+  "agents.readonly.capSkills": "Навыки",
+  "agents.readonly.capMcp": "MCP-серверы",
+  "agents.readonly.none": "Нет",
+  "agents.readonly.runtimeTitle": "Сводка рабочей конфигурации",
+  "agents.readonly.runtimeDesc": "Снимок локальной конфигурации, которую Nova использует при запуске этого агента (только чтение).",
+  "agents.readonly.runtimeLoading": "Загрузка рабочей конфигурации…",
+  "agents.readonly.runtimeEmpty": "Нет конфигурации для отображения.",
+  "agents.readonly.runtimeError": "Не удалось загрузить рабочую конфигурацию: {{error}}",
 };

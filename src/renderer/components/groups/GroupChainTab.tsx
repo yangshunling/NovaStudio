@@ -34,7 +34,7 @@ import type {
   Message,
 } from "@shared/types";
 import { cn } from "../../lib/cn";
-import { GROUP_ASSISTANT } from "../../lib/default-assistant";
+import { GROUP_ASSISTANT, groupAssistantName } from "../../lib/default-assistant";
 import { avatarInitialTone } from "../../lib/avatar-tone";
 import { useT, type TFunction } from "../../i18n";
 import { useChatStore } from "../../stores/chat";
@@ -439,6 +439,9 @@ export function GroupChainTab({ sessionId }: { sessionId: string }) {
   const group = useGroupsStore(
     (s) => s.groups.find((item) => item.id === groupId) ?? null,
   );
+  const chainAgents = useChatStore((s) => s.agents);
+  /** 协调者（通用助手）展示名随团队绑定的 Agent 执行器走 */
+  const coordinatorName = groupAssistantName(group?.agentId, chainAgents);
   const messages = useChatStore(
     (s) => s.messagesBySession[sessionId] ?? NO_MESSAGES,
   );
@@ -499,7 +502,7 @@ export function GroupChainTab({ sessionId }: { sessionId: string }) {
         enabled: member.enabled,
       })),
       assistant: {
-        name: GROUP_ASSISTANT.name,
+        name: coordinatorName,
         role: GROUP_ASSISTANT.role,
       },
       ...(lastUser.meta?.groupAssignment
@@ -508,7 +511,7 @@ export function GroupChainTab({ sessionId }: { sessionId: string }) {
       turns,
       running: streaming || routingUserMessageId === lastUser.id,
     });
-  }, [sessionId, lastUser, messages, group, streaming, routingUserMessageId]);
+  }, [sessionId, lastUser, messages, group, streaming, routingUserMessageId, coordinatorName]);
 
   /**
    * 实时快照只在属于当前最新用户消息时采用：
@@ -529,11 +532,11 @@ export function GroupChainTab({ sessionId }: { sessionId: string }) {
     () =>
       snapshot
         ? buildGroupChainTree(snapshot, {
-            name: GROUP_ASSISTANT.name,
+            name: coordinatorName,
             role: GROUP_ASSISTANT.role,
           })
         : [],
-    [snapshot],
+    [snapshot, coordinatorName],
   );
   const layout = useMemo(
     () => (snapshot ? layoutChainTree(tree) : null),

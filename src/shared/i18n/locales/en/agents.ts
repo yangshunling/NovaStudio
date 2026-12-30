@@ -11,6 +11,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.action.refresh": "Refresh configuration",
   "agents.action.reload": "Reload",
   "agents.status.notInstalled": "Not installed",
+  "agents.status.detecting": "Detecting local agents…",
   "agents.status.loading": "Loading…",
   "agents.status.saveFailedRetry": "Save failed · Retry",
   "agents.status.saving": "Saving…",
@@ -19,6 +20,7 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.list.installedWithVersion": "Installed · {{version}}",
   "agents.list.installed": "Installed",
   "agents.list.notInstalled": "Not installed",
+  "agents.list.defaultBadge": "Default",
 
   // Empty / loading / errors
   "agents.empty.title": "No Claude Code detected yet",
@@ -268,4 +270,23 @@ export const agents: Record<keyof typeof zh, string> = {
   "agents.invocation.effortFromSession": "Effort level from session config: {{effort}} (not written back to settings.json)",
 
   // Main process: config field labels
+
+  // Read-only agent info page (local config managed by the agent itself)
+  "agents.readonly.versionMeta": "Version {{version}}",
+  "agents.readonly.localTitle": "Local configuration",
+  "agents.readonly.desc": "{{name}} manages its own models, credentials, and permissions; Nova reuses the installed local configuration and only shows it read-only here.",
+  "agents.readonly.configPath": "Config location",
+  "agents.readonly.configNote": "Config source",
+  "agents.readonly.capabilities": "Supported",
+  "agents.readonly.capUnsupported": "Unsupported",
+  "agents.readonly.capResume": "Multi-turn sessions",
+  "agents.readonly.capSessionCleanup": "Session cleanup",
+  "agents.readonly.capSkills": "Skills",
+  "agents.readonly.capMcp": "MCP servers",
+  "agents.readonly.none": "None",
+  "agents.readonly.runtimeTitle": "Runtime config snapshot",
+  "agents.readonly.runtimeDesc": "Read-only snapshot of the local configuration Nova uses when driving this agent.",
+  "agents.readonly.runtimeLoading": "Loading runtime config…",
+  "agents.readonly.runtimeEmpty": "No runtime configuration to show.",
+  "agents.readonly.runtimeError": "Failed to load runtime config: {{error}}",
 };

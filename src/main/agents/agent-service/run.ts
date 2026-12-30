@@ -52,8 +52,10 @@ export async function run(
     return failed(t("agents.error.sessionBusy"));
   }
 
-  const provider = getProvider(session.agentId);
-  if (!provider) return failed(t("agents.error.unknownAgent", { agentId: session.agentId }));
+  // 本轮执行器：调用方覆盖（团队员工的子 Agent 执行器）优先，缺省取会话绑定
+  const agentId = params.agentId?.trim() || session.agentId;
+  const provider = getProvider(agentId);
+  if (!provider) return failed(t("agents.error.unknownAgent", { agentId }));
 
   /*
    * 同步占位：从下面的第一个 await 开始，直到 provider.start 返回把
@@ -79,10 +81,11 @@ export async function run(
      * 模型解析顺序：调用方显式覆盖 → 会话记录 → 不传。
      * 不传时由 CLI 读取本机 settings.json，保持「改全局默认影响未显式
      * 选过模型的会话」这一预期。
+     *
      */
     const model = params.model?.trim() || session.model?.trim() || undefined;
     /*
-     * 推理档位解析顺序与模型一致：调用方显式覆盖 → 会话记录 → 不传。
+     * 推理档位解析顺序与模型一致：调用方显式覆盖（如员工运行时定义）→ 会话记录 → 不传。
      * 不传时由 CLI 读取 settings.json 的 effortLevel 或模型推荐档位。
      */
     const effort = params.effort?.trim() || session.effortLevel?.trim() || undefined;

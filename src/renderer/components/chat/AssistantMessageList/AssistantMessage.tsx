@@ -5,7 +5,8 @@ import type {
   GroupMemberSnapshot,
 } from "@shared/types";
 import { selectEffectiveAgentId, useChatStore } from "../../../stores/chat";
-import { GROUP_ASSISTANT } from "../../../lib/default-assistant";
+import { useGroupsStore } from "../../../stores/groups";
+import { GROUP_ASSISTANT, groupAssistantName } from "../../../lib/default-assistant";
 import { useGroupMemberResolver } from "../../../hooks/useGroupMemberResolver";
 import { useGroupMentionNames } from "../../../hooks/useGroupMentionNames";
 import { RolePill } from "../../ui/RolePill";
@@ -90,6 +91,22 @@ export function AssistantMessage() {
     return value && typeof value === "object" ? value : undefined;
   });
   /*
+   * assistant-ui 在「运行中且最后一条不是助手消息」时会自动注入一条空的乐观
+   * 占位消息（metadata.custom 为空、无 employeeId），用来承接运行态。
+   * 它发生在发送后、目标员工第一个事件到达前的准备窗口里：群聊若按「无
+   * employeeId」回退到协调者，会先闪一下 Claude / 通用助手。这里改用本轮
+   * 发送时已确定的回答者（@ 的目标员工；null 才是通用助手 / 默认回答者）。
+   */
+  const optimistic = useAuiState((s) => s.message.metadata.isOptimistic === true);
+  const activeEmployeeId = useChatStore((s) =>
+    s.currentSessionId ? s.getActiveEmployeeId(s.currentSessionId) : null,
+  );
+  const activeEmployeeSnapshot = useChatStore((s) =>
+    s.currentSessionId ? s.getActiveEmployeeSnapshot(s.currentSessionId) : null,
+  );
+  const effectiveEmployeeId = optimistic ? activeEmployeeId : messageEmployeeId;
+  const effectiveSnapshot = optimistic ? activeEmployeeSnapshot : actorSnapshot;
+  /*
    * 用消息级状态而不是某个 part 的状态：思考 / 调工具 / 写正文都算「在跑」。
    * 挂在 part 上时，只要当前正在产出思考块，正文 part 就处于完成态，
    * 提示语会时隐时现。消息级状态在整个回复结束前一直为 running。
@@ -105,12 +122,20 @@ export function AssistantMessage() {
   });
   /** 群聊里给每条回复标出发言者姓名（IM 式身份标识） */
   const { isGroupChat, groupId: currentGroupId } = useChatThread();
+  /** 协调者（通用助手）展示名随团队绑定的 Agent 执行器走 */
+  const groupAgents = useChatStore((s) => s.agents);
+  const currentGroup = useGroupsStore((s) =>
+    currentGroupId
+      ? s.groups.find((group) => group.id === currentGroupId)
+      : undefined,
+  );
+  const coordinatorName = groupAssistantName(currentGroup?.agentId, groupAgents);
   /** 正文高亮 @成员 用的姓名清单（含群聊固定成员 Claude，按姓名长度排序由插件处理） */
   const mentionNames = useGroupMentionNames(isGroupChat, currentGroupId);
   const member = useMemo(() => {
-    if (!isGroupChat || !messageEmployeeId) return null;
-    return resolveMember(messageEmployeeId, actorSnapshot);
-  }, [isGroupChat, messageEmployeeId, actorSnapshot, resolveMember]);
+    if (!isGroupChat || !effectiveEmployeeId) return null;
+    return resolveMember(effectiveEmployeeId, effectiveSnapshot);
+  }, [isGroupChat, effectiveEmployeeId, effectiveSnapshot, resolveMember]);
   const employee =
     member?.status === "resolved"
       ? { name: member.name, role: member.role, avatar: member.avatar }
@@ -122,7 +147,7 @@ export function AssistantMessage() {
         ? t("chat.employee.loading")
         : member?.status === "missing"
           ? t("chat.employee.removed")
-          : GROUP_ASSISTANT.name;
+          : coordinatorName;
   const responderRole =
     member?.status === "resolved"
       ? member.role
@@ -180,7 +205,7 @@ export function AssistantMessage() {
           employee={employee}
           className="ui-chat-avatar-left"
         />
-      ) : isGroupChat && messageEmployeeId ? (
+      ) : isGroupChat && effectiveEmployeeId ? (
         <EmployeeChatAvatar
           employee={{ name: "", avatar: null }}
           className="ui-chat-avatar-left"

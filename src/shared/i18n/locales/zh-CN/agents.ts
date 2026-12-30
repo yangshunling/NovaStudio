@@ -9,6 +9,7 @@ export const agents = {
   "agents.action.refresh": "刷新配置",
   "agents.action.reload": "重新读取",
   "agents.status.notInstalled": "未安装",
+  "agents.status.detecting": "正在检测本机 Agent…",
   "agents.status.loading": "读取中…",
   "agents.status.saveFailedRetry": "保存失败 · 重试",
   "agents.status.saving": "保存中…",
@@ -17,6 +18,7 @@ export const agents = {
   "agents.list.installedWithVersion": "已安装 · {{version}}",
   "agents.list.installed": "已安装",
   "agents.list.notInstalled": "未安装",
+  "agents.list.defaultBadge": "默认",
 
   // 空状态 / 加载 / 错误
   "agents.empty.title": "尚未检测到 Claude Code",
@@ -266,4 +268,23 @@ export const agents = {
   "agents.invocation.effortFromSession": "推理档位来自会话配置：{{effort}}（不写回 settings.json）",
 
   // 主进程：配置字段标签
+
+  // 只读 Agent 信息页（本机配置由 Agent 自身管理）
+  "agents.readonly.versionMeta": "版本 {{version}}",
+  "agents.readonly.localTitle": "本机配置",
+  "agents.readonly.desc": "{{name}} 的模型、凭证与权限由它自身管理；Nova 直接复用本机已安装的配置，此处仅只读展示。",
+  "agents.readonly.configPath": "配置位置",
+  "agents.readonly.configNote": "配置来源",
+  "agents.readonly.capabilities": "已支持能力",
+  "agents.readonly.capUnsupported": "暂不支持",
+  "agents.readonly.capResume": "多轮会话",
+  "agents.readonly.capSessionCleanup": "会话清理",
+  "agents.readonly.capSkills": "技能",
+  "agents.readonly.capMcp": "MCP 服务",
+  "agents.readonly.none": "无",
+  "agents.readonly.runtimeTitle": "运行配置摘要",
+  "agents.readonly.runtimeDesc": "Nova 驱动该 Agent 时实际使用的本机配置快照（只读）。",
+  "agents.readonly.runtimeLoading": "正在读取运行配置…",
+  "agents.readonly.runtimeEmpty": "没有可展示的运行配置。",
+  "agents.readonly.runtimeError": "读取运行配置失败：{{error}}",
 } as const;
