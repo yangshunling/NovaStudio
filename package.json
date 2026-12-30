@@ -95,7 +95,6 @@
       "!node_modules/node-pty/third_party/**",
       "!node_modules/node-pty/src/**",
       "!node_modules/node-pty/scripts/**",
-      "!node_modules/node-pty/prebuilds/win32-arm64/**",
       "!node_modules/node-pty/lib/**/*.map",
       "!node_modules/node-pty/lib/**/*.test.js",
       "!node_modules/@file-viewer/assets-standard/dist/**",

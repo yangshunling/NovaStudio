@@ -16,7 +16,7 @@
 
 <h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>下載 Nova Studio</ins></a></h3>
 
-<p align="center">Windows x64 · macOS（Intel 與 Apple 晶片）· Linux（AppImage / deb）</p>
+<p align="center">Windows（x64 與 ARM64）· macOS（Intel 與 Apple 晶片）· Linux（x64 與 ARM64，AppImage / deb）</p>
 
 <p align="center">
   <a href="../../resources/preview/封面.png"><img src="../../resources/preview/封面.png" alt="Nova Studio 品牌封面：一個視窗，管理你的整個 AI 數位團隊" width="100%" /></a>

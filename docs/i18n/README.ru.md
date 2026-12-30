@@ -16,7 +16,7 @@
 
 <h3 align="center"><a href="https://github.com/yangshunling/NovaStudio/releases"><ins>Скачать Nova Studio</ins></a></h3>
 
-<p align="center">Windows x64 · macOS (Intel и Apple Silicon) · Linux (AppImage / deb)</p>
+<p align="center">Windows (x64 и ARM64) · macOS (Intel и Apple Silicon) · Linux (x64 и ARM64, AppImage / deb)</p>
 
 <p align="center">
   <a href="../../resources/preview/封面.png"><img src="../../resources/preview/封面.png" alt="Обложка Nova Studio: одно окно для всей вашей цифровой команды ИИ" width="100%" /></a>

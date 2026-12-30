@@ -4,9 +4,9 @@ name: Release
 #   1. 推 tag：       git tag v0.10.0 && git push origin v0.10.0
 #   2. 仓库页面 → Actions → Release → Run workflow
 #
-# 三个平台各自在原生 runner 上构建（原生模块靠各自的工具链编译），
+# 各平台（及架构）分别构建，原生模块靠对应平台工具链编译 / 预编译包，
 # 构建完把产物传成 artifact，最后由一个 Ubuntu job 统一发布，
-# 避免三个 job 同时创建 Release 时互相打架。
+# 避免多个 job 同时创建 Release 时互相打架。
 
 on:
   push:
@@ -24,21 +24,31 @@ concurrency:
 
 jobs:
   build:
-    name: 打包 ${{ matrix.platform }}
+    name: 打包 ${{ matrix.artifact }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
+          # Windows x64 / arm64 必须在同一次 electron-builder 调用里产出：
+          # 两个架构的安装包会合并进同一份 latest.yml（electron-updater 按
+          # 文件名里的架构选择下载目标）；拆成两个 job 会互相覆盖 latest.yml。
           - os: windows-latest
             platform: win
-            arch: --x64
-            artifact: windows-x64
+            arch: --x64 --arm64
+            artifact: windows
           - os: ubuntu-latest
             platform: linux
             arch: --x64
             artifact: linux-x64
+          # Linux arm64 需在原生 arm runner 上构建（node-pty 无 linux 预编译，
+          # 需本机工具链从源码编译）；更新元数据按架构拆分为
+          # latest-linux-arm64.yml，与 x64 的 latest-linux.yml 互不覆盖。
+          - os: ubuntu-24.04-arm
+            platform: linux
+            arch: --arm64
+            artifact: linux-arm64
           - os: macos-latest
             platform: mac
             arch: --x64 --arm64
