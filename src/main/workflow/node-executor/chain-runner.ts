@@ -60,15 +60,15 @@ export async function runChain(
         1,
       );
       await ensureDir(attemptDir);
-      return failedAttempt(
-        errorMessage(err),
-        false,
-        null,
+      return failedAttempt({
+        error: errorMessage(err),
+        canceled: false,
+        sessionId: null,
         attemptDir,
-        join(attemptDir, "execution.md"),
-        join(attemptDir, "result.md"),
-        1,
-      );
+        inputPath: join(attemptDir, "execution.md"),
+        outputPath: join(attemptDir, "result.md"),
+        round: 1,
+      });
     }
 
     let round = 1;
@@ -189,16 +189,16 @@ export async function runChain(
           finishedAt: lastOutcome.finishedAt,
         };
       }
-      return failedAttempt(
-        err.message,
-        false,
-        null,
-        "",
-        "",
-        "",
-        1,
-        lastFinishedAt,
-      );
+      return failedAttempt({
+        error: err.message,
+        canceled: false,
+        sessionId: null,
+        attemptDir: "",
+        inputPath: "",
+        outputPath: "",
+        round: 1,
+        finishedAt: lastFinishedAt,
+      });
     }
     throw err;
   } finally {

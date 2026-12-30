@@ -52,7 +52,9 @@
    * micro / caption 设下限，避免小基准字号产出 9px / 10px 这类不可读字号。 */
   --c-font-size-micro: max(10px, calc(var(--c-font-size) - 3px));
   --c-font-size-caption: max(11px, calc(var(--c-font-size) - 2px));
-  --c-font-size-meta: calc(var(--c-font-size) - 1px);
+  /* meta 设为不低于 12px：note / label 是最常用的信息层级，11px 在
+   * 12px 基准下过小，再叠加弱化色会明显低于4.5:1 可读性。 */
+  --c-font-size-meta: max(12px, calc(var(--c-font-size) - 1px));
   --c-font-size-body: var(--c-font-size);
   --c-font-size-body-lg: calc(var(--c-font-size) + 1px);
   --c-font-size-title: calc(var(--c-font-size) + 2px);
@@ -88,6 +90,7 @@
   /* 边框 */
   --color-border: var(--c-border);
   --color-border-strong: var(--c-border-strong);
+  --color-control-border: var(--c-control-border);
 
   /* 文本 */
   --color-text: var(--c-text);
@@ -316,6 +319,17 @@ body {
   [role="menuitem"],
   [tabindex]:not([tabindex="-1"])
 ):focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+/*
+ * 统一焦点环原语：与上面的全局兜底同一套（2px 强调色 + 2px 偏移）。
+ * 组件若用过 outline-none 清掉默认描边，请改用本类而不是自写
+ * focus-visible:ring-2 ring-accent/40 —— 40% 透明度在四套皮肤上对比度
+ * 只有 1.8–2.5:1，键盘用户几乎看不到焦点。
+ */
+.ui-focus-ring:focus-visible {
   outline: 2px solid var(--c-accent);
   outline-offset: 2px;
 }
@@ -577,6 +591,16 @@ select.ui-ring:focus,
 /* 悬停描边微微加深，提前预告「这里可以输入 / 展开」；聚焦态由上方规则接管 */
 .ui-ring:hover:not(:focus):not(:focus-within) {
   border-color: var(--c-border-strong);
+}
+
+/* 表单控件（原生输入 / 下拉触发器 / 含输入的外壳）用对比度 ≥ 3:1 的控件描边，
+ * 避免空输入框与背景融成一片；装饰性的 ui-ring 面板仍用 --c-ring-border。 */
+input.ui-ring,
+textarea.ui-ring,
+select.ui-ring,
+.ui-ring[role="combobox"],
+.ui-ring:has(> input, > textarea, > select) {
+  border-color: var(--c-control-border, var(--c-ring-border));
 }
 
 /* ============================================================================
@@ -1272,7 +1296,7 @@ select.ui-ring {
   margin-block: var(--c-page-inset, 0);
   margin-inline-end: var(--c-page-inset, 0);
 }
-@media (max-width: 1400px) {
+@media (max-width: 1023px) {
   .ui-workspace-dock {
     margin: 0;
     top: var(--nova-workspace-dock-top, 0);
@@ -1285,7 +1309,7 @@ select.ui-ring {
  * 让「正在输入」的状态一眼可辨，又不打断周围的留白。 */
 .ui-composer {
   background: var(--c-input-bg);
-  border: 1px solid var(--c-input-border);
+  border: 1px solid var(--c-control-border, var(--c-input-border));
   box-shadow:
     var(--c-shadow-sm),
     inset 0 1px 0 var(--c-bevel-highlight, transparent);
@@ -1745,17 +1769,6 @@ select.ui-ring {
     transform: translateX(0);
   }
 }
-@keyframes ui-drawer-left-in {
-  from {
-    opacity: 0.6;
-    transform: translateX(-24px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
 /* backwards：延迟期间保持起始态，播完交还给普通样式，
  * 否则 fill-mode 会一直锁住 transform，卡片 hover 上浮就失效了。 */
 .ui-stagger > * {
@@ -1967,18 +1980,6 @@ select.ui-ring {
 .ui-dropdown[data-state="closed"] {
   animation: ui-dropdown-out var(--c-motion-fast) var(--c-ease-in) forwards;
 }
-.ui-drawer-left[data-state="open"] {
-  animation: ui-drawer-left-in var(--c-motion-base) var(--c-ease-out) backwards;
-}
-.ui-drawer-left[data-state="closed"] {
-  animation: ui-drawer-left-out var(--c-motion-fast) var(--c-ease-in) forwards;
-}
-@keyframes ui-drawer-left-out {
-  to {
-    opacity: 0;
-    transform: translateX(-12px);
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .ui-overlay[data-state="open"],
@@ -1987,8 +1988,6 @@ select.ui-ring {
   .ui-modal-panel[data-state="closed"],
   .ui-drawer-panel[data-state="open"],
   .ui-drawer-panel[data-state="closed"],
-  .ui-drawer-left[data-state="open"],
-  .ui-drawer-left[data-state="closed"],
   .ui-dropdown[data-state="open"],
   .ui-dropdown[data-state="closed"] {
     animation: none;

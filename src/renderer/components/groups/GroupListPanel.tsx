@@ -87,6 +87,7 @@ export function GroupListPanel({
   const deleteGroup = useGroupsStore((s) => s.deleteGroup);
   const setGroupPinned = useGroupsStore((s) => s.setGroupPinned);
   const streamingBySession = useChatStore((s) => s.streamingBySession);
+  const sessions = useChatStore((s) => s.sessions);
   const agents = useChatStore((s) => s.agents);
 
   const [query, setQuery] = useState("");
@@ -291,9 +292,11 @@ export function GroupListPanel({
                   </div>
                   <div className="space-y-0.5">
                     {section.items.map((group) => {
-                      const running = Boolean(
-                        streamingBySession[group.session.id],
+                      const sessionId = group.session.id;
+                      const liveSession = sessions.find(
+                        (item) => item.id === sessionId,
                       );
+                      const running = Boolean(streamingBySession[sessionId]);
                       const subtitle =
                         group.lastMessage ||
                         t("groups.list.memberSummary", {
@@ -302,7 +305,7 @@ export function GroupListPanel({
                       return (
                         <ListItem
                           key={group.id}
-                          active={currentSessionId === group.session.id}
+                          active={currentSessionId === sessionId}
                           leading={
                             <GroupAvatarGrid
                               members={group.members}
@@ -350,7 +353,10 @@ export function GroupListPanel({
                                 </span>
                               ) : (
                                 <span className="shrink-0 ui-type-sub tabular-nums text-text-muted">
-                                  {formatHm(group.session.updatedAt)}
+                                  {formatHm(
+                                    liveSession?.updatedAt ??
+                                      group.session.updatedAt,
+                                  )}
                                 </span>
                               )}
                             </span>

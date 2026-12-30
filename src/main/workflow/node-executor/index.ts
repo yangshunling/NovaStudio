@@ -11,6 +11,10 @@
  * 避免 runner / node-executor 之间形成循环依赖。
  */
 
-export { effectiveMaxRetries, nodeRunOf } from "./attempt-helpers";
-export { createNodeExecutor } from "./executor";
-export type { ActiveRun, NodeExecutor } from "./types";
+export {
+  effectiveMaxRetries,
+  effectiveMaxRevisions,
+  nodeRunOf,
+} from "./attempt-helpers";
+export { executeNode } from "./execute-node";
+export type { ActiveRun, NodeExecutorDeps } from "./types";

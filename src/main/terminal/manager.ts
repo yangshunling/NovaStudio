@@ -10,7 +10,8 @@
  */
 
 import { existsSync, statSync } from "node:fs";
-import * as pty from "node-pty";
+import type * as pty from "node-pty";
+import { loadNodePty } from "../native-pty";
 import type { TerminalCreateResult } from "../../shared/types";
 import type { Emit } from "../../shared/contracts/ipc";
 import { clamp } from "../../shared/math";
@@ -113,7 +114,7 @@ export function createTerminalManager(emit: Emit): TerminalManager {
     }
 
     const shell = resolveShell();
-    const proc = pty.spawn(shell.file, shell.args, {
+    const proc = loadNodePty().spawn(shell.file, shell.args, {
       name: "xterm-256color",
       cols: clampDimension(cols, 80),
       rows: clampDimension(rows, 24),

@@ -20,7 +20,7 @@ type TextButtonSize = "xs" | "sm";
 const TONE_CLASS: Record<TextButtonTone, string> = {
   muted: "text-text-muted hover:bg-surface-hover hover:text-text",
   accent: "text-accent hover:bg-surface-hover",
-  error: "text-error/80 hover:bg-error/10 hover:text-error",
+  error: "text-error hover:bg-error/10 hover:text-error",
   /** 不附带文字色与悬停底色，由调用方通过 className 完全接管 */
   plain: "",
 };

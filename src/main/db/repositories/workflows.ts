@@ -7,8 +7,11 @@
 import { randomUUID } from "crypto";
 import type { DbContext } from "../context";
 import type { Workflow, WorkflowDraft, WorkflowGraph, WorkflowNode } from "../../../shared/types";
-import { clamp } from "../../../shared/math";
 import { parseJsonSafe } from "../../../shared/json";
+import {
+  normalizeMaxRetries,
+  normalizeMaxRevisions,
+} from "../../../shared/workflow-config";
 import { t } from "../../i18n";
 
 // ============================================================================
@@ -51,14 +54,8 @@ function normalizeWorkflowNode(raw: any, index: number): WorkflowNode {
             ? config.prompt
             : "",
       failureStrategy,
-      maxRetries:
-        typeof config.maxRetries === "number" && config.maxRetries > 0
-          ? Math.min(5, Math.round(config.maxRetries))
-          : 1,
-      maxRevisions:
-        typeof config.maxRevisions === "number"
-          ? clamp(Math.round(config.maxRevisions), 0, 3)
-          : 1,
+      maxRetries: normalizeMaxRetries(config.maxRetries),
+      maxRevisions: normalizeMaxRevisions(config.maxRevisions),
       reviewMode: config.reviewMode === "manual" ? "manual" : "auto",
     },
   };

@@ -1,0 +1,196 @@
+/**
+ * Nova · 暖白画册（nova-warm-alabaster）
+ *
+ * 复刻 Obsidian Prism 的 Classic 浅色皮肤「Warm Alabaster」：
+ * 米白纸面画布、纯白卡片、赤陶红强调色、画册式柔光。
+ *
+ * 形状语言与其余三套一致（见 _prism-shape.css），区别在暖色材质：
+ * - 画布 #f6f4ee / 侧栏 #ebe6dc / 卡片纯白 #ffffff / 第三阶 #e5e0d3，
+ *   暖调来自纸面而非染色，卡片保持纯白；
+ * - 强调色赤陶红 #c96442，白字对比仅 3.90:1，沿用 Nova 约定改深色前景
+ *   #181715（4.59:1）；
+ * - 阴影是 Prism 的暖棕双层柔光（接触影 + 远景深 + 0 1px 描边）；
+ * - 用户气泡用宣纸米色 #efece2，全站唯一的暖色区；
+ * - 顶缘 specular 96% 纯白高光 + 176deg 画册柔光扫过纸面。
+ *
+ * 配色取自 Obsidian Prism 的 Warm Alabaster 设计 token；
+ * 为满足 Nova 契约（muted / faint ≥ 4.5:1、控件描边 ≥ 3:1、语义色可读）
+ * 对 control-border、success、warning、danger 做了加深校准。
+ */
+
+@import "../_base.css";
+@import "../_prism-shape.css";
+
+[data-theme="nova-warm-alabaster"] {
+  /* === 画布与表面：米白纸面 + 纯白卡片 === */
+  --c-bg: #f6f4ee;
+  --c-surface: #ffffff;
+  --c-surface-2: #f1eee5;
+  --c-surface-3: #e5e0d3;
+  --c-surface-hover: rgba(42, 32, 20, 0.045);
+  --c-surface-active: rgba(42, 32, 20, 0.08);
+
+  /* === 玻璃：暖白半透明浮层（模糊参数同共享形状层，皮肤块内重复声明以满足契约校验） === */
+  --c-glass-bg: rgba(255, 255, 255, 0.88);
+  --c-glass-filter: blur(20px) saturate(150%);
+  --c-glass-strong-bg: rgba(255, 255, 255, 0.97);
+  --c-glass-strong-filter: blur(28px) saturate(150%);
+
+  /* === 边框：暖棕 12% 发丝线 === */
+  --c-border: rgba(42, 32, 20, 0.12);
+  --c-border-strong: rgba(42, 32, 20, 0.2);
+  /* 控件描边：对白底 4.02:1 / 对第二阶表面 3.46:1 */
+  --c-control-border: #857e72;
+
+  /* === 文本 === */
+  --c-text: #181715;
+  --c-text-secondary: #3c3934;
+  /* muted / faint 在四阶表面上对比度均 ≥ 4.5:1（WCAG AA） */
+  --c-text-muted: #625d54;
+  --c-text-faint: #59544b;
+  --c-placeholder: #6d665c;
+
+  /* === 强调色：赤陶红 ===
+   * 白字配 #c96442 仅 3.90:1，按 Nova 约定改深色字（4.59:1）。 */
+  --c-accent: #c96442;
+  --c-accent-hover: #b04e2d;
+  --c-accent-foreground: #181715;
+  --c-accent-soft: rgba(201, 100, 66, 0.11);
+  --c-selection-bg: rgba(201, 100, 66, 0.18);
+
+  /* === 语义色：暖底按 4.5:1 校准 ===
+   * Prism 原 warning #b46d1e 在纸面上仅 3.71:1，danger #c44e47 在
+   * 第三阶表面 3.52:1，均加深一档。 */
+  --c-error: #b83a34;
+  --c-error-bg: rgba(196, 78, 71, 0.11);
+  --c-success: #236647;
+  --c-warning: #8a5210;
+  --c-warning-bg: rgba(180, 109, 30, 0.12);
+  --c-scrim: rgba(28, 24, 18, 0.42);
+  --c-on-scrim: #ffffff;
+  --c-btn-danger-text: #ffffff;
+  --c-diff-add: #236647;
+  --c-diff-add-bg: rgba(44, 122, 86, 0.12);
+  --c-diff-del: #b03a35;
+  --c-diff-del-bg: rgba(196, 78, 71, 0.11);
+
+  /* === 图表：用量统计系列色 ===
+   * 取 Prism 的池色（赤陶 / 松绿 / 赭黄）加鸢尾紫作输出区分色。 */
+  --c-chart-cache-read: #c96442;
+  --c-chart-input: #2c7a56;
+  --c-chart-cache-write: #b07428;
+  --c-chart-output: #6a3fb5;
+  --c-chart-ink: #ffffff;
+
+  /* === 用户气泡：宣纸米色，全站唯一的暖色区 === */
+  --c-bubble-user: #efece2;
+  --c-bubble-user-text: #181715;
+  --c-bubble-border: #d9d1c4;
+  --c-bubble-shadow: 0 1px 3px rgba(42, 32, 20, 0.06),
+    0 8px 22px -6px rgba(68, 52, 32, 0.1), 0 0 0 1px rgba(42, 32, 20, 0.075);
+
+  /* === 输入框：纯白，聚焦时赤陶红描边 === */
+  --c-input-bg: #ffffff;
+  --c-input-border: #e2dbcf;
+  --c-input-border-focus: #c96442;
+
+  /* === 滚动条 === */
+  --c-scrollbar: rgba(42, 32, 20, 0.18);
+  --c-scrollbar-hover: #c96442;
+
+  /* === 阴影：暖棕双层柔光 + 纸面描边 === */
+  --c-shadow: 0 18px 42px -10px rgba(68, 52, 32, 0.15),
+    0 3px 8px rgba(42, 32, 20, 0.07), 0 0 0 1px rgba(42, 32, 20, 0.1);
+  --c-shadow-sm: 0 1px 3px rgba(42, 32, 20, 0.06),
+    0 0 0 1px rgba(42, 32, 20, 0.08);
+
+  /* === 材质：96% 纯白顶缘高光 + 浅灰内凹 === */
+  --c-bevel-highlight: rgba(255, 255, 255, 0.96);
+  --c-bevel-shadow: rgba(42, 32, 20, 0.06);
+  --c-raised-shadow: 0 1px 3px rgba(42, 32, 20, 0.06),
+    0 10px 26px -6px rgba(68, 52, 32, 0.1), 0 0 0 1px rgba(42, 32, 20, 0.08);
+  --c-inset-shadow: inset 0 1px 0 rgba(28, 30, 40, 0.06),
+    inset 0 2px 5px -2px rgba(28, 30, 40, 0.1);
+
+  /* === 板材：172deg 白色斜光 + 暖白渐变 === */
+  --c-card-gradient: linear-gradient(172deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0) 40%),
+    linear-gradient(180deg, #ffffff 0%, #fbf9f4 100%);
+  --c-panel-gradient: linear-gradient(180deg, #fbf9f4 0%, #f6f4ee 100%);
+  --c-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 3px 8px rgba(42, 32, 20, 0.07), 0 18px 42px -10px rgba(68, 52, 32, 0.15);
+  --c-sidebar-glow: radial-gradient(120% 60% at 50% 0%, rgba(201, 100, 66, 0.06), transparent 62%);
+
+  /* === 选中态 === */
+  --c-sel-top: rgba(201, 100, 66, 0.18);
+  --c-sel-bottom: rgba(201, 100, 66, 0.18);
+
+  /* === 主体纸面：米白纸面 + 176deg 画册柔光，内缩 8px === */
+  --c-page-bg: linear-gradient(176deg, rgba(255, 255, 255, 0.97) 0%, rgba(250, 246, 238, 0.58) 100%),
+    linear-gradient(180deg, #f6f4ee 0%, #f2efe7 100%);
+  --c-page-shadow: inset 0 0 0 1px rgba(42, 32, 20, 0.1),
+    inset 0 1px 0 #fffdf9, 0 18px 42px -10px rgba(68, 52, 32, 0.15),
+    0 3px 8px rgba(42, 32, 20, 0.06);
+  --c-page-inset: 8px;
+
+  /* === 字体：入口标题收紧字距（同共享形状层） === */
+  --c-display-tracking: -0.024em;
+
+  /* === 主按钮：赤陶红渐变，深色字 === */
+  --c-btn-primary-bg: linear-gradient(180deg, #d9795a 0%, #c96442 55%, #cd6a48 100%);
+  --c-btn-primary-border: #c96442;
+  --c-btn-primary-text: #181715;
+  --c-btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 1px 2px rgba(42, 32, 20, 0.12), 0 6px 16px rgba(201, 100, 66, 0.22);
+
+  /* === 次级按钮 === */
+  --c-btn-ghost-border: #dcd5c8;
+  --c-btn-ghost-text: #3c3934;
+  --c-btn-ghost-hover-text: #181715;
+  --c-btn-ghost-hover-border: #b6ad9d;
+  --c-btn-ghost-hover-bg: rgba(42, 32, 20, 0.05);
+
+  /* === 圆形图标按钮 === */
+
+  /* === 描边芯片 === */
+  --c-ring-border: #e0dacd;
+  --c-ring-shadow: none;
+
+  /* === 侧栏：暖灰米白底 === */
+  --c-sidebar-bg: #ebe6dc;
+  --c-sidebar-texture: none;
+
+  /* === 列表侧栏 === */
+  --c-panel-bg: #f1eee5;
+
+  /* === 历史回放进度条 === */
+  --c-progress-height: 2px;
+  --c-progress-track: #e5e0d3;
+  --c-progress-fill: #c96442;
+  --c-progress-glow: none;
+
+  /* === Agent 标识色：暖调浅底按 4.5:1 校准 === */
+  --c-agent-amber: #8a5a10;
+  --c-agent-violet: #5a3fb8;
+  --c-agent-sky: #1f5f8b;
+  --c-agent-teal: #1a6b64;
+  --c-agent-rose: #a2314f;
+  --c-agent-lime: #566b14;
+
+  /* === Git 状态色：固定语义，浅底可读版 === */
+  --c-git-added: #236647;
+  --c-git-modified: #8a5210;
+  --c-git-deleted: #b03a35;
+  --c-git-renamed: #1f5f9e;
+  --c-git-copied: #0f766e;
+  --c-git-conflicted: #b03a35;
+
+  /* === 分区色 === */
+  --c-hue-teal: #0f766e;
+  --c-hue-amber: #8a5210;
+  --c-hue-rose: #b22f4c;
+  --c-hue-moss: #566f10;
+  --c-hue-sky: #1d5f96;
+
+  /* 焦点环：一圈低透明度赤陶红 */
+  --c-glow: 0 0 0 3px rgba(201, 100, 66, 0.2);
+}

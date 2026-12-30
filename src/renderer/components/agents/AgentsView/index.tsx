@@ -55,8 +55,6 @@ export function AgentsView() {
   const t = useT();
   const agents = useChatStore((state) => state.agents);
   const detectAgents = useChatStore((state) => state.detectAgents);
-  const selectedAgentId = useChatStore((state) => state.selectedAgentId);
-  const selectAgent = useChatStore((state) => state.selectAgent);
 
   const [selectedId, setSelectedId] = useState<string>("");
   const [settings, setSettings] = useState<AgentSettingsView | null>(null);
@@ -257,32 +255,6 @@ export function AgentsView() {
     }
   };
 
-  /**
-   * 「默认 Agent」开关：
-   * - 打开：把选中的 Agent 设为默认执行器（写 defaultAgent）；
-   * - 关闭：清空默认，回退「Agent 配置列表第一个已安装的 Agent」。
-   * 同一份设置驱动：数字员工（子 Agent）未指定执行器时的执行器、工作流节点
-   * 默认执行器、Issues 执行人兜底，以及聊天新会话的初始选中项。
-   */
-  const handleToggleDefault = useCallback(
-    async (checked: boolean) => {
-      if (!selected) return;
-      if (checked) {
-        selectAgent(selected.id);
-        return;
-      }
-      try {
-        await ipc.setSettings({ defaultAgent: "" });
-        const fallback =
-          agents.find((agent) => agent.status.installed)?.id ?? "";
-        useChatStore.setState({ selectedAgentId: fallback });
-      } catch (err) {
-        toast.error(toMessage(err));
-      }
-    },
-    [agents, selectAgent, selected],
-  );
-
   const handleReload = async () => {
     if (selected?.id !== CLAUDE_ID) return;
     if (dirty) {
@@ -473,12 +445,6 @@ export function AgentsView() {
         : current,
     );
 
-  const isDefaultAgent =
-    Boolean(selected) && selected?.id === selectedAgentId;
-  const defaultAgentName = agents.find(
-    (agent) => agent.id === selectedAgentId,
-  )?.displayName;
-
   return (
     <Page>
       <AgentsPageHeader
@@ -488,7 +454,6 @@ export function AgentsView() {
         saveState={saveState}
         detecting={detecting}
         installing={install.installing}
-        defaultAgentName={defaultAgentName}
         onDetect={refreshAgents}
         onDiscard={handleDiscard}
         onSave={handleSave}
@@ -499,7 +464,6 @@ export function AgentsView() {
         <AgentListPane
           agents={agents}
           selected={selected}
-          defaultAgentId={selectedAgentId}
           onSelect={setSelectedId}
         />
 
@@ -543,10 +507,6 @@ export function AgentsView() {
                   agent={selected}
                   opening={opening}
                   onOpenConfig={handleOpenConfig}
-                  isDefault={isDefaultAgent}
-                  onDefaultChange={(checked) =>
-                    void handleToggleDefault(checked)
-                  }
                 />
               ) : loading ? (
                 <LoadingState text={t("agents.loading.settings")} className="h-60" />
@@ -565,10 +525,6 @@ export function AgentsView() {
                     agent={selected}
                     form={form}
                     hasApiKey={settings.hasApiKey}
-                    isDefault={isDefaultAgent}
-                    onDefaultChange={(checked) =>
-                      void handleToggleDefault(checked)
-                    }
                   />
 
                   <nav className="ui-glass-strong ui-ring sticky top-0 z-20 rounded-xl p-1">

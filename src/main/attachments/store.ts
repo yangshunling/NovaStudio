@@ -38,6 +38,7 @@ function stripDataUrl(data: string): string {
 async function saveImage(
   sessionId: string,
   image: { mediaType: string; data: string },
+  createdRefs?: string[],
 ): Promise<string> {
   const ext = IMAGE_EXTENSION_BY_MIME[image.mediaType];
   if (!ext) {
@@ -61,6 +62,13 @@ async function saveImage(
 
   const file = join(dir, filename);
   // 内容寻址：先写临时文件再原子 rename，读者要么看不到文件，要么看到完整文件
+  let alreadyExists = false;
+  try {
+    await access(file);
+    alreadyExists = true;
+  } catch {
+    // 文件不存在：本次写入会新建它
+  }
   const temp = `${file}.${process.pid}.${randomUUID()}.tmp`;
   try {
     await writeFile(temp, Buffer.from(base64, "base64"));
@@ -70,12 +78,16 @@ async function saveImage(
     try {
       // 并发写入同一 hash：目标已存在且内容一致，视为成功
       await access(file);
+      alreadyExists = true;
     } catch {
       throw err;
     }
   }
 
-  return `${sessionId}/${filename}`;
+  const ref = `${sessionId}/${filename}`;
+  // 只记录本次真正新建的 ref：取消回滚时不能误删此前消息已引用的同哈希图片
+  if (!alreadyExists) createdRefs?.push(ref);
+  return ref;
 }
 
 /** ref → 磁盘文件与 MIME；非法 / 越界 / 不存在时返回 null */
@@ -103,10 +115,14 @@ export async function resolveImageRef(
   };
 }
 
-/** 批量把事件里的图片转成 ref；单张失败时保留 base64，绝不丢消息 */
+/**
+ * 批量把事件里的图片转成 ref；单张失败时保留 base64，绝不丢消息。
+ * createdRefs（可选）收集本次新建的 ref，供取消运行等回滚场景清理。
+ */
 export async function externalizeImageEvents(
   sessionId: string,
   events: AgentEvent[],
+  createdRefs?: string[],
 ): Promise<AgentEvent[]> {
   const out: AgentEvent[] = [];
 
@@ -117,10 +133,11 @@ export async function externalizeImageEvents(
         continue;
       }
       try {
-        const ref = await saveImage(sessionId, {
-          mediaType: event.mediaType,
-          data: event.data,
-        });
+        const ref = await saveImage(
+          sessionId,
+          { mediaType: event.mediaType, data: event.data },
+          createdRefs,
+        );
         out.push({ type: "image", mediaType: event.mediaType, ref });
       } catch {
         out.push(event);
@@ -133,10 +150,11 @@ export async function externalizeImageEvents(
         event.images.map(async (item): Promise<ImagePayload> => {
           if (!item.data) return item;
           try {
-            const ref = await saveImage(sessionId, {
-              mediaType: item.mediaType,
-              data: item.data,
-            });
+            const ref = await saveImage(
+              sessionId,
+              { mediaType: item.mediaType, data: item.data },
+              createdRefs,
+            );
             return { mediaType: item.mediaType, ref };
           } catch {
             return item;
@@ -149,7 +167,11 @@ export async function externalizeImageEvents(
 
     if (event.type === "subagent_event") {
       // 子代理内部的工具图片同样落盘，避免 base64 写进消息行
-      const [inner] = await externalizeImageEvents(sessionId, [event.event]);
+      const [inner] = await externalizeImageEvents(
+        sessionId,
+        [event.event],
+        createdRefs,
+      );
       out.push({ ...event, event: inner });
       continue;
     }
@@ -158,4 +180,22 @@ export async function externalizeImageEvents(
   }
 
   return out;
+}
+
+/**
+ * 删除尚未被任何消息引用的附件文件（取消落库时的回滚）。
+ * ref 格式非法或文件不存在时静默忽略。
+ */
+export async function removeImageRefs(
+  refs: readonly string[],
+): Promise<void> {
+  await Promise.all(
+    refs.map(async (ref) => {
+      const match = REF_PATTERN.exec(ref);
+      if (!match) return;
+      const [, sessionId, filename] = match;
+      const file = join(sessionRuntimeDir(sessionId), ATTACHMENT_DIR, filename);
+      await rm(file, { force: true }).catch(() => {});
+    }),
+  );
 }

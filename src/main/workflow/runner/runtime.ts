@@ -12,20 +12,21 @@ import { defaultAgentId } from "../../agents/default-agent";
 import type { DbContext } from "../../db/context";
 import { appendWorkflowRunEvent } from "../../db/repositories/workflow-runs";
 import type { WorkflowRunEventType } from "../../../shared/types";
-import { createApprovalGate } from "../approval-gate";
+import {
+  createApprovalGate,
+  type ApprovalDecision,
+} from "../approval-gate";
 import { ensureArtifactsRoot, ensureDir, writeJson } from "../artifacts";
 import { t } from "../../i18n";
 import { RunLocker } from "../locker";
-import {
-  createNodeExecutor,
-  type ActiveRun,
-  type NodeExecutor,
-} from "../node-executor";
+import type { ActiveRun } from "../node-executor";
 import type { WorkflowRunnerDeps } from "./types";
 
 export interface RunnerRuntime {
   deps: WorkflowRunnerDeps;
   ctx: DbContext;
+  /** 执行服务：节点执行器直接调用 service.run 等能力 */
+  service: WorkflowRunnerDeps["service"];
   activeRuns: Map<string, ActiveRun>;
   /** 互斥与并发名额：reservation / maintenance 锁 / 容量检查 */
   locker: RunLocker;
@@ -37,8 +38,13 @@ export interface RunnerRuntime {
     type: WorkflowRunEventType,
     payload?: Record<string, unknown>,
   ) => void;
-  /** 单节点执行器：状态机 / 尝试链路 / 审核交互，依赖通过回调注入 */
-  nodeExecutor: NodeExecutor;
+  /** 节点执行中的实时事件（推送不落库） */
+  emitAgentEvent: WorkflowRunnerDeps["emitAgentEvent"];
+  /** 等待人工审核决定 */
+  waitApproval: (
+    active: ActiveRun,
+    nodeRunId: string,
+  ) => Promise<ApprovalDecision>;
   resolveAgentId: () => string;
   /** 启动前置校验：执行 Agent 必须已安装。 */
   assertAgentReady: () => Promise<void>;
@@ -117,7 +123,11 @@ export function createRunnerRuntime(deps: WorkflowRunnerDeps): RunnerRuntime {
   function waitApproval(
     active: ActiveRun,
     nodeRunId: string,
-  ) {
+  ): Promise<ApprovalDecision> {
+    // 运行已在取消 / 收尾：不再注册新的审批等待，直接按取消返回
+    if (active.canceled || active.stopping) {
+      return Promise.resolve({ action: "cancel", note: "" });
+    }
     return approvalGate.wait(active.approvals, active.id, nodeRunId);
   }
 
@@ -161,24 +171,16 @@ export function createRunnerRuntime(deps: WorkflowRunnerDeps): RunnerRuntime {
     });
   }
 
-  /** 单节点执行器：状态机 / 尝试链路 / 审核交互，依赖通过回调注入 */
-  const nodeExecutor = createNodeExecutor({
-    service: deps.service,
-    ctx,
-    emitAgentEvent: deps.emitAgentEvent,
-    emitEvent,
-    resolveAgentId,
-    waitApproval,
-  });
-
   return {
     deps,
     ctx,
+    service: deps.service,
     activeRuns,
     locker,
     shutdownStarted: false,
     emitEvent,
-    nodeExecutor,
+    emitAgentEvent: deps.emitAgentEvent,
+    waitApproval,
     resolveAgentId,
     assertAgentReady,
     abortSessions,

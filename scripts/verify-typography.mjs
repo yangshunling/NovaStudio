@@ -15,7 +15,7 @@
  * 用法：npm run verify:type / npm run verify:type:strict
  */
 
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const RENDERER = join(process.cwd(), "src/renderer");
@@ -40,12 +40,17 @@ const DEPRECATED_CLASS_RE = /\bui-serif\b/g;
 // 只匹配工具类用法；排除 --c-font-sans 这类 token 名
 const DISPLAY_UTILITY_RE = /(?<![\w-])font-display\b/g;
 const REMOVED_TOKEN_RE = /--c-font-serif\b|--c-serif-tracking\b/g;
+/** 语义文字色禁止叠透明度：弱化层级请用 --c-text-faint / text-text-muted */
+const TEXT_ALPHA_RE =
+  /\btext-(?:text(?:-[a-z]+)?|accent|error|success|warning)\/[0-9]{1,3}\b/g;
 
 /** 高影响档位只允许出现在这些文件（相对 src/renderer，统一用 / 分隔） */
 
 const HERO_ROLE_ALLOWED = new Set([
   "components/todos/TodosView.tsx",
-  "components/chat/AssistantMessageList.tsx",
+  // 空会话入口的展示大字（普通会话 / 群聊空态）
+  "components/chat/AssistantMessageList/ThreadEmpty.tsx",
+  "components/chat/AssistantMessageList/GroupThreadEmpty.tsx",
 ]);
 const MICRO_ALLOWED = new Set([
   "components/chat/ToolCallCard.tsx",
@@ -124,6 +129,24 @@ function walk(dir) {
 const violations = [];
 const warnings = [];
 
+/** 白名单自检：路径改目录或文件删除后，旧条目会静默失效，这里直接报违规 */
+for (const [name, set] of [
+  ["HERO_ROLE_ALLOWED", HERO_ROLE_ALLOWED],
+  ["MICRO_ALLOWED", MICRO_ALLOWED],
+  ["WORDMARK_ALLOWED", WORDMARK_ALLOWED],
+  ["DISPLAY_ROLE_ALLOWED", DISPLAY_ROLE_ALLOWED],
+]) {
+  for (const rel of set) {
+    if (!existsSync(join(RENDERER, rel))) {
+      violations.push({
+        rel: "(scripts/verify-typography.mjs)",
+        line: 1,
+        message: `${name} 白名单路径不存在：${rel}`,
+      });
+    }
+  }
+}
+
 function report(list, rel, line, message) {
   list.push({ rel, line, message });
 }
@@ -147,6 +170,17 @@ for (const file of walk(RENDERER)) {
       rel,
       line,
       `使用了已删除的 token ${match[0]}`,
+    );
+  }
+
+  // 语义文字色叠加透明度：整体对比度会跌破可读阈值
+  for (const match of content.matchAll(TEXT_ALPHA_RE)) {
+    const line = content.slice(0, match.index).split("\n").length;
+    report(
+      violations,
+      rel,
+      line,
+      `禁止给语义文字色叠加透明度 ${match[0]}，弱化层级请改用 text-text-faint`,
     );
   }
 

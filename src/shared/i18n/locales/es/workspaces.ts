@@ -279,7 +279,7 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.list.created": "Espacio de trabajo “{{name}}” creado",
   "workspaces.list.deleteTitle": "¿Eliminar el espacio de trabajo “{{name}}”?",
   "workspaces.list.deleteMessage":
-    "También se eliminará lo siguiente de este espacio de trabajo:\n· Sesiones\n· Flujos de trabajo y su historial de ejecución\n· Artefactos de .novastudio\n\nEl directorio del espacio de trabajo en sí no se eliminará. Esta acción no se puede deshacer.",
+    "También se eliminará lo siguiente de este espacio de trabajo:\n· Sesiones\n· Flujos de trabajo y su historial de ejecución\n· Equipos digitales\n· Tareas de automatización (Issues)\n· Memoria del proyecto\n· Artefactos de .novastudio\n\nEl directorio del espacio de trabajo en sí no se eliminará. Esta acción no se puede deshacer.",
   "workspaces.list.deleted": "Espacio de trabajo “{{name}}” eliminado",
   "workspaces.list.dirMissing": "El directorio del espacio de trabajo no existe",
   "workspaces.list.title": "Espacios de trabajo",

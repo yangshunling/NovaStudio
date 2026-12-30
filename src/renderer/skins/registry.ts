@@ -11,15 +11,15 @@
 import type { SkinVariant } from "@shared/contracts/skin";
 import { DEFAULT_SKIN_ID, RETIRED_SKIN_IDS } from "@shared/skin-default";
 import type { TranslationKey } from "@shared/i18n";
+import manifest from "./manifest.json";
 
-/** Vite 静态收集：每个皮肤目录导出自己的 variant */
-const modules = import.meta.glob<{ variant: SkinVariant }>("./*/index.ts", {
-  eager: true,
-});
+/** 静态收集每个皮肤目录的样式入口（仅副作用：引入 tokens.css） */
+import.meta.glob("./*/index.ts", { eager: true });
 
-export const skins: readonly SkinVariant[] = Object.values(modules)
-  .map((m) => m.variant)
-  .sort((a, b) => a.order - b.order);
+/** 元信息唯一数据源：skins/manifest.json（Vite 插件与构建脚本共用同一份） */
+export const skins: readonly SkinVariant[] = [
+  ...(manifest.skins as SkinVariant[]),
+].sort((a, b) => a.order - b.order);
 
 if (skins.length === 0) {
   throw new Error("未加载到任何皮肤，请检查 src/renderer/skins/<id>/index.ts");
@@ -54,38 +54,13 @@ if (import.meta.env.DEV && skins[0].id !== DEFAULT_SKIN_ID) {
 /**
  * 皮肤展示名 / 描述的翻译 key。
  *
- * 皮肤的 displayName / description 保留为源语言兜底；界面优先用这里的 key
+ * 约定：`shell.skin.<材质词>.name` / `.description`（材质词 = id 去掉 `nova-` 前缀）。
+ * 皮肤的 displayName / description 保留为源语言兜底；界面优先按这里推导的 key
  * 走 t() 渲染，切换语言时随组件重渲染。
- */
-const SKIN_TEXT_KEYS: Partial<
-  Record<string, { name: TranslationKey; description: TranslationKey }>
-> = {
-  "nova-obsidian": {
-    name: "shell.skin.obsidian.name",
-    description: "shell.skin.obsidian.description",
-  },
-  "nova-lapis": {
-    name: "shell.skin.lapis.name",
-    description: "shell.skin.lapis.description",
-  },
-  "nova-porcelain": {
-    name: "shell.skin.porcelain.name",
-    description: "shell.skin.porcelain.description",
-  },
-  "nova-linen": {
-    name: "shell.skin.linen.name",
-    description: "shell.skin.linen.description",
-  },
-};
-
-/**
- * 翻译 key 约定：`shell.skin.<材质词>.name` / `.description`（材质词 = id 去掉 `nova-` 前缀）。
- * 先用显式映射兜底，再按约定动态推导，新增皮肤只需按约定补语言文件。
  */
 export function skinTextKeys(
   id: string,
 ): { name: TranslationKey; description: TranslationKey } | undefined {
-  if (SKIN_TEXT_KEYS[id]) return SKIN_TEXT_KEYS[id];
   const short = id.replace(/^nova-/, "");
   if (!short) return undefined;
   return {

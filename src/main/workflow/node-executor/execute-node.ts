@@ -22,7 +22,7 @@ export async function executeNode(
   deps: NodeExecutorDeps,
   active: ActiveRun,
   node: WorkflowNode,
-): Promise<"succeeded" | "skipped" | "failed" | "canceled" | "interrupted"> {
+): Promise<"succeeded" | "skipped" | "failed" | "interrupted"> {
   const { ctx } = deps;
   // employee 为 null 表示节点使用通用助手，按 Agent 全局配置执行
   const employee = node.config.employeeId
@@ -35,18 +35,6 @@ export async function executeNode(
   }
 
   const initial = nodeRunOf(ctx, active, node.id);
-  updateStatus(ctx, initial.id, "running", {
-    startedAt: Date.now(),
-    error: null,
-    round: 1,
-  });
-  deps.emitEvent(active.id, initial.id, "node_status", {
-    nodeId: node.id,
-    nodeName: node.name,
-    status: "running",
-    round: 1,
-  });
-
   const maxRetries = effectiveMaxRetries(node);
   let attempt = initial.attempt || 1;
   /**
@@ -90,15 +78,15 @@ export async function executeNode(
         if (err instanceof CanceledError) throw err;
         // 建目录 / 快照准备等异常同样走节点失败流程，触发重试 / 跳过策略
         const current = nodeRunOf(ctx, active, node.id);
-        outcome = await failedAttempt(
-          errorMessage(err),
-          false,
-          current.sessionId ?? null,
-          current.artifactDir ?? "",
-          current.inputPath ?? "",
-          current.outputPath ?? "",
-          current.round || 1,
-        );
+        outcome = await failedAttempt({
+          error: errorMessage(err),
+          canceled: false,
+          sessionId: current.sessionId ?? null,
+          attemptDir: current.artifactDir ?? "",
+          inputPath: current.inputPath ?? "",
+          outputPath: current.outputPath ?? "",
+          round: current.round || 1,
+        });
       }
 
       if (outcome.ok) {
@@ -181,10 +169,12 @@ export async function executeNode(
       lastError = outcome.error || t("workflows.runner.nodeFailed");
     }
 
-    // ---- 失败处理 ----
+    // ---- 失败处理：只读一次节点记录，后续状态写入复用同一轮次 ----
+    const current = nodeRunOf(ctx, active, node.id);
+    const currentRound = current.round || 1;
     updateStatus(ctx, initial.id, "failed", {
       attempt,
-      round: nodeRunOf(ctx, active, node.id).round,
+      round: currentRound,
       error: lastError,
     });
 
@@ -193,14 +183,14 @@ export async function executeNode(
       retriesUsed += 1;
       updateStatus(ctx, initial.id, "retrying", {
         attempt,
-        round: nodeRunOf(ctx, active, node.id).round,
+        round: currentRound,
         error: lastError,
       });
       deps.emitEvent(active.id, initial.id, "node_retry", {
         nodeId: node.id,
         nodeName: node.name,
         attempt,
-        round: nodeRunOf(ctx, active, node.id).round,
+        round: currentRound,
         maxRetries,
         error: lastError,
       });
@@ -217,7 +207,7 @@ export async function executeNode(
     if (node.config.failureStrategy === "skip") {
       updateStatus(ctx, initial.id, "skipped", {
         attempt,
-        round: nodeRunOf(ctx, active, node.id).round,
+        round: currentRound,
         finishedAt,
         error: lastError,
       });
@@ -226,7 +216,7 @@ export async function executeNode(
         nodeName: node.name,
         status: "skipped",
         attempt,
-        round: nodeRunOf(ctx, active, node.id).round,
+        round: currentRound,
         error: lastError,
       });
       return "skipped";
@@ -234,7 +224,7 @@ export async function executeNode(
 
     updateStatus(ctx, initial.id, "failed", {
       attempt,
-      round: nodeRunOf(ctx, active, node.id).round,
+      round: currentRound,
       finishedAt,
       error: lastError,
     });
@@ -243,7 +233,7 @@ export async function executeNode(
       nodeName: node.name,
       status: "failed",
       attempt,
-      round: nodeRunOf(ctx, active, node.id).round,
+      round: currentRound,
       error: lastError,
     });
     return "failed";

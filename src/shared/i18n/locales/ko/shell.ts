@@ -102,12 +102,12 @@ export const shell: Record<keyof typeof zh, string> = {
   // ---------------------------------------------------------------------------
   "shell.skin.obsidian.name": "Nova · 옵시디언",
   "shell.skin.obsidian.description": "순수 블랙 OLED, 무왜곡 흑연, 블루",
-  "shell.skin.lapis.name": "Nova · 라피스",
-  "shell.skin.lapis.description": "라피스 딥 블루, 골드 베인, 쿨 틸 구조",
-  "shell.skin.porcelain.name": "Nova · 포슬린",
-  "shell.skin.porcelain.description": "밝은 화이트 도자기, 브랜드 블루, 따뜻한 샌드 말풍선",
-  "shell.skin.linen.name": "Nova · 리넨",
-  "shell.skin.linen.description": "따뜻한 그레이 리넨, 네이비, 저채도 비즈니스",
+  "shell.skin.obsidian-dark.name": "Nova · 옵시디언 다크",
+  "shell.skin.obsidian-dark.description": "중성 흑연 블랙, 스모크 매트 표면, 코발트 블루",
+  "shell.skin.daylight-crystal.name": "Nova · 데이라이트 크리스탈",
+  "shell.skin.daylight-crystal.description": "쿨 슬레이트 주광, 코발트 블루, 이중 쿨 소프트 섀도",
+  "shell.skin.warm-alabaster.name": "Nova · 웜 알라바스터",
+  "shell.skin.warm-alabaster.description": "따뜻한 화이트 페이퍼, 테라코타 레드, 화보풍 부드러운 빛",
 
   "shell.fontPreset.system": "시스템 기본값",
   "shell.fontPreset.yahei": "Microsoft YaHei",
@@ -130,7 +130,7 @@ export const shell: Record<keyof typeof zh, string> = {
     "개발 모드에서는 업데이트를 확인하지 않으며 패키징 후 설치하면 적용됩니다.",
   "shell.main.db.notInitialized": "데이터베이스가 아직 초기화되지 않았습니다",
   "shell.main.db.schemaTooNew":
-    "데이터베이스 schema 버전 {{version}}이(가) 현재 앱이 지원하는 {{supported}}보다 높습니다",
+    "데이터베이스 schema 버전 {{version}}이(가) 현재 앱이 지원하는 {{supported}}보다 높습니다. Nova Studio를 업그레이드한 후 다시 시도하세요.",
   "shell.main.db.unnamedSkill": "제목 없는 스킬",
   "shell.main.db.unnamedMcp": "제목 없는 MCP",
   "shell.main.db.newSessionTitle": "새 세션",

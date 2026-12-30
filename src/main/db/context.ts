@@ -9,7 +9,8 @@
  * 一律显式接收 ctx，不在这里做隐式全局查找。
  */
 
-import Database from "better-sqlite3";
+import type Database from "better-sqlite3";
+import { loadBetterSqlite3 } from "../native-sqlite";
 
 /** 单个上下文内 prepared statement 缓存的 LRU 上限 */
 export const STMT_CACHE_MAX = 256;
@@ -34,7 +35,8 @@ export interface DbContext {
  * 新上下文重新应用。
  */
 export function createDbContext(path: string): DbContext {
-  const db = new Database(path);
+  const BetterSqlite3 = loadBetterSqlite3();
+  const db = new BetterSqlite3(path);
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
 

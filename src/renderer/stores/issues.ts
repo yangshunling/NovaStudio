@@ -13,11 +13,11 @@
 
 import { create } from "zustand";
 import { ipc } from "../lib/ipc";
-import { newId, toMessage } from "../lib/utils";
+import { toMessage } from "../lib/utils";
 import { toast } from "./toast";
 import { useChatStore } from "./chat";
 import { usePermissionPromptStore } from "./permissionPrompt";
-import type { Issue, IssueComment, Message } from "@shared/types";
+import type { Issue, IssueComment } from "@shared/types";
 import { t } from "../i18n";
 
 interface IssueState {
@@ -183,35 +183,21 @@ export const useIssueStore = create<IssueState>((set) => {
 
     _onIssueUpdated: (issue) => {
       const sid = issue.sessionId;
+      const prev = useIssueStore
+        .getState()
+        .issues.find((item) => item.id === issue.id);
 
-      // Issue 进入 running 且拿到 sessionId：只置流式标记，消息由流式事件按桶累积
-      if (issue.status === "running" && sid) {
-        const chat = useChatStore.getState();
-        const existing = chat.messagesBySession[sid];
-        if (existing !== undefined) {
-          /*
-           * 桶已存在说明是同一会话的继续执行（评论触发）：插入一条本地轮次标记，
-           * 让事件批处理器切出新的 assistant 消息，避免续跑输出合并进上一轮回复。
-           * 详情执行过程会过滤 user 消息，这条标记不会展示。
-           */
-          const marker: Message = {
-            id: newId(),
-            role: "user",
-            content: [],
-            timestamp: Date.now(),
-          };
-          useChatStore.setState((s) => ({
-            messagesBySession: {
-              ...s.messagesBySession,
-              [sid]: [...(s.messagesBySession[sid] ?? existing), marker],
-            },
-            streamingBySession: { ...s.streamingBySession, [sid]: true },
-          }));
-        } else if (!chat.streamingBySession[sid]) {
-          useChatStore.setState((s) => ({
-            streamingBySession: { ...s.streamingBySession, [sid]: true },
-          }));
-        }
+      /*
+       * Issue 进入 running 且拿到 sessionId：通过 chat store 的显式动作开启新轮次，
+       * 不往消息桶里塞伪造的用户消息。只在状态真正切换到 running 时触发，
+       * 避免运行期间的其它字段更新把同一条回复切碎。
+       */
+      if (
+        issue.status === "running" &&
+        sid &&
+        prev?.status !== "running"
+      ) {
+        useChatStore.getState().beginAssistantTurn(sid);
       }
 
       // Issue 执行结束（待处理 / 已完成 / 失败）：复位流式标记，并清掉可能残留的授权询问
@@ -222,9 +208,7 @@ export const useIssueStore = create<IssueState>((set) => {
         sid
       ) {
         usePermissionPromptStore.getState().clearSession(sid);
-        useChatStore.setState((s) => ({
-          streamingBySession: { ...s.streamingBySession, [sid]: false },
-        }));
+        useChatStore.getState().endAssistantTurn(sid);
       }
 
       set((s) => {

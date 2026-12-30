@@ -237,7 +237,7 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.list.createFailed": "建立工作區失敗",
   "workspaces.list.created": "工作區「{{name}}」已建立",
   "workspaces.list.deleteTitle": "刪除工作區「{{name}}」？",
-  "workspaces.list.deleteMessage": "將同時清理該工作區下的：\n· 工作階段\n· 工作流程及其執行記錄\n· .novastudio 產出\n\n工作區目錄本身不會被刪除。此操作不可復原。",
+  "workspaces.list.deleteMessage": "將同時清理該工作區下的：\n· 工作階段\n· 工作流程及其執行記錄\n· 數位團隊\n· 自動化任務（Issues）\n· 專案記憶\n· .novastudio 產出\n\n工作區目錄本身不會被刪除。此操作不可復原。",
   "workspaces.list.deleted": "工作區「{{name}}」已刪除",
   "workspaces.list.dirMissing": "工作區目錄不存在",
   "workspaces.list.title": "工作區",

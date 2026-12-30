@@ -8,6 +8,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Button } from "./Button";
 import { t } from "../../i18n";
+import { ipc } from "../../lib/ipc";
 
 interface Props {
   children: ReactNode;
@@ -26,6 +27,12 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error("[nova] 界面渲染异常：", error, info.componentStack);
+    void ipc
+      .logRendererError(
+        `ErrorBoundary: ${error.message}`,
+        `${error.stack ?? ""}\n${info.componentStack ?? ""}`,
+      )
+      .catch(() => {});
   }
 
   private handleReset = (): void => {

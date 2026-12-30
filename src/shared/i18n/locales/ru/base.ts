@@ -163,6 +163,16 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.errors.unknownKey": "Неизвестный параметр: {{key}}",
   "settings.errors.invalidValue": "Недопустимое значение параметра «{{key}}»",
   "main.startupFailedTitle": "Не удалось запустить Nova Studio",
+  "main.uncaughtErrorTitle": "Ошибка основного процесса",
+  "main.uncaughtErrorMessage": "Возникла необработанная ошибка: {{error}}",
+  "main.renderLoadFailedTitle": "Не удалось загрузить интерфейс",
+  "main.renderLoadFailedMessage":
+    "Не удалось загрузить ресурсы интерфейса: {{error}}\n\nМожно перезагрузить интерфейс или выйти из приложения.",
+  "main.rendererGoneTitle": "Процесс интерфейса аварийно завершился",
+  "main.rendererGoneMessage":
+    "Процесс интерфейса неожиданно завершился (причина: {{reason}}).\n\nМожно перезагрузить интерфейс или выйти из приложения.",
+  "main.dialog.reload": "Перезагрузить",
+  "main.dialog.quit": "Выход",
 
   "unsaved.windowClosed": "Окно закрыто, сохранение невозможно",
   "unsaved.timeout": "Тайм-аут сохранения",

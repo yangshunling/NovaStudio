@@ -67,6 +67,7 @@ import { IconButton } from "../ui/IconButton";
 import { Collapsible } from "../ui/Collapsible";
 import { ListPane } from "../ui/ListPane";
 import { Spinner } from "../ui/Spinner";
+import { Skeleton } from "../ui/Skeleton";
 import type { Session } from "@shared/types";
 import {
   DAY_MS,
@@ -1178,9 +1179,9 @@ function SessionListSkeleton() {
       aria-label={t("chat.session.loadingAria")}
     >
       {[0, 1, 2, 3, 4].map((item) => (
-        <div
+               <Skeleton
           key={item}
-          className="h-13 animate-pulse rounded-lg bg-surface-hover/60"
+          className="h-13 rounded-lg"
           style={{ animationDelay: `${item * 60}ms` }}
         />
       ))}

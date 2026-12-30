@@ -24,6 +24,8 @@ export interface WorkflowRunner {
       label?: string;
       /** 本次运行的输入，注入节点提示词 */
       input?: string;
+      /** 重跑来源运行 id：由主进程生成带「重跑」后缀的实例标识 */
+      rerunOf?: string;
     },
   ): Promise<WorkflowRun>;
   /**

@@ -4,7 +4,6 @@
  * 只放「没有更合适归属」的全局默认项；视觉与自动化各有独立分组。
  */
 
-import { useChatStore } from "../../stores/chat";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import { ipc } from "../../lib/ipc";
 import { useT } from "../../i18n";
@@ -20,38 +19,6 @@ const SETTING_SELECT_CLASS =
   "ui-ring h-control w-40 rounded-lg bg-input-bg px-inset ui-type-note text-text";
 const DEFAULT_CWD_MAX_WIDTH_CLASS =
   "max-w-[var(--c-size-toolbar-max)] truncate ui-type-note text-text-secondary";
-
-function DefaultAgentRow() {
-  const t = useT();
-  const agents = useChatStore((s) => s.agents);
-  const selectedAgentId = useChatStore((s) => s.selectedAgentId);
-  const selectAgent = useChatStore((s) => s.selectAgent);
-
-  const installed = agents.filter((agent) => agent.status.installed);
-
-  return (
-    <SettingsRow
-      label={t("settings.general.defaultAgent.label")}
-      hint={t("settings.general.defaultAgent.hint")}
-    >
-      <Select
-        value={selectedAgentId}
-        onChange={selectAgent}
-        disabled={installed.length === 0}
-        placeholder={
-          installed.length === 0
-            ? t("settings.general.defaultAgent.none")
-            : t("settings.general.defaultAgent.placeholder")
-        }
-        className={SETTING_SELECT_CLASS}
-        options={installed.map((agent) => ({
-          value: agent.id,
-          label: agent.displayName,
-        }))}
-      />
-    </SettingsRow>
-  );
-}
 
 function DefaultCwdRow() {
   const t = useT();
@@ -147,7 +114,6 @@ export function GeneralPanel() {
       description={t("settings.general.description")}
     >
       <SettingsCard>
-        <DefaultAgentRow />
         <DefaultCwdRow />
         <LanguageRow />
       </SettingsCard>

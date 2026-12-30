@@ -2,7 +2,8 @@
  * remark 插件：高亮群聊正文里的 @成员 提及
  *
  * - 只处理 text 节点：代码块 / 行内代码天然跳过；
- * - 只匹配已知成员全名（按姓名长度降序，避免短名误命中）；
+ * - 匹配规则复用 shared/group-mentions 的 buildMentionPattern
+ *   （只匹配已知成员全名、按姓名长度降序避免短名误命中、忽略邮箱）；
  * - 生成的节点通过 `data.hName` / `data.hProperties` 变成
  *   `<span class="nova-md-mention">@姓名</span>`，样式与分派卡片保持一致。
  *
@@ -10,6 +11,7 @@
  */
 
 import type { Plugin } from "unified";
+import { buildMentionPattern } from "../../shared/group-mentions.ts";
 import { isEmailAt } from "../../shared/mention-text.ts";
 
 interface MdNode {
@@ -20,23 +22,9 @@ interface MdNode {
   [key: string]: unknown;
 }
 
-export interface MentionSegment {
+interface MentionSegment {
   type: "text" | "mention";
   value: string;
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function buildMentionPattern(names: readonly string[]): RegExp | null {
-  const sorted = [...new Set(names.map((name) => name.trim()).filter(Boolean))]
-    .sort((a, b) => b.length - a.length);
-  if (sorted.length === 0) return null;
-  return new RegExp(
-    `[@＠](?:${sorted.map(escapeRegExp).join("|")})`,
-    "g",
-  );
 }
 
 /**

@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { Elapsed } from "../../ui/Elapsed";
+import { Spinner } from "../../ui/Spinner";
 import { NODE_STATUS } from "../../../lib/workflow/status";
 import type { WorkflowNodeRun } from "@shared/types";
 import { useT } from "../../../i18n";
@@ -28,15 +29,15 @@ export const NodeListItem = memo(function NodeListItem({
       onClick={() => onPick(node.id)}
       className={`ui-clickable flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
         active
-          ? "bg-surface-active text-text"
+          ? "bg-selected text-text"
           : "text-text-secondary hover:bg-surface-hover hover:text-text"
       }`}
     >
-      <Icon
-        className={`mt-0.5 h-4 w-4 shrink-0 ${meta.className} ${
-          spinning ? "animate-spin" : ""
-        }`}
-      />
+      {spinning ? (
+        <Spinner className={`mt-0.5 h-4 w-4 shrink-0 ${meta.className}`} />
+      ) : (
+        <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${meta.className}`} />
+      )}
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           <span className="truncate ui-type-item font-medium">{node.nodeName}</span>

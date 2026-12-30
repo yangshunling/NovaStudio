@@ -138,7 +138,7 @@ export function SegmentedTabs<T extends string>({
               {option.icon}
               {option.label}
               {typeof option.count === "number" && (
-                <span className="ui-type-sub tabular-nums opacity-60">
+                <span className="ui-type-sub tabular-nums text-text-muted">
                   {option.count}
                 </span>
               )}

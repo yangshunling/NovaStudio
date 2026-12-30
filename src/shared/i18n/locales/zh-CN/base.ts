@@ -169,6 +169,16 @@ export const base = {
   "settings.errors.unknownKey": "未知的设置项：{{key}}",
   "settings.errors.invalidValue": "设置项「{{key}}」的取值无效",
   "main.startupFailedTitle": "Nova Studio 启动失败",
+  "main.uncaughtErrorTitle": "主进程发生异常",
+  "main.uncaughtErrorMessage": "程序遇到未处理的错误：{{error}}",
+  "main.renderLoadFailedTitle": "界面加载失败",
+  "main.renderLoadFailedMessage":
+    "界面资源未能完成加载：{{error}}\n\n可以重新加载界面，或退出应用。",
+  "main.rendererGoneTitle": "界面进程已崩溃",
+  "main.rendererGoneMessage":
+    "界面进程意外退出（原因：{{reason}}）。\n\n可以重新加载界面，或退出应用。",
+  "main.dialog.reload": "重新加载",
+  "main.dialog.quit": "退出",
 
   "unsaved.windowClosed": "窗口已关闭，无法保存",
   "unsaved.timeout": "保存超时",

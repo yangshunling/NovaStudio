@@ -34,6 +34,9 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.agentSelector.menuHint": "Select an Agent for this new session",
   "chat.agentSelector.empty": "No available Agent detected",
   "chat.agentSelector.notInstalled": "Not installed",
+  "chat.agentNotInstalled.title": "No Agent CLI detected",
+  "chat.agentNotInstalled.desc": "No agent command-line tool is installed or detected. Install one before sending messages.",
+  "chat.agentNotInstalled.action": "Install",
   "chat.agentSelector.configHint":
     "Model, permissions, and other runtime settings are inherited from Agent Settings",
 
@@ -341,6 +344,16 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.permission.bypassPermissions.description":
     "Skip all checks; use only in trusted environments",
   "chat.permission.customDescription": "Custom mode",
+  "chat.permission.default.label": "Default",
+  "chat.permission.auto.label": "Auto",
+  "chat.permission.acceptEdits.label": "Accept edits",
+  "chat.permission.plan.label": "Plan",
+  "chat.permission.dontAsk.label": "Don't ask",
+  "chat.permission.bypassPermissions.label": "Bypass all checks",
+  "chat.permission.customLabel": "Custom mode",
+  "chat.permission.bypassConfirmTitle": "Switch to “Bypass all checks”?",
+  "chat.permission.bypassConfirmMessage": "Tool calls will no longer ask for confirmation; the agent can modify files or run commands directly. Use this only in a trusted environment.",
+  "chat.permission.bypassConfirmLabel": "Switch anyway",
   "chat.permission.runningSwitchHint":
     "This turn is running; permission changes take effect from the next turn",
   "chat.permission.currentTitle":

@@ -261,9 +261,12 @@ export function spawnChild(
         // Windows 下子进程是 cmd.exe，只 kill 它不会带走 claude：
         // 用 taskkill /T 终止整棵进程树，避免取消后仍在后台跑
         if (process.platform === "win32" && child.pid) {
-          spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
+          const killer = spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
             windowsHide: true,
           });
+          // PATH 异常 / 安全软件拦截时 spawn 会触发 error 事件；
+          // 不监听会变成未捕获异常直接带走主进程。
+          killer.on("error", () => {});
           return;
         }
         child.kill();

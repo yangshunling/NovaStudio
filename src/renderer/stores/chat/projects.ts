@@ -95,6 +95,8 @@ export function createProjectActions(
         clearActiveEmployee: (sessionId) =>
           getCoordinator().clearActiveEmployee(sessionId),
         dropBatchedEvents: (set) => getEventBatcher().dropSessions(set),
+        cancelReplay: (sessionId) =>
+          getCoordinator().cancelReplayRequest(sessionId),
       });
       set((state) => ({
         ...purgeSessionsFromState(state, removed),

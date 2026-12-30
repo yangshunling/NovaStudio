@@ -31,6 +31,8 @@ export const REQUIRED_TOKENS: readonly string[] = [
   // 边框
   "--c-border",
   "--c-border-strong",
+  // 表单控件描边（输入框 / 下拉 / 复选框）：对输入底色 ≥ 3:1
+  "--c-control-border",
   // 文本
   "--c-text",
   "--c-text-secondary",
@@ -201,6 +203,7 @@ export const REQUIRED_TOKENS: readonly string[] = [
 export const SKIN_DECLARED_TOKENS: readonly string[] = [
   "--c-text-faint",
   "--c-placeholder",
+  "--c-control-border",
   "--c-warning",
   "--c-warning-bg",
   "--c-scrim",

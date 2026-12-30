@@ -16,8 +16,8 @@ import type { ApprovalDecision, ApprovalMap } from "../approval-gate";
 export const UPSTREAM_SUMMARY_LIMIT = 4000;
 /** 重试等待基数：第 N 次重试等待 N × 2s */
 export const RETRY_BASE_MS = 2000;
-/** 单个节点尝试保留的实时事件上限：超出后只继续推增量，不再占用内存 */
-export const LIVE_EVENT_LIMIT = 20_000;
+/** 单个节点尝试保留的实时事件上限：与渲染层共用同一常量 */
+export { LIVE_EVENT_LIMIT } from "../../../shared/workflow-config";
 
 export interface ActiveRun {
   id: string;
@@ -126,11 +126,4 @@ export interface NodeExecutorDeps {
     active: ActiveRun,
     nodeRunId: string,
   ) => Promise<ApprovalDecision>;
-}
-
-export interface NodeExecutor {
-  executeNode(
-    active: ActiveRun,
-    node: WorkflowNode,
-  ): Promise<"succeeded" | "skipped" | "failed" | "canceled" | "interrupted">;
 }

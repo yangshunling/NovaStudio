@@ -653,6 +653,11 @@ interface IpcInvokeMap {
 
   /** 应用与运行环境信息（关于页） */
   "app:info": { args: []; result: AppInfo };
+  /** 渲染层错误上报：写入主进程 lifecycle.log，便于客户现场追溯 */
+  "app:logRendererError": {
+    args: [{ message: string; detail?: string }];
+    result: boolean;
+  };
 
   /*
    * 未保存改动协议（主进程询问 → 渲染层应答）
@@ -846,6 +851,8 @@ interface IpcInvokeMap {
         label?: string;
         /** 本次运行的输入，注入节点提示词 */
         input?: string;
+        /** 重跑来源运行 id：主进程按源运行的标签生成带「重跑」后缀的实例标识 */
+        rerunOf?: string;
       },
     ];
     result: WorkflowRun;

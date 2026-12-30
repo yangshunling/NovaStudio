@@ -14,7 +14,6 @@ export function AgentsPageHeader({
   saveState,
   detecting,
   installing,
-  defaultAgentName,
   onDetect,
   onDiscard,
   onSave,
@@ -26,8 +25,6 @@ export function AgentsPageHeader({
   saveState: "idle" | "saving" | "saved" | "error";
   detecting: boolean;
   installing: boolean;
-  /** 当前默认 Agent 执行器的展示名；顶部只展示是谁，切换在右侧信息卡里 */
-  defaultAgentName?: string;
   onDetect: () => Promise<void>;
   onDiscard: () => Promise<void>;
   onSave: () => Promise<void>;
@@ -65,13 +62,6 @@ export function AgentsPageHeader({
       icon={<Bot className="h-4 w-4" />}
       actions={
         <div className="flex items-center gap-2">
-          {/* 顶部展示当前默认 Agent 执行器是谁；切换开关在右侧 Agent 信息卡里 */}
-          {defaultAgentName && (
-            <span className="mr-1 flex items-center gap-1.5 ui-type-note text-text-muted">
-              <span>{t("settings.general.defaultAgent.label")}</span>
-              <span className="font-medium text-text">{defaultAgentName}</span>
-            </span>
-          )}
           <Button
             variant="ghost"
             size="sm"

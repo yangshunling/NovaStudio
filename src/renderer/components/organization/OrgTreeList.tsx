@@ -341,7 +341,7 @@ export function OrgTreeList({
               onClick={() => {
                 if (hasChildren) toggleCollapse(node.id);
               }}
-              className="flex h-full min-w-0 flex-1 items-center gap-2 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="flex h-full min-w-0 flex-1 items-center gap-2 rounded text-left outline-none ui-focus-ring"
             >
               {isRoot ? (
                 <Building2
@@ -452,7 +452,7 @@ export function OrgTreeList({
           }
           className={cn(
             "relative flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md pr-3 outline-none transition-[background-color,opacity]",
-            "focus-visible:ring-2 focus-visible:ring-accent/40",
+            "ui-focus-ring",
             selected ? "bg-selected" : "hover:bg-surface-hover",
             draggingSelf && "opacity-40",
           )}
@@ -509,7 +509,7 @@ export function OrgTreeList({
             type="button"
             aria-expanded={showUnassignedList}
             onClick={() => setUnassignedOpen((value) => !value)}
-            className="flex h-7 w-full items-center gap-1.5 rounded-md px-1.5 text-left text-text-muted outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="flex h-7 w-full items-center gap-1.5 rounded-md px-1.5 text-left text-text-muted outline-none transition-colors hover:bg-surface-hover ui-focus-ring"
           >
             <ChevronDown
               className={cn(
@@ -549,7 +549,7 @@ export function OrgTreeList({
                       onDragEnd={clearDrag}
                       onClick={() => onSelect(employee.id)}
                       className={cn(
-                        "relative flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-left outline-none transition-[background-color,opacity] focus-visible:ring-2 focus-visible:ring-accent/40",
+                        "relative flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-left outline-none transition-[background-color,opacity] ui-focus-ring",
                         selected ? "bg-selected" : "hover:bg-surface-hover",
                         draggingSelf && "opacity-40",
                       )}

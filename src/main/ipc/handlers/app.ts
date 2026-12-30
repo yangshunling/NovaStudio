@@ -7,6 +7,7 @@
 
 import { app } from "electron";
 import { handle } from "../register";
+import { logLifecycle } from "../../utils/lifecycle-log";
 
 export function registerAppHandlers(): void {
   handle("app:info", () => ({
@@ -19,4 +20,14 @@ export function registerAppHandlers(): void {
     arch: process.arch,
     packaged: app.isPackaged,
   }));
+  handle("app:logRendererError", ({ message, detail }) => {
+    const safeMessage =
+      typeof message === "string" ? message.slice(0, 2000) : String(message);
+    const safeDetail =
+      typeof detail === "string" ? detail.slice(0, 8000) : "";
+    logLifecycle(
+      `渲染层上报错误：${safeMessage}${safeDetail ? `\n${safeDetail}` : ""}`,
+    );
+    return true;
+  });
 }

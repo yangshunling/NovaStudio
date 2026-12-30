@@ -2,20 +2,10 @@
  * 运行器装配
  *
  * 创建共享运行时，把各职责模块的能力组装成对外的 WorkflowRunner。
+ * 互斥 / 容量查询直接暴露 locker 能力，不再经过中间转发函数。
  */
 
-import {
-  approve,
-  cancel,
-  hasActiveRunForWorkflow,
-  hasActiveRunInWorkspace,
-  hasActiveRunUsingEmployee,
-  hasActiveRuns,
-  isRunBusy,
-  liveTranscript,
-  shutdown,
-  withMaintenance,
-} from "./control";
+import { approve, cancel, liveTranscript, shutdown } from "./control";
 import { resume } from "./resume";
 import { createRunnerRuntime } from "./runtime";
 import { start } from "./start";
@@ -29,20 +19,16 @@ export function createWorkflowRunner(deps: WorkflowRunnerDeps): WorkflowRunner {
     cancel: (runId) => cancel(runtime, runId),
     approve: (runId, nodeRunId, action, note) =>
       approve(runtime, runId, nodeRunId, action, note),
+    // 包含“正在做启动校验”的占位运行，避免启动瞬间删除工作流
     hasActiveRunForWorkflow: (workflowId) =>
-      hasActiveRunForWorkflow(runtime, workflowId),
+      runtime.locker.workflowBusy(workflowId),
     hasActiveRunInWorkspace: (workspaceId) =>
-      hasActiveRunInWorkspace(runtime, workspaceId),
+      runtime.locker.workspaceBusy(workspaceId),
     hasActiveRunUsingEmployee: (employeeId) =>
-      hasActiveRunUsingEmployee(runtime, employeeId),
-    isRunBusy: (runId) => isRunBusy(runtime, runId),
-    hasActiveRuns: () => hasActiveRuns(runtime),
-    withMaintenance<T>(
-      lock: { workspaceId?: string; workflowId?: string; runId?: string },
-      fn: () => Promise<T>,
-    ): Promise<T> {
-      return withMaintenance(runtime, lock, fn);
-    },
+      runtime.locker.hasActiveRunUsingEmployee(employeeId),
+    isRunBusy: (runId) => runtime.locker.isRunBusy(runId),
+    hasActiveRuns: () => runtime.locker.hasActiveRuns(),
+    withMaintenance: (lock, fn) => runtime.locker.withMaintenance(lock, fn),
     liveTranscript: (runId, nodeRunId) =>
       liveTranscript(runtime, runId, nodeRunId),
     shutdown: () => shutdown(runtime),

@@ -200,7 +200,7 @@ export function ProjectSelector() {
                   className={cn(
                     SELECTOR_ITEM_CLASS,
                     item.current
-                      ? "bg-surface-active text-text data-[selected=true]:bg-surface-hover"
+                      ? "bg-selected text-text data-[selected=true]:bg-surface-hover"
                       : "text-text-secondary data-[selected=true]:bg-surface-hover data-[selected=true]:text-text",
                   )}
                 >

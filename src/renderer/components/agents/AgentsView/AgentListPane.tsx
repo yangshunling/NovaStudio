@@ -2,19 +2,15 @@ import { Bot, Terminal } from "lucide-react";
 import type { AgentInfo } from "@shared/contracts/agent";
 import { EmptyState } from "../../ui/EmptyState";
 import { ListItem, ListPane } from "../../ui/ListPane";
-import { Pill } from "../../ui/Pill";
 import { useT } from "../../../i18n";
 
 export function AgentListPane({
   agents,
   selected,
-  defaultAgentId,
   onSelect,
 }: {
   agents: AgentInfo[];
   selected: AgentInfo | undefined;
-  /** 当前生效的默认 Agent 执行器 id（行尾展示「默认」标记） */
-  defaultAgentId?: string;
   onSelect: (id: string) => void;
 }) {
   const t = useT();
@@ -50,11 +46,6 @@ export function AgentListPane({
                     : t("agents.list.installed")
                   : t("agents.list.notInstalled")}
               </span>
-            }
-            trailing={
-              agent.id === defaultAgentId ? (
-                <Pill variant="accent">{t("agents.list.defaultBadge")}</Pill>
-              ) : undefined
             }
             onClick={() => onSelect(agent.id)}
           />

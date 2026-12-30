@@ -59,12 +59,15 @@ function applyTheme(skin: SkinVariant): void {
   const root = document.documentElement;
   root.classList.add(THEME_SWITCH_CLASS);
   root.setAttribute("data-theme", skin.id);
+  if (skin.shape) root.setAttribute("data-shape", skin.shape);
+  else root.removeAttribute("data-shape");
   root.style.colorScheme = skin.appearance;
   // 先让新配色在「禁用过渡」的状态下完成样式解析
   void root.offsetWidth;
   root.classList.remove(THEME_SWITCH_CLASS);
   // 原生标题栏 / 系统控件也跟随皮肤明暗（由主进程的 nativeTheme 驱动）
-  void ipc.setWindowAppearance(skin.appearance);
+  // preload 暂不可用时不能抛到模块求值阶段，静默交给主进程的 preload-error 兜底
+  void ipc.setWindowAppearance(skin.appearance).catch(() => {});
 }
 
 /**

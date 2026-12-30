@@ -384,7 +384,7 @@ export function Combobox({
                           <span
                             className={cn(
                               "ml-2 ui-type-code-sm",
-                              selected ? "text-accent/75" : "text-text-muted",
+                              selected ? "text-accent" : "text-text-muted",
                             )}
                           >
                             {option.description}

@@ -19,4 +19,6 @@ export interface SkinVariant {
   codeTheme: string;
   /** 排序权重，小的在前 */
   order: number;
+  /** 共享形状语言（如 prism 共用一套几何/排版 token）；缺省只使用 _base 默认值 */
+  shape?: string;
 }

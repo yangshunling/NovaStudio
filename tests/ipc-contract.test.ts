@@ -4,17 +4,14 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { HANDLER_REGISTRY } from "./handler-registry.ts";
 
 /**
  * IPC 契约一致性测试。
  *
  * 共享契约（src/shared/contracts/ipc.ts）是唯一通道定义来源。
- * 编译期已由 `handle<C extends IpcInvokeChannel>`、preload 泛型与
- * HANDLER_REGISTRY 的 `satisfies Record<IpcInvokeChannel, string>` 兜底；
+ * 编译期已由 `handle<C extends IpcInvokeChannel>` 与 preload 泛型兜底；
  * 这里再做一遍静态核对，覆盖编译器管不到的部分：
  *   1. 契约里每个 invoke 通道都被 handler 实现且只注册一次；
- *   2. HANDLER_REGISTRY 与 handler 实际 `handle()` 调用及归属文件一致；
  *   3. 每个 handler 模块的 register 函数都在 main 入口装配；
  *   4. preload 不绕过契约直接发字面量通道；
  *   5. renderer 类型化客户端与契约 invoke/push 通道一一对应；
@@ -205,44 +202,6 @@ test("主进程只通过 register.ts 的 handle() 注册 invoke 通道", () => {
     });
   }
   assert.deepEqual(bypasses, [], "发现绕过 handle() 契约注册的直接 ipcMain.handle 调用");
-});
-
-test("HANDLER_REGISTRY 与契约及 handler 实际归属一致", () => {
-  const { invoke } = contractChannels();
-  const calls = scanHandlerRegistrations();
-  const registry = HANDLER_REGISTRY as Record<string, string>;
-
-  const registryKeys = Object.keys(registry).sort();
-  const invokeKeys = [...invoke].sort();
-  assert.deepEqual(
-    registryKeys.filter((key) => !invoke.includes(key)),
-    [],
-    "HANDLER_REGISTRY 包含契约中不存在的通道",
-  );
-  assert.deepEqual(
-    invokeKeys.filter((key) => !Object.hasOwn(registry, key)),
-    [],
-    "共享契约新增了通道但 HANDLER_REGISTRY 未登记，tsc 也会报缺少属性",
-  );
-
-  const mismatchedOwner = calls
-    .filter((call) => registry[call.channel] !== call.owner)
-    .map((call) => ({
-      channel: call.channel,
-      registered: registry[call.channel],
-      actual: `${call.owner}.ts:${call.line}`,
-    }));
-  assert.deepEqual(mismatchedOwner, [], "HANDLER_REGISTRY 登记的归属模块与实际 handle() 调用不一致");
-
-  const handlerFiles = new Set(
-    readdirSync(HANDLERS_DIR)
-      .filter((name) => name.endsWith(".ts"))
-      .map((name) => basename(name, ".ts")),
-  );
-  const unknownOwners = [...new Set(Object.values(registry))].filter(
-    (owner) => !handlerFiles.has(owner),
-  );
-  assert.deepEqual(unknownOwners, [], "HANDLER_REGISTRY 指向了不存在的 handler 模块");
 });
 
 test("全部 handler 注册函数都在 main 入口装配且被调用", () => {

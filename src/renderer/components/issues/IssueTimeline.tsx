@@ -367,7 +367,7 @@ function TimelineItem({
             type="button"
             aria-expanded={expanded}
             onClick={() => setExpanded((value) => !value)}
-            className="flex min-h-6 w-full cursor-pointer flex-wrap items-center justify-between gap-x-2 gap-y-1 p-2 text-left outline-none transition-colors hover:bg-surface-hover/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
+            className="flex min-h-6 w-full cursor-pointer flex-wrap items-center justify-between gap-x-2 gap-y-1 p-2 text-left outline-none transition-colors hover:bg-surface-hover/40 ui-focus-ring"
           >
             <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
               <span className="ui-type-label font-medium text-text">

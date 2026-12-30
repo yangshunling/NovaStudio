@@ -279,7 +279,7 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.list.created": "Workspace “{{name}}” created",
   "workspaces.list.deleteTitle": "Delete workspace “{{name}}”?",
   "workspaces.list.deleteMessage":
-    "The following under this workspace will also be removed:\n· Sessions\n· Workflows and their run history\n· .novastudio artifacts\n\nThe workspace directory itself will not be deleted. This action cannot be undone.",
+    "The following under this workspace will also be removed:\n· Sessions\n· Workflows and their run history\n· Digital teams\n· Automation tasks (Issues)\n· Project memory\n· .novastudio artifacts\n\nThe workspace directory itself will not be deleted. This action cannot be undone.",
   "workspaces.list.deleted": "Workspace “{{name}}” deleted",
   "workspaces.list.dirMissing": "The workspace directory does not exist",
   "workspaces.list.title": "Workspaces",

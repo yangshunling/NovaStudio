@@ -163,6 +163,16 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.errors.unknownKey": "Unknown setting: {{key}}",
   "settings.errors.invalidValue": "Invalid value for setting “{{key}}”",
   "main.startupFailedTitle": "Nova Studio failed to start",
+  "main.uncaughtErrorTitle": "Main process error",
+  "main.uncaughtErrorMessage": "An unhandled error occurred: {{error}}",
+  "main.renderLoadFailedTitle": "Interface failed to load",
+  "main.renderLoadFailedMessage":
+    "The interface could not be loaded: {{error}}\n\nYou can reload the interface or quit the app.",
+  "main.rendererGoneTitle": "Renderer process crashed",
+  "main.rendererGoneMessage":
+    "The renderer process exited unexpectedly (reason: {{reason}}).\n\nYou can reload the interface or quit the app.",
+  "main.dialog.reload": "Reload",
+  "main.dialog.quit": "Quit",
 
   "unsaved.windowClosed": "The window is closed and cannot be saved",
   "unsaved.timeout": "Save timed out",

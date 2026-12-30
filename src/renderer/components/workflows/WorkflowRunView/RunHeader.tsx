@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { Button } from "../../ui/Button";
 import { Elapsed } from "../../ui/Elapsed";
+import { Spinner } from "../../ui/Spinner";
 import { SubHeader } from "../../ui/Page";
 import {
   ACTIVE_RUN_STATUSES,
@@ -84,9 +85,11 @@ export function RunHeader({
           <span
             className={`ml-1 flex shrink-0 items-center gap-1.5 ui-type-sub ${statusMeta.className}`}
           >
-            <StatusIcon
-              className={`h-3.5 w-3.5 ${active ? "animate-spin" : ""}`}
-            />
+            {active ? (
+              <Spinner className={`h-3.5 w-3.5 ${statusMeta.className}`} />
+            ) : (
+              <StatusIcon className="h-3.5 w-3.5" />
+            )}
                        {t(statusMeta.labelKey)}
           </span>
 

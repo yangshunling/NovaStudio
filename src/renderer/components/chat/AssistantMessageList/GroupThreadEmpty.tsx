@@ -91,12 +91,12 @@ export function GroupThreadEmpty({
                 {workspaceName ?? t("chat.empty.noWorkspace")}
               </span>
             </span>
-            <span aria-hidden className="text-text-muted/50">·</span>
+            <span aria-hidden className="text-text-faint">·</span>
             <span className="flex min-w-0 items-center gap-1.5">
               <Users className="h-3.5 w-3.5 shrink-0 text-accent" />
               <span className="truncate">{groupName}</span>
             </span>
-            <span aria-hidden className="text-text-muted/50">·</span>
+            <span aria-hidden className="text-text-faint">·</span>
             <span className="flex min-w-0 items-center gap-1.5">
               <span className="truncate">
                 {t("groups.header.memberCount", { count: memberCount })}

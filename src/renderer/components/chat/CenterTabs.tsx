@@ -192,14 +192,14 @@ export function CenterTabs() {
   const chipClass = (active: boolean) =>
     `ui-press flex h-7 shrink-0 items-center gap-1.5 rounded-sm px-2.5 ui-type-note transition-colors ${
       active
-        ? "bg-surface-active text-text"
+        ? "bg-selected text-text"
         : "text-text-secondary hover:bg-surface-hover hover:text-text"
     }`;
 
   const tabClass = (active: boolean) =>
     `ui-press group flex h-7 max-w-52 min-w-0 shrink-0 items-center rounded-sm transition-colors ${
       active
-        ? "bg-surface-active text-text"
+        ? "bg-selected text-text"
         : "text-text-secondary hover:bg-surface-hover hover:text-text"
     }`;
 

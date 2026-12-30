@@ -4,6 +4,7 @@ import { registerWorkflowRunLoader } from "../../../lib/workflow-run-sync";
 import { toast } from "../../../stores/toast";
 import { confirmDialog } from "../../../stores/confirm";
 import { ACTIVE_RUN_STATUSES } from "../../../lib/workflow/status";
+import { useChatStore } from "../../../stores/chat";
 import type {
   WorkflowNodeRun,
   WorkflowRunDetail,
@@ -66,6 +67,7 @@ export function useRunDetail(runId: string) {
     // 推送 + 兜底轮询统一由 workflow-run-sync 持有；运行期间漏掉事件也能自愈
     const off = registerWorkflowRunLoader({
       run: () => reload(),
+      isVisible: () => useChatStore.getState().viewMode === "workflow",
       isActive: () => {
         const current = detailRef.current;
         return !!current && ACTIVE_RUN_STATUSES.has(current.run.status);

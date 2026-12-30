@@ -94,6 +94,17 @@ export function startLineRun(
   let settled = false;
   let transport: Transport | null = null;
   let timer: NodeJS.Timeout | null = null;
+  /** 中断后的兜底定时器（宽限期强杀 / 无 exit 回调主动收尾） */
+  const abortTimers: NodeJS.Timeout[] = [];
+  const scheduleAbort = (ms: number, fn: () => void): void => {
+    const handle = setTimeout(fn, ms);
+    handle.unref?.();
+    abortTimers.push(handle);
+  };
+  const clearAbortTimers = (): void => {
+    for (const handle of abortTimers) clearTimeout(handle);
+    abortTimers.length = 0;
+  };
 
   /** stderr 尾部：只用于非零退出时的诊断，不进入协议解析 */
   let stderrTail = "";
@@ -121,6 +132,7 @@ export function startLineRun(
     if (settled) return;
     settled = true;
     if (timer) clearTimeout(timer);
+    clearAbortTimers();
 
     // 用户中断是主动行为，不带错误信息；超时/失败才需要诊断
     const diagnostic =
@@ -249,15 +261,15 @@ export function startLineRun(
         if (sentControl) endInput();
       }
       if (sentControl) {
-        setTimeout(() => {
+        scheduleAbort(ABORT_GRACE_MS, () => {
           if (!settled) transport?.kill();
-        }, ABORT_GRACE_MS);
+        });
         // 兜底：宽限期 + kill 后仍收不到 exit 时主动收尾，避免 done 永久挂起
-        setTimeout(() => finish(-1), ABORT_GRACE_MS + ABORT_FALLBACK_MS);
+        scheduleAbort(ABORT_GRACE_MS + ABORT_FALLBACK_MS, () => finish(-1));
       } else {
         transport?.kill();
         // 兜底：部分平台上 kill 后收不到 exit 回调，避免 done 永久挂起
-        setTimeout(() => finish(-1), ABORT_FALLBACK_MS);
+        scheduleAbort(ABORT_FALLBACK_MS, () => finish(-1));
       }
     },
     /**

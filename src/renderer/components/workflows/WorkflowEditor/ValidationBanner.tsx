@@ -1,20 +1,51 @@
 import { AlertTriangle, Info } from "lucide-react";
 import { useState } from "react";
 import { useT } from "../../../i18n";
+import type { ValidationEntry } from "./useGraphValidation";
 
 // ============================================================================
 // 校验提示条
 // ============================================================================
 
+function ValidationListItem({
+  entry,
+  tone,
+  onLocate,
+}: {
+  entry: ValidationEntry;
+  tone: "error" | "muted";
+  onLocate?: (nodeId: string) => void;
+}) {
+  const t = useT();
+  const targetId = entry.nodeId;
+  const className = tone === "error" ? "text-error" : "text-text-muted";
+  if (!targetId || !onLocate) {
+    return <li className={className}>{entry.text}</li>;
+  }
+  return (
+    <li className={className}>
+      <button
+        type="button"
+        onClick={() => onLocate(targetId)}
+        title={t("workflows.editor.validation.locateTitle")}
+        className="text-left underline decoration-dotted underline-offset-2 hover:decoration-solid"
+      >
+        {entry.text}
+        <span className="ml-1.5 shrink-0 ui-type-sub opacity-80">
+          {t("workflows.editor.validation.locate")}
+        </span>
+      </button>
+    </li>
+  );
+}
+
 function ValidationBanner({
   issues,
   warnings,
-  locateIssue,
   onLocate,
 }: {
-  issues: string[];
-  warnings: string[];
-  locateIssue?: (issue: string) => string | null;
+  issues: ValidationEntry[];
+  warnings: ValidationEntry[];
   onLocate?: (nodeId: string) => void;
 }) {
   const t = useT();
@@ -63,47 +94,22 @@ function ValidationBanner({
 
       {expanded && (
         <ul className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-9 ui-type-note">
-          {issues.map((issue, index) => {
-            const targetId = locateIssue?.(issue) ?? null;
-            return (
-              <li key={`issue-${index}`} className="text-error">
-                {targetId && onLocate ? (
-                  <button
-                    type="button"
-                    onClick={() => onLocate(targetId)}
-                    title={t("workflows.editor.validation.locateTitle")}
-                    className="text-left underline decoration-dotted underline-offset-2 hover:decoration-solid"
-                  >
-                    {issue}
-                    <span className="ml-1.5 shrink-0 ui-type-sub opacity-80">
-                      {t("workflows.editor.validation.locate")}
-                    </span>
-                  </button>
-                ) : (
-                  issue
-                )}
-              </li>
-            );
-          })}
-          {warnings.map((warning, index) => {
-            const targetId = locateIssue?.(warning) ?? null;
-            return (
-              <li key={`warning-${index}`} className="text-text-muted">
-                {targetId && onLocate ? (
-                  <button
-                    type="button"
-                    onClick={() => onLocate(targetId)}
-                    title={t("workflows.editor.validation.locateTitle")}
-                    className="text-left underline decoration-dotted underline-offset-2 hover:decoration-solid"
-                  >
-                    {warning}
-                  </button>
-                ) : (
-                  warning
-                )}
-              </li>
-            );
-          })}
+          {issues.map((entry, index) => (
+            <ValidationListItem
+              key={`issue-${index}`}
+              entry={entry}
+              tone="error"
+              onLocate={onLocate}
+            />
+          ))}
+          {warnings.map((entry, index) => (
+            <ValidationListItem
+              key={`warning-${index}`}
+              entry={entry}
+              tone="muted"
+              onLocate={onLocate}
+            />
+          ))}
         </ul>
       )}
     </section>

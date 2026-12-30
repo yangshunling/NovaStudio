@@ -92,15 +92,15 @@ export const shell: Record<keyof typeof zh, string> = {
   "shell.skin.obsidian.name": "Nova · Obsidiana",
   "shell.skin.obsidian.description":
     "OLED negro puro, grafito neutro, acento azul",
-  "shell.skin.lapis.name": "Nova · Lapislázuli",
-  "shell.skin.lapis.description":
-    "Azul profundo lapislázuli, vetas doradas, estructura de verde azulado frío",
-  "shell.skin.porcelain.name": "Nova · Porcelana",
-  "shell.skin.porcelain.description":
-    "Porcelana blanca brillante, azul de marca, burbujas de arena cálida",
-  "shell.skin.linen.name": "Nova · Lino",
-  "shell.skin.linen.description":
-    "Lino gris cálido, azul marino, paleta empresarial suave",
+  "shell.skin.obsidian-dark.name": "Nova · Obsidiana Oscura",
+  "shell.skin.obsidian-dark.description":
+    "Negro grafito neutro, superficies ahumadas mate, acento azul cobalto",
+  "shell.skin.daylight-crystal.name": "Nova · Cristal Diurno",
+  "shell.skin.daylight-crystal.description":
+    "Luz fría de pizarra, azul cobalto, sombras suaves en capas",
+  "shell.skin.warm-alabaster.name": "Nova · Alabastro Cálido",
+  "shell.skin.warm-alabaster.description":
+    "Papel blanco cálido, rojo terracota, luz suave de galería",
 
   "shell.fontPreset.system": "Predeterminada del sistema",
   "shell.fontPreset.yahei": "Microsoft YaHei",
@@ -120,7 +120,7 @@ export const shell: Record<keyof typeof zh, string> = {
     "Las comprobaciones de actualización están deshabilitadas en modo de desarrollo; funcionan en una instalación empaquetada.",
   "shell.main.db.notInitialized": "La base de datos no está inicializada",
   "shell.main.db.schemaTooNew":
-    "La versión del esquema de la base de datos {{version}} es más reciente que la versión compatible {{supported}}",
+    "La versión del esquema de la base de datos {{version}} es más reciente que la versión compatible {{supported}}. Actualice Nova Studio e inténtelo de nuevo.",
   "shell.main.db.unnamedSkill": "Skill sin título",
   "shell.main.db.unnamedMcp": "MCP sin título",
   "shell.main.db.newSessionTitle": "Nueva sesión",

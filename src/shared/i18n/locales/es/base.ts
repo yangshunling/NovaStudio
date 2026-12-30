@@ -163,6 +163,16 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.errors.unknownKey": "Configuración desconocida: {{key}}",
   "settings.errors.invalidValue": "Valor no válido para la configuración “{{key}}”",
   "main.startupFailedTitle": "Nova Studio no pudo iniciarse",
+  "main.uncaughtErrorTitle": "Error en el proceso principal",
+  "main.uncaughtErrorMessage": "Se produjo un error no controlado: {{error}}",
+  "main.renderLoadFailedTitle": "No se pudo cargar la interfaz",
+  "main.renderLoadFailedMessage":
+    "No se pudieron cargar los recursos de la interfaz: {{error}}\n\nPuede recargar la interfaz o salir de la aplicación.",
+  "main.rendererGoneTitle": "El proceso de interfaz se ha bloqueado",
+  "main.rendererGoneMessage":
+    "El proceso de interfaz terminó inesperadamente (motivo: {{reason}}).\n\nPuede recargar la interfaz o salir de la aplicación.",
+  "main.dialog.reload": "Recargar",
+  "main.dialog.quit": "Salir",
 
   "unsaved.windowClosed": "La ventana está cerrada y no se puede guardar",
   "unsaved.timeout": "Se agotó el tiempo de guardado",

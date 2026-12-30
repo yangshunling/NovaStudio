@@ -1,0 +1,39 @@
+{
+  "skins": [
+    {
+      "id": "nova-obsidian",
+      "displayName": "Nova · 曜石",
+      "description": "纯黑 OLED、零色偏石墨、蓝色",
+      "appearance": "dark",
+      "codeTheme": "github-dark",
+      "order": 1
+    },
+    {
+      "id": "nova-obsidian-dark",
+      "displayName": "Nova · 曜石黑",
+      "description": "中性石墨黑、烟熏表面、钴蓝强调（Obsidian Dark 复刻）",
+      "appearance": "dark",
+      "codeTheme": "github-dark",
+      "order": 5,
+      "shape": "prism"
+    },
+    {
+      "id": "nova-daylight-crystal",
+      "displayName": "Nova · 白昼冷晶",
+      "description": "冷石板灰白、钴蓝、双层冷调微投影（Daylight Crystal 复刻）",
+      "appearance": "light",
+      "codeTheme": "github-light",
+      "order": 7,
+      "shape": "prism"
+    },
+    {
+      "id": "nova-warm-alabaster",
+      "displayName": "Nova · 暖白画册",
+      "description": "暖白纸面、赤陶红、画册式柔光（Warm Alabaster 复刻）",
+      "appearance": "light",
+      "codeTheme": "github-light",
+      "order": 8,
+      "shape": "prism"
+    }
+  ]
+}

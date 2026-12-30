@@ -1,6 +1,9 @@
 import { randomUUID } from "crypto";
 import type { AgentEvent, Message, Session } from "../../../shared/types";
-import { externalizeImageEvents } from "../../attachments/store";
+import {
+  externalizeImageEvents,
+  removeImageRefs,
+} from "../../attachments/store";
 import {
   hasSessionMessages,
   importSessionMessages,
@@ -108,14 +111,19 @@ export async function prepareRunMessages(
    * 单张落盘失败时保留 base64，消息完整性优先。
    * 重试轮次不重复落库用户消息，也不应再把附件写盘留下无引用文件。
    */
+  const createdImageRefs: string[] = [];
   const persistedUserContent = userMessagePersisted
-    ? await externalizeImageEvents(sessionId, userMsg.content)
+    ? await externalizeImageEvents(sessionId, userMsg.content, createdImageRefs)
     : userMsg.content;
   /*
    * 图片落盘同样有 await：期间到达的停止 / 退出请求必须在这里刹车，
-   * 否则取消会丢失，进程仍会被拉起。尚未写用户消息，可干净返回。
+   * 否则取消会丢失，进程仍会被拉起。尚未写用户消息，可干净返回；
+   * 同时清理本次刚落盘、尚无消息引用的附件文件。
    */
   if (gate.canceled || params.shouldCancel?.()) {
+    if (createdImageRefs.length > 0) {
+      await removeImageRefs(createdImageRefs).catch(() => {});
+    }
     return { kind: "canceled" };
   }
   if (userMessagePersisted) {

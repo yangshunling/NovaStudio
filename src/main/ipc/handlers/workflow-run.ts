@@ -21,8 +21,8 @@ export function registerWorkflowRunHandlers(
   service: AgentService,
   runner: WorkflowRunner,
 ): void {
-  handle("workflow:run:start", ({ workflowId, label, input }) =>
-    runner.start(workflowId, { label, input }),
+  handle("workflow:run:start", ({ workflowId, label, input, rerunOf }) =>
+    runner.start(workflowId, { label, input, rerunOf }),
   );
 
   handle("workflow:run:get", ({ runId }) => {

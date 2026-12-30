@@ -1,6 +1,6 @@
 name: CI
 
-# 日常门禁：每次推送与 PR 跑类型检查和单元测试，
+# 日常门禁：每次推送与 PR 跑类型检查、单元测试与构建，
 # 避免回归拖到 tag 发布时才暴露。
 on:
   push:
@@ -23,9 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -38,3 +38,30 @@ jobs:
 
       - name: 单元测试
         run: npm test
+
+      - name: 排版与动效守卫
+        run: npm run verify:type:strict && npm run verify:motion:strict
+
+  build:
+    name: 构建门禁（${{ matrix.os }}）
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      # 含 electron-vite 构建与产物校验（渲染层循环依赖 / 皮肤 token），
+      # 覆盖 Linux 与 Windows 两条路径，避免只在打 tag 发版时才暴露构建问题
+      - name: 构建与产物校验
+        run: npm run build

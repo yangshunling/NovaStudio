@@ -163,6 +163,7 @@ export const todos = {
   "todos.report.statusGenerating": "生成中",
   "todos.report.statusReady": "已生成",
   "todos.report.statusExported": "已导出",
+  "todos.report.staleNotice": "待办有变动，当前结果基于旧数据，可重新生成。",
   "todos.report.stop": "停止",
   "todos.report.copy": "复制",
   "todos.report.exportMarkdown": "导出 Markdown",

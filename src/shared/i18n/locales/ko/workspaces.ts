@@ -263,7 +263,7 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.list.created": "워크스페이스 「{{name}}」이(가) 생성되었습니다",
   "workspaces.list.deleteTitle": "워크스페이스 「{{name}}」을(를) 삭제할까요?",
   "workspaces.list.deleteMessage":
-    "이 워크스페이스 아래의 다음 항목도 함께 정리됩니다:\n· 세션\n· 워크플로 및 실행 기록\n· .novastudio 산출물\n\n워크스페이스 디렉터리 자체는 삭제되지 않습니다. 이 작업은 되돌릴 수 없습니다.",
+    "이 워크스페이스 아래의 다음 항목도 함께 정리됩니다:\n· 세션\n· 워크플로 및 실행 기록\n· 디지털 팀\n· 자동화 작업(Issues)\n· 프로젝트 메모리\n· .novastudio 산출물\n\n워크스페이스 디렉터리 자체는 삭제되지 않습니다. 이 작업은 되돌릴 수 없습니다.",
   "workspaces.list.deleted": "워크스페이스 「{{name}}」이(가) 삭제되었습니다",
   "workspaces.list.dirMissing": "워크스페이스 디렉터리가 없습니다",
   "workspaces.list.title": "워크스페이스",

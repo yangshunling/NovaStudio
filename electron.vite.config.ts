@@ -2,7 +2,7 @@ import { defineConfig, externalizeDepsPlugin } from "electron-vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import type { Plugin } from "vite";
-import { createReadStream, readdirSync, readFileSync } from "node:fs";
+import { createReadStream, readFileSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { extname, resolve, sep } from "path";
 import {
@@ -17,31 +17,42 @@ import {
  *
  * index.html 是静态文件，不能直接 import TS 常量；这里在构建期把
  * shared/skin-default.ts 的值替换进去，保证「注册表 / 首帧脚本 / 主进程
- * 窗口底色」三处不会各自漂移。
+ * 窗口底色」三处不会各自漂移。皮肤清单统一来自 skins/manifest.json。
  */
-function collectDarkSkinIds(): string[] {
-  const skinsDir = resolve("src/renderer/skins");
-  const ids: string[] = [];
-  for (const entry of readdirSync(skinsDir, { withFileTypes: true })) {
-    if (!entry.isDirectory() || entry.name.startsWith("_")) continue;
-    const manifest = resolve(skinsDir, entry.name, "index.ts");
-    try {
-      const text = readFileSync(manifest, "utf8");
-      if (/appearance:\s*"dark"/.test(text)) ids.push(entry.name);
-    } catch {
-      // 没有 manifest 的目录不是皮肤
-    }
+interface SkinManifestEntry {
+  id: string;
+  appearance: "light" | "dark";
+  shape?: string;
+}
+
+function readSkinManifest(): SkinManifestEntry[] {
+  try {
+    const raw = readFileSync(
+      resolve("src/renderer/skins/manifest.json"),
+      "utf8",
+    );
+    const parsed = JSON.parse(raw) as { skins?: SkinManifestEntry[] };
+    return Array.isArray(parsed.skins) ? parsed.skins : [];
+  } catch {
+    return [];
   }
-  return ids;
 }
 
 function injectDefaultSkin(): Plugin {
+  const manifest = readSkinManifest();
+  const darkSkinIds = manifest
+    .filter((skin) => skin.appearance === "dark")
+    .map((skin) => skin.id);
+  const prismSkinIds = manifest
+    .filter((skin) => skin.shape === "prism")
+    .map((skin) => skin.id);
   const replacements: Record<string, string> = {
     "%NOVA_DEFAULT_SKIN%": DEFAULT_SKIN_ID,
     "%NOVA_DEFAULT_APPEARANCE%": DEFAULT_SKIN_APPEARANCE,
     "%NOVA_DEFAULT_WINDOW_BACKGROUND%": DEFAULT_WINDOW_BACKGROUND,
     "%LIGHT_WINDOW_BACKGROUND%": LIGHT_WINDOW_BACKGROUND,
-    "%NOVA_DARK_SKIN_IDS%": JSON.stringify(collectDarkSkinIds()),
+    "%NOVA_DARK_SKIN_IDS%": JSON.stringify(darkSkinIds),
+    "%NOVA_PRISM_SKIN_IDS%": JSON.stringify(prismSkinIds),
   };
   return {
     name: "nova-default-skin",
@@ -233,23 +244,33 @@ export default defineConfig({
              * @floating-ui 与主界面的 assistant-ui 共用，留在 vendor，
              * 否则主入口会反向依赖整个 file-viewer chunk。
              */
+            /*
+             * 所有包归属一律按「/node_modules/<包名>/」精确匹配，禁止子串：
+             * `@floating-ui/react-dom` 路径里含有 `/react-dom/`，曾被误切进
+             * react chunk，而它依赖的 core/dom 留在 vendor，形成 react ↔ vendor
+             * 循环 chunk，生产包启动直接报错黑屏。`/node_modules/` 前缀同时
+             * 兼容嵌套依赖与 scoped 包。
+             */
+            const inPkg = (name: string) =>
+              id.includes(`/node_modules/${name}/`);
+
             if (
-              id.includes("@file-viewer/") ||
-              id.includes("/pdf-lib/") ||
-              id.includes("/dompurify/") ||
-              id.includes("/jszip/") ||
-              id.includes("/pako/") ||
-              id.includes("/e-virt-table/") ||
-              id.includes("/styled-exceljs/") ||
-              id.includes("/tinycolor2/") ||
-              id.includes("/utif/") ||
-              id.includes("/@xmldom/") ||
-              id.includes("/dingbat-to-unicode/") ||
-              id.includes("/@fontsource")
+              id.includes("/node_modules/@file-viewer/") ||
+              inPkg("pdf-lib") ||
+              inPkg("dompurify") ||
+              inPkg("jszip") ||
+              inPkg("pako") ||
+              inPkg("e-virt-table") ||
+              inPkg("styled-exceljs") ||
+              inPkg("tinycolor2") ||
+              inPkg("utif") ||
+              id.includes("/node_modules/@xmldom/") ||
+              inPkg("dingbat-to-unicode") ||
+              id.includes("/node_modules/@fontsource")
             ) {
               return "file-viewer";
             }
-            if (id.includes("@assistant-ui")) return "assistant-ui";
+            if (id.includes("/node_modules/@assistant-ui/")) return "assistant-ui";
             /*
              * React 家族必须按「node_modules 下的完整包名」匹配，不能用
              * 子串：`@floating-ui/react-dom` 的路径里同样含有 `/react-dom/`，
@@ -258,19 +279,19 @@ export default defineConfig({
              * 对象拿到 undefined，生产包启动直接报错黑屏。
              */
             if (
-              id.includes("/node_modules/react/") ||
-              id.includes("/node_modules/react-dom/") ||
-              id.includes("/node_modules/scheduler/")
+              inPkg("react") ||
+              inPkg("react-dom") ||
+              inPkg("scheduler")
             ) {
               return "react";
             }
-            if (id.includes("shiki") || id.includes("@shikijs")) {
+            if (inPkg("shiki") || id.includes("/node_modules/@shikijs/")) {
               return "shiki";
             }
             // xterm 只在打开终端标签时需要，不能混进首屏 vendor
-            if (id.includes("@xterm")) return "xterm";
-            if (id.includes("lucide-react")) return "icons";
-            if (id.includes("zustand")) return "state";
+            if (id.includes("/node_modules/@xterm/")) return "xterm";
+            if (inPkg("lucide-react")) return "icons";
+            if (inPkg("zustand")) return "state";
             return "vendor";
           },
         },

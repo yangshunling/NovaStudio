@@ -47,28 +47,42 @@ interface NovaBridge {
   platform: string;
 }
 
-const bridge = (window as unknown as { nova: NovaBridge }).nova;
+const bridge = (window as unknown as { nova?: NovaBridge }).nova;
+
+/** preload 未注入时统一抛出可读错误，而不是在模块求值阶段 TypeError */
+function requireBridge(): NovaBridge {
+  if (!bridge) {
+    throw new Error("Nova preload bridge 不可用，请重新安装或联系支持");
+  }
+  return bridge;
+}
 
 /** Office 查看器静态服务基址（生产环境由主进程回环服务提供） */
 export function getViewerBaseUrl(): string {
-  return bridge.viewerBaseUrl;
+  return bridge?.viewerBaseUrl ?? "";
 }
 
 /** 当前运行平台：Windows 需要渲染自绘标题栏 */
-export const platform = bridge.platform;
+export const platform = bridge?.platform ?? "win32";
 
 /** 唯一的类型收敛点：调用方拿到的类型由通道契约决定 */
 function call<C extends IpcInvokeChannel>(
   channel: C,
   ...args: IpcArgs<C>
 ): Promise<IpcResult<C>> {
-  return bridge.invoke(channel, ...args) as Promise<IpcResult<C>>;
+  if (!bridge) {
+    return Promise.reject(
+      new Error("Nova preload bridge 不可用，请重新安装或联系支持"),
+    );
+  }
+  return requireBridge().invoke(channel, ...args) as Promise<IpcResult<C>>;
 }
 
 function on<C extends IpcPushChannel>(
   channel: C,
   callback: (payload: IpcPushMap[C]) => void,
 ): () => void {
+  if (!bridge) return () => {};
   return bridge.subscribe(channel, callback as (payload: unknown) => void);
 }
 
@@ -348,6 +362,12 @@ export const ipc = {
 
   // === 应用信息 / 更新 ===
   getAppInfo: () => call("app:info"),
+  /** 上报渲染层错误到主进程 lifecycle.log */
+  logRendererError: (message: string, detail?: string) =>
+    call("app:logRendererError", {
+      message,
+      ...(detail ? { detail } : {}),
+    }),
   getUpdaterState: () => call("updater:state"),
   checkForUpdates: () => call("updater:check"),
   downloadUpdate: () => call("updater:download"),
@@ -445,12 +465,13 @@ export const ipc = {
   // === 工作流运行 ===
   startWorkflowRun: (
     workflowId: string,
-    options?: { label?: string; input?: string },
+    options?: { label?: string; input?: string; rerunOf?: string },
   ) =>
     call("workflow:run:start", {
       workflowId,
       label: options?.label,
       input: options?.input,
+      rerunOf: options?.rerunOf,
     }),
   getWorkflowRun: (runId: string) => call("workflow:run:get", { runId }),
   listWorkflowRuns: (workflowId: string) =>

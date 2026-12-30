@@ -156,7 +156,7 @@ export function ContextGauge({
     <HoverCard.Root openDelay={150} closeDelay={100}>
       <HoverCard.Trigger asChild>
         <div
-          className="relative flex h-8 shrink-0 cursor-default items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          className="relative flex h-8 shrink-0 cursor-default items-center gap-2 rounded-md outline-none ui-focus-ring"
           role="meter"
           tabIndex={0}
           aria-valuemin={0}

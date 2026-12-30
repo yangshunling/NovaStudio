@@ -34,6 +34,9 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.agentSelector.menuHint": "Выберите агента для нового сеанса",
   "chat.agentSelector.empty": "Доступные агенты не обнаружены",
   "chat.agentSelector.notInstalled": "Не установлен",
+  "chat.agentNotInstalled.title": "Agent CLI не обнаружен",
+  "chat.agentNotInstalled.desc": "Командная строка агента не установлена или не обнаружена. Установите её перед отправкой сообщений.",
+  "chat.agentNotInstalled.action": "Установить",
   "chat.agentSelector.configHint":
     "Модель, разрешения и другие параметры запуска наследуются из настроек агента",
 
@@ -341,6 +344,16 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.permission.bypassPermissions.description":
     "Пропускать все проверки; использовать только в доверенных средах",
   "chat.permission.customDescription": "Пользовательский режим",
+  "chat.permission.default.label": "По умолчанию",
+  "chat.permission.auto.label": "Авто",
+  "chat.permission.acceptEdits.label": "Принимать правки",
+  "chat.permission.plan.label": "План",
+  "chat.permission.dontAsk.label": "Не спрашивать",
+  "chat.permission.bypassPermissions.label": "Пропускать все проверки",
+  "chat.permission.customLabel": "Пользовательский режим",
+  "chat.permission.bypassConfirmTitle": "Переключиться в режим «Пропускать все проверки»?",
+  "chat.permission.bypassConfirmMessage": "В этом режиме вызовы инструментов не запрашивают подтверждение: агент может напрямую изменять файлы и выполнять команды. Используйте только в доверенной среде.",
+  "chat.permission.bypassConfirmLabel": "Всё равно переключить",
   "chat.permission.runningSwitchHint":
     "Текущий раунд выполняется; изменения разрешений вступят в силу со следующего раунда",
   "chat.permission.currentTitle":

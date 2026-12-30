@@ -1,19 +1,19 @@
 /**
- * 群聊 @ 提及解析（纯函数）
+ * 群聊 @ 提及解析（纯函数，主进程与渲染层共用唯一一套规则）
  *
  * 两套入口，语义严格区分：
- * - `parseMentionTargets`：扫描全文任意位置的 `@成员`，用于通用提及解析；
- * - `parseDispatchDirectives` / `parseDispatchMentions`：只解析发言者回复
- *   **开头连续的分派块**（每个分派独占一行，行首 `@完整姓名 任务`），
- *   正文里的 @ 只当作提及、不再触发接力。主进程调度与渲染层协作链路共用
- *   这一套规则。
+ * - `resolveGroupMentions`：扫描全文任意位置的 `@成员`，用于输入框解析本轮
+ *   指派目标（`@Claude` 等协调者别名返回 null）；
+ * - `parseDispatchDirectives`：只解析发言者回复**开头连续的分派块**
+ *   （每个分派独占一行，行首 `@完整姓名 任务`），正文里的 @ 只当作提及、
+ *   不再触发接力。主进程调度与渲染层协作链路共用这一套规则。
  *
  * 共同规则：只认启用成员的全名与协调者名称，按姓名长度降序匹配避免短名
- * 误命中；忽略代码块 / 行内代码里的 @；忽略 @ 当前发言者自己。
+ * 误命中；忽略代码块 / 行内代码里的 @；邮箱地址里的 @ 不算提及。
  */
 
 import type { GroupMemberSummary } from "./types/group";
-import { isEmailAt, maskCode } from "./mention-text.ts";
+import { AT_CHARS, isEmailAt, maskCode } from "./mention-text.ts";
 
 /** 一次用户请求内最多执行的协作轮次数（含用户初始 @、接力、协调者复核与分派） */
 export const MAX_GROUP_TURNS = 8;
@@ -36,8 +36,20 @@ export interface DispatchDirective {
   task: string;
 }
 
-function escapeRegExp(value: string): string {
+/** 转义正则特殊字符 */
+export function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * 按「姓名长度降序 + 去重去空」构造用于全文匹配的 @ 名称正则。
+ * 返回 null 表示没有可用名称。供输入框解析与 Markdown 高亮共用同一份规则。
+ */
+export function buildMentionPattern(names: readonly string[]): RegExp | null {
+  const sorted = [...new Set(names.map((name) => name.trim()).filter(Boolean))]
+    .sort((a, b) => b.length - a.length);
+  if (sorted.length === 0) return null;
+  return new RegExp(`[@＠](?:${sorted.map(escapeRegExp).join("|")})`, "g");
 }
 
 export interface ParseMentionOptions {
@@ -82,46 +94,69 @@ function buildCandidates(
 }
 
 /**
- * 从任意一条群消息里解析显式 @ 目标（按出现顺序、单条内去重）。
+ * 从输入正文里解析全部 @ 指派目标（按出现顺序、按目标去重）。
  *
- * - 只认启用成员的全名与协调者名称，按姓名长度降序匹配避免短名误命中；
- * - 忽略代码块 / 行内代码里的 @；
- * - 忽略 @ 当前发言者自己，避免自循环。
+ * - 匹配 `@姓名` / 全角 `＠姓名`，位置不限（正文中间同样生效）；
+ * - 同一位置名字按长度从长到短尝试，避免短名抢先命中长名前缀；
+ * - 邮箱地址里的 `@` 不算提及（如 `a@b.com`）；忽略代码块 / 行内代码里的 @；
+ * - 协调者别名（如 Claude / 通用助手）解析为 null；
+ * - 返回 undefined 表示没有 @ 指派（走自动路由）。
  */
-export function parseMentionTargets(
+export function resolveGroupMentions(
   text: string,
   members: readonly Pick<GroupMemberSummary, "id" | "name" | "enabled">[],
-  options: ParseMentionOptions = {},
-): MentionTarget[] {
-  const cleaned = maskCode(text ?? "");
-  if (!cleaned.trim()) return [];
+  assistantName: string | readonly string[],
+): Array<string | null> | undefined {
+  const body = maskCode(text ?? "");
+  if (!body.includes("@") && !body.includes("＠")) return undefined;
 
-  const candidates = buildCandidates(
-    members,
-    options,
-    options.excludeEmployeeId !== null,
-  );
-  if (candidates.length === 0) return [];
-
-  const pattern = new RegExp(
-    `[@＠](?:${candidates.map((c) => escapeRegExp(c.name)).join("|")})`,
-    "g",
-  );
-
-  const targets: MentionTarget[] = [];
-  const seenTargets = new Set<string | null>();
-  let match: RegExpExecArray | null;
-  while ((match = pattern.exec(cleaned)) !== null) {
-    // 邮箱地址里的 @（如 a@b.com）不算提及；bug@小美、1.@小美 仍正常命中
-    if (isEmailAt(cleaned, match.index)) continue;
-    const matchedName = match[0].slice(1);
-    const candidate = candidates.find((item) => item.name === matchedName);
-    if (!candidate) continue;
-    if (seenTargets.has(candidate.employeeId)) continue;
-    seenTargets.add(candidate.employeeId);
-    targets.push(candidate);
+  const candidates: MentionTarget[] = [];
+  const seenNames = new Set<string>();
+  const pushCandidate = (candidate: MentionTarget): void => {
+    const name = candidate.name.trim();
+    if (!name || seenNames.has(name)) return;
+    seenNames.add(name);
+    candidates.push({ ...candidate, name });
+  };
+  for (const member of members) {
+    if (!member.enabled) continue;
+    pushCandidate({ employeeId: member.id, name: member.name });
   }
-  return targets;
+  const assistantNames =
+    typeof assistantName === "string" ? [assistantName] : assistantName;
+  for (const name of assistantNames) {
+    pushCandidate({ employeeId: null, name });
+  }
+  candidates.sort((a, b) => b.name.length - a.name.length);
+
+  const targets: Array<string | null> = [];
+  const seen = new Set<string | null>();
+  let index = 0;
+  while (index < body.length) {
+    const at = body[index];
+    if (!AT_CHARS.has(at)) {
+      index += 1;
+      continue;
+    }
+    // 邮箱等场景（a@b.com）不当作 @ 指派
+    if (isEmailAt(body, index)) {
+      index += 1;
+      continue;
+    }
+    const match = candidates.find((candidate) =>
+      body.startsWith(`${at}${candidate.name}`, index),
+    );
+    if (!match) {
+      index += 1;
+      continue;
+    }
+    if (!seen.has(match.employeeId)) {
+      seen.add(match.employeeId);
+      targets.push(match.employeeId);
+    }
+    index += match.name.length + 1;
+  }
+  return targets.length > 0 ? targets : undefined;
 }
 
 /** 行首可选的列表 / 强调装饰（`- `、`1. `、`**` 等） */
@@ -205,23 +240,4 @@ export function parseDispatchDirectives(
     });
   }
   return directives;
-}
-
-/**
- * 解析分派块里的全部目标（按出现顺序、按目标去重；忽略任务正文）。
- */
-export function parseDispatchMentions(
-  text: string,
-  members: readonly Pick<GroupMemberSummary, "id" | "name" | "enabled">[],
-  options: ParseMentionOptions = {},
-): MentionTarget[] {
-  const targets: MentionTarget[] = [];
-  const seenTargets = new Set<string | null>();
-  for (const directive of parseDispatchDirectives(text, members, options)) {
-    const id = directive.target.employeeId;
-    if (seenTargets.has(id)) continue;
-    seenTargets.add(id);
-    targets.push(directive.target);
-  }
-  return targets;
 }

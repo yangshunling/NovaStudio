@@ -133,10 +133,22 @@ export function WeeklyReportPanel({ todos, onClose }: WeeklyReportPanelProps) {
   const [error, setError] = useState("");
   const [elapsed, setElapsed] = useState(0);
   const [exported, setExported] = useState(false);
+  /**
+   * 已生成结果是否基于旧的待办数据。
+   *
+   * 待办增删改不再直接清空当前结果（用户生成完顺手勾一条待办不该让
+   * 报告消失），只标记过期；复制 / 导出仍然可用，重新生成后清除标记。
+   */
+  const [stale, setStale] = useState(false);
 
   const startedAtRef = useRef<number | null>(null);
   const activeRequestRef = useRef<string | null>(null);
   const abortedRef = useRef(false);
+  /** 最近一次生成时使用的待办快照：用于判断结果是否已过期 */
+  const generatedWithTodosRef = useRef<TodoItem[] | null>(null);
+  /** 始终指向最新待办，供生成完成时比对 */
+  const todosRef = useRef(todos);
+  todosRef.current = todos;
 
   /* 面板每次打开都是新挂载，基准时间取挂载时刻即可 */
   const [openAt] = useState(() => Date.now());
@@ -165,9 +177,10 @@ export function WeeklyReportPanel({ todos, onClose }: WeeklyReportPanelProps) {
   );
 
   /*
-   * 周期 / 文风 / 素材变化后，旧结果不再代表当前请求：
+   * 周期 / 文风变化后，旧结果不再代表当前请求：
    * - 运行中先取消旧生成，避免结果回来覆盖新配置；
    * - 非运行中清空预览，复制 / 导出随之禁用。
+   * 待办素材变化不在此列（见下方独立 effect）。
    */
   useEffect(() => {
     const activeRequest = activeRequestRef.current;
@@ -178,13 +191,29 @@ export function WeeklyReportPanel({ todos, onClose }: WeeklyReportPanelProps) {
         // 主进程会按超时自行收尾
       });
     }
+    generatedWithTodosRef.current = null;
     setStatus("idle");
     setMarkdown("");
     setError("");
     setElapsed(0);
     setExported(false);
+    setStale(false);
     startedAtRef.current = null;
-  }, [range.start, range.end, options, todos]);
+  }, [range.start, range.end, options]);
+
+  /*
+   * 待办素材变化：保留已生成结果，只标记为「基于旧数据」。
+   * 生成中变化则在完成时按生成快照与当前数据比对得出同样结论。
+   */
+  useEffect(() => {
+    if (
+      status === "done" &&
+      generatedWithTodosRef.current &&
+      generatedWithTodosRef.current !== todos
+    ) {
+      setStale(true);
+    }
+  }, [todos, status]);
 
   /* 面板卸载（关闭侧栏 / 切走页面）时取消仍在进行的生成，避免白跑模型调用 */
   useEffect(
@@ -228,6 +257,8 @@ export function WeeklyReportPanel({ todos, onClose }: WeeklyReportPanelProps) {
     setMarkdown("");
     setStatus("idle");
     setExported(false);
+    setStale(false);
+    generatedWithTodosRef.current = null;
     try {
       await ipc.abortWeeklyReport(requestId);
     } catch {
@@ -259,9 +290,11 @@ export function WeeklyReportPanel({ todos, onClose }: WeeklyReportPanelProps) {
     activeRequestRef.current = requestId;
     abortedRef.current = false;
     startedAtRef.current = Date.now();
+    generatedWithTodosRef.current = todosRef.current;
     setMarkdown("");
     setStatus("running");
     setElapsed(0);
+    setStale(false);
 
     try {
       const result = await ipc.generateWeeklyReport(
@@ -275,6 +308,10 @@ export function WeeklyReportPanel({ todos, onClose }: WeeklyReportPanelProps) {
       if (result.ok) {
         setMarkdown(result.markdown);
         setStatus("done");
+        setStale(
+          generatedWithTodosRef.current !== null &&
+            generatedWithTodosRef.current !== todosRef.current,
+        );
       } else {
         setError(result.error);
         setStatus("error");
@@ -514,6 +551,11 @@ export function WeeklyReportPanel({ todos, onClose }: WeeklyReportPanelProps) {
             </span>
           )}
         </div>
+        {stale && markdown && !running && (
+          <p className="mt-1.5 shrink-0 ui-type-sub text-warning">
+            {t("todos.report.staleNotice")}
+          </p>
+        )}
         <div className="mt-2 min-h-0 flex-1 overflow-y-auto">{preview}</div>
       </div>
 

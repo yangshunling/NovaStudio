@@ -54,7 +54,6 @@ export const EMPTY_QUEUE: readonly QueuedMessage[] = Object.freeze([]);
 
 /** 协调器需要读写的 store 切片（与 ChatState 结构兼容） */
 interface ChatQueueState {
-  draftsBySession: Record<string, string>;
   messagesBySession: Record<string, Message[]>;
   streamingBySession: Record<string, boolean>;
   stoppingBySession: Record<string, boolean>;
@@ -188,6 +187,15 @@ export class QueueCoordinator {
     return true;
   }
 
+  /**
+   * 会话被删除：作废在途回放登记。
+   * 响应回来时 isReplayCurrent 会返回 false，不再把已删会话的消息 / 错误
+   * 写回 store。
+   */
+  cancelReplayRequest(sessionId: string): void {
+    this.replayRequests.delete(sessionId);
+  }
+
   // ==========================================================================
   // 暂存区（同一会话的运行中排队）
   // ==========================================================================
@@ -299,6 +307,9 @@ export class QueueCoordinator {
       this.clearActiveEmployee(sessionId);
       this.setState((s) => ({
         streamingBySession: { ...s.streamingBySession, [sessionId]: false },
+        // 取消与准备失败交错时主进程可能不再推终态事件；这里必须一并复位
+        // stopping，否则输入区会永久停在「停止中」无法继续发送。
+        stoppingBySession: { ...s.stoppingBySession, [sessionId]: false },
         messagesBySession: {
           ...s.messagesBySession,
           [sessionId]: [
@@ -515,43 +526,25 @@ export class QueueCoordinator {
           const sessionId = session.id;
           // 创建期间用户可能已在新会话输入框里继续写字 / 贴图：切到新会话时带上
           const willSwitch = this.getState().currentSessionId === null;
-          this.setState((s) => {
-            const draftsBySession = { ...s.draftsBySession };
-            if (willSwitch && NEW_SESSION_DRAFT_KEY in draftsBySession) {
-              draftsBySession[sessionId] = draftsBySession[NEW_SESSION_DRAFT_KEY];
-              delete draftsBySession[NEW_SESSION_DRAFT_KEY];
-            }
-            return {
-              /*
-               * 仅在用户还没选中别的会话时才把视图切到新会话：
-               * 创建请求期间用户可能已经点开了另一条历史会话，
-               * 无条件覆盖 currentSessionId 会把界面强行拽走。
-               */
-              ...(s.currentSessionId === null
-                ? {
-                    currentSessionId: sessionId,
-                    currentProjectId: session.projectId,
-                  }
-                : {}),
-              draftsBySession,
-              messagesBySession: { ...s.messagesBySession, [sessionId]: [] },
-              streamingBySession: { ...s.streamingBySession, [sessionId]: false },
-            };
-          });
           if (willSwitch) {
-            const composer = useComposerDraftsStore.getState();
-            const leftoverImages = composer.imagesByKey[NEW_SESSION_DRAFT_KEY];
-            const leftoverRefs = composer.referencesByKey[NEW_SESSION_DRAFT_KEY];
-            if (leftoverImages?.length) {
-              useComposerDraftsStore.getState().setImages(sessionId, leftoverImages);
-            }
-            if (leftoverRefs?.length) {
-              useComposerDraftsStore.getState().setReferences(sessionId, leftoverRefs);
-            }
-            if (leftoverImages?.length || leftoverRefs?.length) {
-              useComposerDraftsStore.getState().clearDraft(NEW_SESSION_DRAFT_KEY);
-            }
+            // 新会话草稿（正文 / 图片 / 引用）原子迁移到真实会话 id 下
+            useComposerDraftsStore.getState().moveDraft(NEW_SESSION_DRAFT_KEY, sessionId);
           }
+          this.setState((s) => ({
+            /*
+             * 仅在用户还没选中别的会话时才把视图切到新会话：
+             * 创建请求期间用户可能已经点开了另一条历史会话，
+             * 无条件覆盖 currentSessionId 会把界面强行拽走。
+             */
+            ...(s.currentSessionId === null
+              ? {
+                  currentSessionId: sessionId,
+                  currentProjectId: session.projectId,
+                }
+              : {}),
+            messagesBySession: { ...s.messagesBySession, [sessionId]: [] },
+            streamingBySession: { ...s.streamingBySession, [sessionId]: false },
+          }));
           // 立即刷新会话列表，让新会话出现（不等跑完）
           void this.getState()
             .loadSessions()

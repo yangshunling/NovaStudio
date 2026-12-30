@@ -11,6 +11,10 @@
 
 import type { DigitalEmployee, WorkflowNode } from "../../shared/types";
 import { BASE_CHAT_NAME } from "../agents/chat-identity";
+import {
+  composeEmployeeIdentity,
+  composeIdentityRules,
+} from "../agents/employee-identity";
 import { getDbContext } from "../db/default-context";
 import { listWorkflowNodeRuns } from "../db/repositories/workflow-runs";
 
@@ -38,14 +42,13 @@ export function buildSystemPrompt(
 ): string {
   return [
     employee
-      ? employee.role
-        ? `你是「${employee.name}」，职位：${employee.role}。`
-        : `你是「${employee.name}」。`
+      ? composeEmployeeIdentity(employee)
       : `你是「${BASE_CHAT_NAME}」，使用本机 Agent 的全局配置执行工作流节点。`,
     // 简介已从员工配置中移除，身份与职责统一由系统提示词表达
     employee?.systemPrompt ?? "",
     knowledgeSection,
     memorySection,
+    employee ? composeIdentityRules(employee.name) : "",
     [
       "## 工作流协作约定",
       "你的最终回复会作为该节点的产物，交给下游节点使用。",

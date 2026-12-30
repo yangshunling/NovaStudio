@@ -350,7 +350,7 @@ export function ModelSelector() {
                       SELECTOR_ITEM_CLASS,
                       "ui-type-note",
                       active
-                        ? "bg-surface-active text-text data-[selected=true]:bg-surface-active"
+                        ? "bg-selected text-text data-[selected=true]:bg-selected"
                         : "text-text-secondary data-[selected=true]:bg-surface-hover data-[selected=true]:text-text",
                     )}
                   >
@@ -459,7 +459,7 @@ export function ModelSelector() {
                           SELECTOR_ITEM_CLASS,
                           "ui-type-note",
                           active
-                            ? "bg-surface-active text-accent"
+                            ? "bg-selected text-accent"
                             : "text-text-secondary hover:bg-surface-hover hover:text-text",
                         )}
                       >

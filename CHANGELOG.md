@@ -2,6 +2,71 @@
 
 本文件记录 Nova Studio 各版本的功能变更。版本号遵循 `MAJOR.MINOR.PATCH`。
 
+## v1.5.3 — 2026-12-30
+
+### 新增功能
+
+**视觉皮肤**
+
+- 新增三套视觉皮肤：`nova-obsidian-dark`（曜石黑）、`nova-daylight-crystal`（白昼冷晶）、`nova-warm-alabaster`（暖白画册），共享 `_prism-shape.css` 造型基线；下线 `nova-lapis` / `nova-porcelain` / `nova-linen`。
+- 皮肤元信息统一收口到 `src/renderer/skins/manifest.json`，渲染层注册表与 Vite 构建期注入共用同一份数据；注册表不再依赖 `import.meta.glob` 收集 variant。
+- 已下线皮肤 id 纳入 `SKIN_ID_ALIASES` 统一映射回默认皮肤 `nova-obsidian`，老用户升级后自动恢复默认，不会停留在失效样式上；补齐各语言皮肤名称与描述文案。
+
+**多架构安装包**
+
+- 新增 Windows ARM64 与 Linux ARM64 打包支持，发布与 CI 工作流同步构建对应架构产物。
+
+**窗口与运行时恢复**
+
+- 渲染层加载失败、preload 加载失败或渲染进程崩溃时弹出可读恢复对话框，支持重新加载或退出，并写入 `lifecycle.log`；重新加载时重新绑定推送窗口，避免流式事件与授权询问丢失。
+- 主进程 `uncaughtException` / `unhandledRejection` 增加统一兜底：记录日志并弹出可读错误提示；窗口 15 秒未触发 `ready-to-show` 时强制显示并记录日志；渲染层 `console.error` 上报落盘。
+- 支持 `--disable-gpu` / `NOVA_DISABLE_GPU=1` 显卡降级开关；开发模式默认不自动打开 DevTools，按 `NOVA_DEVTOOLS=1` 或快捷键开启。
+
+**群聊与工作流**
+
+- 群聊 @ 提及规则统一到 `shared/group-mentions`：支持全角 `＠`，忽略邮箱地址与代码块 / 行内代码中的 `@`，姓名按长度降序匹配；`buildMentionPattern` 同时服务输入框解析与 Markdown 高亮。
+- 工作流编辑器校验信息改为结构化 `GraphIssue`（携带 `nodeId`）并按当前语言格式化，提示条可点击定位到对应画布节点。
+- 迁移 023 为 `workflow_runs` 新增 `label_base` 列并回填历史数据，重跑实例标识基于基础标识生成，不再从展示文案正则剥离「重跑」后缀。
+
+### 变更与优化
+
+**窄屏布局与交互**
+
+- 全局侧栏窄于 1280px 时自动收起为 64px 图标栏，会话列表保持完整；手动收起偏好持久化，窄屏临时展开不写入偏好。
+- 窄屏下工作区面板改为覆盖层展开；知识库文档预览与待办周报同样改为按需覆盖层，避免挤压正文与待办列表。
+- 权限档位显示中文名称，「跳过全部检查」选项以错误色标示，切换前二次确认。
+- 未检测到任何可用 Agent CLI 时，聊天页顶部常驻安装引导，可直接跳转 Agent 配置页。
+- 待办周报生成后若待办发生变动，保留当前结果并提示数据已过期，可重新生成。
+- 移除 Agent 配置页状态卡、Agent 列表与通用设置中的「默认 Agent」开关、徽标与选项；未单独指定执行器时按统一规则回退默认 Agent。
+
+**草稿与文件状态**
+
+- 输入区草稿统一存储为 `{ text, images, references }` 单条记录，切换会话后待发送图片与引用标签随正文一并保留；新建、迁移、删除会话通过原子动作统一清理。
+- 文件编辑「未保存」登记与草稿缓存合并为统一注册表 `file-dirty.ts`（移除 `file-draft-cache.ts`），组件卸载后仍可在关窗确认中写回磁盘，并按项目 / 路径统一清理。
+
+**构建与工程**
+
+- `electron.vite.config.ts` 的 manualChunks 一律按 `/node_modules/<包名>/` 精确匹配，修复 `@floating-ui/react-dom` 被误切进 react chunk 形成 react ↔ vendor 循环依赖、导致生产包黑屏的问题。
+- 新增 `scripts/verify-renderer-build.mjs` 构建后校验循环 chunk 等产物问题，`npm run build` 串联产物校验与皮肤 token 校验；`asarUnpack` 明确解包 `better-sqlite3` 与 `node-pty` 原生模块。
+- 工作流执行与群聊协作主干重构：`chat-send`、`active-sends`、`group-chat` 职责拆分，`round-runner` / `control` 收敛，补充 `shared/workflow-config` 与节点执行器类型；界面拆分 `FilePreviewParts`、`KnowledgeDialogs`、`TriggerDialog`、`WorkflowCard` 等组件。
+- 新增启动期一次性遗留清理 `runLegacyStartupCleanup`（settings 标记 `legacyStartupCleanupVersion`），合并旧版资产迁移与旧工作流运行时目录清理。
+
+### 修复
+
+- 修复 Issue 追加评论在运行准备阶段失败或被停止后评论被提前消费、重试时丢失的问题：仅在用户消息真正落库后标记评论已消费。
+- 修复删除知识库文档、文件夹或整个知识库时，正在编辑的未保存预览内容可能无声丢失的问题；删除后同步关闭失效预览。
+- 修复界面重载后授权询问可能出现无法关闭的残留弹窗的问题：记录已解决请求墓碑，主进程返回过期时同步移除界面条目。
+- 修复取消带图片的发送消息后残留无用附件的问题：仅记录本次新建的附件引用，取消时回滚删除；切换会话工作区时同步清理旧 CLI 会话文件与历史缓存。
+- 修复打包版在残留 `ELECTRON_RENDERER_URL` 等调试环境变量时可能加载错误地址导致黑屏的问题：仅在非打包模式读取开发服务地址；preload 未注入时给出可读错误提示。
+- 修复 Issue 在停止 / 删除期间被重新置回待执行、旧执行退出后停留在待执行状态的问题：执行收尾后补一次重新拾取。
+- 修复图片外置化时单张失败导致整条消息丢失的问题：单张失败保留 base64 原数据。
+
+### 升级说明
+
+- 新增迁移 023：`workflow_runs` 表新增 `label_base` 列，历史运行以当前 `label` 回填；启动后自动执行。
+- 首次启动执行一次性遗留清理：迁移旧版 Nova 主库资产到 Claude 配置并清理旧版 workflow-runs 临时目录，完成后写入标记不再重复执行。
+- 已下线的旧皮肤（青金 / 素瓷 / 亚麻 / 暖炭）在升级后自动恢复为默认皮肤，可在外观设置中重新选择新皮肤。
+
 ## v1.5.2 — 2026-12-30
 
 ### 新增功能

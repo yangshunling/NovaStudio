@@ -169,6 +169,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.statusGenerating": "Generando",
   "todos.report.statusReady": "Listo",
   "todos.report.statusExported": "Exportado",
+  "todos.report.staleNotice": "Las tareas han cambiado; este informe se basa en datos anteriores. Vuelve a generarlo para actualizarlo.",
   "todos.report.stop": "Detener",
   "todos.report.copy": "Copiar",
   "todos.report.exportMarkdown": "Exportar Markdown",

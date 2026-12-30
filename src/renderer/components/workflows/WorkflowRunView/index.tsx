@@ -16,6 +16,7 @@ import { Page } from "../../ui/Page";
 import { StatusDot } from "../../ui/StatusDot";
 import { useChatStore } from "../../../stores/chat";
 import { ACTIVE_RUN_STATUSES } from "../../../lib/workflow/status";
+import { normalizeMaxRevisions } from "@shared/workflow-config";
 import type {
   FileEntry,
   WorkflowNodeRun,
@@ -278,10 +279,7 @@ export function WorkflowRunView({
     const config = run.graph.nodes.find(
       (item) => item.id === target.nodeId,
     )?.config;
-    return Math.min(
-      3,
-      Math.max(0, Math.round(Number(config?.maxRevisions ?? 1))),
-    );
+    return normalizeMaxRevisions(config?.maxRevisions);
   };
   const remainingRevisions = (target: WorkflowNodeRun): number =>
     Math.max(0, maxRevisionsFor(target) - ((target.round ?? 1) - 1));

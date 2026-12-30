@@ -12,9 +12,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MENU_WIDTH, MenuItem, MenuPanel, MenuSeparator } from "../ui/Menu";
 import {
-  Clock, Copy, Folder, FolderKanban, GitBranch, GripVertical, History, MoreHorizontal, PenLine, Play, Plus, SquarePen, Trash2, Users, Workflow as WorkflowIcon, Zap } from "lucide-react";
+  Copy,
+  Folder,
+  FolderKanban,
+  GripVertical,
+  History,
+  PenLine,
+  Play,
+  Plus,
+  SquarePen,
+  Trash2,
+  Workflow as WorkflowIcon,
+  Zap,
+} from "lucide-react";
 import { ipc } from "../../lib/ipc";
-import { newId, timeAgo, toMessage } from "../../lib/utils";
+import { toMessage } from "../../lib/utils";
 import { useLoad } from "../../hooks/useLoad";
 import { useFilteredList } from "../../hooks/useFilteredList";
 import { useContextMenu } from "../../hooks/useContextMenu";
@@ -25,7 +37,6 @@ import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Button } from "../ui/Button";
-import { IconAction } from "../ui/IconAction";
 import { IconButton } from "../ui/IconButton";
 import { Field, TextArea, TextInput } from "../ui/Field";
 import {
@@ -40,40 +51,24 @@ import { SearchInput } from "../ui/SearchInput";
 import { Checkbox } from "../ui/Checkbox";
 import { ListItem, ListPane } from "../ui/ListPane";
 import { SortMenuItems } from "../ui/SortMenuItems";
-import {
-  cardIconTile,
-  CARD_DESCRIPTION,
-  CARD_FOOTER,
-  CARD_SHELL,
-  CARD_TITLE,
-  CARD_GRID_CLASS,
-} from "../ui/cardStyles";
-import { Tooltip } from "../ui/Tooltip";
 import { NoWorkspaceState } from "../ui/NoWorkspaceState";
 import { WorkflowEditor } from "./WorkflowEditor";
 import { WorkflowRunView } from "./WorkflowRunView";
 import { WorkflowRunHistoryView } from "./WorkflowRunHistoryView";
-import { defaultNodeConfig } from "./defaults";
-import { RUN_STATUS } from "../../lib/workflow/status";
+import { WorkflowCard } from "./WorkflowCard";
+import { EmptyWorkflows } from "./WorkflowsEmpty";
+import { collectGraphIssues, defaultRunLabel, seedGraph } from "./workflowsList";
 import {
   refreshWorkflowRuns,
   registerWorkflowRunLoader,
 } from "../../lib/workflow-run-sync";
 import { describeTriggerSchedule } from "@shared/trigger-schedule";
 import { MAX_ACTIVE_RUNS_PER_WORKFLOW } from "@shared/workflow-run";
-import {
-  GraphValidationError,
-  validateGraph,
-} from "@shared/workflow-graph";
-import { errorMessage } from "@shared/error";
-import { t, useT } from "../../i18n";
+import { useT } from "../../i18n";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
-import type { Locale } from "@shared/i18n";
 import type {
-  DigitalEmployee,
   Project,
   Workflow,
-  WorkflowGraph,
   WorkflowRun,
   WorkflowTrigger,
   WorkflowTriggerBinding,
@@ -83,64 +78,10 @@ import { Spinner } from "../ui/Spinner";
 /** 未归属分组的伪工作区 id；真实工作区 id 都是 uuid，不会冲突 */
 const ORPHAN_ID = "__orphan__";
 
-/** 新建运行弹窗的默认实例标识：先给一个可改的起点，避免列表里全是同名的“手动运行” */
-function defaultRunLabel(): string {
-  const now = new Date();
-  const pad = (value: number) => String(value).padStart(2, "0");
-  const time = `${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(
-    now.getHours(),
-  )}:${pad(now.getMinutes())}`;
-  return t("workflows.list.defaultRunLabel", { time });
-}
-
-/**
- * 运行前前端预检：与主进程共用同一套图校验。
- * 员工目录尚未加载完成时跳过（避免把“还没加载到”误判成员工不存在）。
- */
-function collectGraphIssues(
-  workflow: Workflow,
-  employees: DigitalEmployee[],
-  employeesLoaded: boolean,
-  locale: Locale,
-): string[] {
-  if (!employeesLoaded) return [];
-  const employeeMap = new Map(employees.map((item) => [item.id, item]));
-  try {
-    validateGraph(workflow.graph, employeeMap, locale);
-    return [];
-  } catch (err) {
-    if (err instanceof GraphValidationError) return err.issues;
-    return [errorMessage(err)];
-  }
-}
-
 /** 工作流页右键菜单对象：工作流卡片或左侧工作区 */
 type WorkflowPageMenu =
   | { kind: "workflow"; workflow: Workflow }
   | { kind: "workspace"; workspace: Project };
-
-/** 新建工作流时预置开始 / 结束两个锚点，画布不至于空得没有参照 */
-function seedGraph(): WorkflowGraph {
-  return {
-    nodes: [
-      {
-        id: newId(),
-        type: "start",
-        name: t("workflows.node.startName"),
-        position: { x: 120, y: 140 },
-        config: defaultNodeConfig(),
-      },
-      {
-        id: newId(),
-        type: "end",
-        name: t("workflows.node.endName"),
-        position: { x: 720, y: 140 },
-        config: defaultNodeConfig(),
-      },
-    ],
-    edges: [],
-  };
-}
 
 export function WorkflowsView() {
   const t = useT();
@@ -187,6 +128,8 @@ export function WorkflowsView() {
   /** 左侧工作区列表搜索：按名称 / 路径筛选 */
   const [workspaceQuery, setWorkspaceQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
+  /** 列表视图是否处于可见态（打开编辑器 / 运行详情 / 历史时不再响应运行事件刷新） */
+  const listVisibleRef = useRef(true);
   /** 正在查看的运行：记录来源工作流，返回时回到编辑器 */
   const [running, setRunning] = useState<{
     runId: string;
@@ -332,6 +275,9 @@ export function WorkflowsView() {
     return map;
   }, [triggerBindings]);
 
+  // 每次渲染刷新列表可见性：只在列表子视图显示时响应运行事件
+  listVisibleRef.current = !running && !historyScope && editingId === null;
+
   // 工作区切换 / 运行事件 → 拉取该工作区的运行记录；有活跃运行时轮询兜底
   useEffect(() => {
     if (!effectiveWorkspaceId || effectiveWorkspaceId === ORPHAN_ID) {
@@ -360,6 +306,9 @@ export function WorkflowsView() {
     // 订阅 + 兜底轮询统一由 workflow-run-sync 持有
     const off = registerWorkflowRunLoader({
       run: load,
+      isVisible: () =>
+        useChatStore.getState().viewMode === "workflow" &&
+        listVisibleRef.current,
       // 只有工作流页可见且存在活跃运行时才需要兜底
       isActive: () =>
         useChatStore.getState().viewMode === "workflow" &&
@@ -953,7 +902,7 @@ export function WorkflowsView() {
                     onClear={() => setQuery("")}
                   />
                 ) : (
-                  <div className={CARD_GRID_CLASS}>
+                  <div className="ui-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                     {filtered.map((workflow) => (
                       <WorkflowCard
                         key={workflow.id}
@@ -1411,226 +1360,3 @@ export function WorkflowsView() {
 // ============================================================================
 // 工作流卡片
 // ============================================================================
-
-function WorkflowCard({
-  workflow,
-  triggerCount,
-  latestRun,
-  activeRuns,
-  onOpen,
-  onContextMenu,
-  onRun,
-  onTriggers,
-  onHistory,
-  onMore,
-}: {
-  workflow: Workflow;
-  triggerCount: number;
-  /** 最近一次运行（含已结束的） */
-  latestRun: WorkflowRun | null;
-  /** 正在执行的实例；同一套工作流可能同时有多条 */
-  activeRuns: WorkflowRun[];
-  onOpen: () => void;
-  onContextMenu: (event: React.MouseEvent) => void;
-  onRun: () => void;
-  onTriggers: () => void;
-  onHistory: () => void;
-  onMore: (anchor: HTMLElement) => void;
-}) {
-  const t = useT();
-  const nodeCount = workflow.graph.nodes.length;
-  const employeeIds = new Set(
-    workflow.graph.nodes
-      .filter((node) => node.type === "employee" && node.config.employeeId)
-      .map((node) => node.config.employeeId),
-  );
-  const activeCount = activeRuns.length;
-  const awaitingCount = activeRuns.filter(
-    (run) => run.status === "awaiting_approval",
-  ).length;
-  // 有活跃实例时优先展示其中一条的状态，避免“运行中 2 条，却显示上次已成功”
-  const displayRun = activeRuns[0] ?? latestRun;
-  const runMeta = displayRun ? RUN_STATUS[displayRun.status] : null;
-  const RunIcon = runMeta?.icon;
-
-  // 标题下方一行状态：活跃实例 > 最近一次运行 > 尚未运行
-  const statusLine = (() => {
-    if (activeCount > 0 && runMeta && RunIcon) {
-      const spinning = displayRun?.status === "running";
-      return (
-        <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-accent-soft px-2 py-0.5 ui-type-sub text-accent ring-1 ring-inset ring-accent/15">
-          <RunIcon
-            className={`h-3 w-3 shrink-0 ${spinning ? "animate-spin" : ""}`}
-          />
-          <span className="truncate">
-            {awaitingCount > 0
-              ? t("workflows.list.activeFooterWithAwaiting", {
-                  active: activeCount,
-                  awaiting: awaitingCount,
-                })
-              : t("workflows.list.activeFooter", { active: activeCount })}
-          </span>
-        </span>
-      );
-    }
-    if (latestRun && runMeta && RunIcon) {
-      return (
-        <span className="inline-flex min-w-0 items-center gap-1.5 ui-type-sub">
-          <RunIcon className={`h-3 w-3 shrink-0 ${runMeta.className}`} />
-          <span className={`shrink-0 ${runMeta.className}`}>
-            {t(runMeta.labelKey)}
-          </span>
-          <span aria-hidden className="shrink-0 text-text-faint">
-            ·
-          </span>
-          <span className="truncate text-text-muted">
-            {t("workflows.list.latestRun", {
-              time: timeAgo(latestRun.createdAt),
-            })}
-          </span>
-        </span>
-      );
-    }
-    return (
-      <span className="inline-flex items-center gap-1.5 ui-type-sub text-text-muted">
-        <Clock className="h-3 w-3 shrink-0 text-text-faint" />
-        {t("workflows.list.neverRun")}
-      </span>
-    );
-  })();
-
-  return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={onOpen}
-      onContextMenu={onContextMenu}
-      onKeyDown={(event) => {
-        // 只响应卡片本身，不拦截内部操作按钮的键盘事件
-        if (event.target !== event.currentTarget) return;
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onOpen();
-        }
-      }}
-      className={`${CARD_SHELL} cursor-pointer border-l-2 border-l-accent/50 outline-none focus-visible:ring-2 focus-visible:ring-accent/40`}
-    >
-      {/* 头部：图标块 + 标题与运行状态 + 快捷运行 */}
-      <div className="relative flex min-w-0 items-start gap-3">
-        <span className={cardIconTile("accent")}>
-          <WorkflowIcon className="h-5 w-5" />
-        </span>
-        <div className="min-w-0 flex-1 overflow-hidden">
-          <h3 className={CARD_TITLE}>{workflow.name}</h3>
-          <div className="mt-1 flex min-w-0">{statusLine}</div>
-        </div>
-        <span
-          className="shrink-0"
-          onClick={(event) => event.stopPropagation()}
-        >
-          <Button
-            size="xs"
-            className="border-accent/30 text-accent hover:border-accent/60 hover:bg-accent-soft hover:text-accent"
-            icon={<Play className="h-3.5 w-3.5" />}
-            onClick={onRun}
-          >
-            {t("workflows.list.menuRun")}
-          </Button>
-        </span>
-      </div>
-
-      {/* 说明固定两行高度，同一行卡片的底栏保持对齐 */}
-      <p className={`relative mt-2.5 min-h-[3.1em] ${CARD_DESCRIPTION}`}>
-        {workflow.description || t("workflows.list.noDescription")}
-      </p>
-
-      {/* 底部：规模元信息在左，快捷操作在右（与其它资产卡片同一底栏语言） */}
-      <div
-        className={`relative ${CARD_FOOTER}`}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-          <Tooltip content={t("workflows.list.nodeCount", { count: nodeCount })}>
-            <span
-              tabIndex={0}
-              aria-label={t("workflows.list.nodeCount", { count: nodeCount })}
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap"
-            >
-              <GitBranch className="h-3 w-3 shrink-0 text-text-faint" />
-              <span className="tabular-nums">{nodeCount}</span>
-            </span>
-          </Tooltip>
-          <Tooltip
-            content={t("workflows.list.employeeCount", {
-              count: employeeIds.size,
-            })}
-          >
-            <span
-              tabIndex={0}
-              aria-label={t("workflows.list.employeeCount", {
-                count: employeeIds.size,
-              })}
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap"
-            >
-              <Users className="h-3 w-3 shrink-0 text-text-faint" />
-              <span className="tabular-nums">{employeeIds.size}</span>
-            </span>
-          </Tooltip>
-          {triggerCount > 0 && (
-            <Tooltip
-              content={t("workflows.list.triggerCount", { count: triggerCount })}
-            >
-              <span
-                tabIndex={0}
-                aria-label={t("workflows.list.triggerCount", {
-                  count: triggerCount,
-                })}
-                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-accent"
-              >
-                <Zap className="h-3 w-3 shrink-0" />
-                <span className="tabular-nums">{triggerCount}</span>
-              </span>
-            </Tooltip>
-          )}
-        </div>
-        <div className="flex shrink-0 items-center gap-0.5">
-          <IconAction
-            icon={<History className="h-3.5 w-3.5" />}
-            label={t("workflows.list.menuHistory")}
-            tone="muted"
-            onClick={onHistory}
-          />
-          <IconAction
-            icon={<Zap className="h-3.5 w-3.5" />}
-            label={t("workflows.list.menuTriggers")}
-            tone="muted"
-            onClick={onTriggers}
-          />
-          <IconAction
-            icon={<MoreHorizontal className="h-4 w-4" />}
-            label={t("workflows.list.menuMore")}
-            tone="muted"
-            aria-haspopup="menu"
-            onClick={(event) => onMore(event.currentTarget)}
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ============================================================================
-// 空态
-// ============================================================================
-
-function EmptyWorkflows() {
-  const t = useT();
-  return (
-    <EmptyState
-      hue="blue"
-      icon={<WorkflowIcon />}
-      title={t("workflows.list.emptyTitle")}
-      description={t("workflows.list.emptyDesc")}
-    />
-  );
-}

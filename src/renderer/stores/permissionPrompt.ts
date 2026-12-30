@@ -17,6 +17,24 @@ import type {
   PermissionPromptView,
 } from "@shared/permission-prompt";
 
+/** 墓碑只用于重载后的短竞态窗口，按容量兜底防止长时间运行无限增长 */
+const MAX_RESOLVED_IDS = 200;
+
+function withResolvedId(
+  resolvedIds: PermissionPromptState["resolvedIds"],
+  requestId: string,
+): PermissionPromptState["resolvedIds"] {
+  if (resolvedIds[requestId]) return resolvedIds;
+  const next = { ...resolvedIds, [requestId]: true as const };
+  const keys = Object.keys(next);
+  if (keys.length > MAX_RESOLVED_IDS) {
+    for (const key of keys.slice(0, keys.length - MAX_RESOLVED_IDS)) {
+      delete next[key];
+    }
+  }
+  return next;
+}
+
 interface PermissionPromptState {
   /** requestId → 请求视图 */
   byId: Record<string, PermissionPromptView>;
@@ -30,6 +48,14 @@ interface PermissionPromptState {
   countBySession: Record<string, number>;
   /** 回答失败时的错误文案（按 requestId 记录）：请求保留在队列里，可再次点击重试 */
   errors: Record<string, string>;
+  /**
+   * 已解决 / 已清理的 requestId 墓碑。
+   *
+   * 重载后会先订阅 resolved 再异步拉取待处理列表：若列表快照生成之后、
+   * 响应到达之前请求已解决，resolve 会因本地还没条目而先到达。记录墓碑
+   * 让 hydrate / enqueue 跳过，避免已失效的授权请求被“复活”成关不掉的弹窗。
+   */
+  resolvedIds: Record<string, true>;
 
   /** 重载后合并主进程的待处理列表 */
   hydrate: (views: PermissionPromptView[]) => void;
@@ -57,6 +83,7 @@ export const usePermissionPromptStore = create<PermissionPromptState>(
     submitting: false,
     countBySession: {},
     errors: {},
+    resolvedIds: {},
 
     hydrate: (views) => {
       if (views.length === 0) return;
@@ -65,7 +92,7 @@ export const usePermissionPromptStore = create<PermissionPromptState>(
         const order = [...state.order];
         const countBySession = { ...state.countBySession };
         for (const view of views) {
-          if (byId[view.requestId]) continue;
+          if (byId[view.requestId] || state.resolvedIds[view.requestId]) continue;
           byId[view.requestId] = view;
           order.push(view.requestId);
           countBySession[view.sessionId] =
@@ -81,7 +108,8 @@ export const usePermissionPromptStore = create<PermissionPromptState>(
     },
 
     enqueue: (view) => {
-      if (get().byId[view.requestId]) return;
+      const state = get();
+      if (state.byId[view.requestId] || state.resolvedIds[view.requestId]) return;
       set((state) => ({
         byId: { ...state.byId, [view.requestId]: view },
         order: [...state.order, view.requestId],
@@ -95,7 +123,14 @@ export const usePermissionPromptStore = create<PermissionPromptState>(
 
     resolve: (resolved) => {
       set((state) => {
-        if (!state.byId[resolved.requestId]) return state;
+        const resolvedIds = withResolvedId(
+          state.resolvedIds,
+          resolved.requestId,
+        );
+        if (!state.byId[resolved.requestId]) {
+          // 本地还没有这条请求（如 hydrate 快照在途）：仍要记下墓碑
+          return resolvedIds === state.resolvedIds ? state : { resolvedIds };
+        }
         const byId = { ...state.byId };
         delete byId[resolved.requestId];
         const order = state.order.filter((id) => id !== resolved.requestId);
@@ -110,6 +145,7 @@ export const usePermissionPromptStore = create<PermissionPromptState>(
           order,
           countBySession,
           errors,
+          resolvedIds,
           activeId:
             state.activeId === resolved.requestId
               ? (order[0] ?? null)
@@ -131,11 +167,15 @@ export const usePermissionPromptStore = create<PermissionPromptState>(
         delete countBySession[sessionId];
         const errors = { ...state.errors };
         for (const id of removed) delete errors[id];
+        // 会话结束 / 被删：同样留墓碑，防止在途 hydrate 把请求写回来
+        let resolvedIds = state.resolvedIds;
+        for (const id of removed) resolvedIds = withResolvedId(resolvedIds, id);
         return {
           byId,
           order,
           countBySession,
           errors,
+          resolvedIds,
           activeId:
             state.activeId && removed.includes(state.activeId)
               ? (order[0] ?? null)
@@ -175,6 +215,18 @@ export const usePermissionPromptStore = create<PermissionPromptState>(
               },
         );
         if (!result.ok) {
+          if (result.expired) {
+            /*
+             * 主进程已无这条待处理请求（超时 / 中止 / 已由别处回答）：
+             * 界面必须同步移除，否则会留下一条永远点不掉的弹窗。
+             */
+            resolve({
+              sessionId: view.sessionId,
+              requestId: view.requestId,
+              reason: "canceled",
+            });
+            return;
+          }
           /*
            * 写回失败：请求必须保留，否则 CLI 仍在等待授权而界面已无入口。
            * 若主进程随后推送了 resolved，resolve 会把它正常清掉。

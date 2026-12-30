@@ -160,6 +160,16 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.errors.unknownKey": "不明な設定項目：{{key}}",
   "settings.errors.invalidValue": "設定項目「{{key}}」の値が無効です",
   "main.startupFailedTitle": "Nova Studio の起動に失敗しました",
+  "main.uncaughtErrorTitle": "メインプロセスでエラーが発生しました",
+  "main.uncaughtErrorMessage": "アプリで未処理のエラーが発生しました：{{error}}",
+  "main.renderLoadFailedTitle": "画面の読み込みに失敗しました",
+  "main.renderLoadFailedMessage":
+    "画面のリソースを読み込めませんでした：{{error}}\n\n画面を再読み込みするか、アプリを終了してください。",
+  "main.rendererGoneTitle": "画面プロセスがクラッシュしました",
+  "main.rendererGoneMessage":
+    "画面プロセスが予期せず終了しました（原因：{{reason}}）。\n\n画面を再読み込みするか、アプリを終了してください。",
+  "main.dialog.reload": "再読み込み",
+  "main.dialog.quit": "終了",
 
   "unsaved.windowClosed": "ウィンドウが閉じているため保存できません",
   "unsaved.timeout": "保存がタイムアウトしました",

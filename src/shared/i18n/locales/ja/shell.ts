@@ -91,15 +91,15 @@ export const shell: Record<keyof typeof zh, string> = {
   "shell.skin.obsidian.name": "Nova · 黒曜石",
   "shell.skin.obsidian.description":
     "ピュアブラック OLED、無彩色のグラファイト、ブルー",
-  "shell.skin.lapis.name": "Nova · ラピス",
-  "shell.skin.lapis.description":
-    "ラピスラズリの深い青、金色の脈、クールなシアンの構造",
-  "shell.skin.porcelain.name": "Nova · 磁器",
-  "shell.skin.porcelain.description":
-    "高輝度の白磁、ブランドブルー、温かみのある砂色のバブル",
-  "shell.skin.linen.name": "Nova · リネン",
-  "shell.skin.linen.description":
-    "温かみのあるグレーのリネン、ネイビー、落ち着いたビジネス配色",
+  "shell.skin.obsidian-dark.name": "Nova · 黒曜石ダーク",
+  "shell.skin.obsidian-dark.description":
+    "ニュートラルなグラファイトブラック、スモークマット表面、コバルトブルー",
+  "shell.skin.daylight-crystal.name": "Nova · デイライトクリスタル",
+  "shell.skin.daylight-crystal.description":
+    "クールスレートの昼光、コバルトブルー、二層の冷たいソフトシャドウ",
+  "shell.skin.warm-alabaster.name": "Nova · ウォームアラバスター",
+  "shell.skin.warm-alabaster.description":
+    "温かみのある白い紙、テラコッタレッド、画集風の柔らかい光",
   "shell.fontPreset.system": "システム既定",
   "shell.fontPreset.yahei": "Microsoft YaHei",
   "shell.fontPreset.mono": "等幅",
@@ -117,7 +117,7 @@ export const shell: Record<keyof typeof zh, string> = {
     "開発モードでは更新確認は無効です。パッケージ化してインストールすると有効になります。",
   "shell.main.db.notInitialized": "データベースがまだ初期化されていません",
   "shell.main.db.schemaTooNew":
-    "データベースのスキーマバージョン {{version}} がサポートされるバージョン {{supported}} より新しいです",
+    "データベースのスキーマバージョン {{version}} がサポートされるバージョン {{supported}} より新しいです。Nova Studio をアップグレードしてから再試行してください。",
   "shell.main.db.unnamedSkill": "無題のスキル",
   "shell.main.db.unnamedMcp": "無題の MCP",
   "shell.main.db.newSessionTitle": "新規セッション",

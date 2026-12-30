@@ -79,59 +79,6 @@ export function finish(
   if (finished) runtime.deps.onRunFinished?.(finished);
 }
 
-export function hasActiveRunForWorkflow(
-  runtime: RunnerRuntime,
-  workflowId: string,
-): boolean {
-  // 包含“正在做启动校验”的占位运行，避免启动瞬间删除工作流
-  return runtime.locker.workflowBusy(workflowId);
-}
-
-export function hasActiveRunInWorkspace(
-  runtime: RunnerRuntime,
-  workspaceId: string,
-): boolean {
-  return runtime.locker.workspaceBusy(workspaceId);
-}
-
-/** 某个运行是否正在启动 / 执行 / 删除 */
-export function isRunBusy(runtime: RunnerRuntime, runId: string): boolean {
-  return runtime.locker.isRunBusy(runId);
-}
-
-/** 是否还有活跃工作流（含启动校验中的占位） */
-export function hasActiveRuns(runtime: RunnerRuntime): boolean {
-  return runtime.locker.hasActiveRuns();
-}
-
-/**
- * 活跃运行是否仍引用该员工。
- *
- * 用运行启动时的图快照判断：即使运行期间用户把节点上的员工改掉，
- * 删除操作也不能绕过这条保护、抽掉正在使用的运行时目录。
- */
-export function hasActiveRunUsingEmployee(
-  runtime: RunnerRuntime,
-  employeeId: string,
-): boolean {
-  return runtime.locker.hasActiveRunUsingEmployee(employeeId);
-}
-
-/**
- * 删除期间占位。
- *
- * 在同步路径里写入维护锁 / maintenanceRuns，之后的 start / resume
- * 都会立即命中「维护中 / 忙」而拒绝，不会出现删除与启动互相穿透的窗口。
- * 工作区 / 工作流锁用引用计数，并发删除时不会提前解锁。
- */
-export function withMaintenance<T>(
-  runtime: RunnerRuntime,
-  lock: { workspaceId?: string; workflowId?: string; runId?: string },
-  fn: () => Promise<T>,
-): Promise<T> {
-  return runtime.locker.withMaintenance(lock, fn);
-}
-
 export function liveTranscript(
   runtime: RunnerRuntime,
   runId: string,

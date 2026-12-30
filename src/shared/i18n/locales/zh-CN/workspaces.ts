@@ -265,7 +265,7 @@ export const workspaces = {
   "workspaces.list.created": "工作区「{{name}}」已创建",
   "workspaces.list.deleteTitle": "删除工作区「{{name}}」？",
   "workspaces.list.deleteMessage":
-    "将同时清理该工作区下的：\n· 会话\n· 工作流及其运行记录\n· .novastudio 产物\n\n工作区目录本身不会被删除。此操作不可恢复。",
+    "将同时清理该工作区下的：\n· 会话\n· 工作流及其运行记录\n· 数字团队\n· 自动化任务（Issues）\n· 项目记忆\n· .novastudio 产物\n\n工作区目录本身不会被删除。此操作不可恢复。",
   "workspaces.list.deleted": "工作区「{{name}}」已删除",
   "workspaces.list.dirMissing": "工作区目录不存在",
   "workspaces.list.title": "工作区",

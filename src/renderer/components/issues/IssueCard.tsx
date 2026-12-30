@@ -303,7 +303,7 @@ export function IssueCard({
                   disabled={Boolean(pending)}
                   onClick={(event) => openAssign(event.currentTarget)}
                   title={assigneeName}
-                  className={`${TAG_CLASS} ui-press max-w-32 border-border/70 bg-surface-2/60 font-medium text-text-secondary transition-colors hover:border-accent/40 hover:bg-accent-soft/50 hover:text-text focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-45`}
+                  className={`${TAG_CLASS} ui-press max-w-32 border-border/70 bg-surface-2/60 font-medium text-text-secondary transition-colors hover:border-accent/40 hover:bg-accent-soft/50 hover:text-text ui-focus-ring disabled:pointer-events-none disabled:opacity-45`}
                 >
                   {isAssistant ? (
                     <AssistantIcon
@@ -357,7 +357,7 @@ export function IssueCard({
                 )}
                 disabled={Boolean(pending)}
                 onClick={(event) => openAssign(event.currentTarget)}
-                className={`${TAG_CLASS} ui-press shrink-0 border-dashed border-border-strong text-text-muted transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-45`}
+                className={`${TAG_CLASS} ui-press shrink-0 border-dashed border-border-strong text-text-muted transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent ui-focus-ring disabled:pointer-events-none disabled:opacity-45`}
               >
                 <UserRound className="h-3 w-3 shrink-0" />
                 <span>

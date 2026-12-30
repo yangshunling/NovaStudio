@@ -14,10 +14,6 @@ import type {
   AgentEvent,
   DigitalEmployee,
   DisplayReference,
-  GroupChainItem,
-  GroupChainSnapshot,
-  GroupChainSource,
-  GroupMemberSnapshot,
   GroupMemberSummary,
   InputImage,
   MessageMeta,
@@ -25,13 +21,15 @@ import type {
 import { appendEvent } from "../../shared/agent-events";
 import { errorMessage } from "../../shared/error";
 import { lastAssistantText } from "../agents/agent-service/utils";
-import { defaultAgentId } from "../agents/default-agent";
+import {
+  employeeRunFields,
+  speakerMarker,
+} from "../agents/run-params";
 import {
   condenseSessionTitle,
   SESSION_TITLE_MAX_CHARS,
 } from "../../shared/session-title";
 import type { AgentService, RunOutcome } from "../agents/agent-service";
-import { BASE_CHAT_NAME } from "../agents/chat-identity";
 import { coordinatorAssistantName } from "../agents/coordinator-name";
 import type { DbContext } from "../db/context";
 import { getDigitalEmployee } from "../db/repositories/employees";
@@ -51,10 +49,9 @@ import {
 import { buildCoordinatorReviewPrompt } from "../groups/protocol";
 import {
   MAX_GROUP_TURNS,
-  MAX_MEMBER_REWORKS,
-  parseDispatchDirectives,
   type DispatchDirective,
 } from "../../shared/group-mentions";
+import { applyGroupTurnStep } from "../../shared/group-chain";
 import { HEADLESS_PERMISSION_MODE } from "../../shared/permission";
 import { t } from "../i18n";
 import {
@@ -63,24 +60,26 @@ import {
 } from "../ipc/push";
 import { prepareSessionChatRun as defaultPrepareSessionChatRun } from "./runtime";
 import {
+  beginSessionSend,
   clearSessionPreparing,
+  isSessionCancelRequested,
+  isSessionPreparing,
   markSessionPreparing,
+  requestSessionCancel,
 } from "./active-sends";
 import { generateSessionTitle as defaultGenerateSessionTitle } from "./title";
+import {
+  buildDispatchPrompt,
+  createGroupChainTracker,
+  memberSnapshotOf,
+  type ChainTurnMeta,
+  type GroupTurnEntry,
+} from "./group-chat";
 
 /** 单条消息的图片上限：与渲染层输入区保持一致 */
 const MAX_IMAGES = 8;
 /** base64 总量上限，约 20MB 原始字节 */
 const MAX_IMAGE_TOTAL_BASE64 = 28 * 1024 * 1024;
-
-/** 群聊成员展示快照：写入分派结论 / 员工回复时固化展示所需的最小信息 */
-function memberSnapshotOf(employee: DigitalEmployee): GroupMemberSnapshot {
-  return {
-    employeeId: employee.id,
-    name: employee.name,
-    role: employee.role,
-  };
-}
 
 /** 可注入的宿主依赖（测试用假实现替换，生产默认走真实模块） */
 interface ChatSenderDeps {
@@ -151,8 +150,8 @@ export function validateImages(images?: InputImage[]): string | null {
 /**
  * 创建某个 AgentService 对应的聊天发送控制器。
  *
- * pendingSends / canceling 保持在控制器闭包内，语义与原模块级集合一致：
- * 同一会话的发送占位阻止并发准备，准备阶段点停止则登记取消并在准备结束后刹车。
+ * 同一会话的发送占用、准备员工与取消标记统一登记在 active-sends.ts：
+ * 发送占位阻止并发准备，准备阶段点停止则登记取消并在准备结束后刹车。
  */
 export function createChatSender({
   ctx,
@@ -167,16 +166,6 @@ export function createChatSender({
   const push = deps.push ?? defaultPush;
   const flushEvents = deps.flushEvents ?? defaultFlushEvents;
   const generateTitle = deps.generateTitle ?? defaultGenerateSessionTitle;
-  /**
-   * 同一会话的发送占位。
-   *
-   * agent:send 在 service.run 之前还有 prepareSessionChatRun / touchSession 等
-   * 副作用，而 service.run 的运行锁要到 provider.start 之后才生效。没有这层
-   * 占位时，双击发送 / 刷新后重发会让两次准备并发改写同一份运行时目录。
-   */
-  const pendingSends = new Set<string>();
-  /** 发送尚在准备阶段时用户点了停止：准备完成后不再启动本轮 */
-  const canceling = new Set<string>();
 
   const sendAgent = async (input: ChatSendInput): Promise<SendAgentResult> => {
     const {
@@ -369,11 +358,10 @@ export function createChatSender({
 
     /*
      * 用户在准备运行时点过停止：此时还没有 RunSession，service.abort 找不到
-     * 句柄，只能由 canceling 标记在这里刹车。尚未 touchSession、也未落用户
+     * 句柄，只能由 active-sends 的取消标记在这里刹车。尚未 touchSession、也未落用户
      * 消息，因此取消是干净的无副作用退出。
      */
-    if (canceling.has(sessionId)) {
-      canceling.delete(sessionId);
+    if (isSessionCancelRequested(sessionId)) {
       pushRoutingEnd();
       flushEvents();
       push("agent:aborted", { sessionId });
@@ -441,7 +429,7 @@ export function createChatSender({
     const speakerPromptFor = (speaker: DigitalEmployee | null): string => {
       if (!isGroup) return prompt;
       const speakerName = speaker?.name ?? coordinatorName;
-      const marker = `【指派给：${speakerName}】`;
+      const marker = speakerMarker(speakerName);
       const trimmed = prompt.trim();
       // 纯图片提问没有正文：只留处理者标记，避免尾部多余空格进入上下文
       return trimmed ? `${marker}${prompt}` : marker;
@@ -456,18 +444,6 @@ export function createChatSender({
      * - 协调者回复里没有任何有效分派块 → 作为最终答复结束本轮。
      * 普通会话只跑一轮，与原有行为一致。
      */
-    interface GroupTurnEntry {
-      actor: DigitalEmployee | null;
-      prompt: string;
-      chain: ChainTurnMeta;
-    }
-    /** 当前这一棒的来源 / 上游（写入协作链路快照） */
-    interface ChainTurnMeta {
-      source: GroupChainSource;
-      from: "user" | "assistant" | string;
-      /** 上游发言实际执行顺序（order）；用户指派没有 */
-      fromOrder?: number;
-    }
     let isFirstTurn = true;
     let actor: DigitalEmployee | null = employee;
     let turnPrompt = contextPrompt;
@@ -498,64 +474,23 @@ export function createChatSender({
     let turnsUsed = 0;
     const reworkCounts = new Map<string, number>();
 
-    /** 把一行分派指令拼成给目标的定向提示（用宿主标记，不额外制造正文 @） */
     const dispatchPromptFor = (
       source: DigitalEmployee | null,
       directive: DispatchDirective,
-    ): string => {
-      const task = directive.task.trim() || "请接手并回应上一条消息。";
-      const sourceLabel = source ? `成员「${source.name}」` : `协调者「${coordinatorName}」`;
-      const reworkLabel = directive.target.rework ? "（返工）" : "";
-      return `【协作指派】${sourceLabel}指派给「${directive.target.name}」${reworkLabel}：\n${task}`;
-    };
+    ) => buildDispatchPrompt(source, coordinatorName, directive);
 
     /*
      * 协作链路快照：把本轮已执行 / 执行中 / 排队的每一棒推给右侧「协作链路」
-     * 页签。顺序与 chat-send 的调度队列保持一致，渲染层不再自己推算队列。
+     * 页签。状态收在 tracker 内，与调度队列保持一致。
      */
-    const chainDone: GroupChainItem[] = [];
-    let chainActive: GroupChainItem | null = null;
-    let chainOrder = 0;
-    const chainUserMessageId = userMessageId ?? null;
-    const chainActor = (
-      member: DigitalEmployee | null,
-    ): Pick<GroupChainItem, "employeeId" | "name" | "role"> =>
-      member
-        ? { employeeId: member.id, name: member.name, role: member.role }
-        : {
-            employeeId: null,
-            name: coordinatorName,
-            role: BASE_CHAT_NAME,
-          };
-    const pushChain = (state: GroupChainSnapshot["state"]): void => {
-      if (!isGroup) return;
-      const queuedItems: GroupChainItem[] = groupQueue.map((entry) => ({
-        ...chainActor(entry.actor),
-        source: entry.chain.source,
-        from: entry.chain.from,
-        ...(entry.chain.fromOrder !== undefined
-          ? { fromOrder: entry.chain.fromOrder }
-          : {}),
-        status: "queued",
-      }));
-      push("group:chain", {
-        sessionId,
-        userMessageId: chainUserMessageId,
-        items: [
-          ...chainDone,
-          ...(chainActive ? [chainActive] : []),
-          ...queuedItems,
-        ],
-        state,
-      });
-    };
-    const settleChainActive = (
-      status: "done" | "failed" | "stopped",
-    ): void => {
-      if (!chainActive) return;
-      chainDone.push({ ...chainActive, status });
-      chainActive = null;
-    };
+    const chainTracker = createGroupChainTracker({
+      sessionId,
+      userMessageId: userMessageId ?? null,
+      coordinatorName,
+      push,
+      getQueue: () => (isGroup ? groupQueue : []),
+    });
+
     let turnPrepared = run;
     /** 本轮已经发言过的成员 id：默认不再重复分派，显式【返工】才允许（次数受限） */
     const spokenEmployeeIds = new Set<string>();
@@ -577,19 +512,21 @@ export function createChatSender({
           }
           turnPrepared = prepared;
         } catch (err) {
-          pushChain("failed");
+          chainTracker.push("failed");
           return {
             ok: false,
             error: t("agents.error.prepareRunFailed", { error: errorMessage(err) }),
           };
         }
-        // 轮次之间点过停止：不再启动下一位
-        if (canceling.has(sessionId)) {
-          canceling.delete(sessionId);
-          pushChain("aborted");
+        // 轮次之间点过停止：不再启动下一位。
+        // 用户消息在首轮已落库（isFirstTurn=false 必然如此），因此不能
+        // 返回 canceled:true —— 渲染层会据此移除乐观用户消息，导致界面
+        // 与数据库不一致。这里按普通 aborted 收尾即可。
+        if (isSessionCancelRequested(sessionId)) {
+          chainTracker.push("aborted");
           flushEvents();
           push("agent:aborted", { sessionId });
-          return { ok: true, exitCode: -1, duration: 0, canceled: true };
+          return { ok: true, exitCode: -1, duration: 0 };
         }
       }
 
@@ -605,18 +542,7 @@ export function createChatSender({
         if (actor) {
           spokenEmployeeIds.add(actor.id);
         }
-        chainOrder += 1;
-        chainActive = {
-          ...chainActor(actor),
-          source: activeChainMeta.source,
-          from: activeChainMeta.from,
-          ...(activeChainMeta.fromOrder !== undefined
-            ? { fromOrder: activeChainMeta.fromOrder }
-            : {}),
-          status: "running",
-          order: chainOrder,
-        };
-        pushChain("running");
+        chainTracker.beginTurn(actor, activeChainMeta);
       }
 
       let collected: AgentEvent[] = [];
@@ -637,17 +563,8 @@ export function createChatSender({
         /*
          * 数字员工（子 Agent）的运行时定义：执行器 / 模型 / 推理档位跟随员工；
          * 通用助手（actor 为空，含团队主 Agent / 协调者）沿用会话绑定。
-         * 员工未显式配置执行器时取默认 Agent 执行器。
          */
-        ...(actor
-          ? {
-              agentId: actor.agentId?.trim() || defaultAgentId(),
-              ...(actor.model?.trim() ? { model: actor.model.trim() } : {}),
-              ...(actor.reasoningEffort?.trim()
-                ? { effort: actor.reasoningEffort.trim() }
-                : {}),
-            }
-          : {}),
+        ...employeeRunFields(actor),
         // 团队群聊：回答者都是数字员工，固定最高权限，不跟随会话/全局的降级配置
         ...(isGroup ? { permissionMode: HEADLESS_PERMISSION_MODE } : {}),
         // 群聊指派结论：随用户消息写入 meta_json（不参与普通会话）
@@ -668,7 +585,7 @@ export function createChatSender({
           ? { opts: { systemPrompt: turnPrepared.systemPrompt } }
           : {}),
         // 覆盖历史导入 await 期间到达的停止请求
-        shouldCancel: () => canceling.has(sessionId),
+        shouldCancel: () => isSessionCancelRequested(sessionId),
         onEvent: (event) => {
           collected = appendEvent(collected, event);
         },
@@ -677,8 +594,8 @@ export function createChatSender({
         // service.run 意外失败也要返回失败结果，不让异常逃逸到 IPC
         recountSessionMessages(ctx, sessionId);
         pushRoutingEnd();
-        settleChainActive("failed");
-        pushChain("failed");
+        chainTracker.settle("failed");
+        chainTracker.push("failed");
         flushEvents();
         return { ok: false, error: errorMessage(err) };
       }
@@ -687,16 +604,23 @@ export function createChatSender({
 
       if (outcome.canceled) {
         pushRoutingEnd();
-        settleChainActive("stopped");
-        pushChain("aborted");
+        chainTracker.settle("stopped");
+        chainTracker.push("aborted");
         flushEvents();
         push("agent:aborted", { sessionId });
-        return { ok: true, exitCode: -1, duration: 0, canceled: true };
+        // 只有首轮取消才意味着用户消息未落库；后续轮次的用户消息在首轮已
+        // 落库，返回 canceled 会让渲染层误删乐观用户消息。
+        return {
+          ok: true,
+          exitCode: -1,
+          duration: 0,
+          ...(isFirstTurn ? { canceled: true } : {}),
+        };
       }
       if (!outcome.ok) {
         pushRoutingEnd();
-        settleChainActive("failed");
-        pushChain("failed");
+        chainTracker.settle("failed");
+        chainTracker.push("failed");
         /*
          * 失败轮次若已经产出 assistant 消息（如 result 行 fatal 错误），
          * 错误事件已随事件流推送并落库：这里按普通结束收尾即可，
@@ -721,8 +645,8 @@ export function createChatSender({
       totalDuration += outcome.duration;
       finalOutcome = outcome;
       if (outcome.aborted) {
-        settleChainActive("stopped");
-        pushChain("aborted");
+        chainTracker.settle("stopped");
+        chainTracker.push("aborted");
         break;
       }
 
@@ -734,77 +658,53 @@ export function createChatSender({
       isFirstTurn = false;
 
       /*
-       * 只解析回复开头连续的分派块；正文里的 @ 只当作提及、不再触发接力。
-       * - 协调者可以一次用多行分派多位成员（按行顺序串行）；
-       * - 成员最多直接转交一位，且不能 @ 协调者（交给下面的自动复核）。
-       * 队列一律 FIFO：已在队列中的目标更新为最新指令，不插队、不丢弃。
+       * 回复开头连续的分派块由 shared/group-chain 的 applyGroupTurnStep 统一推进
+       * （与渲染层协作链路重放同一份规则）：FIFO、成员最多转交一位、
+       * 已发言成员需显式【返工】、轮次预算覆盖全部模型轮次并预留总结。
        */
-      const allDirectives = parseDispatchDirectives(turnText, groupMembers, {
-        excludeEmployeeId: finishedActor ? finishedActor.id : null,
+      const step = applyGroupTurnStep({
+        actorId: finishedActor?.id ?? null,
+        text: turnText,
+        roster: groupMembers,
+        queue: groupQueue.map((entry) => ({
+          employeeId: entry.actor?.id ?? null,
+          ...entry.chain,
+        })),
+        spokenIds: spokenEmployeeIds,
+        reworkCounts,
+        order: turnsUsed,
+        roundBudget,
+        directUserMention,
       });
-      let directives = allDirectives;
-      if (finishedActor) {
-        const firstMemberDirective = allDirectives.find(
-          (directive) => directive.target.employeeId !== null,
+      for (const update of step.updates) {
+        // 目标已在队列中：更新待执行指令，不重复入队也不静默丢弃
+        groupQueue[update.index]!.prompt = dispatchPromptFor(
+          finishedActor,
+          update.directive,
         );
-        directives = firstMemberDirective ? [firstMemberDirective] : [];
       }
-      const relayMeta: ChainTurnMeta = finishedActor
-        ? { source: "mention", from: finishedActor.id, fromOrder: chainOrder }
-        : { source: "dispatch", from: "assistant", fromOrder: chainOrder };
-
-      const queueIndexById = new Map<string | null, number>();
-      groupQueue.forEach((entry, index) => {
-        queueIndexById.set(entry.actor?.id ?? null, index);
-      });
-      // 为最终总结保留 1 轮预算，预算内按行顺序接受新的分派
-      let availableNew = Math.max(
-        0,
-        roundBudget - 1 - turnsUsed - groupQueue.length,
-      );
-      for (const directive of directives) {
-        const target = directive.target;
+      for (const { entry: queued, directive } of step.appended) {
         let nextActor: DigitalEmployee | null = null;
-        if (target.employeeId !== null) {
-          const next = getDigitalEmployee(ctx, target.employeeId);
+        if (queued.employeeId !== null) {
+          const next = getDigitalEmployee(ctx, queued.employeeId);
           if (!next || !next.enabled) continue;
           nextActor = next;
-        }
-        const existingIndex = queueIndexById.get(target.employeeId);
-        if (existingIndex !== undefined) {
-          // 目标已在队列中：更新待执行指令，不重复入队也不静默丢弃
-          groupQueue[existingIndex]!.prompt = dispatchPromptFor(
-            finishedActor,
-            directive,
-          );
-          continue;
-        }
-        let needsRework = false;
-        if (target.employeeId !== null && spokenEmployeeIds.has(target.employeeId)) {
-          // 已发言成员默认不再分派；只有显式【返工】且未超过返工次数才接受
-          if (!target.rework) continue;
-          const used = reworkCounts.get(target.employeeId) ?? 0;
-          if (used >= MAX_MEMBER_REWORKS) continue;
-          needsRework = true;
-        }
-        if (availableNew <= 0) continue;
-        availableNew -= 1;
-        if (needsRework && target.employeeId !== null) {
-          reworkCounts.set(
-            target.employeeId,
-            (reworkCounts.get(target.employeeId) ?? 0) + 1,
-          );
         }
         groupQueue.push({
           actor: nextActor,
           prompt: dispatchPromptFor(finishedActor, directive),
-          chain: relayMeta,
+          chain: {
+            source: queued.source,
+            from: queued.from,
+            ...(queued.fromOrder !== undefined
+              ? { fromOrder: queued.fromOrder }
+              : {}),
+          },
         });
-        queueIndexById.set(target.employeeId, groupQueue.length - 1);
       }
 
       // 当前这一棒正常完成：记入链路已完成列表，再进入下一棒 / 收尾
-      settleChainActive("done");
+      chainTracker.settle("done");
 
       if (groupQueue.length > 0) {
         const nextTurn = groupQueue.shift() as GroupTurnEntry;
@@ -814,17 +714,11 @@ export function createChatSender({
         continue;
       }
 
-      if (finishedActor) {
-        /*
-         * 用户显式 @ 成员的直接问答：成员回复没有有效分派目标、队列也空了，
-         * 直接作为本轮最终答复结束，不再唤醒通用助手复核。
-         */
-        if (directUserMention) break;
+      if (step.needsReview && finishedActor) {
         /*
          * 协调者模式（未 @ 或 @ 了通用助手）：成员回复里没有有效分派目标，
          * 且没有排队的后续目标，请通用助手接手复核（默认总结；确有待办才继续分派）。
          */
-        if (turnsUsed >= roundBudget) break;
         const canDispatch = roundBudget - turnsUsed >= 3;
         const spokenMembers = [...spokenEmployeeIds].map(
           (id) =>
@@ -834,7 +728,7 @@ export function createChatSender({
         activeChainMeta = {
           source: "review",
           from: finishedActor.id,
-          fromOrder: chainOrder,
+          fromOrder: chainTracker.order,
         };
         turnPrompt = buildCoordinatorReviewPrompt({
           memberName: finishedActor.name,
@@ -847,7 +741,7 @@ export function createChatSender({
         continue;
       }
 
-      // 通用助手发言且没有有效分派目标、也没有排队目标：作为最终答复结束本轮
+      // 直接问答结束 / 预算耗尽 / 通用助手无可分派目标：本轮结束
       break;
     }
 
@@ -858,7 +752,7 @@ export function createChatSender({
 
     // 被用户中断的会话不记为完成：推送独立的 aborted 终态
     if (!outcome.aborted) {
-      pushChain("done");
+      chainTracker.push("done");
       push("agent:done", {
         sessionId,
         exitCode: outcome.exitCode,
@@ -879,30 +773,25 @@ export function createChatSender({
     async send(input) {
       const imageError = validateImages(input.images);
       if (imageError) return { ok: false, error: imageError };
-      if (pendingSends.has(input.sessionId)) {
+      if (!beginSessionSend(input.sessionId)) {
         return { ok: false, error: t("agents.error.sessionBusy") };
       }
-      pendingSends.add(input.sessionId);
-      markSessionPreparing(input.sessionId);
       try {
         return await sendAgent(input);
       } finally {
-        pendingSends.delete(input.sessionId);
+        // 占用、准备员工与取消标记统一在一个登记表里，一次性清理
         clearSessionPreparing(input.sessionId);
-        canceling.delete(input.sessionId);
       }
     },
     abort(sessionId) {
       const aborted = service.abort(sessionId);
       // 还在准备阶段（尚未 provider.start）：登记取消，准备完成后直接刹车
-      if (!aborted && pendingSends.has(sessionId)) canceling.add(sessionId);
+      const cancelRequested = aborted ? false : requestSessionCancel(sessionId);
       flushEvents();
-      return (
-        aborted || (canceling.has(sessionId) && pendingSends.has(sessionId))
-      );
+      return aborted || cancelRequested;
     },
     isPreparing(sessionId) {
-      return pendingSends.has(sessionId);
+      return isSessionPreparing(sessionId);
     },
   };
 }

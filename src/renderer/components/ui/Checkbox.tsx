@@ -27,7 +27,7 @@ const CHECK_SIZE = { sm: "h-2.5 w-2.5", md: "h-3 w-3", lg: "h-3 w-3" } as const;
 
 /** 可见外壳（复选框 / 单选框共用） */
 const SHELL_CLASS =
-  "flex h-full w-full items-center justify-center border border-border-strong bg-input-bg shadow-[var(--c-inset-shadow)] transition-[background-color,border-color,box-shadow,scale] duration-[var(--c-motion-fast)] ease-[var(--c-ease-standard)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent peer-active:scale-90 peer-disabled:opacity-50";
+  "flex h-full w-full items-center justify-center border border-control-border bg-input-bg shadow-[var(--c-inset-shadow)] transition-[background-color,border-color,box-shadow,scale] duration-[var(--c-motion-fast)] ease-[var(--c-ease-standard)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent peer-active:scale-90 peer-disabled:opacity-50";
 
 const SHELL_TONE = {
   accent:

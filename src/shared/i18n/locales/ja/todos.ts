@@ -134,6 +134,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.statusGenerating": "生成中",
   "todos.report.statusReady": "生成済み",
   "todos.report.statusExported": "エクスポート済み",
+  "todos.report.staleNotice": "ToDoが変更されました。この結果は古いデータに基づいています。再生成すると最新になります。",
   "todos.report.stop": "停止",
   "todos.report.copy": "コピー",
   "todos.report.exportMarkdown": "Markdown をエクスポート",

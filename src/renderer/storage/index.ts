@@ -13,8 +13,6 @@
 // key 常量清单（集中声明，便于重构时 grep）
 // ============================================================================
 
-/** 右侧工作区面板是否展开（布尔，0/1） */
-export const KEY_SHOW_WORKSPACE = "nova-show-workspace";
 /** 右侧工作区面板宽度（像素数） */
 export const KEY_WORKSPACE_WIDTH = "nova-workspace-width";
 /** 文件树宽度（像素数） */

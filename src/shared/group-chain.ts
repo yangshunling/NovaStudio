@@ -20,6 +20,7 @@ import {
   MAX_GROUP_TURNS,
   MAX_MEMBER_REWORKS,
   parseDispatchDirectives,
+  type DispatchDirective,
 } from "./group-mentions.ts";
 
 export interface GroupChainHistoryAssignment {
@@ -68,6 +69,130 @@ interface QueueEntry {
   source: GroupChainSource;
   from: "user" | "assistant" | string;
   fromOrder?: number;
+}
+
+/** 排队目标的来源元信息（主进程执行队列与历史重放共用） */
+export interface GroupQueueBase {
+  employeeId: string | null;
+  source: GroupChainSource;
+  from: "user" | "assistant" | string;
+  fromOrder?: number;
+}
+
+export interface GroupTurnStepInput {
+  /** 本棒发言者；null 表示协调者（通用助手） */
+  actorId: string | null;
+  /** 本棒回复正文 */
+  text: string;
+  roster: readonly Pick<GroupChainRosterMember, "id" | "name" | "enabled">[];
+  assistantNames?: readonly string[];
+  /** 当前排队中的目标（只读，FIFO） */
+  queue: readonly GroupQueueBase[];
+  /** 已发言过的成员 id */
+  spokenIds: ReadonlySet<string>;
+  /** 各成员已返工次数（命中返工时会原地累加） */
+  reworkCounts: Map<string, number>;
+  /** 本棒在整轮里的执行顺序（从 1 开始） */
+  order: number;
+  /** 本轮协作总轮次预算 */
+  roundBudget: number;
+  /** 用户显式 @ 成员的直接问答：结束后不自动请协调者复核 */
+  directUserMention: boolean;
+}
+
+export interface GroupTurnStepResult {
+  /** 实际接受的分派指令（已按发言者角色裁剪并过滤无效目标） */
+  directives: DispatchDirective[];
+  /** 目标已在队列中：调用方更新该条目的待执行指令，不重复入队 */
+  updates: Array<{ index: number; directive: DispatchDirective }>;
+  /** 新入队的目标（FIFO 追加） */
+  appended: Array<{ entry: GroupQueueBase; directive: DispatchDirective }>;
+  /** 队列已空且需要请协调者复核 */
+  needsReview: boolean;
+}
+
+/**
+ * 一棒发言结束后，按统一规则推进协作队列。
+ *
+ * 主进程实时调度与渲染层历史链路重放共用这一份规则：
+ * - 只解析回复开头连续的分派块，正文里的 @ 只当作提及；
+ * - 协调者可一次分派多位成员，成员最多直接转交一位；
+ * - 已发言成员只有显式【返工】且未超过返工上限才能再被分派；
+ * - 已在队列中的目标更新待执行指令，不插队、不丢弃；
+ * - 为最终总结预留 1 轮预算；
+ * - 成员回复完毕且无排队目标时（非直接问答）自动请协调者复核。
+ */
+export function applyGroupTurnStep(
+  input: GroupTurnStepInput,
+): GroupTurnStepResult {
+  const isAssistant = input.actorId === null;
+  const allDirectives = parseDispatchDirectives(input.text, input.roster, {
+    excludeEmployeeId: input.actorId,
+    ...(input.assistantNames ? { assistantNames: input.assistantNames } : {}),
+  });
+  let directives = allDirectives;
+  if (!isAssistant) {
+    const firstMemberDirective = allDirectives.find(
+      (directive) => directive.target.employeeId !== null,
+    );
+    directives = firstMemberDirective ? [firstMemberDirective] : [];
+  }
+
+  const queueIndexById = new Map<string | null, number>();
+  input.queue.forEach((item, index) => {
+    queueIndexById.set(item.employeeId, index);
+  });
+  let availableNew = Math.max(
+    0,
+    input.roundBudget - 1 - input.order - input.queue.length,
+  );
+  const updates: GroupTurnStepResult["updates"] = [];
+  const appended: GroupTurnStepResult["appended"] = [];
+
+  for (const directive of directives) {
+    const targetId = directive.target.employeeId;
+    if (targetId !== null) {
+      const member = input.roster.find((item) => item.id === targetId);
+      if (!member || !member.enabled) continue;
+    }
+    const existingIndex = queueIndexById.get(targetId);
+    if (existingIndex !== undefined) {
+      updates.push({ index: existingIndex, directive });
+      continue;
+    }
+    let needsRework = false;
+    if (targetId !== null && input.spokenIds.has(targetId)) {
+      if (!directive.target.rework) continue;
+      const used = input.reworkCounts.get(targetId) ?? 0;
+      if (used >= MAX_MEMBER_REWORKS) continue;
+      needsRework = true;
+    }
+    if (availableNew <= 0) continue;
+    availableNew -= 1;
+    if (needsRework && targetId !== null) {
+      input.reworkCounts.set(
+        targetId,
+        (input.reworkCounts.get(targetId) ?? 0) + 1,
+      );
+    }
+    const entry: GroupQueueBase = {
+      employeeId: targetId,
+      source: isAssistant ? "dispatch" : "mention",
+      from: isAssistant ? "assistant" : (input.actorId as string),
+      fromOrder: input.order,
+    };
+    appended.push({ entry, directive });
+    queueIndexById.set(targetId, input.queue.length + appended.length - 1);
+  }
+
+  const queueEmpty = input.queue.length === 0 && appended.length === 0;
+  const needsReview =
+    !input.directUserMention &&
+    queueEmpty &&
+    input.actorId !== null &&
+    input.order < input.roundBudget;
+
+  return { directives, updates, appended, needsReview };
 }
 
 export function deriveGroupChain(
@@ -183,78 +308,31 @@ export function deriveGroupChain(
       break;
     }
 
-    // 与 chat-send 相同的行首分派规则：FIFO、成员最多转交一位、
-    // 已发言成员需显式【返工】、轮次预算覆盖全部模型轮次并预留总结。
-    const allDirectives = parseDispatchDirectives(
-      turn.text ?? "",
-      input.roster,
-      {
-        excludeEmployeeId: actorId === null ? null : actorId,
-        ...(input.assistantNames ? { assistantNames: input.assistantNames } : {}),
-      },
-    );
-    let directives = allDirectives;
-    if (!isAssistant) {
-      const firstMemberDirective = allDirectives.find(
-        (directive) => directive.target.employeeId !== null,
-      );
-      directives = firstMemberDirective ? [firstMemberDirective] : [];
-    }
-
-    const queueIndexById = new Map<string | null, number>();
-    queue.forEach((item, index) => queueIndexById.set(item.employeeId, index));
-    let availableNew = Math.max(
-      0,
-      roundBudget - 1 - order - queue.length,
-    );
-    for (const directive of directives) {
-      const targetId = directive.target.employeeId;
-      if (targetId !== null) {
-        const member = memberById.get(targetId);
-        if (!member || !member.enabled) continue;
-      }
-      const existingIndex = queueIndexById.get(targetId);
-      if (existingIndex !== undefined) {
-        // 已在队列中：主进程会更新其待执行指令，队列条目保持不变
-        continue;
-      }
-      let needsRework = false;
-      if (targetId !== null && spokenIds.has(targetId)) {
-        if (!directive.target.rework) continue;
-        const used = reworkCounts.get(targetId) ?? 0;
-        if (used >= MAX_MEMBER_REWORKS) continue;
-        needsRework = true;
-      }
-      if (availableNew <= 0) continue;
-      availableNew -= 1;
-      if (needsRework && targetId !== null) {
-        reworkCounts.set(
-          targetId,
-          (reworkCounts.get(targetId) ?? 0) + 1,
-        );
-      }
+    // 与主进程调度共用同一份分派推进规则（applyGroupTurnStep）
+    const step = applyGroupTurnStep({
+      actorId,
+      text: turn.text ?? "",
+      roster: input.roster,
+      ...(input.assistantNames ? { assistantNames: input.assistantNames } : {}),
+      queue,
+      spokenIds,
+      reworkCounts,
+      order,
+      roundBudget,
+      directUserMention,
+    });
+    for (const { entry: queued } of step.appended) {
       queue.push(
         makeEntry(
-          targetId,
-          isAssistant ? "dispatch" : "mention",
-          isAssistant ? "assistant" : (actorId as string),
-          order,
+          queued.employeeId,
+          queued.source,
+          queued.from,
+          queued.fromOrder,
         ),
       );
-      queueIndexById.set(targetId, queue.length - 1);
     }
-
-    // 成员回复完毕且无排队的下一棒：协调者模式下自动交接通用助手复核；
-    // 用户显式 @ 成员的直接问答到此结束。
-    if (
-      !directUserMention &&
-      queue.length === 0 &&
-      actorId !== null &&
-      order < roundBudget
-    ) {
-      queue.push(
-        makeEntry(null, "review", actorId, order),
-      );
+    if (step.needsReview && actorId !== null) {
+      queue.push(makeEntry(null, "review", actorId, order));
     }
     previous = { employeeId: actorId, order };
   }

@@ -17,7 +17,6 @@ import { Button } from "../../ui/Button";
 import { Notice } from "../../ui/Notice";
 import { Pill } from "../../ui/Pill";
 import { Spinner } from "../../ui/Spinner";
-import { Toggle } from "../../ui/Toggle";
 import { Tooltip } from "../../ui/Tooltip";
 import {
   ACCENT_TONES,
@@ -43,15 +42,10 @@ export function AgentReadonlyPane({
   agent,
   opening,
   onOpenConfig,
-  isDefault,
-  onDefaultChange,
 }: {
   agent: AgentInfo;
   opening: boolean;
   onOpenConfig: () => void;
-  /** 该 Agent 是否为当前默认 Agent 执行器 */
-  isDefault: boolean;
-  onDefaultChange: (checked: boolean) => void;
 }) {
   const t = useT();
   const [runtimeConfig, setRuntimeConfig] = useState<Record<
@@ -111,9 +105,6 @@ export function AgentReadonlyPane({
                   {agent.displayName}
                 </h2>
                 <Pill variant="success">{t("agents.list.installed")}</Pill>
-                {isDefault && (
-                  <Pill variant="accent">{t("agents.list.defaultBadge")}</Pill>
-                )}
               </div>
               <p className="mt-0.5 truncate ui-type-note text-text-muted">
                 {agent.status.version
@@ -126,15 +117,6 @@ export function AgentReadonlyPane({
           </div>
 
           <div className="flex flex-col items-end gap-3">
-            {/* 默认 Agent 执行器开关：未单独指定执行器的场景取它 */}
-            <label className="flex items-center gap-2 ui-type-note text-text-secondary">
-              <span>{t("settings.general.defaultAgent.label")}</span>
-              <Toggle
-                checked={isDefault}
-                onChange={onDefaultChange}
-                label={t("settings.general.defaultAgent.label")}
-              />
-            </label>
             <div className="grid grid-cols-2 gap-x-8 gap-y-3">
               <StatusMetric
                 label={t("agents.readonly.configPath")}

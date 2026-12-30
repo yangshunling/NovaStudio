@@ -92,15 +92,15 @@ export const shell: Record<keyof typeof zh, string> = {
   "shell.skin.obsidian.name": "Nova · Obsidian",
   "shell.skin.obsidian.description":
     "Pure-black OLED, neutral graphite, blue accent",
-  "shell.skin.lapis.name": "Nova · Lapis",
-  "shell.skin.lapis.description":
-    "Lapis deep blue, golden veins, cool teal structure",
-  "shell.skin.porcelain.name": "Nova · Porcelain",
-  "shell.skin.porcelain.description":
-    "Bright white porcelain, brand blue, warm sand bubbles",
-  "shell.skin.linen.name": "Nova · Linen",
-  "shell.skin.linen.description":
-    "Warm gray linen, navy, muted business palette",
+  "shell.skin.obsidian-dark.name": "Nova · Obsidian Dark",
+  "shell.skin.obsidian-dark.description":
+    "Neutral graphite black, smoked matte surfaces, cobalt blue accent",
+  "shell.skin.daylight-crystal.name": "Nova · Daylight Crystal",
+  "shell.skin.daylight-crystal.description":
+    "Cool slate daylight, cobalt blue, layered soft shadows",
+  "shell.skin.warm-alabaster.name": "Nova · Warm Alabaster",
+  "shell.skin.warm-alabaster.description":
+    "Warm white paper, terracotta red, gallery soft light",
 
   "shell.fontPreset.system": "System default",
   "shell.fontPreset.yahei": "Microsoft YaHei",
@@ -120,7 +120,7 @@ export const shell: Record<keyof typeof zh, string> = {
     "Update checks are disabled in development mode; they work in a packaged install.",
   "shell.main.db.notInitialized": "Database is not initialized",
   "shell.main.db.schemaTooNew":
-    "Database schema version {{version}} is newer than the supported version {{supported}}",
+    "Database schema version {{version}} is newer than the supported version {{supported}}. Please upgrade Nova Studio and try again.",
   "shell.main.db.unnamedSkill": "Untitled skill",
   "shell.main.db.unnamedMcp": "Untitled MCP",
   "shell.main.db.newSessionTitle": "New session",

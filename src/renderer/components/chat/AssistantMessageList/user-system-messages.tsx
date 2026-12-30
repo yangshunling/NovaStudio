@@ -62,11 +62,11 @@ export function UserMessage() {
     if (!text.trim()) return;
     const state = useChatStore.getState();
     const key = state.currentSessionId ?? "__new__";
-    const existing = state.draftsBySession[key] ?? "";
-    const attachments = useComposerDraftsStore.getState();
+    const composer = useComposerDraftsStore.getState();
+    const draft = composer.draftsByKey[key];
+    const existing = draft?.text ?? "";
     const hasAttachments =
-      (attachments.imagesByKey[key]?.length ?? 0) > 0 ||
-      (attachments.referencesByKey[key]?.length ?? 0) > 0;
+      (draft?.images.length ?? 0) > 0 || (draft?.references.length ?? 0) > 0;
     // 当前输入框里已有未发送内容时先确认，避免直接覆盖用户正在写的内容
     if ((existing.trim() && existing !== text) || hasAttachments) {
       const confirmed = await confirmDialog({
@@ -77,9 +77,10 @@ export function UserMessage() {
       });
       if (!confirmed) return;
     }
-    // 清掉当前草稿的附件，避免旧图片 / 引用被带进这次编辑
-    attachments.clearDraft(key);
-    state.setDraft(key, text);
+    // 覆盖草稿为编辑后的正文：同一份记录里清掉旧附件，避免带进这次编辑
+    composer.setText(key, text);
+    composer.setImages(key, []);
+    composer.setReferences(key, []);
     requestComposerFocus();
   };
 

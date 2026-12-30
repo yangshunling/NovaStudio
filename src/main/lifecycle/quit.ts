@@ -12,6 +12,7 @@
  */
 
 import { app } from "electron";
+import { errorMessage } from "../../shared/error";
 import { closeDatabase } from "../db/default-context";
 import { getMainWindow } from "../ipc/push";
 import { logLifecycle } from "../utils/lifecycle-log";
@@ -33,7 +34,10 @@ export function installQuitHandler(): void {
     event.preventDefault();
     if (appLifecycle.isClosing()) return;
 
-    void requestQuit("before-quit");
+    void requestQuit("before-quit").catch((err) => {
+      logLifecycle(`退出流程异常：${errorMessage(err)}`);
+      app.exit(1);
+    });
   });
 
   app.on("will-quit", () => {
@@ -51,7 +55,14 @@ function requestQuit(reason: string): Promise<void> {
   if (quitInFlight) return quitInFlight;
 
   const run = async (): Promise<void> => {
-    const proceed = await confirmUnsaved(getMainWindow());
+    let proceed = true;
+    try {
+      proceed = await confirmUnsaved(getMainWindow());
+    } catch (err) {
+      // 确认框本身失败时按「无未保存」继续退出，避免 before-quit 已被
+      // preventDefault 后流程永久卡住。
+      logLifecycle(`未保存确认失败，继续退出：${errorMessage(err)}`);
+    }
     if (!proceed) {
       logLifecycle(`退出已取消（${reason}）`);
       return;

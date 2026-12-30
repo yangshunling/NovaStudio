@@ -163,6 +163,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.statusGenerating": "產生中",
   "todos.report.statusReady": "已產生",
   "todos.report.statusExported": "已匯出",
+  "todos.report.staleNotice": "待辦已有變動，目前結果基於舊資料，可重新產生。",
   "todos.report.stop": "停止",
   "todos.report.copy": "複製",
   "todos.report.exportMarkdown": "匯出 Markdown",

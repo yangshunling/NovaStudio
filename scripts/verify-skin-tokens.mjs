@@ -64,13 +64,19 @@ function tokensOf(selector) {
   return m ? tokensIn(m[1]) : null;
 }
 
-/** 从磁盘发现皮肤：skins/<id>/index.ts（与 registry.ts 的自动收集一致） */
+/** 从唯一数据源 skins/manifest.json 读取皮肤清单（与 registry / Vite 插件一致） */
+function readSkinManifest() {
+  const manifestPath = join(process.cwd(), SKINS_DIR, "manifest.json");
+  if (!existsSync(manifestPath)) {
+    throw new Error(`未找到皮肤清单 ${manifestPath}`);
+  }
+  const parsed = JSON.parse(readFileSync(manifestPath, "utf8"));
+  return Array.isArray(parsed.skins) ? parsed.skins : [];
+}
+
 function findSkins() {
-  const dir = join(process.cwd(), SKINS_DIR);
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && !e.name.startsWith("_"))
-    .map((e) => e.name)
-    .filter((id) => existsSync(join(dir, id, "index.ts")))
+  return readSkinManifest()
+    .map((skin) => skin.id)
     .sort();
 }
 
@@ -111,7 +117,7 @@ for (const id of skins) {
     console.log(`OK    ${id}: ${effective.size} 个 token，必填项全部解析`);
   }
   if (notDeclared.length && declaredBySkin.length) {
-    console.log(`WARN  ${id}: 以下 token 未由皮肤自身声明，回退到 _base 兜底：${notDeclared.join(", ")}`);
+    fail(`${id}: 以下 token 未由皮肤自身声明，回退到 _base 兜底：${notDeclared.join(", ")}`);
   }
 }
 
@@ -140,15 +146,8 @@ if (!defaultAppearance) {
   fail("shared/skin-default.ts 缺少 DEFAULT_SKIN_APPEARANCE");
 }
 
-const orderedSkins = findSkins()
-  .map((id) => {
-    const source = readFileSync(
-      join(process.cwd(), SKINS_DIR, id, "index.ts"),
-      "utf8",
-    );
-    const order = Number(/order:\s*(\d+)/.exec(source)?.[1] ?? Number.NaN);
-    return { id, order };
-  })
+const orderedSkins = readSkinManifest()
+  .map((skin) => ({ id: skin.id, order: Number(skin.order) }))
   .sort((a, b) => a.order - b.order);
 
 if (orderedSkins[0] && defaultId && orderedSkins[0].id !== defaultId) {

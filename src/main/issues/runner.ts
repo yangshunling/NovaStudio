@@ -20,11 +20,15 @@ import {
   canStopIssue,
   isIssuePickupReady,
 } from "../../shared/issue-policy";
-import { HEADLESS_PERMISSION_MODE } from "../../shared/permission";
 import { errorMessage } from "../../shared/error";
 import type { Emit } from "../../shared/contracts/ipc";
 import type { AgentService } from "../agents/agent-service";
-import { defaultAgentId } from "../agents/default-agent";
+import {
+  employeeRunFields,
+  headlessRunFields,
+  speakerMarker,
+  withSpeakerMarker,
+} from "../agents/run-params";
 import { BASE_CHAT_NAME } from "../agents/chat-identity";
 import { prepareSessionChatRun } from "../sessions/runtime";
 import type { DbContext } from "../db/context";
@@ -186,6 +190,22 @@ export function createIssueRunner(
     } finally {
       running.delete(issue.id);
       stopping.delete(issue.id);
+      /*
+       * 停止/删除期间用户可能已把这条 Issue 重新置回待执行（重试、评论、
+       * 重新指派）：当时 startIfReady 触发的 run() 被 running/stopping 挡住，
+       * 而旧执行从 prepare 返回后看到 stopping 就直接退出了。这里收尾后
+       * 补一次拾取，避免 Issue 永远停在 pending 直到重启应用。
+       */
+      if (!stopped) {
+        try {
+          const latest = getIssue(ctx, issue.id);
+          if (latest && isIssuePickupReady(latest) && !running.has(latest.id)) {
+            run(latest);
+          }
+        } catch (err) {
+          console.warn("[issues] 重新拾取 Issue 失败：", err);
+        }
+      }
     }
   }
 
@@ -230,14 +250,6 @@ export function createIssueRunner(
       startedAt,
       employeeName: employee?.name ?? null,
     });
-    if (followUp) {
-      // 已进入新一次执行：消费评论，避免应用重启后重复触发
-      markIssueCommentsConsumed(
-        ctx,
-        pendingComments.map((comment) => comment.id),
-        startedAt,
-      );
-    }
 
     /*
      * 续跑（评论触发）优先复用原会话，让 Agent 基于历史上下文继续修改；
@@ -313,11 +325,10 @@ export function createIssueRunner(
         : `${issue.prompt}\n\n${commentText ?? ""}`.trim()
       : issue.prompt;
     const speaker = employee?.name ?? BASE_CHAT_NAME;
-    const contextPrompt = promptText.startsWith(`@${speaker}`)
+    const marker = speakerMarker(speaker);
+    const contextPrompt = promptText.startsWith(marker)
       ? promptText
-      : promptText.trim()
-        ? `@${speaker} ${promptText}`
-        : `@${speaker}`;
+      : withSpeakerMarker(promptText, speaker);
 
     const outcome = await agentService.run({
       sessionId: session.id,
@@ -328,19 +339,10 @@ export function createIssueRunner(
        * Issues 无人值守：不等待人工授权，并显式使用 bypassPermissions，
        * 避免 Agent 默认权限调低后工具被静默拒绝、Issue「成功」但结果残缺。
        */
-      permissionMode: HEADLESS_PERMISSION_MODE,
-      interactivePermissions: false,
+      ...headlessRunFields(),
       employeeId: employee?.id ?? null,
       // 数字员工运行时定义：执行器 / 模型 / 推理档位跟随员工（空则沿用会话 / 默认 Agent）
-      ...(employee
-        ? {
-            agentId: employee.agentId?.trim() || defaultAgentId(),
-            ...(employee.model?.trim() ? { model: employee.model.trim() } : {}),
-            ...(employee.reasoningEffort?.trim()
-              ? { effort: employee.reasoningEffort.trim() }
-              : {}),
-          }
-        : {}),
+      ...employeeRunFields(employee),
       shouldCancel: () => stopped || stopping.has(issue.id),
       ...(run.env ? { env: run.env } : {}),
       extraArgs: run.extraArgs,
@@ -348,6 +350,18 @@ export function createIssueRunner(
         ? { opts: { systemPrompt: run.systemPrompt } }
         : {}),
     });
+    /*
+     * 只有运行真正开始并落库了用户消息后才消费评论：准备阶段失败 / 被停止
+     * （或运行在落库前被取消）时评论保持未消费，重试会再次带上这条追加
+     * 需求，而不是永久丢失。
+     */
+    if (followUp && outcome.userMessagePersisted) {
+      markIssueCommentsConsumed(
+        ctx,
+        pendingComments.map((comment) => comment.id),
+        startedAt,
+      );
+    }
     flushEvents();
 
     // 用户已手动停止：状态在 stopIssue 里已落库，这里不再覆写

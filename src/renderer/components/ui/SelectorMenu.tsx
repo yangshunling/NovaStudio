@@ -35,7 +35,7 @@ export function SelectorMenuHeader({
         {title}
       </span>
       {hint && (
-        <span className="shrink-0 ui-type-sub text-text-muted/70">{hint}</span>
+        <span className="shrink-0 ui-type-sub text-text-faint">{hint}</span>
       )}
     </div>
   );
