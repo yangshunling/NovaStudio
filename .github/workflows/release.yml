@@ -99,10 +99,18 @@ jobs:
           sudo apt-get install -y ruby ruby-dev build-essential libffi-dev
           sudo gem install --no-document fpm
 
-      - name: 打包（不发布）
+      # USE_SYSTEM_FPM 只要存在（哪怕值为空）就会生效，所以非 arm64 的 job
+      # 不能带这个环境变量，拆成两个 step。
+      - name: 打包（不发布，arm64 使用系统 fpm）
+        if: matrix.artifact == 'linux-arm64'
         shell: bash
         env:
-          USE_SYSTEM_FPM: ${{ matrix.artifact == 'linux-arm64' && 'true' || '' }}
+          USE_SYSTEM_FPM: "true"
+        run: npx electron-builder --${{ matrix.platform }} ${{ matrix.arch }} --publish never
+
+      - name: 打包（不发布）
+        if: matrix.artifact != 'linux-arm64'
+        shell: bash
         run: npx electron-builder --${{ matrix.platform }} ${{ matrix.arch }} --publish never
 
       - uses: actions/upload-artifact@v5
