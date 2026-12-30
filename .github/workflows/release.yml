@@ -50,9 +50,9 @@ jobs:
       # electron-builder 默认就用海外官方 GitHub 源，覆盖后反而缺少版本号目录导致 404
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -84,7 +84,7 @@ jobs:
         shell: bash
         run: npx electron-builder --${{ matrix.platform }} ${{ matrix.arch }} --publish never
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: dist-${{ matrix.artifact }}
           if-no-files-found: error
@@ -102,9 +102,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with:
           path: dist
           merge-multiple: true

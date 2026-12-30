@@ -233,23 +233,33 @@ export default defineConfig({
              * @floating-ui 与主界面的 assistant-ui 共用，留在 vendor，
              * 否则主入口会反向依赖整个 file-viewer chunk。
              */
+            /*
+             * 所有包归属一律按「/node_modules/<包名>/」精确匹配，禁止子串：
+             * `@floating-ui/react-dom` 路径里含有 `/react-dom/`，曾被误切进
+             * react chunk，而它依赖的 core/dom 留在 vendor，形成 react ↔ vendor
+             * 循环 chunk，生产包启动直接报错黑屏。`/node_modules/` 前缀同时
+             * 兼容嵌套依赖与 scoped 包。
+             */
+            const inPkg = (name: string) =>
+              id.includes(`/node_modules/${name}/`);
+
             if (
-              id.includes("@file-viewer/") ||
-              id.includes("/pdf-lib/") ||
-              id.includes("/dompurify/") ||
-              id.includes("/jszip/") ||
-              id.includes("/pako/") ||
-              id.includes("/e-virt-table/") ||
-              id.includes("/styled-exceljs/") ||
-              id.includes("/tinycolor2/") ||
-              id.includes("/utif/") ||
-              id.includes("/@xmldom/") ||
-              id.includes("/dingbat-to-unicode/") ||
-              id.includes("/@fontsource")
+              id.includes("/node_modules/@file-viewer/") ||
+              inPkg("pdf-lib") ||
+              inPkg("dompurify") ||
+              inPkg("jszip") ||
+              inPkg("pako") ||
+              inPkg("e-virt-table") ||
+              inPkg("styled-exceljs") ||
+              inPkg("tinycolor2") ||
+              inPkg("utif") ||
+              id.includes("/node_modules/@xmldom/") ||
+              inPkg("dingbat-to-unicode") ||
+              id.includes("/node_modules/@fontsource")
             ) {
               return "file-viewer";
             }
-            if (id.includes("@assistant-ui")) return "assistant-ui";
+            if (id.includes("/node_modules/@assistant-ui/")) return "assistant-ui";
             /*
              * React 家族必须按「node_modules 下的完整包名」匹配，不能用
              * 子串：`@floating-ui/react-dom` 的路径里同样含有 `/react-dom/`，
@@ -258,19 +268,19 @@ export default defineConfig({
              * 对象拿到 undefined，生产包启动直接报错黑屏。
              */
             if (
-              id.includes("/node_modules/react/") ||
-              id.includes("/node_modules/react-dom/") ||
-              id.includes("/node_modules/scheduler/")
+              inPkg("react") ||
+              inPkg("react-dom") ||
+              inPkg("scheduler")
             ) {
               return "react";
             }
-            if (id.includes("shiki") || id.includes("@shikijs")) {
+            if (inPkg("shiki") || id.includes("/node_modules/@shikijs/")) {
               return "shiki";
             }
             // xterm 只在打开终端标签时需要，不能混进首屏 vendor
-            if (id.includes("@xterm")) return "xterm";
-            if (id.includes("lucide-react")) return "icons";
-            if (id.includes("zustand")) return "state";
+            if (id.includes("/node_modules/@xterm/")) return "xterm";
+            if (inPkg("lucide-react")) return "icons";
+            if (inPkg("zustand")) return "state";
             return "vendor";
           },
         },

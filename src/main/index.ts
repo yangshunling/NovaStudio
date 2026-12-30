@@ -163,7 +163,10 @@ function initialWindowBackground(): string {
  * - 开发模式（加载 dev server）额外保留 View 菜单，便于重载与 DevTools。
  */
 function installApplicationMenu(): void {
-  const isDev = Boolean(process.env["ELECTRON_RENDERER_URL"]);
+  // 打包版永远按生产处理：环境变量里残留 ELECTRON_RENDERER_URL 时，
+  // 不能把开发菜单 / DevTools 加速键带进正式安装包。
+  const isDev =
+    !app.isPackaged && Boolean(process.env["ELECTRON_RENDERER_URL"]);
   const devViewItems: MenuItemConstructorOptions[] = isDev
     ? [
         {
@@ -351,8 +354,13 @@ function createWindow(): BrowserWindow {
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
   });
 
-  // 开发模式加载 dev server，生产模式加载打包文件
-  if (process.env["ELECTRON_RENDERER_URL"]) {
+  /*
+   * 开发模式加载 dev server，生产模式加载打包文件。
+   * 必须同时判断 app.isPackaged：打包版若只认环境变量，用户机器上残留的
+   * ELECTRON_RENDERER_URL（调试终端 / 系统变量）会让正式版去加载 dev 地址
+   * 甚至任意页面（窗口还挂着 preload），表现为黑屏且存在安全风险。
+   */
+  if (!app.isPackaged && process.env["ELECTRON_RENDERER_URL"]) {
     win.loadURL(process.env["ELECTRON_RENDERER_URL"]);
     // 默认不自动弹 DevTools；需要时用 NOVA_DEVTOOLS=1 启动，
     // 或运行时按 Ctrl+Shift+I 手动打开（仅开发模式的菜单提供该加速键）。

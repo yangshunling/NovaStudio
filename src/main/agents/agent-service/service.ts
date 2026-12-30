@@ -11,6 +11,7 @@
  */
 
 import { existsSync } from "fs";
+import { homedir } from "os";
 import type { AgentInfo } from "../../../shared/contracts/agent";
 import type { Emit } from "../../../shared/contracts/ipc";
 import { listProviders } from "../registry";
@@ -79,7 +80,9 @@ export function createAgentService(
     resolveCwd(...candidates) {
       const raw = candidates.find((c) => c);
       if (raw && existsSync(raw)) return raw;
-      return process.cwd();
+      // 兜底不能落到 process.cwd()：打包版从快捷方式 / 开始菜单启动时，
+      // 当前目录可能是安装目录或 System32，既不可控也可能不可写。
+      return homedir();
     },
 
     async run(params) {
