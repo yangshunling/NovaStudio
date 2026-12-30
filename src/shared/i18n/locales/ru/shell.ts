@@ -92,15 +92,15 @@ export const shell: Record<keyof typeof zh, string> = {
   "shell.skin.obsidian.name": "Nova · Обсидиан",
   "shell.skin.obsidian.description":
     "Чисто чёрный OLED, нейтральный графит, синий акцент",
-  "shell.skin.lapis.name": "Nova · Лазурит",
-  "shell.skin.lapis.description":
-    "Глубокий синий лазурит, золотые прожилки, холодная бирюзовая структура",
-  "shell.skin.porcelain.name": "Nova · Фарфор",
-  "shell.skin.porcelain.description":
-    "Яркий белый фарфор, фирменный синий, тёплые песочные пузыри",
-  "shell.skin.linen.name": "Nova · Лён",
-  "shell.skin.linen.description":
-    "Тёплый серый лён, тёмно-синий, приглушённая деловая палитра",
+  "shell.skin.obsidian-dark.name": "Nova · Тёмный обсидиан",
+  "shell.skin.obsidian-dark.description":
+    "Нейтральный графитовый чёрный, матовые задымлённые поверхности, кобальтовый синий",
+  "shell.skin.daylight-crystal.name": "Nova · Дневной кристалл",
+  "shell.skin.daylight-crystal.description":
+    "Холодный сланцево-светлый фон, кобальтовый синий, слоистые мягкие тени",
+  "shell.skin.warm-alabaster.name": "Nova · Тёплый алебастр",
+  "shell.skin.warm-alabaster.description":
+    "Тёплая белая бумага, терракотовый красный, мягкий галерейный свет",
 
   "shell.fontPreset.system": "Системный по умолчанию",
   "shell.fontPreset.yahei": "Microsoft YaHei",

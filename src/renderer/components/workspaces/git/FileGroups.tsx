@@ -416,67 +416,66 @@ const FileRow = memo(
             {meta.label}
           </span>
         </button>
-        {/* 行内快捷操作：悬停 / 键盘聚焦时出现，紧急操作仍需二次确认 */}
-        {kind === "unstaged" && onQuickStage && (
-          <IconAction
-            icon={<Plus className="h-3 w-3" />}
-            label={t("workspaces.git.addToStage")}
-            tooltip={false}
-            title={t("workspaces.git.addToStage")}
-            size="xs"
-            disabled={busy}
-            onClick={(event) => {
-              event.stopPropagation();
-              onQuickStage(file);
-            }}
-            className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-          />
-        )}
-        {kind === "unstaged" &&
-          file.indexStatus === null &&
-          onQuickDiscard && (
+        {/* 行内快捷操作：绝对定位浮在行尾，平时不占位；悬停 / 键盘聚焦时出现 */}
+        <div className="ws-file-actions">
+          {kind === "unstaged" && onQuickStage && (
             <IconAction
-              icon={<Undo2 className="h-3 w-3" />}
-              label={t("workspaces.git.discardChanges")}
+              icon={<Plus className="h-3 w-3" />}
+              label={t("workspaces.git.addToStage")}
               tooltip={false}
-              title={t("workspaces.git.discardChanges")}
-              tone="error"
+              title={t("workspaces.git.addToStage")}
               size="xs"
               disabled={busy}
               onClick={(event) => {
                 event.stopPropagation();
-                onQuickDiscard(file);
+                onQuickStage(file);
               }}
-              className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
             />
           )}
-        {kind === "staged" && onQuickUnstage && (
-          <IconAction
-            icon={<Minus className="h-3 w-3" />}
-            label={t("workspaces.git.unstage")}
-            tooltip={false}
-            title={t("workspaces.git.unstage")}
-            size="xs"
-            disabled={busy}
-            onClick={(event) => {
-              event.stopPropagation();
-              onQuickUnstage(file);
-            }}
-            className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-          />
-        )}
-        {kind === "conflict" && (
-          <button
-            type="button"
-            className="ws-file-resolve"
-            disabled={busy}
-            onClick={() => onResolve?.(file)}
-            title={t("workspaces.git.markResolvedTitle")}
-            aria-label={t("workspaces.git.markResolvedAria")}
-          >
-            <Check className="h-3 w-3" />
-          </button>
-        )}
+          {kind === "unstaged" &&
+            file.indexStatus === null &&
+            onQuickDiscard && (
+              <IconAction
+                icon={<Undo2 className="h-3 w-3" />}
+                label={t("workspaces.git.discardChanges")}
+                tooltip={false}
+                title={t("workspaces.git.discardChanges")}
+                tone="error"
+                size="xs"
+                disabled={busy}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onQuickDiscard(file);
+                }}
+              />
+            )}
+          {kind === "staged" && onQuickUnstage && (
+            <IconAction
+              icon={<Minus className="h-3 w-3" />}
+              label={t("workspaces.git.unstage")}
+              tooltip={false}
+              title={t("workspaces.git.unstage")}
+              size="xs"
+              disabled={busy}
+              onClick={(event) => {
+                event.stopPropagation();
+                onQuickUnstage(file);
+              }}
+            />
+          )}
+          {kind === "conflict" && (
+            <button
+              type="button"
+              className="ws-file-resolve"
+              disabled={busy}
+              onClick={() => onResolve?.(file)}
+              title={t("workspaces.git.markResolvedTitle")}
+              aria-label={t("workspaces.git.markResolvedAria")}
+            >
+              <Check className="h-3 w-3" />
+            </button>
+          )}
+        </div>
       </div>
     );
   },

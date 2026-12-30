@@ -461,21 +461,22 @@
   color: var(--c-accent-foreground);
 }
 
+/* 文件名优先：只按自身内容占宽，超长时才自身截断；
+ * 路径让出空间，只占用文件名与状态之后的剩余宽度，没有剩余时收起到 0。
+ * 两者都不能再用 min-width: 0 一起等比压缩 —— 深层路径会把文件名挤没。 */
 .ws-file-name {
+  flex: 0 1 auto;
   min-width: 0;
-  max-width: 68%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--c-font-size-body);
-  color: var(--c-text-secondary);
-}
-
-.ws-file[data-active="true"] .ws-file-name {
+  /* 文件名优先可读：直接使用主文字色，未选中时也与选中态同色 */
   color: var(--c-text);
 }
 
 .ws-file-path {
+  flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -483,6 +484,36 @@
   font-family: var(--c-font-mono);
   font-size: var(--c-font-size-caption);
   color: var(--c-text-muted);
+}
+
+/* 行尾快捷操作：绝对定位浮在行尾，平时不占位也不拦点击；
+ * 悬停整行或键盘聚焦到操作按钮时才浮现，同时隐藏行尾状态块避免叠字。 */
+.ws-file .ws-status {
+  transition: opacity var(--c-motion-fast) var(--c-ease-standard);
+}
+
+.ws-file-actions {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  transform: translateY(-50%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--c-motion-fast) var(--c-ease-standard);
+}
+
+.ws-file:hover .ws-file-actions,
+.ws-file-actions:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ws-file:hover .ws-status,
+.ws-file:has(.ws-file-actions:focus-within) .ws-status {
+  opacity: 0;
 }
 
 .ws-file-resolve {
@@ -493,15 +524,8 @@
   flex: none;
   border-radius: var(--c-radius-md);
   color: var(--c-text-muted);
-  opacity: 0;
-  transition: opacity var(--c-motion-fast) var(--c-ease-standard),
-    color var(--c-motion-fast) var(--c-ease-standard),
+  transition: color var(--c-motion-fast) var(--c-ease-standard),
     background-color var(--c-motion-fast) var(--c-ease-standard);
-}
-
-.ws-file:hover .ws-file-resolve,
-.ws-file-resolve:focus-visible {
-  opacity: 1;
 }
 
 .ws-file-resolve:hover:not(:disabled) {
@@ -510,7 +534,6 @@
 }
 
 .ws-file-resolve:disabled {
-  opacity: 0;
   cursor: default;
 }
 

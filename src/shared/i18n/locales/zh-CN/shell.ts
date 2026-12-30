@@ -96,12 +96,12 @@ export const shell = {
   // ---------------------------------------------------------------------------
   "shell.skin.obsidian.name": "Nova · 曜石",
   "shell.skin.obsidian.description": "纯黑 OLED、零色偏石墨、蓝色",
-  "shell.skin.lapis.name": "Nova · 青金",
-  "shell.skin.lapis.description": "青金石深蓝、金色矿脉、冷青结构",
-  "shell.skin.porcelain.name": "Nova · 素瓷",
-  "shell.skin.porcelain.description": "高亮白瓷、品牌蓝、暖砂气泡",
-  "shell.skin.linen.name": "Nova · 亚麻",
-  "shell.skin.linen.description": "暖灰亚麻、藏青、低饱和商务",
+  "shell.skin.obsidian-dark.name": "Nova · 曜石黑",
+  "shell.skin.obsidian-dark.description": "中性石墨黑、烟熏哑光表面、钴蓝强调",
+  "shell.skin.daylight-crystal.name": "Nova · 白昼冷晶",
+  "shell.skin.daylight-crystal.description": "冷石板灰白、钴蓝、双层冷调微投影",
+  "shell.skin.warm-alabaster.name": "Nova · 暖白画册",
+  "shell.skin.warm-alabaster.description": "暖白纸面、赤陶红、画册式柔光",
 
   "shell.fontPreset.system": "系统默认",
   "shell.fontPreset.yahei": "微软雅黑",

@@ -1,0 +1,153 @@
+/**
+ * Obsidian Prism Classic 共享形状层（3 套 Prism 皮肤共用）
+ *
+ * Obsidian Prism 的 Classic 皮肤（Obsidian Dark / Daylight Crystal /
+ * Warm Alabaster）共用同一套几何与排版语言，只是配色不同：
+ *   - 字体：Prism 用 Google Sans / Google Sans Mono（不可随包分发），
+ *     用同族的 Inter / Segoe UI Variable / JetBrains Mono 承接；
+ *   - 字号：UI 13px、正文 14px、长文 15px，展示标题 21px；
+ *   - 圆角：同心倒角刻度（基半径 6px → 4 / 6 / 8 / 10 / 16）；
+ *   - 间距：紧凑 4px 节奏；控件 34px，紧凑行 30px；
+ *   - 布局：侧栏 236px，顶栏 52px；
+ *   - 动效：四档 120/180/240/320ms，标准曲线 cubic-bezier(0.2, 0, 0, 1)；
+ *   - 玻璃：20px 常规模糊 / 28px 浮层模糊。
+ *
+ * 为什么不放在 [data-theme="<id>"] 块里：
+ *   本文件的形状 token 由 3 套皮肤共享，用 html:is(...) 的特异性 (0,1,1)
+ *   压过 _base.css 的 :where([data-theme]) 与 :root 派生量表，与加载顺序无关。
+ *   各皮肤自己的 tokens.css 只负责该皮肤独有的调色与材质。
+ */
+
+/* === 1. 共享形状 token === */
+html:is(
+    [data-theme="nova-obsidian-dark"],
+    [data-theme="nova-daylight-crystal"],
+    [data-theme="nova-warm-alabaster"]
+  ) {
+  /* === 字体栈 === */
+  --c-font-preset-system:
+    "Inter", "Segoe UI Variable", "Segoe UI", "PingFang SC", "Noto Sans SC",
+    "Microsoft YaHei UI", system-ui, sans-serif;
+  --c-font-sans: var(--c-font-preset-system);
+  --c-font-mono:
+    "JetBrains Mono", "SF Mono", "Cascadia Mono", Consolas, "Noto Sans SC",
+    "Microsoft YaHei UI", monospace;
+  --c-display-tracking: -0.024em;
+
+  /* === 行高：Prism 的 UI 1.45 / 正文 1.6 / 长文 1.7 / 标题 1.25 === */
+  --c-leading-caption: 1.45;
+  --c-leading-body: 1.6;
+  --c-leading-prose: 1.7;
+  --c-leading-title: 1.25;
+
+  /* === 圆角：Prism 同心倒角刻度 ===
+   * 基半径 6px：xs=4（控件）/ sm=6（卡片气泡）/ md=8（主操作岛）/ lg=10 /
+   * 对话框 16px。Nova 的五级刻度按角色一一对应。 */
+  --c-radius-sm: 4px;
+  --c-radius-md: 6px;
+  --c-radius-lg: 8px;
+  --c-radius-xl: 10px;
+  --c-radius-2xl: 16px;
+  --c-radius-input: var(--c-radius-lg);
+  --c-btn-radius: var(--c-radius-lg);
+  --c-radius-full: 999px;
+  --c-progress-radius: var(--c-radius-full);
+
+  /* === 间距：Prism 的紧凑 4px 节奏 === */
+  --c-space-inset: 10px;
+  --c-space-row: 6px;
+  --c-space-card: 16px;
+  --c-space-stack: 12px;
+  --c-space-section: 20px;
+  --c-space-page: clamp(18px, 1.6vw, 28px);
+  --c-space-sidebar: 10px;
+
+  /* === 控件尺寸：34px 图标 / 控件，30px 紧凑行 === */
+  --c-size-avatar: 30px;
+  --c-size-icon-btn: 34px;
+  --c-size-control: 34px;
+  --c-size-control-sm: 30px;
+  --c-size-control-lg: 38px;
+  --c-size-chip-x: 8px;
+  --c-size-chip-gap: 6px;
+  --c-size-icon-sm: 14px;
+  --c-size-icon-xs: 12px;
+  --c-size-badge: 18px;
+  --c-size-indicator: 2px;
+
+  /* === 布局：Prism 侧栏 236px，顶栏 52px === */
+  --c-layout-session-list: 240px;
+  --c-layout-workspace: clamp(236px, 26vw, 300px);
+  --c-layout-header: 52px;
+
+  /* === 动效：Prism 四档 120/180/240/320ms + 标准曲线 === */
+  --c-motion-instant: 90ms;
+  --c-motion-fast: 140ms;
+  --c-motion-base: 240ms;
+  --c-motion-slow: 320ms;
+  --c-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --c-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --c-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --c-ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+  /* === 玻璃：20px 常规 / 28px 浮层（Prism glass-blur 20 + 8） === */
+  --c-glass-filter: blur(20px) saturate(150%);
+  --c-glass-strong-filter: blur(28px) saturate(150%);
+}
+
+/* === 2. 字号量表：Prism 的 13px UI / 14px 正文 / 21px 展示 ===
+ * 基准字号仍由用户在设置里控制（内联写在 <html> 上，是唯一入口），
+ * 这里只把 Prism 相对基准的偏移映射到派生量表上，随用户字号等比平移。
+ * 基准 12px 时依次为 10 / 11 / 13 / 13 / 14 / 16 / 18 / 21 / 24。
+ * 聊天区 .ui-chat-scale 会重声明派生量表，这里一并覆盖。 */
+html:is(
+    [data-theme="nova-obsidian-dark"],
+    [data-theme="nova-daylight-crystal"],
+    [data-theme="nova-warm-alabaster"]
+  ),
+html:is(
+    [data-theme="nova-obsidian-dark"],
+    [data-theme="nova-daylight-crystal"],
+    [data-theme="nova-warm-alabaster"]
+  )
+  .ui-chat-scale {
+  --c-font-size-micro: max(10px, calc(var(--c-font-size) - 2px));
+  --c-font-size-caption: max(11px, calc(var(--c-font-size) - 1px));
+  --c-font-size-meta: calc(var(--c-font-size) + 1px);
+  --c-font-size-body: calc(var(--c-font-size) + 1px);
+  --c-font-size-body-lg: calc(var(--c-font-size) + 2px);
+  --c-font-size-title: calc(var(--c-font-size) + 4px);
+  --c-font-size-heading: calc(var(--c-font-size) + 6px);
+  --c-font-size-display: calc(var(--c-font-size) + 9px);
+  --c-font-size-hero: calc(var(--c-font-size) + 12px);
+}
+
+/* === 3. 弹窗与浮层几何 ===
+ * Prism 的对话框 16px 圆角 + 三层景深（elevation-2）；
+ * 浮层 / 下拉 12px 圆角（Prism 菜单 13px、气泡浮层 10px 折中），
+ * 只针对浮层外壳，不波及其它玻璃元素。 */
+html:is(
+    [data-theme="nova-obsidian-dark"],
+    [data-theme="nova-daylight-crystal"],
+    [data-theme="nova-warm-alabaster"]
+  )
+  .ui-modal-panel {
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 var(--c-bevel-highlight), var(--c-hover-shadow);
+}
+
+html:is(
+    [data-theme="nova-obsidian-dark"],
+    [data-theme="nova-daylight-crystal"],
+    [data-theme="nova-warm-alabaster"]
+  )
+  .ui-dropdown,
+html:is(
+    [data-theme="nova-obsidian-dark"],
+    [data-theme="nova-daylight-crystal"],
+    [data-theme="nova-warm-alabaster"]
+  )
+  .ui-glass-strong.ui-ring.rounded-2xl {
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 var(--c-bevel-highlight), var(--c-hover-shadow);
+}

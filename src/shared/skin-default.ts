@@ -17,12 +17,19 @@ export const DEFAULT_SKIN_ID = "nova-obsidian";
  * 只处理历史值：老设置与 localStorage 缓存里的 id，在读取时先查这张表。
  * index.html 的首帧脚本里有一份等价硬编码（静态文件不能 import），
  * 新增迁移时两处同步。
+ *
+ * 已下线的皮肤（青金 / 素瓷 / 亚麻 / 暖炭）统一映射回默认皮肤，
+ * 老用户升级后自动恢复到默认皮肤，不会停留在不存在的 id 上。
  */
 export const SKIN_ID_ALIASES: Record<string, string> = {
-  "classic-night": "nova-lapis",
-  "nova-nocturne": "nova-lapis",
-  "classic-day": "nova-porcelain",
-  "nova-paper": "nova-porcelain",
+  "classic-night": DEFAULT_SKIN_ID,
+  "nova-nocturne": DEFAULT_SKIN_ID,
+  "classic-day": DEFAULT_SKIN_ID,
+  "nova-paper": DEFAULT_SKIN_ID,
+  "nova-lapis": DEFAULT_SKIN_ID,
+  "nova-porcelain": DEFAULT_SKIN_ID,
+  "nova-linen": DEFAULT_SKIN_ID,
+  "nova-warm-charcoal": DEFAULT_SKIN_ID,
 };
 
 /**

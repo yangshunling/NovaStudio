@@ -22,30 +22,33 @@
         var theme = hasCache ? parsed.theme : "%NOVA_DEFAULT_SKIN%";
 
         /*
-         * 已移除 / 已改名的旧皮肤：把缓存里的 id 映射到现有皮肤，
-         * 否则首帧会带上一个没有任何 token 的 data-theme，闪一下未样式化内容。
-         * nova-nocturne → nova-lapis（Nova · 青金），
-         * nova-paper → nova-porcelain（Nova · 素瓷）。
-         * 名单与 shared/skin-default.ts 的 SKIN_ID_ALIASES 保持一致。
+         * 已移除 / 已改名的旧皮肤：缓存里的 id 不在当前皮肤列表中时，
+         * 统一回退默认皮肤，避免首帧带上没有任何 token 的 data-theme
+         * 闪出未样式化内容。名单与 shared/skin-default.ts 的
+         * SKIN_ID_ALIASES 保持一致。
          */
-        var legacyDark = theme === "classic-night" || theme === "nova-nocturne";
-        var legacyLight = theme === "classic-day" || theme === "nova-paper";
-        /* 旧 id 的迁移目标是固定的（见 SKIN_ID_ALIASES），不能跟随默认皮肤变化 */
-        if (legacyDark) theme = "nova-lapis";
-        if (legacyLight) theme = "nova-porcelain";
+        var RETIRED_THEMES = [
+          "classic-night",
+          "nova-nocturne",
+          "classic-day",
+          "nova-paper",
+          "nova-lapis",
+          "nova-porcelain",
+          "nova-linen",
+          "nova-warm-charcoal",
+        ];
+        if (RETIRED_THEMES.indexOf(theme) >= 0) {
+          theme = "%NOVA_DEFAULT_SKIN%";
+        }
 
         /* 皮肤明暗清单由构建期注入（来自各皮肤 manifest），
- * 不再在脚本里硬编码皮肤 id；新皮肤自动生效。 */
+         * 不再在脚本里硬编码皮肤 id；新皮肤自动生效。 */
         var DARK_SKINS = %NOVA_DARK_SKIN_IDS% || [];
-        var appearance =
-          parsed && typeof parsed.appearance === "string"
-            ? parsed.appearance
-            : hasCache
-              ? (legacyDark ||
-                  (Array.isArray(DARK_SKINS) && DARK_SKINS.indexOf(theme) >= 0)
- ? "dark"
-                  : "light")
-              : "%NOVA_DEFAULT_APPEARANCE%";
+        var appearance = hasCache
+          ? Array.isArray(DARK_SKINS) && DARK_SKINS.indexOf(theme) >= 0
+            ? "dark"
+            : "light"
+          : "%NOVA_DEFAULT_APPEARANCE%";
         var dark = appearance === "dark";
 
         document.documentElement.setAttribute("data-theme", theme);

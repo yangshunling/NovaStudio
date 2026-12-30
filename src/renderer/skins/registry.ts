@@ -64,17 +64,17 @@ const SKIN_TEXT_KEYS: Partial<
     name: "shell.skin.obsidian.name",
     description: "shell.skin.obsidian.description",
   },
-  "nova-lapis": {
-    name: "shell.skin.lapis.name",
-    description: "shell.skin.lapis.description",
+  "nova-obsidian-dark": {
+    name: "shell.skin.obsidian-dark.name",
+    description: "shell.skin.obsidian-dark.description",
   },
-  "nova-porcelain": {
-    name: "shell.skin.porcelain.name",
-    description: "shell.skin.porcelain.description",
+  "nova-daylight-crystal": {
+    name: "shell.skin.daylight-crystal.name",
+    description: "shell.skin.daylight-crystal.description",
   },
-  "nova-linen": {
-    name: "shell.skin.linen.name",
-    description: "shell.skin.linen.description",
+  "nova-warm-alabaster": {
+    name: "shell.skin.warm-alabaster.name",
+    description: "shell.skin.warm-alabaster.description",
   },
 };
 

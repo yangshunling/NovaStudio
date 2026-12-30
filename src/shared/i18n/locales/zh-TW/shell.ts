@@ -98,12 +98,12 @@ export const shell: Record<keyof typeof zh, string> = {
   // ---------------------------------------------------------------------------
   "shell.skin.obsidian.name": "Nova · 曜石",
   "shell.skin.obsidian.description": "純黑 OLED、零色偏石墨、藍色",
-  "shell.skin.lapis.name": "Nova · 青金",
-  "shell.skin.lapis.description": "青金石深藍、金色礦脈、冷青結構",
-  "shell.skin.porcelain.name": "Nova · 素瓷",
-  "shell.skin.porcelain.description": "高明度白瓷、品牌藍、暖砂氣泡",
-  "shell.skin.linen.name": "Nova · 亞麻",
-  "shell.skin.linen.description": "暖灰亞麻、藏青、低飽和商務",
+  "shell.skin.obsidian-dark.name": "Nova · 曜石黑",
+  "shell.skin.obsidian-dark.description": "中性石墨黑、煙燻霧面、鈷藍強調",
+  "shell.skin.daylight-crystal.name": "Nova · 白晝冷晶",
+  "shell.skin.daylight-crystal.description": "冷石板灰白、鈷藍、雙層冷調微投影",
+  "shell.skin.warm-alabaster.name": "Nova · 暖白畫冊",
+  "shell.skin.warm-alabaster.description": "暖白紙面、赤陶紅、畫冊式柔光",
 
   "shell.fontPreset.system": "系統預設",
   "shell.fontPreset.yahei": "微軟雅黑",
