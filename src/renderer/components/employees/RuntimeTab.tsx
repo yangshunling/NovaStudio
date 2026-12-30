@@ -54,7 +54,7 @@ export function RuntimeTab({
 
   /**
    * 展开模型下拉时按当前接入点拉一次模型列表；失败不阻断（可手动输入模型 ID）。
-   * Claude 用本机 settings 的接入点参数；其它 Agent（如 dsh）由 provider 自带
+   * Claude 用本机 settings 的接入点参数；其它 Agent 由 provider 自带
    * 模型目录，传入空接入点即可。
    */
   const refreshRemoteModels = useCallback(() => {

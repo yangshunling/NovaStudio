@@ -319,13 +319,13 @@ function normalizePermissionMode(value) {
 - 去重、过滤空 id；`shared/model-context.ts` 负责 `[1M]` 等上下文后缀的拆分与模型 ID 补齐；
 - 当前配置页的模型下拉（`useModelCatalog`）调用 `agent:models:list` 时只传 `baseUrl` 与 `apiKey`，不传 `authMode` / `customHeaders`，因此按服务端规则由 Base URL 推断鉴权头且不附带自定义请求头；远端列表与当前已配置模型名合并展示，接入点（已落盘的 Base URL / API Key）变化或打开下拉时刷新。
 
-**非 Claude Agent 的模型列表**：`agent:models:list` 对非 Claude 的 `agentId` 改为调用 `provider.listModels()`（未实现该能力才报 `unsupportedListModels`）。DeepSeek Harness 返回内置 deepseek-official 官方目录 + 桌面客户端 `llm-pi-ai` providers 配置的模型 + 当前默认模型，模型条目可带 `reasoningEfforts`（支持档位子集；缺省未知 / 空数组不支持），见 `28-DeepSeek-Harness适配层` §5。员工运行时页签与聊天模型选择器都消费该列表（模型选择器在 `agent:settings:get` 返回 `null` 时直接传空接入点调用 `agent:models:list`）。
+**非 Claude Agent 的模型列表**：`agent:models:list` 对非 Claude 的 `agentId` 改为调用 `provider.listModels()`（未实现该能力才报 `unsupportedListModels`）。模型条目可带 `reasoningEfforts`（支持档位子集；缺省未知 / 空数组不支持）。员工运行时页签与聊天模型选择器都消费该列表（模型选择器在 `agent:settings:get` 返回 `null` 时直接传空接入点调用 `agent:models:list`）。
 
 ---
 
 ## 12. Agent 配置页
 
-入口为「Agent 配置」页（`viewMode = "agents"`，组件 `components/agents/AgentsView/`）。左侧为 Agent 列表（`manifest.order` 排序：Claude Code、DeepSeek Harness；默认 Agent 条目带「默认」徽标）；右侧按「选中 Agent 是否为 Claude」「是否已安装」切换：
+入口为「Agent 配置」页（`viewMode = "agents"`，组件 `components/agents/AgentsView/`）。左侧为 Agent 列表（按 `manifest.order` 排序，当前只有 Claude Code；默认 Agent 条目带「默认」徽标）；右侧按「选中 Agent 是否为 Claude」「是否已安装」切换：
 
 - **页头**：Claude 可编辑，提供检测 / 放弃修改 / 保存修改 / 重新读取与保存状态；非 Claude Agent 为只读，隐藏保存 / 放弃 / 刷新，页头只显示当前默认 Agent 是谁（`默认 Agent  <名字>`）与「已同步 / 已安装」徽标；
 - **自动检测**：进入页面时若 Agent 列表为空或没有任何已安装的 Agent，自动触发一次 `detectAgents()`；检测进行中且尚无已安装结果时显示「检测中…」占位（`agents.status.detecting`），避免启动后误显示「未安装」需要手动重新检测；
@@ -341,7 +341,7 @@ function normalizePermissionMode(value) {
 | 版本升级 | 当前版本 / 最新版本、状态文案、检查更新（选中且已安装时自动检查）、执行升级、实时输出日志（最多保留最近 12KB 文本）；已确认最新时禁用升级按钮 |
 
 - 模型别名（`ANTHROPIC_DEFAULT_*_MODEL` / `_MODEL_NAME`）不提供编辑：Nova 会话的模型来源只有手选完整模型 ID（`--model`）或默认模型（`ANTHROPIC_MODEL`），别名仅在直接使用 `claude` CLI 时可能生效；保存配置时不修改、不删除本机已有的别名键，读取视图仍保留它们用于运行配置展示与上下文后缀补齐；
-- **已安装且非 Claude（只读信息窗 `AgentReadonlyPane`）**：状态卡（含「默认 Agent」开关与「默认」标记、已支持能力 / 暂不支持指标：如 DeepSeek Harness 支持会话恢复 / 会话清理，暂不支持技能 / MCP 注入）+ 「本机配置」区（配置路径 / 是否存在 / 配置说明 + 打开配置目录 `agent:openConfigDir`）+ 「运行配置摘要」区（`agent:runtimeConfig` → `provider.describeRuntimeConfig()`，未实现返回空对象）；
+- **已安装且非 Claude（只读信息窗 `AgentReadonlyPane`，为后续 provider 预留）**：状态卡（含「默认 Agent」开关与「默认」标记、已支持能力 / 暂不支持指标）+ 「本机配置」区（配置路径 / 是否存在 / 配置说明 + 打开配置目录 `agent:openConfigDir`）+ 「运行配置摘要」区（`agent:runtimeConfig` → `provider.describeRuntimeConfig()`，未实现返回空对象）；
 - **显式保存**：表单修改不即时落盘；点击保存或离开确认中选择保存才调用 `agent:settings:save`，保存前若本次会清空已有 API Key / 默认模型 / 推理档位会弹确认框；未保存修改通过 `useUnsavedGuard` 登记；保存后把新视图写回 `useAgentSettingsStore`（`agent:settings:get` 对非 Claude 返回 `null`，store 不写缓存也不当作错误），读取 / 保存失败时展示错误并可重新读取；
 - **上下文后缀**：表单中模型名与上下文分开编辑，保存时拼成 `name[context]`；读取时再拆回 `{ name, context }`；聊天模型选择补齐上下文只对 1M 配置补 `[1m]`（`shared/model-context.ts`）。
 
@@ -369,7 +369,7 @@ return providers.map((p, i) => ({
 - 推送 `agents:detected`；
 - **在途单飞**：并发调用共享同一次探测 Promise（完成后立刻清空），避免启动期 StrictMode 双挂载 / 页面自动检测同时拉起多组 CLI 版本探测被误判「未安装」；手动「检测 Agent」仍会重新探测。
 
-Claude 检测：`probeVersion("claude")`（执行 `claude --version`；单次 20 秒超时，超时类瞬时失败间隔 600ms 重试一次，详见 08 §8）；已安装时后台预热 `--forward-subagent-text` 与 `--system-prompt-snapshot off` 的能力探测（`claude/features.ts`）。DeepSeek Harness 检测：`probeVersion("dsh")`（同规则）。
+Claude 检测：`probeVersion("claude")`（执行 `claude --version`；单次 20 秒超时，超时类瞬时失败间隔 600ms 重试一次，详见 08 §8）；已安装时后台预热 `--forward-subagent-text` 与 `--system-prompt-snapshot off` 的能力探测（`claude/features.ts`）。
 
 ### 13.1 安装、版本检查与升级
 
@@ -418,7 +418,6 @@ Claude 检测：`probeVersion("claude")`（执行 `claude --version`；单次 20
 | Agent 配置 store | `src/renderer/stores/agentSettings.ts` |
 | 默认 Agent 执行器 | `src/main/agents/default-agent.ts` |
 | 推理档位定义 | `src/shared/effort.ts` |
-| DeepSeek Harness 模型目录 | `src/main/agents/dsh/models.ts` |
 | 模型目录（上下文窗口） | `src/renderer/stores/modelCatalog.ts` |
 | 配置路径 | `src/main/agents/claude/config.ts` |
 | Agent IPC | `src/main/ipc/handlers/agent.ts` |

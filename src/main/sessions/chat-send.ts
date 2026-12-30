@@ -433,7 +433,7 @@ export function createChatSender({
      */
     /*
      * 协调者（通用助手）名字随团队绑定的 Agent 执行器走：
-     * Claude 执行器沿用「Claude」，其它执行器用显示名（如 DeepSeek Harness）。
+     * Claude 执行器沿用「Claude」，其它执行器用其显示名。
      */
     const coordinatorName = coordinatorAssistantName(session.agentId);
 

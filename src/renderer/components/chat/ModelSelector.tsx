@@ -133,7 +133,7 @@ export function ModelSelector() {
       try {
         /*
          * Claude 用本机 settings 的接入点参数拉 /v1/models；
-         * 其它 Agent（如 dsh）没有 Claude 形设置，走 provider 自带模型目录，
+         * 其它 Agent 没有 Claude 形设置，走 provider 自带模型目录，
          * 传入空接入点即可。
          */
         const result = view

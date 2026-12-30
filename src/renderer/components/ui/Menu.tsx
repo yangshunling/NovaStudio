@@ -17,6 +17,7 @@ import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { FLOATING_ITEM_CLASS, FLOATING_SURFACE_CLASS } from "./floatingStyles";
+import { useFloatingLayerOpen } from "./floatingLayer";
 
 export const MENU_WIDTH = 200;
 
@@ -39,6 +40,8 @@ export function MenuPanel({
   children: ReactNode;
   className?: string;
 }) {
+  // MenuPanel 只在打开时挂载
+  useFloatingLayerOpen(true);
   // 关闭时把焦点还给打开菜单前的元素（坐标锚点本身不可见，不适合承接焦点）
   const previousFocusRef = useRef<HTMLElement | null>(null);
   if (previousFocusRef.current === null) {

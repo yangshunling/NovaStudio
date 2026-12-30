@@ -36,8 +36,8 @@ export const GROUP_ASSISTANT: {
 
 /**
  * 团队群聊里协调者（通用助手）的展示名，随团队绑定的 Agent 执行器走：
- * Claude 执行器沿用「Claude」（与既有群聊一致），其它执行器用其显示名
- * （如 DeepSeek Harness）。与主进程 coordinatorAssistantName 保持同一口径。
+ * Claude 执行器沿用「Claude」（与既有群聊一致），其它执行器用其显示名。
+ * 与主进程 coordinatorAssistantName 保持同一口径。
  */
 export function groupAssistantName(
   agentId: string | null | undefined,

@@ -34,6 +34,7 @@ import { cn } from "../../lib/cn";
 import { FORM_INPUT_CLASS, inputClass } from "./Field";
 import { IconAction } from "./IconAction";
 import { FLOATING_SURFACE_CLASS } from "./floatingStyles";
+import { useFloatingLayerOpen } from "./floatingLayer";
 import { useT } from "../../i18n";
 
 export interface ComboboxOption {
@@ -164,6 +165,7 @@ export function Combobox({
 }: ComboboxProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  useFloatingLayerOpen(open);
   /** cmdk List 生成的 listbox id（用于 aria-controls） */
   const [listboxId, setListboxId] = useState<string | undefined>(undefined);
   const handleListRef = useCallback((node: HTMLDivElement | null) => {

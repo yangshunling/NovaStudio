@@ -824,7 +824,7 @@ detect: async () => {
 
 ## 12. 已知边界
 
-1. **多 Agent**：当前已接入 Claude Code 与 DeepSeek Harness 两个 provider（见 `28-DeepSeek-Harness适配层`）；工作流节点 / 员工未显式配置执行器时取默认 Agent 执行器（`defaultAgentId()`，未设置回退第一个 provider）。
+1. **多 Agent**：当前已接入 Claude Code 一个 provider，其它 Agent 按 `agents/<id>/` 目录约定接入；工作流节点 / 员工未显式配置执行器时取默认 Agent 执行器（`defaultAgentId()`，未设置回退第一个 provider）。
 2. **stream-json 协议随 CLI 版本变化**：解码器只覆盖当前已知字段；未知行忽略。
 3. **会话目录大小写不稳定**：依赖全量扫描兜底。
 4. **`--include-partial-messages` 可能增加事件量**：靠主进程 16ms 批量与前端合批（文本 48ms，结构事件立即 flush）消化。

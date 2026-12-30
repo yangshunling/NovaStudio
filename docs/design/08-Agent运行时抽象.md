@@ -19,7 +19,7 @@
 
 不包含：
 
-- 具体 CLI 的 JSON 解析（在 provider 内，见 `09-Claude-Code适配层` 与 `28-DeepSeek-Harness适配层`）；
+- 具体 CLI 的 JSON 解析（在 provider 内，见 `09-Claude-Code适配层`）；
 - 会话列表 / UI；
 - 工作流调度（见 13-15）。
 
@@ -128,7 +128,7 @@ export interface AgentManifest {
 
 - `resume=false`：后续运行不按已存引用恢复，每次都是新会话（本轮仍可能记录 `agentSessionId`，但不会用于 `--resume`）。
 - `sessionCleanup=false`：删除会话时不调用 `deleteSession`。
-- `skills=false` / `mcp=false`：工作流 / 聊天准备前只记录告警，不会从员工配置里剥离绑定；员工配置仍会原样交给 `provider.prepareRun` / `prepareChatRun`，由 provider 自行忽略（Claude 两项均为 true；DeepSeek Harness 两项均为 false，告警分支会触发）。
+- `skills=false` / `mcp=false`：工作流 / 聊天准备前只记录告警，不会从员工配置里剥离绑定；员工配置仍会原样交给 `provider.prepareRun` / `prepareChatRun`，由 provider 自行忽略（当前 Claude 两项均为 true）。
 
 Claude 的 manifest：
 
@@ -140,18 +140,6 @@ Claude 的 manifest：
   tone: "sky",
   capabilities: { resume: true, sessionCleanup: true, skills: true, mcp: true },
   installCommand: "npm install -g @anthropic-ai/claude-code",
-}
-```
-
-DeepSeek Harness 的 manifest（详见 `28-DeepSeek-Harness适配层`）：
-
-```ts
-{
-  id: "dsh",
-  displayName: "DeepSeek Harness",
-  order: 40,
-  tone: "teal",
-  capabilities: { resume: true, sessionCleanup: true, skills: false, mcp: false },
 }
 ```
 
@@ -185,7 +173,7 @@ export type AgentControlMessage =
   | { type: "permission_cancel"; requestId: string };
 ```
 
-`effort` 与 `model` 同属「本轮覆盖」：provider 自行映射成自己的开关（Claude 为 `--effort`，DeepSeek Harness 走 profile 叠加层），不写配置文件；取值来自 `shared/effort.ts` 的 `EFFORT_LEVELS`（`low` / `medium` / `high` / `xhigh` / `max`），未知值不传。
+`effort` 与 `model` 同属「本轮覆盖」：provider 自行映射成自己的开关（Claude 为 `--effort`），不写配置文件；取值来自 `shared/effort.ts` 的 `EFFORT_LEVELS`（`low` / `medium` / `high` / `xhigh` / `max`），未知值不传。
 
 ### 2.4 `RunSession` — 运行句柄
 
@@ -267,7 +255,7 @@ export interface PreparedChatRun extends PreparedAgentRun {
 
 `src/main/agents/chat-identity.ts` 导出两个宿主身份常量：`BASE_CHAT_NAME`（「通用助手」，普通会话 / Issues 的默认回答者文案）与 `GROUP_ASSISTANT_NAME`（「Claude」，团队群聊中协调者的成员名）。它们属于宿主概念，不属于任何具体 CLI，聊天运行时、群协议与 IPC 共用，避免反向依赖会话模块。
 
-**协调者成员名随团队绑定的执行器走**：`src/main/agents/coordinator-name.ts` 的 `coordinatorAssistantName(agentId)` —— `claude` / 空值返回 `GROUP_ASSISTANT_NAME`（「Claude」），其它 provider 返回其 `manifest.displayName`（如「DeepSeek Harness」）；独立成模块以避免 registry ↔ chat-identity 循环依赖。群聊系统提示、分派来源标签、协作链路快照都用它取协调者名（渲染层对应 `lib/default-assistant.ts` 的 `groupAssistantName(agentId, agents)`）。
+**协调者成员名随团队绑定的执行器走**：`src/main/agents/coordinator-name.ts` 的 `coordinatorAssistantName(agentId)` —— `claude` / 空值返回 `GROUP_ASSISTANT_NAME`（「Claude」），其它 provider 返回其 `manifest.displayName`；独立成模块以避免 registry ↔ chat-identity 循环依赖。群聊系统提示、分派来源标签、协作链路快照都用它取协调者名（渲染层对应 `lib/default-assistant.ts` 的 `groupAssistantName(agentId, agents)`）。
 
 ---
 

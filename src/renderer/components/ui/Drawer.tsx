@@ -14,11 +14,12 @@
  */
 
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { forwardRef } from "react";
+import { forwardRef, useRef } from "react";
 import type { ReactNode } from "react";
 import { useDialogFocusRestore } from "../../hooks/useDialogFocusRestore";
 import { cn } from "../../lib/cn";
 import { CloseButton } from "./CloseButton";
+import { hasOpenFloatingLayer } from "./floatingLayer";
 
 /** 抽屉宽度档位：sm=默认 token / md=680 / lg=760 / xl=960 */
 type DrawerWidth = "sm" | "md" | "lg" | "xl";
@@ -60,6 +61,8 @@ export function Drawer({
   const handleRequestClose = requestClose ?? onClose;
   const { contentRef, onOpenAutoFocus, onCloseAutoFocus } =
     useDialogFocusRestore();
+  /** 本次点击的 pointerdown 发生时是否有内层浮层打开（有则仅由浮层消费这次点击） */
+  const consumedByFloatingLayerRef = useRef(false);
 
   return (
     <DialogPrimitive.Root
@@ -75,7 +78,19 @@ export function Drawer({
           // 显式挂点击回调而不是放开 Radix 的外部点击关闭：
           // 起止点都在遮罩上的单击才算，拖选文字松手落到遮罩上不会误触
           {...(closeOnOverlayClick
-            ? { onClick: () => handleRequestClose() }
+            ? {
+                onPointerDown: () => {
+                  // 浮层打开时这一次点击先用于关闭浮层，不连带关闭抽屉
+                  consumedByFloatingLayerRef.current = hasOpenFloatingLayer();
+                },
+                onClick: () => {
+                  if (consumedByFloatingLayerRef.current) {
+                    consumedByFloatingLayerRef.current = false;
+                    return;
+                  }
+                  handleRequestClose();
+                },
+              }
             : {})}
         />
         <DialogPrimitive.Content
