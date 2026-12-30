@@ -90,8 +90,19 @@ jobs:
           done
           iconutil -c icns build/icon.iconset -o build/icon.icns
 
+      # electron-builder 内置的 fpm 只有 x86_64 二进制，在 arm64 runner 上
+      # 打 deb 会报 Exec format error；改用系统 ruby 安装的 fpm。
+      - name: 安装系统 fpm（arm64 打 deb 用）
+        if: matrix.artifact == 'linux-arm64'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ruby ruby-dev build-essential libffi-dev
+          sudo gem install --no-document fpm
+
       - name: 打包（不发布）
         shell: bash
+        env:
+          USE_SYSTEM_FPM: ${{ matrix.artifact == 'linux-arm64' && 'true' || '' }}
         run: npx electron-builder --${{ matrix.platform }} ${{ matrix.arch }} --publish never
 
       - uses: actions/upload-artifact@v5
