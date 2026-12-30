@@ -2,6 +2,39 @@
 
 本文件记录 Nova Studio 各版本的功能变更。版本号遵循 `MAJOR.MINOR.PATCH`。
 
+## v1.5.2 — 2026-12-30
+
+### 新增功能
+
+**数字员工运行时（模型 / 推理档位）**
+
+- 迁移 022 为 `digital_employees` 新增 `agent_id`、`model`、`reasoning_effort` 列（NULL 表示跟随默认）。
+- 数字员工抽屉新增「运行时」页签（`RuntimeTab`）：模型可从当前执行器的模型目录选择或自定义输入完整模型 ID，推理档位按所选模型能力联动启用 / 禁用；执行器当前只读展示默认 Agent。
+- 群聊 / 工作流 / Issues 等运行数字员工时，使用员工自身的模型与推理档位覆盖；未配置时跟随默认 Agent 与会话配置。
+- 新增 `main/agents/default-agent.ts` 的 `defaultAgentId()`，统一解析未指定执行器场景（数字员工、工作流节点、Issues 执行人、员工运行时）；设置项 `defaultAgent` 由 Agent 配置页的「默认 Agent」开关与通用设置共同维护，Agent 列表标注「默认」徽标。
+- 群聊协调者（通用助手）展示名统一走 `coordinatorAssistantName`：Claude 执行器沿用「Claude」，其它执行器使用其显示名；消息头、@ 选择器、群头像宫格、协作链路、群创建 / 设置共用同一口径。
+- Agent 配置页对非 Claude 执行器改为只读信息页（版本、配置位置、能力清单与运行配置摘要），并在进入页面且尚未检测到可用 Agent 时自动补检一次。
+
+**群聊直接 @ 成员收尾**
+
+- 用户显式 `@` 成员（未 `@` 通用助手，`mode = "direct"`）时，成员回复没有有效行首分派块且队列为空，直接作为最终答复结束，不再唤醒通用助手复核；`@` 多人及成员转交后的末端同样适用。
+- `shared/group-chain` 历史链路推导同步区分直接问答与协调者复核，更新 `tests/group-send.test.ts` / `tests/group-chain.test.ts` 用例。
+
+### 变更与优化
+
+**抽屉内浮层关闭**
+
+- 新增 `ui/floatingLayer` 登记内层浮层（Select / Combobox / Menu）打开状态；`Drawer` 遮罩在 pointerdown 记录当时是否有浮层打开，click 时若命中则只交给浮层消费，避免「第一次点击外部既关浮层又关抽屉」。
+
+### 修复
+
+- 修复生产安装包在部分 Windows 环境启动黑屏：`electron.vite.config.ts` 的 `manualChunks` 用 `/react-dom/` 子串匹配，误将 `@floating-ui/react-dom` 归入 `react` chunk，而其依赖的 `@floating-ui/core` / `@floating-ui/dom` 留在 `vendor`，形成 `react → vendor → react` 循环 chunk；加载时 `vendor` 顶层读取未初始化的 React 对象，抛出 `Cannot read properties of undefined (reading 'useState')`。改为精确匹配 `/node_modules/react/`、`/node_modules/react-dom/`、`/node_modules/scheduler/`。
+- 修复群聊直接 `@` 成员后、目标员工开始回复前头像先闪「Claude · 通用助手」：assistant-ui 在运行中且最后一条不是助手消息时会自动注入一条空的乐观占位消息（`metadata.isOptimistic`，无 `employeeId`），`AssistantMessage` 将无 `employeeId` 一律回退为协调者；改为乐观占位时改读本轮发送已确定的回答者（chat store 暴露 `getActiveEmployeeId` / `getActiveEmployeeSnapshot`）。
+
+### 升级说明
+
+- 新增迁移 022：`digital_employees` 表新增 `agent_id`、`model`、`reasoning_effort` 列；启动后自动执行，历史员工默认均为空（跟随默认 Agent）。
+
 ## v1.5.1 — 2026-12-28
 
 ### 新增功能
