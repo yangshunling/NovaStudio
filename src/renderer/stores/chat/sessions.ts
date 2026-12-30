@@ -156,12 +156,15 @@ export function createSessionActions(
       } catch (err) {
         // 回放失败不写入空桶：记住错误供消息区展示错误态与重试，而不是回落成空态
         console.error("[chat] 历史回放失败", err);
-        set((s) => ({
-          historyErrorBySession: {
-            ...s.historyErrorBySession,
-            [id]: errorMessage(err),
-          },
-        }));
+        // 会话在回放期间已被删除：不再写回错误状态
+        if (coordinator.isReplayCurrent(id, token)) {
+          set((s) => ({
+            historyErrorBySession: {
+              ...s.historyErrorBySession,
+              [id]: errorMessage(err),
+            },
+          }));
+        }
       } finally {
         // 只清理本轮请求与标记（期间用户可能已切到别的会话）
         if (coordinator.finishReplayRequest(id, token)) {
@@ -285,6 +288,7 @@ export function createSessionActions(
       purgeSessionSideEffects(removed, {
         clearActiveEmployee: (id) => coordinator.clearActiveEmployee(id),
         dropBatchedEvents: (set) => eventBatcher.dropSessions(set),
+        cancelReplay: (id) => coordinator.cancelReplayRequest(id),
       });
       set((s) => purgeSessionsFromState(s, removed));
 

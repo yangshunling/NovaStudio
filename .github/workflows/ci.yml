@@ -39,6 +39,9 @@ jobs:
       - name: 单元测试
         run: npm test
 
+      - name: 排版与动效守卫
+        run: npm run verify:type:strict && npm run verify:motion:strict
+
   build:
     name: 构建门禁（${{ matrix.os }}）
     strategy:

@@ -30,6 +30,8 @@
   /* === 边框：低对比发丝线 === */
   --c-border: #dfe2e6;
   --c-border-strong: #b7bdc5;
+  /* 输入框 / 复选框等控件边界：对输入底色 ≥ 3:1（WCAG 1.4.11） */
+  --c-control-border: #7d8791;
 
   /* === 文本：muted / faint 在四阶表面上对比度均 ≥ 4.5:1 === */
   --c-text: #14171b;
@@ -67,6 +69,14 @@
   --c-git-renamed: #0758b0;
   --c-git-copied: #0a6a5e;
   --c-git-conflicted: #c41e2a;
+
+  /* === Agent 标识色：冷调浅底上按 4.5:1 校准 === */
+  --c-agent-amber: #8a5a10;
+  --c-agent-violet: #5a4a9a;
+  --c-agent-sky: #1f5f8b;
+  --c-agent-teal: #1a6b64;
+  --c-agent-rose: #9a3550;
+  --c-agent-lime: #566b14;
 
   /* === 图表：用量统计系列色 === */
   --c-chart-cache-read: #0f57b0;

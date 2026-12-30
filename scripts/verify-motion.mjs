@@ -24,6 +24,8 @@ const STRICT = process.argv.includes("--strict");
 const HARDCODED_DURATION_RE = /\bduration-(?:75|100|150|200|300|500|700|1000)(?![\w-])/g;
 const RAW_EASE_RE = /(?<![\w-])ease-(?:out|in|in-out)(?![\w-])/g;
 const TRANSITION_ALL_RE = /\btransition-all\b/g;
+/** Tailwind 循环动画类绕过 Spinner / Skeleton与动效 token，统一禁止 */
+const RAW_ANIMATE_RE = /\banimate-(?:spin|pulse|bounce|ping)\b/g;
 
 /** 允许使用字面量时长的循环动画名（不参与交互节奏） */
 const ALLOWED_LITERAL_ANIMATIONS = new Set([
@@ -59,6 +61,7 @@ for (const file of files) {
         [HARDCODED_DURATION_RE, "硬编码时长，请改用 var(--c-motion-*) 或 transition 原语"],
         [RAW_EASE_RE, "裸缓动类，请改用 ease-enter / ease-exit / ease-spring 或 var(--c-ease-*)"],
         [TRANSITION_ALL_RE, "禁止 transition-all，请显式列出过渡属性"],
+        [RAW_ANIMATE_RE, "禁止 Tailwind 循环动画类，请改用 Spinner / Skeleton 等原语"],
       ]) {
         re.lastIndex = 0;
         if (re.test(line)) violations.push(`${at}  ${msg}`);

@@ -43,6 +43,21 @@ const PERMISSION_DESCRIPTION_KEYS: Record<string, TranslationKey> = {
   bypassPermissions: "chat.permission.bypassPermissions.description",
 };
 
+/** 权限模式的本地化名称；未知模式回退原始枚举值 */
+const PERMISSION_LABEL_KEYS: Record<string, TranslationKey> = {
+  default: "chat.permission.default.label",
+  auto: "chat.permission.auto.label",
+  acceptEdits: "chat.permission.acceptEdits.label",
+  plan: "chat.permission.plan.label",
+  dontAsk: "chat.permission.dontAsk.label",
+  bypassPermissions: "chat.permission.bypassPermissions.label",
+};
+
+function permissionModeLabel(value: string, locale: Locale): string {
+  const key = PERMISSION_LABEL_KEYS[value];
+  return key ? translate(locale, key) : value;
+}
+
 /** 权限模式说明文案；未知模式返回空串 */
 function permissionModeDescription(
   value: string,
@@ -68,7 +83,7 @@ export function getPermissionModeOptions(
 ): readonly PermissionModeOption[] {
   return PERMISSION_MODE_VALUES.map((value) => ({
     value,
-    label: value,
+    label: permissionModeLabel(value, locale),
     description: permissionModeDescription(value, locale),
   }));
 }

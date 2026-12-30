@@ -71,6 +71,7 @@ import { errorMessage } from "@shared/error";
 import { Spinner } from "../ui/Spinner";
 import { useT } from "../../i18n";
 import { useAppSettingsStore } from "../../hooks/useAppSettings";
+import { useIsNarrowViewport } from "../../hooks/useMediaQuery";
 
 // ============================================================================
 // 工具
@@ -103,6 +104,7 @@ type UploadKind = "files" | "folders";
 export function KnowledgeView() {
   const t = useT();
   const locale = useAppSettingsStore((s) => s.language);
+  const isNarrowViewport = useIsNarrowViewport();
   const { employees } = useEmployeesCatalog();
   // 知识库目录在启动时已扫描过一次，切换页面直接读缓存
   const { items: bases, loading, error, reload, setItems: setBases } =
@@ -606,7 +608,7 @@ export function KnowledgeView() {
               />
 
               {/* 左：文档列表；右：预览。点击文件后左右分栏，不再用抽屉遮挡列表 */}
-              <div className="flex min-h-0 flex-1">
+              <div className="relative flex min-h-0 flex-1">
                 <div className="flex min-w-0 flex-1 flex-col">
                   {/* 路径导航：紧贴页头的次级条，避免被 PageBody 的大内边距推得太远 */}
                   {selected && (
@@ -792,7 +794,11 @@ export function KnowledgeView() {
                       previewGuard.current = guard;
                     }}
                     onSaved={refresh}
-                    className="w-[48%] min-w-[380px] max-w-[820px] shrink-0"
+                    className={
+                      isNarrowViewport
+                        ? "absolute inset-y-0 right-0 z-20 w-[min(560px,100%)] max-w-full shadow-[var(--c-shadow)]"
+                        : "w-[48%] min-w-[380px] max-w-[820px] shrink-0"
+                    }
                   />
                 )}
               </div>

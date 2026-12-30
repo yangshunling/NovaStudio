@@ -1,6 +1,5 @@
 import { DEFAULT_PERMISSION_MODE } from "@shared/permission";
 import type { ChatStateData } from "./types";
-import { readShowWorkspacePreference } from "./view";
 
 /** 构造对话 store 的初始状态；偏好类字段从持久化存储恢复 */
 export function createInitialState(): ChatStateData {
@@ -31,7 +30,8 @@ export function createInitialState(): ChatStateData {
     selectedEffortLevel: null,
     viewMode: "chat",
     showSettings: false,
-    showWorkspace: readShowWorkspacePreference(),
+    // 启动默认收起；选择工作区后由调用方展开（不持久化）
+    showWorkspace: false,
     projectsLoaded: false,
     sessionsLoaded: false,
     pendingPrompt: null,

@@ -188,6 +188,15 @@ export class QueueCoordinator {
     return true;
   }
 
+  /**
+   * 会话被删除：作废在途回放登记。
+   * 响应回来时 isReplayCurrent 会返回 false，不再把已删会话的消息 / 错误
+   * 写回 store。
+   */
+  cancelReplayRequest(sessionId: string): void {
+    this.replayRequests.delete(sessionId);
+  }
+
   // ==========================================================================
   // 暂存区（同一会话的运行中排队）
   // ==========================================================================

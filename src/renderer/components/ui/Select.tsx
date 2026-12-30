@@ -183,7 +183,7 @@ export function Select({
                         <span
                           className={cn(
                             "ml-2 ui-type-code-sm",
-                            active ? "text-accent/75" : "text-text-muted",
+                            active ? "text-accent" : "text-text-muted",
                           )}
                         >
                           {option.description}

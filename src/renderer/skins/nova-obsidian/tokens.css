@@ -43,6 +43,8 @@
   /* === 边框：中性灰发丝线，纯黑上也能分出结构 === */
   --c-border: #282828;
   --c-border-strong: #454545;
+  /* 输入框 / 复选框等控件边界：对输入底色 ≥ 3:1（WCAG 1.4.11） */
+  --c-control-border: #6e6e6e;
 
   /* === 文本 === */
   --c-text: #f2f2f2;
@@ -176,6 +178,14 @@
   --c-agent-teal: #3fc4ab;
   --c-agent-rose: #ff7f98;
   --c-agent-lime: #a8c94a;
+
+  /* === Git 状态色：纯黑底上提亮版 === */
+  --c-git-added: #4fc98a;
+  --c-git-modified: #d9a441;
+  --c-git-deleted: #f06a6a;
+  --c-git-renamed: #5fa8e8;
+  --c-git-copied: #4fbfa8;
+  --c-git-conflicted: #f06a6a;
 
   /* === 分区色：中性底上保留页面身份，但不抢蓝色主色 === */
   --c-hue-teal: #5bd6c1;

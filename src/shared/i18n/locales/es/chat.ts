@@ -34,6 +34,9 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.agentSelector.menuHint": "Selecciona un Agente para esta nueva sesión",
   "chat.agentSelector.empty": "No se detectó ningún Agente disponible",
   "chat.agentSelector.notInstalled": "No instalado",
+  "chat.agentNotInstalled.title": "No se detectó ningún Agent CLI",
+  "chat.agentNotInstalled.desc": "No hay ninguna herramienta de línea de comandos de agente instalada o detectada. Instálala antes de enviar mensajes.",
+  "chat.agentNotInstalled.action": "Instalar",
   "chat.agentSelector.configHint":
     "El modelo, los permisos y otros ajustes de ejecución se heredan de la Configuración de Agentes",
 
@@ -341,6 +344,16 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.permission.bypassPermissions.description":
     "Omite todas las comprobaciones; úsalo solo en entornos de confianza",
   "chat.permission.customDescription": "Modo personalizado",
+  "chat.permission.default.label": "Predeterminado",
+  "chat.permission.auto.label": "Automático",
+  "chat.permission.acceptEdits.label": "Aceptar ediciones",
+  "chat.permission.plan.label": "Plan",
+  "chat.permission.dontAsk.label": "No preguntar",
+  "chat.permission.bypassPermissions.label": "Omitir todas las comprobaciones",
+  "chat.permission.customLabel": "Modo personalizado",
+  "chat.permission.bypassConfirmTitle": "¿Cambiar a «Omitir todas las comprobaciones»?",
+  "chat.permission.bypassConfirmMessage": "Las llamadas a herramientas ya no pedirán confirmación; el agente podrá modificar archivos o ejecutar comandos directamente. Úsalo solo en un entorno de confianza.",
+  "chat.permission.bypassConfirmLabel": "Cambiar de todos modos",
   "chat.permission.runningSwitchHint":
     "Este turno está en ejecución; los cambios de permiso se aplicarán en el siguiente turno",
   "chat.permission.currentTitle":

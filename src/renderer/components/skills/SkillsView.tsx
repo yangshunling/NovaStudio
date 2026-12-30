@@ -910,7 +910,7 @@ function SkillFileTree({
               }
               className={`ui-clickable flex min-h-7 w-full items-center gap-1 rounded-md pr-2 text-left ui-type-body transition-colors ${
                 active
-                  ? "bg-surface-active text-text"
+                  ? "bg-selected text-text"
                   : "text-text-secondary hover:bg-surface-hover hover:text-text"
               }`}
               style={{ paddingLeft: `calc(var(--c-space-inset) / 2 + ${depth} * 12px)` }}

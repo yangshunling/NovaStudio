@@ -20,6 +20,7 @@ import { Button } from "../ui/Button";
 import { EmptyState, ErrorState, LoadingState } from "../ui/EmptyState";
 import { Page, SubHeader } from "../ui/Page";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
+import { Spinner } from "../ui/Spinner";
 import { formatDateTime, formatDuration } from "@shared/time";
 import { ACTIVE_RUN_STATUSES, RUN_STATUS } from "../../lib/workflow/status";
 import {
@@ -357,9 +358,13 @@ export function WorkflowRunHistoryView({
                     <span
                       className={`flex w-24 shrink-0 items-center gap-1.5 pt-0.5 ui-type-label ${meta.className}`}
                     >
-                      <Icon
-                        className={`h-3.5 w-3.5 shrink-0 ${active ? "animate-spin" : ""}`}
-                      />
+                      {active ? (
+                        <Spinner
+                          className={`h-3.5 w-3.5 shrink-0 ${meta.className}`}
+                        />
+                      ) : (
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                      )}
                       {t(meta.labelKey)}
                     </span>
 

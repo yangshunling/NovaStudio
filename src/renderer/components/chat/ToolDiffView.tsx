@@ -143,7 +143,7 @@ function DiffRow({
     <div className={`flex pl-3 ${ROW_CLASS[line.type]}`}>
       {numbered && (
         <span
-          className="shrink-0 select-none pr-2 text-right tabular-nums text-text-muted/70"
+          className="shrink-0 select-none pr-2 text-right tabular-nums text-text-muted"
           style={{ width: gutterWidth }}
         >
           {lineNo ?? ""}

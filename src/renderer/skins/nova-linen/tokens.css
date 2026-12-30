@@ -36,6 +36,8 @@
   /* === 边框：暖灰发丝线 === */
   --c-border: #d8d1c4;
   --c-border-strong: #b3aa9a;
+  /* 输入框 / 复选框等控件边界：对输入底色 ≥ 3:1（WCAG 1.4.11） */
+  --c-control-border: #8a8172;
 
   /* === 文本：muted / faint 在四阶表面上对比度均 ≥ 4.5:1 === */
   --c-text: #1c1a17;
@@ -164,7 +166,7 @@
   --c-progress-glow: none;
 
   /* === Agent 标识色：低饱和商务版本 === */
-  --c-agent-amber: #9a6214;
+  --c-agent-amber: #8f5a11;
   --c-agent-violet: #5f4b8b;
   --c-agent-sky: #2f6288;
   --c-agent-teal: #2a6b5f;

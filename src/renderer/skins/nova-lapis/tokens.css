@@ -30,6 +30,8 @@
   /* === 边框：发丝线更实，暗底上也能看清结构 === */
   --c-border: #263040;
   --c-border-strong: #46536b;
+  /* 输入框 / 复选框等控件边界：对输入底色 ≥ 3:1（WCAG 1.4.11） */
+  --c-control-border: #64718a;
 
   /* === 文本：muted / faint 在四阶表面上对比度均 ≥ 4.5:1 === */
   --c-text: #f2f6fc;
@@ -50,11 +52,23 @@
    * warning 借用 agent-amber；金色主色下改成橙色，避免与 accent 撞色；
    * error 同时从暖红转向玫瑰红，和 warning 拉开。 */
   --c-agent-amber: #e0782e;
+  --c-agent-violet: #b99cff;
+  --c-agent-sky: #5cb8f0;
+  --c-agent-teal: #4fd0ba;
+  --c-agent-rose: #f47c9a;
+  --c-agent-lime: #a6c95a;
   --c-warning: #e0782e;
   --c-warning-bg: rgba(224, 120, 46, 0.16);
   --c-error: #f06a7e;
   --c-error-bg: rgba(240, 106, 126, 0.16);
   --c-success: #46d39a;
+  /* === Git 状态色：固定语义，暗底提亮版 === */
+  --c-git-added: #4fc98a;
+  --c-git-modified: #d9a441;
+  --c-git-deleted: #f06a6a;
+  --c-git-renamed: #5fa8e8;
+  --c-git-copied: #4fbfa8;
+  --c-git-conflicted: #f06a6a;
   --c-scrim: rgba(0, 0, 0, 0.6);
   --c-on-scrim: #ffffff;
   --c-btn-danger-text: #05070c;

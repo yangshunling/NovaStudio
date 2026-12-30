@@ -82,6 +82,7 @@ import { IconButton } from "../ui/IconButton";
 import { IconAction } from "../ui/IconAction";
 import { StatusDot } from "../ui/StatusDot";
 import { TextButton } from "../ui/TextButton";
+import { Notice } from "../ui/Notice";
 import { Tooltip } from "../ui/Tooltip";
 import { FLOATING_SURFACE_CLASS } from "../ui/floatingStyles";
 import { cn } from "../../lib/cn";
@@ -203,8 +204,14 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
    * 只有一个可用 Agent 时选择器没有意义（当前只有 Claude Code）：
    * 自动选中即可，不占输入框的空间。将来接入第二个 Agent 时自动出现。
    */
-  const hasAgentChoice =
-    agents.filter((agent) => agent.status.installed).length > 1;
+  /** 已安装的 Agent 数量：0 表示本机还不可用，1 个时选择器无需占用工具栏 */
+  const installedAgentsCount = agents.filter(
+    (agent) => agent.status.installed,
+  ).length;
+  const hasAgentChoice = installedAgentsCount > 1;
+  const setViewMode = useChatStore((s) => s.setViewMode);
+  /** 检测结果已返回但一个可用 CLI 都没有：常驻引导，而不是等发送后才报错 */
+  const noInstalledAgent = agents.length > 0 && installedAgentsCount === 0;
   const showWorkspace = useChatStore((s) => s.showWorkspace);
   const setShowWorkspace = useChatStore((s) => s.setShowWorkspace);
   /**
@@ -749,6 +756,28 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
           }
         />
 
+        {noInstalledAgent && (
+          <div className="shrink-0 px-card pt-2">
+            <div className="mx-auto w-full max-w-[var(--c-layout-content)]">
+              <Notice
+                tone="warning"
+                title={t("chat.agentNotInstalled.title")}
+                action={
+                  <Button
+                    variant="primary"
+                    size="xs"
+                    onClick={() => void setViewMode("agents")}
+                  >
+                    {t("chat.agentNotInstalled.action")}
+                  </Button>
+                }
+              >
+                {t("chat.agentNotInstalled.desc")}
+              </Notice>
+            </div>
+          </div>
+        )}
+
         {/* 消息区由 assistant-ui 运行时渲染，视觉仍由 Nova token 控制 */}
         <div className="ui-chat-scroll-area relative z-10 flex min-h-0 flex-1 overflow-hidden">
           <div className="relative min-h-0 min-w-0 flex-1">
@@ -865,7 +894,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
                           key={item.id}
                           className="group flex items-start gap-2 rounded-sm px-1.5 py-1 transition-colors hover:bg-surface-hover/50"
                         >
-                          <span className="mt-0.5 w-5 shrink-0 text-right ui-type-sub tabular-nums text-text-muted/80">
+                          <span className="mt-0.5 w-5 shrink-0 text-right ui-type-sub tabular-nums text-text-muted">
                             {String(index + 1).padStart(2, "0")}
                           </span>
                           <span

@@ -33,6 +33,9 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.agentSelector.menuHint": "この新しいセッションで使用する Agent を選択",
   "chat.agentSelector.empty": "利用可能な Agent が見つかりません",
   "chat.agentSelector.notInstalled": "未インストール",
+  "chat.agentNotInstalled.title": "利用可能な Agent CLI が検出されません",
+  "chat.agentNotInstalled.desc": "エージェントのコマンドラインツールがインストールされていないか検出できません。メッセージを送信する前にインストールしてください。",
+  "chat.agentNotInstalled.action": "インストール",
   "chat.agentSelector.configHint": "モデルや権限などの実行設定は「Agent 設定」を継承します",
 
   // ---------------------------------------------------------------------------
@@ -313,6 +316,16 @@ export const chat: Record<keyof typeof zh, string> = {
   "chat.permission.bypassPermissions.description":
     "すべてのチェックをスキップ、信頼できる環境でのみ使用",
   "chat.permission.customDescription": "カスタムモード",
+  "chat.permission.default.label": "デフォルト",
+  "chat.permission.auto.label": "自動",
+  "chat.permission.acceptEdits.label": "編集を許可",
+  "chat.permission.plan.label": "計画",
+  "chat.permission.dontAsk.label": "確認しない",
+  "chat.permission.bypassPermissions.label": "すべてのチェックをスキップ",
+  "chat.permission.customLabel": "カスタムモード",
+  "chat.permission.bypassConfirmTitle": "「すべてのチェックをスキップ」に切り替えますか？",
+  "chat.permission.bypassConfirmMessage": "このモードではツール呼び出しの確認が行われず、Agent がファイルを直接変更したりコマンドを実行したりできます。信頼できる環境でのみ使用してください。",
+  "chat.permission.bypassConfirmLabel": "それでも切り替える",
   "chat.permission.runningSwitchHint":
     "このターンは実行中です。権限の切り替えは次のターンから反映されます",
  "chat.permission.currentTitle": "現在の権限：{{label}} · {{description}}",

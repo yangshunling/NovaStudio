@@ -65,11 +65,13 @@ export function purgeSessionSideEffects(
   hooks?: {
     clearActiveEmployee?: (sessionId: string) => void;
     dropBatchedEvents?: (sessionIds: ReadonlySet<string>) => void;
+    cancelReplay?: (sessionId: string) => void;
   },
 ): void {
   for (const id of removed) {
     usePermissionPromptStore.getState().clearSession(id);
     hooks?.clearActiveEmployee?.(id);
+    hooks?.cancelReplay?.(id);
   }
   hooks?.dropBatchedEvents?.(removed);
   const composerDrafts = useComposerDraftsStore.getState();

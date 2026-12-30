@@ -360,8 +360,9 @@ function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1200,
     height: 800,
-    // 1024 以下渲染层自动把会话列表折叠成 48px 图标栏（见 SessionsView），
-    // 因此允许缩到 800px，兼顾 1366×768 笔记本分屏 / 窄窗口场景
+    // 1280 以下渲染层自动把全局侧栏收起为 64px 图标栏（见 Sidebar），
+    // 1024 以下工作区面板转覆盖层，会话列表保持完整；允许缩到 800px，
+    // 兼顾 1366×768 笔记本分屏 / 窄窗口场景
     minWidth: 800,
     minHeight: 600,
     show: false,

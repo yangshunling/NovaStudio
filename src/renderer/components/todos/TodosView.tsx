@@ -33,6 +33,7 @@ import { ipc } from "../../lib/ipc";
 import { toMessage } from "../../lib/utils";
 import { useLoad } from "../../hooks/useLoad";
 import { usePersistentState } from "../../hooks/usePersistentState";
+import { useIsNarrowViewport } from "../../hooks/useMediaQuery";
 import { toast } from "../../stores/toast";
 import { confirmDialog } from "../../stores/confirm";
 import { Page } from "../ui/Page";
@@ -107,6 +108,17 @@ export function TodosView() {
       serialize: (value) => (value ? "true" : "false"),
     },
   );
+  /*
+   * 窄屏下周报默认收起、按需以覆盖层打开：否则 320px 的侧栏会把待办行
+   * 挤到只剩复选框与徽标。宽屏仍沿用持久化的展开偏好。
+   */
+  const isNarrow = useIsNarrowViewport();
+  const [narrowReportOpen, setNarrowReportOpen] = useState(false);
+  const showReport = isNarrow ? narrowReportOpen : reportOpen;
+  const openReport = () =>
+    isNarrow ? setNarrowReportOpen(true) : setReportOpen(true);
+  const closeReport = () =>
+    isNarrow ? setNarrowReportOpen(false) : setReportOpen(false);
   const [query, setQuery] = useState("");
   const [activeTag, setActiveTag] = useState<string | null>(null);
   /** 日历选中的日期（本地 0 点）；null 表示不按日期筛选 */
@@ -359,7 +371,7 @@ export function TodosView() {
 
   return (
     <Page>
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* ========== 左：待办清单 ========== */}
         <section className="flex min-w-0 flex-1 flex-col">
           <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-6 py-3.5">
@@ -388,13 +400,13 @@ export function TodosView() {
                 onChange={setQuery}
                 placeholder={t("todos.searchPlaceholder")}
               />
-              {!reportOpen && (
+              {!showReport && (
                 <Button
                   variant="ghost"
                   size="sm"
                   icon={<Sparkles className="h-4 w-4" />}
                   disabled={loading || todos.length === 0}
-                  onClick={() => setReportOpen(true)}
+                  onClick={() => openReport()}
                 >
                   {t("todos.report.button")}
                 </Button>
@@ -565,11 +577,16 @@ export function TodosView() {
         </section>
 
         {/* ========== 右：周报侧栏 ========== */}
-        {reportOpen && (
-          <WeeklyReportPanel
-            todos={todos}
-            onClose={() => setReportOpen(false)}
-          />
+        {showReport && (
+          <div
+            className={
+              isNarrow
+                ? "absolute inset-y-0 right-0 z-30 flex bg-surface shadow-[var(--c-shadow)]"
+                : "contents"
+            }
+          >
+            <WeeklyReportPanel todos={todos} onClose={closeReport} />
+          </div>
         )}
       </div>
 

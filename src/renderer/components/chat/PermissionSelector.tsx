@@ -25,6 +25,7 @@ import { useAppSettingsStore } from "../../hooks/useAppSettings";
 import { useT } from "../../i18n";
 import { useChatStore } from "../../stores/chat";
 import { toast } from "../../stores/toast";
+import { confirmDialog } from "../../stores/confirm";
 import { errorMessage } from "@shared/error";
 import {
   SELECTOR_ITEM_CLASS,
@@ -73,7 +74,7 @@ export function PermissionSelector() {
     : [
         {
           value,
-          label: `${value} (current)`,
+          label: t("chat.permission.customLabel"),
           description: t("chat.permission.customDescription"),
         },
         ...permissionModeOptions,
@@ -83,6 +84,19 @@ export function PermissionSelector() {
 
   const activate = async (next: string) => {
     if (next !== value) {
+      // 跳过全部检查属于高风险档位：切换前明确确认一次，避免误选
+      if (next === "bypassPermissions") {
+        const confirmed = await confirmDialog({
+          title: t("chat.permission.bypassConfirmTitle"),
+          message: t("chat.permission.bypassConfirmMessage"),
+          confirmLabel: t("chat.permission.bypassConfirmLabel"),
+          tone: "danger",
+        });
+        if (!confirmed) {
+          requestComposerFocus();
+          return;
+        }
+      }
       try {
         await setPermissionMode(next);
       } catch (err) {
@@ -113,7 +127,9 @@ export function PermissionSelector() {
             />
           }
           label={selected?.label ?? value}
-          labelClassName="text-text"
+          labelClassName={
+            value === "bypassPermissions" ? "text-error" : "text-text"
+          }
           trailing={<SelectorChevron />}
         />
       </DropdownMenu.Trigger>
@@ -153,7 +169,7 @@ export function PermissionSelector() {
                   title={option.description}
                   className={cn(
                     SELECTOR_ITEM_CLASS,
-                    "data-[highlighted]:bg-surface-hover data-[highlighted]:text-text data-[state=checked]:bg-surface-active data-[state=checked]:text-text",
+                    "data-[highlighted]:bg-surface-hover data-[highlighted]:text-text data-[state=checked]:bg-selected data-[state=checked]:text-text",
                   )}
                 >
                   <OptionIcon
@@ -161,7 +177,13 @@ export function PermissionSelector() {
                   />
                   <span
                     className={`w-[7.6rem] shrink-0 truncate ui-type-note font-medium ${
-                      active ? "text-accent" : ""
+                      active
+                        ? option.value === "bypassPermissions"
+                          ? "text-error"
+                          : "text-accent"
+                        : option.value === "bypassPermissions"
+                          ? "text-error"
+                          : ""
                     }`}
                   >
                     {option.label}

@@ -40,12 +40,18 @@ const DEPRECATED_CLASS_RE = /\bui-serif\b/g;
 // 只匹配工具类用法；排除 --c-font-sans 这类 token 名
 const DISPLAY_UTILITY_RE = /(?<![\w-])font-display\b/g;
 const REMOVED_TOKEN_RE = /--c-font-serif\b|--c-serif-tracking\b/g;
+/** 语义文字色禁止叠透明度：弱化层级请用 --c-text-faint / text-text-muted */
+const TEXT_ALPHA_RE =
+  /\btext-(?:text(?:-[a-z]+)?|accent|error|success|warning)\/[0-9]{1,3}\b/g;
 
 /** 高影响档位只允许出现在这些文件（相对 src/renderer，统一用 / 分隔） */
 
 const HERO_ROLE_ALLOWED = new Set([
   "components/todos/TodosView.tsx",
   "components/chat/AssistantMessageList.tsx",
+  // 空会话入口的展示大字（普通会话 / 群聊空态）
+  "components/chat/AssistantMessageList/ThreadEmpty.tsx",
+  "components/chat/AssistantMessageList/GroupThreadEmpty.tsx",
 ]);
 const MICRO_ALLOWED = new Set([
   "components/chat/ToolCallCard.tsx",
@@ -147,6 +153,17 @@ for (const file of walk(RENDERER)) {
       rel,
       line,
       `使用了已删除的 token ${match[0]}`,
+    );
+  }
+
+  // 语义文字色叠加透明度：整体对比度会跌破可读阈值
+  for (const match of content.matchAll(TEXT_ALPHA_RE)) {
+    const line = content.slice(0, match.index).split("\n").length;
+    report(
+      violations,
+      rel,
+      line,
+      `禁止给语义文字色叠加透明度 ${match[0]}，弱化层级请改用 text-text-faint`,
     );
   }
 

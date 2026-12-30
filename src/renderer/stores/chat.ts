@@ -140,6 +140,7 @@ export function purgeSessions(ids: Iterable<string>): void {
   purgeSessionSideEffects(removed, {
     clearActiveEmployee: (id) => coordinator.clearActiveEmployee(id),
     dropBatchedEvents: (set) => eventBatcher.dropSessions(set),
+    cancelReplay: (id) => coordinator.cancelReplayRequest(id),
   });
   useChatStore.setState((state) => purgeSessionsFromState(state, removed));
 }

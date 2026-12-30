@@ -14,6 +14,7 @@ import { useGroupsStore } from "../../../stores/groups";
 import { getAgentName } from "../../../lib/utils";
 import { UserBubble } from "../../ui/UserBubble";
 import { Button } from "../../ui/Button";
+import { Spinner } from "../../ui/Spinner";
 import { useT, type TFunction } from "../../../i18n";
 import { GroupThreadEmpty } from "./GroupThreadEmpty";
 import { useChatThread } from "./thread-context";
@@ -153,7 +154,7 @@ export function ThreadEmpty({
           </UserBubble>
         </div>
         <div className="flex items-center justify-end gap-2 ui-type-sub text-text-muted">
-          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-border border-t-accent" />
+          <Spinner className="h-3.5 w-3.5 text-accent" />
           {t("chat.messages.creatingSession")}
         </div>
       </div>
@@ -194,12 +195,12 @@ export function ThreadEmpty({
                 {project?.name ?? t("chat.empty.noWorkspace")}
               </span>
             </span>
-            <span aria-hidden className="text-text-muted/50">·</span>
+            <span aria-hidden className="text-text-faint">·</span>
             <span className="flex min-w-0 items-center gap-1.5">
               <Bot className="h-3.5 w-3.5 shrink-0 text-accent" />
               <span className="truncate">{agentName}</span>
             </span>
-            <span aria-hidden className="text-text-muted/50">·</span>
+            <span aria-hidden className="text-text-faint">·</span>
             <span className="flex min-w-0 items-center gap-1.5">
               <Boxes className="h-3.5 w-3.5 shrink-0 text-hue-moss" />
               <span className="truncate">{modelLabel}</span>

@@ -40,7 +40,7 @@ export function Toggle({
           // Switch.Root 上，覆盖掉 checked/unchecked 状态属性
           checked
             ? "border-accent bg-accent shadow-[var(--c-shadow-sm)]"
-            : "border-border-strong bg-surface-3 shadow-[var(--c-inset-shadow)]",
+            : "border-control-border bg-surface-3 shadow-[var(--c-inset-shadow)]",
         )}
       >
         {/* 用 flex 布局定位滑块，避免 absolute 的静态位置受按钮 text-align 影响 */}

@@ -32,12 +32,19 @@ export function createRuntimeActions(
       if (index < 0) return s;
       const current = s.sessions[index];
       const localCount = s.messagesBySession[sessionId]?.length;
+      /*
+       * 本地桶只装了最近一页消息：还有更早历史未加载时，不能用本地长度
+       * 覆盖服务端的真实 messageCount，否则长会话跑完一轮后消息数会骤降为
+       * 页大小（200）。此时保留原值，等完整加载后再校准。
+       */
+      const hasEarlierPages = Boolean(s.hasMoreBySession[sessionId]);
       const sessions = s.sessions.slice();
       sessions[index] = {
         ...current,
         title: metadata?.title ?? current.title,
         messageCount:
-          metadata?.messageCount ?? localCount ?? current.messageCount,
+          metadata?.messageCount ??
+          (hasEarlierPages ? current.messageCount : localCount ?? current.messageCount),
         updatedAt: metadata?.updatedAt ?? Date.now(),
       };
       return { sessions };

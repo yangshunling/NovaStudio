@@ -560,7 +560,7 @@ export function OrgChart({
                 }}
                 className={cn(
                   "ui-card-material group relative flex cursor-grab flex-col overflow-hidden rounded-xl border px-4 pb-4 pt-3.5 text-left outline-none transition-[border-color,box-shadow,transform,opacity] duration-[var(--c-motion-fast)] ease-enter active:cursor-grabbing",
-                  "hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-hover-shadow)] focus-visible:ring-2 focus-visible:ring-accent/40",
+                  "hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--c-hover-shadow)] ui-focus-ring",
                   selected
                     ? "border-accent shadow-[0_0_0_3px_var(--c-accent-soft),var(--c-raised-shadow)]"
                     : matched

@@ -215,7 +215,7 @@ export function SubtitlePreview({
             <li key={`${cue.startMs}-${index}`} className="flex gap-5 px-4 py-2.5">
               <span className="w-32 shrink-0 pt-0.5 tabular-nums ui-type-code text-text-muted">
                 {formatCueTime(cue.startMs)}
-                <span className="block text-text-muted/60">
+                <span className="block text-text-muted">
                   {formatCueTime(cue.endMs)}
                 </span>
               </span>
@@ -383,7 +383,7 @@ export function HexPreview({
       <pre className="min-w-max px-4 py-3 ui-type-code">
         {rows.map((row) => (
           <div key={row.offset} className="flex gap-4">
-            <span className="select-none text-text-muted/70">{row.offset}</span>
+            <span className="select-none text-text-muted">{row.offset}</span>
             <span className="text-text-secondary">{row.hex}</span>
             <span className="text-text-muted">{row.ascii}</span>
           </div>

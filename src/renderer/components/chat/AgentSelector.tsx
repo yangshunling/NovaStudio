@@ -116,7 +116,7 @@ export function AgentSelector({
                   className={cn(
                     FLOATING_ITEM_CLASS,
                     "relative data-[disabled]:cursor-not-allowed data-[disabled]:opacity-55 data-[highlighted]:bg-surface-hover",
-                    active ? "bg-surface-active" : "",
+                    active ? "bg-selected" : "",
                   )}
                 >
                   <span

@@ -27,7 +27,7 @@ import {
  * 到达边缘时褪成透明（disabled:pointer-events-none 保证不挡消息点击）。
  */
 const ARROW_CLASS =
-  "ui-press flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-hover hover:text-text disabled:pointer-events-none disabled:bg-transparent disabled:text-text-muted/25";
+  "ui-press flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-hover hover:text-text disabled:pointer-events-none disabled:bg-transparent disabled:text-text-faint";
 
 export function QuestionNav() {
   const t = useT();
@@ -275,7 +275,7 @@ export function QuestionNav() {
                 className={`w-full cursor-pointer py-0.5 text-center ui-type-sub font-medium leading-none tabular-nums transition-colors ${
                   active
                     ? "text-accent"
-                    : "text-text-muted/70 hover:text-text-secondary"
+                    : "text-text-muted hover:text-text-secondary"
                 }`}
               >
                 {index + 1}

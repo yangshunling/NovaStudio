@@ -46,7 +46,6 @@ import {
   CARD_FOOTER,
   CARD_SHELL,
   CARD_TITLE,
-  CARD_GRID_CLASS,
 } from "../ui/cardStyles";
 import { Tooltip } from "../ui/Tooltip";
 import { NoWorkspaceState } from "../ui/NoWorkspaceState";
@@ -953,7 +952,7 @@ export function WorkflowsView() {
                     onClear={() => setQuery("")}
                   />
                 ) : (
-                  <div className={CARD_GRID_CLASS}>
+                  <div className="ui-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                     {filtered.map((workflow) => (
                       <WorkflowCard
                         key={workflow.id}
@@ -1459,9 +1458,11 @@ function WorkflowCard({
       const spinning = displayRun?.status === "running";
       return (
         <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-accent-soft px-2 py-0.5 ui-type-sub text-accent ring-1 ring-inset ring-accent/15">
-          <RunIcon
-            className={`h-3 w-3 shrink-0 ${spinning ? "animate-spin" : ""}`}
-          />
+          {spinning ? (
+            <Spinner className="h-3 w-3 shrink-0" />
+          ) : (
+            <RunIcon className="h-3 w-3 shrink-0" />
+          )}
           <span className="truncate">
             {awaitingCount > 0
               ? t("workflows.list.activeFooterWithAwaiting", {
@@ -1513,7 +1514,7 @@ function WorkflowCard({
           onOpen();
         }
       }}
-      className={`${CARD_SHELL} cursor-pointer border-l-2 border-l-accent/50 outline-none focus-visible:ring-2 focus-visible:ring-accent/40`}
+      className={`${CARD_SHELL} cursor-pointer border-l-2 border-l-accent/50 outline-none ui-focus-ring`}
     >
       {/* 头部：图标块 + 标题与运行状态 + 快捷运行 */}
       <div className="relative flex min-w-0 items-start gap-3">

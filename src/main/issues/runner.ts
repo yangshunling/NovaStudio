@@ -246,14 +246,6 @@ export function createIssueRunner(
       startedAt,
       employeeName: employee?.name ?? null,
     });
-    if (followUp) {
-      // 已进入新一次执行：消费评论，避免应用重启后重复触发
-      markIssueCommentsConsumed(
-        ctx,
-        pendingComments.map((comment) => comment.id),
-        startedAt,
-      );
-    }
 
     /*
      * 续跑（评论触发）优先复用原会话，让 Agent 基于历史上下文继续修改；
@@ -364,6 +356,18 @@ export function createIssueRunner(
         ? { opts: { systemPrompt: run.systemPrompt } }
         : {}),
     });
+    /*
+     * 只有运行真正开始并落库了用户消息后才消费评论：准备阶段失败 / 被停止
+     * （或运行在落库前被取消）时评论保持未消费，重试会再次带上这条追加
+     * 需求，而不是永久丢失。
+     */
+    if (followUp && outcome.userMessagePersisted) {
+      markIssueCommentsConsumed(
+        ctx,
+        pendingComments.map((comment) => comment.id),
+        startedAt,
+      );
+    }
     flushEvents();
 
     // 用户已手动停止：状态在 stopIssue 里已落库，这里不再覆写

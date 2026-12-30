@@ -4,11 +4,12 @@
  * 项目与会话列表已迁到「会话管理」页面（SessionListPanel），
  * 这里只保留全局功能入口；新建会话在会话列表右上角。
  *
- * 支持收起为图标模式：小窗口下把侧栏压到 64px，只保留图标。
+ * 支持收起为图标模式：窗口窄于 1280px 时自动收起为 64px 图标栏，
+ * 把宽度让给会话列表与对话区；手动收起偏好持久化，窄屏自动收起不写入。
  * 分组标题改为分割线，数量徽标改为小圆点，名称通过 hover title 提示。
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { useChatStore } from "../../stores/chat";
 import { useFileViewerStore } from "../../stores/fileViewer";
@@ -31,6 +32,7 @@ import { Tooltip } from "../ui/Tooltip";
 import { useIpcSubscription } from "../../hooks/useIpcSubscription";
 import { t, useT } from "../../i18n";
 import { usePersistentState } from "../../hooks/usePersistentState";
+import { useIsNarrowViewport } from "../../hooks/useMediaQuery";
 import {
   AlarmClock,
   Bot,
@@ -273,7 +275,13 @@ export function Sidebar({
     return count;
   });
 
-  const [collapsed, setCollapsed] = usePersistentState(
+  /*
+   * 收起状态分两层：
+   * - manualCollapsed：用户手动收起 / 展开，持久化到 localStorage；
+   * - 窄屏自动收起（< 1280px）：由视口派生，不写入持久化偏好；窄屏下
+   *   点击展开按钮或向右拖拽是本次临时展开，窗口拉宽后回到手动偏好。
+   */
+  const [manualCollapsed, setManualCollapsed] = usePersistentState(
     COLLAPSED_KEY,
     false,
     {
@@ -281,8 +289,12 @@ export function Sidebar({
       serialize: (value) => (value ? "1" : "0"),
     },
   );
-
-  const toggleCollapsed = () => setCollapsed((prev) => !prev);
+  const isNarrow = useIsNarrowViewport();
+  const [narrowExpanded, setNarrowExpanded] = useState(false);
+  useEffect(() => {
+    if (!isNarrow) setNarrowExpanded(false);
+  }, [isNarrow]);
+  const collapsed = isNarrow ? !narrowExpanded : manualCollapsed;
 
   /* 侧栏展开宽度：持久化，支持拖动右缘调整 */
   const [width, setWidth] = usePersistentState(WIDTH_KEY, DEFAULT_WIDTH, {
@@ -298,6 +310,18 @@ export function Sidebar({
   const collapsedRef = useRef(collapsed);
   collapsedRef.current = collapsed;
   const dragWidthRef = useRef<number | null>(null);
+
+  /** 拖拽 / 按钮共用的收起写回：窄屏写临时展开态，宽屏写持久化偏好 */
+  const setCollapsed = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      const nextCollapsed =
+        typeof next === "function" ? next(collapsedRef.current) : next;
+      if (isNarrow) setNarrowExpanded(!nextCollapsed);
+      else setManualCollapsed(nextCollapsed);
+    },
+    [isNarrow, setManualCollapsed],
+  );
+  const toggleCollapsed = () => setCollapsed((prev) => !prev);
 
   const startResizing = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;

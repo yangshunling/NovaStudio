@@ -108,6 +108,19 @@ export async function setSessionProject({
   // 只在确实换了目录、且会话已有上下文时才重置引用
   const resetAgentSession = changed && Boolean(session.agentSessionId);
 
+  /*
+   * 重置引用前先清理旧的 CLI 会话文件与历史缓存：引用清空后再也找不到
+   * 这些文件，不清理会随每次切换工作区持续累积。
+   * 清理失败不阻断切换（本地消息已保留，最坏只留下无主文件）。
+   */
+  if (resetAgentSession) {
+    try {
+      await service.releaseSession(sessionId);
+    } catch (err) {
+      console.warn("[session] 切换工作区前清理旧 CLI 会话失败：", err);
+    }
+  }
+
   persistSessionProject(ctx, sessionId, nextProjectId, cwd, resetAgentSession);
 
   // 有旧对话才插入分隔提示；空会话直接换目录，不需要提醒

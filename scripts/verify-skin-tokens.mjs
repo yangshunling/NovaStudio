@@ -111,7 +111,7 @@ for (const id of skins) {
     console.log(`OK    ${id}: ${effective.size} 个 token，必填项全部解析`);
   }
   if (notDeclared.length && declaredBySkin.length) {
-    console.log(`WARN  ${id}: 以下 token 未由皮肤自身声明，回退到 _base 兜底：${notDeclared.join(", ")}`);
+    fail(`${id}: 以下 token 未由皮肤自身声明，回退到 _base 兜底：${notDeclared.join(", ")}`);
   }
 }
 
