@@ -64,7 +64,8 @@ function applyTheme(skin: SkinVariant): void {
   void root.offsetWidth;
   root.classList.remove(THEME_SWITCH_CLASS);
   // 原生标题栏 / 系统控件也跟随皮肤明暗（由主进程的 nativeTheme 驱动）
-  void ipc.setWindowAppearance(skin.appearance);
+  // preload 暂不可用时不能抛到模块求值阶段，静默交给主进程的 preload-error 兜底
+  void ipc.setWindowAppearance(skin.appearance).catch(() => {});
 }
 
 /**

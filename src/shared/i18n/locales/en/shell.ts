@@ -120,7 +120,7 @@ export const shell: Record<keyof typeof zh, string> = {
     "Update checks are disabled in development mode; they work in a packaged install.",
   "shell.main.db.notInitialized": "Database is not initialized",
   "shell.main.db.schemaTooNew":
-    "Database schema version {{version}} is newer than the supported version {{supported}}",
+    "Database schema version {{version}} is newer than the supported version {{supported}}. Please upgrade Nova Studio and try again.",
   "shell.main.db.unnamedSkill": "Untitled skill",
   "shell.main.db.unnamedMcp": "Untitled MCP",
   "shell.main.db.newSessionTitle": "New session",

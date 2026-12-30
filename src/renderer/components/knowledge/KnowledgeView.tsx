@@ -81,6 +81,17 @@ const DOC_GRID_CLASS =
   "grid grid-cols-[28px_minmax(0,1fr)_90px_130px_36px] items-center gap-3";
 /** 文档表统一水平内边距 */
 const DOC_ROW_PAD_CLASS = "px-3";
+
+/**
+ * 判断预览文件是否落在被删除的路径之下。
+ * 删除的是文件夹时，其下所有文件都会消失，不能只看路径全等。
+ */
+function pathIsWithin(target: string, relativePath: string): boolean {
+  const normalized = target.replace(/\/+$/, "");
+  return (
+    relativePath === normalized || relativePath.startsWith(`${normalized}/`)
+  );
+}
 /** 原生 checkbox 统一尺寸与强调色 */
 
 type UploadKind = "files" | "folders";
@@ -355,6 +366,16 @@ export function KnowledgeView() {
 
   const handleDeleteDocuments = async (paths: string[]) => {
     if (!selected || paths.length === 0) return;
+    const previewAffected =
+      preview?.kbId === selected.id &&
+      paths.some((path) => pathIsWithin(path, preview.relativePath));
+    /*
+     * 正在预览的文档（或其所在文件夹）被删除前，先走一次未保存修改确认：
+     * 删除会直接让预览卸载，未保存的草稿不能无声丢掉。
+     */
+    if (previewAffected && previewGuard.current) {
+      if (!(await previewGuard.current())) return;
+    }
     const label =
       paths.length === 1
         ? t("assets.kb.selectedOne", { path: paths[0] })
@@ -379,8 +400,8 @@ export function KnowledgeView() {
         );
       }
       setSelectedPaths(new Set());
-      // 正在预览的文件被删除后关闭预览，避免右侧继续显示已不存在的文件
-      if (preview && paths.includes(preview.relativePath)) {
+      // 正在预览的文件或所在文件夹被删除后关闭预览，避免右侧继续显示已不存在的文件
+      if (previewAffected) {
         setPreview(null);
       }
       await refresh();
@@ -391,6 +412,10 @@ export function KnowledgeView() {
 
   const handleDeleteBase = async (asset: KnowledgeBaseAsset) => {
     const users = usageCount.get(asset.id) ?? 0;
+    // 删除整个知识库同样会让预览卸载：先守一次未保存修改
+    if (preview?.kbId === asset.id && previewGuard.current) {
+      if (!(await previewGuard.current())) return;
+    }
     const confirmed = await confirmDialog({
       title: t("assets.kb.deleteBaseTitle", { name: asset.name }),
       message: [

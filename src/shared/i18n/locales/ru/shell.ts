@@ -120,7 +120,7 @@ export const shell: Record<keyof typeof zh, string> = {
     "Проверка обновлений отключена в режиме разработки; она работает в упакованной установке.",
   "shell.main.db.notInitialized": "База данных не инициализирована",
   "shell.main.db.schemaTooNew":
-    "Версия схемы базы данных {{version}} новее поддерживаемой версии {{supported}}",
+    "Версия схемы базы данных {{version}} новее поддерживаемой версии {{supported}}. Обновите Nova Studio и попробуйте снова.",
   "shell.main.db.unnamedSkill": "Навык без названия",
   "shell.main.db.unnamedMcp": "MCP без названия",
   "shell.main.db.newSessionTitle": "Новый сеанс",

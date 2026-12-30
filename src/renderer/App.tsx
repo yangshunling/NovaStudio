@@ -39,7 +39,6 @@ import { SettingsModal } from "./components/app/SettingsModal";
 import { WindowTitleBar } from "./components/app/WindowTitleBar";
 import { SessionsView } from "./components/chat/SessionsView";
 import { WorkspacePanelContainer } from "./components/workspaces/WorkspacePanelContainer";
-import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { ToastViewport } from "./components/ui/ToastViewport";
 import { TooltipProvider } from "./components/ui/Tooltip";
 import { ConfirmDialog } from "./components/ui/ConfirmDialog";
@@ -156,7 +155,9 @@ function WorkspaceDock() {
     : undefined;
 
   /*
-   * 窄窗口下工作区面板是覆盖层。对话页头的右侧放着工作区开关与群设置，
+   * 窄窗口下工作区面板是覆盖层（与 <1280px 的会话列表折叠断点配合：
+   * 1024–1279 时列表已折叠为图标栏，1280 以上三栏可并排放下）。
+   * 覆盖只发生在 <1024px；对话页头的右侧放着工作区开关与群设置，
    * 不能被面板盖住，所以对话可见时让面板从页头下方开始；打开文件 / 终端
    * 标签后页头隐藏，面板恢复铺满整列。
    */
@@ -175,11 +176,12 @@ function WorkspaceDock() {
   if (!showWorkspace) return null;
   return (
     /*
-     * 窄窗口下工作区改为覆盖层：否则 1024 宽时侧栏 + 会话列表 +
-     * 工作区会把对话正文压到 300px 左右，输入区几乎不可用。
+     * 窄窗口（<1024px）下工作区改为覆盖层：此时会话列表已折叠为
+     * 48px 图标栏，1024 以上三栏并排仍可给对话区留出约 450px；
+     * 只有更窄时才把工作区浮起来，避免对话区被压缩。
      */
     <div
-      className="ui-workspace-dock ui-panel-shadow flex shrink-0 max-[1400px]:absolute max-[1400px]:right-0 max-[1400px]:z-40"
+      className="ui-workspace-dock ui-panel-shadow flex shrink-0 max-[1023px]:absolute max-[1023px]:right-0 max-[1023px]:z-40"
       style={{
         ["--nova-workspace-dock-top" as string]: workspaceDockTop,
       }}
@@ -342,8 +344,7 @@ export default function App() {
   }, [detectAgents, loadProjects, loadSessions, loadIssues]);
 
   return (
-    <ErrorBoundary>
-      <TooltipProvider delayDuration={400} skipDelayDuration={300}>
+    <TooltipProvider delayDuration={400} skipDelayDuration={300}>
         <div className="flex h-screen w-screen flex-col overflow-hidden bg-bg text-text">
         {/* Windows 自绘窗口外壳；macOS 继续使用原生交通灯 */}
         {IS_WINDOWS && <WindowTitleBar />}
@@ -439,7 +440,6 @@ export default function App() {
           <ToastViewport />
         </div>
       </div>
-      </TooltipProvider>
-    </ErrorBoundary>
+    </TooltipProvider>
   );
 }

@@ -235,7 +235,7 @@ export const workspaces: Record<keyof typeof zh, string> = {
   "workspaces.list.created": "ワークスペース「{{name}}」を作成しました",
   "workspaces.list.deleteTitle": "ワークスペース「{{name}}」を削除しますか？",
   "workspaces.list.deleteMessage":
-    "このワークスペース配下の以下もあわせて削除されます：\n・セッション\n・ワークフローとその実行記録\n・.novastudio の成果物\n\nワークスペースのディレクトリ自体は削除されません。この操作は取り消せません。",
+    "このワークスペース配下の以下もあわせて削除されます：\n・セッション\n・ワークフローとその実行記録\n・デジタルチーム\n・自動化タスク（Issues）\n・プロジェクトメモリ\n・.novastudio の成果物\n\nワークスペースのディレクトリ自体は削除されません。この操作は取り消せません。",
   "workspaces.list.deleted": "ワークスペース「{{name}}」を削除しました",
   "workspaces.list.dirMissing": "ワークスペースディレクトリが存在しません",
   "workspaces.list.title": "ワークスペース",

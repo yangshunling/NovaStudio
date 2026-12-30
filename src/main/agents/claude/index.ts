@@ -272,7 +272,9 @@ export const provider: AgentProvider = {
     if (status.installed) {
       probeForwardSubagentText();
       // 预热开关探测（结果有缓存）：首次聊天发送前就绪，不额外阻塞
-      void claudeSupportsOption(["--system-prompt-snapshot", "off"]);
+      void claudeSupportsOption(["--system-prompt-snapshot", "off"]).catch(
+        () => {},
+      );
     }
     return status;
   },

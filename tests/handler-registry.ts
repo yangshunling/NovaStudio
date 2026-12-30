@@ -107,6 +107,7 @@ export const HANDLER_REGISTRY = {
   "window:state": "window",
   "window:editCommand": "window",
   "app:info": "app",
+  "app:logRendererError": "app",
   "app:unsaved:answer": "unsaved",
   "app:unsaved:saveResult": "unsaved",
   "updater:state": "updater",

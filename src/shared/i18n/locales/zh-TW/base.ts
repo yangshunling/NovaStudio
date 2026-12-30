@@ -166,6 +166,16 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.errors.unknownKey": "未知的設定項：{{key}}",
   "settings.errors.invalidValue": "設定項「{{key}}」的取值無效",
   "main.startupFailedTitle": "Nova Studio 啟動失敗",
+  "main.uncaughtErrorTitle": "主處理程序發生異常",
+  "main.uncaughtErrorMessage": "程式遇到未處理的錯誤：{{error}}",
+  "main.renderLoadFailedTitle": "介面載入失敗",
+  "main.renderLoadFailedMessage":
+    "介面資源未能完成載入：{{error}}\n\n可以重新載入介面，或結束應用程式。",
+  "main.rendererGoneTitle": "介面處理程序已崩潰",
+  "main.rendererGoneMessage":
+    "介面處理程序意外結束（原因：{{reason}}）。\n\n可以重新載入介面，或結束應用程式。",
+  "main.dialog.reload": "重新載入",
+  "main.dialog.quit": "結束",
 
   "unsaved.windowClosed": "視窗已關閉，無法儲存",
   "unsaved.timeout": "儲存逾時",

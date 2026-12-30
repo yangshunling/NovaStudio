@@ -120,7 +120,7 @@ export const shell: Record<keyof typeof zh, string> = {
     "Las comprobaciones de actualización están deshabilitadas en modo de desarrollo; funcionan en una instalación empaquetada.",
   "shell.main.db.notInitialized": "La base de datos no está inicializada",
   "shell.main.db.schemaTooNew":
-    "La versión del esquema de la base de datos {{version}} es más reciente que la versión compatible {{supported}}",
+    "La versión del esquema de la base de datos {{version}} es más reciente que la versión compatible {{supported}}. Actualice Nova Studio e inténtelo de nuevo.",
   "shell.main.db.unnamedSkill": "Skill sin título",
   "shell.main.db.unnamedMcp": "MCP sin título",
   "shell.main.db.newSessionTitle": "Nueva sesión",

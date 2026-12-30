@@ -125,7 +125,7 @@ export const shell: Record<keyof typeof zh, string> = {
   "shell.main.updater.devDisabled": "開發模式下不檢查更新，打包安裝後生效。",
   "shell.main.db.notInitialized": "資料庫尚未初始化",
   "shell.main.db.schemaTooNew":
-    "資料庫 schema 版本 {{version}} 高於目前應用程式支援的 {{supported}}",
+    "資料庫 schema 版本 {{version}} 高於目前應用程式支援的 {{supported}}，請升級 Nova Studio 後重試",
   "shell.main.db.unnamedSkill": "未命名技能",
   "shell.main.db.unnamedMcp": "未命名 MCP",
   "shell.main.db.newSessionTitle": "新工作階段",

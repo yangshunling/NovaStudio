@@ -583,13 +583,16 @@ export function createChatSender({
             error: t("agents.error.prepareRunFailed", { error: errorMessage(err) }),
           };
         }
-        // 轮次之间点过停止：不再启动下一位
+        // 轮次之间点过停止：不再启动下一位。
+        // 用户消息在首轮已落库（isFirstTurn=false 必然如此），因此不能
+        // 返回 canceled:true —— 渲染层会据此移除乐观用户消息，导致界面
+        // 与数据库不一致。这里按普通 aborted 收尾即可。
         if (canceling.has(sessionId)) {
           canceling.delete(sessionId);
           pushChain("aborted");
           flushEvents();
           push("agent:aborted", { sessionId });
-          return { ok: true, exitCode: -1, duration: 0, canceled: true };
+          return { ok: true, exitCode: -1, duration: 0 };
         }
       }
 
@@ -691,7 +694,14 @@ export function createChatSender({
         pushChain("aborted");
         flushEvents();
         push("agent:aborted", { sessionId });
-        return { ok: true, exitCode: -1, duration: 0, canceled: true };
+        // 只有首轮取消才意味着用户消息未落库；后续轮次的用户消息在首轮已
+        // 落库，返回 canceled 会让渲染层误删乐观用户消息。
+        return {
+          ok: true,
+          exitCode: -1,
+          duration: 0,
+          ...(isFirstTurn ? { canceled: true } : {}),
+        };
       }
       if (!outcome.ok) {
         pushRoutingEnd();

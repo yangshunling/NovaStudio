@@ -39,7 +39,7 @@ export function RunFilePane({
             文件变化是必须可见的信息。窄窗口下改为覆盖层，
             避免三栏把节点详情压得过窄。
           */}
-          <div className="flex shrink-0 max-[1400px]:absolute max-[1400px]:inset-y-0 max-[1400px]:right-0 max-[1400px]:z-40 max-[1400px]:shadow-[var(--c-shadow)]">
+          <div className="flex shrink-0 max-[1023px]:absolute max-[1023px]:inset-y-0 max-[1023px]:right-0 max-[1023px]:z-40 max-[1023px]:shadow-[var(--c-shadow)]">
             <WorkspacePanelContainer
               project={workspaceProject}
               activePath={previewFile?.relativePath ?? null}

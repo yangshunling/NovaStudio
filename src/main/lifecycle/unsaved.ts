@@ -13,6 +13,7 @@
 
 import { BrowserWindow, dialog, type MessageBoxOptions } from "electron";
 import { randomUUID } from "crypto";
+import { errorMessage } from "../../shared/error";
 import type {
   IpcPushMap,
   UnsavedEntry,
@@ -108,7 +109,15 @@ function queryUnsaved(window: BrowserWindow | null): Promise<UnsavedEntry[]> {
   pendingQuery = { requestId, deferred: result, timer };
 
   const payload: IpcPushMap["app:unsaved:query"] = { requestId };
-  window.webContents.send("app:unsaved:query", payload);
+  try {
+    window.webContents.send("app:unsaved:query", payload);
+  } catch (err) {
+    // 窗口在询问期间被销毁等竞态：按无未保存处理
+    logLifecycle(`发送未保存询问失败：${errorMessage(err)}`);
+    clearTimeout(timer);
+    pendingQuery = null;
+    result.resolve([]);
+  }
 
   return result.promise;
 }
@@ -135,7 +144,16 @@ function requestSaveAll(
     });
 
     const payload: IpcPushMap["app:unsaved:saveAll"] = { requestId };
-    window.webContents.send("app:unsaved:saveAll", payload);
+    try {
+      window.webContents.send("app:unsaved:saveAll", payload);
+    } catch (err) {
+      clearTimeout(timer);
+      pendingSaves.delete(requestId);
+      resolve({
+        ok: false,
+        error: errorMessage(err),
+      });
+    }
   });
 }
 
@@ -248,10 +266,18 @@ export function installWindowCloseGuard(win: BrowserWindow): void {
     if (!windowUsable(win)) return;
 
     event.preventDefault();
-    void confirmUnsaved(win).then((proceed) => {
-      if (!proceed || win.isDestroyed()) return;
-      allowClose = true;
-      win.close();
-    });
+    void confirmUnsaved(win)
+      .then((proceed) => {
+        if (!proceed || win.isDestroyed()) return;
+        allowClose = true;
+        win.close();
+      })
+      .catch((err) => {
+        // 确认流程异常时不能让关窗永久卡死
+        logLifecycle(`关窗未保存确认失败，按直接关闭处理：${errorMessage(err)}`);
+        if (win.isDestroyed()) return;
+        allowClose = true;
+        win.close();
+      });
   });
 }

@@ -12,7 +12,10 @@ import { defaultAgentId } from "../../agents/default-agent";
 import type { DbContext } from "../../db/context";
 import { appendWorkflowRunEvent } from "../../db/repositories/workflow-runs";
 import type { WorkflowRunEventType } from "../../../shared/types";
-import { createApprovalGate } from "../approval-gate";
+import {
+  createApprovalGate,
+  type ApprovalDecision,
+} from "../approval-gate";
 import { ensureArtifactsRoot, ensureDir, writeJson } from "../artifacts";
 import { t } from "../../i18n";
 import { RunLocker } from "../locker";
@@ -117,7 +120,11 @@ export function createRunnerRuntime(deps: WorkflowRunnerDeps): RunnerRuntime {
   function waitApproval(
     active: ActiveRun,
     nodeRunId: string,
-  ) {
+  ): Promise<ApprovalDecision> {
+    // 运行已在取消 / 收尾：不再注册新的审批等待，直接按取消返回
+    if (active.canceled || active.stopping) {
+      return Promise.resolve({ action: "cancel", note: "" });
+    }
     return approvalGate.wait(active.approvals, active.id, nodeRunId);
   }
 

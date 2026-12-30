@@ -61,6 +61,72 @@
 </head>
 <body>
   <div id="root"></div>
+  <script>
+    /*
+     * 首屏兜底：模块脚本加载 / 求值失败（资源缺失、顶层异常等）时 React 还没
+     * 挂载，ErrorBoundary 接不住；在 #root 仍为空时展示可读错误与重新加载按钮，
+     * 避免窗口只剩一片黑。
+     */
+    (function () {
+      function showBootError(message) {
+        var root = document.getElementById("root");
+        if (!root || root.childElementCount > 0) return;
+        if (root.dataset.bootError === "1") return;
+        root.dataset.bootError = "1";
+        document.body.style.margin = "0";
+        root.style.cssText =
+          "display:flex;height:100vh;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;box-sizing:border-box;background:#111827;color:#e5e7eb;font:14px/1.6 system-ui,sans-serif;text-align:center;";
+        var title = document.createElement("div");
+        title.textContent = "界面加载失败 / Interface failed to load";
+        title.style.cssText = "font-size:18px;font-weight:600;";
+        var detail = document.createElement("div");
+        detail.textContent = String(message || "未知错误");
+        detail.style.cssText = "max-width:640px;word-break:break-word;color:#9ca3af;";
+        var button = document.createElement("button");
+        button.textContent = "重新加载 / Reload";
+        button.style.cssText =
+          "margin-top:8px;padding:8px 16px;border:0;border-radius:8px;background:#3b82f6;color:#fff;font:inherit;cursor:pointer;";
+        button.onclick = function () {
+          window.location.reload();
+        };
+        root.appendChild(title);
+        root.appendChild(detail);
+        root.appendChild(button);
+        // 同步上报主进程 lifecycle.log，方便客户现场追溯
+        try {
+          var nova = window.nova;
+          if (nova && typeof nova.invoke === "function") {
+            var report = nova.invoke("app:logRendererError", {
+              message: "首屏加载失败：" + String(message || "未知错误"),
+              detail: String(window.location && window.location.href),
+            });
+            if (report && typeof report.catch === "function") {
+              report.catch(function () {});
+            }
+          }
+        } catch (_) {
+          // 日志上报失败不影响兜底页展示
+        }
+      }
+      window.addEventListener("error", function (event) {
+        // 只处理 JS 运行时 / 模块求值异常；资源加载失败交给主进程 loadFile 兜底
+        if (!(event instanceof ErrorEvent)) return;
+        if (event.message || event.error) {
+          showBootError(
+            event.error && event.error.message
+              ? event.error.message
+              : event.message,
+          );
+        }
+      });
+      window.addEventListener("unhandledrejection", function (event) {
+        var reason = event && event.reason;
+        showBootError(
+          reason && reason.message ? reason.message : reason,
+        );
+      });
+    })();
+  </script>
   <script type="module" src="./main.tsx"></script>
 </body>
 </html>

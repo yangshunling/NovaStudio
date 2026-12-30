@@ -530,7 +530,9 @@ dbTest("轮次之间点停止：第一位员工后不再启动下一位", async 
       userMessageId: "u7",
     });
     assert.equal(result.ok, true);
-    assert.equal(result.canceled, true);
+    // 用户消息在首轮已落库：后续轮取消按普通 aborted 收尾，不能返回
+    // canceled:true（渲染层会据此移除乐观用户消息，导致界面与 DB 不一致）。
+    assert.equal(result.canceled, undefined);
     assert.equal(h.runs.length, 1);
     assert.equal(
       h.pushes.filter((item) => item.channel === "agent:aborted").length,

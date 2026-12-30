@@ -117,7 +117,7 @@ export const shell: Record<keyof typeof zh, string> = {
     "開発モードでは更新確認は無効です。パッケージ化してインストールすると有効になります。",
   "shell.main.db.notInitialized": "データベースがまだ初期化されていません",
   "shell.main.db.schemaTooNew":
-    "データベースのスキーマバージョン {{version}} がサポートされるバージョン {{supported}} より新しいです",
+    "データベースのスキーマバージョン {{version}} がサポートされるバージョン {{supported}} より新しいです。Nova Studio をアップグレードしてから再試行してください。",
   "shell.main.db.unnamedSkill": "無題のスキル",
   "shell.main.db.unnamedMcp": "無題の MCP",
   "shell.main.db.newSessionTitle": "新規セッション",

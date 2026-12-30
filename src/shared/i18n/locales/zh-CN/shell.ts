@@ -123,7 +123,7 @@ export const shell = {
   "shell.main.updater.devDisabled": "开发模式下不检查更新，打包安装后生效。",
   "shell.main.db.notInitialized": "数据库尚未初始化",
   "shell.main.db.schemaTooNew":
-    "数据库 schema 版本 {{version}} 高于当前应用支持的 {{supported}}",
+    "数据库 schema 版本 {{version}} 高于当前应用支持的 {{supported}}，请升级 Nova Studio 后重试",
   "shell.main.db.unnamedSkill": "未命名技能",
   "shell.main.db.unnamedMcp": "未命名 MCP",
   "shell.main.db.newSessionTitle": "新会话",

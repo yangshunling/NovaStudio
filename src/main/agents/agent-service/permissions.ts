@@ -173,7 +173,11 @@ export function respondPermission(
   const key = permissionKey(sessionId, requestId);
   const pending = pendingPermissions.get(key);
   if (!pending) {
-    return { ok: false, error: t("agents.error.permissionExpired") };
+    return {
+      ok: false,
+      error: t("agents.error.permissionExpired"),
+      expired: true,
+    };
   }
   pendingPermissions.delete(key);
   clearTimeout(pending.timer);

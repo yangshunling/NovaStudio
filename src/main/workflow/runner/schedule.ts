@@ -119,6 +119,9 @@ export async function execute(
       runtime.cancelApprovals(active);
       runtime.abortSessions(active);
       await Promise.allSettled([...running.values()]);
+      // 兜底：并行节点可能在第一次 cancelApprovals 之后才走到审批门，
+      // 这里再清一次，确保不存在遗留的审批等待。
+      runtime.cancelApprovals(active);
     }
   }
 

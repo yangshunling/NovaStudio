@@ -8,14 +8,14 @@
     "email": "yangshunling@users.noreply.github.com"
   },
   "engines": {
-    "node": ">=22",
+    "node": ">=22.6",
     "npm": ">=9"
   },
   "type": "module",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
-    "build": "electron-vite build && node scripts/verify-renderer-build.mjs",
+    "build": "electron-vite build && node scripts/verify-renderer-build.mjs && node scripts/verify-skin-tokens.mjs",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "verify:skins": "node scripts/verify-skin-tokens.mjs",
@@ -95,8 +95,6 @@
       "!node_modules/node-pty/third_party/**",
       "!node_modules/node-pty/src/**",
       "!node_modules/node-pty/scripts/**",
-      "!node_modules/node-pty/prebuilds/darwin-arm64/**",
-      "!node_modules/node-pty/prebuilds/darwin-x64/**",
       "!node_modules/node-pty/prebuilds/win32-arm64/**",
       "!node_modules/node-pty/lib/**/*.map",
       "!node_modules/node-pty/lib/**/*.test.js",

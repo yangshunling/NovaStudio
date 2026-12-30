@@ -75,7 +75,14 @@ export function getMainWindow(): BrowserWindow | null {
 
 function send(channel: string, payload: unknown): void {
   const window = getMainWindow();
-  if (window) window.webContents.send(channel, payload);
+  // 窗口 close / 渲染进程崩溃恢复期间 webContents 可能已销毁，send 会抛错；
+  // 推送是尽力而为，丢弃本次即可，不能让异常冒泡到主进程致命错误处理。
+  if (!window || window.webContents.isDestroyed()) return;
+  try {
+    window.webContents.send(channel, payload);
+  } catch {
+    // 发送瞬间窗口被销毁：忽略
+  }
 }
 
 /** 冲掉某个通道的待发送事件 */

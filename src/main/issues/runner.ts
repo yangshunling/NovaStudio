@@ -186,6 +186,22 @@ export function createIssueRunner(
     } finally {
       running.delete(issue.id);
       stopping.delete(issue.id);
+      /*
+       * 停止/删除期间用户可能已把这条 Issue 重新置回待执行（重试、评论、
+       * 重新指派）：当时 startIfReady 触发的 run() 被 running/stopping 挡住，
+       * 而旧执行从 prepare 返回后看到 stopping 就直接退出了。这里收尾后
+       * 补一次拾取，避免 Issue 永远停在 pending 直到重启应用。
+       */
+      if (!stopped) {
+        try {
+          const latest = getIssue(ctx, issue.id);
+          if (latest && isIssuePickupReady(latest) && !running.has(latest.id)) {
+            run(latest);
+          }
+        } catch (err) {
+          console.warn("[issues] 重新拾取 Issue 失败：", err);
+        }
+      }
     }
   }
 

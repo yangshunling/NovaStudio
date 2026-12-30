@@ -11,6 +11,10 @@
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import {
+  DEFAULT_SKIN_ID,
+  RETIRED_SKIN_IDS,
+} from "../src/shared/skin-default.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const RENDERER = join(ROOT, "out", "renderer");
@@ -66,6 +70,62 @@ function staticDepsOf(source) {
   return [...deps];
 }
 
+/** 校验 CSS 中 url() 引用的本地资源都存在 */
+function checkCssAssets() {
+  for (const file of readdirSync(ASSETS).filter((name) => name.endsWith(".css"))) {
+    const css = readFileSync(join(ASSETS, file), "utf8")
+      // 先剥离内联 data URI：其中的 SVG 文本也可能包含 url(...) 片段
+      .replace(/url\(\s*"data:[^"]*"\s*\)/g, "")
+      .replace(/url\(\s*'data:[^']*'\s*\)/g, "")
+      .replace(/url\(\s*data:[^)]*\)/g, "");
+    for (const match of css.matchAll(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/g)) {
+      const raw = match[2].trim();
+      if (/^(data:|https?:|#|blob:)/i.test(raw)) continue;
+      const clean = raw.split(/[?#]/)[0];
+      if (
+        !existsSync(resolve(ASSETS, clean)) &&
+        !existsSync(resolve(RENDERER, clean))
+      ) {
+        fail(`CSS ${file} 引用了不存在的资源 ${raw}`);
+      }
+    }
+  }
+}
+
+/** 校验皮肤注册表前置条件，避免运行时顶层 throw 导致黑屏 */
+function checkSkins() {
+  const skinsRoot = join(ROOT, "src", "renderer", "skins");
+  if (!assertExists(skinsRoot, "皮肤目录")) return;
+  const ids = [];
+  for (const entry of readdirSync(skinsRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name.startsWith("_")) continue;
+    const manifest = join(skinsRoot, entry.name, "index.ts");
+    if (!existsSync(manifest)) continue;
+    const text = readFileSync(manifest, "utf8");
+    const match = text.match(/\bid\s*:\s*["'](nova-[^"']+)["']/);
+    if (!match) {
+      fail(`皮肤 ${entry.name} 缺少 id 定义`);
+      continue;
+    }
+    ids.push(match[1]);
+  }
+  if (ids.length === 0) {
+    fail("未找到任何皮肤（运行时注册表会直接抛错导致黑屏）");
+    return;
+  }
+  const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
+  if (duplicates.length > 0) {
+    fail(`皮肤 id 重复：${[...new Set(duplicates)].join(", ")}`);
+  }
+  const retired = ids.filter((id) => RETIRED_SKIN_IDS.includes(id));
+  if (retired.length > 0) {
+    fail(`皮肤复用了已退役 id：${retired.join(", ")}`);
+  }
+  if (!ids.includes(DEFAULT_SKIN_ID)) {
+    fail(`默认皮肤 ${DEFAULT_SKIN_ID} 未在皮肤目录中找到`);
+  }
+}
+
 function main() {
   if (!assertExists(RENDERER, "renderer 构建目录")) {
     reportAndExit();
@@ -76,8 +136,35 @@ function main() {
     return;
   }
 
+  // 主进程与 preload 产物必须存在（窗口加载入口依赖）
+  if (!existsSync(join(ROOT, "out", "main", "index.js"))) {
+    fail("缺少主进程产物 out/main/index.js");
+  }
+  const preloadDir = join(ROOT, "out", "preload");
+  if (
+    !["index.mjs", "index.cjs", "index.js"].some((name) =>
+      existsSync(join(preloadDir, name)),
+    )
+  ) {
+    fail("缺少 preload 产物 out/preload/index.{mjs,cjs,js}");
+  }
+
+  checkSkins();
+
   checkHtml(join(RENDERER, "index.html"));
   checkHtml(join(RENDERER, "viewer", "index.html"));
+  checkCssAssets();
+
+  const indexHtml = readFileSync(join(RENDERER, "index.html"), "utf8");
+  if (!/\bid=["']root["']/.test(indexHtml)) {
+    fail("index.html 缺少 #root 根节点");
+  }
+  const leftoverPlaceholders = [
+    ...new Set(indexHtml.match(/%(?:NOVA|LIGHT)_[A-Z0-9_]+%/g) ?? []),
+  ];
+  if (leftoverPlaceholders.length > 0) {
+    fail(`index.html 残留未注入的占位符：${leftoverPlaceholders.join(", ")}`);
+  }
 
   const jsFiles = readdirSync(ASSETS).filter((name) => name.endsWith(".js"));
   const jsSet = new Set(jsFiles);
@@ -136,7 +223,6 @@ function main() {
   }
 
   // 3) 入口 __vite__mapDeps 里的懒加载文件必须都存在
-  const indexHtml = readFileSync(join(RENDERER, "index.html"), "utf8");
   const entryMatch = indexHtml.match(/src="\.\/assets\/(index-[^"]+\.js)"/);
   if (entryMatch) {
     const entry = entryMatch[1];

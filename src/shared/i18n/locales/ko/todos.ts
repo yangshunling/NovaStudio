@@ -123,6 +123,7 @@ export const todos: Record<keyof typeof zh, string> = {
   "todos.report.statusGenerating": "생성 중",
   "todos.report.statusReady": "생성됨",
   "todos.report.statusExported": "내보냄",
+  "todos.report.staleNotice": "할 일이 변경되었습니다. 현재 결과는 이전 데이터를 기반으로 하며 다시 생성할 수 있습니다.",
   "todos.report.stop": "중지",
   "todos.report.copy": "복사",
   "todos.report.exportMarkdown": "Markdown 내보내기",

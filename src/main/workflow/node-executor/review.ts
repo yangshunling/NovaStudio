@@ -44,6 +44,12 @@ export async function reviewNodeOutput(
   outcome: AttemptOutcome,
 ): Promise<ApprovalDecision> {
   const { ctx } = deps;
+  /*
+   * 调度层在取消 / 失败时会置 stopping 并 cancelApprovals；并行节点可能
+   * 在这之后才走到这里。若不在这里刹车，会重新注册一个没人取消的审批
+   * 等待，把运行卡到 30 分钟超时。
+   */
+  if (active.canceled || active.stopping) throw new CanceledError();
   // 产物先落库：审批界面要能直接读到结果，而不是只有一个任务描述。
   // 同时定格 finishedAt，避免把人工等待的时间算进节点耗时。
   updateStatus(ctx, nodeRunId, "awaiting_approval", {
@@ -73,7 +79,7 @@ export async function reviewNodeOutput(
   });
 
   const decision = await deps.waitApproval(active, nodeRunId);
-  if (decision.action === "cancel" || active.canceled) {
+  if (decision.action === "cancel" || active.canceled || active.stopping) {
     throw new CanceledError();
   }
   if (decision.action === "timeout") {

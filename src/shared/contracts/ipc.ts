@@ -653,6 +653,11 @@ interface IpcInvokeMap {
 
   /** 应用与运行环境信息（关于页） */
   "app:info": { args: []; result: AppInfo };
+  /** 渲染层错误上报：写入主进程 lifecycle.log，便于客户现场追溯 */
+  "app:logRendererError": {
+    args: [{ message: string; detail?: string }];
+    result: boolean;
+  };
 
   /*
    * 未保存改动协议（主进程询问 → 渲染层应答）

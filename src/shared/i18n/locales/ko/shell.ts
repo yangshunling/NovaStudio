@@ -130,7 +130,7 @@ export const shell: Record<keyof typeof zh, string> = {
     "개발 모드에서는 업데이트를 확인하지 않으며 패키징 후 설치하면 적용됩니다.",
   "shell.main.db.notInitialized": "데이터베이스가 아직 초기화되지 않았습니다",
   "shell.main.db.schemaTooNew":
-    "데이터베이스 schema 버전 {{version}}이(가) 현재 앱이 지원하는 {{supported}}보다 높습니다",
+    "데이터베이스 schema 버전 {{version}}이(가) 현재 앱이 지원하는 {{supported}}보다 높습니다. Nova Studio를 업그레이드한 후 다시 시도하세요.",
   "shell.main.db.unnamedSkill": "제목 없는 스킬",
   "shell.main.db.unnamedMcp": "제목 없는 MCP",
   "shell.main.db.newSessionTitle": "새 세션",

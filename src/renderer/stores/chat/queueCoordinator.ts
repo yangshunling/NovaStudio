@@ -299,6 +299,9 @@ export class QueueCoordinator {
       this.clearActiveEmployee(sessionId);
       this.setState((s) => ({
         streamingBySession: { ...s.streamingBySession, [sessionId]: false },
+        // 取消与准备失败交错时主进程可能不再推终态事件；这里必须一并复位
+        // stopping，否则输入区会永久停在「停止中」无法继续发送。
+        stoppingBySession: { ...s.stoppingBySession, [sessionId]: false },
         messagesBySession: {
           ...s.messagesBySession,
           [sessionId]: [

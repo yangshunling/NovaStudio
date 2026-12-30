@@ -1272,7 +1272,7 @@ select.ui-ring {
   margin-block: var(--c-page-inset, 0);
   margin-inline-end: var(--c-page-inset, 0);
 }
-@media (max-width: 1400px) {
+@media (max-width: 1023px) {
   .ui-workspace-dock {
     margin: 0;
     top: var(--nova-workspace-dock-top, 0);

@@ -153,4 +153,5 @@ export interface PermissionPromptResolved {
 /** 渲染层回答后的结果 */
 export type PermissionRespondResult =
   | { ok: true }
-  | { ok: false; error: string };
+  /** expired：主进程已无这条待处理请求（超时 / 已取消 / 已由别处回答） */
+  | { ok: false; error: string; expired?: boolean };

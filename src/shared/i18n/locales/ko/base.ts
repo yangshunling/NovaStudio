@@ -173,6 +173,16 @@ export const base: Record<BaseTranslationKey, string> = {
   "settings.errors.unknownKey": "알 수 없는 설정 항목: {{key}}",
   "settings.errors.invalidValue": "설정 항목 “{{key}}”의 값이 올바르지 않습니다",
   "main.startupFailedTitle": "Nova Studio 시작 실패",
+  "main.uncaughtErrorTitle": "메인 프로세스 오류",
+  "main.uncaughtErrorMessage": "처리되지 않은 오류가 발생했습니다: {{error}}",
+  "main.renderLoadFailedTitle": "화면을 불러오지 못했습니다",
+  "main.renderLoadFailedMessage":
+    "화면 리소스를 불러오지 못했습니다: {{error}}\n\n화면을 다시 불러오거나 앱을 종료할 수 있습니다.",
+  "main.rendererGoneTitle": "화면 프로세스가 충돌했습니다",
+  "main.rendererGoneMessage":
+    "화면 프로세스가 예기치 않게 종료되었습니다(원인: {{reason}}).\n\n화면을 다시 불러오거나 앱을 종료할 수 있습니다.",
+  "main.dialog.reload": "다시 불러오기",
+  "main.dialog.quit": "종료",
 
   "unsaved.windowClosed": "창이 닫혀 저장할 수 없습니다",
   "unsaved.timeout": "저장 시간 초과",

@@ -77,10 +77,76 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
+/*
+ * 老显卡驱动 / 远程桌面环境下 Chromium 偶发黑屏时的降级开关：
+ * 支持命令行 --disable-gpu 或环境变量 NOVA_DISABLE_GPU=1，必须在 ready 前调用。
+ */
+if (
+  process.argv.includes("--disable-gpu") ||
+  process.env["NOVA_DISABLE_GPU"] === "1"
+) {
+  app.disableHardwareAcceleration();
+}
+
 /** Windows 使用自绘标题栏；macOS 保留 hiddenInset 的原生交通灯 */
 const IS_WINDOWS = process.platform === "win32";
 
 let mainWindow: BrowserWindow | null = null;
+/** 正在正常关闭的窗口 id（用于区分「用户关窗」与「渲染进程崩溃」） */
+const closingWindows = new Set<number>();
+
+/**
+ * 主进程全局异常兜底
+ *
+ * Node 20+ 对未处理 Promise rejection 默认按未捕获异常处理；任何漏网的
+ * 异步错误都会直接带走主进程、窗口瞬间消失。这里统一记 lifecycle 日志
+ * 并弹可读错误框，至少让用户知道发生了什么、也留下排查现场。
+ */
+let fatalDialogShown = false;
+function reportMainFatal(kind: string, err: unknown): void {
+  try {
+    const message = errorMessage(err);
+    const stack = err instanceof Error && err.stack ? err.stack : "";
+    logLifecycle(`主进程${kind}：${message}${stack ? `\n${stack}` : ""}`);
+    if (fatalDialogShown) return;
+    fatalDialogShown = true;
+    const title = tMain("main.uncaughtErrorTitle");
+    const detail = tMain("main.uncaughtErrorMessage", { error: message });
+    if (!app.isReady()) {
+      dialog.showErrorBox(title, detail);
+      app.quit();
+      return;
+    }
+    const win = BrowserWindow.getAllWindows().find((item) => !item.isDestroyed());
+    const options = {
+      type: "error" as const,
+      title,
+      message: detail,
+      detail: stack,
+      buttons: [tMain("main.dialog.quit")],
+      defaultId: 0,
+      noLink: true,
+    };
+    void (win
+      ? dialog.showMessageBox(win, options)
+      : dialog.showMessageBox(options)
+    )
+      .catch(() => {})
+      .finally(() => app.quit());
+  } catch {
+    // 兜底逻辑自身不能再抛
+    try {
+      app.quit();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+process.on("uncaughtException", (err) => reportMainFatal("未捕获异常", err));
+process.on("unhandledRejection", (reason) =>
+  reportMainFatal("未处理 Promise 拒绝", reason),
+);
 /** Office 查看器的回环静态服务地址；启动时赋值，通过 preload 传给渲染层 */
 let viewerBaseUrl = "";
 
@@ -201,6 +267,90 @@ function installApplicationMenu(): void {
   }
 }
 
+/**
+ * 渲染层故障兜底
+ *
+ * 页面加载失败 / preload 加载失败 / 渲染进程崩溃时，窗口不能再静默黑屏：
+ * 弹出可读错误并让用户选择重新加载或退出，同时写生命周期日志便于排查。
+ */
+let recoveryDialogOpen = false;
+
+/** 按运行模式加载渲染页面；失败统一走恢复弹窗 */
+function loadRendererPage(win: BrowserWindow): void {
+  const fail = (err: unknown) => {
+    showRendererRecovery("load", errorMessage(err));
+  };
+  if (!app.isPackaged && process.env["ELECTRON_RENDERER_URL"]) {
+    win.loadURL(process.env["ELECTRON_RENDERER_URL"]).catch(fail);
+    // 默认不自动弹 DevTools；需要时用 NOVA_DEVTOOLS=1 启动，
+    // 或运行时按 Ctrl+Shift+I 手动打开（仅开发模式的菜单提供该加速键）。
+    if (process.env["NOVA_DEVTOOLS"] === "1") {
+      win.webContents.openDevTools();
+    }
+  } else {
+    win.loadFile(join(__dirname, "../renderer/index.html")).catch(fail);
+  }
+}
+
+function showRendererRecovery(
+  kind: "load" | "preload" | "crash",
+  detail: string,
+): void {
+  if (appLifecycle.isClosing() || recoveryDialogOpen) return;
+  if (
+    kind === "crash" &&
+    mainWindow &&
+    (mainWindow.isDestroyed() || closingWindows.has(mainWindow.id))
+  ) {
+    return;
+  }
+  recoveryDialogOpen = true;
+  const isCrash = kind === "crash";
+  logLifecycle(`渲染层异常（${kind}）：${detail}`);
+
+  const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+  if (win && !win.isVisible()) win.show();
+
+  const options = {
+    type: "error" as const,
+    title: tMain(
+      isCrash ? "main.rendererGoneTitle" : "main.renderLoadFailedTitle",
+    ),
+    message: tMain(
+      isCrash ? "main.rendererGoneMessage" : "main.renderLoadFailedMessage",
+      isCrash ? { reason: detail } : { error: detail },
+    ),
+    buttons: [tMain("main.dialog.reload"), tMain("main.dialog.quit")],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true,
+  };
+
+  void (async () => {
+    let response = 1;
+    try {
+      response = win
+        ? (await dialog.showMessageBox(win, options)).response
+        : (await dialog.showMessageBox(options)).response;
+    } catch (err) {
+      logLifecycle(`显示错误对话框失败：${errorMessage(err)}`);
+    }
+    recoveryDialogOpen = false;
+    if (response !== 0) {
+      app.quit();
+      return;
+    }
+    if (!win || win.isDestroyed()) return;
+    logLifecycle("重新加载渲染页面");
+    /*
+     * 崩溃时 denyPendingPermissions() 会把推送窗口解绑；重新加载后必须
+     * 重新绑定，否则流式事件 / 授权询问 / 会话标题等推送会永久丢失。
+     */
+    attachMainWindow(win);
+    loadRendererPage(win);
+  })();
+}
+
 function createWindow(): BrowserWindow {
   // 窗口/任务栏图标：打包后在 extraResources 里，开发时读项目根 resources/
   const iconPath = resolveWindowIcon();
@@ -270,9 +420,21 @@ function createWindow(): BrowserWindow {
     event.preventDefault();
   });
 
-  win.on("ready-to-show", () => {
+  /*
+   * ready-to-show 是正常显示时机；若页面加载卡住导致事件一直不来，
+   * 超时后强制显示窗口并记录日志，避免用户面对“什么都没有”。
+   */
+  const readyFallback = setTimeout(() => {
+    if (!win.isDestroyed() && !win.isVisible()) {
+      logLifecycle("ready-to-show 超时（15s），强制显示窗口");
+      win.show();
+    }
+  }, 15_000);
+  win.once("ready-to-show", () => {
+    clearTimeout(readyFallback);
     win.show();
   });
+  win.on("unresponsive", () => logLifecycle("窗口无响应（unresponsive）"));
 
   /*
    * 原生右键菜单。
@@ -328,6 +490,8 @@ function createWindow(): BrowserWindow {
    * 窗口关闭 / 渲染进程崩溃时统一回收，避免 powershell.exe 越积越多。
    */
   win.on("closed", () => {
+    clearTimeout(readyFallback);
+    closingWindows.delete(win.id);
     // 必须置空：否则退出清理期间再启动应用，second-instance 会拿到
     // 已销毁的窗口并调用 isMinimized()，抛异常后无法再开窗
     if (mainWindow === win) mainWindow = null;
@@ -335,9 +499,51 @@ function createWindow(): BrowserWindow {
     stopTerminals();
     denyPendingPermissions();
   });
-  win.webContents.on("render-process-gone", () => {
+  win.on("close", () => {
+    // 记录正在关闭的窗口；若 close 被未保存守卫拦下，下一拍窗口仍在则撤销标记
+    closingWindows.add(win.id);
+    setImmediate(() => {
+      if (!win.isDestroyed()) closingWindows.delete(win.id);
+    });
+  });
+  /*
+   * 渲染层 console.error 等错误输出落盘到 lifecycle.log，方便客户现场排障。
+   * Chromium level：0 verbose / 1 info / 2 warning / 3 error。
+   */
+  win.webContents.on(
+    "console-message",
+    (_event, level, message, line, sourceId) => {
+      if (level >= 3) {
+        logLifecycle(
+          `渲染层错误：${message.slice(0, 2000)}（${sourceId}:${line}）`,
+        );
+      }
+    },
+  );
+  /*
+   * 页面 / preload 加载失败或渲染进程崩溃：除了清理运行态，还要让用户
+   * 看到可读错误并可以重新加载，而不是停留在黑屏窗口或悄悄不显示。
+   */
+  win.webContents.on(
+    "did-fail-load",
+    (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+      // -3 (ERR_ABORTED) 是正常导航取消（如切换 dev URL / reload）
+      if (!isMainFrame || errorCode === -3) return;
+      showRendererRecovery(
+        "load",
+        `${errorDescription} (${errorCode}) ${validatedURL}`,
+      );
+    },
+  );
+  win.webContents.on("preload-error", (_event, preloadPath, error) => {
+    showRendererRecovery("preload", `${preloadPath}: ${errorMessage(error)}`);
+  });
+  win.webContents.on("render-process-gone", (_event, details) => {
     stopTerminals();
     denyPendingPermissions();
+    if (details.reason !== "clean-exit") {
+      showRendererRecovery("crash", details.reason);
+    }
   });
 
   /*
@@ -360,16 +566,7 @@ function createWindow(): BrowserWindow {
    * ELECTRON_RENDERER_URL（调试终端 / 系统变量）会让正式版去加载 dev 地址
    * 甚至任意页面（窗口还挂着 preload），表现为黑屏且存在安全风险。
    */
-  if (!app.isPackaged && process.env["ELECTRON_RENDERER_URL"]) {
-    win.loadURL(process.env["ELECTRON_RENDERER_URL"]);
-    // 默认不自动弹 DevTools；需要时用 NOVA_DEVTOOLS=1 启动，
-    // 或运行时按 Ctrl+Shift+I 手动打开（仅开发模式的菜单提供该加速键）。
-    if (process.env["NOVA_DEVTOOLS"] === "1") {
-      win.webContents.openDevTools();
-    }
-  } else {
-    win.loadFile(join(__dirname, "../renderer/index.html"));
-  }
+  loadRendererPage(win);
 
   return win;
 }
