@@ -54,8 +54,6 @@ export interface ChatStateData {
   loadingEarlierBySession: Record<string, boolean>;
   /** 每个会话的 token 用量与上下文占用；随 usage 事件增量更新 */
   usageBySession: Record<string, SessionUsage>;
-  /** 每个会话的输入草稿；切走再回来不丢，也不会串到别的会话 */
-  draftsBySession: Record<string, string>;
   /** 每个会话是否正在流式运行（供会话列表并发指示、输入区按钮态） */
   streamingBySession: Record<string, boolean>;
   /** 每个会话正在路由分派的用户消息 id（群聊「通用助手正在分派…」） */
@@ -204,12 +202,19 @@ export interface ChatActions {
    */
   retryTurn: (assistantMessageId: string) => Promise<void>;
   abort: (sessionId?: string) => Promise<void>;
+  /**
+   * 外部驱动（如 Issue 执行）开始新一轮流式输出：
+   * 冲掉缓冲、切出新的 assistant 消息并置流式标记，不写入伪造的用户消息。
+   */
+  beginAssistantTurn: (sessionId: string) => void;
+  /** 外部驱动的流式输出结束：复位流式标记 */
+  endAssistantTurn: (sessionId: string) => void;
+  /** 清空单个会话的消息与运行态桶（保留会话记录与草稿） */
+  clearSessionMessages: (sessionId: string) => void;
   /** 从暂存区移除一条；默认作用于当前会话 */
   removeQueuedMessage: (id: string, sessionId?: string) => void;
   /** 立即开始消费暂存区（中断后队列处于暂停态）；默认当前会话 */
   resumeQueue: (sessionId?: string) => void;
-  /** 写入某个会话（或新会话草稿桶）的输入草稿 */
-  setDraft: (key: string, value: string) => void;
 
   // 视图
   /** 切换主视图；有未保存草稿时会先确认，取消则保持原视图 */

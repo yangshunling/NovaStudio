@@ -52,6 +52,11 @@
         var dark = appearance === "dark";
 
         document.documentElement.setAttribute("data-theme", theme);
+        // 共享形状语言（如 prism）清单同样由 manifest.json 在构建期注入
+        var SHAPE_SKINS = %NOVA_PRISM_SKIN_IDS% || [];
+        if (Array.isArray(SHAPE_SKINS) && SHAPE_SKINS.indexOf(theme) >= 0) {
+          document.documentElement.setAttribute("data-shape", "prism");
+        }
         document.documentElement.style.colorScheme = dark ? "dark" : "light";
         document.documentElement.style.backgroundColor = dark
           ? "%NOVA_DEFAULT_WINDOW_BACKGROUND%"

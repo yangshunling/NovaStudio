@@ -465,12 +465,13 @@ export const ipc = {
   // === 工作流运行 ===
   startWorkflowRun: (
     workflowId: string,
-    options?: { label?: string; input?: string },
+    options?: { label?: string; input?: string; rerunOf?: string },
   ) =>
     call("workflow:run:start", {
       workflowId,
       label: options?.label,
       input: options?.input,
+      rerunOf: options?.rerunOf,
     }),
   getWorkflowRun: (runId: string) => call("workflow:run:get", { runId }),
   listWorkflowRuns: (workflowId: string) =>

@@ -59,6 +59,8 @@ function applyTheme(skin: SkinVariant): void {
   const root = document.documentElement;
   root.classList.add(THEME_SWITCH_CLASS);
   root.setAttribute("data-theme", skin.id);
+  if (skin.shape) root.setAttribute("data-shape", skin.shape);
+  else root.removeAttribute("data-shape");
   root.style.colorScheme = skin.appearance;
   // 先让新配色在「禁用过渡」的状态下完成样式解析
   void root.offsetWidth;

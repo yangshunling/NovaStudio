@@ -25,10 +25,11 @@ import { useT, type TFunction } from "../i18n";
 export async function startNewSession(t: TFunction): Promise<boolean> {
   const state = useChatStore.getState();
   const composer = useComposerDraftsStore.getState();
+  const draft = composer.draftsByKey[NEW_SESSION_DRAFT_KEY];
   const hasNewSessionDraft =
-    Boolean(state.draftsBySession[NEW_SESSION_DRAFT_KEY]?.trim()) ||
-    (composer.imagesByKey[NEW_SESSION_DRAFT_KEY]?.length ?? 0) > 0 ||
-    (composer.referencesByKey[NEW_SESSION_DRAFT_KEY]?.length ?? 0) > 0;
+    Boolean(draft?.text.trim()) ||
+    (draft?.images.length ?? 0) > 0 ||
+    (draft?.references.length ?? 0) > 0;
   /*
    * 只有已经停在新会话态时，「新建」才会覆盖掉眼前这份未发送草稿，需要确认。
    * 停在历史会话时点击新建，用户预期是回到新会话草稿，直接恢复视图、保留草稿。

@@ -1,4 +1,3 @@
-import { clamp } from "../../../shared/math";
 import type { DbContext } from "../../db/context";
 import {
   getWorkflowNodeRun,
@@ -8,34 +7,18 @@ import {
   updateWorkflowRun,
 } from "../../db/repositories/workflow-runs";
 import type {
-  WorkflowNode,
   WorkflowNodeRun,
   WorkflowNodeRunStatus,
 } from "../../../shared/types";
+import {
+  effectiveMaxRetries,
+  effectiveMaxRevisions,
+} from "../../../shared/workflow-config";
 import { writeText } from "../artifacts";
 import { t } from "../../i18n";
 import type { ActiveRun, AttemptOutcome } from "./types";
 
-/**
- * 节点实际生效的自动重试次数。
- * 数据可能来自旧版本或外部导入，不能信任 UI 的 1-5 限制。
- */
-export function effectiveMaxRetries(node: WorkflowNode): number {
-  if (node.config.failureStrategy !== "retry") return 0;
-  const raw = Number(node.config.maxRetries);
-  if (!Number.isFinite(raw)) return 1;
-  return clamp(Math.round(raw), 1, 5);
-}
-
-/**
- * 人工审核允许的「要求修改」轮数。
- * 旧数据没有该字段时默认 1 轮；范围 0-3，0 表示只能通过 / 驳回。
- */
-export function effectiveMaxRevisions(node: WorkflowNode): number {
-  const raw = Number(node.config.maxRevisions);
-  if (!Number.isFinite(raw)) return 1;
-  return clamp(Math.round(raw), 0, 3);
-}
+export { effectiveMaxRetries, effectiveMaxRevisions };
 
 export class CanceledError extends Error {
   constructor() {
@@ -79,16 +62,25 @@ export function nodeRunOf(
   return current;
 }
 
+export interface FailedAttemptInput {
+  error: string;
+  canceled: boolean;
+  sessionId: string | null;
+  attemptDir: string;
+  inputPath: string;
+  outputPath: string;
+  round: number;
+  /** 本轮结束时间；缺省取当前时刻 */
+  finishedAt?: number;
+}
+
 export async function failedAttempt(
-  error: string,
-  canceled: boolean,
-  sessionId: string | null,
-  attemptDir: string,
-  inputPath: string,
-  outputPath: string,
-  round: number,
-  finishedAt = Date.now(),
+  input: FailedAttemptInput,
 ): Promise<AttemptOutcome> {
+  const { error, canceled, sessionId, attemptDir, inputPath, outputPath } =
+    input;
+  const round = input.round;
+  const finishedAt = input.finishedAt ?? Date.now();
   // 失败也留一份结果文件：用户点开产物目录能看到失败原因，
   // 而不是只有一个空目录或空文件
   if (outputPath) {

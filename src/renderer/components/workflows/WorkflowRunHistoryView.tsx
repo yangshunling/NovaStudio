@@ -30,6 +30,7 @@ import {
 import type { WorkflowRun } from "@shared/types";
 import { errorMessage } from "@shared/error";
 import { usePendingActions } from "../../hooks/usePendingActions";
+import { useChatStore } from "../../stores/chat";
 import { useT } from "../../i18n";
 
 export function WorkflowRunHistoryView({
@@ -110,6 +111,7 @@ export function WorkflowRunHistoryView({
     // 订阅 + 兜底轮询统一由 workflow-run-sync 持有
     const off = registerWorkflowRunLoader({
       run: load,
+      isVisible: () => useChatStore.getState().viewMode === "workflow",
       isActive: () =>
         runsRef.current.some((run) => ACTIVE_RUN_STATUSES.has(run.status)),
     });
@@ -147,21 +149,9 @@ export function WorkflowRunHistoryView({
   const rerun = async (run: WorkflowRun) => {
     if (!beginRunAction(run.id, "rerun")) return;
     try {
-      // 重跑沿用上一次的输入；标识加时间后缀，已有的「重跑」后缀先剥掉，避免无限叠加
-      const baseLabel = run.label
-        ?.replace(
-          /(?:\s*(?:（重跑(?: \d{2}:\d{2})?）|\(Rerun(?: \d{2}:\d{2})?\)))+$/g,
-          "",
-        )
-        .trim();
-      const now = new Date();
-      const stamp = `${String(now.getHours()).padStart(2, "0")}:${String(
-        now.getMinutes(),
-      ).padStart(2, "0")}`;
+      // 重跑沿用上一次的输入；实例标识由主进程按结构化字段生成，前端不再解析展示文案
       const next = await ipc.startWorkflowRun(run.workflowId, {
-        label: baseLabel
-          ? t("workflows.history.rerunWithBase", { base: baseLabel, stamp })
-          : t("workflows.history.rerunLabel", { stamp }),
+        rerunOf: run.id,
         input: run.input ?? undefined,
       });
       onOpenRun(next.id, next.workflowId);

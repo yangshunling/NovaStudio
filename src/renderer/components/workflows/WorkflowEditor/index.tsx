@@ -128,7 +128,7 @@ export function WorkflowEditor({
     [nodes, selectedNodeId],
   );
 
-  const { validation, nodeIssues, locateIssue } = useGraphValidation(
+  const { validation, nodeIssues } = useGraphValidation(
     nodes,
     edges,
     employees,
@@ -240,7 +240,7 @@ export function WorkflowEditor({
 
   /** 按入度分层做一次从左到右的自动排版 */
   const autoLayout = () => {
-    setNodes((current) => autoLayoutNodes(nodes, edges, current));
+    setNodes((current) => autoLayoutNodes(current, edges));
     setFitRequest((value) => value + 1);
   };
 
@@ -394,7 +394,6 @@ export function WorkflowEditor({
             fitRequest={fitRequest}
             nodeIssues={nodeIssues}
             validation={validation}
-            locateIssue={locateIssue}
             onFocusNode={focusNodeFromIssue}
             onSelectNode={selectNode}
             onSelectNodes={(ids) => {

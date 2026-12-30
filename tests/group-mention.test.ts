@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { resolveGroupMentions } from "../src/renderer/lib/group-mention.ts";
+import { resolveGroupMentions } from "../src/shared/group-mentions.ts";
 import { splitGroupMentions } from "../src/renderer/lib/remark-group-mention.ts";
 
 const members = [

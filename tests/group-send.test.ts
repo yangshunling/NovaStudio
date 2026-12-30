@@ -128,6 +128,11 @@ const stubPlugin: Plugin = {
         isChatSend(args.importer) ? { path, namespace: "stub" } : null,
       );
     }
+    buildApi.onResolve({ filter: /^\.\/default-agent$/ }, (args) =>
+      args.importer.replace(/\\/g, "/").endsWith("/agents/run-params.ts")
+        ? { path: "sessions/chat-send.ts:../agents/default-agent", namespace: "stub" }
+        : null,
+    );
     buildApi.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({
       contents: stubContents[args.path] ?? "",
       loader: "js",

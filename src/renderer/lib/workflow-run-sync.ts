@@ -1,16 +1,11 @@
 /**
  * 工作流运行状态的统一刷新入口
  *
- * 三个界面（侧栏、工作流页、运行记录页）此前各自 `ipc.on.workflowRunEvent`
- * + 各自 10 秒兜底轮询，导致：
- *   - 同一事件触发三次重复查库；
- *   - 三处防抖窗口/轮询条件不一致，状态短时间不同步；
- *   - 页面越多，定时器越多。
- *
- * 现在由这个模块独占「订阅 + 防抖 + 兜底轮询」，各界面只登记自己的 loader：
- *   const off = registerWorkflowRunLoader(load, () => hasActive);
- * loader 的第二个返回值告诉这里「当前是否有活跃运行」，只有存在活跃运行时
- * 才开启 10 秒兜底，空闲时完全停掉。
+ * 各界面只登记自己的 loader（含是否可见 / 是否有活跃运行），由本模块独占
+ * 「订阅 + 防抖 + 兜底轮询」：
+ *   registerWorkflowRunLoader({ run, isActive, isVisible });
+ * - isVisible为 false 的界面（当前隐藏的常驻页面）不查询，避免事件触发多份重复 IPC；
+ * - isActive 返回 true 时才开启 10 秒兜底，空闲时完全停掉。
  */
 
 import { ipc } from "./ipc";
@@ -19,6 +14,8 @@ type Loader = {
   run: () => void | Promise<void>;
   /** 当前是否有需要兜底的活跃运行（轮询只为兜住漏掉的终态） */
   isActive: () => boolean;
+  /** 当前界面是否可见；缺省视为始终可见（如全局侧栏） */
+  isVisible?: () => boolean;
 };
 
 const loaders = new Set<Loader>();
@@ -41,20 +38,26 @@ function ensureSubscribed(): void {
 }
 
 async function refreshAll(): Promise<void> {
-  for (const loader of [...loaders]) {
-    try {
-      await loader.run();
-    } catch {
-      // 各 loader 自己负责把失败呈现给用户；这里只保证其它界面继续刷新
-    }
-  }
+  const visible = [...loaders].filter(
+    (loader) => loader.isVisible?.() !== false,
+  );
+  await Promise.allSettled(
+    visible.map((loader) =>
+      Promise.resolve()
+        .then(() => loader.run())
+        // 各 loader 自己负责把失败呈现给用户；这里只保证其它界面继续刷新
+        .catch(() => {}),
+    ),
+  );
   // loader 更新的是组件状态，等一帧再判断 isActive()，否则读到的是刷新前的快照
   setTimeout(syncFallbackTimer, 0);
 }
 
 /** 有活跃运行才轮询；全部结束立即停掉，避免空闲耗电 */
 function syncFallbackTimer(): void {
-  const needed = [...loaders].some((loader) => loader.isActive());
+  const needed = [...loaders].some(
+    (loader) => loader.isVisible?.() !== false && loader.isActive(),
+  );
   if (needed && !timer) {
     timer = setInterval(() => void refreshAll(), FALLBACK_INTERVAL_MS);
     return;
@@ -66,8 +69,7 @@ function syncFallbackTimer(): void {
 }
 
 /**
- * 立即刷新所有已登记的列表。
- *
+ * 立即刷新所有可见的已登记列表。
  * 首屏与手动刷新都走这里：统一在刷新后重新判断是否需要兜底轮询。
  */
 export function refreshWorkflowRuns(): Promise<void> {
@@ -76,7 +78,6 @@ export function refreshWorkflowRuns(): Promise<void> {
 
 /**
  * 登记一个运行列表刷新器，返回取消登记函数。
- *
  * 调用方登记后仍需触发一次首屏刷新（见 refreshWorkflowRuns）。
  */
 export function registerWorkflowRunLoader(loader: Loader): () => void {

@@ -139,6 +139,12 @@ const stubPlugin: Plugin = {
         ? { path: "sessions/chat-send.ts:../agents/default-agent", namespace: "stub" }
         : null,
     );
+    // run-params 统一了员工运行参数拼装，同样需要隔离默认 Agent 注册表
+    buildApi.onResolve({ filter: /^\.\/default-agent$/ }, (args) =>
+      args.importer.replace(/\\/g, "/").endsWith("/agents/run-params.ts")
+        ? { path: "sessions/chat-send.ts:../agents/default-agent", namespace: "stub" }
+        : null,
+    );
     buildApi.onResolve({ filter: /^\.\.\/agents\/coordinator-name$/ }, (args) =>
       isChatSend(args.importer)
         ? { path: "sessions/chat-send.ts:../agents/coordinator-name", namespace: "stub" }

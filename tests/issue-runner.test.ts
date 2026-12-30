@@ -116,6 +116,11 @@ const stubPlugin: Plugin = {
           : null,
       );
     }
+    buildApi.onResolve({ filter: /^\.\/default-agent$/ }, (args) =>
+      args.importer.replace(/\\/g, "/").endsWith("/agents/run-params.ts")
+        ? { path: "issue-runner.ts:default-agent", namespace: "issue-stub" }
+        : null,
+    );
     buildApi.onLoad({ filter: /.*/, namespace: "issue-stub" }, (args) => ({
       contents: stubContents.get(args.path) ?? "",
       loader: "js",

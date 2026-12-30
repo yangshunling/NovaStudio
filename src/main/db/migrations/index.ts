@@ -27,6 +27,7 @@ import { issueEventsMigration } from "./019-issue-events";
 import { issueCommentsMigration } from "./020-issue-comments";
 import { sessionEffortMigration } from "./021-session-effort";
 import { employeeRuntimeMigration } from "./022-employee-runtime";
+import { workflowRunLabelBaseMigration } from "./023-workflow-run-label-base";
 import type { Migration } from "./types";
 
 export const MIGRATIONS: readonly Migration[] = [
@@ -52,6 +53,7 @@ export const MIGRATIONS: readonly Migration[] = [
   issueCommentsMigration,
   sessionEffortMigration,
   employeeRuntimeMigration,
+  workflowRunLabelBaseMigration,
 ];
 
 export { runMigrations } from "./runner";

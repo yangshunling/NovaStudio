@@ -296,7 +296,7 @@ export function useMention({
   const [promptLoading, setPromptLoading] = useState(false);
   // 引用标签按草稿（会话）存放在 composerDrafts store：切走再回来不丢
   const references = useComposerDraftsStore(
-    (s) => s.referencesByKey[draftKey] ?? EMPTY_REFERENCES,
+    (s) => s.draftsByKey[draftKey]?.references ?? EMPTY_REFERENCES,
   );
   const setReferences = useCallback(
     (

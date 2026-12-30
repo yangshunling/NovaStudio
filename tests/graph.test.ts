@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GraphValidationError, validateGraph } from "../src/shared/workflow-graph.ts";
+import {
+  GraphValidationError,
+  formatGraphIssues,
+  validateGraph,
+} from "../src/shared/workflow-graph.ts";
 import type { DigitalEmployee, WorkflowGraph, WorkflowNode } from "../src/shared/types.ts";
 
 function node(id: string, type: WorkflowNode["type"], employeeId: string | null = null): WorkflowNode {
@@ -77,7 +81,8 @@ test("拒绝环", () => {
   assert.throws(
     () => validateGraph(g, employees),
     (err: unknown) =>
-      err instanceof GraphValidationError && err.issues.some((issue) => issue.includes("环")),
+      err instanceof GraphValidationError &&
+      err.issues.some((issue) => issue.key === "workflows.graph.cycle"),
   );
 });
 
@@ -101,9 +106,9 @@ test("拒绝停用的员工与不可达节点", () => {
     () => validateGraph(g, employees),
     (err: unknown) =>
       err instanceof GraphValidationError &&
-      err.issues.some((issue) => issue.includes("已停用")) &&
-      err.issues.some((issue) => issue.includes("不可达")) &&
-      !err.issues.some((issue) => issue.includes("未绑定")),
+      err.issues.some((issue) => issue.key === "workflows.graph.employeeDisabled") &&
+      err.issues.some((issue) => issue.key === "workflows.graph.unreachableFromStart") &&
+      !err.issues.some((issue) => issue.key.includes("unbound")),
   );
 });
 
@@ -116,7 +121,7 @@ test("拒绝引用已不存在员工的节点", () => {
     () => validateGraph(g, new Map()),
     (err: unknown) =>
       err instanceof GraphValidationError &&
-      err.issues.some((issue) => issue.includes("已不存在")),
+      err.issues.some((issue) => issue.key === "workflows.graph.employeeMissing"),
   );
 });
 
@@ -127,8 +132,8 @@ test("必须只有一个开始节点和一个结束节点", () => {
     () => validateGraph(g, employees),
     (err: unknown) =>
       err instanceof GraphValidationError &&
-      err.issues.some((issue) => issue.includes("有且仅有一个开始节点")) &&
-      err.issues.some((issue) => issue.includes("缺少结束节点")),
+      err.issues.some((issue) => issue.key === "workflows.graph.startCount") &&
+      err.issues.some((issue) => issue.key === "workflows.graph.missingEnd"),
   );
 });
 
@@ -142,8 +147,8 @@ test("结束节点必须有入边、开始节点不能有入边", () => {
     () => validateGraph(g, employees),
     (err: unknown) =>
       err instanceof GraphValidationError &&
-      err.issues.some((issue) => issue.includes("开始节点不能有入边")) &&
-      err.issues.some((issue) => issue.includes("结束节点不能有出边")),
+      err.issues.some((issue) => issue.key === "workflows.graph.startHasIncoming") &&
+      err.issues.some((issue) => issue.key === "workflows.graph.endHasOutgoing"),
   );
 });
 
@@ -157,8 +162,12 @@ test("执行节点必须能到达结束节点，悬空的结束节点也会被�
     () => validateGraph(g, employees),
     (err: unknown) =>
       err instanceof GraphValidationError &&
-      err.issues.some((issue) => issue.includes("无法到达结束节点")) &&
-      err.issues.some((issue) => issue.includes("结束节点「e」从开始节点不可达")),
+      err.issues.some((issue) => issue.key === "workflows.graph.cannotReachEnd") &&
+      err.issues.some(
+        (issue) =>
+          issue.key === "workflows.graph.endUnreachableFromStart" &&
+          issue.nodeId === "e",
+      ),
   );
 });
 
@@ -176,9 +185,14 @@ test("分支不会阻断运行，但会提示并行写文件的冲突风险", ()
   const employees = new Map([["e1", employee("e1")]]);
   const validated = validateGraph(g, employees);
   assert.ok(
-    validated.warnings.some((warning) => warning.includes("分支会并行执行")),
+    validated.warnings.some((w) => w.key === "workflows.graph.parallelDownstream"),
   );
   assert.ok(
-    validated.warnings.some((warning) => warning.includes("AND 汇合")),
+    validated.warnings.some((w) => w.key === "workflows.graph.parallelUpstream"),
+  );
+  // 警告同时带 nodeId，供画布按节点归组；按语言格式化只在展示层发生
+  assert.ok(validated.warnings.every((w) => typeof w.nodeId === "string"));
+  assert.ok(
+    formatGraphIssues(validated.warnings, "en").every((text) => text.length > 0),
   );
 });

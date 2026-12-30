@@ -13,17 +13,13 @@
  *   - 玻璃：20px 常规模糊 / 28px 浮层模糊。
  *
  * 为什么不放在 [data-theme="<id>"] 块里：
- *   本文件的形状 token 由 3 套皮肤共享，用 html:is(...) 的特异性 (0,1,1)
- *   压过 _base.css 的 :where([data-theme]) 与 :root 派生量表，与加载顺序无关。
- *   各皮肤自己的 tokens.css 只负责该皮肤独有的调色与材质。
+ *   本文件的形状 token 由带 shape:"prism" 的皮肤共享，用 html[data-shape="prism"]
+ *   的特异性 (0,1,1) 压过 _base.css 的 :where([data-theme]) 与 :root 派生量表，
+ *   与加载顺序无关。共享层不再硬编码皮肤 id，新增 Prism 系皮肤只改 manifest.json。
  */
 
 /* === 1. 共享形状 token === */
-html:is(
-    [data-theme="nova-obsidian-dark"],
-    [data-theme="nova-daylight-crystal"],
-    [data-theme="nova-warm-alabaster"]
-  ) {
+html[data-shape="prism"] {
   /* === 字体栈 === */
   --c-font-preset-system:
     "Inter", "Segoe UI Variable", "Segoe UI", "PingFang SC", "Noto Sans SC",
@@ -100,16 +96,8 @@ html:is(
  * 这里只把 Prism 相对基准的偏移映射到派生量表上，随用户字号等比平移。
  * 基准 12px 时依次为 10 / 11 / 13 / 13 / 14 / 16 / 18 / 21 / 24。
  * 聊天区 .ui-chat-scale 会重声明派生量表，这里一并覆盖。 */
-html:is(
-    [data-theme="nova-obsidian-dark"],
-    [data-theme="nova-daylight-crystal"],
-    [data-theme="nova-warm-alabaster"]
-  ),
-html:is(
-    [data-theme="nova-obsidian-dark"],
-    [data-theme="nova-daylight-crystal"],
-    [data-theme="nova-warm-alabaster"]
-  )
+html[data-shape="prism"],
+html[data-shape="prism"]
   .ui-chat-scale {
   --c-font-size-micro: max(10px, calc(var(--c-font-size) - 2px));
   --c-font-size-caption: max(11px, calc(var(--c-font-size) - 1px));
@@ -126,27 +114,15 @@ html:is(
  * Prism 的对话框 16px 圆角 + 三层景深（elevation-2）；
  * 浮层 / 下拉 12px 圆角（Prism 菜单 13px、气泡浮层 10px 折中），
  * 只针对浮层外壳，不波及其它玻璃元素。 */
-html:is(
-    [data-theme="nova-obsidian-dark"],
-    [data-theme="nova-daylight-crystal"],
-    [data-theme="nova-warm-alabaster"]
-  )
+html[data-shape="prism"]
   .ui-modal-panel {
   border-radius: 16px;
   box-shadow: inset 0 1px 0 var(--c-bevel-highlight), var(--c-hover-shadow);
 }
 
-html:is(
-    [data-theme="nova-obsidian-dark"],
-    [data-theme="nova-daylight-crystal"],
-    [data-theme="nova-warm-alabaster"]
-  )
+html[data-shape="prism"]
   .ui-dropdown,
-html:is(
-    [data-theme="nova-obsidian-dark"],
-    [data-theme="nova-daylight-crystal"],
-    [data-theme="nova-warm-alabaster"]
-  )
+html[data-shape="prism"]
   .ui-glass-strong.ui-ring.rounded-2xl {
   border-radius: 12px;
   box-shadow: inset 0 1px 0 var(--c-bevel-highlight), var(--c-hover-shadow);

@@ -38,6 +38,10 @@ import {
 import { dirname, join, resolve } from "path";
 import type { DigitalEmployee } from "../../shared/types";
 import { errorMessage } from "../../shared/error";
+import {
+  composeEmployeeIdentity,
+  composeIdentityRules,
+} from "../agents/employee-identity";
 import { DATA_DIR, isInside } from "../utils/paths";
 import { writeJsonFile } from "../utils/fs";
 import { assertId } from "../utils/ids";
@@ -535,24 +539,18 @@ export function composeEmployeeChatPrompt(
   knowledgeSection: string,
   memorySection = "",
 ): string {
-  const identity = employee.role
-    ? `你是「${employee.name}」，职位：${employee.role}。`
-    : `你是「${employee.name}」。`;
-
-  const identityRule = [
-    `「${employee.name}」是你的唯一对外身份。`,
-    `当用户问「你是谁」「你能做什么」时，以「${employee.name}」的身份和职责回答，不要自称 Claude、Claude Code 或通用助手。`,
-    "只有用户明确询问底层模型或运行平台时，才说明由 Claude Code 驱动，并给出实际模型名称。",
+  const identity = composeEmployeeIdentity(employee);
+  const identityRule = composeIdentityRules(employee.name, [
     "本会话可能由多位角色先后发言；其他角色的自我介绍与你无关，你始终是当前身份。",
-    "上下文里每条用户消息都以「@回答者」开头，前缀只用于区分发言者，不是你回复的一部分；只有正文才是本轮任务。",
-  ].join("");
+    "上下文里每条用户消息前可能有【指派给：回答者】标记，标记只用于区分发言者，不是你回复的一部分；只有正文才是本轮任务。",
+  ]);
 
   return [
     identity,
-    identityRule,
     employee.systemPrompt,
     knowledgeSection,
     memorySection,
+    identityRule,
   ]
     .filter((part) => part && part.trim())
     .join("\n\n");

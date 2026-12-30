@@ -17,6 +17,24 @@ import type {
   PermissionPromptView,
 } from "@shared/permission-prompt";
 
+/** 墓碑只用于重载后的短竞态窗口，按容量兜底防止长时间运行无限增长 */
+const MAX_RESOLVED_IDS = 200;
+
+function withResolvedId(
+  resolvedIds: PermissionPromptState["resolvedIds"],
+  requestId: string,
+): PermissionPromptState["resolvedIds"] {
+  if (resolvedIds[requestId]) return resolvedIds;
+  const next = { ...resolvedIds, [requestId]: true as const };
+  const keys = Object.keys(next);
+  if (keys.length > MAX_RESOLVED_IDS) {
+    for (const key of keys.slice(0, keys.length - MAX_RESOLVED_IDS)) {
+      delete next[key];
+    }
+  }
+  return next;
+}
+
 interface PermissionPromptState {
   /** requestId → 请求视图 */
   byId: Record<string, PermissionPromptView>;
@@ -105,9 +123,10 @@ export const usePermissionPromptStore = create<PermissionPromptState>(
 
     resolve: (resolved) => {
       set((state) => {
-        const resolvedIds = state.resolvedIds[resolved.requestId]
-          ? state.resolvedIds
-          : { ...state.resolvedIds, [resolved.requestId]: true as const };
+        const resolvedIds = withResolvedId(
+          state.resolvedIds,
+          resolved.requestId,
+        );
         if (!state.byId[resolved.requestId]) {
           // 本地还没有这条请求（如 hydrate 快照在途）：仍要记下墓碑
           return resolvedIds === state.resolvedIds ? state : { resolvedIds };
@@ -149,8 +168,8 @@ export const usePermissionPromptStore = create<PermissionPromptState>(
         const errors = { ...state.errors };
         for (const id of removed) delete errors[id];
         // 会话结束 / 被删：同样留墓碑，防止在途 hydrate 把请求写回来
-        const resolvedIds = { ...state.resolvedIds };
-        for (const id of removed) resolvedIds[id] = true;
+        let resolvedIds = state.resolvedIds;
+        for (const id of removed) resolvedIds = withResolvedId(resolvedIds, id);
         return {
           byId,
           order,

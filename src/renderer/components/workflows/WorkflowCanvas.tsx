@@ -28,6 +28,7 @@ import type {
   WorkflowNode,
 } from "@shared/types";
 import { clamp } from "@shared/math";
+import { edgeBlockReason } from "@shared/workflow-graph";
 import { EmployeeAvatar } from "../employees/EmployeeAvatar";
 import { useT } from "../../i18n";
 import { IconAction } from "../ui/IconAction";
@@ -243,36 +244,22 @@ export function WorkflowCanvas({
       targetId: string,
       excludeEdgeId?: string,
     ): string | null => {
-      if (sourceId === targetId) return t("workflows.canvas.blockSelf");
-      const source = nodes.find((n) => n.id === sourceId);
-      const target = nodes.find((n) => n.id === targetId);
-      if (!source || !target) return t("workflows.canvas.blockNoTarget");
-      if (target.type === "start") return t("workflows.canvas.blockStartIncoming");
-      if (source.type === "end") return t("workflows.canvas.blockEndOutgoing");
-      if (
-        edges.some(
-          (edge) =>
-            edge.id !== excludeEdgeId &&
-            edge.source === sourceId &&
-            edge.target === targetId,
-        )
-      ) {
-        return t("workflows.canvas.blockDuplicate");
-      }
-      // 成环检测：若 target 已经能沿现有边走到 source，再加 source → target 会成环
-      const visited = new Set<string>();
-      const stack = [targetId];
-      while (stack.length > 0) {
-        const current = stack.pop()!;
-        if (current === sourceId) return t("workflows.canvas.blockCycle");
-        if (visited.has(current)) continue;
-        visited.add(current);
-        for (const edge of edges) {
-          if (edge.id === excludeEdgeId) continue;
-          if (edge.source === current) stack.push(edge.target);
-        }
-      }
-      return null;
+      const reason = edgeBlockReason(
+        { nodes, edges },
+        sourceId,
+        targetId,
+        excludeEdgeId,
+      );
+      if (!reason) return null;
+      const keyByReason = {
+        self: "workflows.canvas.blockSelf",
+        missing: "workflows.canvas.blockNoTarget",
+        startIncoming: "workflows.canvas.blockStartIncoming",
+        endOutgoing: "workflows.canvas.blockEndOutgoing",
+        duplicate: "workflows.canvas.blockDuplicate",
+        cycle: "workflows.canvas.blockCycle",
+      } as const;
+      return t(keyByReason[reason]);
     },
     [nodes, edges, t],
   );

@@ -2,7 +2,7 @@ import { defineConfig, externalizeDepsPlugin } from "electron-vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import type { Plugin } from "vite";
-import { createReadStream, readdirSync, readFileSync } from "node:fs";
+import { createReadStream, readFileSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { extname, resolve, sep } from "path";
 import {
@@ -17,31 +17,42 @@ import {
  *
  * index.html 是静态文件，不能直接 import TS 常量；这里在构建期把
  * shared/skin-default.ts 的值替换进去，保证「注册表 / 首帧脚本 / 主进程
- * 窗口底色」三处不会各自漂移。
+ * 窗口底色」三处不会各自漂移。皮肤清单统一来自 skins/manifest.json。
  */
-function collectDarkSkinIds(): string[] {
-  const skinsDir = resolve("src/renderer/skins");
-  const ids: string[] = [];
-  for (const entry of readdirSync(skinsDir, { withFileTypes: true })) {
-    if (!entry.isDirectory() || entry.name.startsWith("_")) continue;
-    const manifest = resolve(skinsDir, entry.name, "index.ts");
-    try {
-      const text = readFileSync(manifest, "utf8");
-      if (/appearance:\s*"dark"/.test(text)) ids.push(entry.name);
-    } catch {
-      // 没有 manifest 的目录不是皮肤
-    }
+interface SkinManifestEntry {
+  id: string;
+  appearance: "light" | "dark";
+  shape?: string;
+}
+
+function readSkinManifest(): SkinManifestEntry[] {
+  try {
+    const raw = readFileSync(
+      resolve("src/renderer/skins/manifest.json"),
+      "utf8",
+    );
+    const parsed = JSON.parse(raw) as { skins?: SkinManifestEntry[] };
+    return Array.isArray(parsed.skins) ? parsed.skins : [];
+  } catch {
+    return [];
   }
-  return ids;
 }
 
 function injectDefaultSkin(): Plugin {
+  const manifest = readSkinManifest();
+  const darkSkinIds = manifest
+    .filter((skin) => skin.appearance === "dark")
+    .map((skin) => skin.id);
+  const prismSkinIds = manifest
+    .filter((skin) => skin.shape === "prism")
+    .map((skin) => skin.id);
   const replacements: Record<string, string> = {
     "%NOVA_DEFAULT_SKIN%": DEFAULT_SKIN_ID,
     "%NOVA_DEFAULT_APPEARANCE%": DEFAULT_SKIN_APPEARANCE,
     "%NOVA_DEFAULT_WINDOW_BACKGROUND%": DEFAULT_WINDOW_BACKGROUND,
     "%LIGHT_WINDOW_BACKGROUND%": LIGHT_WINDOW_BACKGROUND,
-    "%NOVA_DARK_SKIN_IDS%": JSON.stringify(collectDarkSkinIds()),
+    "%NOVA_DARK_SKIN_IDS%": JSON.stringify(darkSkinIds),
+    "%NOVA_PRISM_SKIN_IDS%": JSON.stringify(prismSkinIds),
   };
   return {
     name: "nova-default-skin",

@@ -1,7 +1,10 @@
 import { randomUUID } from "crypto";
 import { join } from "path";
-import { HEADLESS_PERMISSION_MODE } from "../../../shared/permission";
 import type { AgentInvocationInfo } from "../../agents/types";
+import {
+  employeeRunFields,
+  headlessRunFields,
+} from "../../agents/run-params";
 import type { RunOutcome } from "../../agents/agent-service";
 import { getSession } from "../../db/repositories/sessions";
 import { getSetting } from "../../db/repositories/settings";
@@ -65,6 +68,18 @@ export async function runRound(
   // execution.md：完整执行现场（Agent 配置 / 注入能力 / 命令行 / 提示词 / 结果）
   const inputPath = join(attemptDir, "execution.md");
   const outputPath = join(attemptDir, "result.md");
+  /** 本轮失败结果：固定复用本轮上下文，避免位置参数到处传 */
+  const fail = (error: string, canceled: boolean, finishedAt?: number) =>
+    failedAttempt({
+      error,
+      canceled,
+      sessionId: chain.sessionId,
+      attemptDir,
+      inputPath,
+      outputPath,
+      round,
+      finishedAt,
+    });
   const attemptStartedAt = Date.now();
   const timeoutSetting = Number(getSetting(ctx, "agentTimeoutMinutes"));
   const timeoutMinutes =
@@ -165,8 +180,6 @@ export async function runRound(
       outputSummary: null,
       round,
     });
-    writeReport();
-
     const prompt =
       kind === "revise"
         ? buildRevisionPrompt(feedback)
@@ -176,15 +189,7 @@ export async function runRound(
 
     // 兄弟节点已经失败停止：不要为新节点再拉起 Agent 进程
     if (active.canceled || active.stopping) {
-      return failedAttempt(
-        t("workflows.runner.runStopped"),
-        true,
-        chain.sessionId,
-        attemptDir,
-        inputPath,
-        outputPath,
-        round,
-      );
+      return fail(t("workflows.runner.runStopped"), true);
     }
 
     const texts: string[] = [];
@@ -203,15 +208,11 @@ export async function runRound(
        * 否则用户把默认权限调低后，需要授权的工具会被静默拒绝，
        * 节点可能显示成功但产物残缺。节点的人工卡点是审核，不是逐工具授权。
        */
-      permissionMode: HEADLESS_PERMISSION_MODE,
-      interactivePermissions: false,
+      ...headlessRunFields(),
       // 消息按本轮执行者归属；null 表示通用助手
       employeeId: employee?.id ?? null,
-      // 数字员工运行时定义：模型 / 推理档位跟随员工（空则沿用会话 / Agent 默认）
-      ...(employee?.model?.trim() ? { model: employee.model.trim() } : {}),
-      ...(employee?.reasoningEffort?.trim()
-        ? { effort: employee.reasoningEffort.trim() }
-        : {}),
+      // 数字员工运行时定义：执行器 / 模型 / 推理档位跟随员工（空则沿用会话 /默认 Agent）
+      ...employeeRunFields(employee),
       opts: chain.systemPrompt ? { systemPrompt: chain.systemPrompt } : {},
       env: chain.prepared.env,
       extraArgs: chain.prepared.extraArgs,
@@ -277,61 +278,21 @@ export async function runRound(
     await reportChain;
 
     if (active.canceled) {
-      return failedAttempt(
-        t("workflows.runner.runCanceled"),
-        true,
-        chain.sessionId,
-        attemptDir,
-        inputPath,
-        outputPath,
-        round,
-      );
+      return fail(t("workflows.runner.runCanceled"), true);
     }
     if (result.aborted) {
-      return failedAttempt(
-        t("workflows.runner.runInterrupted"),
-        true,
-        chain.sessionId,
-        attemptDir,
-        inputPath,
-        outputPath,
-        round,
-      );
+      return fail(t("workflows.runner.runInterrupted"), true);
     }
     if (!result.ok) {
-      return failedAttempt(
-        result.error ?? t("workflows.runner.agentStartFailed"),
-        false,
-        chain.sessionId,
-        attemptDir,
-        inputPath,
-        outputPath,
-        round,
-      );
+      return fail(result.error ?? t("workflows.runner.agentStartFailed"), false);
     }
     if (result.exitCode !== 0) {
-      return failedAttempt(
-        runtimeError ||
-          t("workflows.runner.agentExitCode", { exitCode: result.exitCode }),
-        false,
-        chain.sessionId,
-        attemptDir,
-        inputPath,
-        outputPath,
-        round,
-      );
+      return fail(runtimeError ||
+          t("workflows.runner.agentExitCode", { exitCode: result.exitCode }), false);
     }
     if (result.resumeFailed) {
       // 修改轮没有接上原会话：不能把「全新上下文跑出来的内容」当成修改结果
-      return failedAttempt(
-        t("workflows.runner.reviseSessionLost"),
-        false,
-        chain.sessionId,
-        attemptDir,
-        inputPath,
-        outputPath,
-        round,
-      );
+      return fail(t("workflows.runner.reviseSessionLost"), false);
     }
 
     /*
@@ -342,15 +303,7 @@ export async function runRound(
      * 若因为有部分正文就判成功，下游节点会拿到半截结果还以为是完整的。
      */
     if (fatalError) {
-      return failedAttempt(
-        fatalError,
-        false,
-        chain.sessionId,
-        attemptDir,
-        inputPath,
-        outputPath,
-        round,
-      );
+      return fail(fatalError, false);
     }
 
     /*
@@ -358,15 +311,7 @@ export async function runRound(
      * 有正文时保留成功，避免把可用的部分产物直接判死。
      */
     if (runtimeError && !result.assistantText?.trim()) {
-      return failedAttempt(
-        runtimeError,
-        false,
-        chain.sessionId,
-        attemptDir,
-        inputPath,
-        outputPath,
-        round,
-      );
+      return fail(runtimeError, false);
     }
 
     /*
@@ -406,15 +351,7 @@ export async function runRound(
     writeReport();
     await reportChain;
 
-    return failedAttempt(
-      message,
-      false,
-      chain.sessionId,
-      attemptDir,
-      inputPath,
-      outputPath,
-      round,
-    );
+    return fail(message, false);
   } finally {
     // 保证报告文件在本轮结束前落盘
     await reportChain;

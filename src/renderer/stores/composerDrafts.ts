@@ -1,62 +1,149 @@
 /**
- * 输入区未发送附件（图片 / 引用标签）按草稿隔离的存储。
+ * 输入区草稿（正文 + 待发送图片 + 引用标签）统一存储
  *
- * 正文草稿已经按会话保存在 chat store 的 draftsBySession 里；但待发送图片
- * 与 @ 引用此前是组件局部 state，切换会话即被清空——用户切去看一眼别处
- * 再回来，正文还在，附件却没了。这里把它们也按 draftKey 存起来，与正文
- * 草稿保持同样的生命周期。
+ * 一个草稿键（会话 id 或新会话草稿键）对应一条完整记录：
+ *   { text, images, references }
+ * 新建 / 清空 / 迁移 / 删除会话都通过这里提供的原子动作完成，
+ * 不再由调用方分别协调两个 store / 三张表，避免漏清一边导致状态残留。
  */
 import { create } from "zustand";
 import type { InputImage } from "@shared/types";
 import type { MentionReference } from "../components/chat/MentionPicker";
 
-type ComposerDraftImage = InputImage & { id: string };
+export type ComposerDraftImage = InputImage & { id: string };
 
-type Updater<T> = T[] | ((previous: T[]) => T[]);
-
-interface ComposerDraftsState {
-  imagesByKey: Record<string, ComposerDraftImage[]>;
-  referencesByKey: Record<string, MentionReference[]>;
-  setImages: (key: string, updater: Updater<ComposerDraftImage>) => void;
-  setReferences: (key: string, updater: Updater<MentionReference>) => void;
-  clearDraft: (key: string) => void;
+export interface ComposerDraft {
+  text: string;
+  images: ComposerDraftImage[];
+  references: MentionReference[];
 }
 
-function resolve<T>(previous: T[], updater: Updater<T>): T[] {
+type ArrayUpdater<T> = T[] | ((previous: T[]) => T[]);
+
+function resolveUpdater<T>(previous: T[], updater: ArrayUpdater<T>): T[] {
   return typeof updater === "function"
     ? (updater as (prev: T[]) => T[])(previous)
     : updater;
 }
 
+const EMPTY_DRAFT: ComposerDraft = {
+  text: "",
+  images: [],
+  references: [],
+};
+
+function isEmptyDraft(draft: ComposerDraft): boolean {
+  return (
+    draft.text === "" &&
+    draft.images.length === 0 &&
+    draft.references.length === 0
+  );
+}
+
+/** 更新一条草稿；全空时移除该键，避免残留空记录 */
+function patchDraft(
+  draftsByKey: Record<string, ComposerDraft>,
+  key: string,
+  patch: Partial<ComposerDraft>,
+): Record<string, ComposerDraft> | null {
+  const current = draftsByKey[key] ?? EMPTY_DRAFT;
+  const next: ComposerDraft = { ...current, ...patch };
+  const existed = key in draftsByKey;
+  if (isEmptyDraft(next)) {
+    if (!existed) return null;
+    const copy = { ...draftsByKey };
+    delete copy[key];
+    return copy;
+  }
+  return { ...draftsByKey, [key]: next };
+}
+
+interface ComposerDraftsState {
+  draftsByKey: Record<string, ComposerDraft>;
+  setText: (key: string, value: string) => void;
+  setImages: (key: string, updater: ArrayUpdater<ComposerDraftImage>) => void;
+  setReferences: (key: string, updater: ArrayUpdater<MentionReference>) => void;
+  /** 清空某个草稿键下的全部内容（正文 / 图片 / 引用） */
+  clearDraft: (key: string) => void;
+  /** 原子迁移草稿：目标键获得源键的全部内容，源键被删除 */
+  moveDraft: (fromKey: string, toKey: string) => void;
+  /** 批量删除（会话被删除时使用） */
+  dropDrafts: (keys: Iterable<string>) => void;
+}
+
 export const useComposerDraftsStore = create<ComposerDraftsState>((set) => ({
-  imagesByKey: {},
-  referencesByKey: {},
+  draftsByKey: {},
+
+  setText: (key, value) =>
+    set((state) => {
+      if ((state.draftsByKey[key]?.text ?? "") === value) return state;
+      const draftsByKey = patchDraft(state.draftsByKey, key, { text: value });
+      return draftsByKey ? { draftsByKey } : state;
+    }),
 
   setImages: (key, updater) =>
     set((state) => {
-      const next = resolve(state.imagesByKey[key] ?? [], updater);
-      const imagesByKey = { ...state.imagesByKey };
-      if (next.length === 0) delete imagesByKey[key];
-      else imagesByKey[key] = next;
-      return { imagesByKey };
+      const previous = state.draftsByKey[key]?.images ?? [];
+      const next = resolveUpdater(previous, updater);
+      if (next === previous) return state;
+      const draftsByKey = patchDraft(state.draftsByKey, key, { images: next });
+      return draftsByKey ? { draftsByKey } : state;
     }),
 
   setReferences: (key, updater) =>
     set((state) => {
-      const next = resolve(state.referencesByKey[key] ?? [], updater);
-      const referencesByKey = { ...state.referencesByKey };
-      if (next.length === 0) delete referencesByKey[key];
-      else referencesByKey[key] = next;
-      return { referencesByKey };
+      const previous = state.draftsByKey[key]?.references ?? [];
+      const next = resolveUpdater(previous, updater);
+      if (next === previous) return state;
+      const draftsByKey = patchDraft(state.draftsByKey, key, {
+        references: next,
+      });
+      return draftsByKey ? { draftsByKey } : state;
     }),
 
   clearDraft: (key) =>
     set((state) => {
-      const imagesByKey = { ...state.imagesByKey };
-      const referencesByKey = { ...state.referencesByKey };
-      delete imagesByKey[key];
-      delete referencesByKey[key];
-      return { imagesByKey, referencesByKey };
+      if (!(key in state.draftsByKey)) return state;
+      const draftsByKey = { ...state.draftsByKey };
+      delete draftsByKey[key];
+      return { draftsByKey };
     }),
 
+  moveDraft: (fromKey, toKey) =>
+    set((state) => {
+      const source = state.draftsByKey[fromKey];
+      if (!source) return state;
+      const draftsByKey = { ...state.draftsByKey };
+      delete draftsByKey[fromKey];
+      draftsByKey[toKey] = source;
+      return { draftsByKey };
+    }),
+
+  dropDrafts: (keys) =>
+    set((state) => {
+      const draftsByKey = { ...state.draftsByKey };
+      let changed = false;
+      for (const key of keys) {
+        if (key in draftsByKey) {
+          delete draftsByKey[key];
+          changed = true;
+        }
+      }
+      return changed ? { draftsByKey } : state;
+    }),
 }));
+
+/** 读取某个键的草稿正文（不存在时为空串） */
+export function draftTextOf(
+  state: Pick<ComposerDraftsState, "draftsByKey">,
+  key: string,
+): string {
+  return state.draftsByKey[key]?.text ?? "";
+}
+
+/** 是否存在任意未发送草稿（正文 / 图片 / 引用任一） */
+export function hasAnyComposerDraft(
+  state: Pick<ComposerDraftsState, "draftsByKey">,
+): boolean {
+  return Object.keys(state.draftsByKey).length > 0;
+}

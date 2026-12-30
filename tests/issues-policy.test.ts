@@ -12,7 +12,6 @@ import {
   canVerifyIssue,
   canViewIssueDetail,
   isIssuePickupReady,
-  isIssueTerminalStatus,
   issueColumnOf,
 } from "../src/shared/issue-policy.ts";
 
@@ -53,7 +52,6 @@ test("执行中：仅可停止与查看详情，不可删除 / 编辑 / 指派 /
   assert.equal(canRetryIssue(issue), false);
   assert.equal(canViewIssueDetail(issue), false);
   assert.equal(canViewIssueDetail({ ...issue, sessionId: "s1" }), true);
-  assert.equal(isIssueTerminalStatus(issue.status), false);
   assert.equal(issueColumnOf(issue), "running");
 });
 
@@ -67,7 +65,6 @@ test("失败：可重新指派 / 重试 / 删除 / 查看详情，不可编辑 /
   assert.equal(canEditIssue(issue), false);
   assert.equal(canStopIssue(issue), false);
   assert.equal(canViewIssueDetail(issue), true);
-  assert.equal(isIssueTerminalStatus(issue.status), true);
   assert.equal(issueColumnOf(issue), "attention");
   assert.equal(canCommentIssue(issue), true);
   assert.equal(canCommentIssue({ ...issue, employeeId: null }), false);
@@ -84,7 +81,6 @@ test("待处理（执行完成待验证）：可评论 / 可重新执行 / 可�
   assert.equal(canStopIssue(issue), false);
   assert.equal(canDeleteIssue(issue), true);
   assert.equal(canViewIssueDetail(issue), true);
-  assert.equal(isIssueTerminalStatus(issue.status), true);
   assert.equal(issueColumnOf(issue), "attention");
 });
 
@@ -99,7 +95,6 @@ test("已完成（验证通过归档）：只读但可删除，不可再修改 /
   assert.equal(canStopIssue(issue), false);
   assert.equal(canVerifyIssue(issue), false);
   assert.equal(canViewIssueDetail(issue), true);
-  assert.equal(isIssueTerminalStatus(issue.status), true);
   assert.equal(issueColumnOf(issue), "completed");
   assert.equal(canCommentIssue(issue), false);
   assert.equal(canCommentIssue({ ...issue, status: "running" }), false);

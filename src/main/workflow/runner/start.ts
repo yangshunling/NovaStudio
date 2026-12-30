@@ -14,6 +14,7 @@ import {
   createWorkflowNodeRun,
   createWorkflowRun,
   getWorkflowRun,
+  getWorkflowRunLabelBase,
   listWorkflowNodeRuns,
   updateWorkflowNodeRun,
   updateWorkflowRun,
@@ -41,6 +42,8 @@ export async function start(
     triggerId?: string | null;
     label?: string;
     input?: string;
+    /** 重跑来源运行 id：主进程据此生成带后缀的实例标识并继承基础标识 */
+    rerunOf?: string;
   } = {},
 ): Promise<WorkflowRun> {
   const { ctx, locker, activeRuns } = runtime;
@@ -50,7 +53,15 @@ export async function start(
   const workflow = getWorkflow(ctx, workflowId);
   if (!workflow) throw new Error(t("workflows.runner.workflowNotFound"));
   const source = options.source ?? "manual";
-  const label = normalizeRunLabel(options.label, source);
+  const rerunBase =
+    options.rerunOf !== undefined
+      ? getWorkflowRunLabelBase(ctx, options.rerunOf)
+      : undefined;
+  const { label, labelBase } = normalizeRunLabel(
+    options.label,
+    source,
+    options.rerunOf !== undefined ? { baseLabel: rerunBase ?? null } : undefined,
+  );
   const input = normalizeRunInput(options.input);
 
   const workspace = getProject(ctx, workflow.workspaceId);
@@ -95,7 +106,7 @@ export async function start(
       validated = validateGraph(workflow.graph, employees, getMainLocale());
     } catch (err) {
       if (err instanceof GraphValidationError) {
-        throw new Error(err.issues.join("\n"));
+        throw new Error(err.message);
       }
       throw err;
     }
@@ -114,11 +125,12 @@ export async function start(
       source,
       triggerId: options.triggerId ?? null,
       label,
+      labelBase,
       input,
+      startedAt: now,
       createdAt: now,
     });
     runCreated = true;
-    updateWorkflowRun(ctx, runId, { startedAt: now });
 
     for (const node of validated.order) {
       // employeeId 为空表示通用助手：节点运行记录不绑定员工

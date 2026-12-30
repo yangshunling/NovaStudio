@@ -13,7 +13,6 @@ export function createInitialState(): ChatStateData {
     hasMoreBySession: {},
     loadingEarlierBySession: {},
     usageBySession: {},
-    draftsBySession: {},
     streamingBySession: {},
     routingMessageBySession: {},
     groupChainBySession: {},

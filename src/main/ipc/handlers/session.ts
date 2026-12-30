@@ -331,34 +331,50 @@ export function registerSessionHandlers(service: AgentService): void {
   });
 
   /**
+   * 改写会话级设置：只允许普通聊天会话；工作流 / Issue 会话的参数由运行配置固定。
+   * 三个 setter 共用同一条校验与回读链路，避免规则各写一遍。
+   */
+  const mutateChatSession = (
+    sessionId: string,
+    errors: { source: Parameters<typeof t>[0]; issue: Parameters<typeof t>[0] },
+    mutate: (ctx: ReturnType<typeof getDbContext>) => void,
+  ): Session | null => {
+    const ctx = getDbContext();
+    const session = getSession(ctx, sessionId);
+    if (!session) return null;
+    if (session.source !== "chat") throw new Error(t(errors.source));
+    // 旧数据的自动化会话 source 仍是 chat，只能通过任务表反查
+    if (getIssueBySessionId(ctx, sessionId)) {
+      throw new Error(t(errors.issue));
+    }
+    mutate(ctx);
+    const updated = getSession(ctx, sessionId);
+    return updated ? withEffectivePermissionMode(updated) : null;
+  };
+
+  /**
    * 改写会话级权限模式；下一轮运行生效，不影响正在跑的进程。
    *
    * 只接受 settings 命名（如 `bypassPermissions`），与 Agent 配置页一致；
    * 终端参数名（`manual`）的映射由 Claude provider 在拼参数时完成。
    */
-  handle("session:setPermissionMode", ({ sessionId, permissionMode }) => {
-    const session = getSession(getDbContext(), sessionId);
-    if (!session) return null;
-    if (session.source !== "chat") {
-      throw new Error(t("chat.session.error.cannotSetPermissionMode"));
-    }
-    /*
-     * 旧数据的自动化会话 source 仍是 chat，只能通过任务表反查。
-     * 它的运行固定 bypass，允许在这里改权限只会让工具栏展示与真实行为不一致。
-     */
-    if (getIssueBySessionId(getDbContext(), sessionId)) {
-      throw new Error(
-        t("chat.session.error.issueCannotSetPermissionMode"),
-      );
-    }
-    const next = permissionMode.trim();
-    if (!next) throw new Error(t("chat.session.error.permissionModeEmpty"));
-    if (next.length > 40) throw new Error(t("chat.session.error.permissionModeInvalid"));
-
-    setSessionPermissionMode(getDbContext(), sessionId, next);
-    const updated = getSession(getDbContext(), sessionId);
-    return updated ? withEffectivePermissionMode(updated) : null;
-  });
+  handle("session:setPermissionMode", ({ sessionId, permissionMode }) =>
+    mutateChatSession(
+      sessionId,
+      {
+        source: "chat.session.error.cannotSetPermissionMode",
+        issue: "chat.session.error.issueCannotSetPermissionMode",
+      },
+      (ctx) => {
+        const next = permissionMode.trim();
+        if (!next) throw new Error(t("chat.session.error.permissionModeEmpty"));
+        if (next.length > 40) {
+          throw new Error(t("chat.session.error.permissionModeInvalid"));
+        }
+        setSessionPermissionMode(ctx, sessionId, next);
+      },
+    ),
+  );
 
   /**
    * 改写会话级模型；下一轮运行生效，不影响正在跑的进程。
@@ -367,20 +383,18 @@ export function registerSessionHandlers(service: AgentService): void {
    * 自动化任务会话不允许在这里改：它们的模型应由运行配置固定，避免
    * 界面展示与真实行为不一致。
    */
-  handle("session:setModel", ({ sessionId, model }) => {
-    const session = getSession(getDbContext(), sessionId);
-    if (!session) return null;
-    if (session.source !== "chat") {
-      throw new Error(t("chat.session.error.cannotSetModel"));
-    }
-    if (getIssueBySessionId(getDbContext(), sessionId)) {
-      throw new Error(t("chat.session.error.issueCannotSetModel"));
-    }
-
-    setSessionModel(getDbContext(), sessionId, normalizeSessionModel(model));
-    const updated = getSession(getDbContext(), sessionId);
-    return updated ? withEffectivePermissionMode(updated) : null;
-  });
+  handle("session:setModel", ({ sessionId, model }) =>
+    mutateChatSession(
+      sessionId,
+      {
+        source: "chat.session.error.cannotSetModel",
+        issue: "chat.session.error.issueCannotSetModel",
+      },
+      (ctx) => {
+        setSessionModel(ctx, sessionId, normalizeSessionModel(model));
+      },
+    ),
+  );
 
   /**
    * 改写会话级推理档位；下一轮运行生效，不影响正在跑的进程。
@@ -388,24 +402,22 @@ export function registerSessionHandlers(service: AgentService): void {
    * null 表示恢复「跟随 Agent 默认档位」。工作流 / Issue 会话不允许修改，
    * 与模型、权限保持一致。
    */
-  handle("session:setEffort", ({ sessionId, effortLevel }) => {
-    const session = getSession(getDbContext(), sessionId);
-    if (!session) return null;
-    if (session.source !== "chat") {
-      throw new Error(t("chat.session.error.cannotSetEffort"));
-    }
-    if (getIssueBySessionId(getDbContext(), sessionId)) {
-      throw new Error(t("chat.session.error.issueCannotSetEffort"));
-    }
-
-    setSessionEffortLevel(
-      getDbContext(),
+  handle("session:setEffort", ({ sessionId, effortLevel }) =>
+    mutateChatSession(
       sessionId,
-      normalizeSessionEffort(effortLevel),
-    );
-    const updated = getSession(getDbContext(), sessionId);
-    return updated ? withEffectivePermissionMode(updated) : null;
-  });
+      {
+        source: "chat.session.error.cannotSetEffort",
+        issue: "chat.session.error.issueCannotSetEffort",
+      },
+      (ctx) => {
+        setSessionEffortLevel(
+          ctx,
+          sessionId,
+          normalizeSessionEffort(effortLevel),
+        );
+      },
+    ),
+  );
 
   /**
    * 绑定 / 切换 / 解绑会话的项目（工作目录）。

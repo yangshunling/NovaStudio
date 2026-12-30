@@ -11,7 +11,7 @@
  *   review 可评论续跑，或验证通过归档。
  */
 
-import type { Issue, IssueStatus } from "./types";
+import type { Issue } from "./types";
 
 /** Issues 当前固定使用的 Agent（仅支持 Claude） */
 export const ISSUE_AGENT_ID = "claude";
@@ -71,11 +71,6 @@ export function canViewIssueDetail(issue: IssueDetailLike): boolean {
 /** 是否满足执行条件：待执行且已指派执行人（通用助手保留值也算已指派） */
 export function isIssuePickupReady(issue: IssueAssigneeLike): boolean {
   return issue.status === "pending" && issue.employeeId !== null;
-}
-
-/** 终态：完成 / 失败 / 待验证（不再处于排队或执行中） */
-export function isIssueTerminalStatus(status: IssueStatus): boolean {
-  return status === "completed" || status === "failed" || status === "review";
 }
 
 /** 评论：执行结束（待处理 / 失败）且存在执行人时允许，评论后自动继续执行 */

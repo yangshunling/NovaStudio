@@ -6,6 +6,7 @@ import type {
 import { WorkflowCanvas } from "../WorkflowCanvas";
 import { NodeInspector } from "./NodeInspector";
 import { ValidationBanner } from "./ValidationBanner";
+import type { ValidationEntry } from "./useGraphValidation";
 
 function EditorCanvasPane({
   nodes,
@@ -18,7 +19,6 @@ function EditorCanvasPane({
   fitRequest,
   nodeIssues,
   validation,
-  locateIssue,
   onFocusNode,
   onSelectNode,
   onSelectNodes,
@@ -38,8 +38,7 @@ function EditorCanvasPane({
   centerOnNode: { id: string; nonce: number } | null;
   fitRequest: number;
   nodeIssues: Record<string, string[]>;
-  validation: { issues: string[]; warnings: string[] };
-  locateIssue: (issue: string) => string | null;
+  validation: { issues: ValidationEntry[]; warnings: ValidationEntry[] };
   onFocusNode: (nodeId: string) => void;
   onSelectNode: (id: string | null, additive?: boolean) => void;
   onSelectNodes: (ids: string[]) => void;
@@ -59,7 +58,6 @@ function EditorCanvasPane({
       <ValidationBanner
         issues={validation.issues}
         warnings={validation.warnings}
-        locateIssue={locateIssue}
         onLocate={onFocusNode}
       />
 

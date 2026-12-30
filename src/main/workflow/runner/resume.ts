@@ -17,7 +17,10 @@ import {
   updateWorkflowRun,
 } from "../../db/repositories/workflow-runs";
 import { getWorkflow } from "../../db/repositories/workflows";
-import { validateGraph } from "../../../shared/workflow-graph";
+import {
+  collectDescendants,
+  validateGraph,
+} from "../../../shared/workflow-graph";
 import { errorMessage } from "../../../shared/error";
 import { getMainLocale, t } from "../../i18n";
 import type { WorkflowRun } from "../../../shared/types";
@@ -97,22 +100,7 @@ export async function resume(
     const validated = validateGraph(run.graph, employees, getMainLocale());
 
     // target 及其全部下游
-    const outgoing = new Map<string, string[]>();
-    for (const node of run.graph.nodes) outgoing.set(node.id, []);
-    for (const edge of run.graph.edges) {
-      outgoing.get(edge.source)?.push(edge.target);
-    }
-    const executionIds = new Set<string>();
-    const addWithDescendants = (startId: string): void => {
-      const stack = [startId];
-      while (stack.length > 0) {
-        const id = stack.pop()!;
-        if (executionIds.has(id)) continue;
-        executionIds.add(id);
-        for (const next of outgoing.get(id) ?? []) stack.push(next);
-      }
-    };
-    addWithDescendants(target.nodeId);
+    const executionIds = collectDescendants(run.graph, [target.nodeId]);
 
     /*
      * 任何没有成功完成（succeeded / skipped 以外）的执行节点都必须重跑，
@@ -128,7 +116,9 @@ export async function resume(
       if (!validated.predecessors.has(node.id)) continue;
       const status = statusByNode.get(node.id);
       if (status === "succeeded" || status === "skipped") continue;
-      addWithDescendants(node.id);
+      for (const id of collectDescendants(run.graph, [node.id])) {
+        executionIds.add(id);
+      }
     }
 
     const executionOrder = validated.order.filter((node) =>

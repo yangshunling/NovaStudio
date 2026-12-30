@@ -30,8 +30,7 @@ import { initDatabase } from "./db/schema";
 import { closeDatabase, getDbContext } from "./db/default-context";
 import { getSetting } from "./db/repositories/settings";
 import { closeAllWorkspaceWatchers } from "./files/watcher";
-import { purgeLegacyWorkflowRuntimes } from "./workflow/artifacts";
-import { migrateLegacyAssets } from "./migration/legacy-assets";
+import { runLegacyStartupCleanup } from "./migration/startup-cleanup";
 import { initUpdater } from "./updater";
 import { purgeStaleTempDirs } from "./utils/fs";
 import { logLifecycle } from "./utils/lifecycle-log";
@@ -606,11 +605,8 @@ async function bootstrap(): Promise<void> {
   }
   // 上次异常退出可能留下含系统提示词的临时目录（员工 / 知识库内容），先清掉
   purgeStaleTempDirs("novastudio-system-");
-  await migrateLegacyAssets();
-
-  // 清理旧版本遗留的 workflow-runs（含凭证副本），再开放 IPC：
-  // 单实例下启动瞬间不可能有活跃运行，可以安全地全部删除。
-  await purgeLegacyWorkflowRuntimes(app.getPath("userData"));
+  // 遗留资产迁移与旧 workflow-runs 临时目录清理：按 settings 标记只执行一次
+  await runLegacyStartupCleanup(app.getPath("userData"));
 
   // IPC 层持有窗口引用（initIpcHandlers 内部会绑定窗口），
   // 因此必须先把窗口创建出来再注册，顺序不能反。

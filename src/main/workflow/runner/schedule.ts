@@ -8,7 +8,7 @@
 import { errorMessage } from "../../../shared/error";
 import { t } from "../../i18n";
 import type { WorkflowNode } from "../../../shared/types";
-import { nodeRunOf, type ActiveRun } from "../node-executor";
+import { executeNode, nodeRunOf, type ActiveRun } from "../node-executor";
 import { finish } from "./control";
 import { MAX_PARALLEL_NODES } from "./normalize";
 import type { RunnerRuntime } from "./runtime";
@@ -31,12 +31,7 @@ export async function execute(
     string,
     Promise<{
       node: WorkflowNode;
-      outcome?:
-        | "succeeded"
-        | "skipped"
-        | "failed"
-        | "canceled"
-        | "interrupted";
+      outcome?: "succeeded" | "skipped" | "failed" | "interrupted";
       error?: string;
     }>
   >();
@@ -51,7 +46,7 @@ export async function execute(
      * 下一个 race 就看不到它的结果，remaining 还在，会导致重复启动。
      * 由主循环处理完结果后再删除。
      */
-    const task = runtime.nodeExecutor.executeNode(active, node)
+    const task = executeNode(runtime, active, node)
       .then((outcome) => ({ node, outcome }))
       .catch((err) => ({ node, error: errorMessage(err) }));
     running.set(node.id, task);
@@ -100,11 +95,6 @@ export async function execute(
          * 用户回来审核后可以从这条运行继续。
          */
         interruptedError = nodeFailureMessage(runtime, active, settled.node);
-        break;
-      }
-      if (outcome === "canceled") {
-        // executeNode 目前用抛错表达取消；这里兜底，避免误判为成功
-        if (!active.canceled) failedError = t("workflows.runner.nodeCanceled");
         break;
       }
     }

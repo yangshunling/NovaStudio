@@ -92,26 +92,34 @@ function checkCssAssets() {
   }
 }
 
-/** 校验皮肤注册表前置条件，避免运行时顶层 throw 导致黑屏 */
+/** 校验皮肤清单前置条件，避免运行时顶层 throw 导致黑屏 */
 function checkSkins() {
-  const skinsRoot = join(ROOT, "src", "renderer", "skins");
-  if (!assertExists(skinsRoot, "皮肤目录")) return;
-  const ids = [];
-  for (const entry of readdirSync(skinsRoot, { withFileTypes: true })) {
-    if (!entry.isDirectory() || entry.name.startsWith("_")) continue;
-    const manifest = join(skinsRoot, entry.name, "index.ts");
-    if (!existsSync(manifest)) continue;
-    const text = readFileSync(manifest, "utf8");
-    const match = text.match(/\bid\s*:\s*["'](nova-[^"']+)["']/);
-    if (!match) {
-      fail(`皮肤 ${entry.name} 缺少 id 定义`);
-      continue;
-    }
-    ids.push(match[1]);
+  const manifestPath = join(
+    ROOT,
+    "src",
+    "renderer",
+    "skins",
+    "manifest.json",
+  );
+  if (!assertExists(manifestPath, "皮肤清单 manifest.json")) return;
+  let skins = [];
+  try {
+    const parsed = JSON.parse(readFileSync(manifestPath, "utf8"));
+    skins = Array.isArray(parsed.skins) ? parsed.skins : [];
+  } catch (err) {
+    fail(`皮肤清单 manifest.json 解析失败：${err.message}`);
+    return;
   }
+  const ids = skins.map((skin) => skin.id).filter(Boolean);
   if (ids.length === 0) {
     fail("未找到任何皮肤（运行时注册表会直接抛错导致黑屏）");
     return;
+  }
+  for (const id of ids) {
+    const dir = join(ROOT, "src", "renderer", "skins", id);
+    if (!existsSync(join(dir, "index.ts")) || !existsSync(join(dir, "tokens.css"))) {
+      fail(`皮肤 ${id} 缺少 index.ts 或 tokens.css`);
+    }
   }
   const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
   if (duplicates.length > 0) {
@@ -121,8 +129,12 @@ function checkSkins() {
   if (retired.length > 0) {
     fail(`皮肤复用了已退役 id：${retired.join(", ")}`);
   }
+  const orders = skins.map((skin) => Number(skin.order));
+  if (orders.some((order) => !Number.isFinite(order))) {
+    fail("皮肤清单存在非法 order");
+  }
   if (!ids.includes(DEFAULT_SKIN_ID)) {
-    fail(`默认皮肤 ${DEFAULT_SKIN_ID} 未在皮肤目录中找到`);
+    fail(`默认皮肤 ${DEFAULT_SKIN_ID} 未在皮肤清单中找到`);
   }
 }
 
@@ -230,7 +242,9 @@ function main() {
     if (assertExists(entryPath, "入口 chunk")) {
       const source = readFileSync(entryPath, "utf8");
       const mapDeps = source.match(/m\.f\|\|\(m\.f=\[([^\]]*)\]\)/);
-      if (mapDeps) {
+      if (!mapDeps) {
+        fail("入口 chunk 中未找到懒加载映射（Vite 产物格式可能已变化，校验无法生效）");
+      } else {
         const lazyFiles = [...mapDeps[1].matchAll(/"\.\/([^"]+)"/g)].map(
           (match) => match[1],
         );

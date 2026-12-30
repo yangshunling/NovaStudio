@@ -310,29 +310,19 @@ export function createSessionActions(
       // keepDraft 用于「从历史会话切回未发送的新会话草稿」，此时草稿原样保留。
       const keepDraft = options?.keepDraft ?? false;
       if (!keepDraft) {
+        // 新会话草稿（正文 / 图片 / 引用）统一在草稿 store 里一次清空
         useComposerDraftsStore.getState().clearDraft(NEW_SESSION_DRAFT_KEY);
       }
-      set((state) => {
+      set((state) => ({
         /*
          * 每次新建会话都回到「跟随 Agent 默认模型」，
          * 避免上一个任务的临时选择被无声地带到不相关的任务里。
          */
-        const cleared = {
-          currentSessionId: null,
-          currentProjectId: rememberedProjectId(state.projects),
-          selectedModel: null,
-          selectedEffortLevel: null,
-        };
-        if (keepDraft || !(NEW_SESSION_DRAFT_KEY in state.draftsBySession)) {
-          return cleared;
-        }
-        const draftsBySession = { ...state.draftsBySession };
-        delete draftsBySession[NEW_SESSION_DRAFT_KEY];
-        return {
-          ...cleared,
-          draftsBySession,
-        };
-      });
+        currentSessionId: null,
+        currentProjectId: rememberedProjectId(state.projects),
+        selectedModel: null,
+        selectedEffortLevel: null,
+      }));
     },
   };
 }

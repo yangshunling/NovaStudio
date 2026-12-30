@@ -144,15 +144,19 @@ export function createWorkflowRun(ctx: DbContext, input: {
   source?: WorkflowRun["source"];
   triggerId?: string | null;
   label?: string | null;
+  /** 追加「重跑」后缀之前的基础标识；重跑时复用 */
+  labelBase?: string | null;
   input?: string | null;
+  /** 运行开始时间；不传则保持 NULL，由后续更新写入 */
+  startedAt?: number | null;
   createdAt: number;
 }): WorkflowRun {
   ctx.prepare(
     `INSERT INTO workflow_runs (
       id, workflow_id, workspace_id, workflow_name, workspace_path,
-      graph_json, artifact_dir, status, source, trigger_id, label, input, error,
+      graph_json, artifact_dir, status, source, trigger_id, label, label_base, input, error,
       created_at, started_at, finished_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, NULL)`,
   ).run(
     input.id,
     input.workflowId,
@@ -165,10 +169,24 @@ export function createWorkflowRun(ctx: DbContext, input: {
     input.source ?? "manual",
     input.triggerId ?? null,
     input.label ?? null,
+    input.labelBase ?? input.label ?? null,
     input.input ?? null,
     input.createdAt,
+    input.startedAt ?? null,
   );
   return getWorkflowRun(ctx, input.id)!;
+}
+
+/** 重跑时取源运行的基础标识（旧数据没有 label_base 时退回 label） */
+export function getWorkflowRunLabelBase(
+  ctx: DbContext,
+  runId: string,
+): string | null {
+  const row = ctx
+    .prepare("SELECT label_base, label FROM workflow_runs WHERE id = ?")
+    .get(runId) as { label_base: string | null; label: string | null } | undefined;
+  if (!row) return null;
+  return row.label_base ?? row.label ?? null;
 }
 
 export function getWorkflowRun(ctx: DbContext, id: string): WorkflowRun | null {

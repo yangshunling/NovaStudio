@@ -1,5 +1,12 @@
 import { Bot, Flag, Play, Trash2, X } from "lucide-react";
 import type { DigitalEmployee, WorkflowNode } from "@shared/types";
+import {
+  DEFAULT_MAX_REVISIONS,
+  MAX_RETRIES_MAX,
+  MAX_RETRIES_MIN,
+  MAX_REVISIONS_MAX,
+  MAX_REVISIONS_MIN,
+} from "@shared/workflow-config";
 import { useT } from "../../../i18n";
 import { AssistantIcon } from "../../ui/MessageAvatar";
 import { DEFAULT_ASSISTANT } from "../../../lib/default-assistant";
@@ -225,8 +232,8 @@ function NodeInspector({
                 <IntegerField
                   id={`retries-${node.id}`}
                   value={node.config.maxRetries}
-                  min={1}
-                  max={5}
+                  min={MAX_RETRIES_MIN}
+                  max={MAX_RETRIES_MAX}
                   suffix={t("workflows.editor.inspector.retriesUnit")}
                   onChange={(next) => onPatch(node.id, {}, { maxRetries: next })}
                 />
@@ -277,9 +284,9 @@ function NodeInspector({
                 </label>
                 <IntegerField
                   id={`revisions-${node.id}`}
-                  value={node.config.maxRevisions ?? 1}
-                  min={0}
-                  max={3}
+                  value={node.config.maxRevisions ?? DEFAULT_MAX_REVISIONS}
+                  min={MAX_REVISIONS_MIN}
+                  max={MAX_REVISIONS_MAX}
                   suffix={t("workflows.editor.inspector.revisionsUnit")}
                   onChange={(next) =>
                     onPatch(node.id, {}, { maxRevisions: next })

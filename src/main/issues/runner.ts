@@ -20,11 +20,15 @@ import {
   canStopIssue,
   isIssuePickupReady,
 } from "../../shared/issue-policy";
-import { HEADLESS_PERMISSION_MODE } from "../../shared/permission";
 import { errorMessage } from "../../shared/error";
 import type { Emit } from "../../shared/contracts/ipc";
 import type { AgentService } from "../agents/agent-service";
-import { defaultAgentId } from "../agents/default-agent";
+import {
+  employeeRunFields,
+  headlessRunFields,
+  speakerMarker,
+  withSpeakerMarker,
+} from "../agents/run-params";
 import { BASE_CHAT_NAME } from "../agents/chat-identity";
 import { prepareSessionChatRun } from "../sessions/runtime";
 import type { DbContext } from "../db/context";
@@ -321,11 +325,10 @@ export function createIssueRunner(
         : `${issue.prompt}\n\n${commentText ?? ""}`.trim()
       : issue.prompt;
     const speaker = employee?.name ?? BASE_CHAT_NAME;
-    const contextPrompt = promptText.startsWith(`@${speaker}`)
+    const marker = speakerMarker(speaker);
+    const contextPrompt = promptText.startsWith(marker)
       ? promptText
-      : promptText.trim()
-        ? `@${speaker} ${promptText}`
-        : `@${speaker}`;
+      : withSpeakerMarker(promptText, speaker);
 
     const outcome = await agentService.run({
       sessionId: session.id,
@@ -336,19 +339,10 @@ export function createIssueRunner(
        * Issues 无人值守：不等待人工授权，并显式使用 bypassPermissions，
        * 避免 Agent 默认权限调低后工具被静默拒绝、Issue「成功」但结果残缺。
        */
-      permissionMode: HEADLESS_PERMISSION_MODE,
-      interactivePermissions: false,
+      ...headlessRunFields(),
       employeeId: employee?.id ?? null,
       // 数字员工运行时定义：执行器 / 模型 / 推理档位跟随员工（空则沿用会话 / 默认 Agent）
-      ...(employee
-        ? {
-            agentId: employee.agentId?.trim() || defaultAgentId(),
-            ...(employee.model?.trim() ? { model: employee.model.trim() } : {}),
-            ...(employee.reasoningEffort?.trim()
-              ? { effort: employee.reasoningEffort.trim() }
-              : {}),
-          }
-        : {}),
+      ...employeeRunFields(employee),
       shouldCancel: () => stopped || stopping.has(issue.id),
       ...(run.env ? { env: run.env } : {}),
       extraArgs: run.extraArgs,

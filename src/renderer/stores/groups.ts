@@ -56,10 +56,14 @@ interface GroupsState {
 
 /** 群列表排序：置顶群在前（按置顶时间倒序），其余按会话最近活动倒序 */
 function sortGroups(groups: GroupSummary[]): GroupSummary[] {
+  const liveSessions = useChatStore.getState().sessions;
+  const updatedAtOf = (group: GroupSummary): number =>
+    liveSessions.find((item) => item.id === group.session.id)?.updatedAt ??
+    group.session.updatedAt;
   return [...groups].sort((a, b) => {
     const pinDiff = (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0);
     if (pinDiff !== 0) return pinDiff;
-    return b.session.updatedAt - a.session.updatedAt;
+    return updatedAtOf(b) - updatedAtOf(a);
   });
 }
 
@@ -130,6 +134,8 @@ export const useGroupsStore = create<GroupsState>((set, get) => {
     set({ loading: true });
     try {
       const groups = await ipc.listGroups();
+      // 群会话以 chat store 为唯一权威：每次拉取都把会话快照同步过去
+      for (const summary of groups) upsertSession(summary);
       set({ groups: sortGroups(groups), loaded: true, error: null, loading: false });
     } catch (err) {
       set({ error: toMessage(err), loaded: true, loading: false });
@@ -280,37 +286,8 @@ export const useGroupsStore = create<GroupsState>((set, get) => {
     clearHistory: async (groupId) => {
       const summary = await ipc.clearGroupHistory(groupId);
       replaceSummary(summary);
-      const sid = summary.session.id;
-      // 清空内存里的消息桶 / 用量 / 暂存队列，界面立即回到空白群聊
-      useChatStore.setState((s) => {
-        const usage = { ...s.usageBySession };
-        delete usage[sid];
-        const queued = { ...s.queuedBySession };
-        delete queued[sid];
-        const routing = { ...s.routingMessageBySession };
-        delete routing[sid];
-        const pendingGroupEvents = { ...s.pendingGroupEventsBySession };
-        delete pendingGroupEvents[sid];
-        const groupChain = { ...s.groupChainBySession };
-        delete groupChain[sid];
-        const hasMore = { ...s.hasMoreBySession };
-        delete hasMore[sid];
-        const earlier = { ...s.loadingEarlierBySession };
-        delete earlier[sid];
-        const historyError = { ...s.historyErrorBySession };
-        delete historyError[sid];
-        return {
-          messagesBySession: { ...s.messagesBySession, [sid]: [] },
-          usageBySession: usage,
-          queuedBySession: queued,
-          routingMessageBySession: routing,
-          pendingGroupEventsBySession: pendingGroupEvents,
-          groupChainBySession: groupChain,
-          hasMoreBySession: hasMore,
-          loadingEarlierBySession: earlier,
-          historyErrorBySession: historyError,
-        };
-      });
+      // 清空内存里的消息桶与所有按会话分桶的派生状态，界面立即回到空白群聊
+      useChatStore.getState().clearSessionMessages(summary.session.id);
     },
 
     setGroupPinned: async (groupId, pinned) => {

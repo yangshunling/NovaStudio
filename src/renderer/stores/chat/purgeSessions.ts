@@ -7,7 +7,6 @@
 
 import { useComposerDraftsStore } from "../composerDrafts";
 import { usePermissionPromptStore } from "../permissionPrompt";
-import { NEW_SESSION_DRAFT_KEY } from "./constants";
 import type { ChatStateData } from "./types";
 
 function dropKeys<T>(
@@ -24,11 +23,8 @@ export function purgeSessionsFromState(
   state: ChatStateData,
   removed: ReadonlySet<string>,
 ): Partial<ChatStateData> {
-  const draftsBySession = dropKeys(state.draftsBySession, removed);
   const wasCurrent =
     state.currentSessionId !== null && removed.has(state.currentSessionId);
-  // 删除当前会话后输入区回到「新会话」态：不要翻出更早遗留的新会话草稿
-  if (wasCurrent) delete draftsBySession[NEW_SESSION_DRAFT_KEY];
   return {
     sessions: state.sessions.filter((session) => !removed.has(session.id)),
     messagesBySession: dropKeys(state.messagesBySession, removed),
@@ -43,7 +39,6 @@ export function purgeSessionsFromState(
       state.pendingGroupEventsBySession,
       removed,
     ),
-    draftsBySession,
     queuedBySession: dropKeys(state.queuedBySession, removed),
     historyErrorBySession: dropKeys(state.historyErrorBySession, removed),
     earlierErrorBySession: dropKeys(state.earlierErrorBySession, removed),
@@ -53,6 +48,35 @@ export function purgeSessionsFromState(
       state.loadingHistoryFor !== null && removed.has(state.loadingHistoryFor)
         ? null
         : state.loadingHistoryFor,
+  };
+}
+
+/**
+ * 清空单个会话的消息与运行态桶（清空群历史用）。
+ * 保留会话记录本身与草稿；所有按 sessionId 分桶的派生状态一起复位，
+ * 新增桶时只需要改这里，不再由调用方逐个手动删除。
+ */
+export function clearSessionMessagesFromState(
+  state: ChatStateData,
+  sessionId: string,
+): Partial<ChatStateData> {
+  const removed = new Set([sessionId]);
+  return {
+    messagesBySession: { ...state.messagesBySession, [sessionId]: [] },
+    streamingBySession: dropKeys(state.streamingBySession, removed),
+    stoppingBySession: dropKeys(state.stoppingBySession, removed),
+    usageBySession: dropKeys(state.usageBySession, removed),
+    hasMoreBySession: dropKeys(state.hasMoreBySession, removed),
+    loadingEarlierBySession: dropKeys(state.loadingEarlierBySession, removed),
+    routingMessageBySession: dropKeys(state.routingMessageBySession, removed),
+    groupChainBySession: dropKeys(state.groupChainBySession, removed),
+    pendingGroupEventsBySession: dropKeys(
+      state.pendingGroupEventsBySession,
+      removed,
+    ),
+    queuedBySession: dropKeys(state.queuedBySession, removed),
+    historyErrorBySession: dropKeys(state.historyErrorBySession, removed),
+    earlierErrorBySession: dropKeys(state.earlierErrorBySession, removed),
   };
 }
 
@@ -74,6 +98,5 @@ export function purgeSessionSideEffects(
     hooks?.cancelReplay?.(id);
   }
   hooks?.dropBatchedEvents?.(removed);
-  const composerDrafts = useComposerDraftsStore.getState();
-  for (const id of removed) composerDrafts.clearDraft(id);
+  useComposerDraftsStore.getState().dropDrafts(removed);
 }

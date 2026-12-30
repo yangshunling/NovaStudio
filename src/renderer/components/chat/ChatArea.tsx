@@ -24,7 +24,6 @@ import {
   useChatStore,
   selectCurrentStreaming,
   selectEffectiveAgentId,
-  selectHasAnyDraft,
 } from "../../stores/chat";
 import {
   Send,
@@ -61,11 +60,14 @@ import { Popover as PopoverPrimitive } from "radix-ui";
 import { useComposerSubmit, usePasteNormalizer } from "./useComposer";
 import { fileToInputImage } from "../../lib/image-attachment";
 import { warmEmojiAssets } from "../../lib/emoji-assets";
-import { useComposerDraftsStore } from "../../stores/composerDrafts";
+import {
+  hasAnyComposerDraft,
+  useComposerDraftsStore,
+} from "../../stores/composerDrafts";
 import { useGroupsStore } from "../../stores/groups";
 import { GroupHeaderActions } from "../groups/GroupHeaderActions";
 import { GROUP_ASSISTANT, groupAssistantName } from "../../lib/default-assistant";
-import { resolveGroupMentions } from "../../lib/group-mention";
+import { resolveGroupMentions } from "../../../shared/group-mentions.ts";
 import { useUnsavedGuard } from "../../lib/unsaved-guard";
 import { newId } from "../../lib/utils";
 import { useInputContextMenu } from "../ui/InputContextMenu";
@@ -219,11 +221,14 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
    * 这样切走再回来内容还在，也不会把 A 会话的草稿带进 B 会话。
    */
   const draftKey = currentSessionId ?? NEW_SESSION_DRAFT_KEY;
-  const input = useChatStore((s) => s.draftsBySession[draftKey] ?? "");
-  const setDraft = useChatStore((s) => s.setDraft);
+  const input = useComposerDraftsStore(
+    (s) => s.draftsByKey[draftKey]?.text ?? "",
+  );
   const setInput = useCallback(
-    (value: string) => setDraft(draftKey, value),
-    [draftKey, setDraft],
+    (value: string) => {
+      useComposerDraftsStore.getState().setText(draftKey, value);
+    },
+    [draftKey],
   );
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const {
@@ -236,7 +241,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
    * 切走会话再回来时正文、图片与引用都还在，不会只剩正文。
    */
   const pendingImages = useComposerDraftsStore(
-    (s) => s.imagesByKey[draftKey] ?? EMPTY_PENDING_IMAGES,
+    (s) => s.draftsByKey[draftKey]?.images ?? EMPTY_PENDING_IMAGES,
   );
   const setPendingImages = useCallback(
     (
@@ -407,8 +412,8 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
       const text = content.trim();
       if (!text) return;
       const previous =
-        useChatStore.getState().draftsBySession[draftKey] ?? "";
-      setDraft(draftKey, previous.trim() ? `${previous}\n\n${text}` : text);
+        useComposerDraftsStore.getState().draftsByKey[draftKey]?.text ?? "";
+      setInput(previous.trim() ? `${previous}\n\n${text}` : text);
       requestAnimationFrame(() => {
         const textarea = textareaRef.current;
         if (!textarea) return;
@@ -418,7 +423,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
         textarea.scrollTop = textarea.scrollHeight;
       });
     },
-    [draftKey, setDraft],
+    [draftKey, setInput],
   );
 
   // 从「提示词」页点「在对话中使用」后，正文在这里落进输入框
@@ -485,7 +490,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
   const insertEmoji = useCallback(
     (emoji: string) => {
       const textarea = textareaRef.current;
-      const current = useChatStore.getState().draftsBySession[draftKey] ?? "";
+      const current = useComposerDraftsStore.getState().draftsByKey[draftKey]?.text ?? "";
       const start = textarea?.selectionStart ?? current.length;
       const end = textarea?.selectionEnd ?? current.length;
       const next = current.slice(0, start) + emoji + current.slice(end);
@@ -511,7 +516,7 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
   const insertTrigger = useCallback(
     (trigger: "@" | "#") => {
       const textarea = textareaRef.current;
-      const current = useChatStore.getState().draftsBySession[draftKey] ?? "";
+      const current = useComposerDraftsStore.getState().draftsByKey[draftKey]?.text ?? "";
       const start = textarea?.selectionStart ?? current.length;
       const end = textarea?.selectionEnd ?? current.length;
       const next = current.slice(0, start) + trigger + current.slice(end);
@@ -636,12 +641,11 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
     restoreImages,
     setInput,
     getCurrentInput: () =>
-      useChatStore.getState().draftsBySession[draftKey] ?? "",
+      useComposerDraftsStore.getState().draftsByKey[draftKey]?.text ?? "",
     hasPendingAttachments: () => {
-      const drafts = useComposerDraftsStore.getState();
+      const draft = useComposerDraftsStore.getState().draftsByKey[draftKey];
       return (
-        (drafts.imagesByKey[draftKey]?.length ?? 0) > 0 ||
-        (drafts.referencesByKey[draftKey]?.length ?? 0) > 0
+        (draft?.images.length ?? 0) > 0 || (draft?.references.length ?? 0) > 0
       );
     },
     pushHistory: history.push,
@@ -654,16 +658,11 @@ export function ChatArea({ embedded = false }: { embedded?: boolean } = {}) {
    * 其它会话的草稿虽然当前看不见，关窗后同样会丢失，不能只检查当前会话。
    * 侧栏切页不会卸载会话页，因此不拦截站内导航。
    */
-  const hasAnyDraft = useChatStore(selectHasAnyDraft);
-  const hasAnyAttachments = useComposerDraftsStore(
-    (s) =>
-      Object.keys(s.imagesByKey).length > 0 ||
-      Object.keys(s.referencesByKey).length > 0,
-  );
+  const hasAnyDraft = useComposerDraftsStore(hasAnyComposerDraft);
   useUnsavedGuard({
     id: "chat-composer",
     label: t("chat.composer.unsavedDraftLabel"),
-    dirty: hasAnyDraft || hasAnyAttachments,
+    dirty: hasAnyDraft,
     blocksNavigation: false,
   });
 

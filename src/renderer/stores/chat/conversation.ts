@@ -2,18 +2,52 @@ import type { AgentEvent, DisplayReference, InputImage } from "@shared/types";
 import { t } from "../../i18n";
 import { ipc } from "../../lib/ipc";
 import type { ChatActions, ChatStoreDeps } from "./types";
+import { clearSessionMessagesFromState } from "./purgeSessions";
 
 export function createConversationActions(
   deps: ChatStoreDeps,
 ): Pick<
   ChatActions,
-  "sendMessage" | "retryTurn" | "abort" | "removeQueuedMessage" | "resumeQueue"
+  | "sendMessage"
+  | "retryTurn"
+  | "abort"
+  | "beginAssistantTurn"
+  | "endAssistantTurn"
+  | "clearSessionMessages"
+  | "removeQueuedMessage"
+  | "resumeQueue"
 > {
-  const { get, set, getCoordinator } = deps;
+  const { get, set, getCoordinator, getEventBatcher } = deps;
 
   return {
     sendMessage: (prompt, display, images, references, groupTargets) =>
       getCoordinator().sendMessage(prompt, display, images, references, groupTargets),
+
+    beginAssistantTurn: (sessionId) => {
+      // 先落地上一轮缓冲中的尾事件，再声明下一条流式内容必须新建消息
+      const batcher = getEventBatcher();
+      batcher.flush();
+      batcher.beginNewMessage(sessionId);
+      set((s) => ({
+        streamingBySession: { ...s.streamingBySession, [sessionId]: true },
+      }));
+    },
+
+    endAssistantTurn: (sessionId) => {
+      set((s) => {
+        if (!s.streamingBySession[sessionId]) return s;
+        return {
+          streamingBySession: {
+            ...s.streamingBySession,
+            [sessionId]: false,
+          },
+        };
+      });
+    },
+
+    clearSessionMessages: (sessionId) => {
+      set((s) => clearSessionMessagesFromState(s, sessionId));
+    },
 
     retryTurn: async (assistantMessageId) => {
       const state = get();
